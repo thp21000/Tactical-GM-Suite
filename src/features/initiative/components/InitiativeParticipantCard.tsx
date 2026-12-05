@@ -2,15 +2,16 @@ import {useState} from "react";
 import {ChevronDown,EyeOff,Skull,Pause,Play,Pencil,Link2,User,Users,Swords,TriangleAlert,Box,Eye} from "lucide-react";
 import type {InitiativeParticipant,InitiativeParticipantInput} from "../initiativeTypes";
 import type {StatTokenCondition} from "../../stats/statTypes";
+import type {ParticipantVitals} from "../services/initiativeHealth";
 import {getConditionAssetUrl} from "../../stats/services/statConditionAssets";
 import {useI18n} from "../../../i18n";
 import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import {uiEntityKey} from "../../../core/storage/uiMemory";
 import {InitiativeParticipantForm} from "./InitiativeParticipantForm";
 type Action=(id:string)=>Promise<boolean>;
-type Props={participant:InitiativeParticipant;isCurrentTurn:boolean;isGm:boolean;busy:boolean;conditions:StatTokenCondition[];onToggleActive:Action;onToggleHidden:Action;onUpdate:(id:string,input:InitiativeParticipantInput)=>Promise<boolean>};
+type Props={participant:InitiativeParticipant;isCurrentTurn:boolean;isGm:boolean;busy:boolean;conditions:StatTokenCondition[];vitals:ParticipantVitals;onToggleActive:Action;onToggleHidden:Action;onUpdate:(id:string,input:InitiativeParticipantInput)=>Promise<boolean>};
 const icons={pc:User,npc:Users,creature:Swords,hazard:TriangleAlert,unknown:Box};
-export function InitiativeParticipantCard({participant:p,isCurrentTurn,isGm,busy,conditions,onToggleActive,onToggleHidden,onUpdate}:Props){
+export function InitiativeParticipantCard({participant:p,isCurrentTurn,isGm,busy,conditions,vitals,onToggleActive,onToggleHidden,onUpdate}:Props){
  const {t}=useI18n();const tr=(key:string)=>t("initiative."+key);
  const [open,setOpen]=useRememberedFlag(uiEntityKey("initiative/participant",p.id),false);
  const [editing,setEditing]=useState(false);
@@ -24,8 +25,13 @@ export function InitiativeParticipantCard({participant:p,isCurrentTurn,isGm,busy
      </button>
      {isGm?<button type="button" className="init-icon" disabled={busy} title={tr("edit")} aria-label={tr("edit")+" "+p.name} onClick={()=>{setOpen(true);setEditing(v=>!v);}}><Pencil size={15}/></button>:null}
    </div>
-   {!p.isActive||p.isDefeated||p.isHiddenFromPlayers||conditions.length?<div className="init-tags">
-      {!p.isActive?<span><Pause size={11}/>{tr("inactive")}</span>:null}{p.isDefeated?<span className="init-red"><Skull size={12}/>{tr("defeated")}</span>:null}{p.isHiddenFromPlayers&&isGm?<span><EyeOff size={12}/>{tr("hidden")}</span>:null}{conditions.map(c=>{const src=getConditionAssetUrl(c);const label=c.label+(c.value!==undefined?" "+c.value:"");return <span key={c.id} title={label}>{src?<img src={src} alt="" className="init-condition-icon"/>:null}{label}</span>;})}
+   {vitals.kind==="exact"&&(vitals.ac!==undefined||vitals.hp||vitals.tempHp!==undefined)?<div className="init-vitals">
+      {vitals.ac!==undefined?<span><strong>{tr("ac")}</strong> {vitals.ac}</span>:null}
+      {vitals.hp?<span><strong>{tr("hp")}</strong> {vitals.hp.current}/{vitals.hp.max}</span>:null}
+      {vitals.tempHp!==undefined?<span><strong>{tr("tempHp")}</strong> {vitals.tempHp}</span>:null}
+   </div>:vitals.kind==="qualitative"&&vitals.health?<div className="init-vitals"><span className="init-health-state" data-health={vitals.health}>{tr("health."+vitals.health)}</span></div>:null}
+   {!p.isActive||(p.isDefeated&&vitals.kind==="exact")||p.isHiddenFromPlayers||conditions.length?<div className="init-tags">
+      {!p.isActive?<span><Pause size={11}/>{tr("inactive")}</span>:null}{p.isDefeated&&vitals.kind==="exact"?<span className="init-red"><Skull size={12}/>{tr("defeated")}</span>:null}{p.isHiddenFromPlayers&&isGm?<span><EyeOff size={12}/>{tr("hidden")}</span>:null}{conditions.map(c=>{const src=getConditionAssetUrl(c);const label=c.label+(c.value!==undefined?" "+c.value:"");return <span key={c.id} title={label}>{src?<img src={src} alt="" className="init-condition-icon"/>:null}{label}</span>;})}
    </div>:null}
    {open?<div className="init-details">
      {p.tieBreaker!==undefined?<p>{tr("tie")} : {p.tieBreaker}</p>:null}

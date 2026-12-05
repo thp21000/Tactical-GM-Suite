@@ -9,6 +9,7 @@ import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
 import {canViewerSeeCondition} from "../stats/services/statPermissions";
 import {useStatPermissionViewer} from "../stats/hooks/useStatPermissionViewer";
+import {participantVitals} from "./services/initiativeHealth";
 import {InitiativeRoundControls} from "./components/InitiativeRoundControls";
 import {InitiativeParticipantCard} from "./components/InitiativeParticipantCard";
 import "../../shared/styles/coreWorkspace.css";
@@ -44,7 +45,7 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
            const assignment=item?readTokenPlayerAssignment(item):undefined;
            const profile=token&&assignment?{...token,assignedPlayerId:assignment.playerId,assignedPlayerName:assignment.playerName}:token;
            const conditions=profile?profile.conditions.filter(c=>isGm||(viewer.role==="player"?canViewerSeeCondition(profile,c,viewer):c.visibility==="public")):[];
-           return <InitiativeParticipantCard key={p.id} participant={p} conditions={conditions} isCurrentTurn={p.id===current?.id} isGm={isGm} busy={busy} onToggleActive={state.toggleActive} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant}/>;
+           return <InitiativeParticipantCard key={p.id} participant={p} vitals={participantVitals(profile?.trackers??[],profile?.tokenType,isGm)} conditions={conditions} isCurrentTurn={p.id===current?.id} isGm={isGm} busy={busy} onToggleActive={state.toggleActive} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant}/>;
          })}
        </div>}
      </section>

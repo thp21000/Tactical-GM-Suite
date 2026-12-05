@@ -60,6 +60,14 @@ const dictionary:LocaleDictionary={
   "initiative.endCombat": "End combat",
   "initiative.noCombat": "No combat in progress",
   "initiative.prepare": "Prepare participants using the context menu, then start combat.",
-  "initiative.confirmEnd": "End combat? The list will be cleared and encounter-bound conditions will expire."
+  "initiative.confirmEnd": "End combat? The list will be cleared and encounter-bound conditions will expire.",
+  "initiative.ac": "AC",
+  "initiative.hp": "HP",
+  "initiative.tempHp": "THP",
+  "initiative.health.healthy": "In good shape",
+  "initiative.health.light": "Slightly wounded",
+  "initiative.health.wounded": "Wounded",
+  "initiative.health.critical": "Severely wounded",
+  "initiative.health.defeated": "Defeated"
 };
 export default dictionary;

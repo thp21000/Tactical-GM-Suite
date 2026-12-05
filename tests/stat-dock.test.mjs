@@ -637,10 +637,10 @@ test("combat lifecycle, automatic sort, zero HP defeat and recovery",async()=>{
  s=stepEncounter(s,1);assert.equal(activeParticipant(s).name,"A");
  s=editParticipant(s,s.participants[0].id,input("B",5));assert.equal(activeParticipant(s).name,"A");
  assert.deepEqual(s.participants.map(p=>p.name),["A","B"]);
- const hp={name:"PV",visualType:"bar",current:0,max:20};
+ const hp={name:"Énergie vitale",semanticRole:"hp",visualType:"bar",current:0,max:20};
  assert.equal(isZeroHitPoints([hp]),true);
- assert.equal(isZeroHitPoints([{...hp,name:"PVT"}]),false);
- assert.equal(isZeroHitPoints([{...hp,name:"PV bouclier"}]),false);
+ assert.equal(isZeroHitPoints([{...hp,name:"PVT",semanticRole:"tempHp"}]),false);
+ assert.equal(isZeroHitPoints([{...hp,name:"PV bouclier",semanticRole:"none"}]),false);
  assert.equal(isZeroHitPoints([{...hp,max:0}]),false);
  assert.equal(isZeroHitPoints([{...hp,current:1}]),false);
  assert.equal(isZeroHitPoints([hp,{...hp,name:"HP"}]),false);
@@ -649,4 +649,32 @@ test("combat lifecycle, automatic sort, zero HP defeat and recovery",async()=>{
  s=reconcileDefeated(s,new Map([["A",false]]));assert.equal(s.participants[0].isDefeated,false);
  const ended=endCombat(s);assert.equal(ended.id,s.id);assert.equal(isCombatActive(ended),false);assert.equal(ended.participants.length,0);
  assert.notEqual(startCombat(ended).id,ended.id);
+});
+
+test("explicit semantic tracker roles are constrained by visual type and independent of labels",async()=>{
+ const {allowedTrackerRoles,normalizeTrackerRole,findRoleTracker}=await import("../src/features/stats/services/statTrackerRoles.ts");
+ assert.deepEqual(allowedTrackerRoles("bar"),["none","hp"]);
+ for(const type of ["counter","readonly"])assert.deepEqual(allowedTrackerRoles(type),["none","ac","tempHp"]);
+ for(const type of ["toggle","icon"])assert.deepEqual(allowedTrackerRoles(type),[]);
+ assert.equal(normalizeTrackerRole("bar","ac"),"none");
+ assert.equal(normalizeTrackerRole("counter","hp"),"none");
+ assert.equal(normalizeTrackerRole("bar",undefined),"none");
+ const hp={name:"Force vitale",semanticRole:"hp",visualType:"bar",current:13,max:22};
+ assert.equal(findRoleTracker([hp],"hp"),hp);
+ assert.equal(findRoleTracker([hp,{...hp}],"hp"),undefined);
+ assert.equal(findRoleTracker([{...hp,name:"PV",semanticRole:undefined}],"hp"),undefined);
+});
+test("initiative vitals expose exact values only to GM or PC/NPC players",async()=>{
+ const {participantVitals,healthState,isZeroHitPoints}=await import("../src/features/initiative/services/initiativeHealth.ts");
+ const trackers=[{name:"Vitalité",semanticRole:"hp",visualType:"bar",current:13,max:22},{name:"Protection",semanticRole:"ac",visualType:"readonly",value:17},{name:"Bonus",semanticRole:"tempHp",visualType:"counter",value:0}];
+ const exact={kind:"exact",ac:17,hp:{current:13,max:22},tempHp:0};
+ for(const type of ["pc","npc","enemy","trap","object","mount","familiar","other",undefined]){
+   assert.deepEqual(participantVitals(trackers,type,true),exact);
+   if(type==="pc"||type==="npc")assert.deepEqual(participantVitals(trackers,type,false),exact);
+   else assert.deepEqual(participantVitals(trackers,type,false),{kind:"qualitative",health:"light"});
+ }
+ for(const [hp,state] of [[100,"healthy"],[75,"healthy"],[74.99,"light"],[50,"light"],[49.99,"wounded"],[25,"wounded"],[24.99,"critical"],[.01,"critical"],[0,"defeated"]])assert.equal(healthState(hp,100),state);
+ assert.equal(healthState(0,0),undefined);
+ assert.equal(isZeroHitPoints([{name:"PV",visualType:"bar",current:0,max:20}]),false);
+ assert.deepEqual(participantVitals([], "enemy",false),{kind:"qualitative",health:undefined});
 });
