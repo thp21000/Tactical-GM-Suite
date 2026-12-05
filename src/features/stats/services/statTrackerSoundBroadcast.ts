@@ -8,7 +8,7 @@ export function decodeTrackerSoundEvent(data:unknown,catalog:SoundCatalog):Track
   if(!data || typeof data!=="object")return null;
   const event=data as Partial<TrackerSoundEvent>;
   if(event.version!==1 || typeof event.id!=="string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(event.id) ||
-    typeof event.iconId!=="string" || !Object.hasOwn(catalog,event.iconId) ||
+    typeof event.iconId!=="string" || !Object.prototype.hasOwnProperty.call(catalog,event.iconId) ||
     typeof event.variant!=="number" || !Number.isInteger(event.variant) || event.variant<0 ||
     event.variant>=catalog[event.iconId].length) return null;
   return {version:1,id:event.id,iconId:event.iconId,variant:event.variant};
