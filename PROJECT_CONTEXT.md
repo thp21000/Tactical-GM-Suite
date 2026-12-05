@@ -74,6 +74,8 @@ public/manifest.json  0.3.94
 
 Le manifest est actuellement la version opérationnelle utilisée pour les modifications du projet. Toute modification réalisée directement sur `main` doit incrémenter ce numéro d’une unité.
 
+Convention de versionnement décidée le 5 décembre 2026 : `MAJEUR.MINEUR.PATCH`, avec les deux derniers composants limités à 99 ; PATCH est toujours écrit sur deux chiffres. Au-delà de 99, reporter une unité au composant précédent et remettre le composant inférieur à zéro. Exemples : `0.3.98` → `0.3.99` → `0.4.00` → `0.4.01`. La série historique `0.3.100` à `0.3.108` correspond numériquement à `0.4.00` à `0.4.08` ; le correctif suivant est `0.4.09`. Ne pas réécrire les commits historiques.
+
 Ne jamais déduire une version publiée depuis le nom d’un commit seul. Depuis 0.3.71, Dashboard affiche version manifest et SHA réel du build ; le dernier état fonctionnel est 0.3.93, CI vérifiée.
 
 ---

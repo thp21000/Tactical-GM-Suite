@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {ChevronDown,EyeOff,Skull,Pause,Play,Pencil,Link2,User,Users,Swords,TriangleAlert,Box,Eye,Cat,Horse,Package} from "lucide-react";
+import {ChevronDown,EyeOff,Skull,Pause,Play,Pencil,Link2,User,Users,Swords,TriangleAlert,Box,Eye,Cat,Footprints,Package} from "lucide-react";
 import type {InitiativeParticipant,InitiativeParticipantInput} from "../initiativeTypes";
 import type {StatTokenCondition} from "../../stats/statTypes";
 import type {ParticipantVitals} from "../services/initiativeHealth";
@@ -10,7 +10,7 @@ import {uiEntityKey} from "../../../core/storage/uiMemory";
 import {InitiativeParticipantForm} from "./InitiativeParticipantForm";
 type Action=(id:string)=>Promise<boolean>;
 type Props={participant:InitiativeParticipant;isCurrentTurn:boolean;isGm:boolean;busy:boolean;conditions:StatTokenCondition[];vitals:ParticipantVitals;onToggleActive:Action;onToggleHidden:Action;onUpdate:(id:string,input:InitiativeParticipantInput)=>Promise<boolean>;onUpdateInitiative:(id:string,value:number)=>Promise<boolean>};
-const icons={pc:User,npc:Users,enemy:Swords,mount:Horse,object:Package,trap:TriangleAlert,familiar:Cat,other:Box,creature:Swords,hazard:TriangleAlert,unknown:Box};
+const icons={pc:User,npc:Users,enemy:Swords,mount:Footprints,object:Package,trap:TriangleAlert,familiar:Cat,other:Box,creature:Swords,hazard:TriangleAlert,unknown:Box};
 export function InitiativeParticipantCard({participant:p,isCurrentTurn,isGm,busy,conditions,vitals,onToggleActive,onToggleHidden,onUpdate,onUpdateInitiative}:Props){
  const {t}=useI18n();const tr=(key:string)=>t("initiative."+key);
  const [open,setOpen]=useRememberedFlag(uiEntityKey("initiative/participant",p.id),false);
