@@ -592,3 +592,33 @@ test("range selection remembers IDs only, rejects corrupt data and ignores missi
  assert.deepEqual(currentRangeSelection(items,"a",["missing","b"]),{origin:items[1],targets:[items[0]]});
  assert.deepEqual(currentRangeSelection([],"a",["b"]),{origin:undefined,targets:[]});
 });
+
+test("initiative order preserves active identity and skips defeated or inactive participants",async()=>{
+ const {addParticipants,sortEncounter,stepEncounter,removeParticipant,toggleParticipant,activeParticipant,canStep,normalizeEncounter}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const input=(name,initiative)=>({name,initiative,type:"pc",conditions:[]});
+ let s=addParticipants(createEmptyEncounter(),[input("A",10),input("B",20),input("C",15)]);
+ s=sortEncounter(s);assert.equal(activeParticipant(s).name,"B");
+ s=stepEncounter(s,1);assert.equal(activeParticipant(s).name,"C");assert.equal(s.round,1);
+ s=removeParticipant(s,s.participants[0].id);assert.equal(activeParticipant(s).name,"C");
+ s=sortEncounter(s);assert.equal(activeParticipant(s).name,"C");
+ s=toggleParticipant(s,s.participants[1].id,"isDefeated");
+ s=stepEncounter(s,1);assert.equal(activeParticipant(s).name,"C");assert.equal(s.round,2);
+ s=stepEncounter(s,-1);assert.equal(s.round,1);assert.equal(canStep(s,-1),false);
+ assert.equal(stepEncounter(s,-1),s);
+ s=toggleParticipant(s,s.participants[0].id,"isActive");
+ assert.equal(activeParticipant(s),undefined);assert.equal(stepEncounter(s,1),s);assert.equal(canStep(s,1),false);
+ assert.equal(normalizeEncounter({...s,currentTurnIndex:-12}).currentTurnIndex,0);
+ assert.throws(()=>normalizeEncounter({}));
+});
+test("initiative linked additions deduplicate and hidden participants are excluded from player view",async()=>{
+ const {addParticipants,visibleParticipants}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const input={name:"Hidden",type:"creature",initiative:10,conditions:[],notes:"GM note",sourceItemId:"x"};
+ const s=addParticipants(createEmptyEncounter(),[input,input],["x"]);
+ assert.equal(s.participants.length,1);assert.equal(s.participants[0].isHiddenFromPlayers,true);
+ assert.equal(addParticipants(s,[input]),s);assert.deepEqual(visibleParticipants(s,false),[]);
+ const publicState=addParticipants(s,[{...input,sourceItemId:"y",name:"Public"}]);
+ assert.equal(visibleParticipants(publicState,false)[0].notes,undefined);
+ assert.equal(visibleParticipants(publicState,true).length,2);
+});

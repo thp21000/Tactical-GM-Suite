@@ -175,7 +175,9 @@ export function setupStatConditionInitiativeSync(): () => void {
       .catch(() => undefined);
   };
 
-  void readInitiativeState().then(enqueue).catch(() => undefined);
+  void OBR.room.getMetadata().then(metadata=>{
+    if(metadata["fr.quentin.tactical-gm-suite/initiative-state"]!=null) return readInitiativeState().then(enqueue);
+  }).catch(()=>undefined);
   const unsubscribe = subscribeToInitiativeState(enqueue);
 
   return () => {

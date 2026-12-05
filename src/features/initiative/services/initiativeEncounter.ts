@@ -1,0 +1,90 @@
+import type {InitiativeEncounterState as Encounter,InitiativeParticipant as Participant,InitiativeParticipantInput as Input,InitiativeParticipantType} from "../initiativeTypes";
+import {createEmptyEncounter,createParticipant,touchEncounter} from "./initiativeParticipants.ts";
+import {sortParticipantsByInitiative} from "./initiativeSorting.ts";
+
+export const participantTypes:readonly InitiativeParticipantType[]=["pc","npc","creature","hazard","unknown"];
+export const canTakeTurn=(p:Participant|undefined):p is Participant=>!!p&&p.isActive&&!p.isDefeated;
+export const activeParticipant=(s:Encounter)=>canTakeTurn(s.participants[s.currentTurnIndex])?s.participants[s.currentTurnIndex]:undefined;
+const first=(ps:Participant[])=>Math.max(0,ps.findIndex(canTakeTurn));
+const finite=(v:unknown,fallback=0)=>typeof v==="number"&&Number.isFinite(v)?v:fallback;
+export function normalizeParticipantInput(input:Input):Input{
+  return {...input,name:input.name.trim()||"Token",type:participantTypes.includes(input.type)?input.type:"unknown",initiative:finite(input.initiative),tieBreaker:typeof input.tieBreaker==="number"&&Number.isFinite(input.tieBreaker)?input.tieBreaker:undefined,conditions:[...new Set(input.conditions.map(x=>x.trim()).filter(Boolean))],notes:input.notes?.trim()||undefined};
+}
+// Accept existing room schema; reject corrupt encounter structures rather than
+// silently overwriting them with an empty encounter.
+export function normalizeEncounter(value:unknown):Encounter{
+  if(!value||typeof value!=="object")throw Error("Invalid initiative encounter");
+  const s=value as Encounter;
+  if(typeof s.id!=="string"||!s.id||typeof s.name!=="string"||!Array.isArray(s.participants))throw Error("Invalid initiative encounter");
+  const ids=new Set<string>();
+  const participants=s.participants.map(p=>{
+    if(!p||typeof p.id!=="string"||!p.id||ids.has(p.id)||typeof p.name!=="string")throw Error("Invalid initiative participant");
+    ids.add(p.id);
+    return {...p,...normalizeParticipantInput({...p,conditions:Array.isArray(p.conditions)?p.conditions.filter(c=>typeof c==="string"):[],notes:typeof p.notes==="string"?p.notes:undefined}),isActive:p.isActive!==false,isDefeated:p.isDefeated===true,isHiddenFromPlayers:p.isHiddenFromPlayers===true};
+  });
+  const index=Math.max(0,Math.min(participants.length-1,Math.floor(finite(s.currentTurnIndex))));
+  const round=Math.max(1,Math.floor(finite(s.round,1)));
+  return {...s,participants,round,currentTurnIndex:canTakeTurn(participants[index])?index:first(participants),hasStarted:s.hasStarted??(round>1||index>0)};
+}
+function retainTurn(s:Encounter,ps:Participant[],fallbackIndex=s.currentTurnIndex):number{
+  const id=activeParticipant(s)?.id;
+  const retained=ps.findIndex(p=>p.id===id&&canTakeTurn(p));
+  if(retained>=0)return retained;
+  if(!ps.length)return 0;
+  const start=Math.min(Math.max(0,fallbackIndex),ps.length);
+  for(let offset=0;offset<ps.length;offset++){const index=(start+offset)%ps.length;if(canTakeTurn(ps[index]))return index;}
+  return 0;
+}
+export function addParticipants(s:Encounter,inputs:Input[],hiddenIds:readonly string[]=[]):Encounter{
+  const linked=new Set(s.participants.map(p=>p.sourceItemId).filter(Boolean));
+  const added:Participant[]=[];
+  for(const input of inputs){
+    if(input.sourceItemId&&linked.has(input.sourceItemId))continue;
+    if(input.sourceItemId)linked.add(input.sourceItemId);
+    added.push({...createParticipant(normalizeParticipantInput(input)),isHiddenFromPlayers:!!input.sourceItemId&&hiddenIds.includes(input.sourceItemId)});
+  }
+  if(!added.length)return s;
+  const participants=[...s.participants,...added];
+  return touchEncounter({...s,participants,currentTurnIndex:retainTurn(s,participants)});
+}
+export function editParticipant(s:Encounter,id:string,input:Input):Encounter{
+  const old=s.participants.find(p=>p.id===id);if(!old)return s;
+  const next={...old,...normalizeParticipantInput(input),sourceItemId:old.sourceItemId,updatedAt:new Date().toISOString()};
+  return touchEncounter({...s,participants:s.participants.map(p=>p.id===id?next:p)});
+}
+export function removeParticipant(s:Encounter,id:string):Encounter{
+  const index=s.participants.findIndex(p=>p.id===id);if(index<0)return s;
+  const participants=s.participants.filter(p=>p.id!==id);
+  return touchEncounter({...s,participants,currentTurnIndex:retainTurn(s,participants,index)});
+}
+export function toggleParticipant(s:Encounter,id:string,field:"isActive"|"isDefeated"|"isHiddenFromPlayers"):Encounter{
+  if(!s.participants.some(p=>p.id===id))return s;
+  const participants=s.participants.map(p=>p.id===id?{...p,[field]:!p[field],updatedAt:new Date().toISOString()}:p);
+  return touchEncounter({...s,participants,currentTurnIndex:retainTurn(s,participants,s.currentTurnIndex+1)});
+}
+export function sortEncounter(s:Encounter):Encounter{
+  const participants=sortParticipantsByInitiative(s.participants);
+  const currentTurnIndex=s.hasStarted?retainTurn(s,participants):first(participants);
+  if(currentTurnIndex===s.currentTurnIndex&&participants.every((p,i)=>p===s.participants[i]))return s;
+  return touchEncounter({...s,participants,currentTurnIndex});
+}
+export function stepEncounter(s:Encounter,direction:1|-1):Encounter{
+  const eligible=s.participants.map((p,i)=>canTakeTurn(p)?i:-1).filter(i=>i>=0);
+  if(!eligible.length)return s;
+  const at=eligible.indexOf(s.currentTurnIndex);
+  if(at<0)return touchEncounter({...s,currentTurnIndex:eligible[0],hasStarted:true});
+  // At the first turn of round one, previous is a genuine no-op.
+  if(direction===-1&&at===0&&s.round===1)return s;
+  const wrapped=direction===1?at===eligible.length-1:at===0;
+  const index=eligible[(at+direction+eligible.length)%eligible.length];
+  return touchEncounter({...s,currentTurnIndex:index,round:s.round+(wrapped?direction:0),hasStarted:true});
+}
+export function canStep(s:Encounter,direction:1|-1):boolean{
+  const eligible=s.participants.filter(canTakeTurn);
+  if(!eligible.length)return false;
+  return direction===1||s.round>1||eligible[0].id!==activeParticipant(s)?.id;
+}
+export function visibleParticipants(s:Encounter,isGm:boolean):Participant[]{
+  return isGm?s.participants:s.participants.filter(p=>!p.isHiddenFromPlayers).map(p=>({...p,notes:undefined}));
+}
+export const newEncounter=()=>createEmptyEncounter();

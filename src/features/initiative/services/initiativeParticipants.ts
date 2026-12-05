@@ -1,4 +1,4 @@
-import { DEFAULT_ENCOUNTER_NAME } from "../initiativeConstants";
+import { DEFAULT_ENCOUNTER_NAME } from "../initiativeConstants.ts";
 import type {
   InitiativeEncounterState,
   InitiativeParticipant,
@@ -21,6 +21,7 @@ export function createEmptyEncounter(): InitiativeEncounterState {
     name: DEFAULT_ENCOUNTER_NAME,
     round: 1,
     currentTurnIndex: 0,
+    hasStarted: false,
     participants: [],
     createdAt: now,
     updatedAt: now,

@@ -1,3 +1,4 @@
+import {setupInitiativeContextMenu} from "./features/initiative/hooks/useInitiativeContextMenu";
 import { setupStatBackground } from "./features/stats/background/setupStatBackground";
 import { setupTokenToolsBackground } from "./features/token-tools/setupTokenToolsBackground";
 
@@ -7,3 +8,5 @@ import { setupTokenToolsBackground } from "./features/token-tools/setupTokenTool
 // All persistent scene/context-menu integrations must be registered here.
 setupStatBackground();
 setupTokenToolsBackground();
+
+setupInitiativeContextMenu();

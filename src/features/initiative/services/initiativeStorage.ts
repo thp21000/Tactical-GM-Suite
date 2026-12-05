@@ -1,75 +1,62 @@
-import OBR, { type Metadata } from "@owlbear-rodeo/sdk";
-import { ROOM_METADATA_KEYS, STORAGE_KEYS } from "../../../core/constants/ids";
-import { isObrReady } from "../../../core/obr/obrReady";
-import { readJson, removeItem, writeJson } from "../../../core/storage/localStorage";
-import type { InitiativeEncounterState } from "../initiativeTypes";
-import { createEmptyEncounter } from "./initiativeParticipants";
+import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
+import {ROOM_METADATA_KEYS,STORAGE_KEYS} from "../../../core/constants/ids";
+import {readJson,writeJson} from "../../../core/storage/localStorage";
+import type {InitiativeEncounterState} from "../initiativeTypes";
+import {createEmptyEncounter} from "./initiativeParticipants";
+import {normalizeEncounter} from "./initiativeEncounter";
 
-type InitiativeMetadata = Metadata & {
-  [ROOM_METADATA_KEYS.INITIATIVE_STATE]?: InitiativeEncounterState;
-};
-
-function readStateFromMetadata(metadata: Metadata): InitiativeEncounterState | null {
-  const state = (metadata as InitiativeMetadata)[ROOM_METADATA_KEYS.INITIATIVE_STATE];
-  return state ?? null;
+const key=ROOM_METADATA_KEYS.INITIATIVE_STATE;
+let emptyRoom:InitiativeEncounterState|undefined;
+let emptyLocal:InitiativeEncounterState|undefined;
+function fromMetadata(metadata:Metadata):InitiativeEncounterState|null{
+  const state=metadata[key];
+  return state==null?null:normalizeEncounter(state);
 }
-
-export async function readInitiativeState(): Promise<InitiativeEncounterState> {
-  if (isObrReady()) {
-    try {
-      const metadata = await OBR.room.getMetadata();
-      return readStateFromMetadata(metadata) ?? createEmptyEncounter();
-    } catch {
-      return createEmptyEncounter();
-    }
+export async function readInitiativeState():Promise<InitiativeEncounterState>{
+  if(OBR.isAvailable){
+    if(!OBR.isReady)throw Error("Owlbear not ready");
+    return fromMetadata(await OBR.room.getMetadata())??(emptyRoom??=createEmptyEncounter());
   }
-
-  return readJson<InitiativeEncounterState>(
-    STORAGE_KEYS.INITIATIVE_FALLBACK_STATE,
-    createEmptyEncounter(),
-  );
+  const state=readJson<unknown>(STORAGE_KEYS.INITIATIVE_FALLBACK_STATE,null);
+  return state==null?(emptyLocal??=createEmptyEncounter()):normalizeEncounter(state);
 }
-
-export async function writeInitiativeState(
-  state: InitiativeEncounterState,
-): Promise<void> {
-  if (isObrReady()) {
-    await OBR.room.setMetadata({
-      [ROOM_METADATA_KEYS.INITIATIVE_STATE]: state,
-    });
-    return;
-  }
-
-  writeJson(STORAGE_KEYS.INITIATIVE_FALLBACK_STATE, state);
-}
-
-export async function resetInitiativeState(): Promise<InitiativeEncounterState> {
-  const state = createEmptyEncounter();
-
-  if (isObrReady()) {
-    await OBR.room.setMetadata({
-      [ROOM_METADATA_KEYS.INITIATIVE_STATE]: state,
-    });
-    return state;
-  }
-
-  removeItem(STORAGE_KEYS.INITIATIVE_FALLBACK_STATE);
-  writeJson(STORAGE_KEYS.INITIATIVE_FALLBACK_STATE, state);
-  return state;
-}
-
-export function subscribeToInitiativeState(
-  onChange: (state: InitiativeEncounterState) => void,
-): () => void {
-  if (!isObrReady()) {
-    return () => undefined;
-  }
-
-  return OBR.room.onMetadataChange((metadata) => {
-    const state = readStateFromMetadata(metadata);
-
-    if (state) {
-      onChange(state);
-    }
+export function subscribeToInitiativeState(onChange:(state:InitiativeEncounterState)=>void):()=>void{
+  if(!OBR.isReady)return ()=>undefined;
+  let previous:string|undefined;
+  return OBR.room.onMetadataChange(metadata=>{
+    try{
+      const state=fromMetadata(metadata);
+      if(!state)return;
+      const signature=JSON.stringify(state);
+      if(signature===previous)return;
+      previous=signature;onChange(state);
+    }catch(error){console.warn("[Initiative metadata]",error);}
   });
 }
+let queue:Promise<unknown>=Promise.resolve();
+// All UI and background mutations read the latest persisted state inside the
+// same origin lock. No write on hydration, subscription, render or no-op.
+export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>InitiativeEncounterState):Promise<InitiativeEncounterState>{
+  const work=async()=>{
+    if(OBR.isAvailable&&(!OBR.isReady||await OBR.player.getRole()!=="GM"))throw Error("Initiative: GM permission required");
+    const current=await readInitiativeState();
+    const next=change(current);
+    if(next===current)return current;
+    if(OBR.isAvailable){
+      if(await OBR.player.getRole()!=="GM")throw Error("Initiative: GM permission required");
+      // JSON round-trip omits undefined optional properties before SDK validation.
+      await OBR.room.setMetadata({[key]:JSON.parse(JSON.stringify(next))});
+    }else if(!writeJson(STORAGE_KEYS.INITIATIVE_FALLBACK_STATE,next))throw Error("Initiative storage unavailable");
+    return next;
+  };
+  const run=async()=>{
+    if(typeof navigator==="undefined"||!navigator.locks)return work();
+    let started=false;
+    try{return await navigator.locks.request("tactical-gm-suite:initiative",()=>{started=true;return work();});}
+    catch(error){if(started)throw error;return work();}
+  };
+  const next=queue.catch(()=>undefined).then(run);
+  queue=next;
+  return next;
+}
+export function resetInitiativeState(){return mutateInitiativeState(()=>createEmptyEncounter());}

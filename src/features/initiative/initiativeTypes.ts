@@ -26,6 +26,8 @@ export type InitiativeEncounterState = {
   name: string;
   round: number;
   currentTurnIndex: number;
+  /** Once a turn has advanced, sorting preserves the active participant. */
+  hasStarted?: boolean;
   participants: InitiativeParticipant[];
   createdAt: string;
   updatedAt: string;
