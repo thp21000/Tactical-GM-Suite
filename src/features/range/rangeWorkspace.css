@@ -1,0 +1,45 @@
+/* Compact tactical workspace; all styles scoped to the Range module. */
+.range-ws{gap:10px;min-width:0}
+.range-ws h2{display:flex;align-items:center;gap:6px}
+.range-section-head{display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0}
+.range-selection-row{display:flex;align-items:end;gap:5px;min-width:0}
+.range-selection-row>.range-field{flex:1}
+.range-field{display:grid;gap:4px;min-width:0;font-size:11px;color:var(--tgm-obr-text-muted)}
+.range-field input,.range-field select{box-sizing:border-box;width:100%;min-width:0;min-height:32px;padding:5px 7px;font:inherit;font-size:12px;color:var(--tgm-obr-text);background:var(--tgm-obr-bg);border:1px solid var(--tgm-obr-border);border-radius:6px}
+.range-field select option{background:var(--tgm-obr-bg);color:var(--tgm-obr-text)}
+.range-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
+.range-fields>.range-field:only-child{grid-column:1/-1}
+.app-shell .range-ws button{min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:11px;padding:6px 8px}
+.app-shell .range-ws button:disabled{opacity:.42;cursor:not-allowed}
+.app-shell .range-ws button.range-icon{display:grid;place-items:center;flex:none;width:30px;height:32px;padding:0;border-radius:6px}
+.app-shell .range-ws button.range-primary{background:var(--tgm-obr-overlay-active);border-color:var(--tgm-obr-accent)}
+.range-grid-meta,.range-equivalents,.range-result-detail{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:10px;color:var(--tgm-obr-text-muted)}
+.range-grid-meta>span,.range-equivalents>span{padding:3px 6px;border:1px solid var(--tgm-obr-border);border-radius:5px}
+.range-warning{color:#e2af62}
+.range-budget{display:grid;gap:3px;padding:9px;border-radius:8px;background:var(--tgm-obr-overlay-active);text-align:center}
+.range-budget span,.range-budget small{font-size:11px;color:var(--tgm-obr-text-muted)}
+.range-budget strong{font-size:25px;font-variant-numeric:tabular-nums}
+.range-result{display:grid;gap:6px;padding:7px 8px;border:1px solid var(--tgm-obr-border);border-radius:8px;background:var(--tgm-ui-glass-soft,var(--tgm-surface-glass));min-width:0}
+.range-result-main{display:flex;align-items:center;gap:6px;min-width:0}
+.range-result-main>svg{flex:none;color:var(--tgm-obr-text-muted)}
+.range-result-name{flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.range-result-name strong{font-size:13px}.range-result-name small{font-size:10px;color:#e2af62}
+.range-result-value{font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.range-result-detail{font-size:11px}.range-result-detail>span{white-space:normal}
+.range-status{font-weight:650;padding:3px 6px;border-radius:5px}
+.range-status[data-status=in-range],.range-counts>[data-status=in-range]{color:#79dba0;background:#263f33}
+.range-status[data-status=out-of-range],.range-counts>[data-status=out-of-range]{color:#ff9797;background:#482d35}
+.range-status[data-status=unknown],.range-counts>[data-status=unknown]{color:#efd091;background:#443b2b}
+.range-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.range-counts>div{display:grid;gap:3px;text-align:center;padding:7px 3px;border-radius:7px}
+.range-counts strong{font-size:19px}.range-counts span{font-size:10px}
+.range-meter{height:5px;background:var(--tgm-obr-border);border-radius:4px;overflow:hidden}
+.range-meter>span{display:block;height:100%;background:#79ba97;border-radius:4px}
+.range-meter[data-status=out-of-range]>span{background:#e78282}
+.app-shell .range-ws button.range-disclosure{justify-content:space-between;background:transparent;box-shadow:none;border:0;padding:2px;color:var(--tgm-obr-text)}
+.range-preset-new{display:grid;gap:7px;padding:7px 0}
+.range-preset-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--tgm-obr-border);padding-top:5px;font-size:11px}
+.range-preset-row strong{flex:1;overflow-wrap:anywhere;min-width:0}
+.range-preset-row small{color:var(--tgm-obr-text-muted)}
+.range-confirm{display:flex;flex-wrap:wrap;gap:6px}.range-confirm>p{width:100%}
+@media(max-width:350px){.range-result-main>svg{display:none}.range-result-value{font-size:13px}.range-fields{gap:4px}.range-ws .core-ws-tabs button{font-size:10px}}

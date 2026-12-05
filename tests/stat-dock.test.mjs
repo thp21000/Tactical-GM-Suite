@@ -769,3 +769,45 @@ test("initiative presentation identifies actual turns and protects hidden tokens
  assert.equal(canPresentTurn({...p,isActive:false},true,{visible:true}),false);
  assert.deepEqual(centeredViewportPosition({x:50,y:-40},{x:350,y:180},1000,600),{x:200,y:80});
 });
+
+
+test("range distance converts both scale systems, handles invalid scales and pixel presets",async()=>{
+ const {parseGridScale,unitToPixels,formatDistance}=await import("../src/features/range/services/rangeUnits.ts");
+ const {createMeasurement}=await import("../src/features/range/services/rangeGeometry.ts");
+ const origin={id:"a",itemId:"a",name:"A",center:{x:0,y:0},bounds:{minX:-50,maxX:50,minY:-50,maxY:50,width:100,height:100}};
+ const target={id:"b",itemId:"b",name:"B",center:{x:300,y:400},bounds:{minX:250,maxX:350,minY:350,maxY:450,width:100,height:100}};
+ const preset={id:"p",name:"Test",unit:"meters",value:7.62,isDefault:false};
+ const prefs={measurementMode:"center-to-center",defaultUnit:"grid",presets:[preset],selectedPresetId:"p"};
+ const grid={dpi:100,rawScale:"5 ft"};
+ const m=createMeasurement(origin,target,grid,prefs);
+ assert.equal(m.distancePixels,500);assert.equal(m.distanceGrid,5);assert.equal(m.distanceFeet,25);
+ assert.ok(Math.abs(m.distanceMeters-7.62)<1e-8);assert.equal(m.status,"in-range");
+ assert.ok(Math.abs(unitToPixels(25,"feet",{dpi:100,rawScale:"1.524 m"})-500)<1e-8);
+ assert.equal(parseGridScale("0 ft").unit,"unknown");
+ assert.equal(parseGridScale("1,5 m").value,1.5);
+ assert.equal(createMeasurement(origin,target,{},prefs).distanceGrid,undefined);
+ assert.equal(createMeasurement(origin,target,{},prefs).status,"unknown");
+ assert.equal(formatDistance(createMeasurement(origin,target,{},prefs),"grid"),"—");
+ assert.equal(createMeasurement(origin,target,{}, {...prefs,rangeOverride:500,rangeOverrideUnit:"pixels"}).status,"in-range");
+ const edge=createMeasurement(origin,target,grid,{...prefs,measurementMode:"edge-to-edge"});
+ assert.ok(Math.abs(edge.distancePixels-Math.hypot(200,300))<1e-8);
+ assert.equal(createMeasurement(origin,{...target,bounds:undefined},grid,{...prefs,measurementMode:"edge-to-edge"}).status,"unknown");
+ assert.equal(createMeasurement(origin,target,grid,{...prefs,rangeOverride:0,rangeOverrideUnit:"pixels"}).status,"out-of-range");
+});
+test("range movement budget accounts for actions, terrain, remaining distance and unknown units",async()=>{
+ const {movementBudget,movementResult}=await import("../src/features/range/services/rangeMovement.ts");
+ const m={distancePixels:500,distanceGrid:5,distanceFeet:25,distanceMeters:7.62};
+ assert.equal(movementBudget(6,2),12);assert.equal(movementBudget(6,4),undefined);
+ assert.deepEqual(movementResult(m,"grid",6,2,2),{distance:5,budget:12,cost:10,remaining:2,reachable:true,requiredActions:2});
+ assert.equal(movementResult(m,"grid",6,1,2).remaining,-4);
+ assert.equal(movementResult(m,"grid",6,1,2).reachable,false);
+ assert.equal(movementResult({...m,distanceFeet:undefined},"feet",25,1,1),undefined);
+ assert.equal(movementResult({...m,usedCenterFallback:true},"grid",6,1,1),undefined);
+ assert.equal(movementResult({...m,distanceGrid:0},"grid",0,1,1).requiredActions,0);
+});
+test("range section dictionaries match and selection never measures the origin as a target",async()=>{
+ const fr=(await import("../src/features/range/i18n/fr.ts")).default,en=(await import("../src/features/range/i18n/en.ts")).default;
+ assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());
+ const {currentRangeSelection}=await import("../src/features/range/services/rangeSelectionMemory.ts");
+ const a={id:"a"},b={id:"b"};assert.deepEqual(currentRangeSelection([a,b],"a",["a","b"]),{origin:a,targets:[b]});
+});

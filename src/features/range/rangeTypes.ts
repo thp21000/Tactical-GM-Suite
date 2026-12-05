@@ -33,7 +33,8 @@ export type RangeMeasurement = {
   origin: RangeTrackedItem;
   target: RangeTrackedItem;
   distancePixels: number;
-  distanceGrid: number;
+  distanceGrid?: number;
+  usedCenterFallback?: boolean;
   distanceFeet?: number;
   distanceMeters?: number;
   selectedPresetId?: string;
@@ -45,6 +46,12 @@ export type RangePreferences = {
   defaultUnit: RangeDistanceUnit;
   selectedPresetId?: string;
   presets: RangePreset[];
+  movementSpeed?: number;
+  movementUnit?: RangeDistanceUnit;
+  movementActions?: number;
+  movementTerrain?: 1 | 2 | 3;
+  rangeOverride?: number;
+  rangeOverrideUnit?: RangeDistanceUnit;
 };
 
 export type RangeGridInfo = {

@@ -14,13 +14,15 @@ export function useRangeState(gridInfo: RangeGridInfo, items:Item[], itemsReady:
   const [targetMemory,setTargetMemory]=useRememberedText("range/targets","[]");
   const targetIds=useMemo(()=>decodeRangeSelection(targetMemory),[targetMemory]);
   const [resolved,setResolved]=useState<RangeTrackedItem[]>([]);
+  const [resolving,setResolving]=useState(false);
   const selection=useMemo(()=>currentRangeSelection(itemsReady?items:[],originId,targetIds),[items,itemsReady,originId,targetIds]);
   useEffect(()=>{
     let active=true;
     const selected=[...(selection.origin?[selection.origin]:[]),...selection.targets];
     const unique=[...new Map(selected.map(item=>[item.id,item])).values()];
-    if(!unique.length){setResolved([]);return;}
-    void itemsToTrackedItems(unique).then(next=>{if(active)setResolved(next);}).catch(()=>{if(active)setResolved([]);});
+    if(!unique.length){setResolved([]);setResolving(false);return;}
+    setResolving(true);
+    void itemsToTrackedItems(unique).then(next=>{if(active)setResolved(next);}).catch(()=>{if(active)setResolved([]);}).finally(()=>{if(active)setResolving(false);});
     return()=>{active=false;};
   },[selection]);
   const resolvedById=useMemo(()=>new Map(resolved.map(item=>[item.itemId,item])),[resolved]);
@@ -41,6 +43,9 @@ export function useRangeState(gridInfo: RangeGridInfo, items:Item[], itemsReady:
   const addTargets = useCallback((nextTargets: RangeTrackedItem[]) => {
     setTargetMemory(current=>encodeRangeSelection([...decodeRangeSelection(current),...nextTargets.map(target=>target.itemId)]));
   },[setTargetMemory]);
+  const selectOrigin=useCallback((id:string)=>setOriginId(id),[setOriginId]);
+  const addTargetId=useCallback((id:string)=>setTargetMemory(current=>encodeRangeSelection([...decodeRangeSelection(current),id])),[setTargetMemory]);
+  const removeTarget=useCallback((id:string)=>setTargetMemory(current=>encodeRangeSelection(decodeRangeSelection(current).filter(x=>x!==id))),[setTargetMemory]);
   const clearTargets=useCallback(()=>setTargetMemory("[]"),[setTargetMemory]);
   const clearOrigin=useCallback(()=>setOriginId(""),[setOriginId]);
 
@@ -53,12 +58,13 @@ export function useRangeState(gridInfo: RangeGridInfo, items:Item[], itemsReady:
   }, []);
 
   const setSelectedPresetId = useCallback((selectedPresetId: string) => {
-    setPreferences((current) => ({ ...current, selectedPresetId }));
+    setPreferences((current) => ({ ...current, selectedPresetId,rangeOverride:undefined }));
   }, []);
 
   const addPreset = useCallback((name: string, value: number, unit: RangeDistanceUnit) => {
+    if(!name.trim()||!Number.isFinite(value)||value<0)return;
     const preset = createRangePreset(name, value, unit);
-    setPreferences((current) => ({ ...current, selectedPresetId: preset.id, presets: [...current.presets, preset] }));
+    setPreferences((current) => ({ ...current, selectedPresetId: preset.id,rangeOverride:undefined, presets: [...current.presets, preset] }));
   }, []);
 
   const removePreset = useCallback((presetId: string) => {
@@ -69,12 +75,13 @@ export function useRangeState(gridInfo: RangeGridInfo, items:Item[], itemsReady:
   }, []);
 
   const resetPresets = useCallback(() => {
-    setPreferences((current) => ({ ...current, presets: defaultRangePresets, selectedPresetId: defaultRangePresets[0]?.id }));
+    setPreferences((current) => ({ ...current, presets: defaultRangePresets, selectedPresetId: defaultRangePresets[0]?.id,rangeOverride:undefined }));
   }, []);
 
   const resetPreferences = useCallback(() => {
     setPreferences(resetRangePreferences());
   }, []);
 
-  return { addPreset, addTargets, clearOrigin, clearTargets, measurements, origin, preferences, removePreset, resetPreferences, resetPresets, setDefaultUnit, setMeasurementMode, setOrigin, setSelectedPresetId, targets };
+  const updatePreferences=useCallback((patch:Partial<RangePreferences>)=>setPreferences(current=>({...current,...patch})),[]);
+  return { originId,targetIds,selectOrigin,addTargetId,removeTarget,resolving,updatePreferences, addPreset, addTargets, clearOrigin, clearTargets, measurements, origin, preferences, removePreset, resetPreferences, resetPresets, setDefaultUnit, setMeasurementMode, setOrigin, setSelectedPresetId, targets };
 }

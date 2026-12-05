@@ -25,6 +25,6 @@ export function encodeRangeSelection(ids:unknown):string{
 export function currentRangeSelection<T extends {id:string}>(items:readonly T[],originId:string,targets:readonly string[]){
   const byId=new Map(items.map(item=>[item.id,item]));
   const origin=byId.get(originId);
-  const selected=targets.flatMap(id=>{const item=byId.get(id);return item?[item]:[];});
+  const selected=targets.flatMap(id=>{const item=byId.get(id);return item&&id!==originId?[item]:[];});
   return {origin,targets:selected};
 }
