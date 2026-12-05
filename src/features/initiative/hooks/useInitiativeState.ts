@@ -15,7 +15,7 @@ export function useInitiativeState(obr:ObrReadyState){
  useEffect(()=>{
    const epoch=++generation.current;
    let alive=true,roleRevision=0;
-   setLoaded(false);setRole(null);setError(null);
+   setLoaded(false);setRole(null);setError(null);setBusy(false);
    if(obr.isAvailable&&!obr.isReady)return;
    const update=(state:InitiativeEncounterState)=>{revision.current++;if(alive){setEncounter(state);setLoaded(true);}};
    const off=subscribeToInitiativeState(update);
@@ -40,7 +40,7 @@ export function useInitiativeState(obr:ObrReadyState){
    }catch(e){if(epoch===generation.current)setError(e instanceof Error?e.message:String(e));return false;}
    finally{pending.current=false;if(epoch===generation.current)setBusy(false);}
  },[loaded,isGm]);
- return {encounter,activeParticipant:activeParticipant(encounter),isGm,loaded,busy,error,retry:()=>setRetry(n=>n+1),
+ return {encounter,activeParticipant:activeParticipant(encounter),isGm,roleKnown:role!==null,loaded,busy,error,retry:()=>setRetry(n=>n+1),
    addParticipant:(input:InitiativeParticipantInput)=>change(s=>addParticipants(s,[input])),
    updateParticipant:(id:string,input:InitiativeParticipantInput)=>change(s=>editParticipant(s,id,input)),
    removeParticipant:(id:string)=>change(s=>removeParticipant(s,id)),

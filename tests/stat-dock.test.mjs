@@ -622,3 +622,5 @@ test("initiative linked additions deduplicate and hidden participants are exclud
  assert.equal(visibleParticipants(publicState,false)[0].notes,undefined);
  assert.equal(visibleParticipants(publicState,true).length,2);
 });
+
+test("initiative interface dictionaries have matching keys",async()=>{const fr=(await import("../src/features/initiative/i18n/fr.ts")).default;const en=(await import("../src/features/initiative/i18n/en.ts")).default;assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());});

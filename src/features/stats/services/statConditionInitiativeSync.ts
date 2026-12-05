@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import {ROOM_METADATA_KEYS} from "../../../core/constants/ids";
 import type { InitiativeEncounterState } from "../../initiative/initiativeTypes";
 import {
   readInitiativeState,
@@ -176,7 +177,7 @@ export function setupStatConditionInitiativeSync(): () => void {
   };
 
   void OBR.room.getMetadata().then(metadata=>{
-    if(metadata["fr.quentin.tactical-gm-suite/initiative-state"]!=null) return readInitiativeState().then(enqueue);
+    if(metadata[ROOM_METADATA_KEYS.INITIATIVE_STATE]!=null) return readInitiativeState().then(enqueue);
   }).catch(()=>undefined);
   const unsubscribe = subscribeToInitiativeState(enqueue);
 
