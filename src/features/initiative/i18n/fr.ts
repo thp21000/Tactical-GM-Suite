@@ -67,7 +67,7 @@ const dictionary:LocaleDictionary={
   "initiative.endCombat": "Fin du combat",
   "initiative.noCombat": "Aucun combat en cours",
   "initiative.prepare": "Prépare les participants par clic droit, puis démarre le combat.",
-  "initiative.confirmEnd": "Terminer le combat ? La liste sera vidée et les Conditions liées à la rencontre expireront.",
+  "initiative.confirmEnd": "Terminer le combat ? Seuls les participants à 0 PV seront retirés. Les autres resteront dans l’Initiative et les Conditions liées à la rencontre expireront.",
   "initiative.ac": "CA",
   "initiative.hp": "PV",
   "initiative.tempHp": "PVT",

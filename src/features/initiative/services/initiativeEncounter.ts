@@ -148,7 +148,9 @@ export function startCombat(s:Encounter):Encounter{
 }
 export function endCombat(s:Encounter):Encounter{
   if(!isCombatActive(s))return s;
-  return touchEncounter({...s,combatActive:false,hasStarted:false,participants:[],currentTurnIndex:0});
+  // isDefeated is refreshed from explicit HP trackers before mutations.
+  const participants=sortParticipantsByInitiative(s.participants.filter(p=>!p.isDefeated));
+  return touchEncounter({...s,combatActive:false,hasStarted:false,participants,currentTurnIndex:first(participants),round:1});
 }
 export function reconcileDefeated(s:Encounter,bySource:ReadonlyMap<string,boolean>):Encounter{
   let changed=false;

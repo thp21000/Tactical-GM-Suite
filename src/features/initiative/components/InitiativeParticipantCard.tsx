@@ -24,9 +24,9 @@ export function InitiativeParticipantCard({grouped=false,participant:p,isCurrent
    if(!busy&&scoreDraft.trim()&&Number.isFinite(value)&&value!==p.initiative)await onUpdateInitiative(p.id,value);
  }
  const summary=vitals.kind==="exact"&&(vitals.ac!==undefined||vitals.hp||vitals.tempHp!==undefined)?<span className="init-vitals">
+      {vitals.ac!==undefined?<span><strong>{tr("ac")}</strong> {vitals.ac}</span>:null}
       {vitals.hp?<span><strong>{tr("hp")}</strong> {vitals.hp.current}/{vitals.hp.max}</span>:null}
       {vitals.tempHp!==undefined?<span><strong>{tr("tempHp")}</strong> {vitals.tempHp}</span>:null}
-      {vitals.ac!==undefined?<span><strong>{tr("ac")}</strong> {vitals.ac}</span>:null}
    </span>:vitals.kind==="qualitative"&&vitals.health?<span className="init-vitals"><span className="init-health-state" data-health={vitals.health}>{tr("health."+vitals.health)}</span></span>:null;
  return <article className="init-participant" data-current={isCurrentTurn} data-inactive={!p.isActive||p.isDefeated}>
    <div className="init-row">

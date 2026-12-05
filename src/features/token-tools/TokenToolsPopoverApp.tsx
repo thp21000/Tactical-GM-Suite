@@ -151,7 +151,9 @@ export function TokenToolsPopoverApp() {
 
   const assignment = item ? readTokenPlayerAssignment(item) : undefined;
   const tracked = item ? isStatTokenTrackedItem(item) : false;
-  const inInitiative=!!item&&!!initiative?.participants.some(p=>p.sourceItemId===item.id);
+  const participant=item?initiative?.participants.find(p=>p.sourceItemId===item.id):undefined;
+  const inInitiative=!!participant;
+  const inGroup=!!participant?.groupId;
   const selectedPlayer = useMemo(
     () => players.find((player) => player.id === assignment?.playerId),
     [assignment?.playerId, players],
@@ -205,6 +207,8 @@ export function TokenToolsPopoverApp() {
          const next=await mutateInitiativeState(s=>{
            const group=s.participants.find(p=>p.groupId===newId);
            if(groupId!=="new"&&!group)throw Error("Group no longer exists");
+           // Membership may have changed while the modal was open.
+           if(s.participants.some(p=>p.sourceItemId===fresh.id))throw Error("Token already in initiative");
            return assignParticipantGroup(s,{...initiativeInputForItem(fresh),groupId:newId,groupName:group?.groupName??groupName.trim(),isActive:!groupInactive});
          });
          setInitiative(next);
@@ -327,22 +331,33 @@ export function TokenToolsPopoverApp() {
           <span />
         </button>
 
-        <button className="token-tools__row" disabled={busy||!initiative||(!tracked&&!inInitiative)} type="button" onClick={()=>void run(async()=>{
+        {!inGroup?<button className="token-tools__row" disabled={busy||!initiative||(!tracked&&!inInitiative)} type="button" onClick={()=>void run(async()=>{
+          const [fresh]=await OBR.scene.items.getItems([item.id]);
           const next=await mutateInitiativeState(s=>{
             const existing=s.participants.find(p=>p.sourceItemId===item.id);
-            if(inInitiative)return existing?removeParticipant(s,existing.id):s;
-            return existing?s:addParticipants(s,[initiativeInputForItem(item)]);
+            if(inInitiative)return existing&&!existing.groupId?removeParticipant(s,existing.id):s;
+            if(existing||!fresh||!isStatTokenTrackedItem(fresh))return s;
+            // Solo is an explicit choice, independent of the last saved group.
+            return addParticipants(s,[{...initiativeInputForItem(fresh),groupId:undefined,groupName:undefined}]);
           });
           setInitiative(next);
         })}>
           {inInitiative?<Minus size={16} aria-hidden="true"/>:<Plus size={16} aria-hidden="true"/>}
           <span>{t(inInitiative?"tokenTools.initiative.remove":"tokenTools.initiative.add")}</span><span/>
-        </button>
-        <button className="token-tools__row" disabled={busy||!tracked||!initiative} type="button" onClick={()=>void run(async()=>{
+        </button>:null}
+        {(!inInitiative||inGroup)?<button className="token-tools__row" disabled={busy||!initiative||(!tracked&&!inGroup)} type="button" onClick={()=>void run(async()=>{
+          if(inGroup){
+            const next=await mutateInitiativeState(s=>{
+              const existing=s.participants.find(p=>p.sourceItemId===item.id);
+              return existing?.groupId?removeParticipant(s,existing.id):s;
+            });
+            setInitiative(next);
+            return;
+          }
           const url=new URL(window.location.href);
           url.searchParams.set("itemId",item.id);url.searchParams.set("groupDialog","1");
           await OBR.modal.open({id:GROUP_MODAL_ID,url:url.href,width:360,height:300});
-        })}><Plus size={16}/><span>{t("tokenTools.initiative.groupAdd")}</span><ChevronRight size={15}/></button>
+        })}>{inGroup?<Minus size={16}/>:<Plus size={16}/>}<span>{t(inGroup?"tokenTools.initiative.groupRemove":"tokenTools.initiative.groupAdd")}</span>{inGroup?<span/>:<ChevronRight size={15}/>}</button>:null}
         <button
           className="token-tools__row"
           disabled={busy}

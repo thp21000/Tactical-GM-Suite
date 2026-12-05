@@ -67,7 +67,7 @@ const dictionary:LocaleDictionary={
   "initiative.endCombat": "End combat",
   "initiative.noCombat": "No combat in progress",
   "initiative.prepare": "Prepare participants using the context menu, then start combat.",
-  "initiative.confirmEnd": "End combat? The list will be cleared and encounter-bound conditions will expire.",
+  "initiative.confirmEnd": "End combat? Only participants at 0 HP will be removed. The others will remain in Initiative and encounter-bound conditions will expire.",
   "initiative.ac": "AC",
   "initiative.hp": "HP",
   "initiative.tempHp": "THP",

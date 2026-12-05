@@ -647,7 +647,7 @@ test("combat lifecycle, automatic sort, zero HP defeat and recovery",async()=>{
  s=reconcileDefeated(s,new Map([["A",true]]));assert.equal(activeParticipant(s).name,"B");
  assert.equal(reconcileDefeated(s,new Map([["A",true]])),s);
  s=reconcileDefeated(s,new Map([["A",false]]));assert.equal(s.participants[0].isDefeated,false);
- const ended=endCombat(s);assert.equal(ended.id,s.id);assert.equal(isCombatActive(ended),false);assert.equal(ended.participants.length,0);
+ const ended=endCombat(s);assert.equal(ended.id,s.id);assert.equal(isCombatActive(ended),false);assert.equal(ended.participants.length,2);
  assert.notEqual(startCombat(ended).id,ended.id);
 });
 
@@ -732,4 +732,20 @@ test("initiative token profile and map visibility preserve previously hidden tok
  assert.deepEqual(initiativeVisibility(false,true,false),{visible:true,marker:undefined});
  assert.deepEqual(initiativeVisibility(false,undefined,true),{visible:false,marker:false});
  assert.deepEqual(initiativeVisibility(false,false,false),{visible:false,marker:undefined});
+});
+
+test("end combat removes only defeated participants and retains living groups and inactive reinforcements",async()=>{
+ const {addParticipants,startCombat,endCombat,isCombatActive,reconcileDefeated,stepEncounter}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const make=(name,initiative,extra={})=>({name,initiative,sourceItemId:name,type:"enemy",conditions:[],...extra});
+ let s=startCombat(addParticipants(createEmptyEncounter(),[make("Solo",25),make("Dead",20,{groupId:"g",groupName:"Group"}),make("Alive",20,{groupId:"g",groupName:"Group",notes:"keep"}),make("Staged",10,{isActive:false}),make("No HP tracker",5)]));
+ s=reconcileDefeated(s,new Map([["Dead",true],["Alive",false]]));
+ s=stepEncounter(s,1);
+ const ended=endCombat(s);
+ assert.equal(ended.id,s.id);assert.equal(isCombatActive(ended),false);assert.equal(ended.round,1);
+ assert.deepEqual(ended.participants.map(p=>p.name),["Solo","Alive","Staged","No HP tracker"]);
+ assert.equal(ended.participants.find(p=>p.name==="Alive").groupId,"g");
+ assert.equal(ended.participants.find(p=>p.name==="Alive").notes,"keep");
+ assert.equal(ended.participants.find(p=>p.name==="Staged").isActive,false);
+ const restarted=startCombat(ended);assert.notEqual(restarted.id,ended.id);assert.equal(restarted.round,1);assert.deepEqual(restarted.participants.map(p=>p.id),ended.participants.map(p=>p.id));
 });

@@ -12,6 +12,7 @@ const fr = {
   "tokenTools.error.update": "Impossible de mettre à jour le token.",
   "tokenTools.initiative.add": "Ajouter à l’Initiative",
   "tokenTools.initiative.remove": "Retirer de l’Initiative",
+  "tokenTools.initiative.groupRemove": "Retirer de l’Initiative groupé",
   "tokenTools.initiative.groupAdd": "Ajouter à l’Initiative groupé",
   "tokenTools.initiative.groupSelect": "Sélectionner un groupe",
   "tokenTools.initiative.groupChoose": "Choisir un groupe…",
