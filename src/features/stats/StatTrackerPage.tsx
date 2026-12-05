@@ -1,4 +1,8 @@
 import { useMemo, useState } from "react";
+import { Plus, Search, X, Layers, Settings, List } from "lucide-react";
+import { searchStatGroups } from "./services/statPanelSearch";
+import { StatConfirmAction } from "./components/StatConfirmAction";
+import "./statPanelWorkspace.css";
 import type { ObrReadyState } from "../../core/obr/obrReady";
 import { useI18n } from "../../i18n";
 import { Panel } from "../../shared/components/Panel";
@@ -8,7 +12,6 @@ import { StatRoomSettingsPanel } from "./components/StatRoomSettingsPanel";
 import { StatTokenForm } from "./components/StatTokenForm";
 import { StatTrackedTokenBlock } from "./components/StatTrackedTokenBlock";
 import { StatTrackerEmptyState } from "./components/StatTrackerEmptyState";
-import { StatTrackerToolbar } from "./components/StatTrackerToolbar";
 import { useStatPermissionViewer } from "./hooks/useStatPermissionViewer";
 import { useStatSceneTokenBindings } from "./hooks/useStatSceneTokenBindings";
 import { useStatTokenOverlayAutoSync } from "./hooks/useStatTokenOverlayAutoSync";
@@ -23,8 +26,8 @@ type Props = {
 export function StatTrackerPage({ obr }: Props) {
   const { t } = useI18n();
   const [formOpen, setFormOpen] = useState(false);
-  const [presetPanelOpen, setPresetPanelOpen] = useState(false);
-  const [settingsPanelOpen, setSettingsPanelOpen] = useState(false);
+  const [view, setView] = useState<"tokens" | "presets" | "settings">("tokens");
+  const [query, setQuery] = useState("");
   const stats = useStatTrackerState(obr.isReady);
   const { isGm, viewer } = useStatPermissionViewer(obr.isReady);
 
@@ -66,70 +69,62 @@ export function StatTrackerPage({ obr }: Props) {
     tokens: sceneBindings.sceneTokens,
   });
 
+  const activeView = isGm ? view : "tokens";
+  const searchedGroups = useMemo(() => searchStatGroups(visibleDisplayGroups, query), [visibleDisplayGroups, query]);
+  const count = visibleDisplayGroups.reduce((total, group) => total + group.tokens.length, 0);
+  const views = [
+    {id: "tokens", label: "Tokens", Icon: List},
+    {id: "presets", label: "Presets", Icon: Layers},
+    {id: "settings", label: "Réglages", Icon: Settings},
+  ] as const;
+
   return (
     <StatScrollBoundary>
+      <header className="stat-workspace__heading">
+        <div>
+          <h1>Stats</h1>
+          <p>{count} {count === 1 ? "token suivi" : "tokens suivis"}</p>
+        </div>
+        {isGm && activeView === "tokens" ? (
+          <button type="button" className="stat-ws-primary" onClick={() => setFormOpen(open => !open)}
+            aria-expanded={formOpen}>
+            {formOpen ? <X size={15}/> : <Plus size={15}/>} {formOpen ? "Fermer" : "Token"}
+          </button>
+        ) : null}
+      </header>
       {isGm ? (
-        <Panel>
-          <StatTrackerToolbar
-            isFormOpen={formOpen}
-            onReset={stats.resetTracker}
-            onToggleForm={() => setFormOpen((current) => !current)}
-          />
+        <nav className="stat-workspace__nav" aria-label="Sections Stats">
+          {views.map(({id, label, Icon}) => (
+            <button type="button" key={id} aria-pressed={activeView === id} onClick={() => setView(id)}>
+              <Icon size={15} aria-hidden="true"/>{label}
+            </button>
+          ))}
+        </nav>
+      ) : null}
 
-          <div className="stat-card__actions">
-            <button
-              className="button"
-              type="button"
-              onClick={() => setPresetPanelOpen((current) => !current)}
-            >
-              {presetPanelOpen ? "Masquer les presets" : "Gérer les presets"}
-            </button>
-            <button
-              className="button"
-              type="button"
-              onClick={() => setSettingsPanelOpen((current) => !current)}
-            >
-              {settingsPanelOpen
-                ? t("stats.settings.hide")
-                : t("stats.settings.show")}
-            </button>
+      <section hidden={activeView !== "tokens"} className="stat-workspace__view" aria-label="Tokens suivis">
+        {isGm && formOpen ? (
+          <div className="stat-ws-surface stat-ws-form">
+            <h2>Ajouter un token manuellement</h2>
+            <StatTokenForm onCancel={() => setFormOpen(false)}
+              onSubmit={input => { stats.addToken(input); setFormOpen(false); }} />
           </div>
-
-          {formOpen ? (
-            <StatTokenForm
-              onSubmit={(input) => {
-                stats.addToken(input);
-                setFormOpen(false);
-              }}
-            />
-          ) : null}
-        </Panel>
-      ) : null}
-
-      {isGm && settingsPanelOpen ? (
-        <Panel title={t("stats.settings.title")}>
-          <StatRoomSettingsPanel enabled={obr.isReady} />
-        </Panel>
-      ) : null}
-
-      {isGm && presetPanelOpen ? (
-        <Panel title="Presets Stats">
-          <StatPresetManager
-            presets={stats.presets}
-            onAddTracker={stats.addTrackerToPreset}
-            onRemoveTracker={stats.removeTrackerFromPreset}
-            onResetPreset={stats.resetPreset}
-            onResetPresets={stats.resetPresets}
-          />
-        </Panel>
-      ) : null}
-
-      <Panel title="Tokens suivis">
+        ) : null}
+        {count > 0 ? (
+          <div className="stat-ws-search">
+            <Search size={16} aria-hidden="true"/>
+            <input aria-label="Rechercher un token" placeholder="Rechercher un token…" value={query}
+              onChange={event => setQuery(event.target.value)} />
+            {query ? <button type="button" aria-label="Effacer la recherche" onClick={() => setQuery("")}><X size={15}/></button> : null}
+          </div>
+        ) : null}
         {visibleDisplayGroups.length === 0 ? (
-          <StatTrackerEmptyState />
+          <StatTrackerEmptyState isGm={isGm}/>
+        ) : searchedGroups.length === 0 ? (
+          <p className="stat-ws-empty">Aucun token correspondant à cette recherche.</p>
         ) : (
-          <div className="stat-list">
-            {visibleDisplayGroups.map((group) => (
+          <div className="stat-list stat-ws-list">
+            {searchedGroups.map((group) => (
               <StatTrackedTokenBlock
                 key={group.id}
                 group={group}
@@ -148,7 +143,27 @@ export function StatTrackerPage({ obr }: Props) {
             ))}
           </div>
         )}
-      </Panel>
+      </section>
+      {isGm && activeView === "presets" ? (
+        <section className="stat-workspace__view" aria-label="Presets Stats">
+          <StatPresetManager presets={stats.presets} onAddTracker={stats.addTrackerToPreset}
+            onRemoveTracker={stats.removeTrackerFromPreset} onResetPreset={stats.resetPreset}
+            onResetPresets={stats.resetPresets} />
+        </section>
+      ) : null}
+      {isGm && activeView === "settings" ? (
+        <section className="stat-workspace__view" aria-label="Réglages Stats">
+          <Panel title={t("stats.settings.title")}>
+            <StatRoomSettingsPanel enabled={obr.isReady} />
+          </Panel>
+          <div className="stat-ws-surface stat-ws-danger-zone">
+            <h2>Maintenance</h2>
+            <p>Réinitialiser les données Stats et retirer les profils liés de la scène active.</p>
+            <StatConfirmAction label="Réinitialiser Stats" confirmLabel="Confirmer la réinitialisation"
+              onConfirm={stats.resetTracker}/>
+          </div>
+        </section>
+      ) : null}
     </StatScrollBoundary>
   );
 }

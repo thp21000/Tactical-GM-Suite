@@ -1,3 +1,4 @@
+import {searchStatGroups} from "../src/features/stats/services/statPanelSearch.ts";
 import {preserveRecordOrder} from "../src/features/stats/services/statUiStability.ts";
 import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrder.ts";
 import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional, BAR_ICON_SATURATION_STEP, barIconSaturation, barIconFilename, interpolateIconChannel} from "../src/features/stats/services/statTrackerNumbers.ts";
@@ -293,4 +294,15 @@ test("intermediate RGB saturation is a linear interpolation with exact endpoints
    assert.equal(interpolateIconChannel(color,gray,0),gray);
    assert.equal(interpolateIconChannel(color,gray,50),Math.round((color+gray)/2));
  }
+});
+
+test("Stats workspace search preserves permission-filtered groups and tracker order",()=>{
+ const a={id:"a",name:"Éliane",assignedPlayerName:"Alice",trackers:[{id:"1"},{id:"2"}]};
+ const b={id:"b",name:"Loup",trackers:[]};
+ const groups=[{id:"g",name:"Groupe forêt",tokens:[a,b]}];
+ assert.equal(searchStatGroups(groups,""),groups);
+ assert.deepEqual(searchStatGroups(groups,"eliane alice")[0].tokens,[a]);
+ assert.deepEqual(searchStatGroups(groups,"foret")[0].tokens,[a,b]);
+ assert.deepEqual(searchStatGroups(groups,"absent"),[]);
+ assert.equal(searchStatGroups(groups,"eliane")[0].tokens[0],a);
 });

@@ -1,12 +1,15 @@
 import { useState } from "react";
+import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Wrench } from "lucide-react";
+import { StatConfirmAction } from "./StatConfirmAction";
+import { useStatTokenOverlaySync } from "../hooks/useStatTokenOverlaySync";
+import { createOrUpdateTokenOverlay, deleteTokenOverlay } from "../services/statTokenOverlayObrSync";
 import type { TrackerMoveDirection } from "../services/statTrackerOrder";
-import { Badge } from "../../../shared/components/Badge";
-import { Button } from "../../../shared/components/Button";
 import { CollapsibleSection } from "../../../shared/components/CollapsibleSection";
 import { STAT_TOKEN_TYPE_LABELS } from "../services/statLabels";
 import { canViewerEditTracker, type StatPermissionViewer } from "../services/statPermissions";
 import type {
   StatDisplayGroup,
+  StatTrackedToken,
   StatTokenInput,
   StatTrackerInput,
 } from "../statTypes";
@@ -15,7 +18,6 @@ import { StatTokenDisplayPreview } from "./StatTokenDisplayPreview";
 import { StatTokenSyncPreview } from "./StatTokenSyncPreview";
 import { StatTokenOverlayPlanPreview } from "./StatTokenOverlayPlanPreview";
 import { StatTokenOverlaySvgPreview } from "./StatTokenOverlaySvgPreview";
-import { StatTokenObrOverlayPreparePreview } from "./StatTokenObrOverlayPreparePreview";
 import { StatTrackerCard } from "./StatTrackerCard";
 import { StatTrackerForm } from "./StatTrackerForm";
 
@@ -38,177 +40,139 @@ type Props = {
   ) => void;
 };
 
-function formatCount(value: number, singular: string, plural: string): string {
-  return `${value} ${value > 1 ? plural : singular}`;
-}
-
-function getPlayerAssignmentLabel(token: {
-  assignedPlayerId?: string;
-  assignedPlayerName?: string;
-}): string | null {
-  if (token.assignedPlayerName) return token.assignedPlayerName;
-  if (token.assignedPlayerId) return token.assignedPlayerId;
-  return null;
-}
-
-function getTokenInstanceKey(token: { id: string; sourceItemId?: string }): string {
+function getTokenInstanceKey(token: StatTrackedToken): string {
   return `${token.id}:${token.sourceItemId ?? "manual"}`;
 }
 
-export function StatTrackedTokenBlock({
-  group,
-  isGm,
-  viewer,
-  onAddTracker,
-  onApplyPreset,
-  onChangeTrackerValue,
-  onRemoveToken,
-  onRemoveTracker,
-  onMoveTracker,
-  onToggleTracker,
-  onUpdateToken,
-  onUpdateTracker,
-}: Props) {
-  const [editingTokenId, setEditingTokenId] = useState<string | null>(null);
-  const [addingTrackerTokenId, setAddingTrackerTokenId] = useState<string | null>(null);
+type TokenCardProps = Omit<Props, "group"> & { token: StatTrackedToken };
 
-  const trackerCount = group.tokens.reduce(
-    (total, token) => total + token.trackers.length,
-    0,
-  );
+function TokenCard({
+  token, isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
+  onRemoveToken, onRemoveTracker, onMoveTracker, onToggleTracker, onUpdateToken, onUpdateTracker,
+}: TokenCardProps) {
+  const [open, setOpen] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [diagnostics, setDiagnostics] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{message: string; error: boolean} | null>(null);
+  const sync = useStatTokenOverlaySync();
+  const shown = token.trackers.filter(tracker => tracker.showOnToken).length;
+  const assignment = token.assignedPlayerName;
+  const description = [STAT_TOKEN_TYPE_LABELS[token.tokenType], assignment, token.isHiddenFromPlayers && isGm ? "Masqué aux joueurs" : null].filter(Boolean).join(" · ");
 
-  const summary = [
-    formatCount(group.tokens.length, "token", "tokens"),
-    formatCount(trackerCount, "tracker", "trackers"),
-  ].join(" · ");
+  async function runSync(remove = false) {
+    if (busy) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      // These actions target Stats only; Conditions remain independent.
+      const response = await (remove ? deleteTokenOverlay(token) : createOrUpdateTokenOverlay(token));
+      setResult({message: response.message, error: response.status === "error" || response.status === "unavailable" || response.status === "not-ready"});
+    } catch (error) {
+      setResult({message: error instanceof Error ? error.message : String(error), error: true});
+    } finally { setBusy(false); }
+  }
 
   return (
-    <CollapsibleSection
-      title={group.name}
-      summary={summary}
-      defaultOpen={!group.isCollapsed}
-    >
-      <div className="stat-token-group">
-        {group.isGroup ? <Badge>Groupe lié</Badge> : null}
+    <article className="stat-ws-token">
+      <header className="stat-ws-token__header">
+        <button type="button" className="stat-ws-token__identity" aria-expanded={open}
+          onClick={() => setOpen(value => !value)}>
+          <ChevronDown size={16} className={open ? "stat-ws-chevron is-open" : "stat-ws-chevron"} aria-hidden="true"/>
+          <span className="stat-ws-token__identity-copy">
+            <strong>{token.name}</strong>
+            <small>{description}</small>
+          </span>
+        </button>
+        {isGm ? (
+          <div className="stat-ws-token__tools">
+            <span className="stat-ws-dock-count" title={`${shown} tracker(s) configuré(s) pour le Stat Dock`}>
+              {shown ? <Eye size={14} aria-hidden="true"/> : <EyeOff size={14} aria-hidden="true"/>}
+              {shown}/{token.trackers.length}
+            </span>
+            <button type="button" className="stat-ws-icon-button" title="Ajouter un tracker" aria-label={`Ajouter un tracker à ${token.name}`} onClick={() => {setAdding(true); setOpen(true);}}><Plus size={17}/></button>
+            <button type="button" className="stat-ws-icon-button" aria-expanded={menuOpen} title="Actions du token" aria-label={`Actions de ${token.name}`} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={19}/></button>
+          </div>
+        ) : null}
+      </header>
 
-        {group.tokens.map((token) => {
-          const instanceKey = getTokenInstanceKey(token);
-          const tokenTypeLabel = STAT_TOKEN_TYPE_LABELS[token.tokenType];
-          const sourceLabel = token.sourceItemId ? "Owlbear" : "Manuel";
-          const playerAssignmentLabel = getPlayerAssignmentLabel(token);
-          const isEditing = editingTokenId === instanceKey;
-          const isAddingTracker = addingTrackerTokenId === instanceKey;
+      {isGm && menuOpen ? (
+        <div className="stat-ws-token__menu" role="group" aria-label="Actions du token">
+          <button type="button" onClick={() => {setEditing(true); setOpen(true); setMenuOpen(false);}}><Pencil size={14}/> Modifier le token</button>
+          <button type="button" onClick={() => {onApplyPreset(token.id); setOpen(true); setMenuOpen(false);}}><Layers size={14}/> Appliquer le preset</button>
+          <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync()}><RefreshCw size={14}/> {busy ? "Synchronisation…" : "Actualiser le Stat Dock"}</button>
+          <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync(true)}><EyeOff size={14}/> Retirer le Stat Dock</button>
+          <button type="button" aria-expanded={diagnostics} onClick={() => {setDiagnostics(value => !value); setOpen(true); setMenuOpen(false);}}><Wrench size={14}/> {diagnostics ? "Masquer les diagnostics" : "Diagnostics avancés"}</button>
+          <div className="stat-ws-token__remove"><StatConfirmAction label="Retirer du Stat Tracker" confirmLabel="Confirmer le retrait" onConfirm={() => onRemoveToken(token.id)}/></div>
+        </div>
+      ) : null}
 
-          return (
-            <article className="stat-token-block" key={instanceKey}>
-              <div className="stat-token-block__header">
-                <div>
-                  <h3>{token.name}</h3>
-                  <span>
-                    {tokenTypeLabel} · {sourceLabel}
-                    {playerAssignmentLabel
-                      ? ` · Assigné à ${playerAssignmentLabel}`
-                      : ""}
-                  </span>
-                </div>
+      {isGm && result ? <div role={result.error ? "alert" : "status"} className={`stat-ws-sync-result${result.error ? " is-error" : ""}`}>
+        <span>{result.message}</span><button type="button" aria-label="Fermer le message" onClick={() => setResult(null)}>×</button>
+      </div> : null}
 
-                <div className="stat-token-block__badges">
-                  {group.isGroup ? <Badge>Lié</Badge> : null}
-                  {playerAssignmentLabel ? (
-                    <Badge>Joueur : {playerAssignmentLabel}</Badge>
-                  ) : null}
-                  <Badge>{token.isHiddenFromPlayers ? "Masqué joueurs" : "MJ"}</Badge>
-                </div>
-              </div>
-
-              {token.notes ? <p className="stat-notes">{token.notes}</p> : null}
-
-              <StatTokenDisplayPreview isGm={isGm} token={token} />
-              <StatTokenSyncPreview isGm={isGm} token={token} />
-              <StatTokenOverlayPlanPreview isGm={isGm} token={token} />
-              <StatTokenOverlaySvgPreview isGm={isGm} token={token} />
-              <StatTokenObrOverlayPreparePreview isGm={isGm} token={token} />
-
-              {isEditing ? (
-                <StatTokenForm
-                  token={token}
-                  onCancel={() => setEditingTokenId(null)}
-                  onSubmit={(input) => {
-                    onUpdateToken(token.id, input);
-                    setEditingTokenId(null);
-                  }}
-                />
-              ) : null}
-
-              {isGm ? (
-                <div className="stat-card__actions">
-                  <Button onClick={() => setEditingTokenId(instanceKey)}>
-                    Modifier token
-                  </Button>
-
-                  <Button
-                    onClick={() =>
-                      setAddingTrackerTokenId(isAddingTracker ? null : instanceKey)
-                    }
-                  >
-                    Ajouter tracker
-                  </Button>
-
-                  <Button onClick={() => onApplyPreset(token.id)}>
-                    Appliquer preset
-                  </Button>
-
-                  <Button onClick={() => onRemoveToken(token.id)}>
-                    Retirer du Stat Tracker
-                  </Button>
-                </div>
-              ) : null}
-
-              {isGm && isAddingTracker ? (
-                <StatTrackerForm
-                  onCancel={() => setAddingTrackerTokenId(null)}
-                  onSubmit={(input) => {
-                    onAddTracker(token.id, input);
-                    setAddingTrackerTokenId(null);
-                  }}
-                />
-              ) : null}
-
-              {token.trackers.length === 0 ? (
-                <p className="muted">
-                  Aucun tracker. Appliquez le preset du type ou ajoutez un suivi
-                  personnalisé.
-                </p>
-              ) : (
-                <div className="stat-tracker-list">
-                  {token.trackers.map((tracker, index) => (
-                    <StatTrackerCard
-                      key={tracker.id}
-                      orderControls={isGm && onMoveTracker ? {
-                        canMoveUp: index > 0,
-                        canMoveDown: index < token.trackers.length - 1,
-                        onMove: direction => onMoveTracker(token.id, tracker.id, direction),
-                      } : undefined}
-                      canEdit={canViewerEditTracker(token, tracker, viewer)}
-                      isGm={isGm}
-                      token={token}
-                      tracker={tracker}
-                      onChangeValue={(delta) =>
-                        onChangeTrackerValue(token.id, tracker.id, delta)
-                      }
-                      onRemove={() => onRemoveTracker(token.id, tracker.id)}
-                      onToggle={() => onToggleTracker(token.id, tracker.id)}
-                      onUpdate={(input) =>
-                        onUpdateTracker(token.id, tracker.id, input)
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-            </article>
-          );
-        })}
+      <div hidden={!open} className="stat-ws-token__body">
+        {token.notes ? <p className="stat-ws-note">{token.notes}</p> : null}
+        {isGm && editing ? (
+          <div className="stat-ws-form"><StatTokenForm token={token}
+            onCancel={() => setEditing(false)}
+            onSubmit={input => {onUpdateToken(token.id, input); setEditing(false);}}/></div>
+        ) : null}
+        {token.trackers.length === 0 ? (
+          <div className="stat-ws-empty">Aucun tracker.
+            {isGm ? <button type="button" onClick={() => setAdding(true)}>Ajouter un tracker</button> : null}
+          </div>
+        ) : (
+          <div className="stat-tracker-list">
+            {token.trackers.map((tracker, index) => (
+              <StatTrackerCard key={tracker.id}
+                orderControls={isGm && onMoveTracker ? {
+                  canMoveUp: index > 0,
+                  canMoveDown: index < token.trackers.length - 1,
+                  onMove: direction => onMoveTracker(token.id, tracker.id, direction),
+                } : undefined}
+                canEdit={canViewerEditTracker(token, tracker, viewer)}
+                isGm={isGm} token={token} tracker={tracker}
+                onChangeValue={delta => onChangeTrackerValue(token.id, tracker.id, delta)}
+                onRemove={() => onRemoveTracker(token.id, tracker.id)}
+                onToggle={() => onToggleTracker(token.id, tracker.id)}
+                onUpdate={input => onUpdateTracker(token.id, tracker.id, input)}/>
+            ))}
+          </div>
+        )}
+        {isGm && diagnostics ? (
+          <section className="stat-ws-diagnostics" aria-label="Diagnostics avancés">
+            <header><strong>Diagnostics avancés</strong><button type="button" onClick={() => setDiagnostics(false)}>Fermer</button></header>
+            <p>Les anciens aperçus techniques sont conservés à titre de diagnostic ; ils ne représentent pas nécessairement le rendu actuel.</p>
+            <StatTokenDisplayPreview isGm={isGm} token={token}/>
+            <StatTokenSyncPreview isGm={isGm} token={token}/>
+            <StatTokenOverlayPlanPreview isGm={isGm} token={token}/>
+            <StatTokenOverlaySvgPreview isGm={isGm} token={token}/>
+            <div className="stat-ws-legacy-actions">
+              <button type="button" disabled={!token.sourceItemId || sync.isLoading} onClick={() => void sync.createOrUpdateOverlay(token)}>Actualiser Stats et Conditions</button>
+              <button type="button" disabled={!token.sourceItemId || sync.isLoading} onClick={() => void sync.deleteOverlay(token)}>Retirer Stats et Conditions</button>
+            </div>
+            {sync.lastResult ? <p role="status">{sync.lastResult.message}</p> : null}
+          </section>
+        ) : null}
       </div>
-    </CollapsibleSection>
+      {isGm && adding ? <StatTrackerForm onCancel={() => setAdding(false)}
+        onSubmit={input => {onAddTracker(token.id, input); setAdding(false);}}/> : null}
+    </article>
+  );
+}
+
+export function StatTrackedTokenBlock({group, ...props}: Props) {
+  const children = group.tokens.map(token => <TokenCard key={getTokenInstanceKey(token)} token={token} {...props}/>);
+  // A standalone token should never have two headers containing the same name.
+  if (!group.isGroup && group.tokens.length === 1) return children[0];
+  return (
+    <section className="stat-ws-group">
+      <CollapsibleSection title={group.name} summary={`${group.tokens.length} tokens`} defaultOpen={!group.isCollapsed}>
+        <div className="stat-ws-group__body">{children}</div>
+      </CollapsibleSection>
+    </section>
   );
 }

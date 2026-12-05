@@ -1,12 +1,5 @@
 import { EmptyState } from "../../../shared/components/EmptyState";
-
-export function StatTrackerEmptyState() {
-  return (
-    <EmptyState
-      title="Aucun token suivi"
-      message={
-        'Ajoutez un token manuellement ou depuis le menu contextuel Owlbear "Ajouter au Stat Tracker". Un preset de trackers sera appliqué selon son type.'
-      }
-    />
-  );
+export function StatTrackerEmptyState({isGm = true}: {isGm?: boolean}) {
+  return <EmptyState title={isGm ? "Aucun token suivi" : "Aucun tracker disponible"}
+    message={isGm ? 'Depuis la scène Owlbear, faites un clic droit sur un token puis « Ajouter au Stat Tracker ».' : "Les trackers que le MJ vous autorise à modifier apparaîtront ici."}/>;
 }

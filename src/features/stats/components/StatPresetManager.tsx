@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
-import { Badge } from "../../../shared/components/Badge";
-import { Button } from "../../../shared/components/Button";
+import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { StatConfirmAction } from "./StatConfirmAction";
 import {
   STAT_TOKEN_TYPE_OPTIONS,
   STAT_TRACKER_VISIBILITY_LABELS,
@@ -34,119 +34,36 @@ export function StatPresetManager({
 
   const preset = presets[selectedType];
 
-  const trackerCountLabel = useMemo(() => {
-    const count = preset.trackers.length;
-
-    return `${count} ${count > 1 ? "trackers" : "tracker"}`;
-  }, [preset.trackers.length]);
-
   return (
-    <div className="stack stat-preset-manager">
-      <div className="stat-header">
-        <div>
-          <p className="eyebrow">Presets MJ</p>
-          <h2>Presets internes</h2>
-          <p>
-            Modifiez les trackers ajoutés par défaut selon le type de token.
-            Ces presets seront utilisés pour les prochains tokens ajoutés.
-          </p>
-        </div>
-
-        <Button onClick={onResetPresets}>Réinitialiser tous les presets</Button>
-      </div>
-
-      <label>
-        Type de token
-        <select
-          value={selectedType}
-          onChange={(event) =>
-            setSelectedType(event.target.value as StatTokenType)
-          }
-        >
-          {STAT_TOKEN_TYPE_OPTIONS.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
+    <div className="stat-ws-surface stat-ws-presets">
+      <header className="stat-ws-presets__head">
+        <div><h2>Presets</h2><p>Trackers par défaut selon le type de token.</p></div>
+        <button type="button" className="stat-ws-primary" onClick={() => setIsAddingTracker(true)}><Plus size={15}/> Tracker</button>
+      </header>
+      <label className="stat-ws-field">Type de token
+        <select value={selectedType} onChange={event => setSelectedType(event.target.value as StatTokenType)}>
+          {STAT_TOKEN_TYPE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </label>
-
-      <div className="stat-token-block">
-        <div className="stat-token-block__header">
-          <div>
-            <h3>{preset.label}</h3>
-            <span>{trackerCountLabel}</span>
-          </div>
-
-          <div className="stat-token-block__badges">
-            <Badge>Preset</Badge>
-          </div>
-        </div>
-
-        <div className="stat-card__actions">
-          <Button onClick={() => setIsAddingTracker((current) => !current)}>
-            Ajouter tracker au preset
-          </Button>
-
-          <Button onClick={() => onResetPreset(selectedType)}>
-            Réinitialiser ce preset
-          </Button>
-        </div>
-
-        {isAddingTracker ? (
-          <StatTrackerForm
-            onCancel={() => setIsAddingTracker(false)}
-            onSubmit={(input) => {
-              onAddTracker(selectedType, input);
-              setIsAddingTracker(false);
-            }}
-          />
-        ) : null}
-
-        {preset.trackers.length === 0 ? (
-          <p className="muted">Ce preset ne contient aucun tracker.</p>
-        ) : (
-          <div className="stat-tracker-list">
-            {preset.trackers.map((tracker, index) => {
-              const icon = getTrackerIcon(tracker.iconId);
-              const visualTypeLabel =
-                STAT_TRACKER_VISUAL_TYPE_LABELS[tracker.visualType];
-              const visibilityLabel = STAT_TRACKER_VISIBILITY_LABELS[
-                tracker.visibility ?? "public"
-              ];
-              const skinId = tracker.skinId ?? "neutral";
-
-              return (
-                <article
-                  className={`stat-tracker-card stat-tracker-card--${tracker.visualType} stat-tracker-card--skin-${skinId}`}
-                  key={`${tracker.name}-${index}`}
-                >
-                  <div className="stat-tracker-card__header">
-                    <span className="stat-tracker-card__icon" aria-hidden>
-                      {icon.src ? (
-                        <img alt="" draggable={false} src={icon.src} />
-                      ) : (
-                        icon.symbol ?? "◆"
-                      )}
-                    </span>
-
-                    <div>
-                      <h4>{tracker.name}</h4>
-                      <span>
-                        {visualTypeLabel} · {visibilityLabel}
-                      </span>
-                    </div>
-
-                    <Button onClick={() => onRemoveTracker(selectedType, index)}>
-                      Retirer
-                    </Button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+      <div className="stat-ws-presets__list">
+        {preset.trackers.length ? preset.trackers.map((tracker, index) => {
+          const icon = getTrackerIcon(tracker.iconId);
+          return (
+            <div className="stat-ws-preset-row" key={`${tracker.name}-${index}`}>
+              <span className="stat-ws-preset-icon">{icon.src ? <img src={icon.src} alt="" draggable={false}/> : icon.symbol}</span>
+              <div><strong>{tracker.name}</strong><small>{STAT_TRACKER_VISUAL_TYPE_LABELS[tracker.visualType]} · {STAT_TRACKER_VISIBILITY_LABELS[tracker.visibility ?? "public"]}</small></div>
+              <button type="button" className="stat-ws-icon-button" title="Retirer" aria-label={`Retirer ${tracker.name} du preset`} onClick={() => onRemoveTracker(selectedType,index)}><Trash2 size={15}/></button>
+            </div>
+          );
+        }) : <p className="stat-ws-empty">Ce preset ne contient aucun tracker.</p>}
       </div>
+      <details className="stat-ws-preset-reset">
+        <summary>Réinitialisation des presets</summary>
+        <StatConfirmAction label="Réinitialiser ce preset" confirmLabel="Confirmer ce preset" onConfirm={() => onResetPreset(selectedType)}/>
+        <StatConfirmAction label="Réinitialiser tous les presets" confirmLabel="Confirmer tous les presets" onConfirm={onResetPresets}/>
+      </details>
+      {isAddingTracker ? <StatTrackerForm onCancel={() => setIsAddingTracker(false)}
+        onSubmit={input => {onAddTracker(selectedType,input); setIsAddingTracker(false);}}/> : null}
     </div>
   );
 }
