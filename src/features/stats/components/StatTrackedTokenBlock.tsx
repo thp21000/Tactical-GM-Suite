@@ -24,7 +24,7 @@ import { StatTrackerForm } from "./StatTrackerForm";
 
 type Props = {
   group: StatDisplayGroup;
-  assignmentLabels: ReadonlyMap<string, string>;
+  assignmentLabels?: ReadonlyMap<string, string>;
   isGm: boolean;
   viewer: StatPermissionViewer;
   onAddTracker: (tokenId: string, input: StatTrackerInput) => void;
