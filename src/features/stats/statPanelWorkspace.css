@@ -28,9 +28,9 @@
 .stat-ws-token,.stat-ws-surface { min-width:0; background:var(--tgm-ui-glass-soft); border:1px solid var(--tgm-obr-border); border-radius:10px; }
 .stat-ws-token__header { display:flex; align-items:center; gap:4px; padding:7px 8px; }
 .app-shell .stat-page .stat-ws-token__identity { display:flex; flex:1; align-items:center; gap:6px; min-width:0; text-align:left; padding:2px 0; background:transparent; color:var(--tgm-obr-text); border:0; box-shadow:none; }
-.stat-ws-token__identity-copy { display:grid; gap:2px; min-width:0; }
+.stat-ws-token__identity-copy { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; min-width:0; }
 .stat-ws-token__identity-copy strong { font-size:14px; line-height:1.2; overflow-wrap:anywhere; }
-.stat-ws-token__identity-copy small { color:var(--tgm-obr-text-muted); font-size:10px; line-height:1.3; overflow-wrap:anywhere; }
+.stat-ws-token__identity-copy small { color:var(--tgm-obr-text-muted); font-size:10px; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .stat-ws-chevron { flex:none; transform:rotate(-90deg); color:var(--tgm-obr-text-muted); }
 .stat-ws-chevron.is-open { transform:rotate(0); }
 .stat-ws-token__tools { display:flex; align-items:center; gap:3px; flex:none; }
@@ -39,9 +39,10 @@
 .stat-page .stat-ws-token__body > .stat-tracker-list { gap:4px; }
 .stat-ws-note { margin:0 0 7px; font-size:11px; color:var(--tgm-obr-text-muted); white-space:pre-wrap; overflow-wrap:anywhere; }
 .stat-ws-token__menu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:6px 8px 8px; border-top:1px solid var(--tgm-obr-border); }
-.app-shell .stat-page .stat-ws-token__menu > button { display:flex; align-items:center; gap:6px; justify-content:flex-start; text-align:left; font-size:11px; padding:6px; }
+.app-shell .stat-page .stat-ws-token__menu > button,
+.app-shell .stat-page .stat-ws-token__menu > .stat-ws-confirm > button { display:flex; align-items:center; gap:6px; justify-content:flex-start; text-align:left; font-size:11px; padding:6px; }
 .stat-ws-token__menu svg { flex:none; }
-.stat-ws-token__remove { grid-column:1/-1; }
+.stat-ws-token__menu > .stat-ws-confirm { display:contents; }
 .stat-ws-confirm { display:flex; flex-wrap:wrap; gap:5px; }
 .app-shell .stat-page .stat-ws-danger { color:#ef9c9c; border-color:color-mix(in srgb,#ef7777 35%,transparent); }
 .stat-ws-sync-result { display:flex; align-items:start; gap:5px; margin:0 8px 7px; padding:6px; background:var(--tgm-obr-overlay); border-radius:6px; font-size:11px; overflow-wrap:anywhere; }

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Wrench } from "lucide-react";
+import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Wrench, Trash2 } from "lucide-react";
+import { statAssignmentLabel } from "../services/statPanelSearch";
 import { StatConfirmAction } from "./StatConfirmAction";
 import { useStatTokenOverlaySync } from "../hooks/useStatTokenOverlaySync";
 import { createOrUpdateTokenOverlay, deleteTokenOverlay } from "../services/statTokenOverlayObrSync";
@@ -23,6 +24,7 @@ import { StatTrackerForm } from "./StatTrackerForm";
 
 type Props = {
   group: StatDisplayGroup;
+  assignmentLabels: ReadonlyMap<string, string>;
   isGm: boolean;
   viewer: StatPermissionViewer;
   onAddTracker: (tokenId: string, input: StatTrackerInput) => void;
@@ -47,7 +49,7 @@ function getTokenInstanceKey(token: StatTrackedToken): string {
 type TokenCardProps = Omit<Props, "group"> & { token: StatTrackedToken };
 
 function TokenCard({
-  token, isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
+  token, assignmentLabels, isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
   onRemoveToken, onRemoveTracker, onMoveTracker, onToggleTracker, onUpdateToken, onUpdateTracker,
 }: TokenCardProps) {
   const [open, setOpen] = useState(true);
@@ -59,7 +61,7 @@ function TokenCard({
   const [result, setResult] = useState<{message: string; error: boolean} | null>(null);
   const sync = useStatTokenOverlaySync();
   const shown = token.trackers.filter(tracker => tracker.showOnToken).length;
-  const assignment = token.assignedPlayerName;
+  const assignment = statAssignmentLabel(token, assignmentLabels);
   const description = [STAT_TOKEN_TYPE_LABELS[token.tokenType], assignment, token.isHiddenFromPlayers && isGm ? "Masqué aux joueurs" : null].filter(Boolean).join(" · ");
 
   async function runSync(remove = false) {
@@ -83,7 +85,7 @@ function TokenCard({
           <ChevronDown size={16} className={open ? "stat-ws-chevron is-open" : "stat-ws-chevron"} aria-hidden="true"/>
           <span className="stat-ws-token__identity-copy">
             <strong>{token.name}</strong>
-            <small>{description}</small>
+            <small title={description}>{description}</small>
           </span>
         </button>
         {isGm ? (
@@ -105,7 +107,7 @@ function TokenCard({
           <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync()}><RefreshCw size={14}/> {busy ? "Synchronisation…" : "Actualiser le Stat Dock"}</button>
           <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync(true)}><EyeOff size={14}/> Retirer le Stat Dock</button>
           <button type="button" aria-expanded={diagnostics} onClick={() => {setDiagnostics(value => !value); setOpen(true); setMenuOpen(false);}}><Wrench size={14}/> {diagnostics ? "Masquer les diagnostics" : "Diagnostics avancés"}</button>
-          <div className="stat-ws-token__remove"><StatConfirmAction label="Retirer du Stat Tracker" confirmLabel="Confirmer le retrait" onConfirm={() => onRemoveToken(token.id)}/></div>
+          <StatConfirmAction icon={<Trash2 size={14} aria-hidden="true"/>} label="Retirer du Stat Tracker" confirmLabel="Confirmer le retrait" onConfirm={() => onRemoveToken(token.id)}/>
         </div>
       ) : null}
 

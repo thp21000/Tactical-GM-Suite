@@ -1,4 +1,4 @@
-import {searchStatGroups} from "../src/features/stats/services/statPanelSearch.ts";
+import {searchStatGroups,formatStatAssignment,statAssignmentLabel} from "../src/features/stats/services/statPanelSearch.ts";
 import {preserveRecordOrder} from "../src/features/stats/services/statUiStability.ts";
 import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrder.ts";
 import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional, BAR_ICON_SATURATION_STEP, barIconSaturation, barIconFilename, interpolateIconChannel} from "../src/features/stats/services/statTrackerNumbers.ts";
@@ -305,4 +305,19 @@ test("Stats workspace search preserves permission-filtered groups and tracker or
  assert.deepEqual(searchStatGroups(groups,"foret")[0].tokens,[a,b]);
  assert.deepEqual(searchStatGroups(groups,"absent"),[]);
  assert.equal(searchStatGroups(groups,"eliane")[0].tokens[0],a);
+});
+
+test("Stats summaries show per-instance Core assignment, MJ fallback and no raw player IDs",()=>{
+ const token={id:"t",name:"Archis",sourceItemId:"scene-a",assignedPlayerName:"Ancien joueur",assignedPlayerId:"old-id"};
+ const labels=new Map([["scene-a","Alice"],["scene-b","MJ"]]);
+ assert.equal(statAssignmentLabel(token,labels),"Alice");
+ assert.equal(statAssignmentLabel({...token,sourceItemId:"scene-b"},labels),"MJ");
+ assert.equal(statAssignmentLabel(token),"Ancien joueur");
+ assert.equal(formatStatAssignment(undefined,"player-id"),"Joueur assigné");
+ assert.equal(formatStatAssignment(undefined,undefined),"MJ");
+ assert.equal(formatStatAssignment("  Alice  "),"Alice");
+ const group={id:"g",name:"Groupe",tokens:[token,{...token,sourceItemId:"scene-b"}]};
+ assert.deepEqual(searchStatGroups([group],"MJ",labels)[0].tokens,[group.tokens[1]]);
+ assert.deepEqual(searchStatGroups([group],"Alice",labels)[0].tokens,[token]);
+ assert.deepEqual(searchStatGroups([group],"Ancien joueur",labels),[]);
 });

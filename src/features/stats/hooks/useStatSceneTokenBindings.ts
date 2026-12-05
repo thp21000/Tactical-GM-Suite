@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import type { StatTrackedToken } from "../statTypes";
+import { TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY, readTokenPlayerAssignment } from "../../../core/tokens/tokenPlayerAssignment";
+import { formatStatAssignment } from "../services/statPanelSearch";
 import {
   ensureCurrentSceneStatTokenLinks,
   getSceneStatTokenInstances,
@@ -45,7 +47,7 @@ export function useStatSceneTokenBindings({
       const relevant = preserveRecordOrder(previous, nextItems.filter(item =>
         isSupportedStatTokenItem(item) || Boolean(item.metadata?.[STAT_TOKEN_LINK_METADATA_KEY])));
       const signature = JSON.stringify(relevant.map(item => [
-        item.id, item.metadata?.[STAT_TOKEN_LINK_METADATA_KEY],
+        item.id, item.metadata?.[STAT_TOKEN_LINK_METADATA_KEY], item.metadata?.[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY],
       ]));
       if (signature === previousSignature) return;
       previousSignature = signature;
@@ -107,9 +109,21 @@ export function useStatSceneTokenBindings({
     [items, tokens],
   );
 
+  const assignmentLabels = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const item of items) {
+      const assignment = readTokenPlayerAssignment(item);
+      // An explicitly empty Core assignment is authoritative (MJ), even if
+      // the compatibility profile still contains a previous player.
+      if (assignment) labels.set(item.id, formatStatAssignment(assignment.playerName, assignment.playerId));
+    }
+    return labels;
+  }, [items]);
+
   return {
     sceneReady,
     sceneTokens,
+    assignmentLabels,
     sceneItemCount: items.length,
   };
 }

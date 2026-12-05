@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Plus, Search, X, Layers, Settings, List } from "lucide-react";
+import { Search, X, Layers, Settings, List } from "lucide-react";
 import { searchStatGroups } from "./services/statPanelSearch";
 import { StatConfirmAction } from "./components/StatConfirmAction";
 import "./statPanelWorkspace.css";
@@ -9,7 +9,6 @@ import { Panel } from "../../shared/components/Panel";
 import { StatScrollBoundary } from "./components/StatScrollBoundary";
 import { StatPresetManager } from "./components/StatPresetManager";
 import { StatRoomSettingsPanel } from "./components/StatRoomSettingsPanel";
-import { StatTokenForm } from "./components/StatTokenForm";
 import { StatTrackedTokenBlock } from "./components/StatTrackedTokenBlock";
 import { StatTrackerEmptyState } from "./components/StatTrackerEmptyState";
 import { useStatPermissionViewer } from "./hooks/useStatPermissionViewer";
@@ -25,7 +24,6 @@ type Props = {
 
 export function StatTrackerPage({ obr }: Props) {
   const { t } = useI18n();
-  const [formOpen, setFormOpen] = useState(false);
   const [view, setView] = useState<"tokens" | "presets" | "settings">("tokens");
   const [query, setQuery] = useState("");
   const stats = useStatTrackerState(obr.isReady);
@@ -70,8 +68,7 @@ export function StatTrackerPage({ obr }: Props) {
   });
 
   const activeView = isGm ? view : "tokens";
-  const searchedGroups = useMemo(() => searchStatGroups(visibleDisplayGroups, query), [visibleDisplayGroups, query]);
-  const count = visibleDisplayGroups.reduce((total, group) => total + group.tokens.length, 0);
+  const searchedGroups = useMemo(() => searchStatGroups(visibleDisplayGroups, query, sceneBindings.assignmentLabels), [visibleDisplayGroups, query, sceneBindings.assignmentLabels]);
   const views = [
     {id: "tokens", label: "Tokens", Icon: List},
     {id: "presets", label: "Presets", Icon: Layers},
@@ -80,18 +77,7 @@ export function StatTrackerPage({ obr }: Props) {
 
   return (
     <StatScrollBoundary>
-      <header className="stat-workspace__heading">
-        <div>
-          <h1>Stats</h1>
-          <p>{count} {count === 1 ? "token suivi" : "tokens suivis"}</p>
-        </div>
-        {isGm && activeView === "tokens" ? (
-          <button type="button" className="stat-ws-primary" onClick={() => setFormOpen(open => !open)}
-            aria-expanded={formOpen}>
-            {formOpen ? <X size={15}/> : <Plus size={15}/>} {formOpen ? "Fermer" : "Token"}
-          </button>
-        ) : null}
-      </header>
+      <header className="stat-workspace__heading"><h1>Stats</h1></header>
       {isGm ? (
         <nav className="stat-workspace__nav" aria-label="Sections Stats">
           {views.map(({id, label, Icon}) => (
@@ -103,14 +89,7 @@ export function StatTrackerPage({ obr }: Props) {
       ) : null}
 
       <section hidden={activeView !== "tokens"} className="stat-workspace__view" aria-label="Tokens suivis">
-        {isGm && formOpen ? (
-          <div className="stat-ws-surface stat-ws-form">
-            <h2>Ajouter un token manuellement</h2>
-            <StatTokenForm onCancel={() => setFormOpen(false)}
-              onSubmit={input => { stats.addToken(input); setFormOpen(false); }} />
-          </div>
-        ) : null}
-        {count > 0 ? (
+        {visibleDisplayGroups.length > 0 ? (
           <div className="stat-ws-search">
             <Search size={16} aria-hidden="true"/>
             <input aria-label="Rechercher un token" placeholder="Rechercher un token…" value={query}
@@ -128,6 +107,7 @@ export function StatTrackerPage({ obr }: Props) {
               <StatTrackedTokenBlock
                 key={group.id}
                 group={group}
+                assignmentLabels={sceneBindings.assignmentLabels}
                 isGm={isGm}
                 viewer={viewer}
                 onAddTracker={stats.addTracker}
