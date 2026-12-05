@@ -4,7 +4,11 @@ import type { StatTrackedToken } from "../statTypes";
 import {
   ensureCurrentSceneStatTokenLinks,
   getSceneStatTokenInstances,
+  STAT_TOKEN_LINK_METADATA_KEY,
 } from "../services/statTokenSceneLinks";
+
+import { isSupportedStatTokenItem } from "../services/statTokenEligibility";
+import { preserveRecordOrder } from "../services/statUiStability";
 
 type Options = {
   enabled: boolean;
@@ -32,10 +36,22 @@ export function useStatSceneTokenBindings({
 
     let mounted = true;
 
+    let previous: Item[] = [];
+    let previousSignature: string | undefined;
     const applyItems = (nextItems: Item[]) => {
       if (!mounted) return;
-      setItems(nextItems);
-      onSceneItems(nextItems);
+      // Only actual source tokens and their embedded profiles matter here.
+      // Overlay add/delete and token movement must not rehydrate the UI.
+      const relevant = preserveRecordOrder(previous, nextItems.filter(item =>
+        isSupportedStatTokenItem(item) || Boolean(item.metadata?.[STAT_TOKEN_LINK_METADATA_KEY])));
+      const signature = JSON.stringify(relevant.map(item => [
+        item.id, item.metadata?.[STAT_TOKEN_LINK_METADATA_KEY],
+      ]));
+      if (signature === previousSignature) return;
+      previousSignature = signature;
+      previous = relevant;
+      setItems(relevant);
+      onSceneItems(relevant);
     };
 
     const refresh = async () => {
@@ -50,11 +66,9 @@ export function useStatSceneTokenBindings({
 
         const nextItems = await OBR.scene.items.getItems();
         applyItems(nextItems);
-      } catch {
-        if (mounted) {
-          setSceneReady(false);
-          applyItems([]);
-        }
+      } catch (error) {
+        // A temporary SDK read failure is not a scene change. Keep the UI.
+        if (mounted) console.warn("[Tactical GM Suite / Stats scene]", error);
       }
     };
 

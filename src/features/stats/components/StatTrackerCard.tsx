@@ -7,6 +7,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { ChevronUp, ChevronDown } from "lucide-react";
+import type { TrackerMoveDirection } from "../services/statTrackerOrder";
+import "./statTrackerOrder.css";
 import { Badge } from "../../../shared/components/Badge";
 import { Button } from "../../../shared/components/Button";
 import { STAT_TRACKER_VISUAL_TYPE_LABELS } from "../services/statLabels";
@@ -19,6 +22,7 @@ import { StatTrackerForm } from "./StatTrackerForm";
 import { StatTrackerValueControls } from "./StatTrackerValueControls";
 
 type Props = {
+  orderControls?: { canMoveUp: boolean; canMoveDown: boolean; onMove: (direction: TrackerMoveDirection) => void };
   canEdit: boolean;
   isGm: boolean;
   token: StatTrackedToken;
@@ -637,6 +641,7 @@ function StatIconUnitsTracker({
 }
 
 export function StatTrackerCard({
+  orderControls,
   onChangeValue,
   onRemove,
   onToggle,
@@ -662,8 +667,22 @@ export function StatTrackerCard({
     <article
       className={`stat-tracker-card stat-tracker-card--${tracker.visualType}${
         isBar ? " stat-tracker-card--bar-compact" : ""
-      }`}
+      }${isGm && orderControls ? " stat-tracker-card--reorderable" : ""}`}
     >
+      {isGm && orderControls ? (
+        <div className="stat-tracker-order-controls" role="group" aria-label={`Ordre de ${tracker.name}`}>
+          <button type="button" className="stat-tracker-order-button"
+            disabled={!orderControls.canMoveUp} title="Monter" aria-label={`Monter ${tracker.name}`}
+            onClick={() => orderControls.onMove(-1)}>
+            <ChevronUp size={12} aria-hidden="true" />
+          </button>
+          <button type="button" className="stat-tracker-order-button"
+            disabled={!orderControls.canMoveDown} title="Descendre" aria-label={`Descendre ${tracker.name}`}
+            onClick={() => orderControls.onMove(1)}>
+            <ChevronDown size={12} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
       {editing ? (
         <StatTrackerForm
           tracker={tracker}

@@ -273,7 +273,12 @@ export function subscribeToStatTrackerState(
   onChange: (state: StatTrackerState) => void,
 ): () => void {
   if (!isObrReady()) return () => undefined;
+  let previous: string | undefined;
   return OBR.room.onMetadataChange((metadata) => {
+    const raw = (metadata as StatMetadata)[ROOM_METADATA_KEYS.STAT_TRACKER_STATE];
+    const signature = JSON.stringify(raw);
+    if (signature === previous) return;
+    previous = signature;
     const state = readStateFromMetadata(metadata);
     if (state) onChange(state);
   });

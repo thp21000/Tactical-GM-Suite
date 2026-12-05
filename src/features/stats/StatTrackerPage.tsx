@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { ObrReadyState } from "../../core/obr/obrReady";
 import { useI18n } from "../../i18n";
 import { Panel } from "../../shared/components/Panel";
+import { StatScrollBoundary } from "./components/StatScrollBoundary";
 import { StatPresetManager } from "./components/StatPresetManager";
 import { StatRoomSettingsPanel } from "./components/StatRoomSettingsPanel";
 import { StatTokenForm } from "./components/StatTokenForm";
@@ -66,7 +67,7 @@ export function StatTrackerPage({ obr }: Props) {
   });
 
   return (
-    <div className="stack stat-page">
+    <StatScrollBoundary>
       {isGm ? (
         <Panel>
           <StatTrackerToolbar
@@ -148,6 +149,6 @@ export function StatTrackerPage({ obr }: Props) {
           </div>
         )}
       </Panel>
-    </div>
+    </StatScrollBoundary>
   );
 }

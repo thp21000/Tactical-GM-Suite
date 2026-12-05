@@ -1,3 +1,4 @@
+import {preserveRecordOrder} from "../src/features/stats/services/statUiStability.ts";
 import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrder.ts";
 import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional} from "../src/features/stats/services/statTrackerNumbers.ts";
 import test from "node:test";
@@ -104,4 +105,12 @@ test("tracker reordering has safe boundaries and monotonic timestamps",()=>{
  const moved=moveTrackerInToken(token,"a",1);
  assert.ok(Date.parse(moved.updatedAt)>Date.parse(token.updatedAt));
  assert.deepEqual(JSON.parse(JSON.stringify(moved)).trackers.map(t=>t.id),["b","a"]);
+});
+
+test("UI record order stays stable across SDK reorder, addition and deletion",()=>{
+ const a={id:"a",value:1},b={id:"b",value:2},c={id:"c",value:3};
+ const updated={id:"b",value:99},d={id:"d",value:4};
+ assert.deepEqual(preserveRecordOrder([a,b,c],[updated,d,a]),[a,updated,d]);
+ assert.equal(preserveRecordOrder([a,b],[updated,a])[1],updated);
+ assert.deepEqual(preserveRecordOrder([], [c,a]),[c,a]);
 });

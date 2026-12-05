@@ -33,6 +33,7 @@ import {
   updateTrackedToken,
 } from "../services/statTokens";
 import { moveTrackerInToken, type TrackerMoveDirection } from "../services/statTrackerOrder";
+import { preserveRecordOrder } from "../services/statUiStability";
 import { getTokenDisplayItems } from "../services/statTokenDisplay";
 import {
   clearCurrentSceneStatTokenMetadata,
@@ -99,10 +100,8 @@ function mergeRoomState(
     }
   }
 
-  return {
-    ...incoming,
-    tokens: [...tokenById.values()],
-  };
+  const next = { ...incoming, tokens: preserveRecordOrder(current.tokens, [...tokenById.values()]) };
+  return JSON.stringify(next) === JSON.stringify(current) ? current : next;
 }
 
 function createPresetTrackers(
@@ -223,14 +222,15 @@ export function useStatTrackerState(isObrReady: boolean) {
         nextTokens.push(nextToken);
       }
 
+      const orderedTokens = preserveRecordOrder(current.tokens, nextTokens);
       const changed =
-        nextTokens.length !== current.tokens.length ||
-        nextTokens.some(
+        orderedTokens.length !== current.tokens.length ||
+        orderedTokens.some(
           (token, index) =>
             tokenRuntimeKey(token) !== tokenRuntimeKey(current.tokens[index]),
         );
 
-      return changed ? touch({ ...current, tokens: nextTokens }) : current;
+      return changed ? touch({ ...current, tokens: orderedTokens }) : current;
     });
   }, []);
 
