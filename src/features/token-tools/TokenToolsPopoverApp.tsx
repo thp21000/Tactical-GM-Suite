@@ -21,12 +21,13 @@ import {
   ensureCoreAssignmentForStatToken,
 } from "./tokenPlayerAssignmentIntegration";
 import {readInitiativeState,subscribeToInitiativeState,mutateInitiativeState} from "../initiative/services/initiativeStorage";
-import {addParticipants,removeParticipant} from "../initiative/services/initiativeEncounter";
+import {addParticipants,removeParticipant,assignParticipantGroup} from "../initiative/services/initiativeEncounter";
 import {initiativeInputForItem} from "../initiative/services/initiativeSceneState";
 import type {InitiativeEncounterState} from "../initiative/initiativeTypes";
 import "./tokenToolsPopover.css";
 
-type ViewMode = "actions" | "players";
+type ViewMode = "actions" | "players" | "groups";
+const GROUP_MODAL_ID="fr.quentin.tactical-gm-suite/initiative-group";
 
 function normalizeRoomPlayers(players: Player[], locale: string): Player[] {
   const byId = new Map<string, Player>();
@@ -44,7 +45,11 @@ export function TokenToolsPopoverApp() {
   const queryItemId = new URLSearchParams(window.location.search).get("itemId");
   const [item, setItem] = useState<Item | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
-  const [mode, setMode] = useState<ViewMode>("actions");
+  const groupDialog=new URLSearchParams(window.location.search).get("groupDialog")==="1";
+  const [mode, setMode] = useState<ViewMode>(groupDialog?"groups":"actions");
+  const [groupId,setGroupId]=useState("");
+  const [groupName,setGroupName]=useState("");
+  const [groupInactive,setGroupInactive]=useState(false);
   const [busy, setBusy] = useState(false);
   const [initiative,setInitiative]=useState<InitiativeEncounterState|null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -179,6 +184,37 @@ export function TokenToolsPopoverApp() {
     );
   }
 
+  if(mode==="groups"){
+    const groups=[...new Map((initiative?.participants??[]).filter(p=>p.groupId).map(p=>[p.groupId!,p])).values()];
+    const existing=groups.find(p=>p.groupId===groupId);
+    return <main className="token-tools token-tools--group">
+      <h3>{t("tokenTools.initiative.groupAdd")}</h3>
+      <label>{t("tokenTools.initiative.groupSelect")}<select value={groupId} onChange={e=>{const id=e.target.value;setGroupId(id);setGroupInactive(id!=="new"&&!!initiative?.participants.filter(p=>p.groupId===id).every(p=>!p.isActive));}}>
+       <option value="">{t("tokenTools.initiative.groupChoose")}</option>
+       {groups.map(g=><option key={g.groupId} value={g.groupId}>{g.groupName}</option>)}
+       <option value="new">{t("tokenTools.initiative.groupNew")}</option>
+      </select></label>
+      {groupId==="new"?<label>{t("tokenTools.initiative.groupName")}<input value={groupName} maxLength={100} onChange={e=>setGroupName(e.target.value)}/></label>:null}
+      <label className="token-tools__group-check"><input type="checkbox" checked={groupInactive} onChange={e=>setGroupInactive(e.target.checked)}/>{t("tokenTools.initiative.groupInactive")}</label>
+      <div className="token-tools__group-actions">
+       <button type="button" disabled={busy} onClick={()=>groupDialog?void OBR.modal.close(GROUP_MODAL_ID):setMode("actions")}>{t("tokenTools.back")}</button>
+       <button type="button" disabled={busy||!tracked||!initiative||(!existing&&(groupId!=="new"||!groupName.trim()))} onClick={()=>void run(async()=>{
+         const [fresh]=await OBR.scene.items.getItems([item.id]);
+         if(!fresh||!isStatTokenTrackedItem(fresh))throw Error("Token is not tracked");
+         const newId=groupId==="new"?crypto.randomUUID():groupId;
+         const next=await mutateInitiativeState(s=>{
+           const group=s.participants.find(p=>p.groupId===newId);
+           if(groupId!=="new"&&!group)throw Error("Group no longer exists");
+           return assignParticipantGroup(s,{...initiativeInputForItem(fresh),groupId:newId,groupName:group?.groupName??groupName.trim(),isActive:!groupInactive});
+         });
+         setInitiative(next);
+         if(groupDialog)await OBR.modal.close(GROUP_MODAL_ID);else setMode("actions");
+       })}>{t("tokenTools.initiative.groupConfirm")}</button>
+      </div>
+      {error?<p className="token-tools__error">{error}</p>:null}
+    </main>;
+  }
+
   if (mode === "players") {
     const currentIsOffline = Boolean(
       assignment?.playerId &&
@@ -291,17 +327,22 @@ export function TokenToolsPopoverApp() {
           <span />
         </button>
 
-        <button className="token-tools__row" disabled={busy||!initiative} type="button" onClick={()=>void run(async()=>{
+        <button className="token-tools__row" disabled={busy||!initiative||(!tracked&&!inInitiative)} type="button" onClick={()=>void run(async()=>{
           const next=await mutateInitiativeState(s=>{
             const existing=s.participants.find(p=>p.sourceItemId===item.id);
             if(inInitiative)return existing?removeParticipant(s,existing.id):s;
-            return existing?s:addParticipants(s,[initiativeInputForItem(item)],item.visible===false?[item.id]:[]);
+            return existing?s:addParticipants(s,[initiativeInputForItem(item)]);
           });
           setInitiative(next);
         })}>
           {inInitiative?<Minus size={16} aria-hidden="true"/>:<Plus size={16} aria-hidden="true"/>}
           <span>{t(inInitiative?"tokenTools.initiative.remove":"tokenTools.initiative.add")}</span><span/>
         </button>
+        <button className="token-tools__row" disabled={busy||!tracked||!initiative} type="button" onClick={()=>void run(async()=>{
+          const url=new URL(window.location.href);
+          url.searchParams.set("itemId",item.id);url.searchParams.set("groupDialog","1");
+          await OBR.modal.open({id:GROUP_MODAL_ID,url:url.href,width:360,height:300});
+        })}><Plus size={16}/><span>{t("tokenTools.initiative.groupAdd")}</span><ChevronRight size={15}/></button>
         <button
           className="token-tools__row"
           disabled={busy}

@@ -9,9 +9,9 @@ import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import {uiEntityKey} from "../../../core/storage/uiMemory";
 import {InitiativeParticipantForm} from "./InitiativeParticipantForm";
 type Action=(id:string)=>Promise<boolean>;
-type Props={participant:InitiativeParticipant;isCurrentTurn:boolean;isGm:boolean;busy:boolean;conditions:StatTokenCondition[];vitals:ParticipantVitals;onToggleActive:Action;onToggleHidden:Action;onUpdate:(id:string,input:InitiativeParticipantInput)=>Promise<boolean>;onUpdateInitiative:(id:string,value:number)=>Promise<boolean>};
+type Props={grouped?:boolean;participant:InitiativeParticipant;isCurrentTurn:boolean;isGm:boolean;busy:boolean;conditions:StatTokenCondition[];vitals:ParticipantVitals;onToggleActive:Action;onToggleHidden:Action;onUpdate:(id:string,input:InitiativeParticipantInput)=>Promise<boolean>;onUpdateInitiative:(id:string,value:number)=>Promise<boolean>};
 const icons={pc:User,npc:Users,enemy:Swords,mount:Footprints,object:Package,trap:TriangleAlert,familiar:Cat,other:Box,creature:Swords,hazard:TriangleAlert,unknown:Box};
-export function InitiativeParticipantCard({participant:p,isCurrentTurn,isGm,busy,conditions,vitals,onToggleActive,onToggleHidden,onUpdate,onUpdateInitiative}:Props){
+export function InitiativeParticipantCard({grouped=false,participant:p,isCurrentTurn,isGm,busy,conditions,vitals,onToggleActive,onToggleHidden,onUpdate,onUpdateInitiative}:Props){
  const {t}=useI18n();const tr=(key:string)=>t("initiative."+key);
  const [open,setOpen]=useRememberedFlag(uiEntityKey("initiative/participant",p.id),false);
  const [editing,setEditing]=useState(false);
@@ -30,7 +30,7 @@ export function InitiativeParticipantCard({participant:p,isCurrentTurn,isGm,busy
    </span>:vitals.kind==="qualitative"&&vitals.health?<span className="init-vitals"><span className="init-health-state" data-health={vitals.health}>{tr("health."+vitals.health)}</span></span>:null;
  return <article className="init-participant" data-current={isCurrentTurn} data-inactive={!p.isActive||p.isDefeated}>
    <div className="init-row">
-     {isGm?<input className="init-score init-score-input" type="number" step="any" inputMode="decimal" aria-label={tr("score")+" "+p.name} title={tr("score")} disabled={busy} value={scoreDraft??String(p.initiative)} onFocus={e=>e.target.select()} onChange={e=>setScoreDraft(e.target.value)} onBlur={()=>void commitScore()} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}else if(e.key==="Escape"){e.preventDefault();setScoreDraft(null);}}}/>:<span className="init-score" title={tr("score")}>{p.initiative}</span>}
+     {grouped?null:isGm?<input className="init-score init-score-input" type="number" step="any" inputMode="decimal" aria-label={tr("score")+" "+p.name} title={tr("score")} disabled={busy} value={scoreDraft??String(p.initiative)} onFocus={e=>e.target.select()} onChange={e=>setScoreDraft(e.target.value)} onBlur={()=>void commitScore()} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}else if(e.key==="Escape"){e.preventDefault();setScoreDraft(null);}}}/>:<span className="init-score" title={tr("score")}>{p.initiative}</span>}
      <span className="init-type" data-type={p.type}><Icon size={18}/></span>
      <button type="button" className="init-identity" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
        <span className="init-name" title={p.name}><strong>{p.name}</strong><small>{tr("type_"+p.type)}{p.sourceItemId?<Link2 size={11} aria-label={tr("linked")}/>:null}{isCurrentTurn?<span className="init-current-label">{tr("active")}</span>:null}</small></span>{summary}<ChevronDown size={16} className={open?"init-chevron open":"init-chevron"}/>

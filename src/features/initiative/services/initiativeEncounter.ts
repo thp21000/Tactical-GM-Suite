@@ -24,7 +24,7 @@ export const activeParticipant=(s:Encounter)=>canTakeTurn(s.participants[s.curre
 const first=(ps:Participant[])=>Math.max(0,ps.findIndex(canTakeTurn));
 const finite=(v:unknown,fallback=0)=>typeof v==="number"&&Number.isFinite(v)?v:fallback;
 export function normalizeParticipantInput(input:Input):Input{
-  return {...input,name:input.name.trim()||"Token",type:normalizeParticipantType(input.type),initiative:finite(input.initiative),tieBreaker:undefined,conditions:[...new Set(input.conditions.map(x=>x.trim()).filter(Boolean))],notes:input.notes?.trim()||undefined};
+  return {...input,name:input.name.trim()||"Token",type:normalizeParticipantType(input.type),initiative:finite(input.initiative),tieBreaker:undefined,groupId:typeof input.groupId==="string"&&input.groupId?input.groupId:undefined,groupName:typeof input.groupId==="string"&&input.groupId?(typeof input.groupName==="string"&&input.groupName.trim()?input.groupName.trim():"Group"):undefined,conditions:[...new Set(input.conditions.map(x=>x.trim()).filter(Boolean))],notes:input.notes?.trim()||undefined};
 }
 // Accept existing room schema; reject corrupt encounter structures rather than
 // silently overwriting them with an empty encounter.
@@ -57,7 +57,9 @@ export function addParticipants(s:Encounter,inputs:Input[],hiddenIds:readonly st
   for(const input of inputs){
     if(input.sourceItemId&&linked.has(input.sourceItemId))continue;
     if(input.sourceItemId)linked.add(input.sourceItemId);
-    added.push({...createParticipant(normalizeParticipantInput(input)),isHiddenFromPlayers:!!input.sourceItemId&&hiddenIds.includes(input.sourceItemId)});
+    const group=input.groupId?[...s.participants,...added].find(p=>p.groupId===input.groupId):undefined;
+    const normalized=normalizeParticipantInput(group?{...input,initiative:group.initiative,groupName:group.groupName}:input);
+    added.push({...createParticipant(normalized),isHiddenFromPlayers:input.isHiddenFromPlayers===true|| (!!input.sourceItemId&&hiddenIds.includes(input.sourceItemId))});
   }
   if(!added.length)return s;
   const participants=sortParticipantsByInitiative([...s.participants,...added]);
@@ -65,7 +67,7 @@ export function addParticipants(s:Encounter,inputs:Input[],hiddenIds:readonly st
 }
 export function editParticipant(s:Encounter,id:string,input:Input):Encounter{
   const old=s.participants.find(p=>p.id===id);if(!old)return s;
-  const next={...old,...normalizeParticipantInput(input),sourceItemId:old.sourceItemId,updatedAt:new Date().toISOString()};
+  const next={...old,...normalizeParticipantInput({...input,groupId:old.groupId,groupName:old.groupName}),sourceItemId:old.sourceItemId,isActive:old.isActive,isHiddenFromPlayers:old.isHiddenFromPlayers,updatedAt:new Date().toISOString()};
   const participants=sortParticipantsByInitiative(s.participants.map(p=>p.id===id?next:p));
   return touchEncounter({...s,participants,currentTurnIndex:isCombatActive(s)&&s.hasStarted?retainTurn(s,participants):first(participants)});
 }
@@ -73,11 +75,31 @@ export function editParticipant(s:Encounter,id:string,input:Input):Encounter{
 export function setParticipantInitiative(s:Encounter,id:string,initiative:number):Encounter{
   const p=s.participants.find(p=>p.id===id);
   if(!p||!Number.isFinite(initiative)||p.initiative===initiative)return s;
-  return editParticipant(s,id,{...p,initiative});
+  if(!p.groupId)return editParticipant(s,id,{...p,initiative});
+  const participants=sortParticipantsByInitiative(s.participants.map(member=>member.groupId===p.groupId?{...member,initiative,updatedAt:new Date().toISOString()}:member));
+  return touchEncounter({...s,participants,currentTurnIndex:isCombatActive(s)&&s.hasStarted?retainTurn(s,participants):first(participants)});
 }
 export function editParticipantDetails(s:Encounter,id:string,input:Pick<Input,"name"|"notes">):Encounter{
   const p=s.participants.find(p=>p.id===id);
   return p?editParticipant(s,id,{...p,name:input.name,notes:input.notes}):s;
+}
+export function setGroupActive(s:Encounter,groupId:string,active:boolean):Encounter{
+  const participants=s.participants.map(p=>p.groupId===groupId&&p.isActive!==active?{...p,isActive:active,updatedAt:new Date().toISOString()}:p);
+  if(participants.every((p,i)=>p===s.participants[i]))return s;
+  return touchEncounter({...s,participants,currentTurnIndex:retainTurn(s,participants)});
+}
+export function assignParticipantGroup(s:Encounter,input:Input):Encounter{
+  const old=s.participants.find(p=>p.sourceItemId&&p.sourceItemId===input.sourceItemId);
+  if(!old)return addParticipants(s,[input]);
+  const group=s.participants.find(p=>p.groupId&&p.groupId===input.groupId);
+  const updated={...old,groupId:input.groupId,groupName:group?.groupName??input.groupName,initiative:group?.initiative??old.initiative,isActive:input.isActive!==false,updatedAt:new Date().toISOString()};
+  const participants=sortParticipantsByInitiative(s.participants.map(p=>p.id===old.id?updated:p));
+  return touchEncounter({...s,participants,currentTurnIndex:isCombatActive(s)&&s.hasStarted?retainTurn(s,participants):first(participants)});
+}
+export function removeUntrackedParticipants(s:Encounter,untracked:ReadonlySet<string>):Encounter{
+  const participants=s.participants.filter(p=>!p.sourceItemId||!untracked.has(p.sourceItemId));
+  if(participants.length===s.participants.length)return s;
+  return touchEncounter({...s,participants,currentTurnIndex:retainTurn(s,participants)});
 }
 export function removeParticipant(s:Encounter,id:string):Encounter{
   const index=s.participants.findIndex(p=>p.id===id);if(index<0)return s;
@@ -114,7 +136,7 @@ export function canStep(s:Encounter,direction:1|-1):boolean{
   return direction===1||s.round>1||eligible[0].id!==activeParticipant(s)?.id;
 }
 export function visibleParticipants(s:Encounter,isGm:boolean):Participant[]{
-  return isGm?s.participants:s.participants.filter(p=>!p.isHiddenFromPlayers).map(p=>({...p,notes:undefined}));
+  return isGm?s.participants:s.participants.filter(p=>p.isActive&&!p.isHiddenFromPlayers).map(p=>({...p,notes:undefined}));
 }
 export const newEncounter=()=>createEmptyEncounter();
 

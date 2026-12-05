@@ -4,7 +4,7 @@ import {readJson,writeJson} from "../../../core/storage/localStorage";
 import type {InitiativeEncounterState} from "../initiativeTypes";
 import {createEmptyEncounter} from "./initiativeParticipants";
 import {normalizeEncounter} from "./initiativeEncounter";
-import {refreshEncounterHealth} from "./initiativeSceneState";
+import {refreshEncounterHealth,syncInitiativeItems} from "./initiativeSceneState";
 
 const key=ROOM_METADATA_KEYS.INITIATIVE_STATE;
 let emptyRoom:InitiativeEncounterState|undefined;
@@ -43,6 +43,7 @@ export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>I
     const current=await readInitiativeState();
     const refreshed=await refreshEncounterHealth(current);
     const next=await refreshEncounterHealth(change(refreshed));
+    if(OBR.isAvailable)await syncInitiativeItems(current,next);
     if(next===current)return current;
     if(OBR.isAvailable){
       if(await OBR.player.getRole()!=="GM")throw Error("Initiative: GM permission required");

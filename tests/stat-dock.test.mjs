@@ -707,3 +707,29 @@ test("initiative mirrors every Stat Tracker type and migrates legacy aliases",as
  assert.equal(activeParticipant(s).id,id);assert.equal(s.participants[0].type,"mount");
  assert.equal(reconcileParticipantTypes(s,new Map([["token","mount"]])),s);
 });
+
+test("initiative groups share a score and consecutive turns, with individual and collective activation",async()=>{
+ const {addParticipants,startCombat,stepEncounter,setParticipantInitiative,activeParticipant,setGroupActive,visibleParticipants,removeUntrackedParticipants,assignParticipantGroup}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const make=(name,initiative,groupId)=>({name,initiative,groupId,groupName:groupId?"Bandits":undefined,type:"enemy",conditions:[],sourceItemId:name});
+ let s=startCombat(addParticipants(createEmptyEncounter(),[make("Z",20,"g"),make("B",5,"g"),make("Solo",20,undefined)]));
+ assert.deepEqual(s.participants.map(p=>p.name),["B","Z","Solo"]);
+ assert.deepEqual(s.participants.map(p=>p.initiative),[20,20,20]);
+ s=stepEncounter(s,1);const id=activeParticipant(s).id;
+ assert.equal(activeParticipant(s).name,"Z");
+ s=setParticipantInitiative(s,id,30);assert.equal(activeParticipant(s).id,id);assert.deepEqual(s.participants.map(p=>p.initiative),[30,30,20]);
+ s=setGroupActive(s,"g",false);assert.equal(activeParticipant(s).name,"Solo");assert.deepEqual(visibleParticipants(s,false).map(p=>p.name),["Solo"]);
+ s=setGroupActive(s,"g",true);assert.equal(visibleParticipants(s,false).length,3);
+ s=removeUntrackedParticipants(s,new Set(["Z"]));assert.deepEqual(s.participants.map(p=>p.name),["B","Solo"]);
+ const solo=s.participants.find(p=>p.name==="Solo");
+ s=assignParticipantGroup(s,{...make("Solo",1,"g"),isActive:true});assert.equal(s.participants.find(p=>p.id===solo.id).initiative,30);
+});
+test("initiative token profile and map visibility preserve previously hidden tokens",async()=>{
+ const {INITIATIVE_PROFILE_KEY,readInitiativeProfile,profileForParticipant,initiativeVisibility}=await import("../src/features/initiative/services/initiativeTokenProfile.ts");
+ const p={name:"A",initiative:12,notes:"note",groupId:"g",groupName:"G",isActive:false,isHiddenFromPlayers:false};
+ assert.deepEqual(readInitiativeProfile({[INITIATIVE_PROFILE_KEY]:profileForParticipant(p)}),p);
+ assert.deepEqual(initiativeVisibility(true,undefined,true),{visible:false,marker:true});
+ assert.deepEqual(initiativeVisibility(false,true,false),{visible:true,marker:undefined});
+ assert.deepEqual(initiativeVisibility(false,undefined,true),{visible:false,marker:false});
+ assert.deepEqual(initiativeVisibility(false,false,false),{visible:false,marker:undefined});
+});

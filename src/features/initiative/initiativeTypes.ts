@@ -9,6 +9,8 @@ export type InitiativeParticipant = {
   name: string;
   type: InitiativeParticipantType;
   initiative: number;
+  groupId?: string;
+  groupName?: string;
   tieBreaker?: number;
   isActive: boolean;
   isDefeated: boolean;
@@ -36,6 +38,10 @@ export type InitiativeParticipantInput = {
   name: string;
   type: InitiativeParticipantType;
   initiative: number;
+  groupId?: string;
+  groupName?: string;
+  isActive?: boolean;
+  isHiddenFromPlayers?: boolean;
   tieBreaker?: number;
   conditions: string[];
   notes?: string;

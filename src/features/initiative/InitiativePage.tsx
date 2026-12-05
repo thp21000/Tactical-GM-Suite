@@ -1,4 +1,6 @@
-import {useState,useMemo} from "react";
+import {useState,useMemo,Fragment} from "react";
+import type {InitiativeParticipant} from "./initiativeTypes";
+import {InitiativeGroupHeader} from "./components/InitiativeGroupHeader";
 import {ListOrdered,Play,Square} from "lucide-react";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {useI18n} from "../../i18n";
@@ -26,6 +28,12 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
  const ready=loaded&&state.roleKnown;
  const combat=isCombatActive(encounter);
  const displayed=ready?visibleParticipants(encounter,isGm).filter(p=>isGm||!p.sourceItemId||(itemsReady&&byId.has(p.sourceItemId)&&byId.get(p.sourceItemId)?.visible!==false)):[];
+ const blocks:{id:string;group?:string;members:InitiativeParticipant[]}[]=[];
+ for(const p of displayed){
+   const last=blocks[blocks.length-1];
+   if(p.groupId&&last?.id===p.groupId)last.members.push(p);
+   else blocks.push({id:p.groupId??p.id,group:p.groupId?p.groupName??tr("group"):undefined,members:[p]});
+ }
  const current=ready&&combat?state.activeParticipant:undefined;
  const hidden=!!current&&!isGm&&!displayed.some(p=>p.id===current.id);
  const activeName=hidden?tr("hiddenTurn"):current?.name??tr("noActive");
@@ -39,16 +47,21 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
      <section className="core-ws-section">
        <div className="init-list-heading"><h2>{tr("participants")}</h2><span className="core-ws-meta">{busy?tr("saving"):""}</span></div>
        {!displayed.length?<div className="core-ws-surface"><strong>{tr(isGm?"empty":"emptyPlayer")}</strong>{isGm?<p>{tr("emptyHelp")}</p>:null}</div>:<div className="init-list">
-         {displayed.map(p=>{
+         {blocks.map(block=><Fragment key={block.id}>
+          {block.group?<section className="init-group"><InitiativeGroupHeader name={block.group} members={block.members} isGm={isGm} busy={busy} onScore={state.updateInitiative} onToggle={state.toggleGroup}/>
+          {block.members.map(renderParticipant)}</section>:block.members.map(renderParticipant)}
+         </Fragment>)}
+       </div>}
+     </section>
+   </>}
+ </div>;
+
+ function renderParticipant(p:InitiativeParticipant){
            const item=p.sourceItemId?byId.get(p.sourceItemId):undefined;
            const token=item?readEmbeddedStatToken(item):undefined;
            const assignment=item?readTokenPlayerAssignment(item):undefined;
            const profile=token&&assignment?{...token,assignedPlayerId:assignment.playerId,assignedPlayerName:assignment.playerName}:token;
            const conditions=profile?profile.conditions.filter(c=>isGm||(viewer.role==="player"?canViewerSeeCondition(profile,c,viewer):c.visibility==="public")):[];
-           return <InitiativeParticipantCard key={p.id} participant={item?{...p,type:normalizeParticipantType(profile?.tokenType)}:p} vitals={participantVitals(profile?.trackers??[],profile?.tokenType,isGm)} conditions={conditions} isCurrentTurn={p.id===current?.id} isGm={isGm} busy={busy} onToggleActive={state.toggleActive} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant} onUpdateInitiative={state.updateInitiative}/>;
-         })}
-       </div>}
-     </section>
-   </>}
- </div>;
+           return <InitiativeParticipantCard key={p.id} grouped={!!p.groupId} participant={item?{...p,type:normalizeParticipantType(profile?.tokenType)}:p} vitals={participantVitals(profile?.trackers??[],profile?.tokenType,isGm)} conditions={conditions} isCurrentTurn={p.id===current?.id} isGm={isGm} busy={busy} onToggleActive={state.toggleActive} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant} onUpdateInitiative={state.updateInitiative}/>;
+ }
 }

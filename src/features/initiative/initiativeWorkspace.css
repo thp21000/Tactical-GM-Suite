@@ -54,3 +54,5 @@
 .init-score-input:focus-visible{outline:2px solid var(--tgm-obr-accent);outline-offset:1px}
 .app-shell .init-ws button.init-identity{min-width:0}
 @media(max-width:420px){.init-row{gap:4px;padding:5px}.init-score-input{width:43px}.init-identity>.init-vitals{gap:2px;font-size:12px}.init-vitals>span{gap:2px;padding:3px}.init-vitals>span>strong{font-size:10px}.init-name>strong{font-size:12px}.init-type{width:20px}.init-identity small{gap:2px}.init-current-label{display:none}}
+
+.init-group{display:grid;gap:4px;padding:5px;border:1px solid var(--tgm-obr-border);border-radius:8px;background:var(--tgm-ui-glass-soft,var(--tgm-surface-glass))}.init-group-header{display:flex;align-items:center;gap:6px;min-width:0}.init-group-header>strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.init-group-header>small{color:var(--tgm-obr-text-muted)}.init-group>.init-participant{margin-left:12px}.init-group-header>svg{flex:none}

@@ -1,5 +1,6 @@
 import type {LocaleDictionary} from "../../../i18n/types";
 const dictionary:LocaleDictionary={
+  "initiative.group": "Group",
   "initiative.title": "Initiative",
   "initiative.subtitle": "Combat tracker",
   "initiative.round": "Round",

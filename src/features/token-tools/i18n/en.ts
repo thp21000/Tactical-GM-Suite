@@ -12,6 +12,13 @@ const en = {
   "tokenTools.error.update": "Unable to update the token.",
   "tokenTools.initiative.add": "Add to Initiative",
   "tokenTools.initiative.remove": "Remove from Initiative",
+  "tokenTools.initiative.groupAdd": "Add to Initiative group",
+  "tokenTools.initiative.groupSelect": "Select group",
+  "tokenTools.initiative.groupChoose": "Choose a group…",
+  "tokenTools.initiative.groupNew": "+ Create new group",
+  "tokenTools.initiative.groupName": "Group name",
+  "tokenTools.initiative.groupInactive": "Add inactive",
+  "tokenTools.initiative.groupConfirm": "Confirm",
 } as const;
 
 export default en;
