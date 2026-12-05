@@ -32,6 +32,7 @@ import {
   updateTokenTracker,
   updateTrackedToken,
 } from "../services/statTokens";
+import { moveTrackerInToken, type TrackerMoveDirection } from "../services/statTrackerOrder";
 import { getTokenDisplayItems } from "../services/statTokenDisplay";
 import {
   clearCurrentSceneStatTokenMetadata,
@@ -421,6 +422,21 @@ export function useStatTrackerState(isObrReady: boolean) {
     [mapToken],
   );
 
+  const moveTracker = useCallback(
+    (tokenId: string, trackerId: string, direction: TrackerMoveDirection) => {
+      setState(current => {
+        let changed = false;
+        const tokens = current.tokens.map(token => {
+          if (token.id !== tokenId) return token;
+          const next = moveTrackerInToken(token, trackerId, direction);
+          if (next !== token) changed = true;
+          return next;
+        });
+        return changed ? touch({ ...current, tokens }) : current;
+      });
+    }, [],
+  );
+
   const removeTracker = useCallback(
     (tokenId: string, trackerId: string) => {
       mapToken(tokenId, (token) => removeTrackerFromToken(token, trackerId));
@@ -558,6 +574,7 @@ export function useStatTrackerState(isObrReady: boolean) {
     removeItems,
     removeToken,
     removeTracker,
+    moveTracker,
     removeTrackerFromPreset: removeTrackerFromPresetForType,
     resetPreset,
     resetPresets,

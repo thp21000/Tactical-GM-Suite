@@ -1,3 +1,4 @@
+import { APP_VERSION, APP_COMMIT, APP_COMMIT_SHORT } from "../../core/constants/version";
 import { MODULE_IDS } from "../../core/constants/ids";
 import { moduleRegistry } from "../../core/modules/moduleRegistry";
 import {
@@ -24,7 +25,12 @@ export function DashboardPage({ obr, moduleStates }: DashboardPageProps) {
           <div>
             <p className="eyebrow">Extension Owlbear Rodeo</p>
             <h1>Tactical GM Suite</h1>
-            <p>Version 0.1.0 · Core / Dashboard V1</p>
+            <p>Version {APP_VERSION} · Commit {APP_COMMIT_SHORT ? (
+              <a href={`https://github.com/thp21000/Tactical-GM-Suite/commit/${APP_COMMIT}`}
+                target="_blank" rel="noopener noreferrer" title={APP_COMMIT}>
+                {APP_COMMIT_SHORT}
+              </a>
+            ) : "non disponible"}</p>
           </div>
           <Badge tone="warning">Bloc actif : Stat Tracker</Badge>
         </div>

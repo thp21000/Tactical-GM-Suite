@@ -139,6 +139,7 @@ export function StatTrackerPage({ obr }: Props) {
                 onChangeTrackerValue={stats.changeTrackerValue}
                 onRemoveToken={stats.removeToken}
                 onRemoveTracker={stats.removeTracker}
+                onMoveTracker={isGm ? stats.moveTracker : undefined}
                 onToggleTracker={stats.toggleTracker}
                 onUpdateToken={stats.updateToken}
                 onUpdateTracker={stats.updateTracker}

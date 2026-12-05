@@ -312,6 +312,9 @@ export async function ensureCurrentSceneStatTokenLinks(
     for (const draft of drafts) {
       const token = tokenForItem(draft);
       if (!token) continue;
+      const existing = readStatTokenLinkMetadata(draft);
+      if (existing?.tokenId === token.id && existing.profile &&
+          Date.parse(existing.profile.updatedAt) > Date.parse(token.updatedAt)) continue;
 
       draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = {
         kind: STAT_TOKEN_LINK_KIND,

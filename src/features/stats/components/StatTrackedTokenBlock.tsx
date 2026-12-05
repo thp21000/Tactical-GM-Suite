@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { ChevronUp, ChevronDown } from "lucide-react";
+import type { TrackerMoveDirection } from "../services/statTrackerOrder";
+import "./statTrackerOrder.css";
 import { Badge } from "../../../shared/components/Badge";
 import { Button } from "../../../shared/components/Button";
 import { CollapsibleSection } from "../../../shared/components/CollapsibleSection";
@@ -27,6 +30,7 @@ type Props = {
   onChangeTrackerValue: (tokenId: string, trackerId: string, delta: number) => void;
   onRemoveToken: (tokenId: string) => void;
   onRemoveTracker: (tokenId: string, trackerId: string) => void;
+  onMoveTracker?: (tokenId: string, trackerId: string, direction: TrackerMoveDirection) => void;
   onToggleTracker: (tokenId: string, trackerId: string) => void;
   onUpdateToken: (tokenId: string, input: Partial<StatTokenInput>) => void;
   onUpdateTracker: (
@@ -62,6 +66,7 @@ export function StatTrackedTokenBlock({
   onChangeTrackerValue,
   onRemoveToken,
   onRemoveTracker,
+  onMoveTracker,
   onToggleTracker,
   onUpdateToken,
   onUpdateTracker,
@@ -178,9 +183,24 @@ export function StatTrackedTokenBlock({
                 </p>
               ) : (
                 <div className="stat-tracker-list">
-                  {token.trackers.map((tracker) => (
+                  {token.trackers.map((tracker, index) => (
+                    <div className={isGm && onMoveTracker ? "stat-tracker-order-row" : undefined} key={tracker.id}>
+                      {isGm && onMoveTracker ? (
+                        <div className="stat-tracker-order-controls" role="group" aria-label={`Ordre de ${tracker.name}`}>
+                          <button type="button" className="stat-tracker-order-button"
+                            disabled={index === 0} title="Monter" aria-label={`Monter ${tracker.name}`}
+                            onClick={() => onMoveTracker(token.id, tracker.id, -1)}>
+                            <ChevronUp size={15} aria-hidden="true" />
+                          </button>
+                          <button type="button" className="stat-tracker-order-button"
+                            disabled={index === token.trackers.length - 1} title="Descendre" aria-label={`Descendre ${tracker.name}`}
+                            onClick={() => onMoveTracker(token.id, tracker.id, 1)}>
+                            <ChevronDown size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : null}
+                      <div className="stat-tracker-order-content">
                     <StatTrackerCard
-                      key={tracker.id}
                       canEdit={canViewerEditTracker(token, tracker, viewer)}
                       isGm={isGm}
                       token={token}
@@ -194,6 +214,8 @@ export function StatTrackedTokenBlock({
                         onUpdateTracker(token.id, tracker.id, input)
                       }
                     />
+                      </div>
+                    </div>
                   ))}
                 </div>
               )}

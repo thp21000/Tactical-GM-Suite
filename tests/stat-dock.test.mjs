@@ -1,3 +1,4 @@
+import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrder.ts";
 import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional} from "../src/features/stats/services/statTrackerNumbers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -81,4 +82,26 @@ test("wrapped Owlbear validation errors expose the specific failing field",()=>{
  const message='"items[0].id" length must be less than or equal to 128 characters long';
  const error={error:{name:"ValidationError",message:'"items[0]" does not match any of the allowed types',details:[{message:"generic alternatives failure",context:{details:[{message}]}}]}};
  assert.equal(describeDockError(error),message);
+});
+
+test("tracker reordering swaps neighbors without altering values, identities or conditions",()=>{
+ const a={id:"pv",current:17,max:27},b={id:"ca",value:18},c={id:"shield",enabled:true};
+ const token={id:"t",sourceItemId:"source",trackers:[a,b,c],conditions:[{id:"condition"}],updatedAt:"2026-01-01T00:00:00.000Z",isItemMetadataSynced:true};
+ const moved=moveTrackerInToken(token,"ca",-1);
+ assert.deepEqual(moved.trackers,[b,a,c]);
+ assert.equal(moved.trackers[0],b);
+ assert.equal(moved.conditions,token.conditions);
+ assert.equal(moved.isItemMetadataSynced,false);
+ assert.ok(Date.parse(moved.updatedAt)>Date.parse(token.updatedAt));
+ assert.deepEqual(token.trackers,[a,b,c]);
+ assert.deepEqual(moveTrackerInToken(moved,"ca",1).trackers,[a,b,c]);
+});
+test("tracker reordering has safe boundaries and monotonic timestamps",()=>{
+ const token={id:"t",trackers:[{id:"a"},{id:"b"}],updatedAt:new Date(Date.now()+1000).toISOString()};
+ assert.equal(moveTrackerInToken(token,"a",-1),token);
+ assert.equal(moveTrackerInToken(token,"b",1),token);
+ assert.equal(moveTrackerInToken(token,"missing",1),token);
+ const moved=moveTrackerInToken(token,"a",1);
+ assert.ok(Date.parse(moved.updatedAt)>Date.parse(token.updatedAt));
+ assert.deepEqual(JSON.parse(JSON.stringify(moved)).trackers.map(t=>t.id),["b","a"]);
 });
