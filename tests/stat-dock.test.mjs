@@ -1,3 +1,5 @@
+import {SOUND_TOKEN_TYPES,DEFAULT_TOKEN_SOUND_POLICY,normalizeTokenSoundPolicy,mergeTokenSoundPolicy,tokenSoundPolicySignature} from "../src/features/stats/services/statTokenSoundSettings.ts";
+import {shouldPlayTokenTrackerSound} from "../src/features/stats/services/statTrackerSoundPolicy.ts";
 import {decodeTrackerSoundEvent,createTrackerSoundReceiver} from "../src/features/stats/services/statTrackerSoundBroadcast.ts";
 import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
@@ -491,4 +493,32 @@ test("each room recipient plays the chosen variant exactly once per event and co
  for(const heard of [heardA,heardB,heardCast])assert.deepEqual(heard,[event]);
  assert.equal(receivers[0](event,"other-sender"),true);
  assert.equal(heardA.length,2);
+});
+
+test("room sound defaults enable only PJ, mounts and familiars, including legacy metadata",()=>{
+ assert.deepEqual(normalizeTokenSoundPolicy(undefined),{pc:true,mount:true,familiar:true,npc:false,enemy:false,object:false,trap:false,other:false});
+ assert.deepEqual(normalizeTokenSoundPolicy(null),DEFAULT_TOKEN_SOUND_POLICY);
+ assert.deepEqual(normalizeTokenSoundPolicy({pc:false,enemy:true,mount:"false",unknown:true}),{...DEFAULT_TOKEN_SOUND_POLICY,pc:false,enemy:true});
+ assert.equal(SOUND_TOKEN_TYPES.length,8);
+});
+test("sound policy edits preserve other categories and stable metadata signatures",()=>{
+ const original=normalizeTokenSoundPolicy({pc:false,enemy:true});
+ const edited=mergeTokenSoundPolicy(original,{npc:true});
+ assert.deepEqual(edited,{...original,npc:true});
+ assert.equal(original.npc,false);
+ assert.notEqual(tokenSoundPolicySignature(original),tokenSoundPolicySignature(edited));
+ assert.deepEqual(mergeTokenSoundPolicy(edited,DEFAULT_TOKEN_SOUND_POLICY),DEFAULT_TOKEN_SOUND_POLICY);
+});
+test("room category and tracker toggle must BOTH permit local and broadcast sounds",()=>{
+ const before={id:"hp",name:"PV",visualType:"bar",iconId:"body_heart",current:10,max:20};
+ const after={...before,current:9};
+ for(const type of SOUND_TOKEN_TYPES){
+   assert.equal(shouldPlayTokenTrackerSound(type,before,after,DEFAULT_TOKEN_SOUND_POLICY),DEFAULT_TOKEN_SOUND_POLICY[type]);
+   assert.equal(shouldPlayTokenTrackerSound(type,before,{...after,soundOnValueChange:false},DEFAULT_TOKEN_SOUND_POLICY),false);
+   assert.equal(shouldPlayTokenTrackerSound(type,before,before,DEFAULT_TOKEN_SOUND_POLICY),false);
+   assert.equal(shouldPlayTokenTrackerSound(type,before,after,null),false);
+ }
+ const custom=mergeTokenSoundPolicy(DEFAULT_TOKEN_SOUND_POLICY,{pc:false,enemy:true});
+ assert.equal(shouldPlayTokenTrackerSound("pc",before,after,custom),false);
+ assert.equal(shouldPlayTokenTrackerSound("enemy",before,after,custom),true);
 });

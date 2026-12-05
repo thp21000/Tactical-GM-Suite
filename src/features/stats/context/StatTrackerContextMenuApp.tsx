@@ -10,6 +10,7 @@ import type {
   StatTracker,
   StatTrackerInput,
 } from "../statTypes";
+import { useStatRoomSettings } from "../hooks/useStatRoomSettings";
 import { StatTrackerCard } from "../components/StatTrackerCard";
 import { updateEmbeddedStatToken } from "../services/statEmbeddedProfileActions";
 import {
@@ -39,6 +40,8 @@ export function StatTrackerContextMenuApp() {
   const [token, setToken] = useState<StatTrackedToken | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
   const [viewer, setViewer] = useState<StatPermissionViewer | null>(null);
+  const soundSettings = useStatRoomSettings(viewer !== null);
+  const soundPolicy = !viewer || soundSettings.loading || soundSettings.error ? null : soundSettings.settings.soundByTokenType;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -216,6 +219,7 @@ export function StatTrackerContextMenuApp() {
           return (
             <StatTrackerCard
               key={tracker.id}
+              soundPolicy={soundPolicy}
               canEdit={canEdit}
               /*
                * Le sous-menu Stats est une interface de changement rapide :

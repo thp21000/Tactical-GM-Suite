@@ -210,7 +210,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
             </div>
             <StatTrackerIconPicker value={iconId} onChange={setIconId} />
             <div className="stat-setting-row">
-              <div><strong>Son lors d’un changement de valeur</strong><span>Diffuser le son de l’icône dans toute la salle, y compris le Cast, lorsque la valeur ou l’état change.</span></div>
+              <div><strong>Son lors d’un changement de valeur</strong><span>Diffuser le son lors d’un changement de valeur ou d’état, si le type de token est autorisé dans les réglages de la salle.</span></div>
               <Toggle checked={soundOnValueChange} label="Son lors d’un changement de valeur" onChange={setSoundOnValueChange}/>
             </div>
           </section>

@@ -1,4 +1,5 @@
-import type { StatTracker, StatTrackerInput } from "../statTypes";
+import type { TokenSoundPolicy } from "./statTokenSoundSettings";
+import type { StatTokenType, StatTracker, StatTrackerInput } from "../statTypes";
 import { normalizeTrackerNumbers } from "./statTrackerNumbers.ts";
 
 export function trackerSoundEnabled(tracker: {soundOnValueChange?: boolean}):boolean {
@@ -21,4 +22,9 @@ export function trackerSoundValueChanged(before:StatTrackerInput,after:StatTrack
 
 export function shouldPlayTrackerSound(before:StatTracker,after:StatTracker):boolean {
   return trackerSoundEnabled(after)&&trackerSoundValueChanged(before,after);
+}
+
+// null means the room policy has not been loaded or could not be read.
+export function shouldPlayTokenTrackerSound(type:StatTokenType,before:StatTracker,after:StatTracker,policy:Readonly<TokenSoundPolicy>|null):boolean {
+  return policy?.[type] === true && shouldPlayTrackerSound(before,after);
 }

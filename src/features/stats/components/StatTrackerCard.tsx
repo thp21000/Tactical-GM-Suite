@@ -16,6 +16,7 @@ import { STAT_TRACKER_VISUAL_TYPE_LABELS } from "../services/statLabels";
 import { getTrackerEditBadgeLabel, getTrackerVisibilityBadgeLabel } from "../services/statPermissions";
 import { barRatio, parseInlineMath } from "../services/statTrackerNumbers";
 import { changeTrackerValue, getTrackerDisplayValue, toggleTracker, updateTracker } from "../services/statTrackers";
+import { DEFAULT_TOKEN_SOUND_POLICY, type TokenSoundPolicy } from "../services/statTokenSoundSettings";
 import { playTrackerChangeSound } from "../services/statTrackerSounds";
 import { getTrackerIcon, getTrackerIconAccent } from "../services/statTrackerIcons";
 import type { StatTrackedToken, StatTracker, StatTrackerInput } from "../statTypes";
@@ -23,6 +24,7 @@ import { StatTrackerForm } from "./StatTrackerForm";
 import { StatTrackerValueControls } from "./StatTrackerValueControls";
 
 type Props = {
+  soundPolicy?: Readonly<TokenSoundPolicy> | null;
   orderControls?: { canMoveUp: boolean; canMoveDown: boolean; onMove: (direction: TrackerMoveDirection) => void };
   canEdit: boolean;
   isGm: boolean;
@@ -644,6 +646,7 @@ function StatIconUnitsTracker({
 }
 
 export function StatTrackerCard({
+  soundPolicy = DEFAULT_TOKEN_SOUND_POLICY,
   orderControls,
   onChangeValue,
   onRemove,
@@ -659,17 +662,17 @@ export function StatTrackerCard({
   // outside React state updaters and scene listeners: no replay on hydration.
   const changeWithSound = (delta: number) => {
     if (!canEdit) return;
-    playTrackerChangeSound(tracker, changeTrackerValue(tracker, delta));
+    playTrackerChangeSound(token.tokenType, tracker, changeTrackerValue(tracker, delta), soundPolicy);
     onChangeValue(delta);
   };
   const toggleWithSound = () => {
     if (!canEdit) return;
-    playTrackerChangeSound(tracker, toggleTracker(tracker));
+    playTrackerChangeSound(token.tokenType, tracker, toggleTracker(tracker), soundPolicy);
     onToggle();
   };
   const updateWithSound = (input: StatTrackerInput) => {
     if (!canEdit && !isGm) return;
-    playTrackerChangeSound(tracker, updateTracker(tracker, input));
+    playTrackerChangeSound(token.tokenType, tracker, updateTracker(tracker, input), soundPolicy);
     onUpdate(input);
   };
 

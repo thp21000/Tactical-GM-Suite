@@ -1,3 +1,4 @@
+import { useStatRoomSettings } from "./hooks/useStatRoomSettings";
 import { useMemo, useState } from "react";
 import { Search, X, Layers, Settings, List } from "lucide-react";
 import { searchStatGroups } from "./services/statPanelSearch";
@@ -27,6 +28,8 @@ export function StatTrackerPage({ obr }: Props) {
   const [view, setView] = useState<"tokens" | "presets" | "settings">("tokens");
   const [query, setQuery] = useState("");
   const stats = useStatTrackerState(obr.isReady);
+  const soundSettings = useStatRoomSettings(obr.isReady);
+  const soundPolicy = soundSettings.loading || soundSettings.error || !obr.isReady ? null : soundSettings.settings.soundByTokenType;
   const { isGm, viewer } = useStatPermissionViewer(obr.isReady);
 
   const sceneBindings = useStatSceneTokenBindings({
@@ -108,6 +111,7 @@ export function StatTrackerPage({ obr }: Props) {
                 key={group.id}
                 group={group}
                 assignmentLabels={sceneBindings.assignmentLabels}
+                soundPolicy={soundPolicy}
                 isGm={isGm}
                 viewer={viewer}
                 onAddTracker={stats.addTracker}

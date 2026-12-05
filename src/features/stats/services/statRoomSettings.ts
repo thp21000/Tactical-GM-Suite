@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { DEFAULT_TOKEN_NAME_SETTINGS, normalizeTokenNameSettings, tokenNameSettingsSignature, type TokenNameSettings } from "./statTokenNameSettings";
+import { DEFAULT_TOKEN_SOUND_POLICY, normalizeTokenSoundPolicy, mergeTokenSoundPolicy, tokenSoundPolicySignature, type TokenSoundPolicy } from "./statTokenSoundSettings";
 import { EXTENSION_ID } from "../../../core/constants/ids";
 
 export const STAT_ROOM_SETTINGS_METADATA_KEY = `${EXTENSION_ID}/stats-room-settings`;
@@ -11,13 +12,17 @@ export type StatRoomSettings = TokenNameSettings & {
   version: typeof STAT_ROOM_SETTINGS_VERSION;
   allowPlayerConditions: boolean;
   tokenStatsPosition: StatTokenDockPosition;
+  soundByTokenType: TokenSoundPolicy;
 };
+
+export type StatRoomSettingsPatch = Partial<Omit<StatRoomSettings, "version" | "soundByTokenType">> & { soundByTokenType?: Partial<TokenSoundPolicy> };
 
 export const DEFAULT_STAT_ROOM_SETTINGS: StatRoomSettings = {
   version: STAT_ROOM_SETTINGS_VERSION,
   allowPlayerConditions: false,
   tokenStatsPosition: "top",
   ...DEFAULT_TOKEN_NAME_SETTINGS,
+  soundByTokenType: {...DEFAULT_TOKEN_SOUND_POLICY},
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -41,6 +46,7 @@ export function readStatRoomSettings(
     allowPlayerConditions: value.allowPlayerConditions === true,
     tokenStatsPosition: normalizeTokenStatsPosition(value.tokenStatsPosition),
     ...normalizeTokenNameSettings(value),
+    soundByTokenType: normalizeTokenSoundPolicy(value.soundByTokenType),
   };
 }
 
@@ -51,9 +57,9 @@ export async function getStatRoomSettings(): Promise<StatRoomSettings> {
 }
 
 export async function setStatRoomSettings(
-  patch: Partial<Omit<StatRoomSettings, "version">>,
+  patch: StatRoomSettingsPatch,
 ): Promise<StatRoomSettings> {
-  if (!OBR.isAvailable) return { ...DEFAULT_STAT_ROOM_SETTINGS, ...patch, ...normalizeTokenNameSettings({...DEFAULT_STAT_ROOM_SETTINGS,...patch}) };
+  if (!OBR.isAvailable) return { ...DEFAULT_STAT_ROOM_SETTINGS, ...patch, ...normalizeTokenNameSettings({...DEFAULT_STAT_ROOM_SETTINGS,...patch}), soundByTokenType: mergeTokenSoundPolicy(DEFAULT_STAT_ROOM_SETTINGS.soundByTokenType,patch.soundByTokenType) };
 
   if ((await OBR.player.getRole()) !== "GM") {
     throw new Error("Only the GM can update Stats room settings.");
@@ -64,6 +70,7 @@ export async function setStatRoomSettings(
     ...current,
     ...patch,
     ...normalizeTokenNameSettings({...current,...patch}),
+    soundByTokenType: mergeTokenSoundPolicy(current.soundByTokenType,patch.soundByTokenType),
     version: STAT_ROOM_SETTINGS_VERSION,
   };
 
@@ -86,7 +93,7 @@ export function subscribeToStatRoomSettings(
   let previousSignature: string | undefined;
   return OBR.room.onMetadataChange((metadata) => {
     const next = readStatRoomSettings(metadata);
-    const signature = `${next.allowPlayerConditions ? 1 : 0}:${tokenNameSettingsSignature(next)}`;
+    const signature = `${next.allowPlayerConditions ? 1 : 0}:${tokenNameSettingsSignature(next)}:${tokenSoundPolicySignature(next.soundByTokenType)}`;
     if (signature === previousSignature) return;
     previousSignature = signature;
     listener(next);

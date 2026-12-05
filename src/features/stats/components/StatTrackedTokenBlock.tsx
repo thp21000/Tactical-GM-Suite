@@ -1,3 +1,4 @@
+import type { TokenSoundPolicy } from "../services/statTokenSoundSettings";
 import { useState } from "react";
 import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Wrench, Trash2, Type } from "lucide-react";
 import { statAssignmentLabel } from "../services/statPanelSearch";
@@ -25,6 +26,7 @@ import { StatTrackerForm } from "./StatTrackerForm";
 type Props = {
   group: StatDisplayGroup;
   assignmentLabels?: ReadonlyMap<string, string>;
+  soundPolicy?: Readonly<TokenSoundPolicy> | null;
   isGm: boolean;
   viewer: StatPermissionViewer;
   onAddTracker: (tokenId: string, input: StatTrackerInput) => void;
@@ -49,7 +51,7 @@ function getTokenInstanceKey(token: StatTrackedToken): string {
 type TokenCardProps = Omit<Props, "group"> & { token: StatTrackedToken };
 
 function TokenCard({
-  token, assignmentLabels, isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
+  token, assignmentLabels, soundPolicy, isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
   onRemoveToken, onRemoveTracker, onMoveTracker, onToggleTracker, onUpdateToken, onUpdateTracker,
 }: TokenCardProps) {
   const [open, setOpen] = useState(true);
@@ -134,7 +136,7 @@ function TokenCard({
         ) : (
           <div className="stat-tracker-list">
             {token.trackers.map((tracker, index) => (
-              <StatTrackerCard key={tracker.id}
+              <StatTrackerCard key={tracker.id} soundPolicy={soundPolicy}
                 orderControls={isGm && onMoveTracker ? {
                   canMoveUp: index > 0,
                   canMoveDown: index < token.trackers.length - 1,

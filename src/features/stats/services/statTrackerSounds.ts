@@ -2,9 +2,10 @@ import OBR from "@owlbear-rodeo/sdk";
 import catalog from "./statTrackerSoundCatalog.json";
 import {TRACKER_SOUND_PUBLIC_DIR,trackerSoundFilename} from "./statTrackerSoundAssets";
 import {normalizeTrackerIconId} from "./statTrackerIcons";
-import {shouldPlayTrackerSound} from "./statTrackerSoundPolicy";
+import {shouldPlayTokenTrackerSound} from "./statTrackerSoundPolicy";
+import type {TokenSoundPolicy} from "./statTokenSoundSettings";
 import {TRACKER_SOUND_CHANNEL,createTrackerSoundReceiver,type TrackerSoundEvent} from "./statTrackerSoundBroadcast";
-import type {StatTracker} from "../statTypes";
+import type {StatTracker,StatTokenType} from "../statTypes";
 
 const soundBase=import.meta.env.BASE_URL+TRACKER_SOUND_PUBLIC_DIR+"/";
 const revision=import.meta.env.VITE_APP_COMMIT || "dev";
@@ -49,8 +50,9 @@ export function playTrackerIconSound(iconId:string):void {
   if(chosen)playVariant(chosen.iconId,chosen.variant);
 }
 
-export function playTrackerChangeSound(before:StatTracker,after:StatTracker):void {
-  if(!shouldPlayTrackerSound(before,after))return;
+export function playTrackerChangeSound(tokenType:StatTokenType,before:StatTracker,after:StatTracker,policy:Readonly<TokenSoundPolicy>|null):void {
+  // Gate BOTH immediate local playback and remote broadcast before choosing a variant.
+  if(!shouldPlayTokenTrackerSound(tokenType,before,after,policy))return;
   const chosen=chooseVariant(after.iconId);
   if(!chosen)return;
   // Preserve immediate playback within the initiating user gesture.

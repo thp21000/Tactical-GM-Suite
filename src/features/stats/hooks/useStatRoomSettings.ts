@@ -5,6 +5,7 @@ import {
   setStatRoomSettings,
   subscribeToStatRoomSettings,
   type StatRoomSettings,
+  type StatRoomSettingsPatch,
   type StatTokenDockPosition,
 } from "../services/statRoomSettings";
 
@@ -51,7 +52,7 @@ export function useStatRoomSettings(enabled: boolean) {
   }, [enabled]);
 
   const savePatch = useCallback(async (
-    patch: Partial<Omit<StatRoomSettings, "version">>,
+    patch: StatRoomSettingsPatch,
   ) => {
     setSaving(true);
     setError(null);

@@ -1,3 +1,5 @@
+import { SOUND_TOKEN_TYPES, DEFAULT_TOKEN_SOUND_POLICY } from "../services/statTokenSoundSettings";
+import { STAT_TOKEN_TYPE_LABELS } from "../services/statLabels";
 import { useI18n } from "../../../i18n";
 import { useStatRoomSettings } from "../hooks/useStatRoomSettings";
 import { CLASSIC_NAME_FONTS, THEME_NAME_FONTS, type TokenNameFont } from "../services/statTokenNameSettings";
@@ -86,6 +88,23 @@ export function StatRoomSettingsPanel({ enabled }: Props) {
           <span className="stat-room-settings__switch" aria-hidden="true"><span/></span>
         </label>
         <StatTokenNamePreview settings={roomSettings.settings}/>
+      </section>
+      <section className="stat-name-settings stat-sound-settings" aria-label="Sons par type de token">
+        <div className="stat-room-settings__header">
+          <strong>Sons par type de token</strong>
+          <span>Diffusion dans toute la salle, Cast inclus. Un tracker doit également avoir son option sonore activée.</span>
+        </div>
+        <div className="stat-sound-settings__grid">
+          {SOUND_TOKEN_TYPES.map(type=>(
+            <label key={type} className="stat-room-settings__toggle-row">
+              <span className="stat-room-settings__copy"><strong>{STAT_TOKEN_TYPE_LABELS[type]}</strong></span>
+              <input type="checkbox" checked={roomSettings.settings.soundByTokenType[type]} disabled={disabled}
+                onChange={event=>void roomSettings.savePatch({soundByTokenType:{[type]:event.target.checked}}).catch(()=>undefined)}/>
+              <span className="stat-room-settings__switch" aria-hidden="true"><span/></span>
+            </label>
+          ))}
+        </div>
+        <button type="button" disabled={disabled} onClick={()=>void roomSettings.savePatch({soundByTokenType:{...DEFAULT_TOKEN_SOUND_POLICY}}).catch(()=>undefined)}>Rétablir les réglages sonores par défaut</button>
       </section>
       {roomSettings.error ? (
         <p className="stat-room-settings__error">{t("stats.settings.error")}</p>
