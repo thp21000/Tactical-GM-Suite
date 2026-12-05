@@ -1,15 +1,24 @@
 import type { Item } from "@owlbear-rodeo/sdk";
 import type { StatTrackedToken } from "../statTypes";
 
-// Pure reconciliation. IDs include visual content; unchanged elements need no SDK write.
-export function dockItemId(logical: string, visual: unknown): string {
-  const value = JSON.stringify(visual);
+// Keep the full logical identifier in metadata, not in the SDK item ID.
+// Owlbear validates item IDs against a 128-character maximum.
+export const DOCK_ITEM_ID_MAX_LENGTH = 128;
+
+function fingerprint(value: string): string {
   let a = 2166136261, b = 5381;
   for (let i = 0; i < value.length; i++) {
     a = Math.imul(a ^ value.charCodeAt(i), 16777619);
     b = Math.imul(b, 33) ^ value.charCodeAt(i);
   }
-  return logical + "-dock1-" + (a >>> 0).toString(36) + "-" + (b >>> 0).toString(36);
+  return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+}
+
+// Separate fingerprints for logical identity and visual content preserve
+// deterministic reconciliation without truncating potentially distinct IDs.
+export function dockItemId(logical: string, visual: unknown): string {
+  return "tactical-gm-stats-dock2-" + fingerprint(logical) + "-" +
+    fingerprint(JSON.stringify(visual) ?? "undefined");
 }
 
 export function planDockChanges<T extends {id: string}>(existing: T[], desired: T[], element: (item: T) => string) {
@@ -30,7 +39,28 @@ export function describeDockError(error: unknown): string {
   if (typeof error === "string") return error;
   if (error && typeof error === "object") {
     const value = error as Record<string, unknown>;
-    if (typeof value.message === "string") return value.message;
+    // SDK validation failures often wrap the useful message several levels
+    // inside error.details[].context.details[]. Prefer the deepest detail.
+    const seen = new Set<object>();
+    function detail(input: unknown, depth = 0): string | undefined {
+      if (!input || typeof input !== "object" || depth > 12 || seen.has(input)) return undefined;
+      seen.add(input);
+      const entry = input as Record<string, unknown>;
+      for (const child of [entry.error, entry.details, entry.context]) {
+        if (Array.isArray(child)) {
+          for (const item of child) {
+            const message = detail(item, depth + 1);
+            if (message) return message;
+          }
+        } else {
+          const message = detail(child, depth + 1);
+          if (message) return message;
+        }
+      }
+      return typeof entry.message === "string" ? entry.message : undefined;
+    }
+    const message = detail(value);
+    if (message) return message;
     try { return JSON.stringify(error).slice(0, 500); } catch { /* circular SDK error */ }
   }
   return "Erreur Owlbear non détaillée";

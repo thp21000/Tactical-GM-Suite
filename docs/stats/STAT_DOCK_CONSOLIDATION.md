@@ -1,4 +1,4 @@
-# Stats — consolidation 0.3.67–0.3.69
+# Stats — consolidation 0.3.67–0.3.70
 
 ## Scope and audit
 
@@ -17,3 +17,5 @@ Generated assets are produced by npm predev/prebuild, in public/assets/stats/doc
 0.3.68: fixed readonly SDK Item IDs by constructing an immutable copy, introduced a permanent GM-side observer for embedded tracker changes, geometry and dock-position settings. Shared signatures exclude Conditions and permission-only changes. Owner-side private scene rendering remains a separate acceptance item. Browser sandbox Web Locks failures fall back only before writes start.
 
 0.3.69: shared numeric normalization and inline math; finite values, integral cumulative units, bounded bars and normalized persisted values. No metadata schema change. Legacy bars without a maximum retain their nonnegative current value. UI parser duplicated in the bar and counter controls is now shared.
+
+0.3.70: Owlbear runtime validation revealed the SDK item ID limit of 128 characters. Physical IDs now have a fixed 57-character length using separate logical and visual fingerprints; full logical IDs remain in metadata for legacy reconciliation. The entire plan is validated before scene mutations. Nested SDK validation messages expose their specific detail. Added regression tests for long IDs, migration and nested errors.

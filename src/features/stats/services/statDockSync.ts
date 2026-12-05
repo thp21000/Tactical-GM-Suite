@@ -8,7 +8,7 @@ import { createTokenSyncPayloadForVisibility } from "./statTokenSync";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
 import { dockLayout, audienceOrigins, tokenScale, type PreparedAudience } from "./statDockLayout";
 import { audienceItems } from "./statDockRender";
-import { planDockChanges, dockItemId, describeDockError } from "./statDockReconcile";
+import { planDockChanges, dockItemId, describeDockError, DOCK_ITEM_ID_MAX_LENGTH } from "./statDockReconcile";
 
 export type StatOverlayObrManualAction = "create-or-update" | "delete";
 export type StatOverlayObrSyncStatus =
@@ -261,6 +261,15 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
       const items = origin ? audienceItems(token, sourceItemId, audience, origin, scale, sceneDpi) : [];
       return {visibility: audience.visibility, items: items.map(item => stamp(item, bounds.center))};
     });
+    // Validate the complete plan before any scene mutation.
+    const ids = new Set<string>();
+    for (const plan of plans) for (const item of plan.items) {
+      if (!item.id || item.id.length > DOCK_ITEM_ID_MAX_LENGTH) {
+        throw new Error("Identifiant Stat Dock invalide (" + item.id.length + " caractères)");
+      }
+      if (ids.has(item.id)) throw new Error("Identifiant Stat Dock dupliqué : " + item.id);
+      ids.add(item.id);
+    }
     let created = 0, deleted = 0, total = 0;
     for (const plan of plans) {
       stage = "synchronisation " + plan.visibility;

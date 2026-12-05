@@ -2,7 +2,7 @@ import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, fini
 import test from "node:test";
 import assert from "node:assert/strict";
 import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName} from "../src/features/stats/services/statDockLayout.ts";
-import {planDockChanges,dockItemId,describeDockError,dockTrackerSignature,dockGeometrySignature} from "../src/features/stats/services/statDockReconcile.ts";
+import {planDockChanges,dockItemId,describeDockError,dockTrackerSignature,dockGeometrySignature,DOCK_ITEM_ID_MAX_LENGTH} from "../src/features/stats/services/statDockReconcile.ts";
 const item=(id,mode,extra={})=>({id,mode,visualType:mode==="value"?"counter":mode,name:id,value:2,...extra});
 const payload=items=>({items});
 test("bar ratio clamps invalid and extreme inputs",()=>{assert.equal(barRatio(18,27),2/3);assert.equal(barRatio(-2,10),0);assert.equal(barRatio(20,10),1);assert.equal(barRatio(1,0),0);assert.equal(barRatio(NaN,10),0);assert.equal(barRatio(2,Infinity),0);});
@@ -60,4 +60,25 @@ test("counter values may be negative; invalid values never propagate",()=>{
 });
 test("shared inline arithmetic preserves syntax and rejects invalid operations",()=>{
  for(const [input,base,expected] of [["12",5,12],["+3",5,8],["-2",5,3],["*2",5,10],["x2",5,10],["×2",5,10],["÷2",5,2.5],["/0",5,null],["",5,null],["1,5",5,1.5],["*2",Number.MAX_VALUE,null]]) assert.equal(parseInlineMath(input,base),expected);
+});
+
+test("Owlbear item IDs stay bounded even with long token and tracker IDs",()=>{
+ const token="12345678-1234-1234-1234-123456789012".repeat(4);
+ const tracker="tracker-1796460000000-"+ "abcdefghijklmnopqrstuvwxyz".repeat(8);
+ const logical="tactical-gm-stats-overlay-public-"+token+"-tracker-"+tracker+"-unit-5-icon";
+ const id=dockItemId(logical,[1,"PV",17]);
+ assert.equal(id.length,57);
+ assert.ok(id.length<=DOCK_ITEM_ID_MAX_LENGTH);
+ assert.match(id,/^[a-z0-9-]+$/);
+ assert.equal(id,dockItemId(logical,[1,"PV",17]));
+ assert.notEqual(id,dockItemId(logical,[1,"PV",18]));
+ assert.notEqual(id,dockItemId(logical+"-other",[1,"PV",17]));
+ assert.notEqual(id,dockItemId(logical.replace("public","private"),[1,"PV",17]));
+ const old={id:logical+"-dock1-old",element:logical}, desired={id,element:logical};
+ assert.deepEqual(planDockChanges([old],[desired],x=>x.element),{add:[desired],removed:[],replaced:[old.id]});
+});
+test("wrapped Owlbear validation errors expose the specific failing field",()=>{
+ const message='"items[0].id" length must be less than or equal to 128 characters long';
+ const error={error:{name:"ValidationError",message:'"items[0]" does not match any of the allowed types',details:[{message:"generic alternatives failure",context:{details:[{message}]}}]}};
+ assert.equal(describeDockError(error),message);
 });
