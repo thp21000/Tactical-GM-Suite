@@ -3,7 +3,7 @@ import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrde
 import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional} from "../src/features/stats/services/statTrackerNumbers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,PLATE_RIGHT_MARGIN,PLATE_OUTER_INSET,PLATE_INNER_INSET,PLATE_MIN_INNER_MARGIN,plateWidth,VALUE_LINE_SEPARATOR,VALUE_LINE_FONT_SIZE,estimatedTextWidth,frameInset,ROW_GAP,AUDIENCE_GAP} from "../src/features/stats/services/statDockLayout.ts";
+import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,PLATE_RIGHT_MARGIN,PLATE_OUTER_INSET,PLATE_INNER_INSET,PLATE_MIN_INNER_MARGIN,plateWidth,compactPlateTextWidth,COMPACT_REFERENCE_TEXT,COMPACT_EXCESS_WIDTH_FACTOR,VALUE_LINE_SEPARATOR,VALUE_LINE_FONT_SIZE,estimatedTextWidth,frameInset,ROW_GAP,AUDIENCE_GAP} from "../src/features/stats/services/statDockLayout.ts";
 import {planDockChanges,dockItemId,describeDockError,dockTrackerSignature,dockGeometrySignature,DOCK_ITEM_ID_MAX_LENGTH} from "../src/features/stats/services/statDockReconcile.ts";
 const item=(id,mode,extra={})=>({id,mode,visualType:mode==="value"?"counter":mode,name:id,value:2,...extra});
 const payload=items=>({items});
@@ -139,7 +139,8 @@ test("fixed and counter trackers use one complete line and a compact frame",()=>
    const g=valueGeometry(tracker,measure);
    assert.equal(g.text,g.name+VALUE_LINE_SEPARATOR+"125");
    assert.equal(g.fontSize,VALUE_LINE_FONT_SIZE);
-   assert.equal(g.textWidth,measure(g.text,g.fontSize));
+   assert.equal(g.measuredTextWidth,measure(g.text,g.fontSize));
+   assert.equal(g.textWidth,compactPlateTextWidth(g.measuredTextWidth,measure(COMPACT_REFERENCE_TEXT,g.fontSize)));
    assert.ok(Math.abs(g.width*(1-PLATE_OUTER_INSET)-g.textX-g.textWidth-PLATE_RIGHT_MARGIN)<1e-8);
    assert.equal(cellSize(tracker,1,measure).width,g.width);
    assert.deepEqual(dockLayout(payload([tracker]),2,measure).cells[0].valueGeometry,g);
@@ -203,4 +204,22 @@ test("exceptionally long text keeps clearance from the inset frame stroke",()=>{
    assert.ok(w*(1-PLATE_OUTER_INSET)-end>=PLATE_RIGHT_MARGIN-1e-8);
    assert.ok(w*(1-PLATE_INNER_INSET)-end>=PLATE_MIN_INNER_MARGIN-1e-8);
  }
+});
+
+test("compact frame calibration preserves CA 125 and removes measured title-dependent excess",()=>{
+ const short=100, long=100+270*(1-PLATE_OUTER_INSET);
+ assert.equal(compactPlateTextWidth(short,short),short);
+ assert.equal(compactPlateTextWidth(80,short),80);
+ assert.equal(compactPlateTextWidth(long,0),long);
+ const oldWidth=plateWidth(37+long);
+ const correctedWidth=plateWidth(37+compactPlateTextWidth(long,short));
+ assert.ok(Math.abs((long-short)*(1-COMPACT_EXCESS_WIDTH_FACTOR)-73*(1-PLATE_OUTER_INSET))<1e-8);
+ assert.ok(correctedWidth<oldWidth);
+ const measure=(text,size)=>text.length*size*.48;
+ const a=valueGeometry(item("a","value",{name:"CA",visualType:"readonly",value:125}),measure);
+ const b=valueGeometry(item("b","value",{name:"Bouclier CA",visualType:"readonly",value:125}),measure);
+ assert.equal(a.textWidth,a.measuredTextWidth);
+ assert.equal(b.text,"Bouclier CA"+VALUE_LINE_SEPARATOR+"125");
+ assert.ok(b.textWidth<b.measuredTextWidth);
+ assert.ok(Math.abs((b.textWidth-a.textWidth)/(b.measuredTextWidth-a.measuredTextWidth)-COMPACT_EXCESS_WIDTH_FACTOR)<1e-8);
 });

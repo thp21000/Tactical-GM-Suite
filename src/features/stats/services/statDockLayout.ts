@@ -59,6 +59,11 @@ export const PLATE_MIN_INNER_MARGIN = 1.5;
 export const VALUE_LINE_FONT_SIZE = 18;
 export const VALUE_LINE_FONT_WEIGHT = 700;
 export const VALUE_LINE_SEPARATOR = "\u00a0";
+// 0.3.77 screenshots: a 270 px increase in plate width yielded a 73 px
+// increase in unwanted right margin (CA 125 vs Bouclier CA 125).
+// Keep the known-good short reference and compensate only excess length.
+export const COMPACT_REFERENCE_TEXT = "CA" + VALUE_LINE_SEPARATOR + "125";
+export const COMPACT_EXCESS_WIDTH_FACTOR = 1 - 73 / 270;
 export const BAR_TEXT_GAP = 8;
 export const DOCK_FONT_FAMILY = "Georgia";
 export const DOCK_NAME_WEIGHT = 650;
@@ -115,6 +120,15 @@ export function estimatedTextWidth(value: string, fontSize: number): number {
   return Math.ceil(units * fontSize * 1.08);
 }
 
+// Host bounds may overestimate painted text widths. This empirical correction
+// is applied only to the decorative plate; native text itself remains AUTO.
+// Do not alter the already acceptable short-label widths.
+export function compactPlateTextWidth(measured: number, reference: number): number {
+  if (!Number.isFinite(measured) || measured < 0) return 0;
+  if (!Number.isFinite(reference) || reference <= 0 || measured <= reference) return measured;
+  return reference + (measured - reference) * COMPACT_EXCESS_WIDTH_FACTOR;
+}
+
 // A single native line, with a non-breaking space, delegates the exact
 // title/value spacing to Owlbear's own font renderer. Measurement is only
 // used for the plate, never to position the second part of the text.
@@ -125,10 +139,12 @@ export function valueGeometry(item: StatTokenSyncItem, measure: DockTextMeasure 
   const text = toggle || !name ? (toggle ? name : value) : name + VALUE_LINE_SEPARATOR + value;
   const fontSize = toggle ? 17 : VALUE_LINE_FONT_SIZE;
   const weight = toggle ? (item.enabled ? 700 : 580) : VALUE_LINE_FONT_WEIGHT;
-  const textWidth = Math.max(0, measure(text, fontSize, weight));
+  const measuredTextWidth = Math.max(0, measure(text, fontSize, weight));
+  const referenceWidth = Math.max(0, measure(COMPACT_REFERENCE_TEXT, fontSize, weight));
+  const textWidth = compactPlateTextWidth(measuredTextWidth, referenceWidth);
   const textX = VALUE_ICON_SLOT;
   const width = plateWidth(textX + textWidth);
-  return { name, text, fontSize, weight, textWidth, textX, width };
+  return { name, text, fontSize, weight, textWidth, measuredTextWidth, textX, width };
 }
 
 export function barGeometry(item: StatTokenSyncItem, measure: DockTextMeasure = estimatedTextWidth) {
