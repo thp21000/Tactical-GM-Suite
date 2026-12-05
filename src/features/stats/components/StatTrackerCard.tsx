@@ -15,7 +15,8 @@ import { Button } from "../../../shared/components/Button";
 import { STAT_TRACKER_VISUAL_TYPE_LABELS } from "../services/statLabels";
 import { getTrackerEditBadgeLabel, getTrackerVisibilityBadgeLabel } from "../services/statPermissions";
 import { barRatio, parseInlineMath } from "../services/statTrackerNumbers";
-import { getTrackerDisplayValue } from "../services/statTrackers";
+import { changeTrackerValue, getTrackerDisplayValue, toggleTracker, updateTracker } from "../services/statTrackers";
+import { playTrackerChangeSound } from "../services/statTrackerSounds";
 import { getTrackerIcon, getTrackerIconAccent } from "../services/statTrackerIcons";
 import type { StatTrackedToken, StatTracker, StatTrackerInput } from "../statTypes";
 import { StatTrackerForm } from "./StatTrackerForm";
@@ -75,6 +76,7 @@ function trackerToInput(
     canPlayerEdit: tracker.canPlayerEdit,
     showOnToken: tracker.showOnToken,
     showTitleOnToken: tracker.showTitleOnToken !== false,
+    soundOnValueChange: tracker.soundOnValueChange !== false,
     ...overrides,
   };
 }
@@ -653,6 +655,23 @@ export function StatTrackerCard({
   tracker,
 }: Props) {
   const [editing, setEditing] = useState(false);
+  // Shared by the main panel and the quick context menu. Keep the effects
+  // outside React state updaters and scene listeners: no replay on hydration.
+  const changeWithSound = (delta: number) => {
+    if (!canEdit) return;
+    playTrackerChangeSound(tracker, changeTrackerValue(tracker, delta));
+    onChangeValue(delta);
+  };
+  const toggleWithSound = () => {
+    if (!canEdit) return;
+    playTrackerChangeSound(tracker, toggleTracker(tracker));
+    onToggle();
+  };
+  const updateWithSound = (input: StatTrackerInput) => {
+    if (!canEdit && !isGm) return;
+    playTrackerChangeSound(tracker, updateTracker(tracker, input));
+    onUpdate(input);
+  };
 
   const icon = getTrackerIcon(tracker.iconId);
   const visualTypeLabel = STAT_TRACKER_VISUAL_TYPE_LABELS[tracker.visualType];
@@ -689,7 +708,7 @@ export function StatTrackerCard({
           tracker={tracker}
           onCancel={() => setEditing(false)}
           onSubmit={(input) => {
-            onUpdate(input);
+            updateWithSound(input);
             setEditing(false);
           }}
         />
@@ -702,18 +721,18 @@ export function StatTrackerCard({
           tracker={tracker}
           onEdit={() => setEditing(true)}
           onRemove={onRemove}
-          onUpdate={onUpdate}
+          onUpdate={updateWithSound}
         />
       ) : isCounter || isReadonly || isToggle ? (
         <StatCounterValueTracker
           canEdit={canEdit}
           isGm={isGm}
           tracker={tracker}
-          onChangeValue={onChangeValue}
+          onChangeValue={changeWithSound}
           onEdit={() => setEditing(true)}
           onRemove={onRemove}
-          onUpdate={onUpdate}
-          onToggle={isToggle ? onToggle : undefined}
+          onUpdate={updateWithSound}
+          onToggle={isToggle ? toggleWithSound : undefined}
         />
       ) : isIcon ? (
         <StatIconUnitsTracker
@@ -722,7 +741,7 @@ export function StatTrackerCard({
           tracker={tracker}
           onEdit={() => setEditing(true)}
           onRemove={onRemove}
-          onUpdate={onUpdate}
+          onUpdate={updateWithSound}
         />
       ) : (
         <>
@@ -755,8 +774,8 @@ export function StatTrackerCard({
           <StatTrackerValueControls
             canEdit={canEdit}
             tracker={tracker}
-            onChange={onChangeValue}
-            onToggle={onToggle}
+            onChange={changeWithSound}
+            onToggle={toggleWithSound}
           />
 
           <div className="stat-tracker-card__actions">

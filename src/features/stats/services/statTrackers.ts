@@ -19,6 +19,7 @@ export function createTracker(input: StatTrackerInput): StatTracker {
     canPlayerEdit: input.canPlayerEdit ?? false,
     showOnToken: input.showOnToken ?? false,
     showTitleOnToken: input.showTitleOnToken !== false,
+    soundOnValueChange: input.soundOnValueChange !== false,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -44,6 +45,7 @@ export function updateTracker(tracker: StatTracker, patch: Partial<StatTrackerIn
     canPlayerEdit: patch.canPlayerEdit ?? tracker.canPlayerEdit,
     showOnToken: patch.showOnToken ?? tracker.showOnToken,
     showTitleOnToken: patch.showTitleOnToken ?? (tracker.showTitleOnToken !== false),
+    soundOnValueChange: patch.soundOnValueChange ?? (tracker.soundOnValueChange !== false),
     updatedAt: now(),
   };
   delete next.skinId;

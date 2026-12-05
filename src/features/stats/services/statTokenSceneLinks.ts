@@ -98,6 +98,7 @@ function normalizeEmbeddedTracker(value: unknown): StatTracker | null {
       typeof value.canPlayerEdit === "boolean" ? value.canPlayerEdit : false,
     showOnToken: typeof value.showOnToken === "boolean" ? value.showOnToken : false,
     showTitleOnToken: value.showTitleOnToken !== false,
+    soundOnValueChange: value.soundOnValueChange !== false,
     createdAt: typeof value.createdAt === "string" ? value.createdAt : timestamp,
     updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : timestamp,
   };

@@ -1,3 +1,4 @@
+import { playTrackerIconSound } from "../services/statTrackerSounds";
 import { Coins, HeartPulse, Shapes, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -63,7 +64,7 @@ export function StatTrackerIconPicker({ onChange, value }: Props) {
               aria-label={icon.label}
               className={active ? "stat-icon-picker__item stat-icon-picker__item--active" : "stat-icon-picker__item"}
               key={icon.id}
-              onClick={() => onChange(icon.id)}
+              onClick={() => {playTrackerIconSound(icon.id); onChange(icon.id);}}
               role="radio"
               title={icon.label}
               type="button"

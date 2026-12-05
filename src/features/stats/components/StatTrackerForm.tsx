@@ -49,6 +49,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
   );
   const [showOnToken, setShowOnToken] = useState(tracker?.showOnToken ?? false);
   const [showTitleOnToken, setShowTitleOnToken] = useState(tracker?.showTitleOnToken !== false);
+  const [soundOnValueChange, setSoundOnValueChange] = useState(tracker?.soundOnValueChange !== false);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -90,6 +91,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
       canPlayerEdit,
       showOnToken,
       showTitleOnToken,
+      soundOnValueChange,
     });
   }
 
@@ -204,9 +206,13 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
           <section className="stat-tracker-modal__section stat-form__wide">
             <div className="stat-tracker-modal__section-title">
               <strong>Icône</strong>
-              <span>L’icône choisie porte l’identité visuelle du tracker.</span>
+              <span>Cliquez sur une icône pour la sélectionner et écouter son effet sonore.</span>
             </div>
             <StatTrackerIconPicker value={iconId} onChange={setIconId} />
+            <div className="stat-setting-row">
+              <div><strong>Son lors d’un changement de valeur</strong><span>Jouer le son de l’icône lorsque la valeur ou l’état change.</span></div>
+              <Toggle checked={soundOnValueChange} label="Son lors d’un changement de valeur" onChange={setSoundOnValueChange}/>
+            </div>
           </section>
 
           <section className="stat-tracker-modal__section stat-form__wide">

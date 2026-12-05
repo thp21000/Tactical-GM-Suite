@@ -293,6 +293,7 @@ function normalizePresetTrackerInput(value: unknown): StatTrackerInput | null {
     showOnToken:
       typeof value.showOnToken === "boolean" ? value.showOnToken : false,
     showTitleOnToken: value.showTitleOnToken !== false,
+    soundOnValueChange: value.soundOnValueChange !== false,
   };
 }
 

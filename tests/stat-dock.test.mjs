@@ -1,3 +1,5 @@
+import {readdirSync,readFileSync,statSync} from "node:fs";
+import {trackerSoundEnabled,trackerSoundValueChanged,shouldPlayTrackerSound} from "../src/features/stats/services/statTrackerSoundPolicy.ts";
 import {conditionBadgeScale,conditionBadgePositions} from "../src/features/stats/services/statConditionBadgeLayout.ts";
 import {makeNameOutline,nameBoxDimensions} from "../src/features/stats/services/statTokenNameOutline.ts";
 import {THEME_NAME_FONTS} from "../src/features/stats/services/statTokenNameSettings.ts";
@@ -407,4 +409,35 @@ test("conditions avoid occupied strips and each other for one or both occupied s
      }
    }
  }
+});
+
+test("each actual tracker icon has its own existing sound and all uploaded sounds are mapped",()=>{
+ const catalog=JSON.parse(readFileSync(new URL("../src/features/stats/services/statTrackerSoundCatalog.json",import.meta.url),"utf8"));
+ const root=new URL("../src/features/stats/assets/",import.meta.url);
+ const icons=readdirSync(new URL("icons/",root),{recursive:true}).filter(p=>p.endsWith(".png")).map(p=>p.split(/[\\/]/).pop().slice(0,-4)).sort();
+ const sounds=readdirSync(new URL("Sound/",root),{recursive:true}).filter(p=>/\.(wav|mp3)$/i.test(p)).map(p=>p.replaceAll("\\","/")).sort();
+ assert.deepEqual(Object.keys(catalog).sort(),icons);
+ assert.deepEqual(Object.values(catalog).flat().sort(),sounds);
+ for(const path of sounds)assert.ok(statSync(new URL("Sound/"+path.split("/").map(encodeURIComponent).join("/"),root)).size>0);
+});
+test("sound preference is enabled by default, mute suppresses only value changes",()=>{
+ const tracker={id:"hp",name:"PV",visualType:"bar",iconId:"body_heart",current:10,max:20};
+ assert.equal(trackerSoundEnabled(tracker),true);
+ assert.equal(shouldPlayTrackerSound(tracker,{...tracker,current:9}),true);
+ assert.equal(shouldPlayTrackerSound(tracker,{...tracker,current:9,soundOnValueChange:false}),false);
+ assert.equal(shouldPlayTrackerSound(tracker,{...tracker,name:"Health",showOnToken:true}),false);
+ assert.equal(shouldPlayTrackerSound(tracker,{...tracker,soundOnValueChange:false}),false);
+ assert.equal(shouldPlayTrackerSound(tracker,{...tracker,current:10}),false);
+ assert.equal(trackerSoundValueChanged(tracker,{...tracker,max:21}),true);
+ for(const visualType of ["readonly","counter"]){
+   const a={...tracker,visualType,value:5};
+   assert.equal(shouldPlayTrackerSound(a,{...a,value:6}),true);
+   assert.equal(shouldPlayTrackerSound(a,{...a,value:5}),false);
+ }
+ const units={...tracker,visualType:"icon",current:5,max:6};
+ assert.equal(shouldPlayTrackerSound(units,{...units,current:6}),true);
+ assert.equal(shouldPlayTrackerSound({...units,current:6},{...units,current:7}),false);
+ const toggle={...tracker,visualType:"toggle",enabled:false};
+ assert.equal(shouldPlayTrackerSound(toggle,{...toggle,enabled:true}),true);
+ assert.equal(shouldPlayTrackerSound(toggle,{...toggle,enabled:false}),false);
 });

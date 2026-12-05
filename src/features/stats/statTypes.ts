@@ -157,6 +157,8 @@ export type StatTracker = {
   showOnToken: boolean;
   /** False hides only the name in the scene Stat Dock. Legacy undefined = true. */
   showTitleOnToken?: boolean;
+  /** Play the icon SFX on a value change; legacy undefined = enabled. */
+  soundOnValueChange?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -211,6 +213,8 @@ export type StatTrackerInput = {
   canPlayerEdit?: boolean;
   showOnToken?: boolean;
   showTitleOnToken?: boolean;
+  /** Play the icon SFX on a value change; legacy undefined = enabled. */
+  soundOnValueChange?: boolean;
 };
 
 export type StatTrackerPreset = {

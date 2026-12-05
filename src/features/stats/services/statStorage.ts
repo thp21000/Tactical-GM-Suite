@@ -198,7 +198,7 @@ export function normalizeStatTrackerState(value: unknown): StatTrackerState {
         assignedPlayerId: cleanOptionalText(token.assignedPlayerId),
         assignedPlayerName: cleanOptionalText(token.assignedPlayerName),
         trackers: Array.isArray(token.trackers)
-          ? token.trackers.map(tracker => ({ ...removeLegacyTrackerSkin(tracker), ...normalizeTrackerNumbers(tracker), showTitleOnToken: tracker.showTitleOnToken !== false }))
+          ? token.trackers.map(tracker => ({ ...removeLegacyTrackerSkin(tracker), ...normalizeTrackerNumbers(tracker), showTitleOnToken: tracker.showTitleOnToken !== false, soundOnValueChange: tracker.soundOnValueChange !== false }))
           : [],
         conditions: normalizeTokenConditions(
           (token as { conditions?: unknown }).conditions,
