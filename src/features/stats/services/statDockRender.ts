@@ -1,4 +1,6 @@
-import { buildImage, buildText, type Item, type Vector2 } from "@owlbear-rodeo/sdk";
+import { buildImage, buildText, buildPath, Command, type Item, type Vector2 } from "@owlbear-rodeo/sdk";
+import { nameBoxDimensions, loadThemeNameFont, makeNameOutline, type NameOutline } from "./statTokenNameOutline";
+import { THEME_NAME_FONTS, type TokenNameSettings } from "./statTokenNameSettings";
 import type { StatTrackedToken } from "../statTypes";
 import { STAT_OVERLAY_METADATA_KEY, type StatOverlayObrMetadata } from "./statTokenOverlayObrAdapter";
 import type { StatTokenSyncItem } from "./statTokenSync";
@@ -387,21 +389,62 @@ export function audienceItems(
 }
 
 
-/** A native, attached text item using the same proven builder as the dock.
- * Use a generously sized centered text box: no wrapping due to host font metrics.
- */
-export function tokenNameItem(token: StatTrackedToken, metadata: StatOverlayObrMetadata, center: Vector2, height: number, fontFamily: string, fontSize: number): Item {
-  const text = token.name.replace(/\s+/gu," ").trim();
-  const id = metadata.overlayId + "-token-name";
-  const width = Math.max(100, (Array.from(text).length + 4) * fontSize * 2);
-  return buildText()
-    .id(id).name("Stats — nom du token")
-    .textType("PLAIN").plainText(text).width(width).height(height)
-    .fontFamily(fontFamily).fontSize(fontSize).fontWeight(700)
-    .lineHeight(1).padding(0).textAlign("CENTER").textAlignVertical("MIDDLE")
-    .fillColor(COLOR_TEXT).position({x:center.x-width/2,y:center.y})
-    .rotation(0).layer("ATTACHMENT").attachedTo(metadata.sourceItemId)
-    .locked(true).disableHit(true).disableAutoZIndex(true)
-    .disableAttachmentBehavior(["COPY","SCALE","ROTATION"])
-    .metadata(elementMetadata(metadata,id)).build();
+type NameVisual = ReturnType<typeof nameBoxDimensions> & {text:string; fontFamily:string; fontSize:number; textHeight:number; outline:NameOutline|null};
+
+export async function prepareTokenName(token:StatTrackedToken, settings:TokenNameSettings, fontSize:number):Promise<NameVisual> {
+  const text=token.name.replace(/\s+/gu," ").trim().normalize("NFC");
+  const theme=THEME_NAME_FONTS.some(entry=>entry.font===settings.tokenNameFont);
+  const font=theme?await loadThemeNameFont(settings.tokenNameFont):null;
+  const outline=font?makeNameOutline(text,font,fontSize):null;
+  // Limit path complexity and retain a readable fallback for missing glyphs.
+  const usable=outline&&outline.commands.length<=5000?outline:null;
+  const fontFamily=theme&&!usable?"Georgia":settings.tokenNameFont;
+  let width=usable?.width??Math.max(fontSize,text.length*fontSize*.7);
+  const textHeight=usable?.height??fontSize*1.25;
+  if(!usable) {
+    try {
+      const ctx=document.createElement("canvas").getContext("2d");
+      if(ctx){
+        ctx.font=`700 ${fontSize}px "${fontFamily}"`;
+        width=Math.max(fontSize,ctx.measureText(text).width);
+      }
+    } catch { /* use safe approximate width */ }
+  }
+  return {...nameBoxDimensions(width,textHeight,fontSize,settings.tokenNameBackground),text,fontFamily,fontSize,textHeight,outline:usable};
+}
+
+export function tokenNameItems(token:StatTrackedToken, metadata:StatOverlayObrMetadata, center:Vector2, visual:NameVisual, sceneDpi:number):Item[] {
+  const id=metadata.overlayId+"-token-name";
+  const result:Item[]=[];
+  if(visual.padX>0) {
+    const ctx:RenderContext={token,metadata,sourceItemId:metadata.sourceItemId,scale:1,sceneDpi};
+    result.push(imageFrame(ctx,id+"-background",staticAsset("stat-name-background.svg"),"image/svg+xml",320,96,
+      {x:center.x-visual.width/2,y:center.y},visual.width,visual.height,-30));
+  }
+  if(visual.outline) {
+    const codes={M:Command.MOVE,L:Command.LINE,Q:Command.QUAD,C:Command.CUBIC,Z:Command.CLOSE};
+    const commands=visual.outline.commands.map(([op,...coords])=>[codes[op],...coords]) as Parameters<ReturnType<typeof buildPath>["commands"]>[0];
+    result.push(buildPath()
+      .id(id).name("Stats — nom du token")
+      .commands(commands).fillRule("nonzero").fillColor(COLOR_TEXT).fillOpacity(1).strokeOpacity(0).strokeWidth(0)
+      .position({x:center.x-visual.outline.width/2,y:center.y+visual.padY})
+      .rotation(0).layer("ATTACHMENT").zIndex(-5).attachedTo(metadata.sourceItemId)
+      .locked(true).disableHit(true).disableAutoZIndex(true)
+      .disableAttachmentBehavior(["COPY","SCALE","ROTATION"])
+      .metadata(elementMetadata(metadata,id)).build());
+  } else {
+    // Preserve the established native centered, no-wrap text behavior.
+    const width=Math.max(100,(Array.from(visual.text).length+4)*visual.fontSize*2);
+    result.push(buildText()
+      .id(id).name("Stats — nom du token")
+      .textType("PLAIN").plainText(visual.text).width(width).height(visual.textHeight)
+      .fontFamily(visual.fontFamily).fontSize(visual.fontSize).fontWeight(700)
+      .lineHeight(1).padding(0).textAlign("CENTER").textAlignVertical("MIDDLE")
+      .fillColor(COLOR_TEXT).position({x:center.x-width/2,y:center.y+visual.padY})
+      .rotation(0).layer("ATTACHMENT").attachedTo(metadata.sourceItemId)
+      .locked(true).disableHit(true).disableAutoZIndex(true)
+      .disableAttachmentBehavior(["COPY","SCALE","ROTATION"])
+      .metadata(elementMetadata(metadata,id)).build());
+  }
+  return result;
 }

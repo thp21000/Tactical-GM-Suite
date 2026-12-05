@@ -8,7 +8,7 @@ import { createTokenSyncPayloadForVisibility } from "./statTokenSync";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
 import { dockLayout, audienceOrigins, tokenScale, tokenNamePosition, type PreparedAudience, type DockTextMeasure } from "./statDockLayout";
 import { createDockTextMeasure, resolveDockTextMeasure, type DockTextRequest } from "./statDockTextMeasure";
-import { audienceItems, tokenNameItem } from "./statDockRender";
+import { audienceItems, prepareTokenName, tokenNameItems } from "./statDockRender";
 import { planDockChanges, dockItemId, describeDockError, DOCK_ITEM_ID_MAX_LENGTH } from "./statDockReconcile";
 
 export type StatOverlayObrManualAction = "create-or-update" | "delete";
@@ -200,10 +200,11 @@ function serialized<T>(key: string, work: () => Promise<T>): Promise<T> {
 
 function stamp(item: Item, center: { x: number; y: number }): Item {
   const logical = item.id;
-  const typed = item as Item & { text?: unknown; image?: unknown; grid?: unknown };
+  const typed = item as Item & { text?: unknown; image?: unknown; grid?: unknown; commands?: unknown; style?: unknown };
+  const pathData = item.type === "PATH" ? [typed.commands,typed.style] : [];
   const relative = [item.position.x - center.x, item.position.y - center.y].map(n => Math.round(n * 1000) / 1000);
   const id = dockItemId(logical, [item.type, item.name, relative, item.scale, item.rotation,
-    item.layer, item.zIndex, typed.text, typed.image, typed.grid]);
+    item.layer, item.zIndex, typed.text, typed.image, typed.grid, ...pathData]);
   return { ...item, id };
 }
 
@@ -278,13 +279,13 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
       const visibility: StatTrackerVisibility = token.isHiddenFromPlayers || source.visible === false ? "gm" : "public";
       const plan = plans.find(candidate => candidate.visibility === visibility)!;
       const fontSize = Math.max(1, settings.tokenNameSize * scale);
-      const height = fontSize * 1.45;
-      const position = tokenNamePosition(bounds, audiences, origins, settings.tokenStatsPosition, settings.tokenNamePosition, scale, height);
+      const visual = await prepareTokenName(token, settings, fontSize);
+      const position = tokenNamePosition(bounds, audiences, origins, settings.tokenStatsPosition, settings.tokenNamePosition, scale, visual.height);
       const metadata: StatOverlayObrMetadata = {
         kind: STAT_OVERLAY_KIND, tokenId: token.id, sourceItemId,
         overlayId:createOverlayId(sourceItemId, visibility), updatedAt:token.updatedAt, visibility,
       };
-      plan.items.push(stamp(tokenNameItem(token,metadata,position,height,settings.tokenNameFont,fontSize),bounds.center));
+      plan.items.push(...tokenNameItems(token,metadata,position,visual,sceneDpi).map(item=>stamp(item,bounds.center)));
     }
     // Validate the complete plan before any scene mutation.
     const ids = new Set<string>();

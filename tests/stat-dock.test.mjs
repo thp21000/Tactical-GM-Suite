@@ -1,3 +1,5 @@
+import {makeNameOutline,nameBoxDimensions} from "../src/features/stats/services/statTokenNameOutline.ts";
+import {THEME_NAME_FONTS} from "../src/features/stats/services/statTokenNameSettings.ts";
 import {normalizeTokenNameSettings,tokenNameSettingsSignature} from "../src/features/stats/services/statTokenNameSettings.ts";
 import {tokenNamePosition} from "../src/features/stats/services/statDockLayout.ts";
 import {searchStatGroups,formatStatAssignment,statAssignmentLabel} from "../src/features/stats/services/statPanelSearch.ts";
@@ -325,8 +327,8 @@ test("Stats summaries show per-instance Core assignment, MJ fallback and no raw 
 });
 
 test("name settings normalize legacy, invalid and custom values",()=>{
- assert.deepEqual(normalizeTokenNameSettings({}),{tokenNameFont:"Georgia",tokenNameSize:20,tokenNamePosition:"top"});
- assert.deepEqual(normalizeTokenNameSettings({tokenNameFont:"Arial",tokenNameSize:32,tokenNamePosition:"bottom"}),{tokenNameFont:"Arial",tokenNameSize:32,tokenNamePosition:"bottom"});
+ assert.deepEqual(normalizeTokenNameSettings({}),{tokenNameFont:"Georgia",tokenNameSize:20,tokenNamePosition:"top",tokenNameBackground:false});
+ assert.deepEqual(normalizeTokenNameSettings({tokenNameFont:"Arial",tokenNameSize:32,tokenNamePosition:"bottom"}),{tokenNameFont:"Arial",tokenNameSize:32,tokenNamePosition:"bottom",tokenNameBackground:false});
  assert.equal(normalizeTokenNameSettings({tokenNameSize:999}).tokenNameSize,48);
  assert.equal(normalizeTokenNameSettings({tokenNameSize:NaN}).tokenNameSize,20);
  const s={...normalizeTokenNameSettings({}),tokenStatsPosition:"top"};
@@ -342,9 +344,37 @@ test("token name stays outside the full stack on the same side and alone otherwi
    if(position==="top") assert.ok(name.y+25<Math.min(...[...origins.values()].map(o=>o.y)));
    else assert.ok(name.y>Math.max(...groups.map(g=>origins.get(g.visibility).y+g.layout.height)));
    const opposite=tokenNamePosition(bounds,groups,origins,position,position==="top"?"bottom":"top",1,25);
-   assert.equal(opposite.y,position==="top"?104.5:-29.5);
+   assert.equal(opposite.y,position==="top"?101.125:-26.125);
  }
  const token={id:"t",name:"Archis",trackers:[]};
  assert.notEqual(dockTrackerSignature(token),dockTrackerSignature({...token,showNameOnToken:true}));
  assert.notEqual(dockTrackerSignature({...token,showNameOnToken:true}),dockTrackerSignature({...token,name:"Autre",showNameOnToken:true}));
+});
+
+test("name background and each thematic font survive room normalization",()=>{
+ assert.equal(THEME_NAME_FONTS.length,8);
+ for(const {font} of THEME_NAME_FONTS) assert.equal(normalizeTokenNameSettings({tokenNameFont:font}).tokenNameFont,font);
+ const settings={...normalizeTokenNameSettings({}),tokenStatsPosition:"top"};
+ assert.equal(normalizeTokenNameSettings({tokenNameBackground:true}).tokenNameBackground,true);
+ assert.equal(normalizeTokenNameSettings({tokenNameBackground:"true"}).tokenNameBackground,false);
+ assert.notEqual(tokenNameSettingsSignature(settings),tokenNameSettingsSignature({...settings,tokenNameBackground:true}));
+});
+test("font outlines use visible glyph bounds, accents, and exact centered geometry",()=>{
+ const glyph={advance:600,bounds:[20,-100,520,700],commands:[["M",20,-100],["L",520,700],["Z"]]};
+ const font={unitsPerEm:1000,glyphs:{"65":glyph,"233":glyph,"32":{advance:250,bounds:null,commands:[]}},kern:{"65:233":-50}};
+ const g=makeNameOutline("Ae\u0301",font,20);
+ assert.ok(g);
+ assert.equal(g.width,21);
+ assert.equal(g.height,16);
+ assert.deepEqual(g.commands[0],["M",0,16]);
+ assert.equal(makeNameOutline("?",font,20),null);
+ assert.deepEqual(nameBoxDimensions(20,16,20,false),{width:20,height:16,padX:0,padY:0});
+ assert.deepEqual(nameBoxDimensions(20,16,20,true),{width:28.8,height:20,padX:4.4,padY:2});
+});
+test("name margin is one quarter of the previous token gap independently of scale",()=>{
+ const bounds={min:{x:0,y:0},max:{x:100,y:100},center:{x:50,y:50},width:100,height:100};
+ for(const scale of [.5,1,2]){
+   assert.equal(tokenNamePosition(bounds,[],new Map(),"top","bottom",scale,20).y,100+1.125*scale);
+   assert.equal(tokenNamePosition(bounds,[],new Map(),"top","top",scale,20).y,-20-1.125*scale);
+ }
 });

@@ -317,6 +317,7 @@ export function tokenNamePosition(
       edge = top ? Math.min(edge, origin.y) : Math.max(edge, origin.y + audience.layout.height);
     }
   }
-  const gap = TOKEN_GAP * scale;
+  // Name-only gap: reduce the previous spacing by 75%.
+  const gap = TOKEN_GAP * 0.25 * scale;
   return {x:bounds.center.x, y:top ? edge-gap-height : edge+gap};
 }

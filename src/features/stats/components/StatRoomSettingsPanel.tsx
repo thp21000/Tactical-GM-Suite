@@ -1,6 +1,7 @@
 import { useI18n } from "../../../i18n";
 import { useStatRoomSettings } from "../hooks/useStatRoomSettings";
-import { TOKEN_NAME_FONTS, type TokenNameFont } from "../services/statTokenNameSettings";
+import { CLASSIC_NAME_FONTS, THEME_NAME_FONTS, type TokenNameFont } from "../services/statTokenNameSettings";
+import { StatTokenNamePreview } from "./StatTokenNamePreview";
 import type { StatTokenDockPosition } from "../services/statRoomSettings";
 
 type Props = {
@@ -64,7 +65,8 @@ export function StatRoomSettingsPanel({ enabled }: Props) {
         <div className="stat-room-settings__header"><strong>Nom sur le token</strong><span>Réglages communs aux noms activés avec le bouton T de chaque fiche.</span></div>
         <label className="stat-ws-field">Police
           <select disabled={disabled} value={roomSettings.settings.tokenNameFont} onChange={event => void roomSettings.savePatch({tokenNameFont:event.target.value as TokenNameFont}).catch(() => undefined)}>
-            {TOKEN_NAME_FONTS.map(font => <option key={font} value={font}>{font}</option>)}
+            <optgroup label="Classiques">{CLASSIC_NAME_FONTS.map(font => <option key={font} value={font}>{font}</option>)}</optgroup>
+            {THEME_NAME_FONTS.map(({category,font}) => <optgroup key={category} label={category}><option value={font}>{font}</option></optgroup>)}
           </select>
         </label>
         <label className="stat-ws-field">Taille (10–48)
@@ -77,7 +79,13 @@ export function StatRoomSettingsPanel({ enabled }: Props) {
             <option value="top">Au-dessus</option><option value="bottom">En dessous</option>
           </select>
         </label>
-        <div className="stat-name-preview" style={{fontFamily:roomSettings.settings.tokenNameFont,fontSize:roomSettings.settings.tokenNameSize,fontWeight:700}}>Nom du token</div>
+        <label className="stat-room-settings__toggle-row">
+          <span className="stat-room-settings__copy"><strong>Fond gris semi-transparent</strong><span>Améliore la lisibilité sur la carte.</span></span>
+          <input type="checkbox" checked={roomSettings.settings.tokenNameBackground} disabled={disabled}
+            onChange={event=>void roomSettings.savePatch({tokenNameBackground:event.target.checked}).catch(()=>undefined)}/>
+          <span className="stat-room-settings__switch" aria-hidden="true"><span/></span>
+        </label>
+        <StatTokenNamePreview settings={roomSettings.settings}/>
       </section>
       {roomSettings.error ? (
         <p className="stat-room-settings__error">{t("stats.settings.error")}</p>

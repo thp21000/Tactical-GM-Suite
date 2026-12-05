@@ -2,3 +2,5 @@ node_modules
 dist
 *.tsbuildinfo
 /public/assets/stats/dock-v1/
+
+/public/assets/stats/name-fonts-v1/

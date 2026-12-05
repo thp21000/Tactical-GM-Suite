@@ -92,3 +92,6 @@
 .stat-name-settings { display:grid; gap:8px; border-top:1px solid var(--tgm-obr-border); padding-top:10px; }
 .stat-name-settings .stat-ws-field { grid-template-columns:minmax(0,1fr) minmax(100px,46%); align-items:center; }
 .stat-name-preview { padding:8px; text-align:center; color:var(--tgm-obr-text); overflow-wrap:anywhere; background:var(--tgm-obr-overlay); border-radius:6px; }
+
+.stat-name-preview { display:grid; justify-items:center; gap:4px; background: repeating-linear-gradient(45deg,#51565e 0 12px,#5b6067 12px 24px); }
+.stat-name-preview small { font-size:10px; color:#f5efe3; }
