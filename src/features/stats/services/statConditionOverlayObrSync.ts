@@ -13,6 +13,10 @@ import type {
   StatTrackedToken,
   StatTrackerVisibility,
 } from "../statTypes";
+import { conditionBadgeScale, conditionBadgePositions, type OccupiedSides } from "./statConditionBadgeLayout";
+import { occupiedDockSides, dockOverlaySource } from "./statDockOccupancy";
+import { getStatRoomSettings } from "./statRoomSettings";
+import { readEmbeddedStatToken } from "./statTokenSceneLinks";
 import { getConditionAssetUrl } from "./statConditionAssets";
 import { getConditionDisplayName } from "./statConditionContextActions";
 
@@ -37,20 +41,6 @@ export type StatConditionOverlaySyncResult = {
 };
 
 const CONDITION_IMAGE_LOGICAL_SIZE = 1024;
-/** Taille de référence pour un token occupant une case de grille. */
-const BASE_BADGE_SCALE = 0.2574;
-const MAX_BADGES_PER_RING = 12;
-const BADGE_RING_GAP = 1.08;
-/**
- * Place le centre des médaillons légèrement à l'extérieur du rayon du token.
- * Cela garde les icônes visuellement posées sur la couronne sans les faire
- * rentrer trop profondément dans le portrait.
- */
-const FIRST_RING_RADIAL_OFFSET_BADGE_RATIO = 0.22;
-/** Correction visuelle fine de la couronne par rapport au centre du token. */
-const RING_CENTER_X_OFFSET_RATIO = -0.03;
-const RING_CENTER_Y_OFFSET_RATIO = -0.025;
-
 type BadgeRole = "icon" | "level";
 type ConditionBadgeMetadata = {
   kind: typeof STAT_CONDITION_OVERLAY_KIND;
@@ -125,7 +115,6 @@ function matchesTokenOverlay(item: Item, token: StatTrackedToken): boolean {
   return Boolean(
     metadata &&
       token.sourceItemId &&
-      metadata.tokenId === token.id &&
       metadata.sourceItemId === token.sourceItemId,
   );
 }
@@ -167,75 +156,13 @@ function getSortedConditions(token: StatTrackedToken): StatTokenCondition[] {
   );
 }
 
-function getStartAngle(count: number): number {
-  if (count === 2) return 0;
-  if (count === 4) return -45;
-  return -90;
-}
-
-/**
- * Conserve exactement la même proportion icône/token quelle que soit la taille
- * du token. Un token d'une case garde BASE_BADGE_SCALE ; un token de deux cases
- * reçoit des badges deux fois plus grands, etc.
- */
-function getBadgeScale(bounds: BoundingBox, sceneDpi: number): number {
-  const tokenDiameter = Math.max(bounds.width, bounds.height);
-  if (!Number.isFinite(sceneDpi) || sceneDpi <= 0 || !Number.isFinite(tokenDiameter)) {
-    return BASE_BADGE_SCALE;
-  }
-  return BASE_BADGE_SCALE * (tokenDiameter / sceneDpi);
-}
-
-function getPlacementForIndex(
-  index: number,
-  total: number,
-  bounds: BoundingBox,
-  sceneDpi: number,
-  badgeScale: number,
-): Vector2 {
-  const ringIndex = Math.floor(index / MAX_BADGES_PER_RING);
-  const indexInRing = index % MAX_BADGES_PER_RING;
-  const ringItemCount = Math.min(
-    MAX_BADGES_PER_RING,
-    total - ringIndex * MAX_BADGES_PER_RING,
-  );
-  const angleStep = 360 / Math.max(1, ringItemCount);
-  const angleDegrees = getStartAngle(ringItemCount) + indexInRing * angleStep;
-  const angle = (angleDegrees * Math.PI) / 180;
-  const badgeDiameter = sceneDpi * badgeScale;
-  const tokenRadius = Math.max(bounds.width, bounds.height) / 2;
-  const radius =
-    tokenRadius +
-    badgeDiameter * FIRST_RING_RADIAL_OFFSET_BADGE_RATIO +
-    ringIndex * badgeDiameter * BADGE_RING_GAP;
-  const centerX = bounds.center.x + tokenRadius * RING_CENTER_X_OFFSET_RATIO;
-  const centerY = bounds.center.y + tokenRadius * RING_CENTER_Y_OFFSET_RATIO;
-
-  return {
-    x: centerX + Math.cos(angle) * radius,
-    y: centerY + Math.sin(angle) * radius,
-  };
-}
-
-function createPlacements(
-  token: StatTrackedToken,
-  bounds: BoundingBox,
-  sceneDpi: number,
-): BadgePlacement[] {
-  const conditions = getSortedConditions(token);
-  const badgeScale = getBadgeScale(bounds, sceneDpi);
-  return conditions.map((condition, index) => ({
-    condition,
-    position: getPlacementForIndex(
-      index,
-      conditions.length,
-      bounds,
-      sceneDpi,
-      badgeScale,
-    ),
-    scale: badgeScale,
-    visibility: condition.visibility ?? "public",
-  }));
+function createPlacements(token:StatTrackedToken,bounds:BoundingBox,sceneDpi:number,sides:OccupiedSides):BadgePlacement[]{
+  const conditions=getSortedConditions(token);
+  const scale=conditionBadgeScale(bounds,sceneDpi,sides);
+  const positions=conditionBadgePositions(conditions.length,bounds,sceneDpi*scale,sides);
+  return conditions.flatMap((condition,index)=>positions[index]?[{
+    condition,position:positions[index],scale,visibility:condition.visibility??"public",
+  }]:[]);
 }
 
 function createBadgeId(
@@ -372,6 +299,17 @@ async function syncApiItems(
       created += 1;
       continue;
     }
+    // Overlay notifications may arrive in batches. Do not write identical badges.
+    if (isImage(existing) &&
+        Math.abs(existing.position.x-desired.position.x)<.001 &&
+        Math.abs(existing.position.y-desired.position.y)<.001 &&
+        Math.abs(existing.scale.x-desired.scale.x)<.00001 &&
+        Math.abs(existing.scale.y-desired.scale.y)<.00001 &&
+        existing.rotation===desired.rotation && existing.name===desired.name &&
+        existing.image.url===desired.image.url &&
+        readMetadata(existing)?.tokenId===token.id &&
+        readMetadata(existing)?.updatedAt===readMetadata(desired)?.updatedAt &&
+        readMetadata(existing)?.visibility===readMetadata(desired)?.visibility) continue;
     if (await updateExistingItem(api, existing, desired)) {
       updated += 1;
       continue;
@@ -384,7 +322,7 @@ async function syncApiItems(
   return { created, updated, deleted: staleIds.length };
 }
 
-export async function createOrUpdateTokenConditionOverlay(
+async function syncConditionOverlay(
   token: StatTrackedToken,
 ): Promise<StatConditionOverlaySyncResult> {
   if (!token.sourceItemId) {
@@ -398,13 +336,22 @@ export async function createOrUpdateTokenConditionOverlay(
   }
 
   try {
-    const [bounds, sceneDpi] = await Promise.all([
-      OBR.scene.items.getItemBounds([token.sourceItemId]),
-      OBR.scene.grid.getDpi(),
+    const sourceId=token.sourceItemId;
+    const [source]=await OBR.scene.items.getItems([sourceId]);
+    if(!source)return createResult("create-or-update","not-found","Token introuvable.",token);
+    const embedded=readEmbeddedStatToken(source);
+    if(embedded&&(embedded.id!==token.id||Date.parse(embedded.updatedAt)>=Date.parse(token.updatedAt)))token=embedded;
+    const [bounds, sceneDpi, settings, publicDock, localDock] = await Promise.all([
+      OBR.scene.items.getItemBounds([sourceId]),
+      OBR.scene.grid.getDpi(), getStatRoomSettings(),
+      OBR.scene.items.getItems(item=>dockOverlaySource(item)===sourceId),
+      OBR.scene.local.getItems(item=>dockOverlaySource(item)===sourceId),
     ]);
+    if(!(sceneDpi>0)||!Number.isFinite(sceneDpi))throw new Error("DPI de scène invalide");
+    const sides=occupiedDockSides([...publicDock,...localDock],settings).get(sourceId)??{top:false,bottom:false};
     const desired = buildDesiredItems(
       token,
-      createPlacements(token, bounds, sceneDpi),
+      createPlacements(token, bounds, sceneDpi, sides),
     );
     const publicItems = desired.filter(
       (item) => readMetadata(item)?.visibility === "public",
@@ -446,7 +393,7 @@ export async function createOrUpdateTokenConditionOverlay(
   }
 }
 
-export async function deleteTokenConditionOverlay(
+async function removeConditionOverlay(
   token: StatTrackedToken,
 ): Promise<StatConditionOverlaySyncResult> {
   if (!token.sourceItemId) {
@@ -483,4 +430,27 @@ export async function deleteTokenConditionOverlay(
       token,
     );
   }
+}
+
+// All entry points (context menu, initiative and background) share one
+// per-source queue; cross-frame Web Locks are used when available.
+const queues=new Map<string,Promise<unknown>>();
+function serialized<T>(key:string,work:()=>Promise<T>):Promise<T>{
+  const run=async()=>{
+    if(typeof navigator==="undefined"||!navigator.locks)return work();
+    let started=false;
+    try{return await navigator.locks.request("tactical-gm-suite:condition-overlay:"+key,()=>{
+      started=true;return work();
+    });}catch(error){if(started)throw error;return work();}
+  };
+  const next=(queues.get(key)??Promise.resolve()).catch(()=>undefined).then(run);
+  queues.set(key,next);
+  void next.finally(()=>{if(queues.get(key)===next)queues.delete(key);}).catch(()=>undefined);
+  return next;
+}
+export function createOrUpdateTokenConditionOverlay(token:StatTrackedToken):Promise<StatConditionOverlaySyncResult>{
+  return serialized(token.sourceItemId??token.id,()=>syncConditionOverlay(token));
+}
+export function deleteTokenConditionOverlay(token:StatTrackedToken):Promise<StatConditionOverlaySyncResult>{
+  return serialized(token.sourceItemId??token.id,()=>removeConditionOverlay(token));
 }

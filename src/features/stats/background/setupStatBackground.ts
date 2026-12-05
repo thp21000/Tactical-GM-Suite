@@ -7,7 +7,6 @@ import {
 import { preloadStatPngAssets } from "../services/statAssetPreload";
 import { setupStatConditionInitiativeSync } from "../services/statConditionInitiativeSync";
 import { setupStatConditionOverlayAutoSync } from "../services/statConditionOverlayAutoSync";
-import { createOrUpdateTokenConditionOverlay } from "../services/statConditionOverlayObrSync";
 import { createEmbeddedStatTokenMetadata } from "../services/statEmbeddedProfileActions";
 import {
   getStatRoomSettings,
@@ -27,22 +26,6 @@ function getExtensionUrl(view: string): string {
     `${import.meta.env.BASE_URL}?view=${encodeURIComponent(view)}`,
     window.location.origin,
   ).href;
-}
-
-async function syncCurrentSceneConditionBadges(): Promise<void> {
-  try {
-    if (!(await OBR.scene.isReady())) return;
-    if ((await OBR.player.getRole()) !== "GM") return;
-
-    const items = await OBR.scene.items.getItems();
-    for (const item of items) {
-      const token = readEmbeddedStatToken(item);
-      if (!token) continue;
-      await createOrUpdateTokenConditionOverlay(token).catch(() => undefined);
-    }
-  } catch {
-    // Le background ne doit jamais bloquer Owlbear si une scène est en transition.
-  }
 }
 
 async function syncCurrentScenePlayerEditMetadata(): Promise<void> {
@@ -229,7 +212,6 @@ export function setupStatBackground(): () => void {
     unsubscribeRoomSettings = subscribeToStatRoomSettings(() => {
       requestConditionMenuSync();
     });
-    void syncCurrentSceneConditionBadges();
     void syncCurrentScenePlayerEditMetadata();
 
     unsubscribeInitiativeSync?.();
@@ -241,7 +223,6 @@ export function setupStatBackground(): () => void {
     unsubscribeSceneReady?.();
     unsubscribeSceneReady = OBR.scene.onReadyChange((ready) => {
       if (!ready) return;
-      void syncCurrentSceneConditionBadges();
       void syncCurrentScenePlayerEditMetadata();
     });
   });

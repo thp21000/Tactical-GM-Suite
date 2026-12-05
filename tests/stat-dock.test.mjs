@@ -1,3 +1,4 @@
+import {conditionBadgeScale,conditionBadgePositions} from "../src/features/stats/services/statConditionBadgeLayout.ts";
 import {makeNameOutline,nameBoxDimensions} from "../src/features/stats/services/statTokenNameOutline.ts";
 import {THEME_NAME_FONTS} from "../src/features/stats/services/statTokenNameSettings.ts";
 import {normalizeTokenNameSettings,tokenNameSettingsSignature} from "../src/features/stats/services/statTokenNameSettings.ts";
@@ -376,5 +377,34 @@ test("name margin is one quarter of the previous token gap independently of scal
  for(const scale of [.5,1,2]){
    assert.equal(tokenNamePosition(bounds,[],new Map(),"top","bottom",scale,20).y,100+1.125*scale);
    assert.equal(tokenNamePosition(bounds,[],new Map(),"top","top",scale,20).y,-20-1.125*scale);
+ }
+});
+
+test("condition ring is preserved without occupied sides",()=>{
+ const bounds={min:{x:0,y:0},max:{x:100,y:100},center:{x:50,y:50},width:100,height:100};
+ const sides={top:false,bottom:false},d=conditionBadgeScale(bounds,100,sides)*100;
+ assert.equal(d,25.74);
+ const single=conditionBadgePositions(1,bounds,d,sides)[0];
+ assert.ok(single.y<0);
+ const two=conditionBadgePositions(2,bounds,d,sides);
+ assert.ok(two[0].x>100&&two[1].x<0);
+});
+test("conditions avoid occupied strips and each other for one or both occupied sides",()=>{
+ for(const [w,h] of [[100,100],[150,70],[100,15],[40,200]])for(const scale of [.5,1,2]){
+   const bounds={min:{x:0,y:0},max:{x:w*scale,y:h*scale},center:{x:w*scale/2,y:h*scale/2},width:w*scale,height:h*scale};
+   for(const sides of [{top:true,bottom:false},{top:false,bottom:true},{top:true,bottom:true}]){
+     const d=conditionBadgeScale(bounds,100,sides)*100;
+     for(const count of [1,2,3,6,12,24,40]){
+       const points=conditionBadgePositions(count,bounds,d,sides);
+       assert.equal(points.length,count);
+       for(const p of points){
+         if(sides.top)assert.ok(p.y-d/2>=bounds.min.y-1e-8);
+         if(sides.bottom)assert.ok(p.y+d/2<=bounds.max.y+1e-8);
+       }
+       for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+         assert.ok(Math.abs(points[i].x-points[j].x)>=d-1e-8||Math.abs(points[i].y-points[j].y)>=d-1e-8);
+       }
+     }
+   }
  }
 });

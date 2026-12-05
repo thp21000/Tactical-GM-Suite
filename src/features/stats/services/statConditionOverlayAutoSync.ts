@@ -2,84 +2,78 @@ import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import type { StatTrackedToken } from "../statTypes";
 import { createOrUpdateTokenConditionOverlay } from "./statConditionOverlayObrSync";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
+import { occupiedDockSides } from "./statDockOccupancy";
+import { getStatRoomSettings, subscribeToStatRoomSettings, type StatRoomSettings } from "./statRoomSettings";
 
-const GEOMETRY_SYNC_DEBOUNCE_MS = 80;
+const DEBOUNCE_MS=120;
 
-function getScaleSignature(item: Item): string {
-  return `${item.scale.x}:${item.scale.y}`;
-}
+// Observe public AND GM-local overlays, including manual removal and name-only
+// display. Condition writes and changes of tracker value do not affect sides.
+export function setupStatConditionOverlayAutoSync():()=>void {
+  let disposed=false,ready=false,running=false,generation=0;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  let settings:StatRoomSettings|undefined;
+  let scene:Item[]=[],local:Item[]=[];
+  const signatures=new Map<string,string>();
+  const pending=new Map<string,StatTrackedToken>();
 
-/**
- * Conditions own their own geometry synchronization in the permanent Owlbear
- * background. Position attachment follows token movement automatically; this
- * listener recalculates both ring geometry and badge size when the token is resized.
- */
-export function setupStatConditionOverlayAutoSync(): () => void {
-  let disposed = false;
-  let timeout: ReturnType<typeof setTimeout> | null = null;
-  const scaleByItemId = new Map<string, string>();
-  const pending = new Map<string, StatTrackedToken>();
-
-  const flush = async () => {
-    timeout = null;
-    if (disposed || pending.size === 0) return;
-
-    const updates = [...pending.values()];
-    pending.clear();
-    for (const token of updates) {
-      if (disposed) return;
-      await createOrUpdateTokenConditionOverlay(token).catch(() => undefined);
-    }
-  };
-
-  const schedule = () => {
-    if (timeout) clearTimeout(timeout);
-    timeout = setTimeout(() => void flush(), GEOMETRY_SYNC_DEBOUNCE_MS);
-  };
-
-  const inspectItems = (items: Item[], initial = false) => {
-    if (disposed) return;
-
-    const presentIds = new Set<string>();
-    let changed = false;
-
-    for (const item of items) {
-      const token = readEmbeddedStatToken(item);
-      if (!token || token.conditions.length === 0) continue;
-
-      presentIds.add(item.id);
-      const signature = getScaleSignature(item);
-      const previous = scaleByItemId.get(item.id);
-      scaleByItemId.set(item.id, signature);
-
-      if (!initial && previous !== undefined && previous !== signature) {
-        pending.set(item.id, token);
-        changed = true;
+  function schedule(){
+    if(disposed||!ready||running||!pending.size)return;
+    if(timer)clearTimeout(timer);
+    timer=setTimeout(()=>{timer=undefined;void flush();},DEBOUNCE_MS);
+  }
+  async function flush(){
+    if(disposed||!ready||running)return;
+    running=true;const epoch=generation;
+    try{
+      while(!disposed&&ready&&epoch===generation&&pending.size){
+        const [id,token]=pending.entries().next().value as [string,StatTrackedToken];
+        pending.delete(id);
+        const result=await createOrUpdateTokenConditionOverlay(token);
+        if(result.status==="error")console.warn("[Tactical GM Suite / Conditions]",result.message);
       }
+    }catch(error){console.warn("[Tactical GM Suite / Conditions]",error);}
+    finally{running=false;schedule();}
+  }
+  function inspect(){
+    if(disposed||!ready||!settings)return;
+    const occupancy=occupiedDockSides([...scene,...local],settings);
+    const present=new Set<string>();
+    for(const item of scene){
+      const token=readEmbeddedStatToken(item);
+      if(!token)continue;
+      present.add(item.id);
+      const previous=signatures.get(item.id);
+      if(!token.conditions.length&&previous===undefined)continue;
+      const sides=occupancy.get(item.id)??{top:false,bottom:false};
+      const signature=JSON.stringify([token.id,item.scale,item.rotation,item.visible,sides.top,sides.bottom,
+        token.conditions.map(c=>[c.id,c.conditionId,c.updatedAt,c.visibility])]);
+      if(previous===signature)continue;
+      signatures.set(item.id,signature);
+      pending.set(item.id,token);
     }
-
-    for (const itemId of [...scaleByItemId.keys()]) {
-      if (!presentIds.has(itemId)) scaleByItemId.delete(itemId);
-    }
-
-    if (changed) schedule();
-  };
-
-  void Promise.all([OBR.player.getRole(), OBR.scene.isReady()])
-    .then(async ([role, ready]) => {
-      if (disposed || role !== "GM" || !ready) return;
-      const items = await OBR.scene.items.getItems();
-      if (!disposed) inspectItems(items, true);
-    })
-    .catch(() => undefined);
-
-  const unsubscribe = OBR.scene.items.onChange((items) => inspectItems(items));
-
-  return () => {
-    disposed = true;
-    if (timeout) clearTimeout(timeout);
-    pending.clear();
-    scaleByItemId.clear();
-    unsubscribe();
-  };
+    for(const id of signatures.keys())if(!present.has(id)){signatures.delete(id);pending.delete(id);}
+    schedule();
+  }
+  function reset(){
+    generation++;ready=false;
+    if(timer)clearTimeout(timer);timer=undefined;
+    scene=[];local=[];signatures.clear();pending.clear();
+  }
+  async function refresh(){
+    const epoch=generation;
+    try{
+      const [role,sceneReady,nextSettings]=await Promise.all([OBR.player.getRole(),OBR.scene.isReady(),getStatRoomSettings()]);
+      if(disposed||epoch!==generation||role!=="GM"||!sceneReady)return;
+      const [nextScene,nextLocal]=await Promise.all([OBR.scene.items.getItems(),OBR.scene.local.getItems()]);
+      if(disposed||epoch!==generation)return;
+      scene=nextScene;local=nextLocal;settings=nextSettings;ready=true;inspect();
+    }catch(error){console.warn("[Tactical GM Suite / Conditions initial sync]",error);}
+  }
+  const unsubScene=OBR.scene.items.onChange(items=>{scene=items;inspect();});
+  const unsubLocal=OBR.scene.local.onChange(items=>{local=items;inspect();});
+  const unsubReady=OBR.scene.onReadyChange(next=>{reset();if(next)void refresh();});
+  const unsubSettings=subscribeToStatRoomSettings(next=>{settings=next;inspect();});
+  void refresh();
+  return ()=>{disposed=true;reset();unsubScene();unsubLocal();unsubReady();unsubSettings();};
 }

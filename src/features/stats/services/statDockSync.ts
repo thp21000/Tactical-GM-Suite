@@ -198,14 +198,15 @@ function serialized<T>(key: string, work: () => Promise<T>): Promise<T> {
   return next;
 }
 
-function stamp(item: Item, center: { x: number; y: number }): Item {
+function stamp(item: Item, center: { x: number; y: number }, dockSide: "top" | "bottom"): Item {
   const logical = item.id;
   const typed = item as Item & { text?: unknown; image?: unknown; grid?: unknown; commands?: unknown; style?: unknown };
   const pathData = item.type === "PATH" ? [typed.commands,typed.style] : [];
   const relative = [item.position.x - center.x, item.position.y - center.y].map(n => Math.round(n * 1000) / 1000);
   const id = dockItemId(logical, [item.type, item.name, relative, item.scale, item.rotation,
-    item.layer, item.zIndex, typed.text, typed.image, typed.grid, ...pathData]);
-  return { ...item, id };
+    item.layer, item.zIndex, typed.text, typed.image, typed.grid, ...pathData, dockSide]);
+  const data=item.metadata[STAT_OVERLAY_METADATA_KEY] as Record<string,unknown>;
+  return { ...item, id, metadata:{...item.metadata,[STAT_OVERLAY_METADATA_KEY]:{...data,dockSide}} };
 }
 
 async function replaceAudienceItems(token: StatTrackedToken, visibility: StatTrackerVisibility, desired: Item[]): Promise<{ created: number; deleted: number }> {
@@ -272,7 +273,7 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     const plans = audiences.map(audience => {
       const origin = origins.get(audience.visibility);
       const items = origin ? audienceItems(token, sourceItemId, audience, origin, scale, sceneDpi) : [];
-      return {visibility: audience.visibility, items: items.map(item => stamp(item, bounds.center))};
+      return {visibility: audience.visibility, items: items.map(item => stamp(item, bounds.center, settings.tokenStatsPosition))};
     });
     if (token.showNameOnToken === true && token.name.trim()) {
       // Never publish the name of a token hidden by either the scene or profile.
@@ -285,7 +286,7 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
         kind: STAT_OVERLAY_KIND, tokenId: token.id, sourceItemId,
         overlayId:createOverlayId(sourceItemId, visibility), updatedAt:token.updatedAt, visibility,
       };
-      plan.items.push(...tokenNameItems(token,metadata,position,visual,sceneDpi).map(item=>stamp(item,bounds.center)));
+      plan.items.push(...tokenNameItems(token,metadata,position,visual,sceneDpi).map(item=>stamp(item,bounds.center,settings.tokenNamePosition)));
     }
     // Validate the complete plan before any scene mutation.
     const ids = new Set<string>();
