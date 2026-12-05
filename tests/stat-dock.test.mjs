@@ -580,3 +580,15 @@ test("UI memory survives storage refusal in current document and notifies only c
  assert.equal(memory.read("menu"),true);assert.equal(count,1);
  off();memory.write("menu",false);assert.equal(count,1);
 });
+
+test("range selection remembers IDs only, rejects corrupt data and ignores missing scene items",async()=>{
+ const {decodeRangeSelection,encodeRangeSelection,currentRangeSelection}=await import("../src/features/range/services/rangeSelectionMemory.ts");
+ assert.deepEqual(decodeRangeSelection("invalid"),[]);
+ assert.deepEqual(decodeRangeSelection('{"id":"a"}'),[]);
+ assert.deepEqual(decodeRangeSelection(encodeRangeSelection(["a","a",null,2,"b",""])),["a","b"]);
+ const raw=encodeRangeSelection(Array.from({length:100},(_,i)=>"x".repeat(115)+i));
+ assert.ok(raw.length<=4096);
+ const items=[{id:"b",position:{x:12,y:14}},{id:"a",position:{x:3,y:9}}];
+ assert.deepEqual(currentRangeSelection(items,"a",["missing","b"]),{origin:items[1],targets:[items[0]]});
+ assert.deepEqual(currentRangeSelection([],"a",["b"]),{origin:undefined,targets:[]});
+});

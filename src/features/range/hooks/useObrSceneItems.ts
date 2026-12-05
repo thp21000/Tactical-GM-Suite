@@ -1,28 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import { isObrReady } from "../../../core/obr/obrReady";
 
-export function useObrSceneItems(isReady: boolean) {
-  const [items, setItems] = useState<Item[]>([]);
-
-  const refreshItems = useCallback(() => {
-    if (!isReady || !isObrReady()) {
-      setItems([]);
-      return;
-    }
-
-    void OBR.scene.items.getItems().then(setItems).catch(() => setItems([]));
-  }, [isReady]);
-
-  useEffect(() => {
-    if (!isReady || !isObrReady()) {
-      setItems([]);
-      return undefined;
-    }
-
-    refreshItems();
-    return OBR.scene.items.onChange(setItems);
-  }, [isReady, refreshItems]);
-
-  return { items, refreshItems };
+const empty={items:[] as Item[],itemsReady:false};
+export function useObrSceneItems(isReady:boolean){
+  const [snapshot,setSnapshot]=useState(empty);
+  const refreshRef=useRef<()=>void>(()=>undefined);
+  const refreshItems=useCallback(()=>refreshRef.current(),[]);
+  useEffect(()=>{
+    setSnapshot(empty);
+    if(!isReady||!isObrReady())return;
+    let active=true,revision=0,sceneReady:boolean|undefined;
+    const refresh=async()=>{
+      const generation=++revision;
+      try{
+        const ready=await OBR.scene.isReady();
+        if(!active||generation!==revision)return;
+        sceneReady=ready;
+        if(!ready){setSnapshot(empty);return;}
+        const items=await OBR.scene.items.getItems();
+        if(active&&generation===revision)setSnapshot({items,itemsReady:true});
+      }catch{if(active&&generation===revision)setSnapshot(empty);}
+    };
+    refreshRef.current=()=>void refresh();
+    const offItems=OBR.scene.items.onChange(items=>{
+      if(!active||sceneReady===false)return;
+      revision++;setSnapshot({items,itemsReady:true});
+    });
+    const offReady=OBR.scene.onReadyChange(ready=>{
+      if(!active)return;
+      revision++;sceneReady=ready;setSnapshot(empty);
+      if(ready)void refresh();
+    });
+    void refresh();
+    return()=>{active=false;revision++;refreshRef.current=()=>undefined;offItems();offReady();};
+  },[isReady]);
+  return {...(isReady?snapshot:empty),refreshItems};
 }

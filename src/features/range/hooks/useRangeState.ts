@@ -1,13 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type {Item} from "@owlbear-rodeo/sdk";
+import {useRememberedText} from "../../../shared/hooks/useRememberedUi";
+import {itemsToTrackedItems} from "../services/rangeItemSelection";
+import {currentRangeSelection,decodeRangeSelection,encodeRangeSelection} from "../services/rangeSelectionMemory";
 import type { RangeDistanceUnit, RangeMeasurementMode, RangePreferences, RangeTrackedItem } from "../rangeTypes";
 import { createMeasurement } from "../services/rangeGeometry";
 import { createRangePreset, defaultRangePresets } from "../services/rangePresets";
 import { readRangePreferences, resetRangePreferences, writeRangePreferences } from "../services/rangeStorage";
 import type { RangeGridInfo } from "../rangeTypes";
 
-export function useRangeState(gridInfo: RangeGridInfo) {
-  const [origin, setOrigin] = useState<RangeTrackedItem | undefined>();
-  const [targets, setTargets] = useState<RangeTrackedItem[]>([]);
+export function useRangeState(gridInfo: RangeGridInfo, items:Item[], itemsReady:boolean) {
+  const [originId,setOriginId]=useRememberedText("range/origin");
+  const [targetMemory,setTargetMemory]=useRememberedText("range/targets","[]");
+  const targetIds=useMemo(()=>decodeRangeSelection(targetMemory),[targetMemory]);
+  const [resolved,setResolved]=useState<RangeTrackedItem[]>([]);
+  const selection=useMemo(()=>currentRangeSelection(itemsReady?items:[],originId,targetIds),[items,itemsReady,originId,targetIds]);
+  useEffect(()=>{
+    let active=true;
+    const selected=[...(selection.origin?[selection.origin]:[]),...selection.targets];
+    const unique=[...new Map(selected.map(item=>[item.id,item])).values()];
+    if(!unique.length){setResolved([]);return;}
+    void itemsToTrackedItems(unique).then(next=>{if(active)setResolved(next);}).catch(()=>{if(active)setResolved([]);});
+    return()=>{active=false;};
+  },[selection]);
+  const resolvedById=useMemo(()=>new Map(resolved.map(item=>[item.itemId,item])),[resolved]);
+  const origin=selection.origin?resolvedById.get(selection.origin.id):undefined;
+  const targets=useMemo(()=>selection.targets.flatMap(item=>{const value=resolvedById.get(item.id);return value?[value]:[];}),[selection,resolvedById]);
+  const setOrigin=useCallback((item:RangeTrackedItem)=>setOriginId(item.itemId),[setOriginId]);
   const [preferences, setPreferences] = useState<RangePreferences>(() => readRangePreferences());
 
   useEffect(() => {
@@ -20,15 +39,10 @@ export function useRangeState(gridInfo: RangeGridInfo) {
   }, [gridInfo, origin, preferences, targets]);
 
   const addTargets = useCallback((nextTargets: RangeTrackedItem[]) => {
-    setTargets((current) => {
-      const byId = new Map(current.map((target) => [target.itemId, target]));
-      nextTargets.forEach((target) => byId.set(target.itemId, target));
-      return [...byId.values()];
-    });
-  }, []);
-
-  const clearTargets = useCallback(() => setTargets([]), []);
-  const clearOrigin = useCallback(() => setOrigin(undefined), []);
+    setTargetMemory(current=>encodeRangeSelection([...decodeRangeSelection(current),...nextTargets.map(target=>target.itemId)]));
+  },[setTargetMemory]);
+  const clearTargets=useCallback(()=>setTargetMemory("[]"),[setTargetMemory]);
+  const clearOrigin=useCallback(()=>setOriginId(""),[setOriginId]);
 
   const setMeasurementMode = useCallback((measurementMode: RangeMeasurementMode) => {
     setPreferences((current) => ({ ...current, measurementMode }));

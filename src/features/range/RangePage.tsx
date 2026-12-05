@@ -14,8 +14,8 @@ type RangePageProps = { obr: ObrReadyState };
 
 export function RangePage({ obr }: RangePageProps) {
   const gridInfo = useObrGridScale(obr.isReady);
-  const { refreshItems } = useObrSceneItems(obr.isReady);
-  const range = useRangeState(gridInfo);
+  const { items, itemsReady, refreshItems } = useObrSceneItems(obr.isReady);
+  const range = useRangeState(gridInfo,items,itemsReady);
 
   useRangeContextMenu({ isReady: obr.isReady, onAddTargets: range.addTargets, onClearTargets: range.clearTargets, onSetOrigin: range.setOrigin });
 
