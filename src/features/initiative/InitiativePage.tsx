@@ -1,48 +1,51 @@
-import {useState} from "react";
-import {Plus,ArrowDownWideNarrow,RotateCcw,Search,X,ListOrdered} from "lucide-react";
+import {useState,useMemo} from "react";
+import {ListOrdered,Play,Square} from "lucide-react";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {useI18n} from "../../i18n";
-import {useRememberedFlag,useRememberedText} from "../../shared/hooks/useRememberedUi";
 import {useInitiativeState} from "./hooks/useInitiativeState";
-import {canStep,visibleParticipants} from "./services/initiativeEncounter";
+import {canStep,visibleParticipants,isCombatActive} from "./services/initiativeEncounter";
+import {useObrSceneItems} from "../range/hooks/useObrSceneItems";
+import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
+import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
+import {canViewerSeeCondition} from "../stats/services/statPermissions";
+import {useStatPermissionViewer} from "../stats/hooks/useStatPermissionViewer";
 import {InitiativeRoundControls} from "./components/InitiativeRoundControls";
 import {InitiativeParticipantCard} from "./components/InitiativeParticipantCard";
-import {InitiativeParticipantForm} from "./components/InitiativeParticipantForm";
 import "../../shared/styles/coreWorkspace.css";
 import "./initiativeWorkspace.css";
 
 export function InitiativePage({obr}:{obr:ObrReadyState}){
- const {t}=useI18n();
- const tr=(key:string)=>t("initiative."+key);
+ const {t}=useI18n();const tr=(key:string)=>t("initiative."+key);
  const state=useInitiativeState(obr);
  const {encounter,isGm,busy,loaded,error}=state;
- const [form,setForm]=useRememberedFlag("initiative/add-form",false);
- const [search,setSearch]=useRememberedText("initiative/search");
- const [reset,setReset]=useState(false);
+ const {items,itemsReady}=useObrSceneItems(obr.isReady);
+ const {viewer}=useStatPermissionViewer(obr.isReady);
+ const byId=useMemo(()=>new Map(items.map(item=>[item.id,item])),[items]);
+ const [confirmEnd,setConfirmEnd]=useState(false);
  const ready=loaded&&state.roleKnown;
- const displayed=ready?visibleParticipants(encounter,isGm):[];
- const normalize=(s:string)=>s.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
- const filtered=displayed.filter(p=>normalize(p.name).includes(normalize(search.trim())));
- const current=ready?state.activeParticipant:undefined;
- const hidden=!!current&&!isGm&&current.isHiddenFromPlayers;
+ const combat=isCombatActive(encounter);
+ const displayed=ready?visibleParticipants(encounter,isGm).filter(p=>isGm||!p.sourceItemId||(itemsReady&&byId.has(p.sourceItemId)&&byId.get(p.sourceItemId)?.visible!==false)):[];
+ const current=ready&&combat?state.activeParticipant:undefined;
+ const hidden=!!current&&!isGm&&!displayed.some(p=>p.id===current.id);
  const activeName=hidden?tr("hiddenTurn"):current?.name??tr("noActive");
+ if(ready&&!isGm&&!combat)return <div className="core-ws init-ws"><p className="init-no-combat" role="status">{tr("noCombat")}</p></div>;
  return <div className="core-ws init-ws">
-   <header className="core-ws-heading"><div><h1>{tr("title")}</h1><p>{tr("subtitle")}</p></div><ListOrdered size={22} aria-hidden="true"/></header>
+   <header className="core-ws-heading"><h1>{tr("title")}</h1><div className="init-heading-actions">{ready&&isGm?<button type="button" className={combat?"init-danger":"init-primary"} disabled={busy} onClick={()=>combat?setConfirmEnd(v=>!v):void state.startCombat()}>{combat?<Square size={13}/>:<Play size={13}/>} {tr(combat?"endCombat":"startCombat")}</button>:null}<ListOrdered size={20} aria-hidden="true"/></div></header>
    {error?<div className="core-ws-surface init-error" role="alert"><strong>{tr("error")}</strong><p>{error}</p><button type="button" disabled={busy} onClick={state.retry}>{tr("retry")}</button></div>:null}
    {!ready?<p role="status">{tr("loading")}</p>:<>
-     <InitiativeRoundControls round={encounter.round} activeName={activeName} hasActive={!!current} isGm={isGm} busy={busy} canNext={canStep(encounter,1)} canPrevious={canStep(encounter,-1)} onNextTurn={state.goToNextTurn} onPreviousTurn={state.goToPreviousTurn}/>
-     {isGm?<section className="init-toolbar">
-       <button type="button" aria-expanded={form} disabled={busy} onClick={()=>{setForm(v=>!v);setReset(false);}}><Plus size={16}/>{tr("add")}</button>
-       <button type="button" disabled={busy||encounter.participants.length<2} onClick={()=>void state.sortParticipants()}><ArrowDownWideNarrow size={16}/>{tr("sort")}</button>
-       <button type="button" className="init-danger" disabled={busy||!encounter.participants.length} onClick={()=>setReset(v=>!v)} aria-expanded={reset}><RotateCcw size={15}/>{tr("new")}</button>
-     </section>:<p>{tr("playerInfo")}</p>}
-     {isGm&&reset?<section className="core-ws-surface init-confirm"><p>{tr("confirmNew")}</p><div><button type="button" className="init-danger" disabled={busy} onClick={()=>void state.resetEncounter().then(ok=>{if(ok){setReset(false);setForm(false);}})}>{tr("confirm")}</button><button type="button" onClick={()=>setReset(false)}>{tr("cancel")}</button></div></section>:null}
-     {isGm&&form?<section className="core-ws-surface"><h2>{tr("formAdd")}</h2><InitiativeParticipantForm busy={busy} onCancel={()=>setForm(false)} onSubmit={async input=>{if(await state.addParticipant(input))setForm(false);}}/></section>:null}
+     {isGm&&combat&&confirmEnd?<section className="core-ws-surface init-confirm"><p>{tr("confirmEnd")}</p><div><button type="button" className="init-danger" disabled={busy} onClick={()=>void state.endCombat().then(ok=>{if(ok)setConfirmEnd(false);})}>{tr("confirm")}</button><button type="button" onClick={()=>setConfirmEnd(false)}>{tr("cancel")}</button></div></section>:null}
+     {combat?<InitiativeRoundControls round={encounter.round} activeName={activeName} hasActive={!!current} isGm={isGm} busy={busy} canNext={canStep(encounter,1)} canPrevious={canStep(encounter,-1)} onNextTurn={state.goToNextTurn} onPreviousTurn={state.goToPreviousTurn}/>:<p>{tr("prepare")}</p>}
      <section className="core-ws-section">
-       <div className="init-list-heading"><h2>{tr("participants")}</h2><span className="core-ws-meta">{busy?tr("saving"):!obr.isAvailable?tr("local"):!isGm?tr("readonly"):""}</span></div>
-       {displayed.length>0?<div className="init-search"><Search size={16}/><input aria-label={tr("search")} placeholder={tr("search")} value={search} onChange={e=>setSearch(e.target.value)}/>{search?<button type="button" aria-label={tr("cancel")} onClick={()=>setSearch("")}><X size={15}/></button>:null}</div>:null}
-       {!displayed.length?<div className="core-ws-surface"><strong>{tr(isGm?"empty":"emptyPlayer")}</strong>{isGm?<p>{tr("emptyHelp")}</p>:null}</div>:!filtered.length?<p>{tr("noResults")}</p>:<div className="init-list">
-         {filtered.map(p=><InitiativeParticipantCard key={p.id} participant={p} isCurrentTurn={p.id===current?.id} isGm={isGm} busy={busy} onRemove={state.removeParticipant} onToggleActive={state.toggleActive} onToggleDefeated={state.toggleDefeated} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant}/>)}
+       <div className="init-list-heading"><h2>{tr("participants")}</h2><span className="core-ws-meta">{busy?tr("saving"):""}</span></div>
+       {!displayed.length?<div className="core-ws-surface"><strong>{tr(isGm?"empty":"emptyPlayer")}</strong>{isGm?<p>{tr("emptyHelp")}</p>:null}</div>:<div className="init-list">
+         {displayed.map(p=>{
+           const item=p.sourceItemId?byId.get(p.sourceItemId):undefined;
+           const token=item?readEmbeddedStatToken(item):undefined;
+           const assignment=item?readTokenPlayerAssignment(item):undefined;
+           const profile=token&&assignment?{...token,assignedPlayerId:assignment.playerId,assignedPlayerName:assignment.playerName}:token;
+           const conditions=profile?profile.conditions.filter(c=>isGm||(viewer.role==="player"?canViewerSeeCondition(profile,c,viewer):c.visibility==="public")):[];
+           return <InitiativeParticipantCard key={p.id} participant={p} conditions={conditions} isCurrentTurn={p.id===current?.id} isGm={isGm} busy={busy} onToggleActive={state.toggleActive} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant}/>;
+         })}
        </div>}
      </section>
    </>}

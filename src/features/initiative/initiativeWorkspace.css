@@ -43,3 +43,5 @@
 .init-form input,.init-form select,.init-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:6px;background:var(--tgm-obr-bg);color:var(--tgm-obr-text);border:1px solid var(--tgm-obr-border);border-radius:6px}
 .init-wide{grid-column:1/-1}
 @media(max-width:330px){.init-toolbar button svg{display:none}.init-type{display:none}.init-turn-buttons button{font-size:10px}}
+
+.init-heading-actions{display:flex;align-items:center;gap:7px;min-width:0}.init-heading-actions>svg{flex:none}.init-turn-buttons{grid-template-columns:1fr;flex:none;gap:4px}.init-turn-buttons button{white-space:nowrap;min-height:28px}.init-ws .init-turn{padding:8px}.init-turn-top{gap:7px}.init-turn-name strong{font-size:15px}.init-round{min-width:42px;min-height:54px}.init-condition-icon{width:17px;height:17px;object-fit:contain}.init-no-combat{text-align:center;padding:18px}.init-actions button{white-space:normal}@media(max-width:330px){.init-turn-buttons button{font-size:9px;padding:4px 2px}.init-turn-buttons svg{width:12px}.init-turn-name strong{font-size:13px}}

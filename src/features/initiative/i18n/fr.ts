@@ -18,7 +18,7 @@ const dictionary:LocaleDictionary={
   "initiative.save": "Enregistrer",
   "initiative.participants": "Participants",
   "initiative.empty": "Aucun participant",
-  "initiative.emptyHelp": "Ajoute un participant manuellement ou sélectionne des tokens via le clic droit Initiative +.",
+  "initiative.emptyHelp": "Clic droit sur un token → Tactical GM Suite → Ajouter à l’Initiative.",
   "initiative.emptyPlayer": "Aucun participant visible.",
   "initiative.loading": "Chargement du combat…",
   "initiative.error": "Impossible de synchroniser le combat.",
@@ -55,6 +55,11 @@ const dictionary:LocaleDictionary={
   "initiative.type_npc": "PNJ",
   "initiative.type_creature": "Créature",
   "initiative.type_hazard": "Danger",
-  "initiative.type_unknown": "Autre"
+  "initiative.type_unknown": "Autre",
+  "initiative.startCombat": "Démarrer un combat",
+  "initiative.endCombat": "Fin du combat",
+  "initiative.noCombat": "Aucun combat en cours",
+  "initiative.prepare": "Prépare les participants par clic droit, puis démarre le combat.",
+  "initiative.confirmEnd": "Terminer le combat ? La liste sera vidée et les Conditions liées à la rencontre expireront."
 };
 export default dictionary;
