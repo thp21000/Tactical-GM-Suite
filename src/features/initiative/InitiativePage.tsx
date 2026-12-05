@@ -13,6 +13,7 @@ import {canViewerSeeCondition} from "../stats/services/statPermissions";
 import {useStatPermissionViewer} from "../stats/hooks/useStatPermissionViewer";
 import {participantVitals} from "./services/initiativeHealth";
 import {initiativeTurnKey} from "./services/initiativeTurnPresentationModel";
+import {InitiativeReachResults} from "./components/InitiativeReachResults";
 import {InitiativeRangeControls} from "./components/InitiativeRangeControls";
 import {readRangeTokenProfile} from "../range/services/rangeTokenProfile";
 import {effectiveRangeProfile} from "../range/services/rangeTurnModel";
@@ -43,6 +44,7 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
  const turnKey=initiativeTurnKey(encounter);
  const currentItem=current?.sourceItemId?byId.get(current.sourceItemId):undefined;
  const rangeProfile=currentItem&&isSupportedTacticalTokenItem(currentItem)&&currentItem.visible!==false?effectiveRangeProfile(readRangeTokenProfile(currentItem.metadata),encounter,currentItem.id):undefined;
+ const activeReach=isGm&&combat?rangeProfile?.reachObjects.filter(o=>o.show)??[]:[];
  const hidden=!!current&&!isGm&&!displayed.some(p=>p.id===current.id);
  const activeName=hidden?tr("hiddenTurn"):current?.name??tr("noActive");
  if(ready&&!isGm&&!combat)return <div className="core-ws init-ws"><p className="init-no-combat" role="status">{tr("noCombat")}</p></div>;
@@ -71,6 +73,6 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
            const assignment=item?readTokenPlayerAssignment(item):undefined;
            const profile=token&&assignment?{...token,assignedPlayerId:assignment.playerId,assignedPlayerName:assignment.playerName}:token;
            const conditions=profile?profile.conditions.filter(c=>isGm||(viewer.role==="player"?canViewerSeeCondition(profile,c,viewer):c.visibility==="public")):[];
-           return <InitiativeParticipantCard key={p.id} grouped={!!p.groupId} participant={item?{...p,type:normalizeParticipantType(profile?.tokenType)}:p} vitals={participantVitals(profile?.trackers??[],profile?.tokenType,isGm)} conditions={conditions} isCurrentTurn={p.id===current?.id} isGm={isGm} busy={busy} onToggleActive={state.toggleActive} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant} onUpdateInitiative={state.updateInitiative}/>;
+           return <InitiativeParticipantCard key={p.id} grouped={!!p.groupId} participant={item?{...p,type:normalizeParticipantType(profile?.tokenType)}:p} vitals={participantVitals(profile?.trackers??[],profile?.tokenType,isGm)} conditions={conditions} isCurrentTurn={p.id===current?.id} reachResults={p.id===current?.id&&currentItem&&activeReach.length>0?<InitiativeReachResults key={turnKey??currentItem.id} sourceId={currentItem.id} objects={activeReach} items={items} participants={encounter.participants} isReady={obr.isReady&&itemsReady}/>:undefined} isGm={isGm} busy={busy} onToggleActive={state.toggleActive} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant} onUpdateInitiative={state.updateInitiative}/>;
  }
 }

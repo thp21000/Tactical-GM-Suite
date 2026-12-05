@@ -923,3 +923,19 @@ test("range turn focus and overrides follow the active participant without chang
  assert.equal(activeRangeTokenId(back),"a");assert.equal(readTurnRange(back),undefined);
  assert.equal(clearChangedTurnRange(changed,endCombat(changed)).turnRange,undefined);
 });
+
+test("shared reach results exclude source, sort distances and classify selected object consistently",async()=>{
+ const {reachTargetMeasurements,reachTargetRows}=await import("../src/features/range/services/reachTargetResults.ts");
+ const {FIST}=await import("../src/features/range/services/reachModel.ts");
+ const grid={dpi:150,rawScale:"1.5m"};
+ const token=(id,x)=>({id,itemId:id,name:id,center:{x,y:0}});
+ const source=token("source",0),near=token("near",150),medium=token("medium",1800),far=token("far",5500);
+ const m=reachTargetMeasurements(source,[far,source,medium,near],grid);
+ assert.deepEqual(m.map(x=>x.target.itemId),["near","medium","far"]);
+ assert.deepEqual(m.map(x=>x.distanceMeters),[1.5,18,55]);
+ const rows=reachTargetRows({id:"bow",name:"Arc",meters:9,description:""},m,grid);
+ assert.equal(rows[0].result.penalty,0);assert.equal(rows[1].result.penalty,-2);assert.equal(rows[2].result.status,"out-of-range");
+ assert.deepEqual(reachTargetRows(FIST,m,grid).map(r=>r.result.status),["in-range","out-of-range","out-of-range"]);
+ assert.equal(reachTargetRows({id:"bow",name:"Arc",meters:9,description:""},m,{dpi:150})[0].result.status,"unknown");
+ assert.deepEqual(reachTargetMeasurements(undefined,[near],grid),[]);
+});
