@@ -12,6 +12,11 @@ import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment
 import {canViewerSeeCondition} from "../stats/services/statPermissions";
 import {useStatPermissionViewer} from "../stats/hooks/useStatPermissionViewer";
 import {participantVitals} from "./services/initiativeHealth";
+import {initiativeTurnKey} from "./services/initiativeTurnPresentationModel";
+import {InitiativeRangeControls} from "./components/InitiativeRangeControls";
+import {readRangeTokenProfile} from "../range/services/rangeTokenProfile";
+import {effectiveRangeProfile} from "../range/services/rangeTurnModel";
+import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {InitiativeRoundControls} from "./components/InitiativeRoundControls";
 import {InitiativeParticipantCard} from "./components/InitiativeParticipantCard";
 import "../../shared/styles/coreWorkspace.css";
@@ -35,6 +40,9 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
    else blocks.push({id:p.groupId??p.id,group:p.groupId?p.groupName??tr("group"):undefined,members:[p]});
  }
  const current=ready&&combat?state.activeParticipant:undefined;
+ const turnKey=initiativeTurnKey(encounter);
+ const currentItem=current?.sourceItemId?byId.get(current.sourceItemId):undefined;
+ const rangeProfile=currentItem&&isSupportedTacticalTokenItem(currentItem)&&currentItem.visible!==false?effectiveRangeProfile(readRangeTokenProfile(currentItem.metadata),encounter,currentItem.id):undefined;
  const hidden=!!current&&!isGm&&!displayed.some(p=>p.id===current.id);
  const activeName=hidden?tr("hiddenTurn"):current?.name??tr("noActive");
  if(ready&&!isGm&&!combat)return <div className="core-ws init-ws"><p className="init-no-combat" role="status">{tr("noCombat")}</p></div>;
@@ -44,6 +52,7 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
    {!ready?<p role="status">{tr("loading")}</p>:<>
      {isGm&&combat&&confirmEnd?<section className="core-ws-surface init-confirm"><p>{tr("confirmEnd")}</p><div><button type="button" className="init-danger" disabled={busy} onClick={()=>void state.endCombat().then(ok=>{if(ok)setConfirmEnd(false);})}>{tr("confirm")}</button><button type="button" onClick={()=>setConfirmEnd(false)}>{tr("cancel")}</button></div></section>:null}
      {combat?<InitiativeRoundControls round={encounter.round} activeName={activeName} hasActive={!!current} isGm={isGm} busy={busy} canNext={canStep(encounter,1)} canPrevious={canStep(encounter,-1)} onNextTurn={state.goToNextTurn} onPreviousTurn={state.goToPreviousTurn}/>:<p>{tr("prepare")}</p>}
+     {combat&&isGm&&turnKey&&currentItem&&rangeProfile?<InitiativeRangeControls key={turnKey} profile={rangeProfile} busy={busy} onChange={patch=>state.updateTurnRange(turnKey,currentItem.id,patch)}/>:null}
      <section className="core-ws-section">
        <div className="init-list-heading"><h2>{tr("participants")}</h2><span className="core-ws-meta">{busy?tr("saving"):""}</span></div>
        {!displayed.length?<div className="core-ws-surface"><strong>{tr(isGm?"empty":"emptyPlayer")}</strong>{isGm?<p>{tr("emptyHelp")}</p>:null}</div>:<div className="init-list">

@@ -1,3 +1,4 @@
+import {useState} from "react";
 import {ChevronDown,Ruler,Footprints,Crosshair,EyeOff,MapPin,User,Users,Swords,Box} from "lucide-react";
 import {useI18n} from "../../../i18n";
 import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
@@ -10,11 +11,14 @@ import {ReachEquipment} from "./ReachEquipment";
 import type {ReachCategory,EquippedReach} from "../services/reachModel";
 import type {RangeTrackedItem,RangeGridInfo,RangeDistanceUnit} from "../rangeTypes";
 
-type Props={id:string;name:string;type:string;hidden:boolean;profile:RangeTokenProfile;view:"distance"|"movement"|"reach";isGm:boolean;grid:RangeGridInfo;geometry?:RangeTrackedItem;others:RangeTrackedItem[];isOrigin:boolean;isTarget:boolean;geometryPending:boolean;armed:boolean;library:ReachCategory[];onReachChange:(fn:(objects:EquippedReach[])=>EquippedReach[])=>void;onPatch:(patch:Partial<RangeTokenProfile>)=>void;onPoint:()=>void};
+type Props={combatFocus:boolean;current:boolean;id:string;name:string;type:string;hidden:boolean;profile:RangeTokenProfile;view:"distance"|"movement"|"reach";isGm:boolean;grid:RangeGridInfo;geometry?:RangeTrackedItem;others:RangeTrackedItem[];isOrigin:boolean;isTarget:boolean;geometryPending:boolean;armed:boolean;library:ReachCategory[];onReachChange:(fn:(objects:EquippedReach[])=>EquippedReach[])=>void;onToggleReach:(id:string,show:boolean)=>void;onPatch:(patch:Partial<RangeTokenProfile>)=>void;onPoint:()=>void};
 const COLORS=["#50d88a","#ffbd50","#f05b61"];
-export function RangeTokenCard({id,name,type,hidden,profile:p,view,isGm,grid,geometry,others,isOrigin,isTarget,geometryPending,armed,library,onReachChange,onPatch,onPoint}:Props){
+export function RangeTokenCard({combatFocus,current,id,name,type,hidden,profile:p,view,isGm,grid,geometry,others,isOrigin,isTarget,geometryPending,armed,library,onReachChange,onToggleReach,onPatch,onPoint}:Props){
  const {language,t}=useI18n();const tr=(key:string)=>t("range."+key);
- const [open,setOpen]=useRememberedFlag(uiEntityKey("range/token/"+view,id),false);
+ const [remembered,setRemembered]=useRememberedFlag(uiEntityKey("range/token/"+view,id),false);
+ const [manual,setManual]=useState<boolean|null>(null);
+ const open=combatFocus?(manual??current):remembered;
+ const toggleOpen=()=>combatFocus?setManual(!open):setRemembered(!open);
  const Icon=type==="pc"?User:type==="npc"?Users:type==="enemy"?Swords:Box;
  const fmt=(n:number,u:RangeDistanceUnit)=>formatNumber(n,language)+" "+tr("unitShort."+u);
  const unitSelect=(value:RangeDistanceUnit,change:(value:RangeDistanceUnit)=>void)=><select value={value} disabled={!isGm} onChange={e=>change(e.target.value as RangeDistanceUnit)}>{rangeUnits.map(u=><option key={u} value={u}>{tr("unit."+u)}</option>)}</select>;
@@ -22,8 +26,8 @@ export function RangeTokenCard({id,name,type,hidden,profile:p,view,isGm,grid,geo
  const ribbonTarget=p.ribbonPoint?{id:"point",itemId:"point",name:tr("point"),center:p.ribbonPoint}:undefined;
  const ribbonDistance=geometry&&ribbonTarget?formatDistance(createMeasurement(geometry,ribbonTarget,grid,{measurementMode:"center-to-center",defaultUnit:p.distanceUnit,presets:[]}),p.distanceUnit,language):"—";
  const radii=movementRadii(p,grid);
- return <article className="range-token core-ws-surface" data-hidden={hidden}>
-  <button className="range-token-head" type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Icon size={18}/><span><strong>{name}</strong><small>{t("initiative.type_"+type)}{hidden?" · "+tr("hiddenToken"):""}{view==="reach"?"":isOrigin?" · "+tr("origin"):isTarget?" · "+tr("targetTag"):""}</small></span>{hidden?<EyeOff size={15}/>:null}<ChevronDown size={16} style={{transform:open?"none":"rotate(-90deg)"}}/></button>
+ return <article className="range-token core-ws-surface" data-hidden={hidden} data-current={current}>
+  <button className="range-token-head" type="button" aria-expanded={open} onClick={toggleOpen}><Icon size={18}/><span><strong>{name}</strong><small>{t("initiative.type_"+type)}{hidden?" · "+tr("hiddenToken"):""}{current?" · "+t("initiative.active"):""}{view==="reach"?"":isOrigin?" · "+tr("origin"):isTarget?" · "+tr("targetTag"):""}</small></span>{hidden?<EyeOff size={15}/>:null}<ChevronDown size={16} style={{transform:open?"none":"rotate(-90deg)"}}/></button>
   {view==="distance"?<>
    <div className="range-toggle-row">
     <button className="range-toggle" type="button" disabled={!isGm} aria-pressed={p.ribbon} onClick={()=>p.ribbon?onPatch({ribbon:false}):p.ribbonPoint?onPatch({ribbon:true}):onPoint()}><Ruler size={14}/>{tr("ribbon")}</button>
@@ -42,6 +46,6 @@ export function RangeTokenCard({id,name,type,hidden,profile:p,view,isGm,grid,geo
    <div className="range-radii">{[1,2,3].map((n,i)=><div key={n}><span style={{color:COLORS[i]}}>● {n} {tr(n===1?"oneAction":"multipleActions")}</span><strong>{fmt(p.speed*n/p.terrain,p.movementUnit)}</strong></div>)}</div>
    {p.circles&&p.speed>0&&!radii.length?<p className="range-warning">{tr("gridUnknown")}</p>:null}
    <div className="range-fields"><label className="range-field">{tr("speed")}<RangeNumberField value={p.speed} disabled={!isGm} onValue={speed=>onPatch({speed})}/></label><label className="range-field">{tr("unitLabel")}{unitSelect(p.movementUnit,movementUnit=>onPatch({movementUnit}))}</label></div>
-    <label className="range-field">{tr("terrain")}<select value={p.terrain} disabled={!isGm} onChange={e=>onPatch({terrain:Number(e.target.value) as 1|2|3})}>{[1,2,3].map(n=><option key={n} value={n}>{tr("terrain."+n)}</option>)}</select></label>  </>:null:open?<ReachEquipment objects={p.reachObjects} library={library} isGm={isGm} grid={grid} geometry={geometry} others={others} pending={geometryPending} onChange={onReachChange}/>:null}
+    <label className="range-field">{tr("terrain")}<select value={p.terrain} disabled={!isGm} onChange={e=>onPatch({terrain:Number(e.target.value) as 1|2|3})}>{[1,2,3].map(n=><option key={n} value={n}>{tr("terrain."+n)}</option>)}</select></label>  </>:null:open?<ReachEquipment objects={p.reachObjects} library={library} isGm={isGm} grid={grid} geometry={geometry} others={others} pending={geometryPending} onChange={onReachChange} onToggleShow={onToggleReach}/>:null}
  </article>;
 }

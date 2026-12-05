@@ -603,3 +603,8 @@ La référence précédente aux tokens suivis dans Stats est remplacée : les tr
 ### Portée par objets (0.4.17)
 
 La vue Portée utilise désormais une bibliothèque de catégories/objets en métadonnées de salle (RANGE_STATE.reachCategories), modifiable par MJ dans une modale dédiée. Les objets équipés, leurs données et activations sont des instantanés persistants dans le profil du token, avec Poing/contact par défaut. Les six facteurs PF2e et le contact à une case sont calculés par reachModel ; couleurs identiques dans la liste des participants et sur les cercles locaux MJ. Les anciennes sélections origine/cibles sont maintenues dans les métadonnées mais ne filtrent plus la portée par objet. Le déplacement doit rester compact et entièrement repliable. Pas de calcul de trajectoire/ligne de vue.
+
+
+### Outils tactiques du tour (0.4.18)
+
+Pendant le combat, le participant actif est le focus par défaut des trois onglets Range et du ruban. Les trois raccourcis du MJ dans Initiative partagent des surcharges temporaires turnRange avec Range, liées au tour actuel. Les mutations Initiative invalident ces surcharges quand le tour change. Ne pas écrire les surcharges dans les métadonnées permanentes du token. Hors combat, le fonctionnement et la mémoire précédents restent disponibles.

@@ -29,6 +29,8 @@ export type InitiativeEncounterState = {
   /** Once a turn has advanced, sorting preserves the active participant. */
   hasStarted?: boolean;
   combatActive?: boolean;
+  /** Temporary map controls; never copied to token profiles. */
+  turnRange?: {key:string;sourceItemId:string;arrows?:boolean;circles?:boolean;reachId?:string|null};
   participants: InitiativeParticipant[];
   createdAt: string;
   updatedAt: string;

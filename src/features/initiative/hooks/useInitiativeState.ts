@@ -4,6 +4,7 @@ import type {ObrReadyState} from "../../../core/obr/obrReady";
 import type {InitiativeEncounterState,InitiativeParticipantInput} from "../initiativeTypes";
 import {createEmptyEncounter} from "../services/initiativeParticipants";
 import {readInitiativeState,subscribeToInitiativeState,mutateInitiativeState} from "../services/initiativeStorage";
+import {patchTurnRange,type TurnRangePatch} from "../../range/services/rangeTurnModel";
 import {activeParticipant,editParticipantDetails,setParticipantInitiative,setGroupActive,toggleParticipant,stepEncounter,startCombat,endCombat} from "../services/initiativeEncounter";
 
 export function useInitiativeState(obr:ObrReadyState){
@@ -41,6 +42,7 @@ export function useInitiativeState(obr:ObrReadyState){
    finally{pending.current=false;if(epoch===generation.current)setBusy(false);}
  },[loaded,isGm]);
  return {encounter,activeParticipant:activeParticipant(encounter),isGm,roleKnown:role!==null,loaded,busy,error,retry:()=>setRetry(n=>n+1),
+   updateTurnRange:(key:string,id:string,patch:TurnRangePatch)=>change(s=>patchTurnRange(s,key,id,patch)),
    updateParticipant:(id:string,input:InitiativeParticipantInput)=>change(s=>editParticipantDetails(s,id,input)),
    updateInitiative:(id:string,value:number)=>change(s=>setParticipantInitiative(s,id,value)),
    toggleGroup:(id:string,active:boolean)=>change(s=>setGroupActive(s,id,active)),

@@ -1,6 +1,12 @@
 import type {LocaleDictionary} from "../../../i18n/types";
 const dictionary:LocaleDictionary={
   "initiative.group": "Group",
+  "initiative.rangeTools": "Current turn tactical tools",
+  "initiative.rangeArrows": "Arrows",
+  "initiative.rangeMovement": "Movement",
+  "initiative.rangeReach": "Range",
+  "initiative.rangeChooseObject": "Choose an object",
+  "initiative.rangeHideReach": "Hide range",
   "initiative.title": "Initiative",
   "initiative.subtitle": "Combat tracker",
   "initiative.round": "Round",

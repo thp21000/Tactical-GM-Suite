@@ -892,3 +892,34 @@ test("reach factors use six PF2e increments, exact boundaries and one-cell conta
  assert.equal(reachFactors(FIST,grid).length,1);
  assert.equal(classifyReach(obj,{distancePixels:10},{dpi:150}).status,"unknown");
 });
+
+test("range turn focus and overrides follow the active participant without changing token defaults",async()=>{
+ const {addParticipants,startCombat,stepEncounter,endCombat}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const {initiativeTurnKey}=await import("../src/features/initiative/services/initiativeTurnPresentationModel.ts");
+ const {activeRangeTokenId,patchTurnRange,clearChangedTurnRange,effectiveRangeProfile,defaultRibbonSource,readTurnRange}=await import("../src/features/range/services/rangeTurnModel.ts");
+ const {readRangeTokenProfile}=await import("../src/features/range/services/rangeTokenProfile.ts");
+ const prepared=addParticipants(createEmptyEncounter(),[{name:"A",type:"pc",sourceItemId:"a",initiative:20,conditions:[]},{name:"B",type:"enemy",sourceItemId:"b",initiative:10,conditions:[]}]);
+ const items=[{id:"a"},{id:"b"}],base=readRangeTokenProfile({});
+ assert.equal(activeRangeTokenId(prepared),undefined);
+ assert.equal(defaultRibbonSource(items,prepared,{tokenId:"b",turnKey:""},undefined,items[0]).id,"b");
+ const s=startCombat(prepared),key=initiativeTurnKey(s);
+ assert.equal(activeRangeTokenId(s),"a");
+ assert.equal(defaultRibbonSource(items,s,{tokenId:"b",turnKey:""},items[1],items[1]).id,"a");
+ assert.equal(defaultRibbonSource(items,s,{tokenId:"b",turnKey:key},undefined,undefined).id,"b");
+ assert.equal(defaultRibbonSource([items[1]],s,undefined,items[1],items[1]),undefined);
+ assert.equal(patchTurnRange(s,"stale","a",{arrows:true}),s);
+ assert.equal(patchTurnRange(s,key,"b",{arrows:true}),s);
+ const changed=patchTurnRange(s,key,"a",{arrows:true,circles:true,reachId:"builtin-fist"});
+ const p=effectiveRangeProfile(base,changed,"a");
+ assert.equal(p.arrows,true);assert.equal(p.circles,true);assert.equal(p.reachObjects[0].show,true);
+ assert.equal(base.arrows,false);assert.equal(base.circles,false);assert.equal(base.reachObjects[0].show,false);
+ assert.equal(effectiveRangeProfile(base,changed,"b"),base);
+ const hidden=patchTurnRange(changed,key,"a",{reachId:null});
+ assert.equal(effectiveRangeProfile(base,hidden,"a").reachObjects[0].show,false);
+ const next=clearChangedTurnRange(changed,stepEncounter(changed,1));
+ assert.equal(activeRangeTokenId(next),"b");assert.equal(readTurnRange(next),undefined);assert.equal(next.turnRange,undefined);
+ const back=clearChangedTurnRange(next,stepEncounter(next,-1));
+ assert.equal(activeRangeTokenId(back),"a");assert.equal(readTurnRange(back),undefined);
+ assert.equal(clearChangedTurnRange(changed,endCombat(changed)).turnRange,undefined);
+});

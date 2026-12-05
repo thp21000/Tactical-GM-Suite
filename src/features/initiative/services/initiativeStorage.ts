@@ -5,6 +5,7 @@ import type {InitiativeEncounterState} from "../initiativeTypes";
 import {createEmptyEncounter} from "./initiativeParticipants";
 import {normalizeEncounter} from "./initiativeEncounter";
 import {refreshEncounterHealth,syncInitiativeItems} from "./initiativeSceneState";
+import {clearChangedTurnRange} from "../../range/services/rangeTurnModel";
 
 const key=ROOM_METADATA_KEYS.INITIATIVE_STATE;
 let emptyRoom:InitiativeEncounterState|undefined;
@@ -42,7 +43,7 @@ export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>I
     if(OBR.isAvailable&&(!OBR.isReady||await OBR.player.getRole()!=="GM"))throw Error("Initiative: GM permission required");
     const current=await readInitiativeState();
     const refreshed=await refreshEncounterHealth(current);
-    const next=await refreshEncounterHealth(change(refreshed));
+    const next=clearChangedTurnRange(current,await refreshEncounterHealth(change(refreshed)));
     if(OBR.isAvailable)await syncInitiativeItems(current,next);
     if(next===current)return current;
     if(OBR.isAvailable){

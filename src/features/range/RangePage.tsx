@@ -10,7 +10,9 @@ import {useObrGridScale} from "./hooks/useObrGridScale";
 import {useObrSceneItems} from "./hooks/useObrSceneItems";
 import {itemsToTrackedItems} from "./services/rangeItemSelection";
 import {updateRangeToken,prepareRangePoint} from "./services/rangeTokenActions";
-import {readInitiativeState,subscribeToInitiativeState} from "../initiative/services/initiativeStorage";
+import {initiativeTurnKey} from "../initiative/services/initiativeTurnPresentationModel";
+import {activeRangeTokenId,effectiveRangeProfile,patchTurnRange,type TurnRangePatch} from "./services/rangeTurnModel";
+import {readInitiativeState,subscribeToInitiativeState,mutateInitiativeState} from "../initiative/services/initiativeStorage";
 import type {InitiativeEncounterState} from "../initiative/initiativeTypes";
 import {rangeParticipantMap,rangeParticipantListed,rangeParticipantVisible} from "./services/rangeInitiativeMembership";
 import {readRangeTokenProfile,selectedRangeOrigin,type RangeTokenProfile} from "./services/rangeTokenProfile";
@@ -58,9 +60,11 @@ export function RangePage({obr}:{obr:ObrReadyState}){
  },[obr.isReady]);
  const members=useMemo(()=>rangeParticipantMap(encounter),[encounter]);
  const all=useMemo(()=>scene.items.filter(isSupportedTacticalTokenItem).filter(i=>role!==null&&rangeParticipantListed(members.get(i.id),i.visible!==false,role==="GM")),[scene.items,role,members]);
- const tracked=useMemo(()=>[...all].sort((a,b)=>tokenName(a).localeCompare(tokenName(b),language)),[all,language,members]);
+ const turnKey=encounter?initiativeTurnKey(encounter):null;
  const visible=all.filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,role==="GM"));
- const origin=selectedRangeOrigin(visible);
+ const activeId=visible.find(i=>i.id===activeRangeTokenId(encounter))?.id;
+ const tracked=useMemo(()=>[...all].sort((a,b)=>Number(b.id===activeId)-Number(a.id===activeId)||tokenName(a).localeCompare(tokenName(b),language)),[all,language,members,activeId]);
+ const origin=activeId?visible.find(i=>i.id===activeId):turnKey?undefined:selectedRangeOrigin(visible);
  const targets=visible.filter(i=>i.id!==origin?.id&&readRangeTokenProfile(i.metadata).target);
  const needsGeometry=view==="distance"?tracked.some(i=>readRangeTokenProfile(i.metadata).distances||readRangeTokenProfile(i.metadata).ribbon):view==="reach"&&visible.length>0;
  const geometryItems=needsGeometry?visible:[];
@@ -77,12 +81,28 @@ export function RangePage({obr}:{obr:ObrReadyState}){
  const isGm=role==="GM";
  async function change(id:string,patch:Partial<RangeTokenProfile>){
    setError(null);
-   try{await updateRangeToken(id,patch);}
+   try{
+    if(turnKey&&id===activeId&&(patch.arrows!==undefined||patch.circles!==undefined)){
+     const {arrows,circles,...rest}=patch;
+     const temporary:TurnRangePatch={};
+     if(arrows!==undefined)temporary.arrows=arrows;
+     if(circles!==undefined)temporary.circles=circles;
+     await mutateInitiativeState(s=>patchTurnRange(s,turnKey,id,temporary));
+     if(Object.keys(rest).length)await updateRangeToken(id,rest);
+    }else await updateRangeToken(id,patch);
+   }
    catch(e){setError(e instanceof Error?e.message:String(e));}
  }
  async function changeReach(id:string,fn:(objects:EquippedReach[])=>EquippedReach[]){
    setError(null);
    try{await changeReachObjects(id,fn);}catch(e){setError(String(e));}
+ }
+ async function toggleReach(id:string,objectId:string,show:boolean){
+   setError(null);
+   try{
+    if(turnKey&&id===activeId)await mutateInitiativeState(s=>patchTurnRange(s,turnKey,id,{reachId:show?objectId:null}));
+    else await changeReachObjects(id,old=>old.map(o=>o.id===objectId?{...o,show}:o));
+   }catch(e){setError(String(e));}
  }
  async function point(id:string){
    setError(null);
@@ -90,6 +110,7 @@ export function RangePage({obr}:{obr:ObrReadyState}){
    catch(e){setError(e instanceof Error?e.message:String(e));}
  }
  function tokenName(item:Item){return members.get(item.id)?.name||readEmbeddedStatToken(item)?.name||item.name||item.id;}
+ useEffect(()=>{setArmed(null);},[turnKey]);
  useEffect(()=>{if(armed){const item=tracked.find(i=>i.id===armed);if(!item)setArmed(null);}},[armed,tracked]);
  const ready=scene.itemsReady&&role!==null&&encounter!==null;
  const tabs=[{id:"distance",Icon:Ruler},{id:"movement",Icon:Footprints},{id:"reach",Icon:Crosshair}] as const;
@@ -98,11 +119,11 @@ export function RangePage({obr}:{obr:ObrReadyState}){
    <nav className="core-ws-tabs" aria-label={tr("sections")}>{tabs.map(({id,Icon})=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}><Icon size={15}/>{tr("tab."+id)}</button>)}</nav>
    {view==="reach"&&isGm?<button className="range-primary" type="button" onClick={()=>void openReachLibrary().catch(e=>setError(String(e)))}><Layers size={15}/>{tr("reachLibrary")}</button>:null}
    {error?<div className="core-ws-surface core-ws-error" role="alert">{tr("saveError")} {error}</div>:null}
-   {!ready?<p role="status">{tr(obr.isReady?"loading":"offline")}</p>:!tracked.length?<div className="core-ws-surface"><p>{tr("noTracked")}</p></div>:tracked.map(item=><RangeTokenCard key={item.id} id={item.id} name={tokenName(item)} type={members.get(item.id)?.type??readEmbeddedStatToken(item)?.tokenType??"other"} hidden={!rangeParticipantVisible(members.get(item.id),item.visible!==false,isGm)}
-    profile={readRangeTokenProfile(item.metadata)} view={view} isGm={isGm} grid={grid} geometry={resolved.get(item.id)}
+   {!ready?<p role="status">{tr(obr.isReady?"loading":"offline")}</p>:!tracked.length?<div className="core-ws-surface"><p>{tr("noTracked")}</p></div>:tracked.map(item=><RangeTokenCard key={JSON.stringify([item.id,view,turnKey])} id={item.id} combatFocus={!!turnKey} current={item.id===activeId} name={tokenName(item)} type={members.get(item.id)?.type??readEmbeddedStatToken(item)?.tokenType??"other"} hidden={!rangeParticipantVisible(members.get(item.id),item.visible!==false,isGm)}
+    profile={effectiveRangeProfile(readRangeTokenProfile(item.metadata),encounter,item.id)} view={view} isGm={isGm} grid={grid} geometry={resolved.get(item.id)}
     others={visible.filter(i=>i.id!==item.id).flatMap(i=>{const g=resolved.get(i.id);return g?[{...g,name:tokenName(i)}]:[];})}
     isOrigin={origin?.id===item.id} isTarget={targets.some(i=>i.id===item.id)} geometryPending={needsGeometry&&geometry.signature!==signature}
-    armed={armed===item.id} library={library} onReachChange={fn=>void changeReach(item.id,fn)} onPatch={patch=>void change(item.id,patch)} onPoint={()=>void point(item.id)}/>)}
+    armed={armed===item.id} library={library} onReachChange={fn=>void changeReach(item.id,fn)} onToggleReach={(objectId,show)=>void toggleReach(item.id,objectId,show)} onPatch={patch=>void change(item.id,patch)} onPoint={()=>void point(item.id)}/>)}
 
  </div>;
 }

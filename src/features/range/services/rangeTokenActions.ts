@@ -1,6 +1,7 @@
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../../core/tokens/tokenEligibility";
 import {readInitiativeState} from "../../initiative/services/initiativeStorage";
+import {initiativeTurnKey} from "../../initiative/services/initiativeTurnPresentationModel";
 import {rangeParticipantMap} from "./rangeInitiativeMembership";
 import {RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfile,type RangeTokenProfile} from "./rangeTokenProfile";
 export const RANGE_POINT_TOOL="fr.quentin.tactical-gm-suite/range-point";
@@ -34,8 +35,9 @@ export async function setRangeOrigin(id:string){
 }
 export async function prepareRangePoint(id:string){
  if(await OBR.player.getRole()!=="GM")throw Error("GM only");
- if(!rangeParticipantMap(await readInitiativeState()).has(id))throw Error("Token is not in Initiative");
- await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:id});
+ const state=await readInitiativeState();
+ if(!rangeParticipantMap(state).has(id))throw Error("Token is not in Initiative");
+ await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:id,turnKey:initiativeTurnKey(state)??""});
  // Only activate a mode if its parent tool is already selected.
  if(await OBR.tool.getActiveTool()===RANGE_POINT_TOOL)await OBR.tool.activateMode(RANGE_POINT_TOOL,RANGE_POINT_MODE);
 }
