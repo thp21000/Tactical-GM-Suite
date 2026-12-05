@@ -383,7 +383,7 @@ test("name margin is one quarter of the previous token gap independently of scal
 test("condition ring is preserved without occupied sides",()=>{
  const bounds={min:{x:0,y:0},max:{x:100,y:100},center:{x:50,y:50},width:100,height:100};
  const sides={top:false,bottom:false},d=conditionBadgeScale(bounds,100,sides)*100;
- assert.equal(d,25.74);
+ assert.ok(Math.abs(d-25.74)<1e-8);
  const single=conditionBadgePositions(1,bounds,d,sides)[0];
  assert.ok(single.y<0);
  const two=conditionBadgePositions(2,bounds,d,sides);
