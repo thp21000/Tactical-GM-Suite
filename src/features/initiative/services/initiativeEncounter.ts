@@ -2,14 +2,29 @@ import type {InitiativeEncounterState as Encounter,InitiativeParticipant as Part
 import {createEmptyEncounter,createParticipant,touchEncounter} from "./initiativeParticipants.ts";
 import {sortParticipantsByInitiative} from "./initiativeSorting.ts";
 
-export const participantTypes:readonly InitiativeParticipantType[]=["pc","npc","creature","hazard","unknown"];
+export const participantTypes:readonly InitiativeParticipantType[]=["pc","npc","enemy","mount","object","trap","familiar","other"];
+export function normalizeParticipantType(type:unknown):InitiativeParticipantType{
+  if(type==="creature")return "enemy";
+  if(type==="hazard")return "trap";
+  return participantTypes.includes(type as InitiativeParticipantType)?type as InitiativeParticipantType:"other";
+}
+export function reconcileParticipantTypes(s:Encounter,bySource:ReadonlyMap<string,InitiativeParticipantType>):Encounter{
+  let changed=false;
+  const participants=s.participants.map(p=>{
+    const type=p.sourceItemId?bySource.get(p.sourceItemId):undefined;
+    if(type===undefined||type===p.type)return p;
+    changed=true;
+    return {...p,type,updatedAt:new Date().toISOString()};
+  });
+  return changed?touchEncounter({...s,participants}):s;
+}
 export const canTakeTurn=(p:Participant|undefined):p is Participant=>!!p&&p.isActive&&!p.isDefeated;
 export const isCombatActive=(s:Encounter)=>s.combatActive??(s.participants.length>0);
 export const activeParticipant=(s:Encounter)=>canTakeTurn(s.participants[s.currentTurnIndex])?s.participants[s.currentTurnIndex]:undefined;
 const first=(ps:Participant[])=>Math.max(0,ps.findIndex(canTakeTurn));
 const finite=(v:unknown,fallback=0)=>typeof v==="number"&&Number.isFinite(v)?v:fallback;
 export function normalizeParticipantInput(input:Input):Input{
-  return {...input,name:input.name.trim()||"Token",type:participantTypes.includes(input.type)?input.type:"unknown",initiative:finite(input.initiative),tieBreaker:typeof input.tieBreaker==="number"&&Number.isFinite(input.tieBreaker)?input.tieBreaker:undefined,conditions:[...new Set(input.conditions.map(x=>x.trim()).filter(Boolean))],notes:input.notes?.trim()||undefined};
+  return {...input,name:input.name.trim()||"Token",type:normalizeParticipantType(input.type),initiative:finite(input.initiative),tieBreaker:undefined,conditions:[...new Set(input.conditions.map(x=>x.trim()).filter(Boolean))],notes:input.notes?.trim()||undefined};
 }
 // Accept existing room schema; reject corrupt encounter structures rather than
 // silently overwriting them with an empty encounter.
@@ -53,6 +68,16 @@ export function editParticipant(s:Encounter,id:string,input:Input):Encounter{
   const next={...old,...normalizeParticipantInput(input),sourceItemId:old.sourceItemId,updatedAt:new Date().toISOString()};
   const participants=sortParticipantsByInitiative(s.participants.map(p=>p.id===id?next:p));
   return touchEncounter({...s,participants,currentTurnIndex:isCombatActive(s)&&s.hasStarted?retainTurn(s,participants):first(participants)});
+}
+// Score changes only touch the latest score; editing notes cannot overwrite a concurrent score.
+export function setParticipantInitiative(s:Encounter,id:string,initiative:number):Encounter{
+  const p=s.participants.find(p=>p.id===id);
+  if(!p||!Number.isFinite(initiative)||p.initiative===initiative)return s;
+  return editParticipant(s,id,{...p,initiative});
+}
+export function editParticipantDetails(s:Encounter,id:string,input:Pick<Input,"name"|"notes">):Encounter{
+  const p=s.participants.find(p=>p.id===id);
+  return p?editParticipant(s,id,{...p,name:input.name,notes:input.notes}):s;
 }
 export function removeParticipant(s:Encounter,id:string):Encounter{
   const index=s.participants.findIndex(p=>p.id===id);if(index<0)return s;

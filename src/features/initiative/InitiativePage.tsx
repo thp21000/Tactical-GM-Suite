@@ -3,7 +3,7 @@ import {ListOrdered,Play,Square} from "lucide-react";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {useI18n} from "../../i18n";
 import {useInitiativeState} from "./hooks/useInitiativeState";
-import {canStep,visibleParticipants,isCombatActive} from "./services/initiativeEncounter";
+import {canStep,visibleParticipants,isCombatActive,normalizeParticipantType} from "./services/initiativeEncounter";
 import {useObrSceneItems} from "../range/hooks/useObrSceneItems";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
@@ -45,7 +45,7 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
            const assignment=item?readTokenPlayerAssignment(item):undefined;
            const profile=token&&assignment?{...token,assignedPlayerId:assignment.playerId,assignedPlayerName:assignment.playerName}:token;
            const conditions=profile?profile.conditions.filter(c=>isGm||(viewer.role==="player"?canViewerSeeCondition(profile,c,viewer):c.visibility==="public")):[];
-           return <InitiativeParticipantCard key={p.id} participant={p} vitals={participantVitals(profile?.trackers??[],profile?.tokenType,isGm)} conditions={conditions} isCurrentTurn={p.id===current?.id} isGm={isGm} busy={busy} onToggleActive={state.toggleActive} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant}/>;
+           return <InitiativeParticipantCard key={p.id} participant={item?{...p,type:normalizeParticipantType(profile?.tokenType)}:p} vitals={participantVitals(profile?.trackers??[],profile?.tokenType,isGm)} conditions={conditions} isCurrentTurn={p.id===current?.id} isGm={isGm} busy={busy} onToggleActive={state.toggleActive} onToggleHidden={state.toggleHidden} onUpdate={state.updateParticipant} onUpdateInitiative={state.updateInitiative}/>;
          })}
        </div>}
      </section>

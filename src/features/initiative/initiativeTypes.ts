@@ -1,9 +1,7 @@
-export type InitiativeParticipantType =
-  | "pc"
-  | "npc"
-  | "creature"
-  | "hazard"
-  | "unknown";
+import type {StatTokenType} from "../stats/statTypes";
+
+// Legacy aliases remain accepted when reading saved encounters.
+export type InitiativeParticipantType = StatTokenType | "creature" | "hazard" | "unknown";
 
 export type InitiativeParticipant = {
   id: string;

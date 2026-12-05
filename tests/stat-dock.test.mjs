@@ -678,3 +678,32 @@ test("initiative vitals expose exact values only to GM or PC/NPC players",async(
  assert.equal(isZeroHitPoints([{name:"PV",visualType:"bar",current:0,max:20}]),false);
  assert.deepEqual(participantVitals([], "enemy",false),{kind:"qualitative",health:undefined});
 });
+
+
+test("initiative inline score edit retains active turn, ignores old tie-breakers and preserves details",async()=>{
+ const {addParticipants,startCombat,stepEncounter,setParticipantInitiative,editParticipantDetails,activeParticipant,normalizeEncounter}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ let s=addParticipants(createEmptyEncounter(),[{name:"B",type:"pc",initiative:10,tieBreaker:99,conditions:[],notes:"keep"},{name:"A",type:"npc",initiative:10,conditions:[]}]);
+ assert.deepEqual(s.participants.map(p=>p.name),["A","B"]);
+ s=startCombat(s);s=stepEncounter(s,1);
+ const id=activeParticipant(s).id;
+ s=setParticipantInitiative(s,id,20);
+ assert.equal(activeParticipant(s).id,id);assert.equal(s.participants[0].notes,"keep");
+ s=editParticipantDetails(s,id,{name:"B updated",notes:"new"});
+ assert.equal(s.participants[0].initiative,20);assert.equal(s.participants[0].notes,"new");
+ assert.equal(setParticipantInitiative(s,id,NaN),s);
+ assert.equal(setParticipantInitiative(s,id,20),s);
+ assert.equal(normalizeEncounter(s).participants[0].tieBreaker,undefined);
+});
+
+test("initiative mirrors every Stat Tracker type and migrates legacy aliases",async()=>{
+ const {addParticipants,normalizeParticipantType,reconcileParticipantTypes,activeParticipant,startCombat}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ for(const type of ["pc","npc","enemy","mount","object","trap","familiar","other"])assert.equal(normalizeParticipantType(type),type);
+ assert.equal(normalizeParticipantType("creature"),"enemy");assert.equal(normalizeParticipantType("hazard"),"trap");assert.equal(normalizeParticipantType("unknown"),"other");
+ let s=startCombat(addParticipants(createEmptyEncounter(),[{sourceItemId:"token",name:"A",type:"pc",initiative:10,conditions:[]}]));
+ const id=activeParticipant(s).id;
+ s=reconcileParticipantTypes(s,new Map([["token","mount"]]));
+ assert.equal(activeParticipant(s).id,id);assert.equal(s.participants[0].type,"mount");
+ assert.equal(reconcileParticipantTypes(s,new Map([["token","mount"]])),s);
+});

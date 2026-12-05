@@ -8,13 +8,7 @@ export function sortParticipantsByInitiative(
       return right.initiative - left.initiative;
     }
 
-    const leftTieBreaker = left.tieBreaker ?? Number.NEGATIVE_INFINITY;
-    const rightTieBreaker = right.tieBreaker ?? Number.NEGATIVE_INFINITY;
-
-    if (rightTieBreaker !== leftTieBreaker) {
-      return rightTieBreaker - leftTieBreaker;
-    }
-
+    // Equal scores use the existing alphabetical fallback, not a secondary score.
     return left.name.localeCompare(right.name, "fr", { sensitivity: "base" });
   });
 }

@@ -4,7 +4,7 @@ import type {ObrReadyState} from "../../../core/obr/obrReady";
 import type {InitiativeEncounterState,InitiativeParticipantInput} from "../initiativeTypes";
 import {createEmptyEncounter} from "../services/initiativeParticipants";
 import {readInitiativeState,subscribeToInitiativeState,mutateInitiativeState} from "../services/initiativeStorage";
-import {activeParticipant,editParticipant,toggleParticipant,stepEncounter,startCombat,endCombat} from "../services/initiativeEncounter";
+import {activeParticipant,editParticipantDetails,setParticipantInitiative,toggleParticipant,stepEncounter,startCombat,endCombat} from "../services/initiativeEncounter";
 
 export function useInitiativeState(obr:ObrReadyState){
  const [encounter,setEncounter]=useState(createEmptyEncounter);
@@ -41,7 +41,8 @@ export function useInitiativeState(obr:ObrReadyState){
    finally{pending.current=false;if(epoch===generation.current)setBusy(false);}
  },[loaded,isGm]);
  return {encounter,activeParticipant:activeParticipant(encounter),isGm,roleKnown:role!==null,loaded,busy,error,retry:()=>setRetry(n=>n+1),
-   updateParticipant:(id:string,input:InitiativeParticipantInput)=>change(s=>editParticipant(s,id,input)),
+   updateParticipant:(id:string,input:InitiativeParticipantInput)=>change(s=>editParticipantDetails(s,id,input)),
+   updateInitiative:(id:string,value:number)=>change(s=>setParticipantInitiative(s,id,value)),
    toggleActive:(id:string)=>change(s=>toggleParticipant(s,id,"isActive")),
    toggleHidden:(id:string)=>change(s=>toggleParticipant(s,id,"isHiddenFromPlayers")),
    goToNextTurn:()=>change(s=>stepEncounter(s,1)),goToPreviousTurn:()=>change(s=>stepEncounter(s,-1)),startCombat:()=>change(startCombat),endCombat:()=>change(endCombat)};
