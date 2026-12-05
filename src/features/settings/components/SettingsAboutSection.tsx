@@ -1,49 +1,17 @@
-import { APP_VERSION } from "../../../core/constants/version";
-import type { ObrReadyState } from "../../../core/obr/obrReady";
-import { Badge } from "../../../shared/components/Badge";
-
-const MANIFEST_URL = "https://thp21000.github.io/Tactical-GM-Suite/manifest.json";
-
-type SettingsAboutSectionProps = {
-  obr: ObrReadyState;
-};
-
-function getObrLabel(obr: ObrReadyState): string {
-  if (!obr.isAvailable) {
-    return "Mode local";
-  }
-
-  return obr.isReady ? "Owlbear prêt" : "Owlbear non prêt";
-}
-
-export function SettingsAboutSection({ obr }: SettingsAboutSectionProps) {
-  return (
-    <div className="settings-about stack">
-      <p className="muted">Suite modulaire pour MJ sur Owlbear Rodeo.</p>
-      <dl className="settings-list">
-        <div>
-          <dt>Application</dt>
-          <dd>Tactical GM Suite</dd>
-        </div>
-        <div>
-          <dt>Version</dt>
-          <dd>{APP_VERSION}</dd>
-        </div>
-        <div>
-          <dt>Statut</dt>
-          <dd>V1 stabilisée / test terrain</dd>
-        </div>
-        <div>
-          <dt>État Owlbear</dt>
-          <dd>
-            <Badge tone={obr.isReady ? "success" : "warning"}>{getObrLabel(obr)}</Badge>
-          </dd>
-        </div>
-        <div>
-          <dt>Manifest</dt>
-          <dd><a href={MANIFEST_URL}>{MANIFEST_URL}</a></dd>
-        </div>
-      </dl>
-    </div>
-  );
+import {APP_VERSION,APP_COMMIT,APP_COMMIT_SHORT} from "../../../core/constants/version";
+import type {ObrReadyState} from "../../../core/obr/obrReady";
+import {useI18n} from "../../../i18n";
+import {ArrowUpRight} from "lucide-react";
+const repo="https://github.com/thp21000/Tactical-GM-Suite";
+export function SettingsAboutSection({obr:_obr}:{obr:ObrReadyState}){
+ const {t}=useI18n();
+ return <div className="core-ws-section">
+   <div className="core-ws-line"><strong>Tactical GM Suite</strong><span>v{APP_VERSION}{APP_COMMIT_SHORT?" · "+APP_COMMIT_SHORT:""}</span></div>
+   <div className="core-ws-links">
+     {APP_COMMIT?<a href={repo+"/commit/"+APP_COMMIT} target="_blank" rel="noopener noreferrer">{t("settings.workspace.commit")} <ArrowUpRight size={12}/></a>:null}
+     <a href={repo} target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={12}/></a>
+     <a href={repo+"/issues"} target="_blank" rel="noopener noreferrer">{t("settings.workspace.issues")} <ArrowUpRight size={12}/></a>
+     <a href="https://thp21000.github.io/Tactical-GM-Suite/manifest.json" target="_blank" rel="noopener noreferrer">Manifest <ArrowUpRight size={12}/></a>
+   </div>
+ </div>;
 }

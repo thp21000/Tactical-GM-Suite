@@ -25,6 +25,7 @@ import {
 
 type AppPreferencesContextValue = {
   preferences: Preferences;
+  storageStatus: "saving" | "saved" | "error";
   language: LanguagePreference;
   gameSystem: GameSystemPreference;
   moduleStates: ModuleStateMap;
@@ -39,8 +40,9 @@ const AppPreferencesContext = createContext<AppPreferencesContextValue | null>(n
 export function AppPreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<Preferences>(() => readPreferences());
 
+  const [storageStatus,setStorageStatus]=useState<"saving"|"saved"|"error">("saving");
   useEffect(() => {
-    savePreferences(preferences);
+    setStorageStatus(savePreferences(preferences)?"saved":"error");
   }, [preferences]);
 
   useEffect(() => {
@@ -73,12 +75,15 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetLocalPreferences = useCallback(() => {
-    setPreferences(resetPreferences());
+    setStorageStatus("saving");
+    const defaults=resetPreferences();
+    setPreferences({...defaults,moduleStates:{...defaults.moduleStates}});
   }, []);
 
   const value = useMemo<AppPreferencesContextValue>(
     () => ({
       preferences,
+      storageStatus,
       language: preferences.language,
       gameSystem: preferences.gameSystem,
       moduleStates: preferences.moduleStates,
@@ -89,6 +94,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     }),
     [
       preferences,
+      storageStatus,
       resetLocalPreferences,
       setGameSystem,
       setLanguage,

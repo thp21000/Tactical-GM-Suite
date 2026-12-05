@@ -543,3 +543,11 @@ test("module switches only allow implemented routes and keep Core available", as
  assert.equal(normalizeModuleStates({"stat-tracker":"false"})["stat-tracker"],true);
  assert.equal(normalizeModuleStates({...normalized,"stat-tracker":true})["stat-tracker"],true);
 });
+
+test("dashboard and settings translations have matching French/English keys",async()=>{
+ for(const feature of ["dashboard","settings"]){
+   const fr=(await import("../src/features/"+feature+"/i18n/fr.ts")).default;
+   const en=(await import("../src/features/"+feature+"/i18n/en.ts")).default;
+   assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());
+ }
+});

@@ -1,63 +1,39 @@
-import type { ModuleStateMap } from "../../core/modules/moduleState";
-import type { ObrReadyState } from "../../core/obr/obrReady";
-import type { TgmTheme } from "../../core/theme/obrTheme";
-import { useI18n } from "../../i18n";
-import { CollapsibleSection } from "../../shared/components/CollapsibleSection";
-import { Panel } from "../../shared/components/Panel";
-import { SettingsAboutSection } from "./components/SettingsAboutSection";
-import { SettingsAppearanceSection } from "./components/SettingsAppearanceSection";
-import { SettingsDebugSection } from "./components/SettingsDebugSection";
-import { SettingsGeneralSection } from "./components/SettingsGeneralSection";
-import { SettingsModulesSection } from "./components/SettingsModulesSection";
-import { SettingsStorageSection } from "./components/SettingsStorageSection";
+import {useState} from "react";
+import {SlidersHorizontal, Layers, Wrench} from "lucide-react";
+import type {ModuleStateMap} from "../../core/modules/moduleState";
+import type {ObrReadyState} from "../../core/obr/obrReady";
+import type {TgmTheme} from "../../core/theme/obrTheme";
+import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
+import {useI18n} from "../../i18n";
+import {SettingsGeneralSection} from "./components/SettingsGeneralSection";
+import {SettingsAppearanceSection} from "./components/SettingsAppearanceSection";
+import {SettingsModulesSection} from "./components/SettingsModulesSection";
+import {SettingsDebugSection} from "./components/SettingsDebugSection";
+import {SettingsStorageSection} from "./components/SettingsStorageSection";
+import {SettingsAboutSection} from "./components/SettingsAboutSection";
 import "./settingsPreferences.css";
-
-type SettingsPageProps = {
-  obr: ObrReadyState;
-  moduleStates: ModuleStateMap;
-  onToggleModule: (moduleId: string, enabled: boolean) => void;
-  onReset: () => void;
-  theme: TgmTheme;
-};
-
-export function SettingsPage({ obr, moduleStates, onToggleModule, onReset, theme }: SettingsPageProps) {
-  const { t } = useI18n();
-
-  return (
-    <div className="stack settings-page">
-      <Panel title="Paramètres">
-        <p className="muted">
-          Administration centrale de Tactical GM Suite : apparence, modules, debug, stockage et version.
-        </p>
-      </Panel>
-
-      <CollapsibleSection
-        title={t("settings.general.sectionTitle")}
-        summary={t("settings.general.sectionSummary")}
-        defaultOpen
-      >
-        <SettingsGeneralSection />
-      </CollapsibleSection>
-
-      <CollapsibleSection title="Apparence / Thème" summary="Neutral Glass" defaultOpen>
-        <SettingsAppearanceSection theme={theme} />
-      </CollapsibleSection>
-
-      <CollapsibleSection title="Modules" summary="Activation et roadmap">
-        <SettingsModulesSection moduleStates={moduleStates} onToggleModule={onToggleModule} />
-      </CollapsibleSection>
-
-      <CollapsibleSection title="Debug" summary="Résumés techniques compacts">
-        <SettingsDebugSection obr={obr} moduleStates={moduleStates} theme={theme} />
-      </CollapsibleSection>
-
-      <CollapsibleSection title="Stockage / Réinitialisation" summary="Préférences locales">
-        <SettingsStorageSection onReset={onReset} />
-      </CollapsibleSection>
-
-      <CollapsibleSection title="À propos / Version" summary="V1 stabilisée">
-        <SettingsAboutSection obr={obr} />
-      </CollapsibleSection>
-    </div>
-  );
+import "../../shared/styles/coreWorkspace.css";
+type Props={obr:ObrReadyState;moduleStates:ModuleStateMap;onToggleModule:(id:string,enabled:boolean)=>void;onReset:()=>void;theme:TgmTheme};
+const views=[{id:"general",Icon:SlidersHorizontal},{id:"modules",Icon:Layers},{id:"maintenance",Icon:Wrench}] as const;
+export function SettingsPage({obr,moduleStates,onToggleModule,onReset,theme}:Props){
+  const {t}=useI18n();
+  const {storageStatus}=useAppPreferences();
+  const [view,setView]=useState<typeof views[number]["id"]>("general");
+  return <div className="core-ws settings-page">
+    <header className="core-ws-heading"><div><h1>{t("dashboard.nav.settings")}</h1><p>{t("settings.workspace.subtitle")}</p></div></header>
+    <nav className="core-ws-tabs" aria-label={t("dashboard.nav.settings")}>
+      {views.map(({id,Icon})=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}><Icon size={15}/>{t("settings.workspace."+id)}</button>)}
+    </nav>
+    {storageStatus==="error"?<p className="core-ws-error" role="alert">{t("settings.workspace.storageError")}</p>:null}
+    {view==="general"?<>
+      <section className="core-ws-surface core-ws-section"><h2>{t("settings.general.sectionTitle")}</h2><SettingsGeneralSection/></section>
+      <section className="core-ws-surface core-ws-section"><h2>{t("settings.workspace.appearance")}</h2><SettingsAppearanceSection theme={theme}/></section>
+    </>:null}
+    {view==="modules"?<section className="core-ws-section"><h2>{t("settings.workspace.modules")}</h2><SettingsModulesSection moduleStates={moduleStates} onToggleModule={onToggleModule}/></section>:null}
+    {view==="maintenance"?<>
+      <section className="core-ws-surface core-ws-section"><h2>{t("settings.workspace.about")}</h2><SettingsAboutSection obr={obr}/></section>
+      <section className="core-ws-surface core-ws-section"><h2>{t("settings.workspace.diagnostics")}</h2><SettingsDebugSection obr={obr} moduleStates={moduleStates} theme={theme}/></section>
+      <section className="core-ws-surface core-ws-section"><h2>{t("settings.workspace.storage")}</h2><SettingsStorageSection onReset={onReset}/></section>
+    </>:null}
+  </div>;
 }

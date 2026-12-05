@@ -149,3 +149,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+.core-ws .settings-general {gap:12px;}
+.core-ws .settings-choice-grid {gap:5px;}
+.core-ws .settings-choice-grid--system {grid-template-columns:repeat(3,minmax(0,1fr));}
+.core-ws .settings-choice {min-height:36px;font-size:11px;padding:5px;gap:4px;}
+.core-ws .settings-choice--system {min-height:42px;padding:6px;}
+.core-ws .settings-choice__system-indicator {position:static;width:14px;height:14px;flex:none;}
+.core-ws .settings-choice__code {display:none;}
+@media(max-width:390px){.core-ws .settings-choice-grid--system{grid-template-columns:1fr;}.core-ws .settings-choice--system{justify-content:space-between;}}

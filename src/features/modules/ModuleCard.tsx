@@ -1,49 +1,17 @@
-import type { GmSuiteModule } from "../../core/modules/moduleTypes";
-import { Badge } from "../../shared/components/Badge";
-import { Toggle } from "../../shared/components/Toggle";
-
-const statusTone = {
-  available: "success",
-  core: "success",
-  next: "warning",
-  planned: "default",
-  future: "default",
-  disabled: "danger",
-} as const;
-
-type ModuleCardProps = {
-  module: GmSuiteModule;
-  enabled: boolean;
-  onToggle: (enabled: boolean) => void;
-};
-
-export function ModuleCard({ module, enabled, onToggle }: ModuleCardProps) {
-  return (
-    <article className="module-card">
-      <div className="module-card__header">
-        <div>
-          <h3>{module.name}</h3>
-          <span>{module.shortName}</span>
-        </div>
-        <Badge tone={statusTone[module.status]}>{module.status}</Badge>
-      </div>
-
-      <p>{module.description}</p>
-
-      <div className="module-card__footer">
-        <span className={enabled ? "state-on" : "state-off"}>
-          {enabled ? "Activé" : "Désactivé"}
-        </span>
-        {module.route && module.canDisable ? (
-          <Toggle
-            checked={enabled}
-            label={`Basculer ${module.name}`}
-            onChange={onToggle}
-          />
-        ) : (
-          <Badge tone={module.route?"success":"default"}>{module.route?"verrouillé":"reporté"}</Badge>
-        )}
-      </div>
-    </article>
-  );
+import type {GmSuiteModule} from "../../core/modules/moduleTypes";
+import {Toggle} from "../../shared/components/Toggle";
+import {useI18n} from "../../i18n";
+import {Lock, Activity, ListOrdered, Ruler, LayoutDashboard, CalendarDays, Package} from "lucide-react";
+import {MODULE_IDS} from "../../core/constants/ids";
+import "../../shared/styles/coreWorkspace.css";
+const icons:Record<string,typeof Activity>={[MODULE_IDS.CORE]:LayoutDashboard,[MODULE_IDS.INITIATIVE]:ListOrdered,[MODULE_IDS.RANGE]:Ruler,[MODULE_IDS.STATS]:Activity,[MODULE_IDS.CALENDAR]:CalendarDays,[MODULE_IDS.LOOT_TABLE]:Package};
+export function ModuleCard({module,enabled,onToggle}:{module:GmSuiteModule;enabled:boolean;onToggle?:(enabled:boolean)=>void}){
+ const {t}=useI18n();
+ const Icon=icons[module.id]??Package;
+ const title=module.route?t("dashboard.nav."+module.route):module.name;
+ return <article className="core-ws-module">
+   <span className="core-ws-tool-icon" data-tool={module.route}><Icon size={19}/></span>
+   <div className="core-ws-tool-copy"><strong>{title}</strong><small>{module.route&&module.canDisable?t("dashboard.tool."+module.route):module.route?t("settings.workspace.coreHelp"):t("dashboard.deferred")}</small></div>
+   {module.route&&module.canDisable&&onToggle?<Toggle checked={enabled} label={title} onChange={onToggle}/>:module.route?<Lock size={15} aria-label={t("settings.workspace.locked")}/>:null}
+ </article>;
 }

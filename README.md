@@ -231,3 +231,8 @@ Les hooks predev/prebuild génèrent les PNG/SVG du dock (`dock-v1`), les contou
 - toute nouvelle chaîne visible doit exister en FR et EN ;
 - ne jamais mélanger Stat Dock et Conditions ;
 - exécuter typecheck + build après toute modification de code.
+
+
+## Dashboard et Paramètres — 0.3.95–0.3.96
+
+Refonte du Dashboard en lanceur d’outils réellement navigables, état de session Owlbear (SDK lecture seule), système et version/commit. Suppression des métriques redondantes et de l’ancien aperçu Stats monté sur l’accueil, sans modifier le background permanent. Paramètres : Général (langue, système, thème automatique), Modules, Maintenance (version, liens, rapport technique copiable, reset local confirmé). Les interrupteurs agissent sur les routes et la navigation locale uniquement ; Core reste accessible, Calendar et Loot reportés ne peuvent plus être activés. Les anciens états incohérents sont normalisés. Les services permanents de salle, menus contextuels et données partagées restent actifs. Enregistrement des préférences surveillé, échec visible ; aucun reset des données de jeu. Nouvelles chaînes FR/EN. Tests de politique de navigation et parité des dictionnaires ; recette visuelle/interactions Owlbear restante.
