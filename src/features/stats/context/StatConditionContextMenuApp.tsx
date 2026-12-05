@@ -446,7 +446,7 @@ export function StatConditionContextMenuApp() {
   }
 
   const isInInitiative =
-    initiative?.participants.some((participant) => participant.sourceItemId === itemId) ?? false;
+    (initiative?.combatActive ?? Boolean(initiative?.participants.length)) && (initiative?.participants.some((participant) => participant.sourceItemId === itemId) ?? false);
   const editorDefinition = editor
     ? definitions.find((definition) => definition.id === editor.conditionId)
     : undefined;

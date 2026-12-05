@@ -4,7 +4,7 @@ import type {ObrReadyState} from "../../../core/obr/obrReady";
 import type {InitiativeEncounterState,InitiativeParticipantInput} from "../initiativeTypes";
 import {createEmptyEncounter} from "../services/initiativeParticipants";
 import {readInitiativeState,subscribeToInitiativeState,mutateInitiativeState} from "../services/initiativeStorage";
-import {activeParticipant,addParticipants,editParticipant,removeParticipant,toggleParticipant,sortEncounter,stepEncounter,newEncounter} from "../services/initiativeEncounter";
+import {activeParticipant,addParticipants,editParticipant,removeParticipant,toggleParticipant,sortEncounter,stepEncounter,newEncounter,startCombat,endCombat} from "../services/initiativeEncounter";
 
 export function useInitiativeState(obr:ObrReadyState){
  const [encounter,setEncounter]=useState(createEmptyEncounter);
@@ -47,5 +47,5 @@ export function useInitiativeState(obr:ObrReadyState){
    toggleActive:(id:string)=>change(s=>toggleParticipant(s,id,"isActive")),
    toggleDefeated:(id:string)=>change(s=>toggleParticipant(s,id,"isDefeated")),
    toggleHidden:(id:string)=>change(s=>toggleParticipant(s,id,"isHiddenFromPlayers")),
-   sortParticipants:()=>change(sortEncounter),goToNextTurn:()=>change(s=>stepEncounter(s,1)),goToPreviousTurn:()=>change(s=>stepEncounter(s,-1)),resetEncounter:()=>change(newEncounter)};
+   sortParticipants:()=>change(sortEncounter),goToNextTurn:()=>change(s=>stepEncounter(s,1)),goToPreviousTurn:()=>change(s=>stepEncounter(s,-1)),resetEncounter:()=>change(newEncounter),startCombat:()=>change(startCombat),endCombat:()=>change(endCombat)};
 }

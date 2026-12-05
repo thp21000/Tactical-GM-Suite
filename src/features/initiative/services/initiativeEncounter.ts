@@ -4,6 +4,7 @@ import {sortParticipantsByInitiative} from "./initiativeSorting.ts";
 
 export const participantTypes:readonly InitiativeParticipantType[]=["pc","npc","creature","hazard","unknown"];
 export const canTakeTurn=(p:Participant|undefined):p is Participant=>!!p&&p.isActive&&!p.isDefeated;
+export const isCombatActive=(s:Encounter)=>s.combatActive??(s.participants.length>0);
 export const activeParticipant=(s:Encounter)=>canTakeTurn(s.participants[s.currentTurnIndex])?s.participants[s.currentTurnIndex]:undefined;
 const first=(ps:Participant[])=>Math.max(0,ps.findIndex(canTakeTurn));
 const finite=(v:unknown,fallback=0)=>typeof v==="number"&&Number.isFinite(v)?v:fallback;
@@ -24,7 +25,7 @@ export function normalizeEncounter(value:unknown):Encounter{
   });
   const index=Math.max(0,Math.min(participants.length-1,Math.floor(finite(s.currentTurnIndex))));
   const round=Math.max(1,Math.floor(finite(s.round,1)));
-  return {...s,participants,round,currentTurnIndex:canTakeTurn(participants[index])?index:first(participants),hasStarted:s.hasStarted??(round>1||index>0)};
+  return {...s,participants,round,currentTurnIndex:canTakeTurn(participants[index])?index:first(participants),hasStarted:s.hasStarted??(round>1||index>0),combatActive:s.combatActive??(participants.length>0)};
 }
 function retainTurn(s:Encounter,ps:Participant[],fallbackIndex=s.currentTurnIndex):number{
   const id=activeParticipant(s)?.id;
@@ -44,13 +45,14 @@ export function addParticipants(s:Encounter,inputs:Input[],hiddenIds:readonly st
     added.push({...createParticipant(normalizeParticipantInput(input)),isHiddenFromPlayers:!!input.sourceItemId&&hiddenIds.includes(input.sourceItemId)});
   }
   if(!added.length)return s;
-  const participants=[...s.participants,...added];
-  return touchEncounter({...s,participants,currentTurnIndex:retainTurn(s,participants)});
+  const participants=sortParticipantsByInitiative([...s.participants,...added]);
+  return touchEncounter({...s,participants,currentTurnIndex:isCombatActive(s)&&s.hasStarted?retainTurn(s,participants):first(participants)});
 }
 export function editParticipant(s:Encounter,id:string,input:Input):Encounter{
   const old=s.participants.find(p=>p.id===id);if(!old)return s;
   const next={...old,...normalizeParticipantInput(input),sourceItemId:old.sourceItemId,updatedAt:new Date().toISOString()};
-  return touchEncounter({...s,participants:s.participants.map(p=>p.id===id?next:p)});
+  const participants=sortParticipantsByInitiative(s.participants.map(p=>p.id===id?next:p));
+  return touchEncounter({...s,participants,currentTurnIndex:isCombatActive(s)&&s.hasStarted?retainTurn(s,participants):first(participants)});
 }
 export function removeParticipant(s:Encounter,id:string):Encounter{
   const index=s.participants.findIndex(p=>p.id===id);if(index<0)return s;
@@ -69,6 +71,7 @@ export function sortEncounter(s:Encounter):Encounter{
   return touchEncounter({...s,participants,currentTurnIndex});
 }
 export function stepEncounter(s:Encounter,direction:1|-1):Encounter{
+  if(!isCombatActive(s))return s;
   const eligible=s.participants.map((p,i)=>canTakeTurn(p)?i:-1).filter(i=>i>=0);
   if(!eligible.length)return s;
   const at=eligible.indexOf(s.currentTurnIndex);
@@ -80,6 +83,7 @@ export function stepEncounter(s:Encounter,direction:1|-1):Encounter{
   return touchEncounter({...s,currentTurnIndex:index,round:s.round+(wrapped?direction:0),hasStarted:true});
 }
 export function canStep(s:Encounter,direction:1|-1):boolean{
+  if(!isCombatActive(s))return false;
   const eligible=s.participants.filter(canTakeTurn);
   if(!eligible.length)return false;
   return direction===1||s.round>1||eligible[0].id!==activeParticipant(s)?.id;
@@ -88,3 +92,24 @@ export function visibleParticipants(s:Encounter,isGm:boolean):Participant[]{
   return isGm?s.participants:s.participants.filter(p=>!p.isHiddenFromPlayers).map(p=>({...p,notes:undefined}));
 }
 export const newEncounter=()=>createEmptyEncounter();
+
+export function startCombat(s:Encounter):Encounter{
+  if(isCombatActive(s))return s;
+  const fresh=createEmptyEncounter();
+  const participants=sortParticipantsByInitiative(s.participants);
+  return touchEncounter({...fresh,participants,combatActive:true,hasStarted:false,currentTurnIndex:first(participants)});
+}
+export function endCombat(s:Encounter):Encounter{
+  if(!isCombatActive(s))return s;
+  return touchEncounter({...s,combatActive:false,hasStarted:false,participants:[],currentTurnIndex:0});
+}
+export function reconcileDefeated(s:Encounter,bySource:ReadonlyMap<string,boolean>):Encounter{
+  let changed=false;
+  const participants=s.participants.map(p=>{
+    const defeated=p.sourceItemId?bySource.get(p.sourceItemId):undefined;
+    if(defeated===undefined||defeated===p.isDefeated)return p;
+    changed=true;return {...p,isDefeated:defeated,updatedAt:new Date().toISOString()};
+  });
+  if(!changed)return s;
+  return touchEncounter({...s,participants,currentTurnIndex:retainTurn(s,participants,s.currentTurnIndex+1)});
+}

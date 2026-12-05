@@ -594,11 +594,11 @@ test("range selection remembers IDs only, rejects corrupt data and ignores missi
 });
 
 test("initiative order preserves active identity and skips defeated or inactive participants",async()=>{
- const {addParticipants,sortEncounter,stepEncounter,removeParticipant,toggleParticipant,activeParticipant,canStep,normalizeEncounter}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {addParticipants,sortEncounter,stepEncounter,removeParticipant,toggleParticipant,activeParticipant,canStep,normalizeEncounter,startCombat}=await import("../src/features/initiative/services/initiativeEncounter.ts");
  const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
  const input=(name,initiative)=>({name,initiative,type:"pc",conditions:[]});
  let s=addParticipants(createEmptyEncounter(),[input("A",10),input("B",20),input("C",15)]);
- s=sortEncounter(s);assert.equal(activeParticipant(s).name,"B");
+ s=startCombat(s);s=sortEncounter(s);assert.equal(activeParticipant(s).name,"B");
  s=stepEncounter(s,1);assert.equal(activeParticipant(s).name,"C");assert.equal(s.round,1);
  s=removeParticipant(s,s.participants[0].id);assert.equal(activeParticipant(s).name,"C");
  s=sortEncounter(s);assert.equal(activeParticipant(s).name,"C");
@@ -624,3 +624,29 @@ test("initiative linked additions deduplicate and hidden participants are exclud
 });
 
 test("initiative interface dictionaries have matching keys",async()=>{const fr=(await import("../src/features/initiative/i18n/fr.ts")).default;const en=(await import("../src/features/initiative/i18n/en.ts")).default;assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());});
+
+test("combat lifecycle, automatic sort, zero HP defeat and recovery",async()=>{
+ const {addParticipants,editParticipant,startCombat,endCombat,isCombatActive,reconcileDefeated,activeParticipant,stepEncounter}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const {isZeroHitPoints}=await import("../src/features/initiative/services/initiativeHealth.ts");
+ const input=(name,initiative)=>({name,initiative,type:"pc",conditions:[],sourceItemId:name});
+ let s=addParticipants(createEmptyEncounter(),[input("A",10),input("B",20)]);
+ assert.equal(isCombatActive(s),false);assert.equal(stepEncounter(s,1),s);
+ assert.deepEqual(s.participants.map(p=>p.name),["B","A"]);
+ s=startCombat(s);assert.equal(isCombatActive(s),true);assert.equal(s.round,1);
+ s=stepEncounter(s,1);assert.equal(activeParticipant(s).name,"A");
+ s=editParticipant(s,s.participants[0].id,input("B",5));assert.equal(activeParticipant(s).name,"A");
+ assert.deepEqual(s.participants.map(p=>p.name),["A","B"]);
+ const hp={name:"PV",visualType:"bar",current:0,max:20};
+ assert.equal(isZeroHitPoints([hp]),true);
+ assert.equal(isZeroHitPoints([{...hp,name:"PVT"}]),false);
+ assert.equal(isZeroHitPoints([{...hp,name:"PV bouclier"}]),false);
+ assert.equal(isZeroHitPoints([{...hp,max:0}]),false);
+ assert.equal(isZeroHitPoints([{...hp,current:1}]),false);
+ assert.equal(isZeroHitPoints([hp,{...hp,name:"HP"}]),false);
+ s=reconcileDefeated(s,new Map([["A",true]]));assert.equal(activeParticipant(s).name,"B");
+ assert.equal(reconcileDefeated(s,new Map([["A",true]])),s);
+ s=reconcileDefeated(s,new Map([["A",false]]));assert.equal(s.participants[0].isDefeated,false);
+ const ended=endCombat(s);assert.equal(ended.id,s.id);assert.equal(isCombatActive(ended),false);assert.equal(ended.participants.length,0);
+ assert.notEqual(startCombat(ended).id,ended.id);
+});

@@ -22,6 +22,7 @@ export function createEmptyEncounter(): InitiativeEncounterState {
     round: 1,
     currentTurnIndex: 0,
     hasStarted: false,
+    combatActive: false,
     participants: [],
     createdAt: now,
     updatedAt: now,

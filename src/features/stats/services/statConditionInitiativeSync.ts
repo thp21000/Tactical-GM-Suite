@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import {ROOM_METADATA_KEYS} from "../../../core/constants/ids";
+import {isCombatActive} from "../../initiative/services/initiativeEncounter";
 import type { InitiativeEncounterState } from "../../initiative/initiativeTypes";
 import {
   readInitiativeState,
@@ -29,6 +30,10 @@ function reconcileCondition(
   encounter: InitiativeEncounterState,
   participant: boolean,
 ): StatTokenCondition | null {
+  if (!isCombatActive(encounter)) {
+    if ((condition.durationType==="encounter"||condition.durationType==="rounds")&&condition.initiativeEncounterId===encounter.id)return null;
+    return condition;
+  }
   if (condition.durationType === "encounter") {
     if (
       condition.initiativeEncounterId &&
