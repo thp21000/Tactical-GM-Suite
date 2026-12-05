@@ -1,3 +1,4 @@
+import {setupInitiativeTurnPresentation} from "./features/initiative/services/initiativeTurnPresentation";
 import {setupInitiativeContextMenu} from "./features/initiative/hooks/useInitiativeContextMenu";
 import { setupStatBackground } from "./features/stats/background/setupStatBackground";
 import { setupTokenToolsBackground } from "./features/token-tools/setupTokenToolsBackground";
@@ -10,3 +11,5 @@ setupStatBackground();
 setupTokenToolsBackground();
 
 setupInitiativeContextMenu();
+
+setupInitiativeTurnPresentation();

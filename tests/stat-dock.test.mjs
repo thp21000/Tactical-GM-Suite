@@ -749,3 +749,23 @@ test("end combat removes only defeated participants and retains living groups an
  assert.equal(ended.participants.find(p=>p.name==="Staged").isActive,false);
  const restarted=startCombat(ended);assert.notEqual(restarted.id,ended.id);assert.equal(restarted.round,1);assert.deepEqual(restarted.participants.map(p=>p.id),ended.participants.map(p=>p.id));
 });
+
+test("initiative presentation identifies actual turns and protects hidden tokens",async()=>{
+ const {addParticipants,startCombat,stepEncounter,setParticipantInitiative,endCombat}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const {initiativeTurnKey,canPresentTurn,centeredViewportPosition}=await import("../src/features/initiative/services/initiativeTurnPresentationModel.ts");
+ const input={name:"A",type:"pc",initiative:15,sourceItemId:"token",conditions:[]};
+ const prepared=addParticipants(createEmptyEncounter(),[input]);
+ assert.equal(initiativeTurnKey(prepared),null);
+ const s=startCombat(prepared),key=initiativeTurnKey(s),p=s.participants[0];
+ assert.ok(key);assert.equal(initiativeTurnKey(setParticipantInitiative(s,p.id,17)),key);
+ assert.notEqual(initiativeTurnKey(stepEncounter(s,1)),key);
+ assert.equal(initiativeTurnKey(endCombat(s)),null);
+ assert.equal(canPresentTurn(p,false,{visible:true}),true);
+ assert.equal(canPresentTurn(p,false,undefined),false);
+ assert.equal(canPresentTurn(p,false,{visible:false}),false);
+ assert.equal(canPresentTurn({...p,isHiddenFromPlayers:true},false,{visible:true}),false);
+ assert.equal(canPresentTurn({...p,isHiddenFromPlayers:true},true,{visible:false}),true);
+ assert.equal(canPresentTurn({...p,isActive:false},true,{visible:true}),false);
+ assert.deepEqual(centeredViewportPosition({x:50,y:-40},{x:350,y:180},1000,600),{x:200,y:80});
+});
