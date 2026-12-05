@@ -277,7 +277,7 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     });
     if (token.showNameOnToken === true && token.name.trim()) {
       // Never publish the name of a token hidden by either the scene or profile.
-      const visibility: StatTrackerVisibility = token.isHiddenFromPlayers || source.visible === false ? "gm" : "public";
+      const visibility: StatTrackerVisibility = token.isHiddenFromPlayers ? "gm" : "public";
       const plan = plans.find(candidate => candidate.visibility === visibility)!;
       const fontSize = Math.max(1, settings.tokenNameSize * scale);
       const visual = await prepareTokenName(token, settings, fontSize);
