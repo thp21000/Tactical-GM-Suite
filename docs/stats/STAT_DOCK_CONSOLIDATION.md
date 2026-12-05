@@ -47,3 +47,5 @@ Generated assets are produced by npm predev/prebuild, in public/assets/stats/doc
 0.3.83: make the assignment-label map optional for the legacy StatBlockCard wrapper; use the existing profile fallback when not provided. No visual changes from 0.3.82.
 
 0.3.84: existing preset tracker editing through the shared form; red delete actions and inline confirmation. Presets affect future applications, not already instantiated trackers.
+
+0.3.85: optional profile name attached to source, GM header toggle, room typography/size/position settings, position beyond all dock groups when on same side, hidden source/profile name local GM only, persisted in both profile serializers. Existing dock renderer unchanged except added name text. Actual font rendering and placement require room validation.

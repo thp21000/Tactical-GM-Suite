@@ -33,6 +33,7 @@ function serializeProfile(token: StatTrackedToken): StatTokenProfileMetadata {
     assignedPlayerName: token.assignedPlayerName,
     notes: token.notes,
     isHiddenFromPlayers: token.isHiddenFromPlayers,
+    showNameOnToken: token.showNameOnToken === true,
     createdAt: token.createdAt,
     updatedAt: token.updatedAt,
   };

@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { DEFAULT_TOKEN_NAME_SETTINGS, normalizeTokenNameSettings, tokenNameSettingsSignature, type TokenNameSettings } from "./statTokenNameSettings";
 import { EXTENSION_ID } from "../../../core/constants/ids";
 
 export const STAT_ROOM_SETTINGS_METADATA_KEY = `${EXTENSION_ID}/stats-room-settings`;
@@ -6,7 +7,7 @@ export const STAT_ROOM_SETTINGS_VERSION = 2;
 
 export type StatTokenDockPosition = "top" | "bottom";
 
-export type StatRoomSettings = {
+export type StatRoomSettings = TokenNameSettings & {
   version: typeof STAT_ROOM_SETTINGS_VERSION;
   allowPlayerConditions: boolean;
   tokenStatsPosition: StatTokenDockPosition;
@@ -16,6 +17,7 @@ export const DEFAULT_STAT_ROOM_SETTINGS: StatRoomSettings = {
   version: STAT_ROOM_SETTINGS_VERSION,
   allowPlayerConditions: false,
   tokenStatsPosition: "top",
+  ...DEFAULT_TOKEN_NAME_SETTINGS,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -38,6 +40,7 @@ export function readStatRoomSettings(
     version: STAT_ROOM_SETTINGS_VERSION,
     allowPlayerConditions: value.allowPlayerConditions === true,
     tokenStatsPosition: normalizeTokenStatsPosition(value.tokenStatsPosition),
+    ...normalizeTokenNameSettings(value),
   };
 }
 
@@ -48,9 +51,9 @@ export async function getStatRoomSettings(): Promise<StatRoomSettings> {
 }
 
 export async function setStatRoomSettings(
-  patch: Partial<Pick<StatRoomSettings, "allowPlayerConditions" | "tokenStatsPosition">>,
+  patch: Partial<Omit<StatRoomSettings, "version">>,
 ): Promise<StatRoomSettings> {
-  if (!OBR.isAvailable) return { ...DEFAULT_STAT_ROOM_SETTINGS, ...patch };
+  if (!OBR.isAvailable) return { ...DEFAULT_STAT_ROOM_SETTINGS, ...patch, ...normalizeTokenNameSettings({...DEFAULT_STAT_ROOM_SETTINGS,...patch}) };
 
   if ((await OBR.player.getRole()) !== "GM") {
     throw new Error("Only the GM can update Stats room settings.");
@@ -60,6 +63,7 @@ export async function setStatRoomSettings(
   const next: StatRoomSettings = {
     ...current,
     ...patch,
+    ...normalizeTokenNameSettings({...current,...patch}),
     version: STAT_ROOM_SETTINGS_VERSION,
   };
 
@@ -82,7 +86,7 @@ export function subscribeToStatRoomSettings(
   let previousSignature: string | undefined;
   return OBR.room.onMetadataChange((metadata) => {
     const next = readStatRoomSettings(metadata);
-    const signature = `${next.allowPlayerConditions ? 1 : 0}:${next.tokenStatsPosition}`;
+    const signature = `${next.allowPlayerConditions ? 1 : 0}:${tokenNameSettingsSignature(next)}`;
     if (signature === previousSignature) return;
     previousSignature = signature;
     listener(next);

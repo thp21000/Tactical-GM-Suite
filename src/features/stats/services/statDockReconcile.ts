@@ -69,7 +69,7 @@ export function describeDockError(error: unknown): string {
 // Only scene-visible tracker fields affect the visual; condition changes and
 // edit permission changes cannot trigger a dock rebuild by themselves.
 export function dockTrackerSignature(token: StatTrackedToken): string {
-  return JSON.stringify([token.id, token.name, token.isTracked !== false,
+  return JSON.stringify([token.id, token.name, token.isTracked !== false, token.showNameOnToken === true, token.isHiddenFromPlayers === true,
     token.trackers.filter(t => t.showOnToken).map(t => [
       t.id, t.name, t.visualType, t.iconId, t.current, t.max, t.value, t.enabled, t.visibility, t.showTitleOnToken !== false,
     ])]);

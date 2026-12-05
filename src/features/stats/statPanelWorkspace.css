@@ -86,3 +86,9 @@
 .stat-ws-preset-row { grid-template-columns:30px minmax(0,1fr) auto; }
 .stat-ws-preset-actions { display:flex; gap:4px; align-items:center; }
 .stat-ws-preset-confirm { grid-column:1/-1; display:flex; justify-content:flex-end; gap:5px; }
+
+.app-shell .stat-page .stat-ws-name-toggle[aria-pressed="true"] { color:var(--tgm-obr-accent); background:var(--tgm-obr-overlay-active); box-shadow:inset 0 0 0 1px var(--tgm-obr-accent); }
+.app-shell .stat-page .stat-ws-name-toggle:disabled { opacity:.4; }
+.stat-name-settings { display:grid; gap:8px; border-top:1px solid var(--tgm-obr-border); padding-top:10px; }
+.stat-name-settings .stat-ws-field { grid-template-columns:minmax(0,1fr) minmax(100px,46%); align-items:center; }
+.stat-name-preview { padding:8px; text-align:center; color:var(--tgm-obr-text); overflow-wrap:anywhere; background:var(--tgm-obr-overlay); border-radius:6px; }

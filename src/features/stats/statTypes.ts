@@ -173,6 +173,8 @@ export type StatTrackedToken = {
   assignedPlayerName?: string;
   notes?: string;
   isHiddenFromPlayers: boolean;
+  /** Display the profile name independently of the visible trackers. */
+  showNameOnToken?: boolean;
   /** False = profil conservé dans le token Owlbear mais non affiché dans le Stat Tracker. */
   isTracked?: boolean;
   /**
@@ -240,6 +242,7 @@ export type StatTokenInput = {
   assignedPlayerName?: string;
   notes?: string;
   isHiddenFromPlayers?: boolean;
+  showNameOnToken?: boolean;
 };
 
 export type StatTrackerSummary = {

@@ -51,7 +51,7 @@ export function useStatRoomSettings(enabled: boolean) {
   }, [enabled]);
 
   const savePatch = useCallback(async (
-    patch: Partial<Pick<StatRoomSettings, "allowPlayerConditions" | "tokenStatsPosition">>,
+    patch: Partial<Omit<StatRoomSettings, "version">>,
   ) => {
     setSaving(true);
     setError(null);
@@ -84,5 +84,6 @@ export function useStatRoomSettings(enabled: boolean) {
     error,
     setAllowPlayerConditions,
     setTokenStatsPosition,
+    savePatch,
   };
 }

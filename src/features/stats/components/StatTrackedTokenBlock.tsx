@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Wrench, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Wrench, Trash2, Type } from "lucide-react";
 import { statAssignmentLabel } from "../services/statPanelSearch";
 import { StatConfirmAction } from "./StatConfirmAction";
 import { useStatTokenOverlaySync } from "../hooks/useStatTokenOverlaySync";
@@ -94,6 +94,11 @@ function TokenCard({
               {shown ? <Eye size={14} aria-hidden="true"/> : <EyeOff size={14} aria-hidden="true"/>}
               {shown}/{token.trackers.length}
             </span>
+            <button type="button" className="stat-ws-icon-button stat-ws-name-toggle" aria-pressed={token.showNameOnToken === true}
+              disabled={!token.sourceItemId}
+              title={token.showNameOnToken ? "Masquer le nom sur le token" : "Afficher le nom sur le token"}
+              aria-label={`${token.showNameOnToken ? "Masquer" : "Afficher"} le nom de ${token.name} sur le token`}
+              onClick={() => onUpdateToken(token.id, {showNameOnToken: token.showNameOnToken !== true})}><Type size={16}/></button>
             <button type="button" className="stat-ws-icon-button" title="Ajouter un tracker" aria-label={`Ajouter un tracker à ${token.name}`} onClick={() => {setAdding(true); setOpen(true);}}><Plus size={17}/></button>
             <button type="button" className="stat-ws-icon-button" aria-expanded={menuOpen} title="Actions du token" aria-label={`Actions de ${token.name}`} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={19}/></button>
           </div>

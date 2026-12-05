@@ -386,3 +386,22 @@ export function audienceItems(
   });
 }
 
+
+/** A native, attached text item using the same proven builder as the dock.
+ * Use a generously sized centered text box: no wrapping due to host font metrics.
+ */
+export function tokenNameItem(token: StatTrackedToken, metadata: StatOverlayObrMetadata, center: Vector2, height: number, fontFamily: string, fontSize: number): Item {
+  const text = token.name.replace(/\s+/gu," ").trim();
+  const id = metadata.overlayId + "-token-name";
+  const width = Math.max(100, (Array.from(text).length + 4) * fontSize * 2);
+  return buildText()
+    .id(id).name("Stats — nom du token")
+    .textType("PLAIN").plainText(text).width(width).height(height)
+    .fontFamily(fontFamily).fontSize(fontSize).fontWeight(700)
+    .lineHeight(1).padding(0).textAlign("CENTER").textAlignVertical("MIDDLE")
+    .fillColor(COLOR_TEXT).position({x:center.x-width/2,y:center.y})
+    .rotation(0).layer("ATTACHMENT").attachedTo(metadata.sourceItemId)
+    .locked(true).disableHit(true).disableAutoZIndex(true)
+    .disableAttachmentBehavior(["COPY","SCALE","ROTATION"])
+    .metadata(elementMetadata(metadata,id)).build();
+}

@@ -137,12 +137,7 @@ export function useStatTokenOverlayAutoSync({
   // Changer Haut/Bas doit repositionner immédiatement tous les docks ouverts.
   useEffect(() => {
     if (!enabled || !OBR.isAvailable) return;
-    let first = true;
     return subscribeToStatRoomSettings(() => {
-      if (first) {
-        first = false;
-        return;
-      }
       for (const token of tokensRef.current) {
         if (token.sourceItemId) pendingUpdatesRef.current.set(getTokenInstanceKey(token), token);
       }

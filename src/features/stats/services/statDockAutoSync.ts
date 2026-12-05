@@ -3,6 +3,7 @@ import type { StatTrackedToken } from "../statTypes";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
 import { createOrUpdateTokenOverlay, deleteTokenOverlay } from "./statTokenOverlayObrSync";
 import { dockGeometrySignature, dockTrackerSignature } from "./statDockReconcile";
+import { tokenNameSettingsSignature } from "./statTokenNameSettings";
 import { getStatRoomSettings, subscribeToStatRoomSettings } from "./statRoomSettings";
 
 type Pending = { token: StatTrackedToken; remove: boolean };
@@ -14,7 +15,7 @@ const DEBOUNCE_MS = 140;
 export function setupStatDockAutoSync(): () => void {
   let disposed = false, running = false, ready = false, gm = false, generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let position: "top" | "bottom" | undefined;
+  let settingsSignature: string | undefined;
   const previous = new Map<string, { token: StatTrackedToken; signature: string }>();
   const pending = new Map<string, Pending>();
 
@@ -79,7 +80,7 @@ export function setupStatDockAutoSync(): () => void {
     try {
       const [role, sceneReady, settings] = await Promise.all([OBR.player.getRole(), OBR.scene.isReady(), getStatRoomSettings()]);
       if (disposed || generation !== epoch) return;
-      gm = role === "GM"; ready = sceneReady; position = settings.tokenStatsPosition;
+      gm = role === "GM"; ready = sceneReady; settingsSignature = tokenNameSettingsSignature(settings);
       if (!gm || !ready) return;
       const items = await OBR.scene.items.getItems();
       if (!disposed && generation === epoch) inspect(items);
@@ -92,8 +93,9 @@ export function setupStatDockAutoSync(): () => void {
     if (next) void refresh();
   });
   const unsubSettings = subscribeToStatRoomSettings(settings => {
-    if (!ready || !gm || position === settings.tokenStatsPosition) return;
-    position = settings.tokenStatsPosition;
+    const signature = tokenNameSettingsSignature(settings);
+    if (!ready || !gm || settingsSignature === signature) return;
+    settingsSignature = signature;
     for (const [id, value] of previous) pending.set(id,{token:value.token,remove:false});
     schedule();
   });

@@ -1,3 +1,5 @@
+import {normalizeTokenNameSettings,tokenNameSettingsSignature} from "../src/features/stats/services/statTokenNameSettings.ts";
+import {tokenNamePosition} from "../src/features/stats/services/statDockLayout.ts";
 import {searchStatGroups,formatStatAssignment,statAssignmentLabel} from "../src/features/stats/services/statPanelSearch.ts";
 import {preserveRecordOrder} from "../src/features/stats/services/statUiStability.ts";
 import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrder.ts";
@@ -320,4 +322,29 @@ test("Stats summaries show per-instance Core assignment, MJ fallback and no raw 
  assert.deepEqual(searchStatGroups([group],"MJ",labels)[0].tokens,[group.tokens[1]]);
  assert.deepEqual(searchStatGroups([group],"Alice",labels)[0].tokens,[token]);
  assert.deepEqual(searchStatGroups([group],"Ancien joueur",labels),[]);
+});
+
+test("name settings normalize legacy, invalid and custom values",()=>{
+ assert.deepEqual(normalizeTokenNameSettings({}),{tokenNameFont:"Georgia",tokenNameSize:20,tokenNamePosition:"top"});
+ assert.deepEqual(normalizeTokenNameSettings({tokenNameFont:"Arial",tokenNameSize:32,tokenNamePosition:"bottom"}),{tokenNameFont:"Arial",tokenNameSize:32,tokenNamePosition:"bottom"});
+ assert.equal(normalizeTokenNameSettings({tokenNameSize:999}).tokenNameSize,48);
+ assert.equal(normalizeTokenNameSettings({tokenNameSize:NaN}).tokenNameSize,20);
+ const s={...normalizeTokenNameSettings({}),tokenStatsPosition:"top"};
+ assert.notEqual(tokenNameSettingsSignature(s),tokenNameSettingsSignature({...s,tokenNameSize:24}));
+});
+test("token name stays outside the full stack on the same side and alone otherwise",()=>{
+ const bounds={min:{x:0,y:0},max:{x:100,y:100},center:{x:50,y:50},width:100,height:100};
+ const groups=[{visibility:"public",layout:dockLayout(payload([item("hp","bar",{current:10,max:20})]),1)},{visibility:"gm",layout:dockLayout(payload([item("ca","value")]),1)}];
+ for(const position of ["top","bottom"]){
+   const origins=audienceOrigins(bounds,groups,position,1);
+   const name=tokenNamePosition(bounds,groups,origins,position,position,1,25);
+   assert.equal(name.x,50);
+   if(position==="top") assert.ok(name.y+25<Math.min(...[...origins.values()].map(o=>o.y)));
+   else assert.ok(name.y>Math.max(...groups.map(g=>origins.get(g.visibility).y+g.layout.height)));
+   const opposite=tokenNamePosition(bounds,groups,origins,position,position==="top"?"bottom":"top",1,25);
+   assert.equal(opposite.y,position==="top"?104.5:-29.5);
+ }
+ const token={id:"t",name:"Archis",trackers:[]};
+ assert.notEqual(dockTrackerSignature(token),dockTrackerSignature({...token,showNameOnToken:true}));
+ assert.notEqual(dockTrackerSignature({...token,showNameOnToken:true}),dockTrackerSignature({...token,name:"Autre",showNameOnToken:true}));
 });

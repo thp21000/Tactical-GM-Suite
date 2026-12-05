@@ -301,3 +301,22 @@ export function audienceOrigins(
   return result;
 }
 
+
+// Place the name on the exterior of the complete dock stack on its side.
+// If the dock is on the other side (or empty), use the token edge.
+export function tokenNamePosition(
+  bounds: BoundingBox, audiences: PreparedAudience[], origins: Map<StatTrackerVisibility, Vector2>,
+  dockPosition: StatTokenDockPosition, namePosition: StatTokenDockPosition, scale: number, height: number,
+): Vector2 {
+  const top = namePosition === "top";
+  let edge = top ? bounds.min.y : bounds.max.y;
+  if (dockPosition === namePosition) {
+    for (const audience of audiences) {
+      const origin = origins.get(audience.visibility);
+      if (!origin || !audience.layout) continue;
+      edge = top ? Math.min(edge, origin.y) : Math.max(edge, origin.y + audience.layout.height);
+    }
+  }
+  const gap = TOKEN_GAP * scale;
+  return {x:bounds.center.x, y:top ? edge-gap-height : edge+gap};
+}

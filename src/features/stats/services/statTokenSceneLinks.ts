@@ -28,6 +28,7 @@ export type StatTokenProfileMetadata = {
   assignedPlayerName?: string;
   notes?: string;
   isHiddenFromPlayers: boolean;
+  showNameOnToken?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -129,6 +130,7 @@ function normalizeProfile(value: unknown): StatTokenProfileMetadata | undefined 
       typeof value.isHiddenFromPlayers === "boolean"
         ? value.isHiddenFromPlayers
         : false,
+    showNameOnToken: value.showNameOnToken === true,
     createdAt: typeof value.createdAt === "string" ? value.createdAt : timestamp,
     updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : timestamp,
   };
@@ -152,6 +154,7 @@ function serializeProfile(token: StatTrackedToken): StatTokenProfileMetadata {
     assignedPlayerName: token.assignedPlayerName,
     notes: token.notes,
     isHiddenFromPlayers: token.isHiddenFromPlayers,
+    showNameOnToken: token.showNameOnToken === true,
     createdAt: token.createdAt,
     updatedAt: token.updatedAt,
   };
@@ -209,6 +212,7 @@ export function readEmbeddedStatToken(item: Item): StatTrackedToken | undefined 
     assignedPlayerName: link.profile.assignedPlayerName,
     notes: link.profile.notes,
     isHiddenFromPlayers: link.profile.isHiddenFromPlayers,
+    showNameOnToken: link.profile.showNameOnToken === true,
     isTracked: link.tracked !== false,
     isItemMetadataSynced: true,
     createdAt: link.profile.createdAt,

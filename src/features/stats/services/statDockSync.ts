@@ -6,9 +6,9 @@ import { createOverlayId } from "./statTokenOverlayPlan";
 import { getStatRoomSettings } from "./statRoomSettings";
 import { createTokenSyncPayloadForVisibility } from "./statTokenSync";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
-import { dockLayout, audienceOrigins, tokenScale, type PreparedAudience, type DockTextMeasure } from "./statDockLayout";
+import { dockLayout, audienceOrigins, tokenScale, tokenNamePosition, type PreparedAudience, type DockTextMeasure } from "./statDockLayout";
 import { createDockTextMeasure, resolveDockTextMeasure, type DockTextRequest } from "./statDockTextMeasure";
-import { audienceItems } from "./statDockRender";
+import { audienceItems, tokenNameItem } from "./statDockRender";
 import { planDockChanges, dockItemId, describeDockError, DOCK_ITEM_ID_MAX_LENGTH } from "./statDockReconcile";
 
 export type StatOverlayObrManualAction = "create-or-update" | "delete";
@@ -273,6 +273,19 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
       const items = origin ? audienceItems(token, sourceItemId, audience, origin, scale, sceneDpi) : [];
       return {visibility: audience.visibility, items: items.map(item => stamp(item, bounds.center))};
     });
+    if (token.showNameOnToken === true && token.name.trim()) {
+      // Never publish the name of a token hidden by either the scene or profile.
+      const visibility: StatTrackerVisibility = token.isHiddenFromPlayers || source.visible === false ? "gm" : "public";
+      const plan = plans.find(candidate => candidate.visibility === visibility)!;
+      const fontSize = Math.max(1, settings.tokenNameSize * scale);
+      const height = fontSize * 1.45;
+      const position = tokenNamePosition(bounds, audiences, origins, settings.tokenStatsPosition, settings.tokenNamePosition, scale, height);
+      const metadata: StatOverlayObrMetadata = {
+        kind: STAT_OVERLAY_KIND, tokenId: token.id, sourceItemId,
+        overlayId:createOverlayId(sourceItemId, visibility), updatedAt:token.updatedAt, visibility,
+      };
+      plan.items.push(stamp(tokenNameItem(token,metadata,position,height,settings.tokenNameFont,fontSize),bounds.center));
+    }
     // Validate the complete plan before any scene mutation.
     const ids = new Set<string>();
     for (const plan of plans) for (const item of plan.items) {
