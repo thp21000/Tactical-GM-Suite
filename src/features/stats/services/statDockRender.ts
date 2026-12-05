@@ -7,11 +7,11 @@ import { finiteNumber, barRatio } from "./statTrackerNumbers";
 import accentPalette from "./statIconAccents.json";
 import { type DockCell, type PreparedAudience, ICON_UNIT_SIZE, ICON_UNIT_GAP,
   VALUE_TILE_SIZE, VALUE_TILE_X, VALUE_ICON_RATIO, BAR_TILE_SIZE, BAR_TILE_X, BAR_ICON_RATIO,
-  iconUnitCount, displayValue, valueGeometry, barGeometry } from "./statDockLayout";
+  iconUnitCount, displayValue, valueGeometry, barGeometry, DOCK_FONT_FAMILY, DOCK_NAME_WEIGHT, DOCK_VALUE_WEIGHT } from "./statDockLayout";
 
 type RenderContext = { token: StatTrackedToken; sourceItemId: string; metadata: StatOverlayObrMetadata; scale: number; sceneDpi: number };
 type TextAlign = "LEFT" | "CENTER" | "RIGHT";
-const FONT_FAMILY = "Georgia";
+
 const COLOR_TEXT = "#f5efe3";
 const COLOR_VALUE = "#fff0cf";
 const COLOR_MUTED = "#aaacb1";
@@ -113,7 +113,7 @@ function textItem(
     .plainText(value)
     .width(Math.max(1, width))
     .height(Math.max(1, height))
-    .fontFamily(FONT_FAMILY)
+    .fontFamily(DOCK_FONT_FAMILY)
     .fontSize(Math.max(1, fontSize))
     .fontWeight(weight)
     .lineHeight(1)
@@ -186,7 +186,7 @@ function valueOrToggleItems(
   };
   result.push(...iconTile(ctx, baseId, item, tilePos, tileSize, active));
 
-  const geometry = valueGeometry(item);
+  const geometry = cell.valueGeometry ?? valueGeometry(item);
   const textX = x + geometry.textX * s;
   const textHeight = 23 * s;
   const textY = y + (cell.height - textHeight) / 2;
@@ -198,7 +198,7 @@ function valueOrToggleItems(
         `${baseId}-name`,
         geometry.name,
         { x: textX, y: textY },
-        geometry.nameWidth * s,
+        geometry.nameBoxWidth * s,
         textHeight,
         17 * s,
         active ? COLOR_TEXT : COLOR_MUTED,
@@ -222,7 +222,7 @@ function valueOrToggleItems(
       textHeight,
       17 * s,
       COLOR_TEXT,
-      650,
+      DOCK_NAME_WEIGHT,
     ),
     textItem(
       ctx,
@@ -233,7 +233,7 @@ function valueOrToggleItems(
       textHeight,
       20 * s,
       COLOR_VALUE,
-      760,
+      DOCK_VALUE_WEIGHT,
       "LEFT",
     ),
   );
@@ -261,7 +261,7 @@ function barItems(
   };
   result.push(...iconTile(ctx, baseId, item, tilePos, tileSize, true));
 
-  const geometry = barGeometry(item);
+  const geometry = cell.barGeometry ?? barGeometry(item);
   const contentX = x + geometry.textX * s;
   const value = displayValue(item);
   const valueWidth = geometry.valueWidth * s;
@@ -280,7 +280,7 @@ function barItems(
       textHeight,
       18 * s,
       COLOR_TEXT,
-      650,
+      DOCK_NAME_WEIGHT,
     ),
     textItem(
       ctx,
@@ -291,8 +291,8 @@ function barItems(
       textHeight,
       18 * s,
       COLOR_VALUE,
-      760,
-      "RIGHT",
+      DOCK_VALUE_WEIGHT,
+      "LEFT",
     ),
   );
 

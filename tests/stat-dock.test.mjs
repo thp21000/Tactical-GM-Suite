@@ -3,7 +3,7 @@ import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrde
 import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional} from "../src/features/stats/services/statTrackerNumbers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,TOGGLE_RIGHT_PADDING} from "../src/features/stats/services/statDockLayout.ts";
+import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,TOGGLE_RIGHT_PADDING,estimatedTextWidth,frameInset,ROW_GAP,AUDIENCE_GAP} from "../src/features/stats/services/statDockLayout.ts";
 import {planDockChanges,dockItemId,describeDockError,dockTrackerSignature,dockGeometrySignature,DOCK_ITEM_ID_MAX_LENGTH} from "../src/features/stats/services/statDockReconcile.ts";
 const item=(id,mode,extra={})=>({id,mode,visualType:mode==="value"?"counter":mode,name:id,value:2,...extra});
 const payload=items=>({items});
@@ -140,7 +140,7 @@ test("compact value and toggle geometry follows text without empty reserved spac
    const g=valueGeometry(tracker);
    assert.equal(g.gap,gap);
    assert.ok(Math.abs(g.valueX-g.textX-g.nameWidth-gap)<1e-8);
-   assert.ok(g.valueWidth<34);
+   assert.ok(g.valueWidth<=36);
    assert.ok(g.valueX+g.valueWidth<g.width);
    assert.equal(cellSize(tracker,1).width,g.width);
  }
@@ -154,4 +154,53 @@ test("compact value and toggle geometry follows text without empty reserved spac
    assert.ok(g.width>g.textX+g.nameWidth);
    assert.ok(g.valueX+g.valueWidth<=g.width+1e-8);
  }
+});
+
+test("numbers 10 through 20 have safe single-line widths, including narrow digit 1",()=>{
+ for(const visualType of ["readonly","counter"]) for(let value=0;value<=33;value++){
+   const tracker=item("number","value",{name:"CA Bouclier",visualType,value});
+   const g=valueGeometry(tracker);
+   assert.ok(g.valueWidth>=String(value).length*20*.68+3);
+   assert.ok(g.valueWidth>=estimatedTextWidth(String(value),20)+4);
+   assert.equal(g.valueX-g.textX-g.nameWidth>0,true);
+ }
+ assert.equal(estimatedTextWidth("13",20),estimatedTextWidth("33",20));
+});
+test("measured labels use a constant gap independent of length and safety box",()=>{
+ const measure=(text,size,weight)=>text.length*size*.48;
+ for(const visualType of ["readonly","counter"]) for(const name of ["CA","PVT","CA Bouclier","Résistance"]){
+   const tracker=item("a","value",{name,visualType,value:13});
+   const g=valueGeometry(tracker,measure);
+   assert.ok(Math.abs(g.valueX-g.textX-measure(g.name,17,650)-g.gap)<1e-8);
+   assert.ok(g.nameBoxWidth>=g.nameWidth+4);
+   const layout=dockLayout(payload([tracker]),2,measure);
+   assert.deepEqual(layout.cells[0].valueGeometry,g);
+ }
+ for(const name of ["PV","PV maximum","Résistance"]){
+   const g=barGeometry(item("hp","bar",{name,current:13,max:20}),measure);
+   assert.ok(Math.abs(g.valueX-g.textX-g.nameWidth-8)<1e-8);
+   assert.ok(g.trackWidth>=g.valueX+g.valueWidth-g.textX);
+ }
+});
+test("visible vertical gaps are halved across plates, units and audience boundaries",()=>{
+ const trackers=[item("hp","bar",{current:13,max:20}),item("v","value"),item("units","icon",{max:6})];
+ for(const scale of [.5,1,2]){
+   const l=dockLayout(payload(trackers),scale);
+   for(let i=1;i<l.cells.length;i++){
+     const a=l.cells[i-1],b=l.cells[i],insets=frameInset(a)+frameInset(b);
+     const actual=b.y-a.y-a.height+insets;
+     assert.ok(Math.abs(actual-(2.5*scale+insets)/2)<1e-8);
+     assert.ok(actual>0);
+   }
+   const first=dockLayout(payload([trackers[0]]),scale),second=dockLayout(payload([trackers[2]]),scale);
+   const bounds={min:{x:0,y:0},max:{x:100,y:100},center:{x:50,y:50},width:100,height:100};
+   for(const position of ["top","bottom"]){
+     const origins=audienceOrigins(bounds,[{visibility:"public",layout:first},{visibility:"gm",layout:second}],position,scale);
+     const a=origins.get("public").y,b=origins.get("gm").y;
+     const logical=position==="top"?a-b-second.height:b-a-first.height;
+     const insets=frameInset(first.cells[0])+frameInset(second.cells[0]);
+     assert.ok(Math.abs(logical+insets-(1*scale+insets)/2)<1e-8);
+   }
+ }
+ assert.equal(ROW_GAP,1.25);assert.equal(AUDIENCE_GAP,.5);
 });

@@ -6,7 +6,8 @@ import { createOverlayId } from "./statTokenOverlayPlan";
 import { getStatRoomSettings } from "./statRoomSettings";
 import { createTokenSyncPayloadForVisibility } from "./statTokenSync";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
-import { dockLayout, audienceOrigins, tokenScale, type PreparedAudience } from "./statDockLayout";
+import { dockLayout, audienceOrigins, tokenScale, type PreparedAudience, type DockTextMeasure } from "./statDockLayout";
+import { createDockTextMeasure } from "./statDockTextMeasure";
 import { audienceItems } from "./statDockRender";
 import { planDockChanges, dockItemId, describeDockError, DOCK_ITEM_ID_MAX_LENGTH } from "./statDockReconcile";
 
@@ -130,6 +131,7 @@ function prepareAudience(
   token: StatTrackedToken,
   visibility: StatTrackerVisibility,
   scale: number,
+  measure: DockTextMeasure,
 ): PreparedAudience {
   const payload = createTokenSyncPayloadForVisibility(token, visibility);
   if (!payload.sourceItemId || payload.status !== "ready") {
@@ -139,7 +141,7 @@ function prepareAudience(
   return {
     visibility,
     payload,
-    layout: dockLayout(payload, scale),
+    layout: dockLayout(payload, scale, measure),
     metadata: {
       kind: STAT_OVERLAY_KIND,
       tokenId: token.id,
@@ -252,7 +254,8 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     ]);
     if (!(sceneDpi > 0) || !Number.isFinite(sceneDpi)) throw new Error("DPI de scène invalide");
     const scale = tokenScale(bounds, sceneDpi);
-    const audiences = AUDIENCES.map(visibility => prepareAudience(token, visibility, scale));
+    const measure = createDockTextMeasure(scale);
+    const audiences = AUDIENCES.map(visibility => prepareAudience(token, visibility, scale, measure));
     const origins = audienceOrigins(bounds, audiences, settings.tokenStatsPosition, scale);
     // Build everything before changing the scene.
     stage = "construction";

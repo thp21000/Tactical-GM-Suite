@@ -14,6 +14,8 @@ export type DockCell = {
   y: number;
   width: number;
   height: number;
+  valueGeometry?: ReturnType<typeof valueGeometry>;
+  barGeometry?: ReturnType<typeof barGeometry>;
 };
 
 export type DockLayout = { cells: DockCell[]; width: number; height: number };
@@ -27,9 +29,9 @@ export type PreparedAudience = {
 type Row = { cells: DockCell[]; width: number; height: number };
 export const MAX_TRACKERS = 6;
 export const TOKEN_GAP = 4.5;
-export const AUDIENCE_GAP = 1;
+export const AUDIENCE_GAP = 0.5;
 export const ITEM_GAP = 2.5;
-export const ROW_GAP = 2.5;
+export const ROW_GAP = 1.25;
 export const ITEM_HEIGHT = 40;
 export const BAR_HEIGHT = 56 * 0.9;
 export const ICON_UNIT_SIZE = 34;
@@ -56,7 +58,10 @@ export const TEXT_GAP = 8 * 0.5;
 export const COUNTER_TEXT_GAP = 3;
 export const BAR_TEXT_GAP = 8;
 export const MIN_BAR_CONTENT_WIDTH = 76;
-export const MIN_BAR_VALUE_TEXT_WIDTH = 52;
+export const DOCK_FONT_FAMILY = "Georgia";
+export const DOCK_NAME_WEIGHT = 650;
+export const DOCK_VALUE_WEIGHT = 760;
+export type DockTextMeasure = (text: string, fontSize: number, weight: number) => number;
 export const BAR_TEXT_HEIGHT = 22;
 export const BAR_TEXT_Y = 11.5;
 export const BAR_TRACK_Y = 34;
@@ -95,55 +100,61 @@ export function estimatedTextWidth(value: string, fontSize: number): number {
   const units = Array.from(value).reduce((width, character) => {
     if (/\s/u.test(character)) return width + 0.32;
     if (/[MW@%]/u.test(character)) return width + 0.86;
-    if (/[ilI1|.,:;!'`]/u.test(character)) return width + 0.3;
+    if (/[ilI|.,:;!'`]/u.test(character)) return width + 0.3;
     if (/[A-ZÀ-ÖØ-Þ]/u.test(character)) return width + 0.66;
-    if (/[0-9]/u.test(character)) return width + 0.56;
+    if (/[0-9]/u.test(character)) return width + 0.65;
     return width + 0.54;
   }, 0);
   return Math.ceil(units * fontSize * 1.08);
 }
 
-export function valueTextWidth(item: StatTokenSyncItem, fontSize: number): number {
-  const minimum = item.mode === "bar" ? MIN_BAR_VALUE_TEXT_WIDTH : 12;
-  return Math.max(minimum, estimatedTextWidth(displayValue(item), fontSize));
+// The text box must be wide enough to prevent SDK line wrapping. Its
+// safety allowance is NOT part of the measured distance between glyphs.
+export function valueTextWidth(item: StatTokenSyncItem, fontSize: number, measure: DockTextMeasure = estimatedTextWidth): number {
+  const value = displayValue(item);
+  const digits = (value.match(/[0-9]/g) ?? []).length;
+  const other = Array.from(value).length - digits;
+  const safe = (digits * 0.68 + other * 0.45) * fontSize + 3;
+  return Math.max(12, Math.ceil(measure(value, fontSize, DOCK_VALUE_WEIGHT) + 4), Math.ceil(safe));
 }
 
-// All dimensions are in unscaled scene design units. The renderer applies
-// token scale once, using these same positions rather than guessing widths.
-export function valueGeometry(item: StatTokenSyncItem) {
+export function valueGeometry(item: StatTokenSyncItem, measure: DockTextMeasure = estimatedTextWidth) {
   const toggle = item.mode === "toggle";
   const name = shortName(item.name, toggle ? 16 : 11);
-  const nameWidth = Math.max(12, estimatedTextWidth(name, 17));
-  const valueWidth = toggle ? 0 : valueTextWidth(item, 20);
+  const weight = toggle ? (item.enabled ? 700 : 580) : DOCK_NAME_WEIGHT;
+  const nameWidth = Math.max(0, measure(name, 17, weight));
+  const nameBoxWidth = Math.max(12, nameWidth + 4);
+  const valueWidth = toggle ? 0 : valueTextWidth(item, 20, measure);
   const gap = toggle ? 0 : item.visualType === "counter" ? COUNTER_TEXT_GAP : TEXT_GAP;
   const textX = VALUE_ICON_SLOT;
   const valueX = textX + nameWidth + gap;
-  const end = valueX + valueWidth;
+  const end = toggle ? textX + nameWidth : valueX + valueWidth;
   const width = toggle
     ? Math.max(end + TOGGLE_RIGHT_PADDING, (end + 1) / (1 - TOGGLE_FRAME_EDGE_RATIO))
     : end + VALUE_RIGHT_PADDING;
-  return { name, nameWidth, valueWidth, textX, valueX, width, gap };
+  return { name, nameWidth, nameBoxWidth, valueWidth, textX, valueX, width, gap };
 }
 
-export function barGeometry(item: StatTokenSyncItem) {
+export function barGeometry(item: StatTokenSyncItem, measure: DockTextMeasure = estimatedTextWidth) {
   const name = shortName(item.name, 16);
-  const labelWidth = estimatedTextWidth(name, 18);
-  const valueWidth = valueTextWidth(item, 18);
-  const trackWidth = Math.max(MIN_BAR_CONTENT_WIDTH, labelWidth + BAR_TEXT_GAP + valueWidth);
+  const nameWidth = Math.max(0, measure(name, 18, DOCK_NAME_WEIGHT));
+  const nameBoxWidth = Math.max(14, nameWidth + 4);
+  const valueWidth = valueTextWidth(item, 18, measure);
   const textX = BAR_ICON_SLOT;
-  const valueX = textX + trackWidth - valueWidth;
+  const valueX = textX + nameWidth + BAR_TEXT_GAP;
+  const trackWidth = Math.max(MIN_BAR_CONTENT_WIDTH, nameWidth + BAR_TEXT_GAP + valueWidth);
   return {
-    name, textX, valueX, nameWidth: trackWidth - valueWidth - BAR_TEXT_GAP,
-    valueWidth, width: textX + trackWidth + BAR_RIGHT_PADDING,
+    name, textX, valueX, nameWidth, nameBoxWidth, valueWidth,
+    width: textX + trackWidth + BAR_RIGHT_PADDING,
     height: BAR_HEIGHT, textY: BAR_TEXT_Y, textHeight: BAR_TEXT_HEIGHT,
     trackX: textX, trackY: BAR_TRACK_Y, trackWidth, trackHeight: BAR_TRACK_HEIGHT,
   };
 }
 
-export function cellSize(item: StatTokenSyncItem, scale: number) {
+export function cellSize(item: StatTokenSyncItem, scale: number, measure: DockTextMeasure = estimatedTextWidth) {
   if (item.mode === "bar") {
-    const geometry = barGeometry(item);
-    return { width: geometry.width * scale, height: geometry.height * scale };
+    const geometry = barGeometry(item, measure);
+    return { width: geometry.width * scale, height: geometry.height * scale, barGeometry: geometry };
   }
   if (item.mode === "icon") {
     const units = iconUnitCount(item);
@@ -152,10 +163,30 @@ export function cellSize(item: StatTokenSyncItem, scale: number) {
       height: ICON_UNIT_SIZE * scale,
     };
   }
-  return { width: valueGeometry(item).width * scale, height: ITEM_HEIGHT * scale };
+  const geometry = valueGeometry(item, measure);
+  return { width: geometry.width * scale, height: ITEM_HEIGHT * scale, valueGeometry: geometry };
 }
 
-export function dockLayout(payload: StatTokenSyncPayload, scale: number): DockLayout {
+// Visible frame stroke starts 6/96 into plates and 3/96 into unit frames.
+// Halving only the logical row gap would leave most of the visible gap intact.
+export function frameInset(cell: DockCell): number {
+  return cell.height * (cell.item?.mode === "icon" ? 3 : 6) / 96;
+}
+function rowInset(cells: DockCell[]): number {
+  return cells.length ? Math.min(...cells.map(frameInset)) : 0;
+}
+function layoutEdgeInset(layout: DockLayout, bottom: boolean): number {
+  const cells = layout.cells.filter(cell => bottom
+    ? Math.abs(cell.y + cell.height - layout.height) < 1e-6
+    : Math.abs(cell.y) < 1e-6);
+  return rowInset(cells);
+}
+export function compactRowGap(before: number, after: number, scale: number, gap = ROW_GAP): number {
+  // A small logical overlap is intentional; the painted strokes do not overlap.
+  return gap * scale - (before + after) / 2;
+}
+
+export function dockLayout(payload: StatTokenSyncPayload, scale: number, measure: DockTextMeasure = estimatedTextWidth): DockLayout {
   const visible = payload.items.slice(0, MAX_TRACKERS);
   const hidden = Math.max(0, payload.items.length - visible.length);
   const rows: Row[] = [];
@@ -167,7 +198,7 @@ export function dockLayout(payload: StatTokenSyncPayload, scale: number): DockLa
     let height = 0;
     const cells = inline.map((item, index) => {
       if (index > 0) x += ITEM_GAP * scale;
-      const size = cellSize(item, scale);
+      const size = cellSize(item, scale, measure);
       const cell: DockCell = { kind: "tracker", item, x, y: 0, ...size };
       x += size.width;
       height = Math.max(height, size.height);
@@ -180,7 +211,7 @@ export function dockLayout(payload: StatTokenSyncPayload, scale: number): DockLa
   for (const item of visible) {
     if (item.mode === "bar" || item.mode === "icon") {
       flushInline();
-      const size = cellSize(item, scale);
+      const size = cellSize(item, scale, measure);
       rows.push({
         cells: [{ kind: "tracker", item, x: 0, y: 0, ...size }],
         ...size,
@@ -218,7 +249,7 @@ export function dockLayout(payload: StatTokenSyncPayload, scale: number): DockLa
       y,
     }));
     y += row.height;
-    if (rowIndex < rows.length - 1) y += ROW_GAP * scale;
+    if (rowIndex < rows.length - 1) y += compactRowGap(rowInset(row.cells), rowInset(rows[rowIndex + 1].cells), scale);
   });
   return { cells, width, height: y };
 }
@@ -232,21 +263,27 @@ export function audienceOrigins(
 ): Map<StatTrackerVisibility, Vector2> {
   const result = new Map<StatTrackerVisibility, Vector2>();
   const tokenGap = TOKEN_GAP * scale;
-  const groupGap = AUDIENCE_GAP * scale;
+  let previous: DockLayout | undefined;
   let cursor = position === "top"
     ? bounds.min.y - tokenGap
     : bounds.max.y + tokenGap;
 
   for (const audience of audiences) {
     if (!audience.layout) continue;
+    if (previous) {
+      const gap = compactRowGap(layoutEdgeInset(previous, position === "bottom"),
+        layoutEdgeInset(audience.layout, position === "top"), scale, AUDIENCE_GAP);
+      cursor += position === "top" ? -gap : gap;
+    }
     const x = bounds.center.x - audience.layout.width / 2;
     const y = position === "top"
       ? cursor - audience.layout.height
       : cursor;
     result.set(audience.visibility, { x, y });
     cursor = position === "top"
-      ? y - groupGap
-      : y + audience.layout.height + groupGap;
+      ? y
+      : y + audience.layout.height;
+    previous = audience.layout;
   }
   return result;
 }
