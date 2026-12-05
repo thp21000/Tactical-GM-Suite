@@ -10,6 +10,8 @@ export type StatTokenType =
 
 export type StatTrackerVisualType = "icon" | "bar" | "counter" | "readonly" | "toggle";
 
+export type StatTrackerRole = "none" | "hp" | "ac" | "tempHp";
+
 export type StatTrackerVisibility = "gm" | "private" | "public";
 
 /** @deprecated Conservé uniquement pour lire les anciennes données. */
@@ -145,6 +147,8 @@ export type StatTracker = {
   id: string;
   name: string;
   visualType: StatTrackerVisualType;
+  /** Explicit semantic role; independent of name, icon and visibility. */
+  semanticRole?: StatTrackerRole;
   iconId: string;
   /** @deprecated Anciennes sauvegardes uniquement. Le style vient maintenant de l'icône. */
   skinId?: StatTrackerSkinId;
@@ -202,6 +206,8 @@ export type StatTokenGroup = {
 export type StatTrackerInput = {
   name: string;
   visualType: StatTrackerVisualType;
+  /** Explicit semantic role; independent of name, icon and visibility. */
+  semanticRole?: StatTrackerRole;
   iconId: string;
   /** @deprecated Ignoré lors de la création/modification. */
   skinId?: StatTrackerSkinId;

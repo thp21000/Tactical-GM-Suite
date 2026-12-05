@@ -1,3 +1,4 @@
+import {normalizeTrackerRole} from "./statTrackerRoles";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import { EXTENSION_ID } from "../../../core/constants/ids";
 import { isObrReady } from "../../../core/obr/obrReady";
@@ -85,6 +86,7 @@ function normalizeEmbeddedTracker(value: unknown): StatTracker | null {
     id: value.id,
     name: value.name,
     visualType: value.visualType,
+    semanticRole: normalizeTrackerRole(value.visualType,value.semanticRole),
     iconId: normalizeTrackerIconId(value.iconId),
     ...normalizeTrackerNumbers({
       visualType: value.visualType,

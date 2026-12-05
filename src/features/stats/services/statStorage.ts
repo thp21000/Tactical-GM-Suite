@@ -1,3 +1,4 @@
+import {normalizeTrackerRole} from "./statTrackerRoles";
 import OBR, { type Metadata } from "@owlbear-rodeo/sdk";
 import { ROOM_METADATA_KEYS, STORAGE_KEYS } from "../../../core/constants/ids";
 import { isObrReady } from "../../../core/obr/obrReady";
@@ -129,6 +130,7 @@ function migrateLegacyEntity(entity: LegacyEntity) {
     trackers.push(
       createTracker({
         name: "PV",
+        semanticRole:"hp",
         visualType: "bar",
         iconId: "heart",
         current: entity.currentHp ?? entity.maxHp ?? 0,
@@ -142,6 +144,7 @@ function migrateLegacyEntity(entity: LegacyEntity) {
     trackers.push(
       createTracker({
         name: "PVT",
+        semanticRole:"tempHp",
         visualType: "counter",
         iconId: "temp-heart",
         value: entity.tempHp,
@@ -154,6 +157,7 @@ function migrateLegacyEntity(entity: LegacyEntity) {
     trackers.push(
       createTracker({
         name: "CA",
+        semanticRole:"ac",
         visualType: "readonly",
         iconId: "armor",
         value: entity.armorClass,
@@ -198,7 +202,7 @@ export function normalizeStatTrackerState(value: unknown): StatTrackerState {
         assignedPlayerId: cleanOptionalText(token.assignedPlayerId),
         assignedPlayerName: cleanOptionalText(token.assignedPlayerName),
         trackers: Array.isArray(token.trackers)
-          ? token.trackers.map(tracker => ({ ...removeLegacyTrackerSkin(tracker), ...normalizeTrackerNumbers(tracker), showTitleOnToken: tracker.showTitleOnToken !== false, soundOnValueChange: tracker.soundOnValueChange !== false }))
+          ? token.trackers.map(tracker => ({ ...removeLegacyTrackerSkin(tracker), ...normalizeTrackerNumbers(tracker), semanticRole:normalizeTrackerRole(tracker.visualType,tracker.semanticRole), showTitleOnToken: tracker.showTitleOnToken !== false, soundOnValueChange: tracker.soundOnValueChange !== false }))
           : [],
         conditions: normalizeTokenConditions(
           (token as { conditions?: unknown }).conditions,

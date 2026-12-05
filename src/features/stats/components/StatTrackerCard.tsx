@@ -69,6 +69,7 @@ function trackerToInput(
   return {
     name: tracker.name,
     visualType: tracker.visualType,
+    semanticRole: tracker.semanticRole,
     iconId: tracker.iconId,
     current: tracker.current,
     max: tracker.max,

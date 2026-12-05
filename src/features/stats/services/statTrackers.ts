@@ -1,3 +1,4 @@
+import {normalizeTrackerRole} from "./statTrackerRoles";
 import type { StatTracker, StatTrackerInput } from "../statTypes";
 import { normalizeTrackerIconId } from "./statTrackerIcons";
 import { boundedCurrent, finiteNumber, finiteOptional, normalizeIconMax, normalizeTrackerNumbers } from "./statTrackerNumbers";
@@ -13,6 +14,7 @@ export function createTracker(input: StatTrackerInput): StatTracker {
     id: createId("tracker"),
     name: input.name.trim() || "Tracker",
     visualType: input.visualType,
+    semanticRole: normalizeTrackerRole(input.visualType,input.semanticRole),
     iconId: normalizeTrackerIconId(input.iconId),
     ...normalizeTrackerNumbers(input),
     visibility: input.visibility ?? "gm",
@@ -32,6 +34,7 @@ export function updateTracker(tracker: StatTracker, patch: Partial<StatTrackerIn
     ...patch,
     name: patch.name !== undefined ? patch.name.trim() || "Tracker" : tracker.name,
     visualType,
+    semanticRole: normalizeTrackerRole(visualType,patch.semanticRole??tracker.semanticRole),
     iconId: normalizeTrackerIconId(patch.iconId ?? tracker.iconId),
     ...normalizeTrackerNumbers({
       visualType,

@@ -1,3 +1,4 @@
+import {normalizeTrackerRole} from "./statTrackerRoles";
 import { finiteOptional, normalizeTrackerNumbers } from "./statTrackerNumbers";
 import { STAT_TOKEN_TYPE_LABELS } from "./statLabels";
 import type {
@@ -127,10 +128,10 @@ const DEFAULT_PRESETS: StatTrackerPresetMap = {
     label: "PJ",
     tokenType: "pc",
     trackers: [
-      bar("PV", "heart", 10, 10, { canPlayerEdit: true }),
-      counter("PVT", "temp-heart", 0, { canPlayerEdit: true }),
+      bar("PV", "heart", 10, 10, { semanticRole:"hp", canPlayerEdit: true }),
+      counter("PVT", "temp-heart", 0, {semanticRole:"tempHp", canPlayerEdit: true }),
       toggle("Bouclier", "shield", false, { canPlayerEdit: true }),
-      readonly("CA", "armor", 10),
+      readonly("CA", "armor", 10, {semanticRole:"ac"}),
       readonly("Bouclier CA", "shield", 0),
       readonly("Bouclier Solidité", "shield", 0),
       bar("PV bouclier", "shield", 0, 0, { canPlayerEdit: true }),
@@ -163,9 +164,9 @@ const DEFAULT_PRESETS: StatTrackerPresetMap = {
     label: "Ennemi",
     tokenType: "enemy",
     trackers: [
-      bar("PV", "heart", 10, 10),
-      counter("PVT", "temp-heart", 0),
-      readonly("CA", "armor", 10),
+      bar("PV", "heart", 10, 10, {semanticRole:"hp"}),
+      counter("PVT", "temp-heart", 0, {semanticRole:"tempHp"}),
+      readonly("CA", "armor", 10, {semanticRole:"ac"}),
       counter("Sort", "spell", 0, { visibility: "gm" }),
     ],
   }),
@@ -174,9 +175,9 @@ const DEFAULT_PRESETS: StatTrackerPresetMap = {
     label: "PNJ",
     tokenType: "npc",
     trackers: [
-      bar("PV", "heart", 10, 10),
-      readonly("CA", "armor", 10),
-      counter("PVT", "temp-heart", 0),
+      bar("PV", "heart", 10, 10, {semanticRole:"hp"}),
+      readonly("CA", "armor", 10, {semanticRole:"ac"}),
+      counter("PVT", "temp-heart", 0, {semanticRole:"tempHp"}),
     ],
   }),
   mount: withTimestamp({
@@ -184,9 +185,9 @@ const DEFAULT_PRESETS: StatTrackerPresetMap = {
     label: "Monture",
     tokenType: "mount",
     trackers: [
-      bar("PV", "heart", 10, 10),
-      readonly("CA", "armor", 10),
-      counter("PVT", "temp-heart", 0),
+      bar("PV", "heart", 10, 10, {semanticRole:"hp"}),
+      readonly("CA", "armor", 10, {semanticRole:"ac"}),
+      counter("PVT", "temp-heart", 0, {semanticRole:"tempHp"}),
     ],
   }),
   object: withTimestamp({
@@ -194,7 +195,7 @@ const DEFAULT_PRESETS: StatTrackerPresetMap = {
     label: "Objet",
     tokenType: "object",
     trackers: [
-      bar("PV", "heart", 10, 10),
+      bar("PV", "heart", 10, 10, {semanticRole:"hp"}),
       readonly("Solidité", "shield", 0),
       toggle("État", "object", true),
     ],
@@ -214,9 +215,9 @@ const DEFAULT_PRESETS: StatTrackerPresetMap = {
     label: "Familier",
     tokenType: "familiar",
     trackers: [
-      bar("PV", "heart", 10, 10),
-      readonly("CA", "armor", 10),
-      counter("PVT", "temp-heart", 0),
+      bar("PV", "heart", 10, 10, {semanticRole:"hp"}),
+      readonly("CA", "armor", 10, {semanticRole:"ac"}),
+      counter("PVT", "temp-heart", 0, {semanticRole:"tempHp"}),
     ],
   }),
   other: withTimestamp({
@@ -224,7 +225,7 @@ const DEFAULT_PRESETS: StatTrackerPresetMap = {
     label: "Autre",
     tokenType: "other",
     trackers: [
-      bar("PV", "heart", 10, 10),
+      bar("PV", "heart", 10, 10, {semanticRole:"hp"}),
       counter("Compteur", "counter", 0),
     ],
   }),
@@ -278,6 +279,7 @@ function normalizePresetTrackerInput(value: unknown): StatTrackerInput | null {
   return {
     name: value.name,
     visualType: value.visualType,
+    semanticRole: normalizeTrackerRole(value.visualType,value.semanticRole),
     iconId: value.iconId,
     skinId: isSkinId(value.skinId) ? value.skinId : "neutral",
     ...normalizeTrackerNumbers({

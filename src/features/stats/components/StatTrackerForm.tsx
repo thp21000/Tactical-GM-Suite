@@ -1,3 +1,5 @@
+import {allowedTrackerRoles,normalizeTrackerRole} from "../services/statTrackerRoles";
+import {useI18n} from "../../../i18n";
 import { ChevronDown, X } from "lucide-react";
 import { FormEvent, useEffect, useId, useState } from "react";
 import { Button } from "../../../shared/components/Button";
@@ -12,6 +14,7 @@ import {
 } from "../services/statTrackerIcons";
 import type {
   StatTrackerInput,
+  StatTrackerRole,
   StatTrackerVisibility,
   StatTrackerVisualType,
 } from "../statTypes";
@@ -30,10 +33,14 @@ function toNumber(value: string): number {
 
 export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
   const titleId = useId();
+  const {language}=useI18n();
+  const en=language==="en";
+  const roles:Record<StatTrackerRole,string>=en?{none:"None",hp:"Hit points",ac:"Armor class",tempHp:"Temporary hit points"}:{none:"Aucun",hp:"Points de vie",ac:"Classe d’armure",tempHp:"Points de vie temporaires"};
   const [name, setName] = useState(tracker?.name ?? "");
   const [visualType, setVisualType] = useState<StatTrackerVisualType>(
     tracker?.visualType ?? "counter",
   );
+  const [semanticRole,setSemanticRole]=useState<StatTrackerRole>(normalizeTrackerRole(tracker?.visualType??"counter",tracker?.semanticRole));
   const [iconId, setIconId] = useState(
     normalizeTrackerIconId(tracker?.iconId ?? getDefaultTrackerIconId()),
   );
@@ -69,6 +76,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
     onSubmit({
       name,
       visualType,
+      semanticRole:normalizeTrackerRole(visualType,semanticRole),
       iconId,
       current:
         visualType === "bar"
@@ -143,7 +151,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
               <select
                 value={visualType}
                 onChange={(event) =>
-                  setVisualType(event.target.value as StatTrackerVisualType)
+                  {const type=event.target.value as StatTrackerVisualType;setVisualType(type);setSemanticRole(role=>normalizeTrackerRole(type,role));}
                 }
               >
                 {STAT_TRACKER_VISUAL_TYPE_OPTIONS.map((item) => (
@@ -155,6 +163,16 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
               <ChevronDown aria-hidden size={15} />
             </span>
           </label>
+
+          {allowedTrackerRoles(visualType).length>0?<label className="stat-form__wide">
+            {en?"Consider as":"Considérer comme"}
+            <span className="stat-select-wrap">
+              <select value={normalizeTrackerRole(visualType,semanticRole)} onChange={event=>setSemanticRole(normalizeTrackerRole(visualType,event.target.value))}>
+                {allowedTrackerRoles(visualType).map(role=><option key={role} value={role}>{roles[role]}</option>)}
+              </select><ChevronDown aria-hidden size={15}/>
+            </span>
+            <small>{en?"Links this tracker to Initiative. Use each role once per token.":"Relie ce tracker à Initiative. Utilisez chaque rôle une seule fois par token."}</small>
+          </label>:null}
 
           {visualType === "bar" || visualType === "icon" ? (
             <>
