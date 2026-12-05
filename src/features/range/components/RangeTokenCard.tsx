@@ -6,11 +6,13 @@ import {createMeasurement} from "../services/rangeGeometry";
 import {formatDistance,formatNumber,rangeUnits,unitToPixels} from "../services/rangeUnits";
 import {movementRadii,type RangeTokenProfile} from "../services/rangeTokenProfile";
 import {RangeNumberField} from "./RangeNumberField";
-import type {RangeTrackedItem,RangeGridInfo,RangeDistanceUnit,RangePreset} from "../rangeTypes";
+import {ReachEquipment} from "./ReachEquipment";
+import type {ReachCategory,EquippedReach} from "../services/reachModel";
+import type {RangeTrackedItem,RangeGridInfo,RangeDistanceUnit} from "../rangeTypes";
 
-type Props={id:string;name:string;type:string;hidden:boolean;profile:RangeTokenProfile;view:"distance"|"movement"|"reach";isGm:boolean;grid:RangeGridInfo;geometry?:RangeTrackedItem;others:RangeTrackedItem[];isOrigin:boolean;isTarget:boolean;geometryPending:boolean;armed:boolean;presets:RangePreset[];onPatch:(patch:Partial<RangeTokenProfile>)=>void;onPoint:()=>void};
+type Props={id:string;name:string;type:string;hidden:boolean;profile:RangeTokenProfile;view:"distance"|"movement"|"reach";isGm:boolean;grid:RangeGridInfo;geometry?:RangeTrackedItem;others:RangeTrackedItem[];isOrigin:boolean;isTarget:boolean;geometryPending:boolean;armed:boolean;library:ReachCategory[];onReachChange:(fn:(objects:EquippedReach[])=>EquippedReach[])=>void;onPatch:(patch:Partial<RangeTokenProfile>)=>void;onPoint:()=>void};
 const COLORS=["#50d88a","#ffbd50","#f05b61"];
-export function RangeTokenCard({id,name,type,hidden,profile:p,view,isGm,grid,geometry,others,isOrigin,isTarget,geometryPending,armed,presets,onPatch,onPoint}:Props){
+export function RangeTokenCard({id,name,type,hidden,profile:p,view,isGm,grid,geometry,others,isOrigin,isTarget,geometryPending,armed,library,onReachChange,onPatch,onPoint}:Props){
  const {language,t}=useI18n();const tr=(key:string)=>t("range."+key);
  const [open,setOpen]=useRememberedFlag(uiEntityKey("range/token/"+view,id),false);
  const Icon=type==="pc"?User:type==="npc"?Users:type==="enemy"?Swords:Box;
@@ -21,7 +23,7 @@ export function RangeTokenCard({id,name,type,hidden,profile:p,view,isGm,grid,geo
  const ribbonDistance=geometry&&ribbonTarget?formatDistance(createMeasurement(geometry,ribbonTarget,grid,{measurementMode:"center-to-center",defaultUnit:p.distanceUnit,presets:[]}),p.distanceUnit,language):"—";
  const radii=movementRadii(p,grid);
  return <article className="range-token core-ws-surface" data-hidden={hidden}>
-  <button className="range-token-head" type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Icon size={18}/><span><strong>{name}</strong><small>{t("initiative.type_"+type)}{hidden?" · "+tr("hiddenToken"):""}{isOrigin?" · "+tr("origin"):isTarget?" · "+tr("targetTag"):""}</small></span>{hidden?<EyeOff size={15}/>:null}<ChevronDown size={16} style={{transform:open?"none":"rotate(-90deg)"}}/></button>
+  <button className="range-token-head" type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Icon size={18}/><span><strong>{name}</strong><small>{t("initiative.type_"+type)}{hidden?" · "+tr("hiddenToken"):""}{view==="reach"?"":isOrigin?" · "+tr("origin"):isTarget?" · "+tr("targetTag"):""}</small></span>{hidden?<EyeOff size={15}/>:null}<ChevronDown size={16} style={{transform:open?"none":"rotate(-90deg)"}}/></button>
   {view==="distance"?<>
    <div className="range-toggle-row">
     <button className="range-toggle" type="button" disabled={!isGm} aria-pressed={p.ribbon} onClick={()=>p.ribbon?onPatch({ribbon:false}):p.ribbonPoint?onPatch({ribbon:true}):onPoint()}><Ruler size={14}/>{tr("ribbon")}</button>
@@ -35,18 +37,11 @@ export function RangeTokenCard({id,name,type,hidden,profile:p,view,isGm,grid,geo
     {isGm&&!p.ribbonPoint?<button className="range-primary" type="button" onClick={onPoint}><MapPin size={14}/>{tr(p.ribbonPoint?"changePoint":"choosePoint")}</button>:null}
     {isGm&&p.ribbonPoint?<button type="button" onClick={()=>onPatch({ribbon:false,ribbonPoint:undefined})}>{tr("clearPoint")}</button>:null}</div>:null}
    {p.distances?<div className="range-token-results">{geometryPending?<p>{tr("calculating")}</p>:results.length?results.map(m=><div key={m.id} className="range-token-result"><span>{m.target.name}{m.usedCenterFallback?<small> · {tr("fallback")}</small>:null}</span><strong>{formatDistance(m,p.distanceUnit,language)}</strong></div>):<p>{tr("noVisibleTargets")}</p>}</div>:null}
-  </>:view==="movement"?<>
+  </>:view==="movement"?open?<>
    <div className="range-toggle-row"><button className="range-toggle" type="button" aria-pressed={p.circles} disabled={!isGm} onClick={()=>onPatch({circles:!p.circles})}><Footprints size={15}/>{tr("circles")}</button><strong>{fmt(p.speed,p.movementUnit)} / {tr("oneAction")}</strong></div>
    <div className="range-radii">{[1,2,3].map((n,i)=><div key={n}><span style={{color:COLORS[i]}}>● {n} {tr(n===1?"oneAction":"multipleActions")}</span><strong>{fmt(p.speed*n/p.terrain,p.movementUnit)}</strong></div>)}</div>
    {p.circles&&p.speed>0&&!radii.length?<p className="range-warning">{tr("gridUnknown")}</p>:null}
-   {open?<><div className="range-fields"><label className="range-field">{tr("speed")}<RangeNumberField value={p.speed} disabled={!isGm} onValue={speed=>onPatch({speed})}/></label><label className="range-field">{tr("unitLabel")}{unitSelect(p.movementUnit,movementUnit=>onPatch({movementUnit}))}</label></div>
-    <label className="range-field">{tr("terrain")}<select value={p.terrain} disabled={!isGm} onChange={e=>onPatch({terrain:Number(e.target.value) as 1|2|3})}>{[1,2,3].map(n=><option key={n} value={n}>{tr("terrain."+n)}</option>)}</select></label></>:null}
-  </>:<>
-   <div className="range-toggle-row"><strong>{fmt(p.reachValue,p.reachUnit)}</strong><span>{tr(isOrigin?"origin":isTarget?"targetTag":"notSelected")}</span></div>
-   {open?<><div className="range-fields"><label className="range-field">{tr("rangeValue")}<RangeNumberField value={p.reachValue} disabled={!isGm} onValue={reachValue=>onPatch({reachValue})}/></label><label className="range-field">{tr("unitLabel")}{unitSelect(p.reachUnit,reachUnit=>onPatch({reachUnit}))}</label></div>
-   {isGm?<label className="range-field">{tr("preset")}<select value="" onChange={e=>{const preset=presets.find(x=>x.id===e.target.value);if(preset)onPatch({reachValue:preset.value,reachUnit:preset.unit});}}><option value="">{tr("choosePreset")}</option>{presets.map(pr=><option key={pr.id} value={pr.id}>{pr.isDefault?tr("preset."+pr.id):pr.name} · {fmt(pr.value,pr.unit)}</option>)}</select></label>:null}
-   <label className="range-field">{tr("mode")}<select disabled={!isGm} value={p.mode} onChange={e=>onPatch({mode:e.target.value==="edge-to-edge"?"edge-to-edge":"center-to-center"})}><option value="center-to-center">{tr("center")}</option><option value="edge-to-edge">{tr("edge")}</option></select></label></>:null}
-   {isOrigin?<div className="range-token-results">{geometryPending?<p>{tr("calculating")}</p>:results.length?results.map(m=><div key={m.id} className="range-token-result"><span>{m.target.name}</span><strong>{formatDistance(m,p.reachUnit,language)}</strong><span className="range-status" data-status={m.status}>{tr("reachStatus."+m.status)}</span></div>):<p>{tr("noTargets")}</p>}</div>:null}
-  </>}
+   <div className="range-fields"><label className="range-field">{tr("speed")}<RangeNumberField value={p.speed} disabled={!isGm} onValue={speed=>onPatch({speed})}/></label><label className="range-field">{tr("unitLabel")}{unitSelect(p.movementUnit,movementUnit=>onPatch({movementUnit}))}</label></div>
+    <label className="range-field">{tr("terrain")}<select value={p.terrain} disabled={!isGm} onChange={e=>onPatch({terrain:Number(e.target.value) as 1|2|3})}>{[1,2,3].map(n=><option key={n} value={n}>{tr("terrain."+n)}</option>)}</select></label>  </>:null:open?<ReachEquipment objects={p.reachObjects} library={library} isGm={isGm} grid={grid} geometry={geometry} others={others} pending={geometryPending} onChange={onReachChange}/>:null}
  </article>;
 }

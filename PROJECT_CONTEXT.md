@@ -598,3 +598,8 @@ Les trois vues sont basées sur les instances suivies dans Stats de la scène co
 ### Correction de la source Range (0.4.15)
 
 La référence précédente aux tokens suivis dans Stats est remplacée : les trois onglets Distance / Déplacement / Portée sont alimentés uniquement par les participants Initiative liés à un item dans la scène. Les overlays MJ ne concernent que les participants actifs dont l'item est visible. Les distances vers les autres tokens et les flèches utilisent le même filtre. Le profil de token reste indépendant et persistant. Le ruban utilise deux modes de placement et une flèche avec libellé central ; les flèches inter-participants ont leur propre activation enregistrée. Aucune nouvelle fonction avancée de portée.
+
+
+### Portée par objets (0.4.17)
+
+La vue Portée utilise désormais une bibliothèque de catégories/objets en métadonnées de salle (RANGE_STATE.reachCategories), modifiable par MJ dans une modale dédiée. Les objets équipés, leurs données et activations sont des instantanés persistants dans le profil du token, avec Poing/contact par défaut. Les six facteurs PF2e et le contact à une case sont calculés par reachModel ; couleurs identiques dans la liste des participants et sur les cercles locaux MJ. Les anciennes sélections origine/cibles sont maintenues dans les métadonnées mais ne filtrent plus la portée par objet. Le déplacement doit rester compact et entièrement repliable. Pas de calcul de trajectoire/ligne de vue.

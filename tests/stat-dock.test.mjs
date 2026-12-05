@@ -817,7 +817,7 @@ test("range token profile persists independently across copies and computes thre
  const {RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfile,movementRadii,selectedRangeOrigin}=await import("../src/features/range/services/rangeTokenProfile.ts");
  const defaults=readRangeTokenProfile({});
  assert.equal(defaults.speed,6);assert.equal(defaults.circles,false);
- const data={speed:25,movementUnit:"feet",terrain:2,circles:true,ribbon:true,ribbonPoint:{x:123,y:-456},distances:true,arrows:false,distanceUnit:"meters",mode:"edge-to-edge",originAt:1234,target:false,reachValue:30,reachUnit:"feet"};
+ const data={speed:25,movementUnit:"feet",terrain:2,circles:true,ribbon:true,ribbonPoint:{x:123,y:-456},distances:true,arrows:false,distanceUnit:"meters",mode:"edge-to-edge",originAt:1234,target:false,reachValue:30,reachUnit:"feet",reachObjects:[{id:"builtin-fist",name:"Poing",meters:"contact",description:"",show:false}]};
  const meta={[RANGE_TOKEN_PROFILE_KEY]:data};
  const copied=JSON.parse(JSON.stringify(meta));
  assert.deepEqual(readRangeTokenProfile(copied),data);
@@ -862,4 +862,33 @@ test("range arrows have central labels, one or two heads and safe zero-length ge
  const {readRangeTokenProfile,RANGE_TOKEN_PROFILE_KEY}=await import("../src/features/range/services/rangeTokenProfile.ts");
  assert.equal(readRangeTokenProfile({}).arrows,false);
  assert.equal(readRangeTokenProfile({[RANGE_TOKEN_PROFILE_KEY]:{arrows:true}}).arrows,true);
+});
+
+test("reach presets normalize categories, preserve equipped snapshots and always include the fist",async()=>{
+ const {normalizeReachLibrary,normalizeEquippedReach,FIST}=await import("../src/features/range/services/reachModel.ts");
+ const object={id:"bow",name:"Arc",meters:18,description:"Test"};
+ const categories=normalizeReachLibrary([{id:"weapons",name:"Armes",objects:[object,{...object,meters:20},{id:"bad",name:"Bad",meters:0}]}]);
+ assert.equal(categories.length,1);assert.deepEqual(categories[0].objects,[object]);
+ const equipped=normalizeEquippedReach([{...object,show:true}]);
+ assert.deepEqual(equipped,[FIST,{...object,show:true}]);
+ assert.deepEqual(normalizeEquippedReach(JSON.parse(JSON.stringify(equipped))),equipped);
+ const modified=normalizeReachLibrary([{...categories[0],objects:[{...object,meters:24}]}]);
+ assert.equal(modified[0].objects[0].meters,24);assert.equal(equipped[1].meters,18);
+ assert.deepEqual(normalizeEquippedReach([{...FIST,show:true}]),[{...FIST,show:true}]);
+ assert.deepEqual(normalizeEquippedReach([]),[FIST]);
+});
+test("reach factors use six PF2e increments, exact boundaries and one-cell contact",async()=>{
+ const {reachFactors,classifyReach,FIST}=await import("../src/features/range/services/reachModel.ts");
+ const grid={dpi:150,rawScale:"1.5m"},obj={id:"bow",name:"Arc",meters:9,description:""};
+ const factors=reachFactors(obj,grid);
+ assert.deepEqual(factors.map(f=>f.penalty),[0,-2,-4,-6,-8,-10]);
+ assert.deepEqual(factors.map(f=>f.radius),[900,1800,2700,3600,4500,5400]);
+ assert.equal(classifyReach(obj,{distancePixels:900},grid).penalty,0);
+ assert.equal(classifyReach(obj,{distancePixels:900.01},grid).penalty,-2);
+ assert.equal(classifyReach(obj,{distancePixels:5400},grid).penalty,-10);
+ assert.equal(classifyReach(obj,{distancePixels:5400.01},grid).status,"out-of-range");
+ assert.equal(classifyReach(FIST,{distancePixels:150},{dpi:150,rawScale:"5 ft"}).penalty,0);
+ assert.equal(classifyReach(FIST,{distancePixels:151},grid).status,"out-of-range");
+ assert.equal(reachFactors(FIST,grid).length,1);
+ assert.equal(classifyReach(obj,{distancePixels:10},{dpi:150}).status,"unknown");
 });

@@ -9,6 +9,8 @@ import {formatDistance,validDpi} from "./rangeUnits";
 import {createMeasurement} from "./rangeGeometry";
 import {itemsToTrackedItems} from "./rangeItemSelection";
 import {arrowGeometry} from "./rangeArrowGeometry";
+import {reachFactors} from "./reachModel";
+import {formatNumber} from "./rangeUnits";
 import {RANGE_ORIGIN_CONTEXT_MENU_ID,RANGE_TARGET_CONTEXT_MENU_ID,RANGE_CLEAR_TARGETS_CONTEXT_MENU_ID} from "../rangeConstants";
 const KEY="fr.quentin.tactical-gm-suite/range-overlay";
 const COLORS=["#50d88a","#ffbd50","#f05b61"];
@@ -93,7 +95,7 @@ export function setupRangeOverlayBackground(){
      const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
      const grid={dpi,rawScale:scale.raw},language=readPreferences().language,cell=validDpi(dpi)?dpi:100;
      const profiles=new Map(items.map(item=>[item.id,readRangeTokenProfile(item.metadata)]));
-     const active=items.filter(i=>{const p=profiles.get(i.id)!;return p.circles||p.arrows||p.ribbon&&!!p.ribbonPoint;});
+     const active=items.filter(i=>{const p=profiles.get(i.id)!;return p.circles||p.arrows||p.ribbon&&!!p.ribbonPoint||p.reachObjects.some(o=>o.show);});
      const geometry=active.length?await itemsToTrackedItems(items.some(i=>profiles.get(i.id)!.arrows)?items:active):[];
      const byId=new Map(geometry.map(g=>[g.itemId,g]));
      for(const item of active){
@@ -106,6 +108,19 @@ export function setupRangeOverlayBackground(){
         const radius=radii[n],key=item.id+"/circle/"+n,width=Math.max(2,cell*.035);
         const signature=JSON.stringify([center,radius,width,COLORS[n]]);
         desired.push({key,signature,build:()=>ring(center,radius,COLORS[n],key,signature,width)});
+       }
+      }
+      for(const obj of p.reachObjects.filter(o=>o.show)){
+       const factors=reachFactors(obj,grid),name=obj.id==="builtin-fist"?(language==="fr"?"Poing":"Fist"):obj.name;
+       for(const factor of [...factors].reverse()){
+        const key=item.id+"/reach/"+obj.id+"/"+factor.factor,width=Math.max(2,cell*.035);
+        const signature=JSON.stringify([center,factor.radius,factor.color,width]);
+        desired.push({key,signature,build:()=>ring(center,factor.radius,factor.color,key,signature,width)});
+        const penalty=factor.penalty===0?"0":"−"+Math.abs(factor.penalty);
+        const text=name+" · "+formatNumber(factor.meters,language)+" m · "+penalty;
+        const font=Math.max(12,cell*.16),textWidth=Math.max(font*4,text.length*font*.85),height=font*1.5;
+        const labelKey=key+"/label",labelSignature=JSON.stringify([center,factor.radius,text,font,factor.color]);
+        desired.push({key:labelKey,signature:labelSignature,build:()=>buildText().textType("PLAIN").plainText(text).fontSize(font).fontWeight(700).fontFamily("Arial").lineHeight(1).padding(0).width(textWidth).height(height).textAlign("CENTER").textAlignVertical("MIDDLE").fillColor(factor.color).strokeColor("#161923").strokeOpacity(1).strokeWidth(Math.max(2,font*.16)).position({x:center.x-textWidth/2,y:center.y-factor.radius-height/2}).layer("TEXT").locked(true).disableHit(true).metadata({[KEY]:{key:labelKey,signature:labelSignature}}).build()});
        }
       }
       const prefs={measurementMode:p.mode,defaultUnit:p.distanceUnit,presets:[]};

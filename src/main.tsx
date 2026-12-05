@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import {ReachLibraryApp} from "./features/range/components/ReachLibraryApp";
 import { AppPreferencesProvider } from "./core/preferences/AppPreferencesProvider";
 import { setupStatBackground } from "./features/stats/background/setupStatBackground";
 import { StatConditionContextAccessGate } from "./features/stats/context/StatConditionContextAccessGate";
@@ -27,7 +28,9 @@ if (view === "background") {
   setupTokenToolsBackground();
 } else {
   const page =
-    view === "stats-conditions" ? (
+    view === "reach-library" ? (
+      <ReachLibraryApp />
+    ) : view === "stats-conditions" ? (
       <StatConditionContextAccessGate />
     ) : view === "stats-trackers" ? (
       <StatTrackerContextMenuApp />

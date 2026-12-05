@@ -102,6 +102,25 @@ const dictionary:LocaleDictionary={
   "range.multipleActions": "actions",
   "range.notSelected": "Non sélectionné",
   "range.choosePreset": "Appliquer un preset…",
-  "range.mapArrows": "Flèches sur la carte"
+  "range.mapArrows": "Flèches sur la carte",
+  "range.reachLibrary": "Gérer les presets de portée",
+  "range.libraryHelp": "Crée des catégories et des objets réutilisables. Les objets déjà ajoutés aux tokens conservent leurs propres valeurs.",
+  "range.closeLibrary": "Fermer",
+  "range.categoryName": "Nom de la catégorie",
+  "range.addCategory": "Créer une catégorie",
+  "range.renameCategory": "Modifier la catégorie",
+  "range.removeCategory": "Supprimer la catégorie",
+  "range.newObject": "Créer un objet",
+  "range.editObject": "Modifier l’objet",
+  "range.removeObject": "Retirer l’objet",
+  "range.libraryDeleteConfirm": "Supprimer de la bibliothèque ? Les objets déjà ajoutés aux tokens restent conservés.",
+  "range.contact": "Contact",
+  "range.rangeMeters": "Facteur de portée (m)",
+  "range.description": "Description",
+  "range.equipObject": "Ajouter un objet",
+  "range.chooseObject": "Choisir un objet du preset…",
+  "range.fist": "Poing",
+  "range.reachCircles": "Cercles de portée",
+  "range.factor": "Facteur"
 };
 export default dictionary;

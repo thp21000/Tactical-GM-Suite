@@ -39,3 +39,16 @@ export async function prepareRangePoint(id:string){
  // Only activate a mode if its parent tool is already selected.
  if(await OBR.tool.getActiveTool()===RANGE_POINT_TOOL)await OBR.tool.activateMode(RANGE_POINT_TOOL,RANGE_POINT_MODE);
 }
+
+export async function changeReachObjects(id:string,change:(objects:RangeTokenProfile["reachObjects"])=>RangeTokenProfile["reachObjects"]){
+ if(await OBR.player.getRole()!=="GM")throw Error("GM only");
+ if(!rangeParticipantMap(await readInitiativeState()).has(id))throw Error("Token is not in Initiative");
+ await OBR.scene.items.updateItems([id],drafts=>{
+  for(const item of drafts){
+   if(!isSupportedTacticalTokenItem(item))continue;
+   const profile=readRangeTokenProfile(item.metadata);
+   const next=readRangeTokenProfile({[RANGE_TOKEN_PROFILE_KEY]:{...profile,reachObjects:change(profile.reachObjects)}});
+   item.metadata[RANGE_TOKEN_PROFILE_KEY]=JSON.parse(JSON.stringify(next));
+  }
+ });
+}
