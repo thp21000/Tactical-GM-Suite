@@ -593,3 +593,8 @@ Le champ semanticRole (none/hp/ac/tempHp) est indépendant du nom/icône : HP un
 ## Distance / Déplacement / Portée (0.4.14)
 
 Les trois vues sont basées sur les instances suivies dans Stats de la scène courante. Configuration de mesure et de déplacement dans la métadonnée dédiée du token (range-token-profile), distincte des données Stats et Initiative ; retrait du suivi ne supprime pas le profil. Le background reconstruit uniquement les overlays locaux du MJ à partir des profils de tokens visibles et suivis. Ruban natif vers un point de carte fixe, trois contours de déplacement cumulés, aucune modification de position des tokens. Les origines/cibles sont sélectionnées depuis Tactical GM Suite ; les distances automatiques utilisent les tokens visibles, sans sélection manuelle. Portée simple en attendant un chantier dédié. Pas de pathfinding ni visibilité dynamique calculée. Ne pas replacer des menus contextuels autonomes ou des listes déroulantes de sélection.
+
+
+### Correction de la source Range (0.4.15)
+
+La référence précédente aux tokens suivis dans Stats est remplacée : les trois onglets Distance / Déplacement / Portée sont alimentés uniquement par les participants Initiative liés à un item dans la scène. Les overlays MJ ne concernent que les participants actifs dont l'item est visible. Les distances vers les autres tokens et les flèches utilisent le même filtre. Le profil de token reste indépendant et persistant. Le ruban utilise deux modes de placement et une flèche avec libellé central ; les flèches inter-participants ont leur propre activation enregistrée. Aucune nouvelle fonction avancée de portée.

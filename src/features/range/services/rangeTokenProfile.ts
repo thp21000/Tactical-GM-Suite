@@ -6,7 +6,7 @@ export type RangePoint={x:number;y:number};
 export type RangeTokenProfile={
  speed:number; movementUnit:RangeDistanceUnit; terrain:1|2|3;
  circles:boolean; ribbon:boolean; ribbonPoint?:RangePoint;
- distances:boolean; distanceUnit:RangeDistanceUnit; mode:RangeMeasurementMode;
+ distances:boolean; arrows:boolean; distanceUnit:RangeDistanceUnit; mode:RangeMeasurementMode;
  originAt:number; target:boolean; reachValue:number; reachUnit:RangeDistanceUnit;
 };
 const finite=(v:unknown,fallback:number)=>typeof v==="number"&&Number.isFinite(v)&&v>=0?v:fallback;
@@ -16,7 +16,7 @@ export function readRangeTokenProfile(metadata:Record<string,unknown>):RangeToke
  const point=p.ribbonPoint;
  return {speed:finite(p.speed,6),movementUnit:unit(p.movementUnit,"grid"),terrain:p.terrain===2||p.terrain===3?p.terrain:1,
  circles:p.circles===true,ribbon:p.ribbon===true,ribbonPoint:point&&Number.isFinite(point.x)&&Number.isFinite(point.y)?{x:point.x,y:point.y}:undefined,
- distances:p.distances===true,distanceUnit:unit(p.distanceUnit,"grid"),mode:p.mode==="edge-to-edge"?"edge-to-edge":"center-to-center",
+ distances:p.distances===true,arrows:p.arrows===true,distanceUnit:unit(p.distanceUnit,"grid"),mode:p.mode==="edge-to-edge"?"edge-to-edge":"center-to-center",
  originAt:finite(p.originAt,0),target:p.target===true,reachValue:finite(p.reachValue,6),reachUnit:unit(p.reachUnit,"grid")};
 }
 export function movementRadii(p:RangeTokenProfile,grid:RangeGridInfo):number[]{

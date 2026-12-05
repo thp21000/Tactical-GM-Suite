@@ -9,7 +9,10 @@ import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {useObrGridScale} from "./hooks/useObrGridScale";
 import {useObrSceneItems} from "./hooks/useObrSceneItems";
 import {itemsToTrackedItems} from "./services/rangeItemSelection";
-import {isRangeTracked,updateRangeToken,prepareRangePoint} from "./services/rangeTokenActions";
+import {updateRangeToken,prepareRangePoint} from "./services/rangeTokenActions";
+import {readInitiativeState,subscribeToInitiativeState} from "../initiative/services/initiativeStorage";
+import type {InitiativeEncounterState} from "../initiative/initiativeTypes";
+import {rangeParticipantMap,rangeParticipantListed,rangeParticipantVisible} from "./services/rangeInitiativeMembership";
 import {readRangeTokenProfile,selectedRangeOrigin,type RangeTokenProfile} from "./services/rangeTokenProfile";
 import {createRangePreset,defaultRangePresets} from "./services/rangePresets";
 import {readRangePreferences,writeRangePreferences} from "./services/rangeStorage";
@@ -39,13 +42,23 @@ export function RangePage({obr}:{obr:ObrReadyState}){
    void OBR.player.getRole().then(r=>{if(active&&initial===revision)setRole(r);}).catch(()=>undefined);
    return()=>{active=false;off();};
  },[obr.isReady]);
- const all=useMemo(()=>scene.items.filter(isSupportedTacticalTokenItem).filter(i=>role==="GM"||role==="PLAYER"&&i.visible!==false),[scene.items,role]);
- const tracked=useMemo(()=>all.filter(isRangeTracked).sort((a,b)=>tokenName(a).localeCompare(tokenName(b),language)),[all,language]);
- const visible=all.filter(i=>i.visible!==false);
- const origin=selectedRangeOrigin(tracked);
- const targets=tracked.filter(i=>i.visible!==false&&i.id!==origin?.id&&readRangeTokenProfile(i.metadata).target);
+ const [encounter,setEncounter]=useState<InitiativeEncounterState|null>(null);
+ useEffect(()=>{
+   setEncounter(null);
+   if(!obr.isReady)return;
+   let active=true,changed=false;
+   const off=subscribeToInitiativeState(s=>{changed=true;if(active)setEncounter(s);});
+   void readInitiativeState().then(s=>{if(active&&!changed)setEncounter(s);}).catch(()=>undefined);
+   return()=>{active=false;off();};
+ },[obr.isReady]);
+ const members=useMemo(()=>rangeParticipantMap(encounter),[encounter]);
+ const all=useMemo(()=>scene.items.filter(isSupportedTacticalTokenItem).filter(i=>role!==null&&rangeParticipantListed(members.get(i.id),i.visible!==false,role==="GM")),[scene.items,role,members]);
+ const tracked=useMemo(()=>[...all].sort((a,b)=>tokenName(a).localeCompare(tokenName(b),language)),[all,language,members]);
+ const visible=all.filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,role==="GM"));
+ const origin=selectedRangeOrigin(visible);
+ const targets=visible.filter(i=>i.id!==origin?.id&&readRangeTokenProfile(i.metadata).target);
  const needsGeometry=view==="distance"?tracked.some(i=>readRangeTokenProfile(i.metadata).distances||readRangeTokenProfile(i.metadata).ribbon):view==="reach"&&!!origin;
- const geometryItems=needsGeometry?all.filter(i=>i.visible!==false||isRangeTracked(i)):[];
+ const geometryItems=needsGeometry?visible:[];
  // Only geometry changes trigger expensive bounds lookups, not Stats counters.
  const signature=JSON.stringify(geometryItems.map(i=>[i.id,i.name,i.position,i.scale,i.rotation,i.visible,"image" in i?i.image:null,"grid" in i?i.grid:null]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
  const [geometry,setGeometry]=useState<{signature:string;items:RangeTrackedItem[]}>({signature:"",items:[]});
@@ -67,8 +80,9 @@ export function RangePage({obr}:{obr:ObrReadyState}){
    try{await prepareRangePoint(id);setArmed(id);}
    catch(e){setError(e instanceof Error?e.message:String(e));}
  }
- function tokenName(item:Item){return readEmbeddedStatToken(item)?.name||item.name||item.id;}
- const ready=scene.itemsReady&&role!==null;
+ function tokenName(item:Item){return members.get(item.id)?.name||readEmbeddedStatToken(item)?.name||item.name||item.id;}
+ useEffect(()=>{if(armed){const item=tracked.find(i=>i.id===armed);if(!item)setArmed(null);}},[armed,tracked]);
+ const ready=scene.itemsReady&&role!==null&&encounter!==null;
  const tabs=[{id:"distance",Icon:Ruler},{id:"movement",Icon:Footprints},{id:"reach",Icon:Crosshair}] as const;
  return <div className="core-ws range-ws" data-ui-scroll-view={view}>
    <header className="core-ws-heading"><div><h1>{tr("title")}</h1><p>{tr("subtitle")}</p></div><Ruler size={21}/></header>
@@ -81,7 +95,7 @@ export function RangePage({obr}:{obr:ObrReadyState}){
     {!isGm&&role!==null?<p>{tr("readOnly")}</p>:null}
    </section>
    {error?<div className="core-ws-surface core-ws-error" role="alert">{tr("saveError")} {error}</div>:null}
-   {!ready?<p role="status">{tr(obr.isReady?"loading":"offline")}</p>:!tracked.length?<div className="core-ws-surface"><p>{tr("noTracked")}</p></div>:tracked.map(item=><RangeTokenCard key={item.id} id={item.id} name={tokenName(item)} type={readEmbeddedStatToken(item)?.tokenType??"other"} hidden={item.visible===false}
+   {!ready?<p role="status">{tr(obr.isReady?"loading":"offline")}</p>:!tracked.length?<div className="core-ws-surface"><p>{tr("noTracked")}</p></div>:tracked.map(item=><RangeTokenCard key={item.id} id={item.id} name={tokenName(item)} type={members.get(item.id)?.type??readEmbeddedStatToken(item)?.tokenType??"other"} hidden={!rangeParticipantVisible(members.get(item.id),item.visible!==false,isGm)}
     profile={readRangeTokenProfile(item.metadata)} view={view} isGm={isGm} grid={grid} geometry={resolved.get(item.id)}
     others={(view==="reach"?targets:visible).filter(i=>i.id!==item.id).flatMap(i=>{const g=resolved.get(i.id);return g?[{...g,name:tokenName(i)}]:[];})}
     isOrigin={origin?.id===item.id} isTarget={targets.some(i=>i.id===item.id)} geometryPending={needsGeometry&&geometry.signature!==signature}

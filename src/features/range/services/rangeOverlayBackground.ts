@@ -1,43 +1,86 @@
-import OBR,{buildRuler,buildPath,Command,type Item} from "@owlbear-rodeo/sdk";
+import OBR,{buildPath,buildText,Command,type Item} from "@owlbear-rodeo/sdk";
 import {readPreferences} from "../../../core/storage/preferences";
-import {isRangeTracked,updateRangeToken,RANGE_POINT_TOOL,RANGE_POINT_MODE} from "./rangeTokenActions";
-import {readRangeTokenProfile,movementRadii,type RangePoint} from "./rangeTokenProfile";
-import {formatNumber,validDpi,parseGridScale,convertGridToFeet,convertGridToMeters} from "./rangeUnits";
+import {isSupportedTacticalTokenItem} from "../../../core/tokens/tokenEligibility";
+import {readInitiativeState,subscribeToInitiativeState} from "../../initiative/services/initiativeStorage";
+import {rangeParticipantMap,rangeParticipantVisible,uniqueArrowOwner} from "./rangeInitiativeMembership";
+import {updateRangeToken,RANGE_POINT_TOOL,RANGE_POINT_MODE,RANGE_SOURCE_MODE} from "./rangeTokenActions";
+import {readRangeTokenProfile,movementRadii,selectedRangeOrigin,RANGE_TOKEN_PROFILE_KEY,type RangePoint} from "./rangeTokenProfile";
+import {formatDistance,validDpi} from "./rangeUnits";
+import {createMeasurement} from "./rangeGeometry";
+import {itemsToTrackedItems} from "./rangeItemSelection";
+import {arrowGeometry} from "./rangeArrowGeometry";
 import {RANGE_ORIGIN_CONTEXT_MENU_ID,RANGE_TARGET_CONTEXT_MENU_ID,RANGE_CLEAR_TARGETS_CONTEXT_MENU_ID} from "../rangeConstants";
-import type {RangeGridInfo,RangeDistanceUnit} from "../rangeTypes";
 const KEY="fr.quentin.tactical-gm-suite/range-overlay";
 const COLORS=["#50d88a","#ffbd50","#f05b61"];
 type Plan={key:string;signature:string;build:()=>Item};
-function label(a:RangePoint,b:RangePoint,unit:RangeDistanceUnit,grid:RangeGridInfo,language:"fr"|"en"){
- const px=Math.hypot(a.x-b.x,a.y-b.y),cells=validDpi(grid.dpi)?px/grid.dpi:undefined,scale=parseGridScale(grid.rawScale);
- const value=unit==="pixels"?px:unit==="grid"?cells:unit==="feet"?convertGridToFeet(cells,scale):convertGridToMeters(cells,scale);
- return value===undefined?formatNumber(px,language)+" px":formatNumber(value,language)+" "+(unit==="grid"?(language==="fr"?"cases":"cells"):unit==="feet"?"ft":unit==="meters"?"m":"px");
-}
+type Commands=Parameters<ReturnType<typeof buildPath>["commands"]>[0];
 function ring(center:RangePoint,radius:number,color:string,key:string,signature:string,width:number){
  const k=radius*0.5522847498307936;
- // Path local coordinates have the same origin as the token center.
- const commands=[[Command.MOVE,radius,0],[Command.CUBIC,radius,k,k,radius,0,radius],[Command.CUBIC,-k,radius,-radius,k,-radius,0],[Command.CUBIC,-radius,-k,-k,-radius,0,-radius],[Command.CUBIC,k,-radius,radius,-k,radius,0],[Command.CLOSE]] as Parameters<ReturnType<typeof buildPath>["commands"]>[0];
+ const commands=[[Command.MOVE,radius,0],[Command.CUBIC,radius,k,k,radius,0,radius],[Command.CUBIC,-k,radius,-radius,k,-radius,0],[Command.CUBIC,-radius,-k,-k,-radius,0,-radius],[Command.CUBIC,k,-radius,radius,-k,radius,0],[Command.CLOSE]] as Commands;
  return buildPath().commands(commands).fillOpacity(0).strokeColor(color).strokeOpacity(.9).strokeWidth(width).position(center).layer("DRAWING").locked(true).disableHit(true).metadata({[KEY]:{key,signature}}).build();
+}
+function addArrow(plans:Plan[],key:string,a:RangePoint,b:RangePoint,measurement:string,dpi:number,both:boolean,color:string){
+ const size=Math.max(10,dpi*.19),width=Math.max(2,dpi*.035),font=Math.max(12,dpi*.19);
+ const {mid,segments}=arrowGeometry(a,b,size,both);
+ const signature=JSON.stringify([a,b,measurement,dpi,both,color]);
+ if(segments.length){
+  const commands=segments.flatMap(([start,end])=>[[Command.MOVE,start.x-a.x,start.y-a.y],[Command.LINE,end.x-a.x,end.y-a.y]]) as Commands;
+  const lineKey=key+"/line";
+  plans.push({key:lineKey,signature,build:()=>buildPath().commands(commands).fillOpacity(0).strokeColor(color).strokeOpacity(.95).strokeWidth(width).position(a).layer("DRAWING").locked(true).disableHit(true).metadata({[KEY]:{key:lineKey,signature}}).build()});
+ }
+ const textKey=key+"/label",textWidth=Math.max(font*4,measurement.length*font*1.1),height=font*1.65;
+ plans.push({key:textKey,signature,build:()=>buildText().textType("PLAIN").plainText(measurement).fontSize(font).fontWeight(700).fontFamily("Arial").lineHeight(1).padding(0).width(textWidth).height(height).textAlign("CENTER").textAlignVertical("MIDDLE").fillColor("#ffffff").strokeColor("#161923").strokeOpacity(1).strokeWidth(Math.max(2,font*.16)).position({x:mid.x-textWidth/2,y:mid.y-height/2}).layer("TEXT").locked(true).disableHit(true).metadata({[KEY]:{key:textKey,signature}}).build()});
 }
 export function setupRangeOverlayBackground(){
  OBR.onReady(()=>{
-  // Retire the obsolete independent context menu entries.
   for(const id of [RANGE_ORIGIN_CONTEXT_MENU_ID,RANGE_TARGET_CONTEXT_MENU_ID,RANGE_CLEAR_TARGETS_CONTEXT_MENU_ID])void OBR.contextMenu.remove(id).catch(()=>undefined);
-  const icon=new URL(import.meta.env.BASE_URL+"icon.svg",window.location.origin).href;
-  const fr=readPreferences().language==="fr";
+  const icon=new URL(import.meta.env.BASE_URL+"range-point.svg",window.location.origin).href;
+  const sourceIcon=new URL(import.meta.env.BASE_URL+"range-source.svg",window.location.origin).href;
+  const fr=()=>readPreferences().language==="fr";
+  const notify=(messageFr:string,messageEn:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>OBR.notification.show(fr()?messageFr:messageEn,variant).catch(()=>undefined);
+  const visibleMembers=async()=>{
+    const members=rangeParticipantMap(await readInitiativeState());
+    return (await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem).filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,true));
+  };
+  const choose=async(id:string)=>{
+    const items=await visibleMembers();
+    const item=items.find(i=>i.id===id);
+    if(!item){await notify("Choisis un token visible dans Initiative.","Choose a visible Initiative token.","ERROR");return;}
+    await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:id});
+    await OBR.tool.activateMode(RANGE_POINT_TOOL,RANGE_POINT_MODE);
+    await notify("Ruban : clique sur le point de destination.","Ruler: click the destination point.");
+  };
+  const place=async(point:RangePoint)=>{
+    if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||await OBR.player.getRole()!=="GM")return;
+    const items=await visibleMembers();
+    const metadata=await OBR.tool.getMetadata(RANGE_POINT_TOOL);
+    const selection=await OBR.player.getSelection();
+    const selected=selection?.length===1?items.find(i=>i.id===selection[0]):undefined;
+    const explicit=items.find(i=>i.id===metadata.tokenId);
+    // No ambiguous guessing if multiple candidates exist and none was selected.
+    const item=explicit??selected??selectedRangeOrigin(items)??(items.length===1?items[0]:undefined);
+    if(!item){await notify("Ruban : clique sur « Choisir le token », puis sur un participant.","Ruler: click Choose token, then a participant.","ERROR");return;}
+    await updateRangeToken(item.id,{ribbon:true,ribbonPoint:{x:point.x,y:point.y}});
+    await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:item.id});
+    await notify("Point de mesure enregistré.","Measurement point saved.","SUCCESS");
+  };
+  const report=(error:unknown)=>{console.warn("[Range tool]",error);void notify("Échec du placement du ruban.","Failed to place the ruler.","ERROR");};
   const register=async()=>{
-   await OBR.tool.create({id:RANGE_POINT_TOOL,icons:[{icon,label:fr?"Point de mesure Tactical GM":"Tactical GM measure point",filter:{roles:["GM"]}}],defaultMode:RANGE_POINT_MODE});
-   await OBR.tool.createMode({id:RANGE_POINT_MODE,icons:[{icon,label:fr?"Placer le point":"Place point",filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],onToolClick(context,event){
-    const id=context.metadata.tokenId;
-    if(typeof id==="string"&&Number.isFinite(event.pointerPosition.x)&&Number.isFinite(event.pointerPosition.y)){
-     void updateRangeToken(id,{ribbon:true,ribbonPoint:{...event.pointerPosition}}).catch(error=>console.warn("[Range point]",error));
-    }
+   await OBR.tool.create({id:RANGE_POINT_TOOL,icons:[{icon,label:fr()?"Point de mesure Tactical GM":"Tactical GM measure point",filter:{roles:["GM"]}}],defaultMode:RANGE_POINT_MODE,defaultMetadata:{tokenId:""}});
+   await OBR.tool.createMode({id:RANGE_SOURCE_MODE,icons:[{icon:sourceIcon,label:fr()?"Choisir le token":"Choose token",filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],onToolClick(_,event){
+    if(event.target)void choose(event.target.id).catch(report);
+    else void notify("Clique sur un participant visible.","Click a visible participant.","ERROR");
     return false;
    }});
+   await OBR.tool.createMode({id:RANGE_POINT_MODE,icons:[{icon,label:fr()?"Placer le point":"Place point",filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
+    onActivate(){void notify("Ruban : clique sur la carte. Pour changer de token, utilise « Choisir le token ».","Ruler: click the map. To change token, use Choose token.");},
+    onToolClick(_,event){void place(event.pointerPosition).catch(report);return false;},
+    onToolDragEnd(_,event){void place(event.pointerPosition).catch(report);}
+   });
   };
-  void register().catch(error=>console.warn("[Range tool]",error));
-  let timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false,revision=0,sceneSignature="";
-  const schedule=()=>{revision++;if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>void flush(),120);};
+  void register().catch(report);
+  let timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false,revision=0,sceneSignature="",memberSignature="";
+  const schedule=()=>{revision++;if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>void flush(),100);};
   async function flush(){
    timer=undefined;if(running){dirty=true;return;}running=true;const epoch=revision;
    try{
@@ -46,26 +89,40 @@ export function setupRangeOverlayBackground(){
     const existing=(await OBR.scene.local.getItems()).filter(i=>i.metadata[KEY]!==undefined);
     const desired:Plan[]=[];
     if(isGm){
-     const items=(await OBR.scene.items.getItems()).filter(isRangeTracked).filter(i=>i.visible!==false);
+     const items=await visibleMembers();
      const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
-     const grid={dpi,rawScale:scale.raw},language=readPreferences().language;
-     for(const item of items){
-      const p=readRangeTokenProfile(item.metadata);
-      if(!p.circles&&(!p.ribbon||!p.ribbonPoint))continue;
-      let center:RangePoint;
-      try{center=(await OBR.scene.items.getItemBounds([item.id])).center;}catch{center=item.position;}
+     const grid={dpi,rawScale:scale.raw},language=readPreferences().language,cell=validDpi(dpi)?dpi:100;
+     const profiles=new Map(items.map(item=>[item.id,readRangeTokenProfile(item.metadata)]));
+     const active=items.filter(i=>{const p=profiles.get(i.id)!;return p.circles||p.arrows||p.ribbon&&!!p.ribbonPoint;});
+     const geometry=active.length?await itemsToTrackedItems(items.some(i=>profiles.get(i.id)!.arrows)?items:active):[];
+     const byId=new Map(geometry.map(g=>[g.itemId,g]));
+     for(const item of active){
+      const p=profiles.get(item.id)!,origin=byId.get(item.id);
+      if(!origin)continue;
+      const center=origin.center;
       if(p.circles){
        const radii=movementRadii(p,grid);
        for(let n=radii.length-1;n>=0;n--){
-        const radius=radii[n],key=item.id+"/circle/"+n,width=Math.max(2,(validDpi(dpi)?dpi:100)*.035);
+        const radius=radii[n],key=item.id+"/circle/"+n,width=Math.max(2,cell*.035);
         const signature=JSON.stringify([center,radius,width,COLORS[n]]);
         desired.push({key,signature,build:()=>ring(center,radius,COLORS[n],key,signature,width)});
        }
       }
+      const prefs={measurementMode:p.mode,defaultUnit:p.distanceUnit,presets:[]};
       if(p.ribbon&&p.ribbonPoint){
-       const point=p.ribbonPoint,key=item.id+"/ribbon",measurement=label(center,point,p.distanceUnit,grid,language);
-       const signature=JSON.stringify([center,point,measurement]);
-       desired.push({key,signature,build:()=>buildRuler().startPosition(center).endPosition(point).measurement(measurement).variant("FILLED").layer("RULER").locked(true).disableHit(true).metadata({[KEY]:{key,signature}}).build()});
+       const point=p.ribbonPoint;
+       const m=createMeasurement(origin,{id:"point",itemId:"point",name:"",center:point},grid,{...prefs,measurementMode:"center-to-center"});
+       addArrow(desired,item.id+"/ribbon",center,point,formatDistance(m,p.distanceUnit,language),cell,false,"#e5c986");
+      }
+      if(p.arrows){
+       for(const target of geometry){
+        if(target.itemId===item.id)continue;
+        const other=profiles.get(target.itemId)!;
+        if(!uniqueArrowOwner(item.id,target.itemId,other.arrows))continue;
+        const m=createMeasurement(origin,target,grid,prefs);
+        const text=formatDistance(m,p.distanceUnit,language)+(m.usedCenterFallback?"*":"");
+        addArrow(desired,"pair/"+[item.id,target.itemId].sort().join("/"),center,target.center,text,cell,other.arrows,"#90caff");
+       }
       }
      }
     }
@@ -84,8 +141,12 @@ export function setupRangeOverlayBackground(){
    }catch(error){console.warn("[Range overlays]",error);}
    finally{running=false;if(dirty){dirty=false;schedule();}}
   }
+  subscribeToInitiativeState(state=>{
+   const signature=JSON.stringify([...rangeParticipantMap(state)].map(([id,p])=>[id,p.isActive,p.isHiddenFromPlayers]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+   if(signature!==memberSignature){memberSignature=signature;schedule();}
+  });
   OBR.scene.items.onChange(items=>{
-   const signature=JSON.stringify(items.filter(isRangeTracked).map(i=>[i.id,i.visible,i.position,i.scale,i.rotation,i.metadata["fr.quentin.tactical-gm-suite/range-token-profile"]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+   const signature=JSON.stringify(items.filter(isSupportedTacticalTokenItem).map(i=>[i.id,i.visible,i.position,i.scale,i.rotation,i.metadata[RANGE_TOKEN_PROFILE_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
    if(signature!==sceneSignature){sceneSignature=signature;schedule();}
   });
   OBR.scene.grid.onChange(schedule);

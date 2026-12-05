@@ -361,7 +361,7 @@ export function TokenToolsPopoverApp() {
           url.searchParams.set("itemId",item.id);url.searchParams.set("groupDialog","1");
           await OBR.modal.open({id:GROUP_MODAL_ID,url:url.href,width:360,height:300});
         })}>{inGroup?<Minus size={16}/>:<Plus size={16}/>}<span>{t(inGroup?"tokenTools.initiative.groupRemove":"tokenTools.initiative.groupAdd")}</span>{inGroup?<span/>:<ChevronRight size={15}/>}</button>:null}
-        {tracked?<><button className="token-tools__row" type="button" disabled={busy} onClick={()=>void run(async()=>{
+        {inInitiative?<><button className="token-tools__row" type="button" disabled={busy} onClick={()=>void run(async()=>{
           if(rangeProfile.originAt>0)await updateRangeToken(item.id,{originAt:0});else await setRangeOrigin(item.id);
         })}>{rangeProfile.originAt>0?<Minus size={16}/>:<Plus size={16}/>}<span>{t(rangeProfile.originAt>0?"tokenTools.range.clearOrigin":"tokenTools.range.origin")}</span><span/></button>
         {rangeProfile.originAt===0?<button className="token-tools__row" type="button" disabled={busy} onClick={()=>void run(()=>updateRangeToken(item.id,{target:!rangeProfile.target}))}>{rangeProfile.target?<Minus size={16}/>:<Plus size={16}/>}<span>{t(rangeProfile.target?"tokenTools.range.removeTarget":"tokenTools.range.target")}</span><span/></button>:null}</>:null}

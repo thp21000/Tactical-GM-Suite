@@ -817,7 +817,7 @@ test("range token profile persists independently across copies and computes thre
  const {RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfile,movementRadii,selectedRangeOrigin}=await import("../src/features/range/services/rangeTokenProfile.ts");
  const defaults=readRangeTokenProfile({});
  assert.equal(defaults.speed,6);assert.equal(defaults.circles,false);
- const data={speed:25,movementUnit:"feet",terrain:2,circles:true,ribbon:true,ribbonPoint:{x:123,y:-456},distances:true,distanceUnit:"meters",mode:"edge-to-edge",originAt:1234,target:false,reachValue:30,reachUnit:"feet"};
+ const data={speed:25,movementUnit:"feet",terrain:2,circles:true,ribbon:true,ribbonPoint:{x:123,y:-456},distances:true,arrows:false,distanceUnit:"meters",mode:"edge-to-edge",originAt:1234,target:false,reachValue:30,reachUnit:"feet"};
  const meta={[RANGE_TOKEN_PROFILE_KEY]:data};
  const copied=JSON.parse(JSON.stringify(meta));
  assert.deepEqual(readRangeTokenProfile(copied),data);
@@ -831,4 +831,35 @@ test("range token profile persists independently across copies and computes thre
  assert.equal(selectedRangeOrigin([{id:"b",metadata:meta},{id:"a",metadata:copied}]).id,"a");
  assert.equal(selectedRangeOrigin([{id:"a",metadata:{}}]),undefined);
  assert.equal(readRangeTokenProfile({[RANGE_TOKEN_PROFILE_KEY]:{speed:-1,terrain:4,ribbonPoint:{x:0,y:Infinity}}}).ribbonPoint,undefined);
+});
+
+test("range membership follows initiative instead of Stats and respects visibility",async()=>{
+ const {rangeParticipantMap,rangeParticipantListed,rangeParticipantVisible,uniqueArrowOwner}=await import("../src/features/range/services/rangeInitiativeMembership.ts");
+ const state={participants:[{sourceItemId:"solo",isActive:true,isHiddenFromPlayers:false},{sourceItemId:"staged",isActive:false,isHiddenFromPlayers:false},{sourceItemId:"hidden",isActive:true,isHiddenFromPlayers:true},{id:"manual"}]};
+ const members=rangeParticipantMap(state);
+ assert.deepEqual([...members.keys()],["solo","staged","hidden"]);
+ assert.equal(rangeParticipantListed(members.get("stats-only"),true,true),false);
+ assert.equal(rangeParticipantListed(members.get("staged"),false,true),true);
+ assert.equal(rangeParticipantListed(members.get("staged"),true,false),false);
+ assert.equal(rangeParticipantVisible(members.get("solo"),true,false),true);
+ assert.equal(rangeParticipantVisible(members.get("solo"),false,true),false);
+ assert.equal(rangeParticipantVisible(members.get("hidden"),true,false),false);
+ assert.equal(rangeParticipantVisible(members.get("staged"),true,true),false);
+ assert.equal(rangeParticipantMap({participants:[]}).has("solo"),false);
+ assert.equal(uniqueArrowOwner("a","b",true),true);
+ assert.equal(uniqueArrowOwner("b","a",true),false);
+ assert.equal(uniqueArrowOwner("b","a",false),true);
+});
+test("range arrows have central labels, one or two heads and safe zero-length geometry",async()=>{
+ const {arrowGeometry}=await import("../src/features/range/services/rangeArrowGeometry.ts");
+ const a={x:10,y:20},b={x:110,y:20};
+ const single=arrowGeometry(a,b,20,false);
+ assert.deepEqual(single.mid,{x:60,y:20});
+ assert.equal(single.segments.length,3);assert.deepEqual(single.segments[0],[a,b]);
+ const double=arrowGeometry(a,b,20,true);assert.equal(double.segments.length,5);
+ assert.equal(arrowGeometry(a,a,20,true).segments.length,0);
+ assert.ok(arrowGeometry(a,{x:11,y:20},20,true).segments.flat().every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
+ const {readRangeTokenProfile,RANGE_TOKEN_PROFILE_KEY}=await import("../src/features/range/services/rangeTokenProfile.ts");
+ assert.equal(readRangeTokenProfile({}).arrows,false);
+ assert.equal(readRangeTokenProfile({[RANGE_TOKEN_PROFILE_KEY]:{arrows:true}}).arrows,true);
 });

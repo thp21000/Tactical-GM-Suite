@@ -26,11 +26,13 @@ export function RangeTokenCard({id,name,type,hidden,profile:p,view,isGm,grid,geo
    <div className="range-toggle-row">
     <button className="range-toggle" type="button" disabled={!isGm} aria-pressed={p.ribbon} onClick={()=>p.ribbon?onPatch({ribbon:false}):p.ribbonPoint?onPatch({ribbon:true}):onPoint()}><Ruler size={14}/>{tr("ribbon")}</button>
     <button className="range-toggle" type="button" disabled={!isGm} aria-pressed={p.distances} onClick={()=>onPatch({distances:!p.distances})}><Crosshair size={14}/>{tr("visibleDistances")}</button>
+    <button className="range-toggle" type="button" disabled={!isGm} aria-pressed={p.arrows} onClick={()=>onPatch({arrows:!p.arrows})}>{tr("mapArrows")}</button>
     {p.ribbon&&p.ribbonPoint?<strong>{ribbonDistance}</strong>:null}
    </div>
    {armed?<p className="range-warning">{tr("pointHelp")}</p>:null}
+   {isGm&&p.ribbonPoint?<button type="button" onClick={onPoint}><MapPin size={14}/>{tr("changePoint")}</button>:null}
    {open?<div className="range-fields"><label className="range-field">{tr("mode")}<select disabled={!isGm} value={p.mode} onChange={e=>onPatch({mode:e.target.value==="edge-to-edge"?"edge-to-edge":"center-to-center"})}><option value="center-to-center">{tr("center")}</option><option value="edge-to-edge">{tr("edge")}</option></select></label><label className="range-field">{tr("unitLabel")}{unitSelect(p.distanceUnit,distanceUnit=>onPatch({distanceUnit}))}</label>
-    {isGm?<button className="range-primary" type="button" onClick={onPoint}><MapPin size={14}/>{tr(p.ribbonPoint?"changePoint":"choosePoint")}</button>:null}
+    {isGm&&!p.ribbonPoint?<button className="range-primary" type="button" onClick={onPoint}><MapPin size={14}/>{tr(p.ribbonPoint?"changePoint":"choosePoint")}</button>:null}
     {isGm&&p.ribbonPoint?<button type="button" onClick={()=>onPatch({ribbon:false,ribbonPoint:undefined})}>{tr("clearPoint")}</button>:null}</div>:null}
    {p.distances?<div className="range-token-results">{geometryPending?<p>{tr("calculating")}</p>:results.length?results.map(m=><div key={m.id} className="range-token-result"><span>{m.target.name}{m.usedCenterFallback?<small> · {tr("fallback")}</small>:null}</span><strong>{formatDistance(m,p.distanceUnit,language)}</strong></div>):<p>{tr("noVisibleTargets")}</p>}</div>:null}
   </>:view==="movement"?<>
