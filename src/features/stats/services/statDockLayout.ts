@@ -51,14 +51,15 @@ export const VALUE_ICON_RIGHT = VALUE_TILE_X + VALUE_TILE_SIZE * (1 + VALUE_ICON
 export const BAR_ICON_RIGHT = BAR_TILE_X + BAR_TILE_SIZE * (1 + BAR_ICON_RATIO) / 2;
 export const VALUE_ICON_SLOT = VALUE_ICON_RIGHT + (41 - VALUE_ICON_RIGHT) * 0.5;
 export const BAR_ICON_SLOT = BAR_ICON_RIGHT + (53 - BAR_ICON_RIGHT) * 0.5;
-export const VALUE_RIGHT_PADDING = 9 * 0.5;
-export const TOGGLE_RIGHT_PADDING = 2.7 * 0.5;
-export const BAR_RIGHT_PADDING = 10;
+// Common distance from the text's right edge to the outer painted stroke.
+export const PLATE_RIGHT_MARGIN = 7.5;
+export const PLATE_OUTER_INSET = 6 / 320;
+export const PLATE_INNER_INSET = 15 / 320;
+export const PLATE_MIN_INNER_MARGIN = 1.5;
 export const VALUE_LINE_FONT_SIZE = 18;
 export const VALUE_LINE_FONT_WEIGHT = 700;
 export const VALUE_LINE_SEPARATOR = "\u00a0";
 export const BAR_TEXT_GAP = 8;
-export const MIN_BAR_CONTENT_WIDTH = 76;
 export const DOCK_FONT_FAMILY = "Georgia";
 export const DOCK_NAME_WEIGHT = 650;
 export const DOCK_VALUE_WEIGHT = 760;
@@ -68,9 +69,14 @@ export const BAR_TEXT_Y = 11.5;
 export const BAR_TRACK_Y = 34;
 export const BAR_TRACK_HEIGHT = 10;
 
-// The existing SVG frame is inset from its logical bounds. A long label
-// needs sufficient room to avoid overlapping its outer stroke.
-const PLATE_INNER_EDGE_RATIO = 15 / 320;
+// Solve the margin against the visible border rather than the transparent SVG canvas.
+// A safety floor protects the inset inner stroke on exceptionally long plates.
+export function plateWidth(contentEnd: number): number {
+  return Math.max(
+    (contentEnd + PLATE_RIGHT_MARGIN) / (1 - PLATE_OUTER_INSET),
+    (contentEnd + PLATE_MIN_INNER_MARGIN) / (1 - PLATE_INNER_INSET),
+  );
+}
 
 export function tokenScale(bounds: BoundingBox, sceneDpi: number): number {
   const diameter = Math.max(bounds.width, bounds.height);
@@ -109,16 +115,6 @@ export function estimatedTextWidth(value: string, fontSize: number): number {
   return Math.ceil(units * fontSize * 1.08);
 }
 
-// The text box must be wide enough to prevent SDK line wrapping. Its
-// safety allowance is NOT part of the measured distance between glyphs.
-export function valueTextWidth(item: StatTokenSyncItem, fontSize: number, measure: DockTextMeasure = estimatedTextWidth): number {
-  const value = displayValue(item);
-  const digits = (value.match(/[0-9]/g) ?? []).length;
-  const other = Array.from(value).length - digits;
-  const safe = (digits * 0.68 + other * 0.45) * fontSize + 3;
-  return Math.max(12, Math.ceil(measure(value, fontSize, DOCK_VALUE_WEIGHT) + 4), Math.ceil(safe));
-}
-
 // A single native line, with a non-breaking space, delegates the exact
 // title/value spacing to Owlbear's own font renderer. Measurement is only
 // used for the plate, never to position the second part of the text.
@@ -131,24 +127,20 @@ export function valueGeometry(item: StatTokenSyncItem, measure: DockTextMeasure 
   const weight = toggle ? (item.enabled ? 700 : 580) : VALUE_LINE_FONT_WEIGHT;
   const textWidth = Math.max(0, measure(text, fontSize, weight));
   const textX = VALUE_ICON_SLOT;
-  const rightPadding = toggle ? TOGGLE_RIGHT_PADDING : VALUE_RIGHT_PADDING;
-  // Account for the inner stroke of the 320-wide SVG frame. There is no
-  // longer a separate numeric safety box adding empty visible space.
-  const width = (textX + textWidth + rightPadding) / (1 - PLATE_INNER_EDGE_RATIO);
-  return { name, text, fontSize, weight, textWidth, textX, width, rightPadding };
+  const width = plateWidth(textX + textWidth);
+  return { name, text, fontSize, weight, textWidth, textX, width };
 }
 
 export function barGeometry(item: StatTokenSyncItem, measure: DockTextMeasure = estimatedTextWidth) {
   const name = shortName(item.name, 16);
   const nameWidth = Math.max(0, measure(name, 18, DOCK_NAME_WEIGHT));
-  const nameBoxWidth = Math.max(14, nameWidth + 4);
-  const valueWidth = valueTextWidth(item, 18, measure);
+  const valueWidth = Math.max(0, measure(displayValue(item), 18, DOCK_VALUE_WEIGHT));
   const textX = BAR_ICON_SLOT;
   const valueX = textX + nameWidth + BAR_TEXT_GAP;
-  const trackWidth = Math.max(MIN_BAR_CONTENT_WIDTH, nameWidth + BAR_TEXT_GAP + valueWidth);
+  const trackWidth = nameWidth + BAR_TEXT_GAP + valueWidth;
   return {
-    name, textX, valueX, nameWidth, nameBoxWidth, valueWidth,
-    width: textX + trackWidth + BAR_RIGHT_PADDING,
+    name, textX, valueX, nameWidth, valueWidth,
+    width: plateWidth(valueX + valueWidth),
     height: BAR_HEIGHT, textY: BAR_TEXT_Y, textHeight: BAR_TEXT_HEIGHT,
     trackX: textX, trackY: BAR_TRACK_Y, trackWidth, trackHeight: BAR_TRACK_HEIGHT,
   };

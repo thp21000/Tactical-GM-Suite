@@ -231,9 +231,7 @@ function barItems(
   const geometry = cell.barGeometry ?? barGeometry(item);
   const contentX = x + geometry.textX * s;
   const value = displayValue(item);
-  const valueWidth = geometry.valueWidth * s;
   const valueX = x + geometry.valueX * s;
-  const nameWidth = geometry.nameWidth * s;
   const textHeight = geometry.textHeight * s;
   const textY = y + geometry.textY * s;
 
@@ -243,7 +241,7 @@ function barItems(
       `${baseId}-name`,
       geometry.name,
       { x: contentX, y: textY },
-      nameWidth,
+      "AUTO",
       textHeight,
       18 * s,
       COLOR_TEXT,
@@ -254,7 +252,7 @@ function barItems(
       `${baseId}-value`,
       value,
       { x: valueX, y: textY },
-      valueWidth,
+      "AUTO",
       textHeight,
       18 * s,
       COLOR_VALUE,

@@ -3,7 +3,7 @@ import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrde
 import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional} from "../src/features/stats/services/statTrackerNumbers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,TOGGLE_RIGHT_PADDING,VALUE_RIGHT_PADDING,VALUE_LINE_SEPARATOR,VALUE_LINE_FONT_SIZE,estimatedTextWidth,frameInset,ROW_GAP,AUDIENCE_GAP} from "../src/features/stats/services/statDockLayout.ts";
+import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,PLATE_RIGHT_MARGIN,PLATE_OUTER_INSET,PLATE_INNER_INSET,PLATE_MIN_INNER_MARGIN,plateWidth,VALUE_LINE_SEPARATOR,VALUE_LINE_FONT_SIZE,estimatedTextWidth,frameInset,ROW_GAP,AUDIENCE_GAP} from "../src/features/stats/services/statDockLayout.ts";
 import {planDockChanges,dockItemId,describeDockError,dockTrackerSignature,dockGeometrySignature,DOCK_ITEM_ID_MAX_LENGTH} from "../src/features/stats/services/statDockReconcile.ts";
 const item=(id,mode,extra={})=>({id,mode,visualType:mode==="value"?"counter":mode,name:id,value:2,...extra});
 const payload=items=>({items});
@@ -120,8 +120,7 @@ test("compact Stat Dock halves icon gaps and reduces bar height by ten percent",
  close(VALUE_ICON_SLOT-VALUE_ICON_RIGHT,(41-VALUE_ICON_RIGHT)/2);
  close(BAR_ICON_SLOT-BAR_ICON_RIGHT,(53-BAR_ICON_RIGHT)/2);
  close(ICON_UNIT_GAP,2);
- close(TOGGLE_RIGHT_PADDING,1.35);
- close(VALUE_RIGHT_PADDING,4.5);
+ close(PLATE_RIGHT_MARGIN,7.5);
  const bar=item("hp","bar",{name:"PV",current:27,max:27});
  const g=barGeometry(bar);
  close(g.height,50.4);
@@ -141,15 +140,13 @@ test("fixed and counter trackers use one complete line and a compact frame",()=>
    assert.equal(g.text,g.name+VALUE_LINE_SEPARATOR+"125");
    assert.equal(g.fontSize,VALUE_LINE_FONT_SIZE);
    assert.equal(g.textWidth,measure(g.text,g.fontSize));
-   assert.equal(g.rightPadding,4.5);
-   assert.ok(Math.abs(g.width*(1-15/320)-g.textX-g.textWidth-4.5)<1e-8);
+   assert.ok(Math.abs(g.width*(1-PLATE_OUTER_INSET)-g.textX-g.textWidth-PLATE_RIGHT_MARGIN)<1e-8);
    assert.equal(cellSize(tracker,1,measure).width,g.width);
    assert.deepEqual(dockLayout(payload([tracker]),2,measure).cells[0].valueGeometry,g);
  }
  const toggle=valueGeometry(item("shield","toggle",{name:"Bouclier",enabled:true}),measure);
  assert.equal(toggle.text,"Bouclier");
- assert.equal(toggle.rightPadding,1.35);
- assert.ok(Math.abs(toggle.width*(1-15/320)-toggle.textX-toggle.textWidth-1.35)<1e-8);
+ assert.ok(Math.abs(toggle.width*(1-PLATE_OUTER_INSET)-toggle.textX-toggle.textWidth-PLATE_RIGHT_MARGIN)<1e-8);
 });
 test("all numeric values are preserved in the complete single line, including 10–20",()=>{
  for(const visualType of ["readonly","counter"]) for(const value of [...Array.from({length:34},(_,i)=>i),125,-125,1.5,999999]){
@@ -188,4 +185,22 @@ test("visible vertical gaps are halved across plates, units and audience boundar
    }
  }
  assert.equal(ROW_GAP,1.25);assert.equal(AUDIENCE_GAP,.5);
+});
+
+test("all rectangular trackers share the same visible right margin for typical labels",()=>{
+ const measure=(text,size)=>text.length*size*.48;
+ const cases=[item("hp","bar",{name:"PV",current:27,max:27}),item("hp2","bar",{name:"PV Bouclier",current:0,max:0}),item("pvt","value",{name:"PVT",value:13}),item("ca","value",{name:"CA",visualType:"readonly",value:125}),item("ca2","value",{name:"CA Bouclier",visualType:"readonly",value:125}),item("toggle","toggle",{name:"Bouclier",enabled:true})];
+ for(const tracker of cases){
+   const g=tracker.mode==="bar"?barGeometry(tracker,measure):valueGeometry(tracker,measure);
+   const end=tracker.mode==="bar"?g.valueX+g.valueWidth:g.textX+g.textWidth;
+   assert.ok(Math.abs(g.width*(1-PLATE_OUTER_INSET)-end-PLATE_RIGHT_MARGIN)<1e-8);
+   assert.ok(g.width*(1-PLATE_INNER_INSET)-end>=PLATE_MIN_INNER_MARGIN-1e-8);
+ }
+});
+test("exceptionally long text keeps clearance from the inset frame stroke",()=>{
+ for(const end of [40,100,200,300,1000]){
+   const w=plateWidth(end);
+   assert.ok(w*(1-PLATE_OUTER_INSET)-end>=PLATE_RIGHT_MARGIN-1e-8);
+   assert.ok(w*(1-PLATE_INNER_INSET)-end>=PLATE_MIN_INNER_MARGIN-1e-8);
+ }
 });

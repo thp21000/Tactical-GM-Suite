@@ -7,7 +7,7 @@ import { getStatRoomSettings } from "./statRoomSettings";
 import { createTokenSyncPayloadForVisibility } from "./statTokenSync";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
 import { dockLayout, audienceOrigins, tokenScale, type PreparedAudience, type DockTextMeasure } from "./statDockLayout";
-import { createDockTextMeasure } from "./statDockTextMeasure";
+import { createDockTextMeasure, resolveDockTextMeasure, type DockTextRequest } from "./statDockTextMeasure";
 import { audienceItems } from "./statDockRender";
 import { planDockChanges, dockItemId, describeDockError, DOCK_ITEM_ID_MAX_LENGTH } from "./statDockReconcile";
 
@@ -254,8 +254,17 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     ]);
     if (!(sceneDpi > 0) || !Number.isFinite(sceneDpi)) throw new Error("DPI de scène invalide");
     const scale = tokenScale(bounds, sceneDpi);
-    const measure = createDockTextMeasure(scale);
-    const audiences = AUDIENCES.map(visibility => prepareAudience(token, visibility, scale, measure));
+    const fallback = createDockTextMeasure(scale);
+    const requests: DockTextRequest[] = [];
+    // Collect only the text actually displayed in the capped layouts.
+    const audiences = AUDIENCES.map(visibility => prepareAudience(token, visibility, scale, (text, fontSize, weight) => {
+      requests.push({text, fontSize, weight});
+      return fallback(text, fontSize, weight);
+    }));
+    const measure = await resolveDockTextMeasure(requests, scale, fallback);
+    for (const audience of audiences) {
+      if (audience.layout) audience.layout = dockLayout(audience.payload, scale, measure);
+    }
     const origins = audienceOrigins(bounds, audiences, settings.tokenStatsPosition, scale);
     // Build everything before changing the scene.
     stage = "construction";
