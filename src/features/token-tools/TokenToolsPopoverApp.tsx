@@ -20,6 +20,10 @@ import {
   assignTacticalTokenToPlayer,
   ensureCoreAssignmentForStatToken,
 } from "./tokenPlayerAssignmentIntegration";
+import {readInitiativeState,subscribeToInitiativeState,mutateInitiativeState} from "../initiative/services/initiativeStorage";
+import {addParticipants,removeParticipant} from "../initiative/services/initiativeEncounter";
+import {initiativeInputForItem} from "../initiative/services/initiativeSceneState";
+import type {InitiativeEncounterState} from "../initiative/initiativeTypes";
 import "./tokenToolsPopover.css";
 
 type ViewMode = "actions" | "players";
@@ -42,6 +46,7 @@ export function TokenToolsPopoverApp() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [mode, setMode] = useState<ViewMode>("actions");
   const [busy, setBusy] = useState(false);
+  const [initiative,setInitiative]=useState<InitiativeEncounterState|null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refreshItem = useCallback(async () => {
@@ -86,6 +91,7 @@ export function TokenToolsPopoverApp() {
     let unsubscribeParty: (() => void) | undefined;
     let unsubscribePlayer: (() => void) | undefined;
     let unsubscribeTheme: (() => void) | undefined;
+    let unsubscribeInitiative: (()=>void)|undefined;
 
     document.body.classList.add("token-tools-host");
     applyThemeVariables(fallbackTgmTheme);
@@ -102,6 +108,9 @@ export function TokenToolsPopoverApp() {
         applyThemeVariables(createTgmThemeFromObrTheme(theme));
       });
 
+      let initiativeChanged=false;
+      unsubscribeInitiative=subscribeToInitiativeState(state=>{initiativeChanged=true;if(mounted)setInitiative(state);});
+      void readInitiativeState().then(state=>{if(mounted&&!initiativeChanged)setInitiative(state);}).catch(()=>undefined);
       void refreshItem();
       void OBR.party
         .getPlayers()
@@ -131,11 +140,13 @@ export function TokenToolsPopoverApp() {
       unsubscribeParty?.();
       unsubscribePlayer?.();
       unsubscribeTheme?.();
+      unsubscribeInitiative?.();
     };
   }, [language, queryItemId, refreshItem]);
 
   const assignment = item ? readTokenPlayerAssignment(item) : undefined;
   const tracked = item ? isStatTokenTrackedItem(item) : false;
+  const inInitiative=!!item&&!!initiative?.participants.some(p=>p.sourceItemId===item.id);
   const selectedPlayer = useMemo(
     () => players.find((player) => player.id === assignment?.playerId),
     [assignment?.playerId, players],
@@ -280,6 +291,17 @@ export function TokenToolsPopoverApp() {
           <span />
         </button>
 
+        <button className="token-tools__row" disabled={busy||!initiative} type="button" onClick={()=>void run(async()=>{
+          const next=await mutateInitiativeState(s=>{
+            const existing=s.participants.find(p=>p.sourceItemId===item.id);
+            if(inInitiative)return existing?removeParticipant(s,existing.id):s;
+            return existing?s:addParticipants(s,[initiativeInputForItem(item)],item.visible===false?[item.id]:[]);
+          });
+          setInitiative(next);
+        })}>
+          {inInitiative?<Minus size={16} aria-hidden="true"/>:<Plus size={16} aria-hidden="true"/>}
+          <span>{t(inInitiative?"tokenTools.initiative.remove":"tokenTools.initiative.add")}</span><span/>
+        </button>
         <button
           className="token-tools__row"
           disabled={busy}

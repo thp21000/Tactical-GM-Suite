@@ -10,6 +10,8 @@ const en = {
   "tokenTools.loading": "Loading…",
   "tokenTools.error.token": "Unable to read the selected token.",
   "tokenTools.error.update": "Unable to update the token.",
+  "tokenTools.initiative.add": "Add to Initiative",
+  "tokenTools.initiative.remove": "Remove from Initiative",
 } as const;
 
 export default en;

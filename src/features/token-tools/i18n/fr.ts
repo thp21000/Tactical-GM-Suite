@@ -10,6 +10,8 @@ const fr = {
   "tokenTools.loading": "Chargement…",
   "tokenTools.error.token": "Impossible de lire le token sélectionné.",
   "tokenTools.error.update": "Impossible de mettre à jour le token.",
+  "tokenTools.initiative.add": "Ajouter à l’Initiative",
+  "tokenTools.initiative.remove": "Retirer de l’Initiative",
 } as const;
 
 export default fr;

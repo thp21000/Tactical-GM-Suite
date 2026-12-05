@@ -4,7 +4,7 @@ import type {ObrReadyState} from "../../../core/obr/obrReady";
 import type {InitiativeEncounterState,InitiativeParticipantInput} from "../initiativeTypes";
 import {createEmptyEncounter} from "../services/initiativeParticipants";
 import {readInitiativeState,subscribeToInitiativeState,mutateInitiativeState} from "../services/initiativeStorage";
-import {activeParticipant,addParticipants,editParticipant,removeParticipant,toggleParticipant,sortEncounter,stepEncounter,newEncounter,startCombat,endCombat} from "../services/initiativeEncounter";
+import {activeParticipant,editParticipant,toggleParticipant,stepEncounter,startCombat,endCombat} from "../services/initiativeEncounter";
 
 export function useInitiativeState(obr:ObrReadyState){
  const [encounter,setEncounter]=useState(createEmptyEncounter);
@@ -41,11 +41,8 @@ export function useInitiativeState(obr:ObrReadyState){
    finally{pending.current=false;if(epoch===generation.current)setBusy(false);}
  },[loaded,isGm]);
  return {encounter,activeParticipant:activeParticipant(encounter),isGm,roleKnown:role!==null,loaded,busy,error,retry:()=>setRetry(n=>n+1),
-   addParticipant:(input:InitiativeParticipantInput)=>change(s=>addParticipants(s,[input])),
    updateParticipant:(id:string,input:InitiativeParticipantInput)=>change(s=>editParticipant(s,id,input)),
-   removeParticipant:(id:string)=>change(s=>removeParticipant(s,id)),
    toggleActive:(id:string)=>change(s=>toggleParticipant(s,id,"isActive")),
-   toggleDefeated:(id:string)=>change(s=>toggleParticipant(s,id,"isDefeated")),
    toggleHidden:(id:string)=>change(s=>toggleParticipant(s,id,"isHiddenFromPlayers")),
-   sortParticipants:()=>change(sortEncounter),goToNextTurn:()=>change(s=>stepEncounter(s,1)),goToPreviousTurn:()=>change(s=>stepEncounter(s,-1)),resetEncounter:()=>change(newEncounter),startCombat:()=>change(startCombat),endCombat:()=>change(endCombat)};
+   goToNextTurn:()=>change(s=>stepEncounter(s,1)),goToPreviousTurn:()=>change(s=>stepEncounter(s,-1)),startCombat:()=>change(startCombat),endCombat:()=>change(endCombat)};
 }
