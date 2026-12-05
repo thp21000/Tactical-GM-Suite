@@ -1,7 +1,7 @@
 # STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1
 
 > Statut : **direction visuelle validée / implémentation active, stabilisation technique en cours**  
-> Date de remise à niveau : **5 septembre 2026**  
+> Date de remise à niveau : **5 décembre 2026**  
 > Portée : affichage des **trackers Stats sur les tokens Owlbear Rodeo uniquement**.  
 > Hors périmètre : Conditions, édition directe depuis le token, automatisation de règles.
 
@@ -23,7 +23,7 @@ Principes validés :
 - les icônes PNG actuelles sont réutilisées ;
 - l’accent vient de `statTrackerIcons.ts`, jamais d’une analyse automatique du PNG.
 
-Le modèle de données `StatTracker` reste inchangé.
+Le modèle conserve ses cinq types et ajoute `showTitleOnToken` et `soundOnValueChange`.
 
 ---
 
@@ -62,6 +62,7 @@ enabled
 visibility
 canPlayerEdit
 showOnToken
+showTitleOnToken
 ```
 
 Règles :
@@ -141,7 +142,7 @@ Le dock doit évoquer la planche de concept validée sans reproduire sa décorat
 - double bordure bronze discrète ;
 - petite tuile d’icône intégrée à gauche ;
 - très peu d’espace vide ;
-- valeur numérique plus forte que le libellé ;
+- texte compact et lisible ; les valeurs simples utilisent une ligne unifiée ;
 - relief et ombre légers ;
 - lisibilité prioritaire sur la décoration.
 
@@ -158,126 +159,27 @@ public/assets/stats/stat-unit-muted.svg
 
 # 7. Renderer A — Valeur simple
 
-Types :
+- Valeurs fixes/modifiables : plaque dorée, icône et ligne native unique (Georgia 18, poids 700), titre facultatif, espace insécable avant valeur.
 
-```text
-readonly
-counter
-```
-
-Contenu :
-
-```text
-[ icône ] [ nom court ] [ valeur ]
-```
-
-Exemples :
-
-```text
-[ bouclier ] CA       18
-[ épée ]     Attaque  +7
-[ flèches ]  Munit.   12
-```
-
-Source :
-
-```ts
-value = tracker.value ?? tracker.current ?? 0
-```
-
-Cible visuelle :
-
-- hauteur compacte ;
-- icône dominante mais pas plus haute que la plaque ;
-- nom court à gauche ;
-- valeur alignée à droite ;
-- valeur plus grande/plus lourde que le nom ;
-- ellipsis sur nom long, jamais sur la valeur si évitable.
-
----
+La ligne native AUTO réunit le titre et la valeur, sans largeur séparée réservée aux chiffres. Les labels sont abrégés à 11 caractères (ellipsis) ; valeur intégrale. Le titre peut être masqué.
 
 # 8. Renderer B — Toggle visuel
 
-Type : `toggle`.
+- Toggle : couleur d'accent actif, cadre neutre et PNG gris inactif ; titre masqué = carré icône seule.
 
-Contenu :
-
-```text
-[ icône ] [ nom ]
-```
-
-Aucun `ON`, `OFF`, `Actif`, `Inactif` sur le token.
-
-Actif :
-
-- icône couleur ;
-- accent visible ;
-- texte clair.
-
-Inactif :
-
-- icône désaturée ;
-- cadre neutralisé ;
-- texte plus terne ;
-- même taille et même position.
-
----
+Titre limité à 16 caractères. Aucun ON/OFF imprimé.
 
 # 9. Renderer C — Barre à valeur max
 
-Type : `bar`.
+- Barre : hauteur 50,4 unités (56 −10 %), jauge capsule, titre et valeur rapprochés de la jauge ; icône désaturée par paliers de 5 % selon current/max (21 variantes, 0 gris, 100 couleur). Titre facultatif, valeur et jauge conservées.
 
-Contenu :
-
-```text
-[ icône ] [ nom ]                [ current/max ]
-          [========== barre ================]
-```
-
-Ratio :
-
-```ts
-ratio = max > 0 ? clamp(current / max, 0, 1) : 0
-```
-
-La couleur du remplissage vient de l’accent de l’icône.
-
-La barre doit être intégrée à la plaque : elle ne doit jamais dépasser latéralement ni donner l’impression d’un élément technique flottant.
-
-Si `max` est invalide, le runtime ne doit pas casser ; un fallback de lecture simple peut être utilisé en attendant correction de la donnée.
-
----
+Ratio borné entre 0 et 1, max invalide traité par la normalisation. Accent défini par icône, non déduit de l'image.
 
 # 10. Renderer D — Répétition d’icônes
 
-Type : `icon`.
+- Unités cumulatives : 1–6, écart logique 2 (anciennement 4), PNG gris inactifs ; aucun titre ou compteur dessiné.
 
-Ce type n’est **pas** une Condition.
-
-```text
-current = unités actives
-max     = unités totales
-1 <= max <= 6
-```
-
-Exemple :
-
-```text
-current = 4
-max = 6
-
-[⚡][⚡][⚡][⚡][gris][gris]
-```
-
-Règles :
-
-- une case = une unité ;
-- actif = PNG couleur ;
-- inactif = même PNG désaturé/atténué ;
-- aucun `4/6` écrit dans les cases ;
-- aucun libellé nécessaire dans la rangée.
-
----
+Ce type n'est pas une Condition.
 
 # 11. Layout du dock
 
@@ -339,69 +241,25 @@ Le dock doit rester visuellement une seule zone même si les items réels sont r
 
 # 14. Architecture d’implémentation
 
-Entrée publique :
+Entrée publique : `statTokenOverlayObrSync.ts` → `statDockSync.ts` (depuis 0.3.67). Les anciens renderers V12–V23 sont historiques, non actifs.
 
-```text
-src/features/stats/services/statTokenOverlayObrSync.ts
-```
+- `statDockLayout.ts` : géométrie pure, lignes et audiences, échelle proportionnelle, limite de six trackers par payload d'audience, overflow +N.
+- `statDockRender.ts` : objets Image hébergés, Text natifs et PATH pour les noms thématiques.
+- `statDockTextMeasure.ts` : mesure de texte Canvas et tentative de mesure native via objets locaux transparents temporaires, cache borné ; fallback en cas d'échec.
+- `statDockReconcile.ts` : signatures, diff, diagnostic des erreurs SDK ; IDs physiques de 57 caractères sous la limite 128, identité logique en métadonnées.
+- `statDockSync.ts` et `statDockAutoSync.ts` : création de plans finaux, validation avant écriture, réconciliation des éléments existants, surveillance permanente côté MJ. Web Locks si disponibles et file locale en secours.
 
-Renderer actif au 5 septembre 2026 :
+Les éléments sont attachés et verrouillés. Ne pas revenir à Label (screen-space), aux SVG data URL dynamiques ou aux mutations post-création de Text qui avaient provoqué des disparitions. Les cadres et jauges sont des images statiques ; les états inactifs emploient des PNG réellement désaturés. Les textes des valeurs simples utilisent une ligne AUTO et une espace insécable. La marge de plaque est calibrée empiriquement sur les captures, pas une mesure garantie au pixel.
 
-```text
-statTokenOverlayObrSyncV17
-```
-
-État logique : **V17.1**.
-
-V17.1 réutilise la création V12, qui est la dernière base ayant donné le comportement scène/zoom recherché pour les primitives `Text`.
-
----
+Le nom du profil (`showNameOnToken`, défaut false) peut être affiché indépendamment, via T dans l'en-tête. S'il est du même côté que le dock, il est placé au-delà de toutes ses lignes ; sinon au bord du token. Un nom de token masqué reste local MJ. Voir la spécification visuelle et la consolidation.
 
 # 15. Décision technique sur le texte Owlbear
 
-Les tests en room ont établi :
+Label est historiquement screen-space et inadapté au zoom du dock. Text natif est utilisé sans mutation de layer/zIndex post-création ; lignes AUTO et mesure locale temporaire avec fallback. Les polices thématiques du nom utilisent PATH, pas un Label.
 
-### `Label`
+# 16. Empilement actuel
 
-Avantage : visible et facile à empiler.
-
-Problème : rendu en screen-space ; le texte ne conserve pas la même proportion que le token pendant un zoom.
-
-Conclusion : **non adapté au Stat Dock**.
-
-### `Text`
-
-Avantage : vit dans l’espace scène et suit la géométrie du token.
-
-Problème observé : modifier son layer ou son zIndex après `addItems` l’a fait disparaître dans plusieurs essais.
-
-Conclusion actuelle : utiliser le `Text` natif de V12 et **ne jamais le muter après création**.
-
----
-
-# 16. Empilement V17.1
-
-Tous les éléments restent sur :
-
-```text
-ATTACHMENT
-```
-
-Les `Text` restent à leur état natif, notamment zIndex 0.
-
-Seuls les éléments graphiques sont déplacés derrière :
-
-```text
-Text natif       zIndex 0   — non muté
-mute shape       zIndex -5
-icône PNG        zIndex -10
-shape/barre      zIndex -20
-plaque SVG       zIndex -30
-```
-
-Raison : éviter toute mutation post-création du texte tout en gardant les cadres et icônes derrière lui.
-
----
+Les objets sont créés dans leur état final sur ATTACHMENT. Plaques à zIndex négatif, icônes et jauges devant les plaques, textes natifs non mutés. Les anciennes règles V17.1 sont historiques. Voir `statDockRender.ts` pour l'ordre exact.
 
 # 17. Historique des itérations utiles
 
@@ -422,44 +280,26 @@ Ne pas réintroduire un renderer `Label` global pour résoudre un problème d’
 
 # 18. État de validation
 
-La direction graphique est suffisamment proche du concept pour ne plus justifier une refonte complète des assets de plaque.
+La CI de la version fonctionnelle 0.3.93 est verte (46 tests, typecheck, build, upload, déploiement ; [run 47548241982](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47548241982)). Le checkpoint documentaire 0.3.94 n'ajoute pas de fonctionnalité. Une CI verte ne constitue pas un test de salle.
 
-Le point bloquant restant est la validation technique du contenu dynamique.
+À valider en conditions réelles : refresh/scène/copies/retrait, absence de scintillement, zoom et tailles 0,5/1/2/3 cases, longues valeurs/noms, audiences (privé propriétaire à confirmer), overflow, persistance de l'ordre et du scroll, polices thématiques/accents/fond/positions, redistribution Conditions pendant l'apparition/disparition du dock, diffusion des sons MJ/joueurs/Cast et autoplay, respect des deux niveaux de mute. Les captures et retours utilisateur ont validé plusieurs ajustements de densité et d'interface, pas une matrice exhaustive.
 
-Checklist immédiate :
-
-- [ ] nom et valeur visibles ;
-- [ ] texte reste dans la plaque ;
-- [ ] texte suit le zoom comme le token ;
-- [ ] barre ne dépasse pas ;
-- [ ] icône devant la plaque et derrière le texte si nécessaire ;
-- [ ] token 0,5 case ;
-- [ ] token 1 case ;
-- [ ] token 2 cases ;
-- [ ] token 3 cases ;
-- [ ] position `top` ;
-- [ ] position `bottom` ;
-- [ ] audiences public/private/gm ;
-- [ ] overflow `+N` ;
-- [ ] `toggle` actif/inactif ;
-- [ ] `icon` actif/inactif.
-
-Une fois cette checklist validée, le chantier peut passer au polish : dimensions, typographie, densité et alignements fins.
-
----
+Dette : retirer les anciens renderers seulement après recette ; nettoyage dernière copie ; traduction FR/EN des nouveaux libellés actuellement codés en français ; ligatures complexes des noms thématiques non prises en charge ; marge des plaques calibrée empiriquement. Calendar et Loot Table restent reportés.
 
 # 19. Séparation avec Conditions
 
-Invariant absolu :
+Les Conditions conservent leur propre overlay de médaillons PNG, sans chiffre de niveau sur la scène. Leur moteur ne crée jamais le Stat Dock.
 
-```text
-Stats      -> Stat Dock
-Conditions -> couronne de badges
-```
+Depuis 0.3.87, `statConditionBadgeLayout.ts` calcule le placement ; `statDockOccupancy.ts` observe les objets Stats/nom réellement présents dans les scènes publique et locale. Le champ `dockSide` indique leur côté ; pour les éléments anciens, repli sur les réglages de salle.
 
-Le Stat Dock ne doit jamais utiliser le moteur de couronne Conditions, et une modification Conditions ne doit jamais provoquer la reconstruction de Stats sauf événement explicitement commun au token lui-même.
+| Occupation | Placement |
+|---|---|
+| Aucune | Couronne historique |
+| Haut | Demi-cercle inférieur |
+| Bas | Demi-cercle supérieur |
+| Haut et bas | Colonnes latérales équilibrées |
 
----
+Les couronnes/colonnes supplémentaires maintiennent les carrés d'icône séparés. Taille nominale : 0,2574 × diamètre du token / DPI ; exception pour un token très aplati avec deux côtés occupés, taille limitée à 80 % de sa hauteur physique. La couronne historique conserve ses 12 badges par anneau et offsets. L'auto-sync observe les changements de conditions, de géométrie et d'occupation, avec debounce de 120 ms et écritures sérialisées. Il ignore les modifications sans changement d'occupation.
 
 # 20. Références
 
@@ -471,3 +311,8 @@ Le Stat Dock ne doit jamais utiliser le moteur de couronne Conditions, et une mo
 - `src/features/stats/services/statTokenOverlayObrSyncV12.ts`
 - `src/features/stats/services/statTokenOverlayObrSyncV17.ts`
 - `src/features/stats/services/statRoomSettings.ts`
+
+# 21. Géométrie compacte et nom du token
+
+- Espaces icône/contenu réduits de moitié ; ROW_GAP 1,25, AUDIENCE_GAP 0,5, correction des insets SVG ; marge cible 7,5 unités au bord visible, sécurité du trait intérieur et correction de surlargeur 73/270 au-delà de la référence CA 125 pour plaques simples. Ces dimensions sont des unités du moteur, pas des pixels écran fixes.
+- Nom du token : bouton T, défaut masqué ; marge spécifique 1,125 × scale (−75 %), fond gris #40434a à 65 % facultatif. Sept polices classiques et huit thématiques : Almendra (Fantasy), Pirata One (Médiéval), Kaushan Script, Sacramento, Audiowide (SF), Creepster (Horreur), Black Ops One (Army), Rubik Dirt (Grunge). Tracés vectoriels latins, fallback Georgia si glyphe indisponible/complexité excessive/échec de chargement.

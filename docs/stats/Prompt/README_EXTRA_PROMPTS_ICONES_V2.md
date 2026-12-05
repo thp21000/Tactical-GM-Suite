@@ -79,3 +79,7 @@ Les informations d’avancement de l’addon doivent aller dans :
 - `docs/stats/README.md`
 
 et non dans chaque prompt mono-icône.
+
+## État de la bibliothèque au 5 décembre 2026
+
+Ces packs restent historiques et les prompts individuels ne sont pas modifiés. Le runtime possède 62 PNG et 63 sons (deux variantes cœur brisé), tous associés par le catalogue `src/features/stats/services/statTrackerSoundCatalog.json`. Pour les conventions de génération et de lecture audio, voir [`../STAT_AUDIO_FEEDBACK_V1.md`](../STAT_AUDIO_FEEDBACK_V1.md).

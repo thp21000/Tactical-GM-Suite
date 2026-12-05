@@ -1,6 +1,6 @@
 # Cahier des charges — Stat Tracker V2
 
-> Source de vérité fonctionnelle Stats — mise à jour au **4 septembre 2026**.
+> Source de vérité fonctionnelle Stats — mise à jour au **5 décembre 2026**.
 
 ## 1. Objectif général
 
@@ -75,6 +75,7 @@ Un `StatTrackedToken` contient notamment :
 - notes ;
 - état masqué joueurs ;
 - état suivi/non suivi ;
+- `showNameOnToken` (false par défaut) ;
 - timestamps.
 
 ### 4.2 Tracker
@@ -92,6 +93,8 @@ Un `StatTracker` contient notamment :
 - `visibility`
 - `canPlayerEdit`
 - `showOnToken`
+- `showTitleOnToken` (true par défaut)
+- `soundOnValueChange` (true par défaut, soumis à la politique de salle)
 - timestamps
 
 `skinId` existe encore dans certains types pour compatibilité de lecture, mais le choix de style a été supprimé de l’expérience active.
@@ -205,7 +208,7 @@ Les PNG sont chargés par glob depuis :
 src/features/stats/assets/icons/
 ```
 
-Le registre reconnaît la bibliothèque V1 de 48 icônes plus 15 ajouts documentés, soit 63 identifiants connus/documentés.
+Les packs historiques documentent 63 sujets (48 + 15). Au checkpoint courant, le registre et les PNG effectifs comptent 62 icônes, toutes associées à 63 fichiers audio. Ne pas confondre nombre de prompts et nombre d'assets livrés.
 
 ### 6.4 Couleur d’accent
 
@@ -226,6 +229,8 @@ Champs principaux :
 - Visibilité
 - Modification joueur autorisée
 - Afficher sur le token
+- Afficher le titre sur le token (sauf cumulatif, déjà sans titre)
+- Son lors d’un changement de valeur
 
 Le sélecteur d’icônes utilise des catégories/tabs et des icônes compactes. Le libellé est disponible au survol.
 
@@ -306,23 +311,19 @@ Il est « fixe » par sa présentation, pas techniquement immuable.
 
 ## 9. Administration dans l’interface principale
 
-Pour le MJ, les cartes de tracker possèdent un menu `…` contenant :
+La vue Stats est organisée en trois espaces MJ : Tokens, Presets, Réglages. Le joueur conserve la vue Tokens filtrée par permissions.
 
-- Afficher/Masquer sur le token ;
-- Modifier ;
-- Supprimer.
-
-Les actions d’administration ne doivent pas être réintroduites dans le menu rapide sans décision explicite.
+- Ajout de token uniquement via clic droit Owlbear ; pas d'ajout manuel ni compteur global.
+- Recherche par nom, groupe ou assignation ; insensible aux accents. Résumé compact : type et joueur Core, ou MJ si non assigné (fallback profil ancien si métadonnée Core absente).
+- En-tête repliable, bouton T pour le nom, + pour ajouter un tracker, indicateur de visibilité et menu d'actions. Diagnostics avancés uniquement à la demande ; anciennes prévisualisations non garanties fidèles au moteur actif.
+- Les flèches haut/bas sont réservées au panneau MJ ; ordre persistant dans le profil, repris dans le menu rapide et par audience dans le dock.
+- Grille : bar/counter/icon pleine largeur (3 cases), readonly/toggle une case. Conservation de la position de défilement lors des interactions.
+- Presets : création, modification avec formulaire partagé, suppression rouge confirmée, réinitialisation confirmée. Ne pas écraser les trackers déjà instanciés.
+- Maintenance et retrait du suivi confirmés. Retirer du suivi n'efface pas le profil ni les Conditions.
 
 ## 10. Presets
 
-Comportement attendu :
-
-- l’ajout d’un token peut appliquer le preset de son type ;
-- `Appliquer preset` ajoute les trackers manquants ;
-- ne pas écraser automatiquement les trackers existants ;
-- éviter les doublons ;
-- le MJ peut gérer/réinitialiser les presets.
+Les presets ajoutent les trackers manquants sans écraser automatiquement les existants. Édition de chaque tracker par le formulaire partagé ; suppression rouge et confirmation ; réinitialisation du type ou de tous les presets. Les préférences de titre et de son sont copiées lors de l'application, sans modifier rétroactivement les instances existantes.
 
 ## 11. Assignation et permissions joueur
 
@@ -389,14 +390,7 @@ Layout :
 
 ## 14. Ajouter / Retirer du Stat Tracker
 
-Le menu contextuel alterne entre :
-
-- Ajouter au Stat Tracker
-- Retirer du Stat Tracker
-
-selon l’état `tracked`.
-
-Action MJ uniquement, enregistrée par le background permanent.
+Action MJ, exclusivement par clic droit pour l'ajout ; menu token de l'addon permet aussi le retrait confirmé. Le profil embarqué reste conservé. Pas de formulaire d'ajout manuel.
 
 ## 15. Conditions — catalogue canonique
 
@@ -497,57 +491,18 @@ Le background synchronise l’évolution avec Initiative.
 
 ## 18. Affichage Conditions sur token
 
-L’ancien système de grands anneaux et les labels numériques de niveau sont abandonnés.
+Les Conditions conservent leur propre overlay de médaillons PNG, sans chiffre de niveau sur la scène. Leur moteur ne crée jamais le Stat Dock.
 
-L’affichage actuel repose sur des médaillons PNG autour du token.
+Depuis 0.3.87, `statConditionBadgeLayout.ts` calcule le placement ; `statDockOccupancy.ts` observe les objets Stats/nom réellement présents dans les scènes publique et locale. Le champ `dockSide` indique leur côté ; pour les éléments anciens, repli sur les réglages de salle.
 
-Objectifs :
+| Occupation | Placement |
+|---|---|
+| Aucune | Couronne historique |
+| Haut | Demi-cercle inférieur |
+| Bas | Demi-cercle supérieur |
+| Haut et bas | Colonnes latérales équilibrées |
 
-- plusieurs conditions simultanées ;
-- icône reconnaissable ;
-- niveau consultable dans le menu sans chiffre parasite sur le token ;
-- audience respectant la visibilité ;
-- proportions stables lorsque la taille du token change.
-
-### 18.1 Géométrie de référence
-
-Valeurs actuelles :
-
-```text
-BASE_BADGE_SCALE = 0.2574
-MAX_BADGES_PER_RING = 12
-BADGE_RING_GAP = 1.08
-FIRST_RING_RADIAL_OFFSET_BADGE_RATIO = 0.22
-RING_CENTER_X_OFFSET_RATIO = -0.03
-RING_CENTER_Y_OFFSET_RATIO = -0.025
-```
-
-La légère correction de centre décale visuellement la couronne vers la gauche et le haut.
-
-### 18.2 Redimensionnement proportionnel
-
-La taille des badges suit la taille réelle du token :
-
-```text
-badgeScale = BASE_BADGE_SCALE × (tokenDiameter / sceneDpi)
-```
-
-Ainsi :
-
-```text
-token × 0,5 -> badges × 0,5
-token × 2   -> badges × 2
-```
-
-Le rayon et l’espacement utilisent la même échelle dynamique.
-
-### 18.3 Niveau
-
-Aucun nouveau label numérique de niveau n’est créé sur la scène.
-
-Le niveau/valeur reste dans les données et dans le menu Conditions.
-
-Le lecteur peut reconnaître l’ancien rôle metadata `level` uniquement pour supprimer d’anciens éléments lors d’un sync.
+Les couronnes/colonnes supplémentaires maintiennent les carrés d'icône séparés. Taille nominale : 0,2574 × diamètre du token / DPI ; exception pour un token très aplati avec deux côtés occupés, taille limitée à 80 % de sa hauteur physique. La couronne historique conserve ses 12 badges par anneau et offsets. L'auto-sync observe les changements de conditions, de géométrie et d'occupation, avec debounce de 120 ms et écritures sérialisées. Il ignore les modifications sans changement d'occupation.
 
 ## 19. Séparation stricte des overlays
 
@@ -636,13 +591,13 @@ Implémenté au-delà de la préparation initiale :
 
 ## 23. Audio Stats
 
-Une spécification existe dans :
+Audio livré depuis 0.3.89 ; diffusion de salle depuis 0.3.91, réglages par type depuis 0.3.93. 62 PNG effectifs, 63 WAV/MP3 originaux (deux variantes du cœur brisé, alternées). Le catalogue `statTrackerSoundCatalog.json` est exhaustif.
 
-```text
-docs/stats/STAT_AUDIO_FEEDBACK_V1.md
-```
+Préécoute du sélecteur d'icônes : locale, toujours disponible. Pour un changement effectif de valeur/état (bar, counter, readonly, toggle, icon), le son n'est joué que si `soundOnValueChange !== false` ET si `soundByTokenType[token.tokenType] === true`. La préférence individuelle est conservée dans les profils et presets. Les anciens trackers ont cette préférence active ; les catégories silencieuses restent silencieuses. Politique indisponible : silence dans les surfaces principales. Pas de lecture à l'hydratation, à la synchronisation ou lors d'un changement sans effet numérique.
 
-Aucun service audio runtime n’est considéré comme implémenté actuellement.
+Lecture locale immédiate puis `OBR.broadcast` destination REMOTE ; réception dans le background de chaque client, joueurs et Cast inclus, sans ouverture du panneau. Un ID d'événement + identifiant de connexion évitent les doublons ; aucun URL distant, nom ou valeur transmis. La variante est identique chez les destinataires. Le manifest demande autoplay. Les restrictions navigateur et Cast restent à tester en salle. Attention : une stat privée/MJ dont les deux autorisations sonores sont actives est audible dans toute la salle ; désactiver son option si elle doit rester secrète.
+
+Voir `docs/stats/STAT_AUDIO_FEEDBACK_V1.md`.
 
 ## 24. Accessibilité et confort
 
@@ -699,3 +654,34 @@ Ne pas ajouter sans demande explicite :
 Les données doivent rester exploitables par les autres modules via des services explicites.
 
 Une intégration future doit utiliser les identifiants et valeurs structurés, et non chercher des mots comme « PV » dans le nom d’un tracker ou supposer qu’un cœur signifie des points de vie.
+
+## 28. Stat Dock et nom du token — état actuel
+
+- Valeurs fixes/modifiables : plaque dorée, icône et ligne native unique (Georgia 18, poids 700), titre facultatif, espace insécable avant valeur.
+- Toggle : couleur d'accent actif, cadre neutre et PNG gris inactif ; titre masqué = carré icône seule.
+- Barre : hauteur 50,4 unités (56 −10 %), jauge capsule, titre et valeur rapprochés de la jauge ; icône désaturée par paliers de 5 % selon current/max (21 variantes, 0 gris, 100 couleur). Titre facultatif, valeur et jauge conservées.
+- Unités cumulatives : 1–6, écart logique 2 (anciennement 4), PNG gris inactifs ; aucun titre ou compteur dessiné.
+- Espaces icône/contenu réduits de moitié ; ROW_GAP 1,25, AUDIENCE_GAP 0,5, correction des insets SVG ; marge cible 7,5 unités au bord visible, sécurité du trait intérieur et correction de surlargeur 73/270 au-delà de la référence CA 125 pour plaques simples. Ces dimensions sont des unités du moteur, pas des pixels écran fixes.
+- Nom du token : bouton T, défaut masqué ; marge spécifique 1,125 × scale (−75 %), fond gris #40434a à 65 % facultatif. Sept polices classiques et huit thématiques : Almendra (Fantasy), Pirata One (Médiéval), Kaushan Script, Sacramento, Audiowide (SF), Creepster (Horreur), Black Ops One (Army), Rubik Dirt (Grunge). Tracés vectoriels latins, fallback Georgia si glyphe indisponible/complexité excessive/échec de chargement.
+
+Le MJ seul modifie les réglages partagés (`statRoomSettings.ts`, schéma 2, normalisation rétrocompatible).
+
+| Champ | Défaut |
+|---|---|
+| `allowPlayerConditions` | false |
+| `tokenStatsPosition` | top |
+| `tokenNameFont` | Georgia |
+| `tokenNameSize` | 20 (10 à 48) |
+| `tokenNamePosition` | top |
+| `tokenNameBackground` | false |
+| `soundByTokenType` | PJ, monture, familier : true ; PNJ, ennemi, objet, piège, autre : false |
+
+Les noms et sons sont indépendants des permissions d'édition et de la visibilité des trackers. Les changements de paramètres audio sont fusionnés par catégorie et transmis aux interfaces ouvertes ; le dock ne nécessite pas de reconstruction lors d'un changement sonore.
+
+## 29. Recette courante
+
+La CI de la version fonctionnelle 0.3.93 est verte (46 tests, typecheck, build, upload, déploiement ; [run 47548241982](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47548241982)). Le checkpoint documentaire 0.3.94 n'ajoute pas de fonctionnalité. Une CI verte ne constitue pas un test de salle.
+
+À valider en conditions réelles : refresh/scène/copies/retrait, absence de scintillement, zoom et tailles 0,5/1/2/3 cases, longues valeurs/noms, audiences (privé propriétaire à confirmer), overflow, persistance de l'ordre et du scroll, polices thématiques/accents/fond/positions, redistribution Conditions pendant l'apparition/disparition du dock, diffusion des sons MJ/joueurs/Cast et autoplay, respect des deux niveaux de mute. Les captures et retours utilisateur ont validé plusieurs ajustements de densité et d'interface, pas une matrice exhaustive.
+
+Dette : retirer les anciens renderers seulement après recette ; nettoyage dernière copie ; traduction FR/EN des nouveaux libellés actuellement codés en français ; ligatures complexes des noms thématiques non prises en charge ; marge des plaques calibrée empiriquement. Calendar et Loot Table restent reportés.

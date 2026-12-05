@@ -1,12 +1,12 @@
-# Stats — consolidation 0.3.67–0.3.70
+# Stats — consolidation et historique 0.3.67–0.3.94
 
 ## Scope and audit
 
 The live entry previously used V22 -> V20 -> earlier renderers. Geometry was created and then modified; V22 also used dynamic SVG data URLs. V23 created final objects directly, but its dynamic images failed in Owlbear; its subsequent native-shape experiment caused a runtime error. A successful TypeScript/build job does not validate Owlbear rendering.
 
-The active renderer is now unnumbered: statDockLayout (pure geometry), statDockRender (hosted images and native Text), statDockReconcile (pure diff and diagnostics), statDockSync (SDK and audiences). The historical V12–V23 files are retained inactive for comparison until real-room acceptance. Existing profiles, metadata keys and Conditions services are unchanged. Public is shared; private and GM remain local to the GM in this iteration. Owner-side private scene rendering and cross-client update verification remain open.
+The active renderer is now unnumbered: statDockLayout (pure geometry), statDockRender (hosted images and native Text), statDockReconcile (pure diff and diagnostics), statDockSync (SDK and audiences). The historical V12–V23 files are retained inactive for comparison until real-room acceptance. At 0.3.67 existing profiles, metadata keys and Conditions services were unchanged; later additions are recorded below. Public is shared; private and GM remain local to the GM in this iteration. Owner-side private scene rendering and cross-client update verification remain open.
 
-Generated assets are produced by npm predev/prebuild, in public/assets/stats/dock-v1. Original PNGs are not changed; the generated PNG pairs are normalized with alpha preserved and actual grayscale RGB. The same shared palette drives SVG borders/fills and tracker UI. No dynamic data URLs, no native shapes and no post-creation Text mutations in the active renderer. Stable visual IDs avoid rebuilding unchanged elements; changed objects are added before replacing the previous matching visual. Unpublished public elements are removed first. Web Locks serialize same-origin sync requests when available; the fallback is per-document only.
+Generated assets are produced by npm predev/prebuild, in public/assets/stats/dock-v1. Original PNGs are not changed; the generated PNG pairs are normalized with alpha preserved and actual grayscale RGB. The same shared palette drives SVG borders/fills and tracker UI. No dynamic data URLs or post-creation Text mutations in the active tracker renderer; since 0.3.86 native PATH is used specifically for themed token names. Stable visual IDs avoid rebuilding unchanged elements; changed objects are added before replacing the previous matching visual. Unpublished public elements are removed first. Web Locks serialize same-origin sync requests when available; the fallback is per-document only.
 
 ## Acceptance
 
@@ -65,3 +65,5 @@ Generated assets are produced by npm predev/prebuild, in public/assets/stats/doc
 0.3.92: fix TS2550 in room sound protocol; use Object.prototype.hasOwnProperty.call instead of ES2022 Object.hasOwn for the existing TypeScript target. No runtime policy changes.
 
 0.3.93: GM room sound policy by all eight token types. Default on for pc/mount/familiar only, off for npc/enemy/object/trap/other. Legacy room metadata normalized automatically; partial changes merge and subscribe signatures include audio policy. Both room type and tracker sound flag must allow playback, before local playback or broadcast. Main Stats and quick context menu use live room settings; muted while policy unavailable. Icon picker preview remains local and unaffected. No profile migration, scene rendering or broadcast protocol changes. Added defaults, merge, signature and combined policy tests.
+
+0.3.94 : synchronisation de la documentation générale et technique ; aucune modification runtime. Voir `../journal/2026-12-05.md` pour le journal complet, et les spécifications spécialisées pour l'état fonctionnel.

@@ -1,6 +1,6 @@
 # Conditions — runtime, cache et overlays
 
-> Mise à jour : **4 septembre 2026**.
+> Mise à jour : **5 décembre 2026**.
 
 Ce document décrit le runtime actuel des Conditions après la migration vers le catalogue canonique, la séparation stricte avec l’overlay Stats et les dernières passes de géométrie sur token.
 
@@ -98,52 +98,24 @@ Les changements de durée liés à Initiative passent également directement par
 
 ## 6. Auto-sync géométrique Conditions
 
-`services/statConditionOverlayAutoSync.ts` tourne dans le background permanent.
+Les Conditions conservent leur propre overlay de médaillons PNG, sans chiffre de niveau sur la scène. Leur moteur ne crée jamais le Stat Dock.
 
-La position attachée suit les déplacements du token via Owlbear. L’auto-sync surveille les changements de scale du token et relance le calcul de la couronne après redimensionnement.
+Depuis 0.3.87, `statConditionBadgeLayout.ts` calcule le placement ; `statDockOccupancy.ts` observe les objets Stats/nom réellement présents dans les scènes publique et locale. Le champ `dockSide` indique leur côté ; pour les éléments anciens, repli sur les réglages de salle.
 
-Le service Conditions ne doit pas appeler l’écrivain d’overlay Stats.
+| Occupation | Placement |
+|---|---|
+| Aucune | Couronne historique |
+| Haut | Demi-cercle inférieur |
+| Bas | Demi-cercle supérieur |
+| Haut et bas | Colonnes latérales équilibrées |
+
+Les couronnes/colonnes supplémentaires maintiennent les carrés d'icône séparés. Taille nominale : 0,2574 × diamètre du token / DPI ; exception pour un token très aplati avec deux côtés occupés, taille limitée à 80 % de sa hauteur physique. La couronne historique conserve ses 12 badges par anneau et offsets. L'auto-sync observe les changements de conditions, de géométrie et d'occupation, avec debounce de 120 ms et écritures sérialisées. Il ignore les modifications sans changement d'occupation.
+
+Services : `statConditionOverlayAutoSync.ts`, `statConditionOverlayObrSync.ts`. File par source, Web Locks si disponibles. Les badges identiques ne sont pas réécrits.
 
 ## 7. Géométrie actuelle
 
-Fichier principal :
-
-```text
-src/features/stats/services/statConditionOverlayObrSync.ts
-```
-
-Paramètres actuels :
-
-```text
-BASE_BADGE_SCALE = 0.2574
-MAX_BADGES_PER_RING = 12
-BADGE_RING_GAP = 1.08
-FIRST_RING_RADIAL_OFFSET_BADGE_RATIO = 0.22
-RING_CENTER_X_OFFSET_RATIO = -0.03
-RING_CENTER_Y_OFFSET_RATIO = -0.025
-```
-
-Les offsets X/Y sont de petites corrections visuelles vers la gauche et le haut, validées sur le rendu réel Owlbear.
-
-### Échelle proportionnelle au token
-
-`BASE_BADGE_SCALE` représente la taille de référence pour un token occupant une case de grille.
-
-L’échelle réelle est calculée avec la taille physique du token :
-
-```text
-badgeScale = BASE_BADGE_SCALE × (tokenDiameter / sceneDpi)
-```
-
-Conséquences attendues :
-
-```text
-token × 0,5 -> badges × 0,5
-token × 1   -> badges à la taille de référence
-token × 2   -> badges × 2
-```
-
-Le diamètre de badge utilisé pour le rayon de la couronne est calculé avec cette même échelle. Taille, rayon et espacement restent donc proportionnels entre eux.
+`statConditionBadgeLayout.ts` est la source de calcul. Couronne historique : BASE_BADGE_SCALE 0.2574, MAX_BADGES_PER_RING 12, BADGE_RING_GAP 1.08, FIRST_RING_RADIAL_OFFSET_BADGE_RATIO 0.22, offsets -0.03 et -0.025. Demi-cercles : espacement diamètre × √2 × 1.04 et dégagement 4 % ; colonnes latérales si deux côtés occupés. Le calcul empêche l'intersection des carrés de badges avec les bandes occupées, testé jusqu'à 40 Conditions. Cas aplati : réduction seulement si deux côtés occupés.
 
 ## 8. Niveau / valeur sur le token
 
@@ -155,14 +127,7 @@ Le lecteur de métadonnées tolère encore le rôle historique `level` uniquemen
 
 ## 9. Placement et ordre des badges
 
-Les badges actifs sont disposés radialement.
-
-- premier anneau : jusqu’à 12 conditions ;
-- anneaux supplémentaires : espacés avec `BADGE_RING_GAP` ;
-- l’ordre de placement sur la couronne reste stable selon l’ordre de création puis l’ID de condition ;
-- le tri alphabétique concerne la liste du menu, pas l’ordre radial des badges existants.
-
-Cette différence est volontaire : retrier la couronne à chaque changement de langue déplacerait visuellement toutes les conditions.
+La disposition dépend des côtés occupés, pas de l'ordre alphabétique du menu. Tri stable des Conditions par création puis ID. À la suppression du dock/nom, la couronne reprend sa disposition normale. Un changement de visibilité ou de côté est observé sur les items publics et locaux.
 
 ## 10. Audience
 
@@ -184,7 +149,7 @@ Cette audience est indépendante des permissions d’édition des trackers Stats
 - ajouter une Condition ne désactive jamais les autres ;
 - modifier une Condition ne modifie pas les autres ;
 - retirer un token du Stat Tracker ne doit pas supprimer ses Conditions ;
-- supprimer ou recréer l’overlay Stats ne doit pas toucher aux badges Conditions ;
+- supprimer ou recréer le dock ne doit pas supprimer les Conditions ; il peut provoquer leur repositionnement indépendant ;
 - modifier une Condition ne doit pas réveiller l’overlay Stats ;
 - les Conditions restent utilisables sur un token non suivi par le Stat Tracker ;
 - les badges suivent proportionnellement les changements de taille du token ;
@@ -203,3 +168,9 @@ Avant une nouvelle grosse évolution Conditions :
 7. conditions sur token non suivi ;
 8. Rounds/Rencontre avec Initiative ;
 9. vérifier qu’une modification Conditions ne crée jamais l’overlay Stats.
+
+## 13. Recette complémentaire depuis 0.3.88
+
+- Afficher/retirer Stats en haut et bas ; nom seul, nom + dock même côté, côtés opposés.
+- Vérifier les badges publics et locaux, resize atypique, changements de scène et copies, absence de boucle de synchronisation.
+- Les tests géométriques passent ; la recette Owlbear reste à documenter.

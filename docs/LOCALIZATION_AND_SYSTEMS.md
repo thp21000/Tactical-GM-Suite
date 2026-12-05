@@ -178,3 +178,7 @@ Ce socle ne signifie pas :
 - intégration de Loot Table ;
 - ajout de D&D 2024 ;
 - automatisation mécanique complète des effets de conditions.
+
+## Mise à jour du 5 décembre 2026 — nouvelles surfaces Stats
+
+La refonte Tokens/Presets/Réglages, l'option de titre, les paramètres du nom et les réglages audio ne dépendent pas du système de jeu. Le catalogue et les dérivations ne changent pas. Plusieurs nouvelles chaînes sont encore codées directement en français ; l'alignement FR/EN reste une dette identifiée, à traiter sans changer les identifiants techniques. La coordination géométrique Conditions/Stats ne fusionne pas leurs modèles.

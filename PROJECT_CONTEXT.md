@@ -1,10 +1,8 @@
 # PROJECT_CONTEXT
 
-> Mise à jour ciblée 0.3.69 : le Stat Dock est désormais consolidé dans `statDockSync.ts`. Les sections historiques V17.1 ci-dessous ne décrivent plus le renderer actif. Voir `docs/stats/STAT_DOCK_CONSOLIDATION.md` pour le nouvel état et les tests requis.
-
 > Document de contexte opérationnel — Tactical GM Suite  
-> Dernière remise à niveau : **5 septembre 2026**.  
-> Version du manifest après cette remise à niveau : **0.3.47**.
+> Dernière remise à niveau : **5 décembre 2026**.  
+> Version du manifest après cette remise à niveau : **0.3.94**.
 
 Ce fichier décrit l’état réel du produit, les décisions stabilisées, les frontières d’architecture, les points ouverts et l’historique nécessaire pour reprendre le projet sans reconstruire le contexte depuis les conversations précédentes.
 
@@ -71,12 +69,12 @@ Le dépôt garde encore une divergence historique :
 
 ```text
 package.json          0.1.0
-public/manifest.json  0.3.47
+public/manifest.json  0.3.94
 ```
 
 Le manifest est actuellement la version opérationnelle utilisée pour les modifications du projet. Toute modification réalisée directement sur `main` doit incrémenter ce numéro d’une unité.
 
-Ne jamais déduire une version publiée depuis le nom d’un commit seul.
+Ne jamais déduire une version publiée depuis le nom d’un commit seul. Depuis 0.3.71, Dashboard affiche version manifest et SHA réel du build ; le dernier état fonctionnel est 0.3.93, CI vérifiée.
 
 ---
 
@@ -161,66 +159,19 @@ Référence : `docs/TOKEN_PLAYER_ASSIGNMENT.md`.
 
 # Stat Tracker — principes fonctionnels
 
-Stats n’est pas une fiche de personnage complète. Un tracker est une donnée libre attachée à un token.
+Un tracker est une donnée libre : ne jamais déduire sa sémantique du nom ou de l'icône. Cinq types : bar, counter, readonly, toggle, icon. Calculs normalisés et math inline (+, -, *, x, ×, /, ÷ ; division par zéro refusée).
 
-L’addon ne doit jamais déduire la sémantique d’un tracker depuis son icône :
+La vue Stats est organisée en trois espaces MJ : Tokens, Presets, Réglages. Le joueur conserve la vue Tokens filtrée par permissions.
 
-```text
-heart != obligatoirement PV
-shield != obligatoirement CA
-coin != obligatoirement monnaie
-```
+- Ajout de token uniquement via clic droit Owlbear ; pas d'ajout manuel ni compteur global.
+- Recherche par nom, groupe ou assignation ; insensible aux accents. Résumé compact : type et joueur Core, ou MJ si non assigné (fallback profil ancien si métadonnée Core absente).
+- En-tête repliable, bouton T pour le nom, + pour ajouter un tracker, indicateur de visibilité et menu d'actions. Diagnostics avancés uniquement à la demande ; anciennes prévisualisations non garanties fidèles au moteur actif.
+- Les flèches haut/bas sont réservées au panneau MJ ; ordre persistant dans le profil, repris dans le menu rapide et par audience dans le dock.
+- Grille : bar/counter/icon pleine largeur (3 cases), readonly/toggle une case. Conservation de la position de défilement lors des interactions.
+- Presets : création, modification avec formulaire partagé, suppression rouge confirmée, réinitialisation confirmée. Ne pas écraser les trackers déjà instanciés.
+- Maintenance et retrait du suivi confirmés. Retirer du suivi n'efface pas le profil ni les Conditions.
 
-Le modèle connaît seulement :
-
-```text
-nom
-type visuel
-valeur(s)
-icône
-permissions
-visibilité
-affichage sur token
-```
-
-## Types techniques
-
-Le runtime conserve cinq types :
-
-```text
-bar
-counter
-readonly
-toggle
-icon
-```
-
-Dans l’interface Stats principale :
-
-- `bar` : current/max, drag, math inline ;
-- `counter` : valeur modifiable et contrôles rapides ;
-- `readonly` : indicateur fixe sans contrôles rapides, valeur toujours éditable ;
-- `toggle` : actif en couleur, inactif désaturé ;
-- `icon` : 1 à 6 unités cumulatives.
-
-Les indicateurs `readonly` et `toggle` sont regroupés jusqu’à trois par ligne dans l’interface normale.
-
-Calcul inline accepté :
-
-```text
-12
-+3
--2
-*2
-x2
-×2
-/2
-÷2
-```
-
-Division par zéro refusée.
-
----
+Options nouvelles : `showTitleOnToken` (true), `soundOnValueChange` (true), `showNameOnToken` sur profil (false).
 
 # Stats — persistance et copies
 
@@ -313,37 +264,18 @@ Référence : `docs/stats/CONDITION_DERIVATIONS.md`.
 
 # Conditions — affichage sur token
 
-Les Conditions utilisent leur propre overlay, totalement indépendant de Stats.
+Les Conditions conservent leur propre overlay de médaillons PNG, sans chiffre de niveau sur la scène. Leur moteur ne crée jamais le Stat Dock.
 
-Invariants :
+Depuis 0.3.87, `statConditionBadgeLayout.ts` calcule le placement ; `statDockOccupancy.ts` observe les objets Stats/nom réellement présents dans les scènes publique et locale. Le champ `dockSide` indique leur côté ; pour les éléments anciens, repli sur les réglages de salle.
 
-```text
-Stats      -> token.trackers   -> Stat Dock
-Conditions -> token.conditions -> badges Conditions
-```
+| Occupation | Placement |
+|---|---|
+| Aucune | Couronne historique |
+| Haut | Demi-cercle inférieur |
+| Bas | Demi-cercle supérieur |
+| Haut et bas | Colonnes latérales équilibrées |
 
-Une modification Conditions ne doit jamais réveiller l’affichage Stats.
-
-Géométrie Conditions stabilisée :
-
-```text
-BASE_BADGE_SCALE = 0.2574
-MAX_BADGES_PER_RING = 12
-BADGE_RING_GAP = 1.08
-FIRST_RING_RADIAL_OFFSET_BADGE_RATIO = 0.22
-RING_CENTER_X_OFFSET_RATIO = -0.03
-RING_CENTER_Y_OFFSET_RATIO = -0.025
-```
-
-Formule de resize :
-
-```text
-badgeScale = BASE_BADGE_SCALE × (tokenDiameter / sceneDpi)
-```
-
-Les badges suivent donc la taille réelle du token. Le niveau n’est jamais écrit sur le badge ; il reste consultable dans le menu.
-
----
+Les couronnes/colonnes supplémentaires maintiennent les carrés d'icône séparés. Taille nominale : 0,2574 × diamètre du token / DPI ; exception pour un token très aplati avec deux côtés occupés, taille limitée à 80 % de sa hauteur physique. La couronne historique conserve ses 12 badges par anneau et offsets. L'auto-sync observe les changements de conditions, de géométrie et d'occupation, avec debounce de 120 ms et écritures sérialisées. Il ignore les modifications sans changement d'occupation.
 
 # Préchargement des assets
 
@@ -361,33 +293,19 @@ Après le préchargement, le background peut reconstruire les Stat Docks depuis 
 
 # Réglages Stats de room
 
-Source : `src/features/stats/services/statRoomSettings.ts`.
+Le MJ seul modifie les réglages partagés (`statRoomSettings.ts`, schéma 2, normalisation rétrocompatible).
 
-Version actuelle :
+| Champ | Défaut |
+|---|---|
+| `allowPlayerConditions` | false |
+| `tokenStatsPosition` | top |
+| `tokenNameFont` | Georgia |
+| `tokenNameSize` | 20 (10 à 48) |
+| `tokenNamePosition` | top |
+| `tokenNameBackground` | false |
+| `soundByTokenType` | PJ, monture, familier : true ; PNJ, ennemi, objet, piège, autre : false |
 
-```text
-STAT_ROOM_SETTINGS_VERSION = 2
-```
-
-Réglages :
-
-```text
-allowPlayerConditions : boolean
-tokenStatsPosition    : top | bottom
-```
-
-Valeurs par défaut :
-
-```text
-allowPlayerConditions = false
-tokenStatsPosition    = top
-```
-
-Seul le MJ peut modifier ces réglages.
-
-Lorsque `allowPlayerConditions` est activé, le menu Conditions devient disponible pour les joueurs selon la logique de permission prévue ; l’option est désactivée par défaut.
-
----
+Les noms et sons sont indépendants des permissions d'édition et de la visibilité des trackers. Les changements de paramètres audio sont fusionnés par catégorie et transmis aux interfaces ouvertes ; le dock ne nécessite pas de reconstruction lors d'un changement sonore.
 
 # Stat Dock — direction visuelle validée
 
@@ -425,55 +343,34 @@ Référence détaillée : `docs/stats/STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1.md`.
 
 ---
 
-# Stat Dock — architecture runtime au 5 septembre 2026
+# Stat Dock — architecture runtime au 5 décembre 2026
 
-Entrée publique :
+Entrée publique : `statTokenOverlayObrSync.ts` → `statDockSync.ts` (depuis 0.3.67). Les anciens renderers V12–V23 sont historiques, non actifs.
 
-```text
-src/features/stats/services/statTokenOverlayObrSync.ts
-```
+- `statDockLayout.ts` : géométrie pure, lignes et audiences, échelle proportionnelle, limite de six trackers par payload d'audience, overflow +N.
+- `statDockRender.ts` : objets Image hébergés, Text natifs et PATH pour les noms thématiques.
+- `statDockTextMeasure.ts` : mesure de texte Canvas et tentative de mesure native via objets locaux transparents temporaires, cache borné ; fallback en cas d'échec.
+- `statDockReconcile.ts` : signatures, diff, diagnostic des erreurs SDK ; IDs physiques de 57 caractères sous la limite 128, identité logique en métadonnées.
+- `statDockSync.ts` et `statDockAutoSync.ts` : création de plans finaux, validation avant écriture, réconciliation des éléments existants, surveillance permanente côté MJ. Web Locks si disponibles et file locale en secours.
 
-Elle réexporte actuellement :
+Les éléments sont attachés et verrouillés. Ne pas revenir à Label (screen-space), aux SVG data URL dynamiques ou aux mutations post-création de Text qui avaient provoqué des disparitions. Les cadres et jauges sont des images statiques ; les états inactifs emploient des PNG réellement désaturés. Les textes des valeurs simples utilisent une ligne AUTO et une espace insécable. La marge de plaque est calibrée empiriquement sur les captures, pas une mesure garantie au pixel.
 
-```text
-statTokenOverlayObrSyncV17
-```
+Le nom du profil (`showNameOnToken`, défaut false) peut être affiché indépendamment, via T dans l'en-tête. S'il est du même côté que le dock, il est placé au-delà de toutes ses lignes ; sinon au bord du token. Un nom de token masqué reste local MJ. Voir la spécification visuelle et la consolidation.
 
-Le renderer V17.1 s’appuie volontairement sur la géométrie V12.
+- Valeurs fixes/modifiables : plaque dorée, icône et ligne native unique (Georgia 18, poids 700), titre facultatif, espace insécable avant valeur.
+- Toggle : couleur d'accent actif, cadre neutre et PNG gris inactif ; titre masqué = carré icône seule.
+- Barre : hauteur 50,4 unités (56 −10 %), jauge capsule, titre et valeur rapprochés de la jauge ; icône désaturée par paliers de 5 % selon current/max (21 variantes, 0 gris, 100 couleur). Titre facultatif, valeur et jauge conservées.
+- Unités cumulatives : 1–6, écart logique 2 (anciennement 4), PNG gris inactifs ; aucun titre ou compteur dessiné.
+- Espaces icône/contenu réduits de moitié ; ROW_GAP 1,25, AUDIENCE_GAP 0,5, correction des insets SVG ; marge cible 7,5 unités au bord visible, sécurité du trait intérieur et correction de surlargeur 73/270 au-delà de la référence CA 125 pour plaques simples. Ces dimensions sont des unités du moteur, pas des pixels écran fixes.
+- Nom du token : bouton T, défaut masqué ; marge spécifique 1,125 × scale (−75 %), fond gris #40434a à 65 % facultatif. Sept polices classiques et huit thématiques : Almendra (Fantasy), Pirata One (Médiéval), Kaushan Script, Sacramento, Audiowide (SF), Creepster (Horreur), Black Ops One (Army), Rubik Dirt (Grunge). Tracés vectoriels latins, fallback Georgia si glyphe indisponible/complexité excessive/échec de chargement.
 
-Décision technique importante issue des tests en room :
+# Audio Stats
 
-- les objets `Text` de scène créés par V12 ne doivent **pas être mutés après `addItems`** ;
-- changer leur layer ou leur `zIndex` après création les a fait disparaître dans plusieurs essais ;
-- les `Text` restent donc tels que le builder les crée ;
-- plaques, formes et icônes sont placées derrière eux avec des zIndex négatifs ;
-- tout reste sur `ATTACHMENT`.
+Audio livré depuis 0.3.89 ; diffusion de salle depuis 0.3.91, réglages par type depuis 0.3.93. 62 PNG effectifs, 63 WAV/MP3 originaux (deux variantes du cœur brisé, alternées). Le catalogue `statTrackerSoundCatalog.json` est exhaustif.
 
-Ordre visuel actuel visé :
+Préécoute du sélecteur d'icônes : locale, toujours disponible. Pour un changement effectif de valeur/état (bar, counter, readonly, toggle, icon), le son n'est joué que si `soundOnValueChange !== false` ET si `soundByTokenType[token.tokenType] === true`. La préférence individuelle est conservée dans les profils et presets. Les anciens trackers ont cette préférence active ; les catégories silencieuses restent silencieuses. Politique indisponible : silence dans les surfaces principales. Pas de lecture à l'hydratation, à la synchronisation ou lors d'un changement sans effet numérique.
 
-```text
-Text natif        zIndex 0, non muté
-mute shape        zIndex -5
-icône PNG         zIndex -10
-shape/barre       zIndex -20
-plaque SVG        zIndex -30
-```
-
-Cette approche est un compromis pour préserver à la fois le comportement scène/zoom et la visibilité du contenu.
-
-## État de validation réel
-
-Les tests successifs V12→V17 ont permis d’isoler plusieurs comportements Owlbear :
-
-- `Label` affiche le texte mais reste en screen-space et change donc de proportion au zoom ;
-- `Text` est la bonne primitive pour suivre l’espace scène ;
-- déplacer un `Text` vers un autre layer ou lui réécrire un zIndex après création peut le faire disparaître ;
-- la géométrie des plaques/icônes est désormais proche de la direction validée ;
-- le rendu final texte + zoom + empilement reste à revalider en room après V17.1.
-
-Ne pas considérer le Stat Dock comme visuellement terminé tant que ce test final n’est pas validé.
-
----
+Lecture locale immédiate puis `OBR.broadcast` destination REMOTE ; réception dans le background de chaque client, joueurs et Cast inclus, sans ouverture du panneau. Un ID d'événement + identifiant de connexion évitent les doublons ; aucun URL distant, nom ou valeur transmis. La variante est identique chez les destinataires. Le manifest demande autoplay. Les restrictions navigateur et Cast restent à tester en salle. Attention : une stat privée/MJ dont les deux autorisations sonores sont actives est audible dans toute la salle ; désactiver son option si elle doit rester secrète.
 
 # Menus contextuels permanents
 
@@ -533,35 +430,11 @@ Le code courant reste la référence finale pour le comportement réel.
 
 # Points ouverts / dette connue
 
-## Priorité immédiate
+La CI de la version fonctionnelle 0.3.93 est verte (46 tests, typecheck, build, upload, déploiement ; [run 47548241982](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47548241982)). Le checkpoint documentaire 0.3.94 n'ajoute pas de fonctionnalité. Une CI verte ne constitue pas un test de salle.
 
-- valider V17.1 en room : texte visible, proportions stables au zoom, contenu correctement empilé ;
-- seulement après cette validation, reprendre le polish visuel fin du Stat Dock ;
-- vérifier le rendu avec tokens 0,5 / 1 / 2 / 3 cases ;
-- vérifier plusieurs audiences public/private/gm sur un même dock ;
-- vérifier le `+N` au-delà de six trackers.
+À valider en conditions réelles : refresh/scène/copies/retrait, absence de scintillement, zoom et tailles 0,5/1/2/3 cases, longues valeurs/noms, audiences (privé propriétaire à confirmer), overflow, persistance de l'ordre et du scroll, polices thématiques/accents/fond/positions, redistribution Conditions pendant l'apparition/disparition du dock, diffusion des sons MJ/joueurs/Cast et autoplay, respect des deux niveaux de mute. Les captures et retours utilisateur ont validé plusieurs ajustements de densité et d'interface, pas une matrice exhaustive.
 
-## Technique
-
-- garbage collection globale après suppression de la dernière copie ;
-- propagation immédiate multi-client des modifications rapides joueur ;
-- harmonisation future `package.json` / manifest / stratégie de release ;
-- documentation/migration si `STAT_TOKEN_PROFILE_VERSION` évolue.
-
-## UX
-
-- finaliser taille, densité, typographie et proportions du Stat Dock après stabilisation technique ;
-- vérifier noms longs et valeurs extrêmes ;
-- conserver la distinction visuelle forte entre Conditions et Stats.
-
-## Futur
-
-- audio Stats ;
-- automatisations Conditions supplémentaires uniquement après validation de règles ;
-- Calendar ;
-- Loot Table.
-
----
+Dette : retirer les anciens renderers seulement après recette ; nettoyage dernière copie ; traduction FR/EN des nouveaux libellés actuellement codés en français ; ligatures complexes des noms thématiques non prises en charge ; marge des plaques calibrée empiriquement. Calendar et Loot Table restent reportés.
 
 # Journal de session / historique détaillé
 
@@ -684,3 +557,7 @@ Cette remise à niveau met en cohérence :
 - `docs/stats/STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1.md`.
 
 Le manifest est incrémenté de `0.3.46` à `0.3.47` dans le même commit documentaire.
+
+## 5 décembre 2026 — refonte Stats, Stat Dock, Conditions, noms et audio (0.3.67–0.3.94)
+
+28 commits fonctionnels/correctifs ou d'assets avant ce checkpoint. Le journal complet, avec chaque version, SHA, décision UX, incident de compilation et recette restante, est dans [`docs/journal/2026-12-05.md`](docs/journal/2026-12-05.md). Résumé : consolidation du renderer et IDs 57 caractères, normalisation numérique, ordre/scroll, compactage validé progressivement, titre facultatif, saturation de jauge, refonte Tokens/Presets/Réglages, assignation Core, édition presets, nom configurable et huit polices, placement adaptatif des Conditions, 62 icônes/63 sons, correction Vite, diffusion salle/Cast et politique par type de token. Dernière CI fonctionnelle 0.3.93 verte ; recette multi-client restante. Le commit documentaire incrémente le manifest à 0.3.94 sans changement runtime.

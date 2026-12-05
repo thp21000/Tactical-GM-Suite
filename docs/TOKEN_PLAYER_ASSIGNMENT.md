@@ -101,3 +101,7 @@ readTokenPlayerAssignment(item)
 ```
 
 Il ne doit pas lire directement le profil Stats et ne doit pas créer son propre système d'assignation parallèle.
+
+## Résumé des fiches Stats depuis 0.3.82
+
+Le résumé affiche type et assignation sur la ligne descriptive existante. `useStatSceneTokenBindings.ts` construit une map des assignations Core par sourceItemId, `statPanelSearch.ts` choisit cette valeur avant le miroir historique du profil. Une assignation Core explicitement vide donne MJ ; si seul un ID est connu, « Joueur assigné » sans exposer l'ID. En l'absence de métadonnée Core, repli sur le profil. La recherche utilise ce même libellé. Les copies d'un profil peuvent donc avoir des assignations distinctes à l'affichage. Aucune nouvelle source de vérité ni changement de permission.

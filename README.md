@@ -6,6 +6,8 @@ Stack : React, TypeScript, Vite, SDK Owlbear Rodeo, GitHub Pages.
 
 ## État actuel
 
+> 5 décembre 2026 — état fonctionnel 0.3.93 ; remise à niveau documentaire 0.3.94.
+
 Modules actifs :
 
 - **Core / Dashboard** : shell, navigation, préférences globales, thème Owlbear, assignation token→joueur et synthèses.
@@ -49,32 +51,19 @@ Référence : `docs/TOKEN_PLAYER_ASSIGNMENT.md`.
 
 ## Stat Tracker
 
-Stats suit des données libres attachées aux tokens ; il ne s’agit pas d’une fiche de personnage automatisée.
+Stats suit des données libres attachées aux tokens, sans moteur de fiche de personnage.
 
-Fonctions principales :
+La vue Stats est organisée en trois espaces MJ : Tokens, Presets, Réglages. Le joueur conserve la vue Tokens filtrée par permissions.
 
-- profils persistés dans les métadonnées Owlbear ;
-- ajout/retrait du suivi sans perte du profil ;
-- copies et instances de scène ;
-- presets ;
-- bibliothèque d’icônes PNG ;
-- cinq types techniques de tracker ;
-- permission `canPlayerEdit` ;
-- visibilité `public/private/gm` ;
-- affichage `showOnToken` ;
-- menu Stats rapide permanent.
+- Ajout de token uniquement via clic droit Owlbear ; pas d'ajout manuel ni compteur global.
+- Recherche par nom, groupe ou assignation ; insensible aux accents. Résumé compact : type et joueur Core, ou MJ si non assigné (fallback profil ancien si métadonnée Core absente).
+- En-tête repliable, bouton T pour le nom, + pour ajouter un tracker, indicateur de visibilité et menu d'actions. Diagnostics avancés uniquement à la demande ; anciennes prévisualisations non garanties fidèles au moteur actif.
+- Les flèches haut/bas sont réservées au panneau MJ ; ordre persistant dans le profil, repris dans le menu rapide et par audience dans le dock.
+- Grille : bar/counter/icon pleine largeur (3 cases), readonly/toggle une case. Conservation de la position de défilement lors des interactions.
+- Presets : création, modification avec formulaire partagé, suppression rouge confirmée, réinitialisation confirmée. Ne pas écraser les trackers déjà instanciés.
+- Maintenance et retrait du suivi confirmés. Retirer du suivi n'efface pas le profil ni les Conditions.
 
-Types :
-
-| Type | Usage |
-|---|---|
-| `bar` | current/max + barre |
-| `counter` | valeur modifiable + contrôles rapides |
-| `readonly` | valeur fixe visuellement, toujours éditable dans Stats |
-| `toggle` | actif/inactif |
-| `icon` | 1 à 6 unités cumulatives |
-
-Les calculs inline numériques acceptent notamment `+3`, `-2`, `*2`, `x2`, `×2`, `/2`, `÷2`.
+Les cinq types restent bar, counter, readonly, toggle et icon (1–6 unités). Calculs inline : +3, -2, *2, x2, ×2, /2, ÷2. Visibilité, permission, affichage, titre et son restent indépendants.
 
 ## Conditions
 
@@ -120,47 +109,49 @@ Voir `docs/stats/CONDITION_DERIVATIONS.md`.
 
 ## Affichage Conditions sur token
 
-Les Conditions actives utilisent des médaillons PNG autour du token.
+Les Conditions conservent leur propre overlay de médaillons PNG, sans chiffre de niveau sur la scène. Leur moteur ne crée jamais le Stat Dock.
 
-La couronne suit proportionnellement la taille réelle du token.
+Depuis 0.3.87, `statConditionBadgeLayout.ts` calcule le placement ; `statDockOccupancy.ts` observe les objets Stats/nom réellement présents dans les scènes publique et locale. Le champ `dockSide` indique leur côté ; pour les éléments anciens, repli sur les réglages de salle.
 
-Le niveau n’est pas imprimé sur la scène ; il reste consultable dans le menu Conditions.
+| Occupation | Placement |
+|---|---|
+| Aucune | Couronne historique |
+| Haut | Demi-cercle inférieur |
+| Bas | Demi-cercle supérieur |
+| Haut et bas | Colonnes latérales équilibrées |
 
-Référence : `docs/stats/CONDITIONS_RUNTIME_SYNC.md`.
+Les couronnes/colonnes supplémentaires maintiennent les carrés d'icône séparés. Taille nominale : 0,2574 × diamètre du token / DPI ; exception pour un token très aplati avec deux côtés occupés, taille limitée à 80 % de sa hauteur physique. La couronne historique conserve ses 12 badges par anneau et offsets. L'auto-sync observe les changements de conditions, de géométrie et d'occupation, avec debounce de 120 ms et écritures sérialisées. Il ignore les modifications sans changement d'occupation.
+
+Voir `docs/stats/CONDITIONS_RUNTIME_SYNC.md`.
 
 ## Stat Dock — affichage Stats sur token
 
-Les trackers Stats visibles sont regroupés dans une **zone unique** appelée Stat Dock.
+- Valeurs fixes/modifiables : plaque dorée, icône et ligne native unique (Georgia 18, poids 700), titre facultatif, espace insécable avant valeur.
+- Toggle : couleur d'accent actif, cadre neutre et PNG gris inactif ; titre masqué = carré icône seule.
+- Barre : hauteur 50,4 unités (56 −10 %), jauge capsule, titre et valeur rapprochés de la jauge ; icône désaturée par paliers de 5 % selon current/max (21 variantes, 0 gris, 100 couleur). Titre facultatif, valeur et jauge conservées.
+- Unités cumulatives : 1–6, écart logique 2 (anciennement 4), PNG gris inactifs ; aucun titre ou compteur dessiné.
+- Espaces icône/contenu réduits de moitié ; ROW_GAP 1,25, AUDIENCE_GAP 0,5, correction des insets SVG ; marge cible 7,5 unités au bord visible, sécurité du trait intérieur et correction de surlargeur 73/270 au-delà de la référence CA 125 pour plaques simples. Ces dimensions sont des unités du moteur, pas des pixels écran fixes.
+- Nom du token : bouton T, défaut masqué ; marge spécifique 1,125 × scale (−75 %), fond gris #40434a à 65 % facultatif. Sept polices classiques et huit thématiques : Almendra (Fantasy), Pirata One (Médiéval), Kaushan Script, Sacramento, Audiowide (SF), Creepster (Horreur), Black Ops One (Army), Rubik Dirt (Grunge). Tracés vectoriels latins, fallback Georgia si glyphe indisponible/complexité excessive/échec de chargement.
 
-Le MJ choisit sa position :
+Entrée publique : `statTokenOverlayObrSync.ts` → `statDockSync.ts` (depuis 0.3.67). Les anciens renderers V12–V23 sont historiques, non actifs.
 
-```text
-top
-bottom
-```
+- `statDockLayout.ts` : géométrie pure, lignes et audiences, échelle proportionnelle, limite de six trackers par payload d'audience, overflow +N.
+- `statDockRender.ts` : objets Image hébergés, Text natifs et PATH pour les noms thématiques.
+- `statDockTextMeasure.ts` : mesure de texte Canvas et tentative de mesure native via objets locaux transparents temporaires, cache borné ; fallback en cas d'échec.
+- `statDockReconcile.ts` : signatures, diff, diagnostic des erreurs SDK ; IDs physiques de 57 caractères sous la limite 128, identité logique en métadonnées.
+- `statDockSync.ts` et `statDockAutoSync.ts` : création de plans finaux, validation avant écriture, réconciliation des éléments existants, surveillance permanente côté MJ. Web Locks si disponibles et file locale en secours.
 
-Règles :
+Les éléments sont attachés et verrouillés. Ne pas revenir à Label (screen-space), aux SVG data URL dynamiques ou aux mutations post-création de Text qui avaient provoqué des disparitions. Les cadres et jauges sont des images statiques ; les états inactifs emploient des PNG réellement désaturés. Les textes des valeurs simples utilisent une ligne AUTO et une espace insécable. La marge de plaque est calibrée empiriquement sur les captures, pas une mesure garantie au pixel.
 
-- pas de cercle ;
-- aucun contrôle interactif sur la scène ;
-- Conditions et Stats restent totalement séparés ;
-- la taille doit suivre la taille réelle du token ;
-- le zoom ne doit pas changer la proportion du texte par rapport aux plaques.
+Le nom du profil (`showNameOnToken`, défaut false) peut être affiché indépendamment, via T dans l'en-tête. S'il est du même côté que le dock, il est placé au-delà de toutes ses lignes ; sinon au bord du token. Un nom de token masqué reste local MJ. Voir la spécification visuelle et la consolidation.
 
-Mapping visuel :
+## Audio Stats
 
-```text
-readonly/counter -> icône + nom + valeur
-toggle           -> icône + nom, couleur/désaturation
-bar              -> icône + nom + current/max + barre
-icon             -> unités répétées actives/inactives
-```
+Audio livré depuis 0.3.89 ; diffusion de salle depuis 0.3.91, réglages par type depuis 0.3.93. 62 PNG effectifs, 63 WAV/MP3 originaux (deux variantes du cœur brisé, alternées). Le catalogue `statTrackerSoundCatalog.json` est exhaustif.
 
-Direction détaillée : `docs/stats/STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1.md`.
+Préécoute du sélecteur d'icônes : locale, toujours disponible. Pour un changement effectif de valeur/état (bar, counter, readonly, toggle, icon), le son n'est joué que si `soundOnValueChange !== false` ET si `soundByTokenType[token.tokenType] === true`. La préférence individuelle est conservée dans les profils et presets. Les anciens trackers ont cette préférence active ; les catégories silencieuses restent silencieuses. Politique indisponible : silence dans les surfaces principales. Pas de lecture à l'hydratation, à la synchronisation ou lors d'un changement sans effet numérique.
 
-### État technique actuel
-
-L’entrée publique `statTokenOverlayObrSync.ts` utilise depuis 0.3.67, consolidé en 0.3.69 le moteur `statDockSync` (layout, rendu et réconciliation séparés). Les anciennes versions sont conservées hors du chemin actif. Le Stat Dock reste **en stabilisation visuelle/technique** : la validation en salle Owlbear est indispensable. Voir `docs/stats/STAT_DOCK_CONSOLIDATION.md`.
+Lecture locale immédiate puis `OBR.broadcast` destination REMOTE ; réception dans le background de chaque client, joueurs et Cast inclus, sans ouverture du panneau. Un ID d'événement + identifiant de connexion évitent les doublons ; aucun URL distant, nom ou valeur transmis. La variante est identique chez les destinataires. Le manifest demande autoplay. Les restrictions navigateur et Cast restent à tester en salle. Attention : une stat privée/MJ dont les deux autorisations sonores sont actives est audible dans toute la salle ; désactiver son option si elle doit rester secrète.
 
 ## Séparation Stats / Conditions
 
@@ -201,14 +192,18 @@ https://thp21000.github.io/Tactical-GM-Suite/
 
 ## Développement
 
+Développement : Node 22, Python et fonttools 4.55.3 (installation préalable).
+
 ```bash
-npm install
-npm run dev
+npm ci
+python -m pip install fonttools==4.55.3
+npm run test:stats
 npm run typecheck
 npm run build
+# ou npm run dev
 ```
 
-Le workflow Pages exécute typecheck et build avant déploiement.
+Les hooks predev/prebuild génèrent les PNG/SVG du dock (`dock-v1`), les contours de polices (`name-fonts-v1`, sources Google Fonts épinglées et licences OFL), et les copies audio ASCII (`sounds-v1`). Les fichiers d'origine restent intacts. Le workflow Pages teste, typecheck, compile, envoie puis publie. Le Dashboard affiche la version du manifest et le SHA réel de compilation.
 
 ## Documentation de référence
 
@@ -222,6 +217,9 @@ Le workflow Pages exécute typecheck et build avant déploiement.
 - `docs/stats/CONDITIONS_MASTER_CATALOG_V1.md` — catalogue canonique.
 - `docs/stats/CONDITIONS_RUNTIME_SYNC.md` — overlay Conditions.
 - `docs/stats/CONDITION_DERIVATIONS.md` — moteur de dérivation.
+- `docs/stats/STAT_AUDIO_FEEDBACK_V1.md` — audio livré.
+- `docs/stats/STAT_DOCK_CONSOLIDATION.md` — historique technique.
+- `docs/journal/2026-12-05.md` — journal détaillé du jour.
 
 ## Principes du projet
 
