@@ -8,14 +8,14 @@ import { InitiativeRoundControls } from "./components/InitiativeRoundControls";
 import { InitiativeToolbar } from "./components/InitiativeToolbar";
 import { useInitiativeContextMenu } from "./hooks/useInitiativeContextMenu";
 import { useInitiativeState } from "./hooks/useInitiativeState";
-import { useState } from "react";
+import {useRememberedFlag} from "../../shared/hooks/useRememberedUi";
 
 type InitiativePageProps = {
   obr: ObrReadyState;
 };
 
 export function InitiativePage({ obr }: InitiativePageProps) {
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useRememberedFlag("initiative/add-form",false);
   const {
     activeParticipant,
     addItemsFromOwlbear,

@@ -1,5 +1,7 @@
 import type { TokenSoundPolicy } from "../services/statTokenSoundSettings";
 import { useState } from "react";
+import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
+import {uiEntityKey} from "../../../core/storage/uiMemory";
 import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Wrench, Trash2, Type } from "lucide-react";
 import { statAssignmentLabel } from "../services/statPanelSearch";
 import { StatConfirmAction } from "./StatConfirmAction";
@@ -54,11 +56,12 @@ function TokenCard({
   token, assignmentLabels, soundPolicy, isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
   onRemoveToken, onRemoveTracker, onMoveTracker, onToggleTracker, onUpdateToken, onUpdateTracker,
 }: TokenCardProps) {
-  const [open, setOpen] = useState(true);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const memory=uiEntityKey("stats/token",token.id,token.sourceItemId??"manual");
+  const [open, setOpen] = useRememberedFlag(memory+"/open",true);
+  const [menuOpen, setMenuOpen] = useRememberedFlag(memory+"/actions",false);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [diagnostics, setDiagnostics] = useState(false);
+  const [diagnostics, setDiagnostics] = useRememberedFlag(memory+"/diagnostics",false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{message: string; error: boolean} | null>(null);
   const sync = useStatTokenOverlaySync();
@@ -179,7 +182,7 @@ export function StatTrackedTokenBlock({group, ...props}: Props) {
   if (!group.isGroup && group.tokens.length === 1) return children[0];
   return (
     <section className="stat-ws-group">
-      <CollapsibleSection title={group.name} summary={`${group.tokens.length} tokens`} defaultOpen={!group.isCollapsed}>
+      <CollapsibleSection memoryKey={uiEntityKey('stats/group',group.id)} title={group.name} summary={`${group.tokens.length} tokens`} defaultOpen={!group.isCollapsed}>
         <div className="stat-ws-group__body">{children}</div>
       </CollapsibleSection>
     </section>

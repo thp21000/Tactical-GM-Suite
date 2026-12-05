@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useRememberedChoice} from "../../shared/hooks/useRememberedUi";
 import {SlidersHorizontal, Layers, Wrench} from "lucide-react";
 import type {ModuleStateMap} from "../../core/modules/moduleState";
 import type {ObrReadyState} from "../../core/obr/obrReady";
@@ -18,8 +18,8 @@ const views=[{id:"general",Icon:SlidersHorizontal},{id:"modules",Icon:Layers},{i
 export function SettingsPage({obr,moduleStates,onToggleModule,onReset,theme}:Props){
   const {t}=useI18n();
   const {storageStatus}=useAppPreferences();
-  const [view,setView]=useState<typeof views[number]["id"]>("general");
-  return <div className="core-ws settings-page">
+  const [view,setView]=useRememberedChoice<typeof views[number]["id"]>("settings/view","general",views.map(view=>view.id));
+  return <div className="core-ws settings-page" data-ui-scroll-view={view}>
     <header className="core-ws-heading"><div><h1>{t("dashboard.nav.settings")}</h1><p>{t("settings.workspace.subtitle")}</p></div></header>
     <nav className="core-ws-tabs" aria-label={t("dashboard.nav.settings")}>
       {views.map(({id,Icon})=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}><Icon size={15}/>{t("settings.workspace."+id)}</button>)}

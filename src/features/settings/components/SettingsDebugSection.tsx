@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import {Copy, Check} from "lucide-react";
 import {APP_VERSION,APP_COMMIT} from "../../../core/constants/version";
 import {EXTENSION_ID} from "../../../core/constants/ids";
@@ -13,7 +14,7 @@ export type SettingsDebugSectionProps={obr:ObrReadyState;moduleStates:ModuleStat
 export function SettingsDebugSection({obr,moduleStates,theme}:SettingsDebugSectionProps){
   const {t}=useI18n();const {language,gameSystem,storageStatus}=useAppPreferences();
   const [copy,setCopy]=useState<"idle"|"success"|"error">("idle");
-  const [expanded,setExpanded]=useState(false);
+  const [expanded,setExpanded]=useRememberedFlag("settings/diagnostic/report",false);
   // No player IDs, names, room keys, token values or stale local scene counts.
   const report=JSON.stringify({extension:EXTENSION_ID,version:APP_VERSION,commit:APP_COMMIT||null,
     owlBear:{available:obr.isAvailable,ready:obr.isReady},theme:{source:theme.source,mode:theme.mode,accent:theme.accent},

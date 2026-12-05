@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import {useRememberedChoice} from "./shared/hooks/useRememberedUi";
 import { useAppPreferences } from "./core/preferences/AppPreferencesProvider";
 import { resolveAppRoute } from "./core/modules/moduleState";
 import type { AppRoute } from "./core/types/coreTypes";
@@ -14,7 +15,7 @@ import { useObrReady } from "./shared/hooks/useObrReady";
 import { useObrTheme } from "./shared/hooks/useObrTheme";
 
 export default function App() {
-  const [route, setRoute] = useState<AppRoute>("dashboard");
+  const [route,setRoute]=useRememberedChoice<AppRoute>("route","dashboard",["dashboard","initiative","range","stats","modules","settings","debug"]);
   const obr = useObrReady();
   const theme = useObrTheme(obr);
   const { moduleStates, setModuleEnabled, resetLocalPreferences } =

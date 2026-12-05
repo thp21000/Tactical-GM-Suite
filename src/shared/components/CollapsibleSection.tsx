@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import {useRememberedFlag} from "../hooks/useRememberedUi";
 import { ChevronDown } from "lucide-react";
 import clsx from "clsx";
 
@@ -6,6 +7,7 @@ type CollapsibleSectionProps = {
   title: string;
   summary?: string;
   defaultOpen?: boolean;
+  memoryKey?: string;
   children: ReactNode;
 };
 
@@ -13,9 +15,14 @@ export function CollapsibleSection({
   title,
   summary,
   defaultOpen = false,
+  memoryKey,
   children,
 }: CollapsibleSectionProps) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const id=useId();
+  const [localOpen,setLocalOpen]=useState(defaultOpen);
+  const [remembered,setRemembered]=useRememberedFlag(memoryKey??"unused/"+id,defaultOpen);
+  const isOpen=memoryKey?remembered:localOpen;
+  const setIsOpen=memoryKey?setRemembered:setLocalOpen;
 
   return (
     <section className="collapsible-section">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import {useRememberedChoice,useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import { Plus, Trash2, Pencil } from "lucide-react";
 import { StatConfirmAction } from "./StatConfirmAction";
 import {
@@ -31,11 +32,12 @@ export function StatPresetManager({
   onResetPresets,
   presets,
 }: Props) {
-  const [selectedType, setSelectedType] = useState<StatTokenType>("pc");
+  const [selectedType, setSelectedType] = useRememberedChoice<StatTokenType>("stats/preset/type","pc",STAT_TOKEN_TYPE_OPTIONS.map(option=>option.value));
   const [isAddingTracker, setIsAddingTracker] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [removingIndex, setRemovingIndex] = useState<number | null>(null);
 
+  const [resetOpen,setResetOpen]=useRememberedFlag("stats/preset/reset",false);
   const preset = presets[selectedType];
 
   return (
@@ -68,7 +70,7 @@ export function StatPresetManager({
           );
         }) : <p className="stat-ws-empty">Ce preset ne contient aucun tracker.</p>}
       </div>
-      <details className="stat-ws-preset-reset">
+      <details className="stat-ws-preset-reset" open={resetOpen} onToggle={event=>setResetOpen(event.currentTarget.open)}>
         <summary>Réinitialisation des presets</summary>
         <StatConfirmAction label="Réinitialiser ce preset" confirmLabel="Confirmer ce preset" onConfirm={() => onResetPreset(selectedType)}/>
         <StatConfirmAction label="Réinitialiser tous les presets" confirmLabel="Confirmer tous les presets" onConfirm={onResetPresets}/>

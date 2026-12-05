@@ -1,6 +1,6 @@
 import { Component, createRef, type ReactNode } from "react";
 
-type Props = { children: ReactNode };
+type Props = { children: ReactNode; view?: string };
 type Snapshot = { container: HTMLElement; top: number } | null;
 
 // Capture the actual scrolling container before React updates the Stats tree.
@@ -22,6 +22,6 @@ export class StatScrollBoundary extends Component<Props, Record<string, never>, 
   }
 
   render() {
-    return <div ref={this.root} className="stack stat-page">{this.props.children}</div>;
+    return <div ref={this.root} className="stack stat-page" data-ui-scroll-view={this.props.view??"tokens"}>{this.props.children}</div>;
   }
 }

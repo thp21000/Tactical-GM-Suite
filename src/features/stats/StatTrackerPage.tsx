@@ -1,5 +1,6 @@
 import { useStatRoomSettings } from "./hooks/useStatRoomSettings";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import {useRememberedChoice,useRememberedText} from "../../shared/hooks/useRememberedUi";
 import { Search, X, Layers, Settings, List } from "lucide-react";
 import { searchStatGroups } from "./services/statPanelSearch";
 import { StatConfirmAction } from "./components/StatConfirmAction";
@@ -25,8 +26,8 @@ type Props = {
 
 export function StatTrackerPage({ obr }: Props) {
   const { t } = useI18n();
-  const [view, setView] = useState<"tokens" | "presets" | "settings">("tokens");
-  const [query, setQuery] = useState("");
+  const [view, setView] = useRememberedChoice<"tokens" | "presets" | "settings">("stats/view","tokens",["tokens","presets","settings"]);
+  const [query, setQuery] = useRememberedText("stats/search");
   const stats = useStatTrackerState(obr.isReady);
   const soundSettings = useStatRoomSettings(obr.isReady);
   const soundPolicy = soundSettings.loading || soundSettings.error || !obr.isReady ? null : soundSettings.settings.soundByTokenType;
@@ -79,7 +80,7 @@ export function StatTrackerPage({ obr }: Props) {
   ] as const;
 
   return (
-    <StatScrollBoundary>
+    <StatScrollBoundary view={activeView}>
       <header className="stat-workspace__heading"><h1>Stats</h1></header>
       {isGm ? (
         <nav className="stat-workspace__nav" aria-label="Sections Stats">

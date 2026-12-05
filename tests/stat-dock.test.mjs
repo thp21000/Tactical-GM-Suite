@@ -551,3 +551,32 @@ test("dashboard and settings translations have matching French/English keys",asy
    assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());
  }
 });
+
+test("UI memory persists only primitive preferences and keeps independent page and token keys",async()=>{
+ const {createUiMemory,uiScrollKey,uiEntityKey,normalizeScrollTop}=await import("../src/core/storage/uiMemory.ts");
+ const data=new Map();
+ const storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+ const a=createUiMemory(()=>storage);
+ a.write("route","stats");a.write("stats/view","presets");
+ a.write(uiScrollKey("stats","tokens"),280);a.write(uiScrollKey("stats","presets"),12);
+ a.write(uiEntityKey("stats/token","same","instance-a"),false);
+ a.write(uiEntityKey("stats/token","same","instance-b"),true);
+ a.write("invalid",{danger:true});a.write("nonfinite",Infinity);
+ const b=createUiMemory(()=>storage);
+ assert.equal(b.read("route"),"stats");assert.equal(b.read("stats/view"),"presets");
+ assert.equal(b.read(uiScrollKey("stats","tokens")),280);assert.equal(b.read(uiScrollKey("stats","presets")),12);
+ assert.equal(b.read(uiEntityKey("stats/token","same","instance-a")),false);
+ assert.equal(b.read(uiEntityKey("stats/token","same","instance-b")),true);
+ assert.equal(b.read("invalid"),undefined);assert.equal(b.read("nonfinite"),undefined);
+ assert.notEqual(uiEntityKey("x","a/b","c"),uiEntityKey("x","a","b/c"));
+ assert.equal(normalizeScrollTop(-2),0);assert.equal(normalizeScrollTop(NaN),0);
+ assert.equal(normalizeScrollTop(120.5),120.5);
+});
+test("UI memory survives storage refusal in current document and notifies only changed key",async()=>{
+ const {createUiMemory}=await import("../src/core/storage/uiMemory.ts");
+ const memory=createUiMemory(()=>{throw Error("blocked");});
+ let count=0;const off=memory.subscribe("menu",()=>count++);
+ memory.write("menu",true);memory.write("menu",true);memory.write("other",false);
+ assert.equal(memory.read("menu"),true);assert.equal(count,1);
+ off();memory.write("menu",false);assert.equal(count,1);
+});

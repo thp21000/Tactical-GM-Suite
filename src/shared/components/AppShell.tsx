@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { AppRoute } from "../../core/types/coreTypes";
 import { Sidebar } from "./Sidebar";
+import {RememberedScrollArea} from "./RememberedScrollArea";
 
 type AppShellProps = {
   route: AppRoute;
@@ -13,7 +14,7 @@ export function AppShell({ route, onRouteChange, children }: AppShellProps) {
     <div className="app-shell">
       <div className="app-body">
         <Sidebar route={route} onRouteChange={onRouteChange} />
-        <main className="content">{children}</main>
+        <RememberedScrollArea key={route} route={route}>{children}</RememberedScrollArea>
       </div>
     </div>
   );

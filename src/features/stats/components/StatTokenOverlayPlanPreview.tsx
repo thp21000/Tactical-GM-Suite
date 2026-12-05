@@ -1,4 +1,5 @@
-import { useState } from "react";
+import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
+import {uiEntityKey} from "../../../core/storage/uiMemory";
 import { Badge } from "../../../shared/components/Badge";
 import { Button } from "../../../shared/components/Button";
 import {
@@ -18,7 +19,7 @@ function shorten(value: string, max = 28): string {
 }
 
 export function StatTokenOverlayPlanPreview({ token, isGm }: Props) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useRememberedFlag(uiEntityKey("stats/diagnostics/plan",token.id,token.sourceItemId??"manual"),false);
   const payload = createTokenSyncPayloadForVisibility(token, "public");
   const plan = createTokenOverlayPlan(payload);
 

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
+import {uiEntityKey} from "../../../core/storage/uiMemory";
 import { Badge } from "../../../shared/components/Badge";
 import { Button } from "../../../shared/components/Button";
 import {
@@ -18,7 +19,7 @@ function getShortSourceItemId(sourceItemId: string | undefined): string | null {
 }
 
 export function StatTokenSyncPreview({ token, isGm }: Props) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useRememberedFlag(uiEntityKey("stats/diagnostics/sync",token.id,token.sourceItemId??"manual"),false);
   const payload = createTokenSyncPayload(token);
   const shortSourceItemId = getShortSourceItemId(payload.sourceItemId);
 
