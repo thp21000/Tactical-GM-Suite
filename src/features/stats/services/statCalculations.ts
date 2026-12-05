@@ -1,8 +1,9 @@
+import { barRatio, finiteNumber } from "./statTrackerNumbers";
 import type { StatTrackedToken, StatTracker } from "../statTypes";
 
 export function getTrackerPercent(tracker: StatTracker): number | undefined {
-  if (tracker.visualType !== "bar" || !tracker.max || tracker.max <= 0) return undefined;
-  return Math.max(0, Math.min(100, ((tracker.current ?? 0) / tracker.max) * 100));
+  if (tracker.visualType !== "bar" || finiteNumber(tracker.max) <= 0) return undefined;
+  return barRatio(tracker.current, tracker.max) * 100;
 }
 
 export function getTokenTrackerCount(token: StatTrackedToken): number {

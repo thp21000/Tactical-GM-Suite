@@ -1,3 +1,4 @@
+import { finiteNumber, normalizeIconMax } from "./statTrackerNumbers.ts";
 import type { BoundingBox, Vector2 } from "@owlbear-rodeo/sdk";
 import type { StatTrackerVisibility } from "../statTypes";
 import type { StatTokenDockPosition } from "./statRoomSettings";
@@ -48,13 +49,6 @@ export const MIN_VALUE_TEXT_WIDTH = 34;
 export const MIN_BAR_VALUE_TEXT_WIDTH = 52;
 
 
-export function finiteNumber(value: number | undefined, fallback = 0): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
-}
-export function barRatio(current?: number, max?: number): number {
-  const limit = finiteNumber(max);
-  return limit > 0 ? Math.min(1, Math.max(0, finiteNumber(current) / limit)) : 0;
-}
 export function tokenScale(bounds: BoundingBox, sceneDpi: number): number {
   const diameter = Math.max(bounds.width, bounds.height);
   if (!Number.isFinite(diameter) || !Number.isFinite(sceneDpi) || sceneDpi <= 0) {
@@ -64,7 +58,7 @@ export function tokenScale(bounds: BoundingBox, sceneDpi: number): number {
 }
 
 export function iconUnitCount(item: StatTokenSyncItem): number {
-  return Math.min(6, Math.max(1, Math.round(finiteNumber(item.max, 1))));
+  return normalizeIconMax(item.max);
 }
 
 export function shortName(value: string, max = 11): string {

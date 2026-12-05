@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Button } from "../../../shared/components/Button";
 import { getTrackerIcon, getTrackerIconAccent } from "../services/statTrackerIcons";
 import type { StatTracker } from "../statTypes";
+import { parseInlineMath } from "../services/statTrackerNumbers";
 import { canQuickModifyTracker } from "../services/statTrackers";
 
 type Props = {
@@ -14,33 +15,6 @@ type Props = {
 type ValueOrbProps = Props & {
   standalone?: boolean;
 };
-
-function parseInlineMath(input: string, baseValue: number): number | null {
-  const normalized = input.trim().replace(",", ".");
-  if (!normalized) return null;
-
-  const operation = normalized.match(
-    /^([+\-*/×÷xX])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/,
-  );
-
-  if (operation) {
-    const operator = operation[1];
-    const operand = Number(operation[2]);
-    if (!Number.isFinite(operand)) return null;
-
-    if (operator === "+") return baseValue + operand;
-    if (operator === "-") return baseValue - operand;
-    if (operator === "*" || operator === "×" || operator === "x" || operator === "X") {
-      return baseValue * operand;
-    }
-    if (operator === "/" || operator === "÷") {
-      return operand === 0 ? null : baseValue / operand;
-    }
-  }
-
-  const absoluteValue = Number(normalized);
-  return Number.isFinite(absoluteValue) ? absoluteValue : null;
-}
 
 function StatValueOrb({ canEdit, onChange, standalone = false, tracker }: ValueOrbProps) {
   const value = tracker.value ?? tracker.current ?? 0;

@@ -9,6 +9,7 @@ import type {
   StatTrackerVisualType,
 } from "../statTypes";
 import { normalizeTokenConditions } from "./statConditionStorage";
+import { finiteOptional, normalizeTrackerNumbers } from "./statTrackerNumbers";
 import { normalizeTrackerIconId } from "./statTrackerIcons";
 import { normalizeTokenType } from "./statTokens";
 
@@ -84,10 +85,13 @@ function normalizeEmbeddedTracker(value: unknown): StatTracker | null {
     name: value.name,
     visualType: value.visualType,
     iconId: normalizeTrackerIconId(value.iconId),
-    current: typeof value.current === "number" ? value.current : undefined,
-    max: typeof value.max === "number" ? value.max : undefined,
-    value: typeof value.value === "number" ? value.value : undefined,
-    enabled: typeof value.enabled === "boolean" ? value.enabled : undefined,
+    ...normalizeTrackerNumbers({
+      visualType: value.visualType,
+      current: finiteOptional(value.current),
+      max: finiteOptional(value.max),
+      value: finiteOptional(value.value),
+      enabled: typeof value.enabled === "boolean" ? value.enabled : undefined,
+    }),
     visibility: isVisibility(value.visibility) ? value.visibility : "gm",
     canPlayerEdit:
       typeof value.canPlayerEdit === "boolean" ? value.canPlayerEdit : false,

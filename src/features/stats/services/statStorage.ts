@@ -5,6 +5,7 @@ import { readJson, removeItem, writeJson } from "../../../core/storage/localStor
 import type { StatTrackedToken, StatTrackerState } from "../statTypes";
 import { normalizeTokenConditions } from "./statConditionStorage";
 import { normalizeStatTrackerPresets } from "./statPresets";
+import { normalizeTrackerNumbers } from "./statTrackerNumbers";
 import { createTracker } from "./statTrackers";
 import {
   createEmptyStatTrackerState,
@@ -197,7 +198,7 @@ export function normalizeStatTrackerState(value: unknown): StatTrackerState {
         assignedPlayerId: cleanOptionalText(token.assignedPlayerId),
         assignedPlayerName: cleanOptionalText(token.assignedPlayerName),
         trackers: Array.isArray(token.trackers)
-          ? token.trackers.map(removeLegacyTrackerSkin)
+          ? token.trackers.map(tracker => ({ ...removeLegacyTrackerSkin(tracker), ...normalizeTrackerNumbers(tracker) }))
           : [],
         conditions: normalizeTokenConditions(
           (token as { conditions?: unknown }).conditions,

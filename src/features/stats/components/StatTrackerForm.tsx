@@ -16,6 +16,7 @@ import type {
   StatTrackerVisibility,
   StatTrackerVisualType,
 } from "../statTypes";
+import { boundedCurrent, finiteNumber, normalizeIconMax } from "../services/statTrackerNumbers";
 import { StatTrackerIconPicker } from "./StatTrackerIconPicker";
 
 type Props = {
@@ -25,7 +26,7 @@ type Props = {
 };
 
 function toNumber(value: string): number {
-  return Number(value) || 0;
+  return finiteNumber(Number(value));
 }
 
 export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
@@ -61,8 +62,8 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const iconMax = Math.min(6, Math.max(1, toNumber(max) || 1));
-    const iconCurrent = Math.max(0, Math.min(iconMax, toNumber(current)));
+    const iconMax = normalizeIconMax(toNumber(max));
+    const iconCurrent = boundedCurrent(toNumber(current), iconMax, true);
 
     onSubmit({
       name,
@@ -159,7 +160,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
                 <input
                   value={current}
                   min={visualType === "icon" ? 0 : undefined}
-                  max={visualType === "icon" ? Math.min(6, Math.max(1, toNumber(max) || 1)) : undefined}
+                  max={visualType === "icon" ? normalizeIconMax(toNumber(max)) : undefined}
                   onChange={(event) => setCurrent(event.target.value)}
                   type="number"
                 />

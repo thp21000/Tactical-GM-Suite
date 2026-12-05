@@ -1,6 +1,7 @@
+import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional} from "../src/features/stats/services/statTrackerNumbers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {dockLayout,barRatio,iconUnitCount,tokenScale,audienceOrigins,shortName} from "../src/features/stats/services/statDockLayout.ts";
+import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName} from "../src/features/stats/services/statDockLayout.ts";
 import {planDockChanges,dockItemId,describeDockError,dockTrackerSignature,dockGeometrySignature} from "../src/features/stats/services/statDockReconcile.ts";
 const item=(id,mode,extra={})=>({id,mode,visualType:mode==="value"?"counter":mode,name:id,value:2,...extra});
 const payload=items=>({items});
@@ -37,4 +38,26 @@ test("condition and permission changes do not invalidate scene stats",()=>{
  const geometry={scale:{x:1,y:1},rotation:0,visible:true};
  assert.equal(dockGeometrySignature(geometry),dockGeometrySignature({...geometry,position:{x:10,y:15}}));
  assert.notEqual(dockGeometrySignature(geometry),dockGeometrySignature({...geometry,scale:{x:2,y:1}}));
+});
+
+test("finite numbers and zero maxima are normalized consistently",()=>{
+ assert.equal(finiteOptional(Infinity),undefined);
+ assert.equal(finiteOptional(NaN),undefined);
+ assert.equal(boundedCurrent(-5,undefined),0);
+ assert.equal(normalizeTrackerNumbers({visualType:"bar",current:20,max:10}).current,10);
+ assert.equal(normalizeTrackerNumbers({visualType:"bar",current:7,max:0}).current,0);
+ assert.equal(normalizeTrackerNumbers({visualType:"bar",current:7}).current,7);
+});
+test("cumulative icons are always integral and limited to six",()=>{
+ assert.deepEqual(normalizeTrackerNumbers({visualType:"icon",current:7,max:12}),{current:6,max:6,value:undefined,enabled:undefined});
+ assert.equal(normalizeTrackerNumbers({visualType:"icon",current:1.6,max:3.4}).current,2);
+ assert.equal(normalizeTrackerNumbers({visualType:"icon",current:NaN,max:Infinity}).max,1);
+});
+test("counter values may be negative; invalid values never propagate",()=>{
+ assert.equal(normalizeTrackerNumbers({visualType:"counter",value:-7}).value,-7);
+ assert.equal(normalizeTrackerNumbers({visualType:"readonly",value:Infinity}).value,0);
+ assert.equal(normalizeTrackerNumbers({visualType:"toggle"}).enabled,false);
+});
+test("shared inline arithmetic preserves syntax and rejects invalid operations",()=>{
+ for(const [input,base,expected] of [["12",5,12],["+3",5,8],["-2",5,3],["*2",5,10],["x2",5,10],["×2",5,10],["÷2",5,2.5],["/0",5,null],["",5,null],["1,5",5,1.5],["*2",Number.MAX_VALUE,null]]) assert.equal(parseInlineMath(input,base),expected);
 });

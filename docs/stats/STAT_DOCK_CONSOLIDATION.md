@@ -1,4 +1,4 @@
-# Stat Dock — consolidation 0.3.67–0.3.68
+# Stats — consolidation 0.3.67–0.3.69
 
 ## Scope and audit
 
@@ -15,3 +15,5 @@ Generated assets are produced by npm predev/prebuild, in public/assets/stats/doc
 - A build success does not prove runtime acceptance. Keep 0.3.66 as rollback reference; remove inactive renderers only after acceptance.
 
 0.3.68: fixed readonly SDK Item IDs by constructing an immutable copy, introduced a permanent GM-side observer for embedded tracker changes, geometry and dock-position settings. Shared signatures exclude Conditions and permission-only changes. Owner-side private scene rendering remains a separate acceptance item. Browser sandbox Web Locks failures fall back only before writes start.
+
+0.3.69: shared numeric normalization and inline math; finite values, integral cumulative units, bounded bars and normalized persisted values. No metadata schema change. Legacy bars without a maximum retain their nonnegative current value. UI parser duplicated in the bar and counter controls is now shared.

@@ -1,3 +1,4 @@
+import { finiteOptional, normalizeTrackerNumbers } from "./statTrackerNumbers";
 import { STAT_TOKEN_TYPE_LABELS } from "./statLabels";
 import type {
   StatTokenType,
@@ -279,10 +280,13 @@ function normalizePresetTrackerInput(value: unknown): StatTrackerInput | null {
     visualType: value.visualType,
     iconId: value.iconId,
     skinId: isSkinId(value.skinId) ? value.skinId : "neutral",
-    current: typeof value.current === "number" ? value.current : undefined,
-    max: typeof value.max === "number" ? value.max : undefined,
-    value: typeof value.value === "number" ? value.value : undefined,
-    enabled: typeof value.enabled === "boolean" ? value.enabled : undefined,
+    ...normalizeTrackerNumbers({
+      visualType: value.visualType,
+      current: finiteOptional(value.current),
+      max: finiteOptional(value.max),
+      value: finiteOptional(value.value),
+      enabled: typeof value.enabled === "boolean" ? value.enabled : undefined,
+    }),
     visibility: isVisibility(value.visibility) ? value.visibility : "public",
     canPlayerEdit:
       typeof value.canPlayerEdit === "boolean" ? value.canPlayerEdit : false,

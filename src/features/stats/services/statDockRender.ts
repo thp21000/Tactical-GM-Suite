@@ -3,10 +3,11 @@ import type { StatTrackedToken } from "../statTypes";
 import { STAT_OVERLAY_METADATA_KEY, type StatOverlayObrMetadata } from "./statTokenOverlayObrAdapter";
 import type { StatTokenSyncItem } from "./statTokenSync";
 import { normalizeTrackerIconId } from "./statTrackerIcons";
+import { finiteNumber, barRatio } from "./statTrackerNumbers";
 import accentPalette from "./statIconAccents.json";
 import { type DockCell, type PreparedAudience, ICON_UNIT_SIZE, ICON_UNIT_GAP,
   VALUE_ICON_SLOT, BAR_ICON_SLOT, VALUE_RIGHT_PADDING, BAR_RIGHT_PADDING, TEXT_GAP,
-  iconUnitCount, shortName, displayValue, valueTextWidth, finiteNumber, barRatio } from "./statDockLayout";
+  iconUnitCount, shortName, displayValue, valueTextWidth } from "./statDockLayout";
 
 type RenderContext = { token: StatTrackedToken; sourceItemId: string; metadata: StatOverlayObrMetadata; scale: number; sceneDpi: number };
 type TextAlign = "LEFT" | "CENTER" | "RIGHT";

@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT
 
-> Mise à jour ciblée 0.3.68 : le Stat Dock est désormais consolidé dans `statDockSync.ts`. Les sections historiques V17.1 ci-dessous ne décrivent plus le renderer actif. Voir `docs/stats/STAT_DOCK_CONSOLIDATION.md` pour le nouvel état et les tests requis.
+> Mise à jour ciblée 0.3.69 : le Stat Dock est désormais consolidé dans `statDockSync.ts`. Les sections historiques V17.1 ci-dessous ne décrivent plus le renderer actif. Voir `docs/stats/STAT_DOCK_CONSOLIDATION.md` pour le nouvel état et les tests requis.
 
 > Document de contexte opérationnel — Tactical GM Suite  
 > Dernière remise à niveau : **5 septembre 2026**.  

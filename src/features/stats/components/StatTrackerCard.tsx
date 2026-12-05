@@ -11,6 +11,7 @@ import { Badge } from "../../../shared/components/Badge";
 import { Button } from "../../../shared/components/Button";
 import { STAT_TRACKER_VISUAL_TYPE_LABELS } from "../services/statLabels";
 import { getTrackerEditBadgeLabel, getTrackerVisibilityBadgeLabel } from "../services/statPermissions";
+import { barRatio, parseInlineMath } from "../services/statTrackerNumbers";
 import { getTrackerDisplayValue } from "../services/statTrackers";
 import { getTrackerIcon, getTrackerIconAccent } from "../services/statTrackerIcons";
 import type { StatTrackedToken, StatTracker, StatTrackerInput } from "../statTypes";
@@ -53,14 +54,6 @@ type BubbleSpec = {
   size: number;
   opacity: number;
 };
-
-function getTrackerPercent(tracker: StatTracker): number {
-  if (tracker.visualType !== "bar" || !tracker.max) {
-    return 0;
-  }
-
-  return Math.max(0, Math.min(100, ((tracker.current ?? 0) / tracker.max) * 100));
-}
 
 function trackerToInput(
   tracker: StatTracker,
@@ -115,33 +108,6 @@ function buildBubbleSpecs(seedKey: string, count: number): BubbleSpec[] {
   }));
 }
 
-function parseInlineMath(input: string, baseValue: number): number | null {
-  const normalized = input.trim().replace(",", ".");
-  if (!normalized) return null;
-
-  const operation = normalized.match(
-    /^([+\-*/×÷xX])\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/,
-  );
-
-  if (operation) {
-    const operator = operation[1];
-    const operand = Number(operation[2]);
-    if (!Number.isFinite(operand)) return null;
-
-    if (operator === "+") return baseValue + operand;
-    if (operator === "-") return baseValue - operand;
-    if (operator === "*" || operator === "×" || operator === "x" || operator === "X") {
-      return baseValue * operand;
-    }
-    if (operator === "/" || operator === "÷") {
-      return operand === 0 ? null : baseValue / operand;
-    }
-  }
-
-  const absoluteValue = Number(normalized);
-  return Number.isFinite(absoluteValue) ? absoluteValue : null;
-}
-
 function StatMaxValueBar({
   canEdit,
   isGm,
@@ -163,10 +129,7 @@ function StatMaxValueBar({
   const current = tracker.current ?? 0;
   const max = tracker.max ?? 0;
   const displayedCurrent = dragValue ?? current;
-  const percent =
-    max > 0
-      ? Math.max(0, Math.min(100, (displayedCurrent / max) * 100))
-      : getTrackerPercent(tracker);
+  const percent = barRatio(displayedCurrent, max) * 100;
   const fillRatio = percent / 100;
   const bubbleSpecs = useMemo(
     () => buildBubbleSpecs(`${tracker.id}:${tracker.iconId}`, 56),
