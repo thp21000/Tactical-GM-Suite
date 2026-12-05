@@ -49,6 +49,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
     tracker?.canPlayerEdit ?? false,
   );
   const [showOnToken, setShowOnToken] = useState(tracker?.showOnToken ?? false);
+  const [showTitleOnToken, setShowTitleOnToken] = useState(tracker?.showTitleOnToken !== false);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -89,6 +90,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
       visibility,
       canPlayerEdit,
       showOnToken,
+      showTitleOnToken,
     });
   }
 
@@ -257,6 +259,19 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
                   onChange={setShowOnToken}
                 />
               </div>
+              {visualType !== "icon" ? (
+                <div className="stat-setting-row">
+                  <div>
+                    <strong>Afficher le titre sur le token</strong>
+                    <span>Masquer uniquement le nom dans le bloc Stats, sans masquer le tracker.</span>
+                  </div>
+                  <Toggle
+                    checked={showTitleOnToken}
+                    label="Afficher le titre sur le token"
+                    onChange={setShowTitleOnToken}
+                  />
+                </div>
+              ) : null}
             </div>
           </section>
 

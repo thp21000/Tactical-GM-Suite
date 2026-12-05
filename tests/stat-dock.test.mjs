@@ -223,3 +223,44 @@ test("compact frame calibration preserves CA 125 and removes measured title-depe
  assert.ok(b.textWidth<b.measuredTextWidth);
  assert.ok(Math.abs((b.textWidth-a.textWidth)/(b.measuredTextWidth-a.measuredTextWidth)-COMPACT_EXCESS_WIDTH_FACTOR)<1e-8);
 });
+
+test("optional token titles default to visible and hide only the name",()=>{
+ const measure=(text,size)=>text.length*size*.48;
+ for(const visualType of ["readonly","counter"]){
+   const tracker=item("ca","value",{name:"CA Bouclier",visualType,value:125});
+   const shown=valueGeometry(tracker,measure);
+   assert.equal(shown.text,"CA Bouclier"+VALUE_LINE_SEPARATOR+"125");
+   assert.deepEqual(valueGeometry({...tracker,showTitleOnToken:true},measure),shown);
+   const hidden=valueGeometry({...tracker,showTitleOnToken:false},measure);
+   assert.equal(hidden.text,"125");
+   assert.equal(hidden.name,"");
+   assert.ok(hidden.width<shown.width);
+   assert.equal(tracker.name,"CA Bouclier");
+ }
+ const bar=item("hp","bar",{name:"Points de vie",current:17,max:27});
+ const shown=barGeometry(bar,measure),hidden=barGeometry({...bar,showTitleOnToken:false},measure);
+ assert.equal(hidden.name,"");
+ assert.equal(hidden.valueX,hidden.textX);
+ assert.equal(hidden.trackWidth,hidden.valueWidth);
+ assert.equal(hidden.height,shown.height);
+ assert.ok(hidden.width<shown.width);
+});
+test("titleless toggles use a compact square and cumulative units stay unchanged",()=>{
+ for(const enabled of [true,false]){
+   const tracker=item("shield","toggle",{name:"Bouclier",enabled,showTitleOnToken:false});
+   const geometry=valueGeometry(tracker);
+   assert.equal(geometry.text,"");
+   assert.equal(geometry.iconOnly,true);
+   const cell=cellSize(tracker,2);
+   assert.equal(cell.width,cell.height);
+   assert.equal(cell.valueGeometry.iconOnly,true);
+ }
+ const units=item("sort","icon",{max:6});
+ assert.deepEqual(cellSize(units,1),cellSize({...units,showTitleOnToken:false},1));
+});
+test("title preference invalidates dock sync and legacy profiles default to visible",()=>{
+ const tracker={id:"ca",name:"CA",visualType:"readonly",value:125,showOnToken:true};
+ const token={id:"t",name:"Token",trackers:[tracker]};
+ assert.equal(dockTrackerSignature(token),dockTrackerSignature({...token,trackers:[{...tracker,showTitleOnToken:true}]}));
+ assert.notEqual(dockTrackerSignature(token),dockTrackerSignature({...token,trackers:[{...tracker,showTitleOnToken:false}]}));
+});

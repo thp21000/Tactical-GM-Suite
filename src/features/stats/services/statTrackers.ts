@@ -18,6 +18,7 @@ export function createTracker(input: StatTrackerInput): StatTracker {
     visibility: input.visibility ?? "gm",
     canPlayerEdit: input.canPlayerEdit ?? false,
     showOnToken: input.showOnToken ?? false,
+    showTitleOnToken: input.showTitleOnToken !== false,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -42,6 +43,7 @@ export function updateTracker(tracker: StatTracker, patch: Partial<StatTrackerIn
     visibility: patch.visibility ?? tracker.visibility,
     canPlayerEdit: patch.canPlayerEdit ?? tracker.canPlayerEdit,
     showOnToken: patch.showOnToken ?? tracker.showOnToken,
+    showTitleOnToken: patch.showTitleOnToken ?? (tracker.showTitleOnToken !== false),
     updatedAt: now(),
   };
   delete next.skinId;

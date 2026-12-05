@@ -25,6 +25,7 @@ export type StatTokenDisplayItem = {
   label: string;
   title: string;
   name: string;
+  showTitleOnToken?: boolean;
   iconId: string;
   iconSrc?: string;
   accentColor: string;
@@ -48,9 +49,9 @@ function getTrackerDisplayMode(tracker: StatTracker): StatTokenDisplayItemMode {
 }
 
 export function getTrackerTokenDisplayLabel(tracker: StatTracker): string {
-  if (tracker.visualType === "icon") return tracker.name;
-  if (tracker.visualType === "toggle") return tracker.name;
-  return `${tracker.name} ${getTrackerDisplayValue(tracker)}`;
+  const name = tracker.showTitleOnToken === false ? "" : tracker.name;
+  if (tracker.visualType === "icon" || tracker.visualType === "toggle") return name;
+  return [name, getTrackerDisplayValue(tracker)].filter(Boolean).join(" ");
 }
 
 export function getTrackerTokenDisplayTitle(tracker: StatTracker): string {
@@ -80,6 +81,7 @@ export function getTrackerTokenDisplayItem(
     label: getTrackerTokenDisplayLabel(tracker),
     title: getTrackerTokenDisplayTitle(tracker),
     name: tracker.name,
+    showTitleOnToken: tracker.showTitleOnToken !== false,
     iconId: tracker.iconId,
     iconSrc: icon.src,
     accentColor: getTrackerIconAccent(tracker.iconId),

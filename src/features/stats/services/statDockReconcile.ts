@@ -71,7 +71,7 @@ export function describeDockError(error: unknown): string {
 export function dockTrackerSignature(token: StatTrackedToken): string {
   return JSON.stringify([token.id, token.name, token.isTracked !== false,
     token.trackers.filter(t => t.showOnToken).map(t => [
-      t.id, t.name, t.visualType, t.iconId, t.current, t.max, t.value, t.enabled, t.visibility,
+      t.id, t.name, t.visualType, t.iconId, t.current, t.max, t.value, t.enabled, t.visibility, t.showTitleOnToken !== false,
     ])]);
 }
 export function dockGeometrySignature(item: Pick<Item, "scale" | "rotation" | "visible">): string {

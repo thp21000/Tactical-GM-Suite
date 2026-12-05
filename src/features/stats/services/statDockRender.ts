@@ -175,6 +175,16 @@ function valueOrToggleItems(
   const y = origin.y + cell.y;
   const baseId = `${ctx.metadata.overlayId}-${sanitizeId(item.id)}`;
   const active = item.mode !== "toggle" || item.enabled === true;
+  const geometry = cell.valueGeometry ?? valueGeometry(item);
+  if (geometry.iconOnly) {
+    return [
+      unitFrameItem(ctx, `${baseId}-plate`, item, { x, y }, cell.height, active),
+      ...iconTile(ctx, baseId, item, {
+        x: x + (cell.width - VALUE_TILE_SIZE * s) / 2,
+        y: y + (cell.height - VALUE_TILE_SIZE * s) / 2,
+      }, VALUE_TILE_SIZE * s, active),
+    ];
+  }
   const result: Item[] = [
     plateItem(ctx, `${baseId}-plate`, item, { x, y }, cell.width, cell.height),
   ];
@@ -186,7 +196,6 @@ function valueOrToggleItems(
   };
   result.push(...iconTile(ctx, baseId, item, tilePos, tileSize, active));
 
-  const geometry = cell.valueGeometry ?? valueGeometry(item);
   const textX = x + geometry.textX * s;
   const textHeight = 23 * s;
   const textY = y + (cell.height - textHeight) / 2;
@@ -235,7 +244,7 @@ function barItems(
   const textHeight = geometry.textHeight * s;
   const textY = y + geometry.textY * s;
 
-  result.push(
+  if (geometry.name) result.push(
     textItem(
       ctx,
       `${baseId}-name`,
@@ -247,6 +256,8 @@ function barItems(
       COLOR_TEXT,
       DOCK_NAME_WEIGHT,
     ),
+  );
+  result.push(
     textItem(
       ctx,
       `${baseId}-value`,

@@ -74,6 +74,7 @@ function trackerToInput(
     visibility: tracker.visibility,
     canPlayerEdit: tracker.canPlayerEdit,
     showOnToken: tracker.showOnToken,
+    showTitleOnToken: tracker.showTitleOnToken !== false,
     ...overrides,
   };
 }

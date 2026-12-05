@@ -155,6 +155,8 @@ export type StatTracker = {
   visibility: StatTrackerVisibility;
   canPlayerEdit: boolean;
   showOnToken: boolean;
+  /** False hides only the name in the scene Stat Dock. Legacy undefined = true. */
+  showTitleOnToken?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -206,6 +208,7 @@ export type StatTrackerInput = {
   visibility?: StatTrackerVisibility;
   canPlayerEdit?: boolean;
   showOnToken?: boolean;
+  showTitleOnToken?: boolean;
 };
 
 export type StatTrackerPreset = {

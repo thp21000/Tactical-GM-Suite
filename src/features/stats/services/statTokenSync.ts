@@ -16,6 +16,7 @@ export type StatTokenSyncItem = {
   label: string;
   title: string;
   name: string;
+  showTitleOnToken?: boolean;
   iconId: string;
   iconSrc?: string;
   accentColor: string;
@@ -57,6 +58,7 @@ function toSyncItem(item: StatTokenDisplayItem): StatTokenSyncItem {
     label: item.label,
     title: item.title,
     name: item.name,
+    showTitleOnToken: item.showTitleOnToken !== false,
     iconId: item.iconId,
     iconSrc: item.iconSrc,
     accentColor: item.accentColor,

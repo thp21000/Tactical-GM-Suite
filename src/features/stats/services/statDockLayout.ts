@@ -134,26 +134,28 @@ export function compactPlateTextWidth(measured: number, reference: number): numb
 // used for the plate, never to position the second part of the text.
 export function valueGeometry(item: StatTokenSyncItem, measure: DockTextMeasure = estimatedTextWidth) {
   const toggle = item.mode === "toggle";
-  const name = shortName(item.name, toggle ? 16 : 11);
+  const name = item.showTitleOnToken === false ? "" : shortName(item.name, toggle ? 16 : 11);
   const value = toggle ? "" : displayValue(item);
   const text = toggle || !name ? (toggle ? name : value) : name + VALUE_LINE_SEPARATOR + value;
   const fontSize = toggle ? 17 : VALUE_LINE_FONT_SIZE;
   const weight = toggle ? (item.enabled ? 700 : 580) : VALUE_LINE_FONT_WEIGHT;
-  const measuredTextWidth = Math.max(0, measure(text, fontSize, weight));
+  const measuredTextWidth = text ? Math.max(0, measure(text, fontSize, weight)) : 0;
   const referenceWidth = Math.max(0, measure(COMPACT_REFERENCE_TEXT, fontSize, weight));
   const textWidth = compactPlateTextWidth(measuredTextWidth, referenceWidth);
   const textX = VALUE_ICON_SLOT;
-  const width = plateWidth(textX + textWidth);
-  return { name, text, fontSize, weight, textWidth, measuredTextWidth, textX, width };
+  const iconOnly = toggle && !name;
+  const width = iconOnly ? ITEM_HEIGHT : plateWidth(textX + textWidth);
+  return { name, text, fontSize, weight, textWidth, measuredTextWidth, textX, width, iconOnly };
 }
 
 export function barGeometry(item: StatTokenSyncItem, measure: DockTextMeasure = estimatedTextWidth) {
-  const name = shortName(item.name, 16);
-  const nameWidth = Math.max(0, measure(name, 18, DOCK_NAME_WEIGHT));
+  const name = item.showTitleOnToken === false ? "" : shortName(item.name, 16);
+  const nameWidth = name ? Math.max(0, measure(name, 18, DOCK_NAME_WEIGHT)) : 0;
   const valueWidth = Math.max(0, measure(displayValue(item), 18, DOCK_VALUE_WEIGHT));
   const textX = BAR_ICON_SLOT;
-  const valueX = textX + nameWidth + BAR_TEXT_GAP;
-  const trackWidth = nameWidth + BAR_TEXT_GAP + valueWidth;
+  const gap = name ? BAR_TEXT_GAP : 0;
+  const valueX = textX + nameWidth + gap;
+  const trackWidth = nameWidth + gap + valueWidth;
   return {
     name, textX, valueX, nameWidth, valueWidth,
     width: plateWidth(valueX + valueWidth),
@@ -181,7 +183,7 @@ export function cellSize(item: StatTokenSyncItem, scale: number, measure: DockTe
 // Visible frame stroke starts 6/96 into plates and 3/96 into unit frames.
 // Halving only the logical row gap would leave most of the visible gap intact.
 export function frameInset(cell: DockCell): number {
-  return cell.height * (cell.item?.mode === "icon" ? 3 : 6) / 96;
+  return cell.height * (cell.item?.mode === "icon" || cell.valueGeometry?.iconOnly ? 3 : 6) / 96;
 }
 function rowInset(cells: DockCell[]): number {
   return cells.length ? Math.min(...cells.map(frameInset)) : 0;
