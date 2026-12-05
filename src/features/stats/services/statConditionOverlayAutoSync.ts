@@ -44,7 +44,7 @@ export function setupStatConditionOverlayAutoSync():()=>void {
       if(!token)continue;
       present.add(item.id);
       const previous=signatures.get(item.id);
-      if(!token.conditions.length&&previous===undefined)continue;
+      if(!token.conditions.length&&previous===undefined&&item.visible!==false)continue;
       const sides=occupancy.get(item.id)??{top:false,bottom:false};
       const signature=JSON.stringify([token.id,item.scale,item.rotation,item.visible,sides.top,sides.bottom,
         token.conditions.map(c=>[c.id,c.conditionId,c.updatedAt,c.visibility])]);

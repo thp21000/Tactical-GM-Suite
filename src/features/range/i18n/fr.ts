@@ -84,7 +84,7 @@ const dictionary:LocaleDictionary={
   "range.distanceTokenHelp": "Ruban vers un point, distances vers les autres participants visibles et flèches sur la carte. Les trois affichages sont indépendants.",
   "range.movementTokenHelp": "Chaque token possède sa vitesse et son terrain. Les trois cercles représentent les distances pour une, deux et trois actions. Ce sont des rayons géométriques, sans obstacles ni règles de diagonales.",
   "range.reachTokenHelp": "Origine et cibles se choisissent par clic droit → Tactical GM Suite. Les réglages de portée sont mémorisés par token.",
-  "range.readOnly": "Consultation joueur. Le MJ contrôle les réglages et les overlays locaux.",
+  "range.readOnly": "Les joueurs peuvent contrôler les outils de leurs tokens liés.",
   "range.saveError": "Impossible de sauvegarder le réglage.",
   "range.noTracked": "Aucun participant dans l’Initiative de cette scène. Ajoute les tokens à l’Initiative.",
   "range.hiddenToken": "Masqué",

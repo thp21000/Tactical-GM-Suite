@@ -80,10 +80,7 @@ export async function writeEmbeddedStatToken(
   await OBR.scene.items.updateItems([item], (drafts) => {
     const [draft] = drafts;
     if (!draft) return;
-    draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = createEmbeddedStatTokenMetadata(
-      nextToken,
-      tracked,
-    );
+    draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = JSON.parse(JSON.stringify(createEmbeddedStatTokenMetadata(nextToken,tracked)));
   });
 
   return nextToken;
@@ -93,14 +90,17 @@ export async function updateEmbeddedStatToken(
   itemId: string,
   update: (token: StatTrackedToken) => StatTrackedToken,
 ): Promise<StatTrackedToken | undefined> {
-  const [item] = await OBR.scene.items.getItems([itemId]);
-  if (!item) return undefined;
-
-  const current = readEmbeddedStatToken(item);
-  if (!current) return undefined;
-
-  const updated = update({ ...current, sourceItemId: item.id });
-  return writeEmbeddedStatToken(item, updated, updated.isTracked !== false);
+  let updated:StatTrackedToken|undefined;
+  await OBR.scene.items.updateItems([itemId],drafts=>{
+    const item=drafts[0];
+    const current=item&&readEmbeddedStatToken(item);
+    if(!current)return;
+    const next=update(current);
+    if(next===current){updated=current;return;}
+    updated={...next,sourceItemId:item.id,isItemMetadataSynced:true,updatedAt:new Date(Math.max(Date.now(),Date.parse(current.updatedAt)+1||0)).toISOString()};
+    item.metadata[STAT_TOKEN_LINK_METADATA_KEY]=JSON.parse(JSON.stringify(createEmbeddedStatTokenMetadata(updated)));
+  });
+  return updated;
 }
 
 /**
@@ -121,8 +121,7 @@ export async function updateOrCreateEmbeddedConditionToken(
 
   const current = readEmbeddedStatToken(item);
   if (current) {
-    const updated = update({ ...current, sourceItemId: item.id });
-    return writeEmbeddedStatToken(item, updated, updated.isTracked !== false);
+    return updateEmbeddedStatToken(itemId,update);
   }
 
   const assignment = readTokenPlayerAssignment(item);
@@ -148,10 +147,7 @@ export async function updateOrCreateEmbeddedConditionToken(
   await OBR.scene.items.updateItems([item], (drafts) => {
     const [draft] = drafts;
     if (!draft) return;
-    draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = createEmbeddedStatTokenMetadata(
-      updated,
-      false,
-    );
+    draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = JSON.parse(JSON.stringify(createEmbeddedStatTokenMetadata(updated,false)));
     draft.metadata[STAT_CONDITION_ONLY_HOST_METADATA_KEY] = true;
   });
 

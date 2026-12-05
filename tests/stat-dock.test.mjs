@@ -959,3 +959,41 @@ test("public tactical sources are visible PCs only, while targets may include vi
  assert.equal(uniqueArrowOwner("z-pc","a-enemy",rangeSourceVisible(enemy,true,false)),true);
  assert.equal(uniqueArrowOwner("z-pc","a-pc",rangeSourceVisible(pc,true,false)),false);
 });
+
+test("range controls are limited to the assigned player and visible active participants",async()=>{
+ const {canControlRangePolicy}=await import("../src/features/range/services/rangeControlPolicy.ts");
+ const p={isActive:true,isHiddenFromPlayers:false};
+ assert.equal(canControlRangePolicy(false,"a","a",true,p),true);
+ assert.equal(canControlRangePolicy(false,"a","b",true,p),false);
+ assert.equal(canControlRangePolicy(false,undefined,undefined,true,p),false);
+ assert.equal(canControlRangePolicy(false,"a","a",false,p),false);
+ assert.equal(canControlRangePolicy(false,"a","a",true,{...p,isActive:false}),false);
+ assert.equal(canControlRangePolicy(false,"a","a",true,{...p,isHiddenFromPlayers:true}),false);
+ assert.equal(canControlRangePolicy(true,undefined,undefined,true,p),true);
+ assert.equal(canControlRangePolicy(true,undefined,undefined,true,undefined),false);
+});
+test("Stats edit permission requires matching assigned ID even with identical names",async()=>{
+ const {canViewerEditTracker}=await import("../src/features/stats/services/statPermissions.ts");
+ const token={assignedPlayerId:"a",assignedPlayerName:"Alex"},tracker={canPlayerEdit:true};
+ assert.equal(canViewerEditTracker(token,tracker,{role:"player",playerId:"a",playerName:"Other"}),true);
+ assert.equal(canViewerEditTracker(token,tracker,{role:"player",playerId:"b",playerName:"Alex"}),false);
+ assert.equal(canViewerEditTracker(token,{canPlayerEdit:false},{role:"player",playerId:"a"}),false);
+ assert.equal(canViewerEditTracker(token,{canPlayerEdit:false},{role:"gm"}),true);
+});
+test("token-local turn controls are shared and cannot follow a copied token or another turn",async()=>{
+ const {addParticipants,startCombat,stepEncounter}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const {initiativeTurnKey}=await import("../src/features/initiative/services/initiativeTurnPresentationModel.ts");
+ const {effectiveRangeProfile,patchTurnRange}=await import("../src/features/range/services/rangeTurnModel.ts");
+ const {readRangeTokenProfile,RANGE_TOKEN_PROFILE_KEY}=await import("../src/features/range/services/rangeTokenProfile.ts");
+ const state=startCombat(addParticipants(createEmptyEncounter(),[{name:"A",type:"pc",sourceItemId:"a",initiative:20,conditions:[]},{name:"B",type:"pc",sourceItemId:"b",initiative:10,conditions:[]}]));
+ const key=initiativeTurnKey(state);
+ const profile=readRangeTokenProfile({[RANGE_TOKEN_PROFILE_KEY]:{turnControls:{key,sourceItemId:"a",arrows:true,reachId:"builtin-fist"}}});
+ assert.equal(effectiveRangeProfile(profile,state,"a").arrows,true);
+ assert.equal(effectiveRangeProfile(profile,state,"a").reachObjects[0].show,true);
+ assert.equal(effectiveRangeProfile(profile,state,"b").arrows,false);
+ assert.equal(effectiveRangeProfile(profile,stepEncounter(state,1),"a").arrows,false);
+ const legacy=patchTurnRange(state,key,"a",{circles:true,arrows:false});
+ assert.equal(effectiveRangeProfile(profile,legacy,"a").arrows,true);
+ assert.equal(effectiveRangeProfile(profile,legacy,"a").circles,true);
+});

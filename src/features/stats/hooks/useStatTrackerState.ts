@@ -210,7 +210,7 @@ export function useStatTrackerState(isObrReady: boolean) {
         let nextToken = embedded;
 
         if (
-          currentToken &&
+          currentToken && currentToken.isItemMetadataSynced===false &&
           timeValue(currentToken.updatedAt) > timeValue(embedded.updatedAt)
         ) {
           nextToken = {
@@ -228,7 +228,8 @@ export function useStatTrackerState(isObrReady: boolean) {
         orderedTokens.length !== current.tokens.length ||
         orderedTokens.some(
           (token, index) =>
-            tokenRuntimeKey(token) !== tokenRuntimeKey(current.tokens[index]),
+            tokenRuntimeKey(token) !== tokenRuntimeKey(current.tokens[index]) ||
+            JSON.stringify(token)!==JSON.stringify(current.tokens[index]),
         );
 
       return changed ? touch({ ...current, tokens: orderedTokens }) : current;

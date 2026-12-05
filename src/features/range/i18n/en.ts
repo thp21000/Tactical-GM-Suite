@@ -84,7 +84,7 @@ const dictionary:LocaleDictionary={
   "range.distanceTokenHelp": "Ruler to a point, distances to other visible participants and arrows on the map. All three displays are independent.",
   "range.movementTokenHelp": "Each token has its own speed and terrain. Three circles represent one, two and three actions. Geometric radii, without obstacles or diagonal rules.",
   "range.reachTokenHelp": "Choose origin and targets via right-click → Tactical GM Suite. Range settings are saved per token.",
-  "range.readOnly": "Player view. GM controls settings and local overlays.",
+  "range.readOnly": "Players can control tools on their assigned tokens.",
   "range.saveError": "Unable to save the setting.",
   "range.noTracked": "No Initiative participants in this scene. Add tokens to Initiative.",
   "range.hiddenToken": "Hidden",

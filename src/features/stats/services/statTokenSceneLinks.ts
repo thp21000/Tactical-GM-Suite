@@ -1,3 +1,4 @@
+import {readTokenPlayerAssignment} from "../../../core/tokens/tokenPlayerAssignment";
 import {normalizeTrackerRole} from "./statTrackerRoles";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import { EXTENSION_ID } from "../../../core/constants/ids";
@@ -202,6 +203,7 @@ export function isStatTokenTrackedItem(
 export function readEmbeddedStatToken(item: Item): StatTrackedToken | undefined {
   const link = readStatTokenLinkMetadata(item);
   if (!link?.profile) return undefined;
+  const assignment=readTokenPlayerAssignment(item);
 
   return {
     id: link.tokenId,
@@ -211,8 +213,8 @@ export function readEmbeddedStatToken(item: Item): StatTrackedToken | undefined 
     trackers: link.profile.trackers,
     conditions: link.profile.conditions,
     groupId: link.profile.groupId,
-    assignedPlayerId: link.profile.assignedPlayerId,
-    assignedPlayerName: link.profile.assignedPlayerName,
+    assignedPlayerId: assignment?assignment.playerId:link.profile.assignedPlayerId,
+    assignedPlayerName: assignment?assignment.playerName:link.profile.assignedPlayerName,
     notes: link.profile.notes,
     isHiddenFromPlayers: link.profile.isHiddenFromPlayers,
     showNameOnToken: link.profile.showNameOnToken === true,
@@ -267,7 +269,10 @@ export function getSceneStatTokenInstances(
     }
 
     for (const sourceItemId of linkedItemIds) {
-      instances.push({ ...token, sourceItemId });
+      const item=items.find(i=>i.id===sourceItemId);
+      const embedded=item&&readEmbeddedStatToken(item);
+      const effective=embedded&&(token.isItemMetadataSynced===true||Date.parse(embedded.updatedAt)>=Date.parse(token.updatedAt))?embedded:token;
+      if(effective.isTracked!==false)instances.push({...effective,sourceItemId});
     }
   }
 
@@ -278,7 +283,7 @@ export async function ensureCurrentSceneStatTokenLinks(
   tokens: StatTrackedToken[],
   items: Item[],
 ): Promise<void> {
-  if (!isObrReady() || items.length === 0) return;
+  if (!isObrReady() || items.length === 0 || await OBR.player.getRole()!=="GM") return;
 
   const tokenById = new Map(tokens.map((token) => [token.id, token]));
   const tokenBySourceItemId = new Map(
@@ -302,6 +307,7 @@ export async function ensureCurrentSceneStatTokenLinks(
     if (!token) return false;
 
     const existing = readStatTokenLinkMetadata(item);
+    if(existing?.profile&&token.isItemMetadataSynced===true)return false;
     const tracked = token.isTracked !== false;
     const playerEditable = hasPlayerEditableTrackers(token);
     return (
@@ -322,7 +328,7 @@ export async function ensureCurrentSceneStatTokenLinks(
       if (!token) continue;
       const existing = readStatTokenLinkMetadata(draft);
       if (existing?.tokenId === token.id && existing.profile &&
-          Date.parse(existing.profile.updatedAt) > Date.parse(token.updatedAt)) continue;
+          Date.parse(existing.profile.updatedAt) >= Date.parse(token.updatedAt)) continue;
 
       draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = {
         kind: STAT_TOKEN_LINK_KIND,

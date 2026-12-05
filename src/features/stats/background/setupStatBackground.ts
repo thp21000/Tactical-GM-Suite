@@ -105,7 +105,7 @@ async function registerStatsQuickContextMenu(
           every: [
             ...tokenFilters,
             {
-              key: ["metadata", STAT_TOKEN_LINK_METADATA_KEY, "playerEditable"],
+              key: ["metadata", STAT_TOKEN_LINK_METADATA_KEY, "tracked"],
               value: true,
             },
             {
@@ -182,10 +182,13 @@ export function setupStatBackground(): () => void {
   let unsubscribeDockSync: (() => void) | undefined;
   let unsubscribeRoomSettings: (() => void) | undefined;
   let conditionMenuSignature: string | undefined;
+  let unsubscribeStatsMenuPlayer:(()=>void)|undefined;
+  let statsMenuSignature="";
+  let statsMenuQueue:Promise<void>=Promise.resolve();
   let conditionMenuSyncQueue: Promise<void> = Promise.resolve();
 
   OBR.onReady(() => {
-    const iconUrl = `${import.meta.env.BASE_URL}icon.svg`;
+    const iconUrl = new URL(import.meta.env.BASE_URL+"icon.svg",window.location.origin).href;
     const conditionIconUrl = `${import.meta.env.BASE_URL}condition.svg`;
     const tokenFilters = getStatTokenContextKeyFilters();
 
@@ -211,7 +214,19 @@ export function setupStatBackground(): () => void {
     unsubscribeDockSync = setupStatDockAutoSync();
 
     // Ajouter/Retirer du Stat Tracker vit désormais dans le menu Tactical GM Suite.
-    void registerStatsQuickContextMenu(iconUrl, tokenFilters).catch(() => undefined);
+    const requestStatsMenu=()=>{
+      statsMenuQueue=statsMenuQueue.catch(()=>undefined).then(async()=>{
+        const [role,id]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
+        const signature=role+":"+id;
+        if(signature===statsMenuSignature)return;
+        await OBR.contextMenu.remove(STAT_STATS_CONTEXT_MENU_ID).catch(()=>undefined);
+        await registerStatsQuickContextMenu(iconUrl,tokenFilters);
+        statsMenuSignature=signature;
+      }).catch(error=>console.warn("[Stats quick menu]",error));
+    };
+    requestStatsMenu();
+    unsubscribeStatsMenuPlayer?.();
+    unsubscribeStatsMenuPlayer=OBR.player.onChange(requestStatsMenu);
     requestConditionMenuSync();
 
     unsubscribeRoomSettings?.();
@@ -235,6 +250,8 @@ export function setupStatBackground(): () => void {
 
   return () => {
     unsubscribeSoundReceiver?.();
+    unsubscribeStatsMenuPlayer?.();
+    statsMenuSignature="";
     unsubscribeSceneReady?.();
     unsubscribeInitiativeSync?.();
     unsubscribeConditionOverlaySync?.();

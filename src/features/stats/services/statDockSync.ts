@@ -245,7 +245,7 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     // A queued request must not overwrite a newer embedded profile.
     const token = embedded && (embedded.id !== input.id ||
       Date.parse(embedded.updatedAt) >= Date.parse(input.updatedAt)) ? embedded : input;
-    if (!source || token.isTracked === false) {
+    if (!source || token.isTracked === false || source.visible===false) {
       stage = "retrait";
       const deleted = await clearDock(token);
       return createResult(action, deleted ? "updated" : "not-ready", "Stat Dock retiré.", {sourceItemId});

@@ -10,16 +10,19 @@ export type RangeTokenProfile={
  distances:boolean; arrows:boolean; distanceUnit:RangeDistanceUnit; mode:RangeMeasurementMode;
  originAt:number; target:boolean; reachValue:number; reachUnit:RangeDistanceUnit;
  reachObjects:EquippedReach[];
+ turnControls?:{key:string;sourceItemId:string;arrows?:boolean;circles?:boolean;reachId?:string|null};
 };
 const finite=(v:unknown,fallback:number)=>typeof v==="number"&&Number.isFinite(v)&&v>=0?v:fallback;
 const unit=(v:unknown,fallback:RangeDistanceUnit)=>rangeUnits.includes(v as RangeDistanceUnit)?v as RangeDistanceUnit:fallback;
 export function readRangeTokenProfile(metadata:Record<string,unknown>):RangeTokenProfile{
  const p=(metadata[RANGE_TOKEN_PROFILE_KEY]??{}) as Partial<RangeTokenProfile>;
  const point=p.ribbonPoint;
+ const turn=p.turnControls;
+ const turnControls=turn&&typeof turn.key==="string"&&typeof turn.sourceItemId==="string"?{key:turn.key,sourceItemId:turn.sourceItemId,arrows:typeof turn.arrows==="boolean"?turn.arrows:undefined,circles:typeof turn.circles==="boolean"?turn.circles:undefined,reachId:turn.reachId===null||typeof turn.reachId==="string"?turn.reachId:undefined}:undefined;
  return {speed:finite(p.speed,6),movementUnit:unit(p.movementUnit,"grid"),terrain:p.terrain===2||p.terrain===3?p.terrain:1,
  circles:p.circles===true,ribbon:p.ribbon===true,ribbonPoint:point&&Number.isFinite(point.x)&&Number.isFinite(point.y)?{x:point.x,y:point.y}:undefined,
  distances:p.distances===true,arrows:p.arrows===true,distanceUnit:unit(p.distanceUnit,"grid"),mode:p.mode==="edge-to-edge"?"edge-to-edge":"center-to-center",
- originAt:finite(p.originAt,0),target:p.target===true,reachValue:finite(p.reachValue,6),reachUnit:unit(p.reachUnit,"grid"),reachObjects:normalizeEquippedReach(p.reachObjects)};
+ originAt:finite(p.originAt,0),target:p.target===true,reachValue:finite(p.reachValue,6),reachUnit:unit(p.reachUnit,"grid"),reachObjects:normalizeEquippedReach(p.reachObjects),...(turnControls?{turnControls}:{})};
 }
 export function movementRadii(p:RangeTokenProfile,grid:RangeGridInfo):number[]{
  const radius=unitToPixels(p.speed/p.terrain,p.movementUnit,grid);

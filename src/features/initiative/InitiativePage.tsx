@@ -17,6 +17,8 @@ import {InitiativeReachResults} from "./components/InitiativeReachResults";
 import {InitiativeRangeControls} from "./components/InitiativeRangeControls";
 import {readRangeTokenProfile} from "../range/services/rangeTokenProfile";
 import {effectiveRangeProfile} from "../range/services/rangeTurnModel";
+import {canControlRange} from "../range/services/rangeControlPermissions";
+import {updateRangeTurnToken} from "../range/services/rangeTokenActions";
 import {rangeSourceVisible} from "../range/services/rangeInitiativeMembership";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {InitiativeRoundControls} from "./components/InitiativeRoundControls";
@@ -45,7 +47,9 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
  const turnKey=initiativeTurnKey(encounter);
  const currentItem=current?.sourceItemId?byId.get(current.sourceItemId):undefined;
  const rangeProfile=currentItem&&isSupportedTacticalTokenItem(currentItem)&&currentItem.visible!==false?effectiveRangeProfile(readRangeTokenProfile(currentItem.metadata),encounter,currentItem.id):undefined;
- const activeReach=combat&&currentItem&&rangeSourceVisible(current,currentItem.visible!==false,isGm)?rangeProfile?.reachObjects.filter(o=>o.show)??[]:[];
+ const canControlCurrent=!!currentItem&&canControlRange(isGm,viewer.role==="player"?viewer.playerId:undefined,currentItem,current);
+ const [rangeError,setRangeError]=useState("");
+ const activeReach=combat&&currentItem&&(rangeSourceVisible(current,currentItem.visible!==false,isGm)||canControlCurrent)?rangeProfile?.reachObjects.filter(o=>o.show)??[]:[];
  const hidden=!!current&&!isGm&&!displayed.some(p=>p.id===current.id);
  const activeName=hidden?tr("hiddenTurn"):current?.name??tr("noActive");
  if(ready&&!isGm&&!combat)return <div className="core-ws init-ws"><p className="init-no-combat" role="status">{tr("noCombat")}</p></div>;
@@ -55,7 +59,8 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
    {!ready?<p role="status">{tr("loading")}</p>:<>
      {isGm&&combat&&confirmEnd?<section className="core-ws-surface init-confirm"><p>{tr("confirmEnd")}</p><div><button type="button" className="init-danger" disabled={busy} onClick={()=>void state.endCombat().then(ok=>{if(ok)setConfirmEnd(false);})}>{tr("confirm")}</button><button type="button" onClick={()=>setConfirmEnd(false)}>{tr("cancel")}</button></div></section>:null}
      {combat?<InitiativeRoundControls round={encounter.round} activeName={activeName} hasActive={!!current} isGm={isGm} busy={busy} canNext={canStep(encounter,1)} canPrevious={canStep(encounter,-1)} onNextTurn={state.goToNextTurn} onPreviousTurn={state.goToPreviousTurn}/>:<p>{tr("prepare")}</p>}
-     {combat&&isGm&&turnKey&&currentItem&&rangeProfile?<InitiativeRangeControls key={turnKey} profile={rangeProfile} busy={busy} onChange={patch=>state.updateTurnRange(turnKey,currentItem.id,patch)}/>:null}
+     {rangeError?<p role="alert">{rangeError}</p>:null}
+     {combat&&canControlCurrent&&turnKey&&currentItem&&rangeProfile?<InitiativeRangeControls key={turnKey} profile={rangeProfile} busy={busy} onChange={async patch=>{try{setRangeError("");await updateRangeTurnToken(currentItem.id,turnKey,patch);return true;}catch(e){setRangeError(String(e));return false;}}}/>:null}
      <section className="core-ws-section">
        <div className="init-list-heading"><h2>{tr("participants")}</h2><span className="core-ws-meta">{busy?tr("saving"):""}</span></div>
        {!displayed.length?<div className="core-ws-surface"><strong>{tr(isGm?"empty":"emptyPlayer")}</strong>{isGm?<p>{tr("emptyHelp")}</p>:null}</div>:<div className="init-list">

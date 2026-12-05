@@ -22,7 +22,10 @@ export function clearChangedTurnRange(previous:InitiativeEncounterState,next:Ini
  const {turnRange,...rest}=next;return rest;
 }
 export function effectiveRangeProfile(p:RangeTokenProfile,s:InitiativeEncounterState|null|undefined,id:string):RangeTokenProfile{
- const data=readTurnRange(s);
+ const room=readTurnRange(s);
+ const token=p.turnControls;
+ const local=s&&token&&token.key===initiativeTurnKey(s)&&token.sourceItemId===id&&activeRangeTokenId(s)===id?token:undefined;
+ const data=local?{...(room?.sourceItemId===id?room:{}),...Object.fromEntries(Object.entries(local).filter(([,v])=>v!==undefined))} as NonNullable<RangeTokenProfile["turnControls"]>:room;
  if(!data||data.sourceItemId!==id)return p;
  return {...p,arrows:data.arrows??p.arrows,circles:data.circles??p.circles,
  reachObjects:data.reachId===undefined?p.reachObjects:p.reachObjects.map(o=>({...o,show:o.id===data.reachId}))};

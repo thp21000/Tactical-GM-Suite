@@ -9,6 +9,8 @@ import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {useObrGridScale} from "./hooks/useObrGridScale";
 import {useObrSceneItems} from "./hooks/useObrSceneItems";
 import {itemsToTrackedItems} from "./services/rangeItemSelection";
+import {canControlRange} from "./services/rangeControlPermissions";
+import {updateRangeTurnToken,toggleRangeReach} from "./services/rangeTokenActions";
 import {updateRangeToken,prepareRangePoint} from "./services/rangeTokenActions";
 import {initiativeTurnKey} from "../initiative/services/initiativeTurnPresentationModel";
 import {activeRangeTokenId,effectiveRangeProfile,patchTurnRange,type TurnRangePatch} from "./services/rangeTurnModel";
@@ -31,6 +33,7 @@ export function RangePage({obr}:{obr:ObrReadyState}){
  const [view,setView]=useRememberedChoice<View>("range/view","distance",VIEWS);
  const grid=useObrGridScale(obr.isReady),scene=useObrSceneItems(obr.isReady);
  const [role,setRole]=useState<"GM"|"PLAYER"|null>(null);
+ const [playerId,setPlayerId]=useState<string|undefined>();
  const [error,setError]=useState<string|null>(null),[armed,setArmed]=useState<string|null>(null);
  const [library,setLibrary]=useState<ReachCategory[]>([]);
  useEffect(()=>{
@@ -44,9 +47,9 @@ export function RangePage({obr}:{obr:ObrReadyState}){
    setRole(null);
    if(!obr.isReady)return;
    let active=true,revision=0;
-   const off=OBR.player.onChange(p=>{revision++;if(active)setRole(p.role);});
+   const off=OBR.player.onChange(p=>{revision++;if(active){setRole(p.role);setPlayerId(p.id);}});
    const initial=revision;
-   void OBR.player.getRole().then(r=>{if(active&&initial===revision)setRole(r);}).catch(()=>undefined);
+   void Promise.all([OBR.player.getRole(),OBR.player.getId()]).then(([r,id])=>{if(active&&initial===revision){setRole(r);setPlayerId(id);}}).catch(()=>undefined);
    return()=>{active=false;off();};
  },[obr.isReady]);
  const [encounter,setEncounter]=useState<InitiativeEncounterState|null>(null);
@@ -87,7 +90,7 @@ export function RangePage({obr}:{obr:ObrReadyState}){
      const temporary:TurnRangePatch={};
      if(arrows!==undefined)temporary.arrows=arrows;
      if(circles!==undefined)temporary.circles=circles;
-     await mutateInitiativeState(s=>patchTurnRange(s,turnKey,id,temporary));
+     await updateRangeTurnToken(id,turnKey,temporary);
      if(Object.keys(rest).length)await updateRangeToken(id,rest);
     }else await updateRangeToken(id,patch);
    }
@@ -100,8 +103,8 @@ export function RangePage({obr}:{obr:ObrReadyState}){
  async function toggleReach(id:string,objectId:string,show:boolean){
    setError(null);
    try{
-    if(turnKey&&id===activeId)await mutateInitiativeState(s=>patchTurnRange(s,turnKey,id,{reachId:show?objectId:null}));
-    else await changeReachObjects(id,old=>old.map(o=>o.id===objectId?{...o,show}:o));
+    if(turnKey&&id===activeId)await updateRangeTurnToken(id,turnKey,{reachId:show?objectId:null});
+    else await toggleRangeReach(id,objectId,show);
    }catch(e){setError(String(e));}
  }
  async function point(id:string){
@@ -120,7 +123,7 @@ export function RangePage({obr}:{obr:ObrReadyState}){
    {view==="reach"&&isGm?<button className="range-primary" type="button" onClick={()=>void openReachLibrary().catch(e=>setError(String(e)))}><Layers size={15}/>{tr("reachLibrary")}</button>:null}
    {error?<div className="core-ws-surface core-ws-error" role="alert">{tr("saveError")} {error}</div>:null}
    {!ready?<p role="status">{tr(obr.isReady?"loading":"offline")}</p>:!tracked.length?<div className="core-ws-surface"><p>{tr("noTracked")}</p></div>:tracked.map(item=><RangeTokenCard key={JSON.stringify([item.id,view,turnKey])} id={item.id} combatFocus={!!turnKey} current={item.id===activeId} name={tokenName(item)} type={members.get(item.id)?.type??readEmbeddedStatToken(item)?.tokenType??"other"} hidden={!rangeParticipantVisible(members.get(item.id),item.visible!==false,isGm)}
-    profile={effectiveRangeProfile(readRangeTokenProfile(item.metadata),encounter,item.id)} view={view} isGm={isGm} grid={grid} geometry={resolved.get(item.id)}
+    profile={effectiveRangeProfile(readRangeTokenProfile(item.metadata),encounter,item.id)} view={view} isGm={isGm} canControl={canControlRange(isGm,playerId,item,members.get(item.id))} grid={grid} geometry={resolved.get(item.id)}
     others={visible.filter(i=>i.id!==item.id).flatMap(i=>{const g=resolved.get(i.id);return g?[{...g,name:tokenName(i)}]:[];})}
     isOrigin={origin?.id===item.id} isTarget={targets.some(i=>i.id===item.id)} geometryPending={needsGeometry&&geometry.signature!==signature}
     armed={armed===item.id} library={library} onReachChange={fn=>void changeReach(item.id,fn)} onToggleReach={(objectId,show)=>void toggleReach(item.id,objectId,show)} onPatch={patch=>void change(item.id,patch)} onPoint={()=>void point(item.id)}/>)}

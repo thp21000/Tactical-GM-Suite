@@ -254,6 +254,7 @@ export async function readStatTrackerState(): Promise<StatTrackerState> {
 
 export async function writeStatTrackerState(state: StatTrackerState): Promise<void> {
   if (isObrReady()) {
+    if(await OBR.player.getRole()!=="GM")return;
     await OBR.room.setMetadata({
       [ROOM_METADATA_KEYS.STAT_TRACKER_STATE]: prepareStateForRoomStorage(state),
     });

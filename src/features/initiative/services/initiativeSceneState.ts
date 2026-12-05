@@ -4,6 +4,8 @@ import {isSupportedTacticalTokenItem} from "../../../core/tokens/tokenEligibilit
 import {isZeroHitPoints} from "./initiativeHealth";
 import {normalizeParticipantType,reconcileDefeated,reconcileParticipantTypes,removeUntrackedParticipants} from "./initiativeEncounter";
 import {INITIATIVE_PROFILE_KEY,INITIATIVE_VISIBILITY_KEY,readInitiativeProfile,profileForParticipant,initiativeVisibility} from "./initiativeTokenProfile";
+import {initiativeTurnKey} from "./initiativeTurnPresentationModel";
+import {RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfile} from "../../range/services/rangeTokenProfile";
 import type {InitiativeEncounterState,InitiativeParticipantInput} from "../initiativeTypes";
 
 export async function refreshEncounterHealth(state:InitiativeEncounterState):Promise<InitiativeEncounterState>{
@@ -28,7 +30,9 @@ export async function syncInitiativeItems(previous:InitiativeEncounterState,next
   const previousById=new Map(previous.participants.flatMap(p=>p.sourceItemId?[[p.sourceItemId,p] as const]:[]));
   const nextById=new Map(next.participants.flatMap(p=>p.sourceItemId?[[p.sourceItemId,p] as const]:[]));
   const sceneItems=(await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem);
+  const turnChanged=initiativeTurnKey(previous)!==initiativeTurnKey(next);
   const dirty=sceneItems.filter(item=>{
+    if(turnChanged&&readRangeTokenProfile(item.metadata).turnControls)return true;
     if(!previousById.has(item.id)&&!nextById.has(item.id)&&typeof item.metadata[INITIATIVE_VISIBILITY_KEY]!=="boolean")return false;
     const p=nextById.get(item.id)??previousById.get(item.id);
     const v=initiativeVisibility(item.visible,item.metadata[INITIATIVE_VISIBILITY_KEY],nextById.get(item.id)?.isActive===false);
@@ -37,6 +41,11 @@ export async function syncInitiativeItems(previous:InitiativeEncounterState,next
   if(!dirty.length)return;
   await OBR.scene.items.updateItems(dirty.map(item=>item.id),drafts=>{
     for(const item of drafts){
+      const range=readRangeTokenProfile(item.metadata);
+      if(turnChanged&&range.turnControls){
+        const {turnControls,...persistent}=range;
+        item.metadata[RANGE_TOKEN_PROFILE_KEY]=JSON.parse(JSON.stringify(persistent));
+      }
       const p=nextById.get(item.id)??previousById.get(item.id);
       if(p)item.metadata[INITIATIVE_PROFILE_KEY]=JSON.parse(JSON.stringify(profileForParticipant(p)));
       const v=initiativeVisibility(item.visible,item.metadata[INITIATIVE_VISIBILITY_KEY],nextById.get(item.id)?.isActive===false);

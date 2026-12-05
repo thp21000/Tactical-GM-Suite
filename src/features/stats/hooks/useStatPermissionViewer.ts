@@ -17,11 +17,11 @@ function getViewerLabel(viewer: StatPermissionViewer): string {
 }
 
 export function useStatPermissionViewer(isReady: boolean) {
-  const [viewer, setViewer] = useState<StatPermissionViewer>(GM_VIEWER);
+  const [viewer, setViewer] = useState<StatPermissionViewer>(()=>OBR.isAvailable?{role:"player"}:GM_VIEWER);
 
   useEffect(() => {
     if (!isReady || !isObrReady()) {
-      setViewer(GM_VIEWER);
+      setViewer(OBR.isAvailable?{role:"player"}:GM_VIEWER);
       return undefined;
     }
 
@@ -44,7 +44,7 @@ export function useStatPermissionViewer(isReady: boolean) {
       } catch {
         // Fallback volontaire : si l'API joueur n'est pas disponible ou pas prête,
         // l'interface reste en mode MJ pour ne pas masquer de données au MJ.
-        if (mounted) setViewer(GM_VIEWER);
+        if (mounted) setViewer({role:"player"});
       }
     }
 

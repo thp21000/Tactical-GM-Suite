@@ -1,3 +1,4 @@
+import {getStatRoomSettings} from "../services/statRoomSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {
@@ -421,6 +422,7 @@ export function StatConditionContextMenuApp() {
       setBusy(true);
       setError(null);
       try {
+        if(await OBR.player.getRole()!=="GM"&&!(await getStatRoomSettings()).allowPlayerConditions)throw Error("Conditions: permission required");
         const updated = await updateOrCreateEmbeddedConditionToken(itemId, update);
         if (!updated) {
           setError(t("stats.conditions.error.tokenMissing"));

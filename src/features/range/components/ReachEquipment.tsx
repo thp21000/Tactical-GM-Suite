@@ -6,8 +6,8 @@ import {reachTargetMeasurements} from "../services/reachTargetResults";
 import {ReachTargetResults} from "./ReachTargetResults";
 import {formatNumber} from "../services/rangeUnits";
 import type {RangeTrackedItem,RangeGridInfo} from "../rangeTypes";
-type Props={objects:EquippedReach[];library:ReachCategory[];isGm:boolean;grid:RangeGridInfo;geometry?:RangeTrackedItem;others:RangeTrackedItem[];pending:boolean;onChange:(fn:(objects:EquippedReach[])=>EquippedReach[])=>void;onToggleShow:(id:string,show:boolean)=>void};
-export function ReachEquipment({objects,library,isGm,grid,geometry,others,pending,onChange,onToggleShow}:Props){
+type Props={objects:EquippedReach[];library:ReachCategory[];isGm:boolean;canControl:boolean;grid:RangeGridInfo;geometry?:RangeTrackedItem;others:RangeTrackedItem[];pending:boolean;onChange:(fn:(objects:EquippedReach[])=>EquippedReach[])=>void;onToggleShow:(id:string,show:boolean)=>void};
+export function ReachEquipment({objects,library,isGm,canControl,grid,geometry,others,pending,onChange,onToggleShow}:Props){
  const {language,t}=useI18n(),tr=(key:string)=>t("range."+key);
  const [adding,setAdding]=useState(false),[selected,setSelected]=useState("");
  const items=library.flatMap(c=>c.objects).filter(x=>!objects.some(o=>o.id===x.id));
@@ -20,7 +20,7 @@ export function ReachEquipment({objects,library,isGm,grid,geometry,others,pendin
   {objects.map(o=>{
    const factors=reachFactors(o,grid);
    return <section className="reach-object" key={o.id}>
-    <div className="reach-object-header"><div><strong>{o.id===FIST.id?tr("fist"):o.name}</strong><small>{distance(o)}</small></div><button className="range-toggle" type="button" aria-pressed={o.show} disabled={!isGm} onClick={()=>onToggleShow(o.id,!o.show)}><Crosshair size={14}/>{tr("reachCircles")}</button>{o.id!==FIST.id&&isGm?<button className="range-icon" type="button" aria-label={tr("removeObject")+" "+o.name} onClick={()=>onChange(old=>old.filter(x=>x.id!==o.id))}><Trash2 size={14}/></button>:null}</div>
+    <div className="reach-object-header"><div><strong>{o.id===FIST.id?tr("fist"):o.name}</strong><small>{distance(o)}</small></div><button className="range-toggle" type="button" aria-pressed={o.show} disabled={!canControl} onClick={()=>onToggleShow(o.id,!o.show)}><Crosshair size={14}/>{tr("reachCircles")}</button>{o.id!==FIST.id&&isGm?<button className="range-icon" type="button" aria-label={tr("removeObject")+" "+o.name} onClick={()=>onChange(old=>old.filter(x=>x.id!==o.id))}><Trash2 size={14}/></button>:null}</div>
     {o.description?<p className="reach-description">{o.description}</p>:null}
     {o.show?<><div className="reach-factors">{factors.map(f=><div key={f.factor} style={{borderColor:f.color}}><span style={{color:f.color}}>{o.meters==="contact"?tr("contact"):formatNumber(f.meters,language)+" m"}</span><strong>{penalty(f.penalty)}</strong></div>)}</div>
     {!factors.length?<p>{tr("gridUnknown")}</p>:null}

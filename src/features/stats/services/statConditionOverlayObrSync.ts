@@ -338,7 +338,7 @@ async function syncConditionOverlay(
   try {
     const sourceId=token.sourceItemId;
     const [source]=await OBR.scene.items.getItems([sourceId]);
-    if(!source)return createResult("create-or-update","not-found","Token introuvable.",token);
+    if(!source||source.visible===false)return removeConditionOverlay(token);
     const embedded=readEmbeddedStatToken(source);
     if(embedded&&(embedded.id!==token.id||Date.parse(embedded.updatedAt)>=Date.parse(token.updatedAt)))token=embedded;
     const [bounds, sceneDpi, settings, publicDock, localDock] = await Promise.all([

@@ -5,6 +5,8 @@ import {readInitiativeState,subscribeToInitiativeState} from "../../initiative/s
 import {initiativeTurnKey} from "../../initiative/services/initiativeTurnPresentationModel";
 import {defaultRibbonSource,effectiveRangeProfile,readTurnRange} from "./rangeTurnModel";
 import {rangeParticipantMap,rangeParticipantVisible,rangeSourceVisible,uniqueArrowOwner} from "./rangeInitiativeMembership";
+import {canControlRange} from "./rangeControlPermissions";
+import {TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY} from "../../../core/tokens/tokenPlayerAssignment";
 import {updateRangeToken,RANGE_POINT_TOOL,RANGE_POINT_MODE,RANGE_SOURCE_MODE} from "./rangeTokenActions";
 import {readRangeTokenProfile,movementRadii,selectedRangeOrigin,RANGE_TOKEN_PROFILE_KEY,type RangePoint} from "./rangeTokenProfile";
 import {formatDistance,validDpi} from "./rangeUnits";
@@ -46,9 +48,14 @@ export function setupRangeOverlayBackground(){
     const members=rangeParticipantMap(state??await readInitiativeState());
     return (await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem).filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,isGm));
   };
+  const controllableMembers=async(state:Awaited<ReturnType<typeof readInitiativeState>>)=>{
+    const [role,id]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
+    const members=rangeParticipantMap(state);
+    return (await visibleMembers(state,role==="GM")).filter(i=>canControlRange(role==="GM",id,i,members.get(i.id)));
+  };
   const choose=async(id:string)=>{
     const state=await readInitiativeState();
-    const items=await visibleMembers(state);
+    const items=await controllableMembers(state);
     const item=items.find(i=>i.id===id);
     if(!item){await notify("Choisis un token visible dans Initiative.","Choose a visible Initiative token.","ERROR");return;}
     await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:id,turnKey:initiativeTurnKey(state)??""});
@@ -56,9 +63,9 @@ export function setupRangeOverlayBackground(){
     await notify("Ruban : clique sur le point de destination.","Ruler: click the destination point.");
   };
   const place=async(point:RangePoint)=>{
-    if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||await OBR.player.getRole()!=="GM")return;
+    if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
     const state=await readInitiativeState();
-    const items=await visibleMembers(state);
+    const items=await controllableMembers(state);
     const metadata=await OBR.tool.getMetadata(RANGE_POINT_TOOL);
     const selection=await OBR.player.getSelection();
     const selected=selection?.length===1?items.find(i=>i.id===selection[0]):undefined;
@@ -70,13 +77,13 @@ export function setupRangeOverlayBackground(){
   };
   const report=(error:unknown)=>{console.warn("[Range tool]",error);void notify("Échec du placement du ruban.","Failed to place the ruler.","ERROR");};
   const register=async()=>{
-   await OBR.tool.create({id:RANGE_POINT_TOOL,icons:[{icon,label:fr()?"Point de mesure Tactical GM":"Tactical GM measure point",filter:{roles:["GM"]}}],defaultMode:RANGE_POINT_MODE,defaultMetadata:{tokenId:"",turnKey:""}});
-   await OBR.tool.createMode({id:RANGE_SOURCE_MODE,icons:[{icon:sourceIcon,label:fr()?"Choisir le token":"Choose token",filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],onToolClick(_,event){
+   await OBR.tool.create({id:RANGE_POINT_TOOL,icons:[{icon,label:fr()?"Point de mesure Tactical GM":"Tactical GM measure point",filter:{roles:["GM","PLAYER"]}}],defaultMode:RANGE_POINT_MODE,defaultMetadata:{tokenId:"",turnKey:""}});
+   await OBR.tool.createMode({id:RANGE_SOURCE_MODE,icons:[{icon:sourceIcon,label:fr()?"Choisir le token":"Choose token",filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM","PLAYER"]}}],cursors:[{cursor:"crosshair"}],onToolClick(_,event){
     if(event.target)void choose(event.target.id).catch(report);
     else void notify("Clique sur un participant visible.","Click a visible participant.","ERROR");
     return false;
    }});
-   await OBR.tool.createMode({id:RANGE_POINT_MODE,icons:[{icon,label:fr()?"Placer le point":"Place point",filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
+   await OBR.tool.createMode({id:RANGE_POINT_MODE,icons:[{icon,label:fr()?"Placer le point":"Place point",filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM","PLAYER"]}}],cursors:[{cursor:"crosshair"}],
     onActivate(){void notify("Ruban : clique sur la carte. Pour changer de token, utilise « Choisir le token ».","Ruler: click the map. To change token, use Choose token.");},
     onToolClick(_,event){void place(event.pointerPosition).catch(report);return false;},
     onToolDragEnd(_,event){void place(event.pointerPosition).catch(report);}
@@ -96,7 +103,8 @@ export function setupRangeOverlayBackground(){
      const state=await readInitiativeState();
      const members=rangeParticipantMap(state);
      const items=await visibleMembers(state,isGm);
-     const sourceIds=new Set(items.filter(i=>rangeSourceVisible(members.get(i.id),i.visible!==false,isGm)).map(i=>i.id));
+     const playerId=await OBR.player.getId();
+     const sourceIds=new Set(items.filter(i=>rangeSourceVisible(members.get(i.id),i.visible!==false,isGm)||canControlRange(isGm,playerId,i,members.get(i.id))).map(i=>i.id));
      const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
      const grid={dpi,rawScale:scale.raw},language=readPreferences().language,cell=validDpi(dpi)?dpi:100;
      const profiles=new Map(items.map(item=>[item.id,effectiveRangeProfile(readRangeTokenProfile(item.metadata),state,item.id)]));
@@ -168,7 +176,7 @@ export function setupRangeOverlayBackground(){
    if(signature!==memberSignature){memberSignature=signature;schedule();}
   });
   OBR.scene.items.onChange(items=>{
-   const signature=JSON.stringify(items.filter(isSupportedTacticalTokenItem).map(i=>[i.id,i.visible,i.position,i.scale,i.rotation,i.metadata[RANGE_TOKEN_PROFILE_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+   const signature=JSON.stringify(items.filter(isSupportedTacticalTokenItem).map(i=>[i.id,i.visible,i.position,i.scale,i.rotation,i.metadata[RANGE_TOKEN_PROFILE_KEY],i.metadata[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
    if(signature!==sceneSignature){sceneSignature=signature;schedule();}
   });
   OBR.scene.grid.onChange(schedule);

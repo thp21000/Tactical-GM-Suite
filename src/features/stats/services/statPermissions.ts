@@ -31,7 +31,7 @@ export function isTokenAssignedToViewer(
   const assignedName = normalize(token.assignedPlayerName);
 
   if (!assignedId && !assignedName) return false;
-  if (viewerId && assignedId && viewerId === assignedId) return true;
+  if (assignedId) return !!viewerId && viewerId === assignedId;
   if (viewerName && assignedName && viewerName === assignedName) return true;
 
   return false;

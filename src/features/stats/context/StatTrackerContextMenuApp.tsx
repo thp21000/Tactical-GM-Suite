@@ -12,6 +12,7 @@ import type {
 } from "../statTypes";
 import { useStatRoomSettings } from "../hooks/useStatRoomSettings";
 import { StatTrackerCard } from "../components/StatTrackerCard";
+import {applyQuickStatChange} from "../services/statPlayerActions";
 import { updateEmbeddedStatToken } from "../services/statEmbeddedProfileActions";
 import {
   canViewerEditTracker,
@@ -136,12 +137,17 @@ export function StatTrackerContextMenuApp() {
 
   const mutate = useCallback(
     async (update: (current: StatTrackedToken) => StatTrackedToken) => {
-      if (!itemId) return;
+      if (!itemId||!viewer) return;
 
       setBusy(true);
       setError(null);
       try {
-        const updated = await updateEmbeddedStatToken(itemId, update);
+        const [role,playerId]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
+        const actual=role==="GM"?GM_VIEWER:{role:"player" as const,playerId};
+        const updated = await updateEmbeddedStatToken(itemId,current=>{
+          if(actual.role==="player"&&(current.isTracked===false||!current.trackers.some(t=>canViewerEditTracker(current,t,actual))))throw Error("Stats: permission required");
+          return update(current);
+        });
         if (!updated) {
           setError("Aucune configuration de stats n’est liée à ce token.");
           return;
@@ -170,8 +176,7 @@ export function StatTrackerContextMenuApp() {
         const currentTracker = current.trackers.find((tracker) => tracker.id === trackerId);
         if (!currentTracker) return current;
         if (
-          viewer?.role === "player" &&
-          !canViewerEditTracker(current, currentTracker, viewer)
+          (!viewer||!canViewerEditTracker(current, currentTracker, viewer))
         ) {
           return current;
         }
@@ -203,7 +208,7 @@ export function StatTrackerContextMenuApp() {
   }
 
   const updateTrackerInput = (trackerId: string, input: StatTrackerInput) => {
-    mutateTracker(trackerId, (tracker) => updateTracker(tracker, input));
+    mutateTracker(trackerId, (tracker) => viewer.role==="gm"?updateTracker(tracker,input):applyQuickStatChange(tracker,{input}));
   };
 
   return (

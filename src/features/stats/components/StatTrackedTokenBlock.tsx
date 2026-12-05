@@ -1,5 +1,6 @@
 import type { TokenSoundPolicy } from "../services/statTokenSoundSettings";
 import { useState } from "react";
+import {changeSceneTracker,type QuickStatChange} from "../services/statPlayerActions";
 import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import {uiEntityKey} from "../../../core/storage/uiMemory";
 import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Wrench, Trash2, Type } from "lucide-react";
@@ -69,6 +70,13 @@ function TokenCard({
   const assignment = statAssignmentLabel(token, assignmentLabels);
   const description = [STAT_TOKEN_TYPE_LABELS[token.tokenType], assignment, token.isHiddenFromPlayers && isGm ? "Masqué aux joueurs" : null].filter(Boolean).join(" · ");
 
+  async function playerChange(trackerId:string,change:QuickStatChange){
+    if(!token.sourceItemId)return;
+    setResult(null);
+    try{await changeSceneTracker(token.sourceItemId,trackerId,change);}
+    catch(error){setResult({message:error instanceof Error?error.message:String(error),error:true});}
+  }
+
   async function runSync(remove = false) {
     if (busy) return;
     setBusy(true);
@@ -121,7 +129,7 @@ function TokenCard({
         </div>
       ) : null}
 
-      {isGm && result ? <div role={result.error ? "alert" : "status"} className={`stat-ws-sync-result${result.error ? " is-error" : ""}`}>
+      {result ? <div role={result.error ? "alert" : "status"} className={`stat-ws-sync-result${result.error ? " is-error" : ""}`}>
         <span>{result.message}</span><button type="button" aria-label="Fermer le message" onClick={() => setResult(null)}>×</button>
       </div> : null}
 
@@ -147,10 +155,10 @@ function TokenCard({
                 } : undefined}
                 canEdit={canViewerEditTracker(token, tracker, viewer)}
                 isGm={isGm} token={token} tracker={tracker}
-                onChangeValue={delta => onChangeTrackerValue(token.id, tracker.id, delta)}
+                onChangeValue={delta => isGm?onChangeTrackerValue(token.id, tracker.id, delta):void playerChange(tracker.id,{delta})}
                 onRemove={() => onRemoveTracker(token.id, tracker.id)}
-                onToggle={() => onToggleTracker(token.id, tracker.id)}
-                onUpdate={input => onUpdateTracker(token.id, tracker.id, input)}/>
+                onToggle={() => isGm?onToggleTracker(token.id, tracker.id):void playerChange(tracker.id,{toggle:true})}
+                onUpdate={input => isGm?onUpdateTracker(token.id, tracker.id, input):void playerChange(tracker.id,{input})}/>
             ))}
           </div>
         )}
