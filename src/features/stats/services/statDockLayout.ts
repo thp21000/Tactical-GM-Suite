@@ -31,23 +31,40 @@ export const AUDIENCE_GAP = 1;
 export const ITEM_GAP = 2.5;
 export const ROW_GAP = 2.5;
 export const ITEM_HEIGHT = 40;
-export const BAR_HEIGHT = 56;
+export const BAR_HEIGHT = 56 * 0.9;
 export const ICON_UNIT_SIZE = 34;
-export const ICON_UNIT_GAP = 4;
+export const ICON_UNIT_GAP = 4 * 0.5;
 export const OVERFLOW_WIDTH = 48;
 export const OVERFLOW_HEIGHT = 28;
 
-export const VALUE_ICON_SLOT = 41;
-export const BAR_ICON_SLOT = 53;
+// Icon tile and rendered image geometry are shared by layout and renderer.
+// Half the previous empty space after the actual image box, not half its size.
+export const VALUE_TILE_SIZE = 31;
+export const VALUE_TILE_X = 5;
+export const VALUE_ICON_RATIO = 0.86;
+export const BAR_TILE_SIZE = 38;
+export const BAR_TILE_X = 7;
+export const BAR_ICON_RATIO = 0.84;
+export const VALUE_ICON_RIGHT = VALUE_TILE_X + VALUE_TILE_SIZE * (1 + VALUE_ICON_RATIO) / 2;
+export const BAR_ICON_RIGHT = BAR_TILE_X + BAR_TILE_SIZE * (1 + BAR_ICON_RATIO) / 2;
+export const VALUE_ICON_SLOT = VALUE_ICON_RIGHT + (41 - VALUE_ICON_RIGHT) * 0.5;
+export const BAR_ICON_SLOT = BAR_ICON_RIGHT + (53 - BAR_ICON_RIGHT) * 0.5;
 export const VALUE_RIGHT_PADDING = 9;
+export const TOGGLE_RIGHT_PADDING = VALUE_RIGHT_PADDING * 0.3;
 export const BAR_RIGHT_PADDING = 10;
-export const TEXT_GAP = 8;
-export const MIN_VALUE_CONTENT_WIDTH = 34;
-export const MIN_TOGGLE_CONTENT_WIDTH = 42;
+export const TEXT_GAP = 8 * 0.5;
+export const COUNTER_TEXT_GAP = 3;
+export const BAR_TEXT_GAP = 8;
 export const MIN_BAR_CONTENT_WIDTH = 76;
-export const MIN_VALUE_TEXT_WIDTH = 34;
 export const MIN_BAR_VALUE_TEXT_WIDTH = 52;
+export const BAR_TEXT_HEIGHT = 22;
+export const BAR_TEXT_Y = 11.5;
+export const BAR_TRACK_Y = 34;
+export const BAR_TRACK_HEIGHT = 10;
 
+// The existing SVG frame is inset from its logical bounds. A long label
+// needs sufficient room to avoid overlapping its outer stroke.
+const TOGGLE_FRAME_EDGE_RATIO = 0.035;
 
 export function tokenScale(bounds: BoundingBox, sceneDpi: number): number {
   const diameter = Math.max(bounds.width, bounds.height);
@@ -87,26 +104,47 @@ export function estimatedTextWidth(value: string, fontSize: number): number {
 }
 
 export function valueTextWidth(item: StatTokenSyncItem, fontSize: number): number {
-  const minimum = item.mode === "bar"
-    ? MIN_BAR_VALUE_TEXT_WIDTH
-    : MIN_VALUE_TEXT_WIDTH;
+  const minimum = item.mode === "bar" ? MIN_BAR_VALUE_TEXT_WIDTH : 12;
   return Math.max(minimum, estimatedTextWidth(displayValue(item), fontSize));
+}
+
+// All dimensions are in unscaled scene design units. The renderer applies
+// token scale once, using these same positions rather than guessing widths.
+export function valueGeometry(item: StatTokenSyncItem) {
+  const toggle = item.mode === "toggle";
+  const name = shortName(item.name, toggle ? 16 : 11);
+  const nameWidth = Math.max(12, estimatedTextWidth(name, 17));
+  const valueWidth = toggle ? 0 : valueTextWidth(item, 20);
+  const gap = toggle ? 0 : item.visualType === "counter" ? COUNTER_TEXT_GAP : TEXT_GAP;
+  const textX = VALUE_ICON_SLOT;
+  const valueX = textX + nameWidth + gap;
+  const end = valueX + valueWidth;
+  const width = toggle
+    ? Math.max(end + TOGGLE_RIGHT_PADDING, (end + 1) / (1 - TOGGLE_FRAME_EDGE_RATIO))
+    : end + VALUE_RIGHT_PADDING;
+  return { name, nameWidth, valueWidth, textX, valueX, width, gap };
+}
+
+export function barGeometry(item: StatTokenSyncItem) {
+  const name = shortName(item.name, 16);
+  const labelWidth = estimatedTextWidth(name, 18);
+  const valueWidth = valueTextWidth(item, 18);
+  const trackWidth = Math.max(MIN_BAR_CONTENT_WIDTH, labelWidth + BAR_TEXT_GAP + valueWidth);
+  const textX = BAR_ICON_SLOT;
+  const valueX = textX + trackWidth - valueWidth;
+  return {
+    name, textX, valueX, nameWidth: trackWidth - valueWidth - BAR_TEXT_GAP,
+    valueWidth, width: textX + trackWidth + BAR_RIGHT_PADDING,
+    height: BAR_HEIGHT, textY: BAR_TEXT_Y, textHeight: BAR_TEXT_HEIGHT,
+    trackX: textX, trackY: BAR_TRACK_Y, trackWidth, trackHeight: BAR_TRACK_HEIGHT,
+  };
 }
 
 export function cellSize(item: StatTokenSyncItem, scale: number) {
   if (item.mode === "bar") {
-    const nameWidth = estimatedTextWidth(shortName(item.name, 16), 18);
-    const valueWidth = valueTextWidth(item, 18);
-    const contentWidth = Math.max(
-      MIN_BAR_CONTENT_WIDTH,
-      nameWidth + TEXT_GAP + valueWidth,
-    );
-    return {
-      width: (BAR_ICON_SLOT + contentWidth + BAR_RIGHT_PADDING) * scale,
-      height: BAR_HEIGHT * scale,
-    };
+    const geometry = barGeometry(item);
+    return { width: geometry.width * scale, height: geometry.height * scale };
   }
-
   if (item.mode === "icon") {
     const units = iconUnitCount(item);
     return {
@@ -114,21 +152,7 @@ export function cellSize(item: StatTokenSyncItem, scale: number) {
       height: ICON_UNIT_SIZE * scale,
     };
   }
-
-  const name = shortName(item.name, item.mode === "toggle" ? 16 : 11);
-  const nameFontSize = 17;
-  const nameWidth = estimatedTextWidth(name, nameFontSize);
-  const valueWidth = item.mode === "toggle"
-    ? 0
-    : valueTextWidth(item, 20);
-  const contentWidth = item.mode === "toggle"
-    ? Math.max(MIN_TOGGLE_CONTENT_WIDTH, nameWidth)
-    : Math.max(MIN_VALUE_CONTENT_WIDTH, nameWidth + TEXT_GAP + valueWidth);
-
-  return {
-    width: (VALUE_ICON_SLOT + contentWidth + VALUE_RIGHT_PADDING) * scale,
-    height: ITEM_HEIGHT * scale,
-  };
+  return { width: valueGeometry(item).width * scale, height: ITEM_HEIGHT * scale };
 }
 
 export function dockLayout(payload: StatTokenSyncPayload, scale: number): DockLayout {

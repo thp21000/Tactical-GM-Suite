@@ -6,8 +6,8 @@ import { normalizeTrackerIconId } from "./statTrackerIcons";
 import { finiteNumber, barRatio } from "./statTrackerNumbers";
 import accentPalette from "./statIconAccents.json";
 import { type DockCell, type PreparedAudience, ICON_UNIT_SIZE, ICON_UNIT_GAP,
-  VALUE_ICON_SLOT, BAR_ICON_SLOT, VALUE_RIGHT_PADDING, BAR_RIGHT_PADDING, TEXT_GAP,
-  iconUnitCount, shortName, displayValue, valueTextWidth } from "./statDockLayout";
+  VALUE_TILE_SIZE, VALUE_TILE_X, VALUE_ICON_RATIO, BAR_TILE_SIZE, BAR_TILE_X, BAR_ICON_RATIO,
+  iconUnitCount, displayValue, valueGeometry, barGeometry } from "./statDockLayout";
 
 type RenderContext = { token: StatTrackedToken; sourceItemId: string; metadata: StatOverlayObrMetadata; scale: number; sceneDpi: number };
 type TextAlign = "LEFT" | "CENTER" | "RIGHT";
@@ -158,7 +158,7 @@ function iconTile(
     `${baseId}-icon`,
     item,
     { x: position.x + size / 2, y: position.y + size / 2 },
-    size * (item.mode === "bar" ? 0.84 : 0.86),
+    size * (item.mode === "bar" ? BAR_ICON_RATIO : VALUE_ICON_RATIO),
     active,
   );
   return icon ? [icon] : [];
@@ -179,14 +179,15 @@ function valueOrToggleItems(
     plateItem(ctx, `${baseId}-plate`, item, { x, y }, cell.width, cell.height),
   ];
 
-  const tileSize = 31 * s;
+  const tileSize = VALUE_TILE_SIZE * s;
   const tilePos = {
-    x: x + 5 * s,
+    x: x + VALUE_TILE_X * s,
     y: y + (cell.height - tileSize) / 2,
   };
   result.push(...iconTile(ctx, baseId, item, tilePos, tileSize, active));
 
-  const textX = x + VALUE_ICON_SLOT * s;
+  const geometry = valueGeometry(item);
+  const textX = x + geometry.textX * s;
   const textHeight = 23 * s;
   const textY = y + (cell.height - textHeight) / 2;
 
@@ -195,9 +196,9 @@ function valueOrToggleItems(
       textItem(
         ctx,
         `${baseId}-name`,
-        shortName(item.name, 16),
+        geometry.name,
         { x: textX, y: textY },
-        cell.width - (VALUE_ICON_SLOT + VALUE_RIGHT_PADDING) * s,
+        geometry.nameWidth * s,
         textHeight,
         17 * s,
         active ? COLOR_TEXT : COLOR_MUTED,
@@ -208,14 +209,14 @@ function valueOrToggleItems(
   }
 
   const value = displayValue(item);
-  const valueWidth = valueTextWidth(item, 20) * s;
-  const valueX = x + cell.width - VALUE_RIGHT_PADDING * s - valueWidth;
-  const nameWidth = Math.max(12 * s, valueX - TEXT_GAP * s - textX);
+  const valueWidth = geometry.valueWidth * s;
+  const valueX = x + geometry.valueX * s;
+  const nameWidth = geometry.nameWidth * s;
   result.push(
     textItem(
       ctx,
       `${baseId}-name`,
-      shortName(item.name),
+      geometry.name,
       { x: textX, y: textY },
       nameWidth,
       textHeight,
@@ -233,7 +234,7 @@ function valueOrToggleItems(
       20 * s,
       COLOR_VALUE,
       760,
-      "RIGHT",
+      "LEFT",
     ),
   );
   return result;
@@ -253,26 +254,27 @@ function barItems(
     plateItem(ctx, `${baseId}-plate`, item, { x, y }, cell.width, cell.height),
   ];
 
-  const tileSize = 38 * s;
+  const tileSize = BAR_TILE_SIZE * s;
   const tilePos = {
-    x: x + 7 * s,
+    x: x + BAR_TILE_X * s,
     y: y + (cell.height - tileSize) / 2,
   };
   result.push(...iconTile(ctx, baseId, item, tilePos, tileSize, true));
 
-  const contentX = x + BAR_ICON_SLOT * s;
+  const geometry = barGeometry(item);
+  const contentX = x + geometry.textX * s;
   const value = displayValue(item);
-  const valueWidth = valueTextWidth(item, 18) * s;
-  const valueX = x + cell.width - BAR_RIGHT_PADDING * s - valueWidth;
-  const nameWidth = Math.max(14 * s, valueX - TEXT_GAP * s - contentX);
-  const textHeight = 22 * s;
-  const textY = y + 5.5 * s;
+  const valueWidth = geometry.valueWidth * s;
+  const valueX = x + geometry.valueX * s;
+  const nameWidth = geometry.nameWidth * s;
+  const textHeight = geometry.textHeight * s;
+  const textY = y + geometry.textY * s;
 
   result.push(
     textItem(
       ctx,
       `${baseId}-name`,
-      shortName(item.name, 16),
+      geometry.name,
       { x: contentX, y: textY },
       nameWidth,
       textHeight,
@@ -294,10 +296,10 @@ function barItems(
     ),
   );
 
-  const trackX = contentX;
-  const trackY = y + 34 * s;
-  const trackWidth = cell.width - (BAR_ICON_SLOT + BAR_RIGHT_PADDING) * s;
-  const trackHeight = 10 * s;
+  const trackX = x + geometry.trackX * s;
+  const trackY = y + geometry.trackY * s;
+  const trackWidth = geometry.trackWidth * s;
+  const trackHeight = geometry.trackHeight * s;
   result.push(imageFrame(ctx, baseId + "-track", dockAsset("bar-track.svg"),
     "image/svg+xml", 200, 24, { x: trackX, y: trackY }, trackWidth, trackHeight, -20));
   const ratio = barRatio(item.current, item.max);

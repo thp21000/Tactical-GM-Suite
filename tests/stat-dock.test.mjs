@@ -3,7 +3,7 @@ import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrde
 import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional} from "../src/features/stats/services/statTrackerNumbers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName} from "../src/features/stats/services/statDockLayout.ts";
+import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,TOGGLE_RIGHT_PADDING} from "../src/features/stats/services/statDockLayout.ts";
 import {planDockChanges,dockItemId,describeDockError,dockTrackerSignature,dockGeometrySignature,DOCK_ITEM_ID_MAX_LENGTH} from "../src/features/stats/services/statDockReconcile.ts";
 const item=(id,mode,extra={})=>({id,mode,visualType:mode==="value"?"counter":mode,name:id,value:2,...extra});
 const payload=items=>({items});
@@ -113,4 +113,45 @@ test("UI record order stays stable across SDK reorder, addition and deletion",()
  assert.deepEqual(preserveRecordOrder([a,b,c],[updated,d,a]),[a,updated,d]);
  assert.equal(preserveRecordOrder([a,b],[updated,a])[1],updated);
  assert.deepEqual(preserveRecordOrder([], [c,a]),[c,a]);
+});
+
+test("compact Stat Dock halves icon gaps and reduces bar height by ten percent",()=>{
+ const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,actual+" != "+expected);
+ close(VALUE_ICON_SLOT-VALUE_ICON_RIGHT,(41-VALUE_ICON_RIGHT)/2);
+ close(BAR_ICON_SLOT-BAR_ICON_RIGHT,(53-BAR_ICON_RIGHT)/2);
+ close(ICON_UNIT_GAP,2);
+ close(TOGGLE_RIGHT_PADDING,2.7);
+ const bar=item("hp","bar",{name:"PV",current:27,max:27});
+ const g=barGeometry(bar);
+ close(g.height,50.4);
+ close(g.trackX,g.textX);
+ assert.ok(g.textY>5.5);
+ assert.ok(g.trackY-g.textY-g.textHeight<=1);
+ assert.ok(g.trackY>=g.textY+g.textHeight);
+ assert.ok(g.trackY+g.trackHeight<g.height);
+ close(cellSize(bar,2).height,100.8);
+ close(cellSize(item("charges","icon",{max:6}),1).width,6*ICON_UNIT_SIZE+5*2);
+});
+test("compact value and toggle geometry follows text without empty reserved space",()=>{
+ const fixed=item("ac","value",{name:"CA",visualType:"readonly",value:18});
+ const counter=item("temp","value",{name:"PVT",value:2});
+ const toggle=item("shield","toggle",{name:"Bouclier",enabled:true});
+ for(const [tracker,gap] of [[fixed,4],[counter,3]]) {
+   const g=valueGeometry(tracker);
+   assert.equal(g.gap,gap);
+   assert.ok(Math.abs(g.valueX-g.textX-g.nameWidth-gap)<1e-8);
+   assert.ok(g.valueWidth<34);
+   assert.ok(g.valueX+g.valueWidth<g.width);
+   assert.equal(cellSize(tracker,1).width,g.width);
+ }
+ const g=valueGeometry(toggle);
+ const right=g.width-g.textX-g.nameWidth;
+ assert.ok(right>=2.7-1e-8&&right<9);
+ assert.equal(g.valueWidth,0);
+ assert.ok(g.width<41+Math.max(42,g.nameWidth)+9);
+ for(const tracker of [item("long","toggle",{name:"WWWWWWWWWWWWWWWW"}),item("neg","value",{name:"Résistance magique",value:-12345}),item("hp","bar",{name:"Points de vie max",current:1000,max:10000})]){
+   const g=tracker.mode==="bar"?barGeometry(tracker):valueGeometry(tracker);
+   assert.ok(g.width>g.textX+g.nameWidth);
+   assert.ok(g.valueX+g.valueWidth<=g.width+1e-8);
+ }
 });
