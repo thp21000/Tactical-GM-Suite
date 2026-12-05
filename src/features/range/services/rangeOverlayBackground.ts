@@ -56,7 +56,7 @@ export function setupRangeOverlayBackground(){
     const metadata=await OBR.tool.getMetadata(RANGE_POINT_TOOL);
     const selection=await OBR.player.getSelection();
     const selected=selection?.length===1?items.find(i=>i.id===selection[0]):undefined;
-    const explicit=items.find(i=>i.id===metadata.tokenId);
+    const explicit=items.find(i=>i.id===metadata?.tokenId);
     // No ambiguous guessing if multiple candidates exist and none was selected.
     const item=explicit??selected??selectedRangeOrigin(items)??(items.length===1?items[0]:undefined);
     if(!item){await notify("Ruban : clique sur « Choisir le token », puis sur un participant.","Ruler: click Choose token, then a participant.","ERROR");return;}
