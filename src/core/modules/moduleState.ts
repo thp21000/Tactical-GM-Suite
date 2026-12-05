@@ -1,15 +1,21 @@
-import { moduleRegistry } from "./moduleRegistry";
-
+import { moduleRegistry } from "./moduleRegistry.ts";
+import type { AppRoute } from "../types/coreTypes";
 export type ModuleStateMap = Record<string, boolean>;
-
-export function createDefaultModuleStates(): ModuleStateMap {
-  return Object.fromEntries(moduleRegistry.map((module) => [module.id, module.enabledByDefault]));
-}
-
+export function createDefaultModuleStates(): ModuleStateMap {return normalizeModuleStates();}
 export function normalizeModuleStates(states?: Partial<ModuleStateMap>): ModuleStateMap {
-  return Object.fromEntries(moduleRegistry.map((module) => [module.id, module.canDisable ? states?.[module.id] ?? module.enabledByDefault : true]));
+  return Object.fromEntries(moduleRegistry.map(module=>[
+    module.id, !module.route ? false : !module.canDisable ? true :
+      typeof states?.[module.id] === "boolean" ? states[module.id] : module.enabledByDefault
+  ]));
 }
-
 export function countEnabledModules(states: ModuleStateMap): number {
-  return moduleRegistry.filter((module) => states[module.id]).length;
+  const normalized=normalizeModuleStates(states);
+  return moduleRegistry.filter(module=>normalized[module.id]).length;
+}
+export function canOpenAppRoute(route: AppRoute, states: ModuleStateMap): boolean {
+  const module=moduleRegistry.find(entry=>entry.route===route);
+  return !module || normalizeModuleStates(states)[module.id] === true;
+}
+export function resolveAppRoute(route: AppRoute,states:ModuleStateMap):AppRoute {
+  return canOpenAppRoute(route,states)?route:"dashboard";
 }

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAppPreferences } from "./core/preferences/AppPreferencesProvider";
+import { resolveAppRoute } from "./core/modules/moduleState";
 import type { AppRoute } from "./core/types/coreTypes";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { DebugPage } from "./features/debug/DebugPage";
@@ -19,8 +20,11 @@ export default function App() {
   const { moduleStates, setModuleEnabled, resetLocalPreferences } =
     useAppPreferences();
 
+  const activeRoute = resolveAppRoute(route,moduleStates);
+  useEffect(()=>{if(route!==activeRoute)setRoute(activeRoute);},[route,activeRoute]);
+  const navigate=(next:AppRoute)=>setRoute(resolveAppRoute(next,moduleStates));
   const page = (() => {
-    switch (route) {
+    switch (activeRoute) {
       case "initiative":
         return <InitiativePage obr={obr} />;
       case "range":
@@ -48,12 +52,12 @@ export default function App() {
         return <DebugPage obr={obr} moduleStates={moduleStates} theme={theme} />;
       case "dashboard":
       default:
-        return <DashboardPage obr={obr} moduleStates={moduleStates} />;
+        return <DashboardPage obr={obr} moduleStates={moduleStates} onNavigate={navigate} />;
     }
   })();
 
   return (
-    <AppShell route={route} onRouteChange={setRoute}>
+    <AppShell route={activeRoute} onRouteChange={navigate}>
       {page}
     </AppShell>
   );

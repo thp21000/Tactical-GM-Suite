@@ -3,6 +3,7 @@ import { Badge } from "../../shared/components/Badge";
 import { Toggle } from "../../shared/components/Toggle";
 
 const statusTone = {
+  available: "success",
   core: "success",
   next: "warning",
   planned: "default",
@@ -33,14 +34,14 @@ export function ModuleCard({ module, enabled, onToggle }: ModuleCardProps) {
         <span className={enabled ? "state-on" : "state-off"}>
           {enabled ? "Activé" : "Désactivé"}
         </span>
-        {module.canDisable ? (
+        {module.route && module.canDisable ? (
           <Toggle
             checked={enabled}
             label={`Basculer ${module.name}`}
             onChange={onToggle}
           />
         ) : (
-          <Badge tone="success">verrouillé</Badge>
+          <Badge tone={module.route?"success":"default"}>{module.route?"verrouillé":"reporté"}</Badge>
         )}
       </div>
     </article>

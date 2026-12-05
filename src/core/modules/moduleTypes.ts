@@ -1,4 +1,6 @@
-export type ModuleStatus = "core" | "next" | "planned" | "future" | "disabled";
+import type { AppRoute } from "../types/coreTypes";
+
+export type ModuleStatus = "available" | "core" | "next" | "planned" | "future" | "disabled";
 
 export type GmSuiteModule = {
   id: string;
@@ -9,4 +11,5 @@ export type GmSuiteModule = {
   enabledByDefault: boolean;
   canDisable: boolean;
   order: number;
+  route?: AppRoute;
 };

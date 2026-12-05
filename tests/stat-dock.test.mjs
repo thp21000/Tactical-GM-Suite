@@ -522,3 +522,24 @@ test("room category and tracker toggle must BOTH permit local and broadcast soun
  assert.equal(shouldPlayTokenTrackerSound("pc",before,after,custom),false);
  assert.equal(shouldPlayTokenTrackerSound("enemy",before,after,custom),true);
 });
+
+test("module switches only allow implemented routes and keep Core available", async()=>{
+ const {moduleRegistry}=await import("../src/core/modules/moduleRegistry.ts");
+ const {createDefaultModuleStates,normalizeModuleStates,canOpenAppRoute,resolveAppRoute,countEnabledModules}=await import("../src/core/modules/moduleState.ts");
+ const defaults=createDefaultModuleStates();
+ assert.equal(countEnabledModules(defaults),4);
+ const requested=Object.fromEntries(moduleRegistry.map(m=>[m.id,m.route?false:true]));
+ const normalized=normalizeModuleStates(requested);
+ assert.equal(normalized["core-dashboard"],true);
+ assert.equal(normalized.calendar,false);
+ assert.equal(normalized["loot-table"],false);
+ for(const route of ["initiative","range","stats"]){
+   assert.equal(canOpenAppRoute(route,defaults),true);
+   assert.equal(canOpenAppRoute(route,normalized),false);
+   assert.equal(resolveAppRoute(route,normalized),"dashboard");
+ }
+ assert.equal(resolveAppRoute("settings",normalized),"settings");
+ assert.equal(resolveAppRoute("dashboard",normalized),"dashboard");
+ assert.equal(normalizeModuleStates({"stat-tracker":"false"})["stat-tracker"],true);
+ assert.equal(normalizeModuleStates({...normalized,"stat-tracker":true})["stat-tracker"],true);
+});

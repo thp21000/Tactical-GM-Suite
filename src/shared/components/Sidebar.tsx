@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { Activity, ListOrdered, LayoutDashboard, Ruler, Settings } from "lucide-react";
 import clsx from "clsx";
+import { useAppPreferences } from "../../core/preferences/AppPreferencesProvider";
+import { canOpenAppRoute } from "../../core/modules/moduleState";
+import { useI18n } from "../../i18n";
 import type { AppRoute } from "../../core/types/coreTypes";
 
 const items = [
@@ -18,6 +21,8 @@ type SidebarProps = {
 
 export function Sidebar({ route, onRouteChange }: SidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const {moduleStates}=useAppPreferences();
+  const {t}=useI18n();
   const sidebarRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -44,14 +49,14 @@ export function Sidebar({ route, onRouteChange }: SidebarProps) {
     <nav
       ref={sidebarRef}
       className={clsx("sidebar", isOpen && "sidebar--open")}
-      aria-label="Navigation principale"
+      aria-label={t("dashboard.navigation")}
       onMouseEnter={() => setIsOpen(true)}
       onMouseLeave={() => setIsOpen(false)}
       onFocus={() => setIsOpen(true)}
       onBlur={handleBlur}
     >
       <div className="sidebar__items">
-        {items.map(({ id, label, Icon }) => (
+        {items.filter(({id})=>canOpenAppRoute(id,moduleStates)).map(({ id, Icon }) => {const label=t('dashboard.nav.'+id);return (
           <button
             key={id}
             className={clsx("nav-item", route === id && "nav-item--active")}
@@ -62,13 +67,14 @@ export function Sidebar({ route, onRouteChange }: SidebarProps) {
             type="button"
             title={!isOpen ? label : undefined}
             aria-label={label}
+            aria-current={route===id?'page':undefined}
           >
             <span className="nav-item__icon">
               <Icon size={18} aria-hidden="true" />
             </span>
             <span className="nav-item__label">{label}</span>
           </button>
-        ))}
+        );})}
       </div>
     </nav>
   );
