@@ -1,3 +1,8 @@
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {generateTrackerSounds} from "../scripts/generate-stat-sounds.mjs";
+import {trackerSoundFilename} from "../src/features/stats/services/statTrackerSoundAssets.ts";
 import {readdirSync,readFileSync,statSync} from "node:fs";
 import {trackerSoundEnabled,trackerSoundValueChanged,shouldPlayTrackerSound} from "../src/features/stats/services/statTrackerSoundPolicy.ts";
 import {conditionBadgeScale,conditionBadgePositions} from "../src/features/stats/services/statConditionBadgeLayout.ts";
@@ -440,4 +445,25 @@ test("sound preference is enabled by default, mute suppresses only value changes
  const toggle={...tracker,visualType:"toggle",enabled:false};
  assert.equal(shouldPlayTrackerSound(toggle,{...toggle,enabled:true}),true);
  assert.equal(shouldPlayTrackerSound(toggle,{...toggle,enabled:false}),false);
+});
+
+test("sound generation copies all original files byte-for-byte to safe public filenames",()=>{
+ const catalog=JSON.parse(readFileSync(new URL("../src/features/stats/services/statTrackerSoundCatalog.json",import.meta.url),"utf8"));
+ const source=new URL("../src/features/stats/assets/Sound/",import.meta.url);
+ const output=mkdtempSync(join(tmpdir(),"tgm-sounds-"));
+ try{
+   const expected=[];
+   for(const [id,variants] of Object.entries(catalog)) for(const [i,path] of variants.entries()){
+     expected.push(trackerSoundFilename(id,path,i));
+   }
+   assert.equal(generateTrackerSounds(output),expected.length);
+   assert.deepEqual(readdirSync(output).sort(),expected.sort());
+   for(const [id,variants] of Object.entries(catalog)) for(const [i,path] of variants.entries()){
+     const filename=trackerSoundFilename(id,path,i);
+     assert.match(filename,/^[a-z0-9_]+-\d+\.(wav|mp3)$/);
+     assert.deepEqual(readFileSync(join(output,filename)),readFileSync(new URL(path.split("/").map(encodeURIComponent).join("/"),source)));
+   }
+   assert.equal(trackerSoundFilename("arcane_portal","original#3.mp3",0),"arcane_portal-1.mp3");
+   assert.equal(trackerSoundFilename("body_broken_heart","original#1.wav",1),"body_broken_heart-2.wav");
+ }finally{rmSync(output,{recursive:true,force:true});}
 });

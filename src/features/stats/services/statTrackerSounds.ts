@@ -1,18 +1,20 @@
 import catalog from "./statTrackerSoundCatalog.json";
+import {TRACKER_SOUND_PUBLIC_DIR,trackerSoundFilename} from "./statTrackerSoundAssets";
 import {normalizeTrackerIconId} from "./statTrackerIcons";
 import {shouldPlayTrackerSound} from "./statTrackerSoundPolicy";
 import type {StatTracker} from "../statTypes";
 
-// Vite resolves the real filenames (including spaces, accents and #) and
-// publishes hashed audio assets with the app, not raw GitHub links.
-const assets=import.meta.glob("../assets/Sound/**/*.{wav,mp3}",{eager:true,import:"default",query:"?url"}) as Record<string,string>;
+// The prebuild/predev generator copies the original files into public/
+// using ASCII-only names. Cache-bust with the exact deployed revision.
+const soundBase=import.meta.env.BASE_URL+TRACKER_SOUND_PUBLIC_DIR+"/";
+const revision=import.meta.env.VITE_APP_COMMIT || "dev";
 const entries:Record<string,string[]>=catalog;
 const nextVariant=new Map<string,number>();
 let active:HTMLAudioElement|undefined;
 
 export function playTrackerIconSound(iconId:string):void {
   const id=normalizeTrackerIconId(iconId);
-  const variants=entries[id]?.map(path=>assets["../assets/Sound/"+path]).filter(Boolean);
+  const variants=entries[id]?.map((path,index)=>soundBase+trackerSoundFilename(id,path,index)+"?v="+encodeURIComponent(revision));
   if(!variants?.length||typeof Audio==="undefined")return;
   const index=(nextVariant.get(id)??0)%variants.length;
   nextVariant.set(id,index+1);

@@ -9,10 +9,11 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "generate:stat-dock": "node --experimental-strip-types scripts/generate-stat-dock-assets.mjs",
-    "predev": "npm run generate:stat-dock && npm run generate:stat-names",
-    "prebuild": "npm run generate:stat-dock && npm run generate:stat-names",
+    "predev": "npm run generate:stat-dock && npm run generate:stat-names && npm run generate:stat-sounds",
+    "prebuild": "npm run generate:stat-dock && npm run generate:stat-names && npm run generate:stat-sounds",
     "test:stats": "node --experimental-strip-types --test tests/stat-dock.test.mjs",
-    "generate:stat-names": "python scripts/generate-stat-name-fonts.py"
+    "generate:stat-names": "python scripts/generate-stat-name-fonts.py",
+    "generate:stat-sounds": "node --experimental-strip-types scripts/generate-stat-sounds.mjs"
   },
   "dependencies": {
     "@owlbear-rodeo/sdk": "latest",
