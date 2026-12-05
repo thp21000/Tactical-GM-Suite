@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {dockLayout,barRatio,iconUnitCount,tokenScale,audienceOrigins,shortName} from "../src/features/stats/services/statDockLayout.ts";
-import {planDockChanges,dockItemId,describeDockError} from "../src/features/stats/services/statDockReconcile.ts";
+import {planDockChanges,dockItemId,describeDockError,dockTrackerSignature,dockGeometrySignature} from "../src/features/stats/services/statDockReconcile.ts";
 const item=(id,mode,extra={})=>({id,mode,visualType:mode==="value"?"counter":mode,name:id,value:2,...extra});
 const payload=items=>({items});
 test("bar ratio clamps invalid and extreme inputs",()=>{assert.equal(barRatio(18,27),2/3);assert.equal(barRatio(-2,10),0);assert.equal(barRatio(20,10),1);assert.equal(barRatio(1,0),0);assert.equal(barRatio(NaN,10),0);assert.equal(barRatio(2,Infinity),0);});
@@ -26,4 +26,15 @@ test("reconciliation leaves unchanged items alone; distinguishes replacement and
  assert.deepEqual(planDockChanges([a],[a],x=>x.element),{add:[],removed:[],replaced:[]});
  assert.equal(dockItemId("a",[1]),dockItemId("a",[1]));assert.notEqual(dockItemId("a",[1]),dockItemId("a",[2]));
  assert.equal(describeDockError({message:"SDK failure"}),"SDK failure");
+});
+
+test("condition and permission changes do not invalidate scene stats",()=>{
+ const token={id:"t",name:"Token",trackers:[{id:"s",name:"PV",visualType:"bar",current:10,max:20,showOnToken:true,visibility:"public"}],conditions:[]};
+ const changed={...token,conditions:[{id:"c"}],updatedAt:"new",trackers:[{...token.trackers[0],canPlayerEdit:true,updatedAt:"new"}]};
+ assert.equal(dockTrackerSignature(token),dockTrackerSignature(changed));
+ assert.notEqual(dockTrackerSignature(token),dockTrackerSignature({...token,trackers:[{...token.trackers[0],current:9}]}));
+ assert.notEqual(dockTrackerSignature(token),dockTrackerSignature({...token,trackers:[{...token.trackers[0],visibility:"gm"}]}));
+ const geometry={scale:{x:1,y:1},rotation:0,visible:true};
+ assert.equal(dockGeometrySignature(geometry),dockGeometrySignature({...geometry,position:{x:10,y:15}}));
+ assert.notEqual(dockGeometrySignature(geometry),dockGeometrySignature({...geometry,scale:{x:2,y:1}}));
 });

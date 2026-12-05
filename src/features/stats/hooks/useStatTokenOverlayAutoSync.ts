@@ -5,6 +5,7 @@ import {
   createOrUpdateTokenOverlay,
   deleteTokenOverlay,
 } from "../services/statTokenOverlayObrSync";
+import { dockTrackerSignature, dockGeometrySignature } from "../services/statDockReconcile";
 import { subscribeToStatRoomSettings } from "../services/statRoomSettings";
 
 const AUTO_SYNC_DEBOUNCE_MS = 300;
@@ -21,29 +22,6 @@ function getTokenInstanceKey(token: StatTrackedToken): string {
 
 function toTokenMap(tokens: StatTrackedToken[]): Map<string, StatTrackedToken> {
   return new Map(tokens.map((token) => [getTokenInstanceKey(token), token]));
-}
-
-function getTrackerOverlaySignature(token: StatTrackedToken): string {
-  return JSON.stringify(
-    token.trackers.map((tracker) => ({
-      id: tracker.id,
-      name: tracker.name,
-      visualType: tracker.visualType,
-      iconId: tracker.iconId,
-      current: tracker.current,
-      max: tracker.max,
-      value: tracker.value,
-      enabled: tracker.enabled,
-      visibility: tracker.visibility,
-      showOnToken: tracker.showOnToken,
-      updatedAt: tracker.updatedAt,
-    })),
-  );
-}
-
-/** Le déplacement est pris en charge nativement par l'attachement Owlbear. */
-function getItemGeometrySignature(item: Item): string {
-  return [item.scale.x, item.scale.y, item.visible ? 1 : 0].join(":");
 }
 
 export function useStatTokenOverlayAutoSync({
@@ -129,15 +107,19 @@ export function useStatTokenOverlayAutoSync({
 
     for (const token of tokens) {
       const key = getTokenInstanceKey(token);
-      const signature = getTrackerOverlaySignature(token);
+      const signature = dockTrackerSignature(token);
       nextSignatures.set(key, signature);
       if (!previousTokens.has(key) || previousSignatures.get(key) !== signature) {
+        pendingDeletesRef.current.delete(key);
         pendingUpdatesRef.current.set(key, token);
       }
     }
 
     for (const [key, oldToken] of previousTokens) {
-      if (!nextTokens.has(key) && oldToken.sourceItemId) pendingDeletesRef.current.set(key, oldToken);
+      if (!nextTokens.has(key) && oldToken.sourceItemId) {
+        pendingUpdatesRef.current.delete(key);
+        pendingDeletesRef.current.set(key, oldToken);
+      }
     }
 
     previousTokensRef.current = nextTokens;
@@ -187,7 +169,7 @@ export function useStatTokenOverlayAutoSync({
       for (const [sourceItemId, token] of tokenBySourceId) {
         const item = itemById.get(sourceItemId);
         if (!item) continue;
-        const signature = getItemGeometrySignature(item);
+        const signature = dockGeometrySignature(item);
         const previous = sourceGeometryRef.current.get(sourceItemId);
         sourceGeometryRef.current.set(sourceItemId, signature);
         if (previous !== undefined && previous !== signature) {

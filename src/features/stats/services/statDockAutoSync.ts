@@ -1,0 +1,102 @@
+import OBR, { type Item } from "@owlbear-rodeo/sdk";
+import type { StatTrackedToken } from "../statTypes";
+import { readEmbeddedStatToken } from "./statTokenSceneLinks";
+import { createOrUpdateTokenOverlay, deleteTokenOverlay } from "./statTokenOverlayObrSync";
+import { dockGeometrySignature, dockTrackerSignature } from "./statDockReconcile";
+import { getStatRoomSettings, subscribeToStatRoomSettings } from "./statRoomSettings";
+
+type Pending = { token: StatTrackedToken; remove: boolean };
+const DEBOUNCE_MS = 140;
+
+// Permanent background observer: edits written from a player context menu are
+// reflected by the GM even if the Stats popover is closed. Own overlay writes
+// and condition-only changes do not change the signature.
+export function setupStatDockAutoSync(): () => void {
+  let disposed = false, running = false, ready = false, gm = false, generation = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let position: "top" | "bottom" | undefined;
+  const previous = new Map<string, { token: StatTrackedToken; signature: string }>();
+  const pending = new Map<string, Pending>();
+
+  function schedule() {
+    if (disposed || !ready || !gm || running || !pending.size) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { timer = undefined; void flush(); }, DEBOUNCE_MS);
+  }
+
+  async function flush() {
+    if (running || disposed || !ready || !gm) return;
+    running = true;
+    const epoch = generation;
+    try {
+      while (!disposed && ready && generation === epoch && pending.size) {
+        const [id, request] = pending.entries().next().value as [string, Pending];
+        pending.delete(id);
+        const result = request.remove
+          ? await deleteTokenOverlay(request.token)
+          : await createOrUpdateTokenOverlay(request.token);
+        if (result.status === "error") console.warn("[Tactical GM Suite / Stat Dock auto-sync]", result.message);
+      }
+    } catch (error) {
+      console.warn("[Tactical GM Suite / Stat Dock auto-sync]", error);
+    } finally {
+      running = false;
+      schedule();
+    }
+  }
+
+  function inspect(items: Item[]) {
+    if (disposed || !ready || !gm) return;
+    const present = new Set<string>();
+    for (const item of items) {
+      const token = readEmbeddedStatToken(item);
+      if (!token || token.isTracked === false) continue;
+      present.add(item.id);
+      const signature = dockTrackerSignature(token) + "|" + dockGeometrySignature(item);
+      if (previous.get(item.id)?.signature === signature) continue;
+      previous.set(item.id, {token, signature});
+      pending.set(item.id, {token, remove:false});
+    }
+    for (const [id, old] of previous) {
+      if (present.has(id)) continue;
+      previous.delete(id);
+      pending.set(id, {token:old.token, remove:true});
+    }
+    schedule();
+  }
+
+  function reset() {
+    generation++;
+    ready = false;
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    previous.clear();
+    pending.clear();
+  }
+
+  async function refresh() {
+    const epoch = generation;
+    try {
+      const [role, sceneReady, settings] = await Promise.all([OBR.player.getRole(), OBR.scene.isReady(), getStatRoomSettings()]);
+      if (disposed || generation !== epoch) return;
+      gm = role === "GM"; ready = sceneReady; position = settings.tokenStatsPosition;
+      if (!gm || !ready) return;
+      const items = await OBR.scene.items.getItems();
+      if (!disposed && generation === epoch) inspect(items);
+    } catch (error) { console.warn("[Tactical GM Suite / Stat Dock initial sync]", error); }
+  }
+
+  const unsubItems = OBR.scene.items.onChange(inspect);
+  const unsubReady = OBR.scene.onReadyChange(next => {
+    reset();
+    if (next) void refresh();
+  });
+  const unsubSettings = subscribeToStatRoomSettings(settings => {
+    if (!ready || !gm || position === settings.tokenStatsPosition) return;
+    position = settings.tokenStatsPosition;
+    for (const [id, value] of previous) pending.set(id,{token:value.token,remove:false});
+    schedule();
+  });
+  void refresh();
+  return () => { disposed = true; reset(); unsubItems(); unsubReady(); unsubSettings(); };
+}

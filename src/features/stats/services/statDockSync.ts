@@ -89,7 +89,6 @@ function matchesTokenOverlay(
   return Boolean(
     metadata &&
       token.sourceItemId &&
-      metadata.tokenId === token.id &&
       metadata.sourceItemId === token.sourceItemId &&
       (!visibility || metadata.visibility === visibility),
   );
@@ -177,9 +176,20 @@ export async function findExistingStatsOverlay(token: StatTrackedToken, visibili
 // where available. A per-document queue is the fallback.
 const queues = new Map<string, Promise<unknown>>();
 function serialized<T>(key: string, work: () => Promise<T>): Promise<T> {
-  const run = () => typeof navigator !== "undefined" && navigator.locks
-    ? navigator.locks.request("tactical-gm-suite:stat-dock:" + key, work)
-    : work();
+  const run = async () => {
+    if (typeof navigator === "undefined" || !navigator.locks) return work();
+    let started = false;
+    try {
+      return await navigator.locks.request("tactical-gm-suite:stat-dock:" + key, () => {
+        started = true;
+        return work();
+      });
+    } catch (error) {
+      // Sandbox/storage policy can deny Web Locks; never retry a started write.
+      if (started) throw error;
+      return work();
+    }
+  };
   const next = (queues.get(key) ?? Promise.resolve()).catch(() => undefined).then(run);
   queues.set(key, next);
   void next.finally(() => { if (queues.get(key) === next) queues.delete(key); }).catch(() => undefined);
@@ -190,9 +200,9 @@ function stamp(item: Item, center: { x: number; y: number }): Item {
   const logical = item.id;
   const typed = item as Item & { text?: unknown; image?: unknown; grid?: unknown };
   const relative = [item.position.x - center.x, item.position.y - center.y].map(n => Math.round(n * 1000) / 1000);
-  item.id = dockItemId(logical, [item.type, item.name, relative, item.scale, item.rotation,
+  const id = dockItemId(logical, [item.type, item.name, relative, item.scale, item.rotation,
     item.layer, item.zIndex, typed.text, typed.image, typed.grid]);
-  return item;
+  return { ...item, id };
 }
 
 async function replaceAudienceItems(token: StatTrackedToken, visibility: StatTrackerVisibility, desired: Item[]): Promise<{ created: number; deleted: number }> {
@@ -229,8 +239,8 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     const [source] = await OBR.scene.items.getItems([sourceItemId]);
     const embedded = source && readEmbeddedStatToken(source);
     // A queued request must not overwrite a newer embedded profile.
-    const token = embedded && embedded.id === input.id &&
-      Date.parse(embedded.updatedAt) >= Date.parse(input.updatedAt) ? embedded : input;
+    const token = embedded && (embedded.id !== input.id ||
+      Date.parse(embedded.updatedAt) >= Date.parse(input.updatedAt)) ? embedded : input;
     if (!source || token.isTracked === false) {
       stage = "retrait";
       const deleted = await clearDock(token);

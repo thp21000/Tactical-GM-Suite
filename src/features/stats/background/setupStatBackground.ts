@@ -14,7 +14,7 @@ import {
   subscribeToStatRoomSettings,
 } from "../services/statRoomSettings";
 import { getStatTokenContextKeyFilters } from "../services/statTokenEligibility";
-import { createOrUpdateTokenOverlay } from "../services/statTokenOverlayObrSync";
+import { setupStatDockAutoSync } from "../services/statDockAutoSync";
 import {
   hasPlayerEditableTrackers,
   readEmbeddedStatToken,
@@ -42,31 +42,6 @@ async function syncCurrentSceneConditionBadges(): Promise<void> {
     }
   } catch {
     // Le background ne doit jamais bloquer Owlbear si une scène est en transition.
-  }
-}
-
-/**
- * Reconstruit les Stat Docks depuis les profils embarqués une fois les PNG
- * préchargés. Les overlays Stats persistent dans la scène, donc une version
- * précédente peut laisser des items partiellement rendus tant qu'aucun tracker
- * ne change. Ce passage background garantit un rendu complet dès le chargement
- * de la room, même si le panneau Stats n'est jamais ouvert.
- */
-async function syncCurrentSceneStatDocks(): Promise<void> {
-  try {
-    if (!(await OBR.scene.isReady())) return;
-    if ((await OBR.player.getRole()) !== "GM") return;
-
-    await preloadStatPngAssets();
-
-    const items = await OBR.scene.items.getItems();
-    for (const item of items) {
-      const token = readEmbeddedStatToken(item);
-      if (!token || token.isTracked === false) continue;
-      await createOrUpdateTokenOverlay(token).catch(() => undefined);
-    }
-  } catch {
-    // Une scène en transition ne doit jamais bloquer le background permanent.
   }
 }
 
@@ -219,6 +194,7 @@ export function setupStatBackground(): () => void {
   let unsubscribeSceneReady: (() => void) | undefined;
   let unsubscribeInitiativeSync: (() => void) | undefined;
   let unsubscribeConditionOverlaySync: (() => void) | undefined;
+  let unsubscribeDockSync: (() => void) | undefined;
   let unsubscribeRoomSettings: (() => void) | undefined;
   let conditionMenuSignature: string | undefined;
   let conditionMenuSyncQueue: Promise<void> = Promise.resolve();
@@ -240,11 +216,10 @@ export function setupStatBackground(): () => void {
         .catch(() => undefined);
     };
 
-    const warmAssetsAndSyncStatDocks = () => {
-      void preloadStatPngAssets()
-        .then(() => syncCurrentSceneStatDocks())
-        .catch(() => undefined);
-    };
+    // Preload is independent of scene synchronization.
+    void preloadStatPngAssets();
+    unsubscribeDockSync?.();
+    unsubscribeDockSync = setupStatDockAutoSync();
 
     // Ajouter/Retirer du Stat Tracker vit désormais dans le menu Tactical GM Suite.
     void registerStatsQuickContextMenu(iconUrl, tokenFilters).catch(() => undefined);
@@ -253,11 +228,7 @@ export function setupStatBackground(): () => void {
     unsubscribeRoomSettings?.();
     unsubscribeRoomSettings = subscribeToStatRoomSettings(() => {
       requestConditionMenuSync();
-      // Le choix Haut/Bas doit fonctionner même si le panneau Stats est fermé.
-      void syncCurrentSceneStatDocks();
     });
-
-    warmAssetsAndSyncStatDocks();
     void syncCurrentSceneConditionBadges();
     void syncCurrentScenePlayerEditMetadata();
 
@@ -270,7 +241,6 @@ export function setupStatBackground(): () => void {
     unsubscribeSceneReady?.();
     unsubscribeSceneReady = OBR.scene.onReadyChange((ready) => {
       if (!ready) return;
-      warmAssetsAndSyncStatDocks();
       void syncCurrentSceneConditionBadges();
       void syncCurrentScenePlayerEditMetadata();
     });
@@ -280,6 +250,7 @@ export function setupStatBackground(): () => void {
     unsubscribeSceneReady?.();
     unsubscribeInitiativeSync?.();
     unsubscribeConditionOverlaySync?.();
+    unsubscribeDockSync?.();
     unsubscribeRoomSettings?.();
     conditionMenuSignature = undefined;
     void OBR.contextMenu.remove(STAT_STATS_CONTEXT_MENU_ID);

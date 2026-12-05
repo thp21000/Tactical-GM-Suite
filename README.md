@@ -160,7 +160,7 @@ Direction détaillée : `docs/stats/STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1.md`.
 
 ### État technique actuel
 
-L’entrée publique `statTokenOverlayObrSync.ts` utilise depuis 0.3.67 le moteur `statDockSync` (layout, rendu et réconciliation séparés). Les anciennes versions sont conservées hors du chemin actif. Le Stat Dock reste **en stabilisation visuelle/technique** : la validation en salle Owlbear est indispensable. Voir `docs/stats/STAT_DOCK_CONSOLIDATION.md`.
+L’entrée publique `statTokenOverlayObrSync.ts` utilise depuis 0.3.67/0.3.68 le moteur `statDockSync` (layout, rendu et réconciliation séparés). Les anciennes versions sont conservées hors du chemin actif. Le Stat Dock reste **en stabilisation visuelle/technique** : la validation en salle Owlbear est indispensable. Voir `docs/stats/STAT_DOCK_CONSOLIDATION.md`.
 
 ## Séparation Stats / Conditions
 

@@ -1,3 +1,6 @@
+import type { Item } from "@owlbear-rodeo/sdk";
+import type { StatTrackedToken } from "../statTypes";
+
 // Pure reconciliation. IDs include visual content; unchanged elements need no SDK write.
 export function dockItemId(logical: string, visual: unknown): string {
   const value = JSON.stringify(visual);
@@ -31,4 +34,16 @@ export function describeDockError(error: unknown): string {
     try { return JSON.stringify(error).slice(0, 500); } catch { /* circular SDK error */ }
   }
   return "Erreur Owlbear non détaillée";
+}
+
+// Only scene-visible tracker fields affect the visual; condition changes and
+// edit permission changes cannot trigger a dock rebuild by themselves.
+export function dockTrackerSignature(token: StatTrackedToken): string {
+  return JSON.stringify([token.id, token.name, token.isTracked !== false,
+    token.trackers.filter(t => t.showOnToken).map(t => [
+      t.id, t.name, t.visualType, t.iconId, t.current, t.max, t.value, t.enabled, t.visibility,
+    ])]);
+}
+export function dockGeometrySignature(item: Pick<Item, "scale" | "rotation" | "visible">): string {
+  return JSON.stringify([item.scale.x, item.scale.y, item.rotation, item.visible]);
 }
