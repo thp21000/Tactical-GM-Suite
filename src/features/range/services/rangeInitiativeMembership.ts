@@ -11,3 +11,8 @@ export function rangeParticipantListed(p:{isActive:boolean;isHiddenFromPlayers:b
 export function uniqueArrowOwner(source:string,target:string,otherEnabled:boolean){
  return !otherEnabled||source.localeCompare(target)<0;
 }
+
+// Players may see tactical sources from any visible PC, not only their own.
+export function rangeSourceVisible(p:{type:string;isActive:boolean;isHiddenFromPlayers:boolean}|undefined,visible:boolean,isGm:boolean){
+ return !!p&&rangeParticipantVisible(p,visible,isGm)&&(isGm||p.type==="pc");
+}

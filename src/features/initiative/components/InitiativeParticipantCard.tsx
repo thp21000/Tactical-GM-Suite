@@ -40,7 +40,7 @@ export function InitiativeParticipantCard({reachResults,grouped=false,participan
    {!p.isActive||(p.isDefeated&&vitals.kind==="exact")||p.isHiddenFromPlayers||conditions.length?<div className="init-tags">
       {!p.isActive?<span><Pause size={11}/>{tr("inactive")}</span>:null}{p.isDefeated&&vitals.kind==="exact"?<span className="init-red"><Skull size={12}/>{tr("defeated")}</span>:null}{p.isHiddenFromPlayers&&isGm?<span><EyeOff size={12}/>{tr("hidden")}</span>:null}{conditions.map(c=>{const src=getConditionAssetUrl(c);const label=c.label+(c.value!==undefined?" "+c.value:"");return <span key={c.id} title={label}>{src?<img src={src} alt="" className="init-condition-icon"/>:null}{label}</span>;})}
    </div>:null}
-   {isGm&&isCurrentTurn?reachResults:null}
+   {isCurrentTurn?reachResults:null}
    {open?<div className="init-details">
      {isGm&&p.notes?<p>{p.notes}</p>:null}
      {isGm?<div className="init-actions">

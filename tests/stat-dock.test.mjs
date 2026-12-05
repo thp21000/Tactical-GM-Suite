@@ -939,3 +939,23 @@ test("shared reach results exclude source, sort distances and classify selected 
  assert.equal(reachTargetRows({id:"bow",name:"Arc",meters:9,description:""},m,{dpi:150})[0].result.status,"unknown");
  assert.deepEqual(reachTargetMeasurements(undefined,[near],grid),[]);
 });
+
+test("public tactical sources are visible PCs only, while targets may include visible enemies",async()=>{
+ const {rangeSourceVisible,rangeParticipantVisible,uniqueArrowOwner}=await import("../src/features/range/services/rangeInitiativeMembership.ts");
+ const pc={type:"pc",isActive:true,isHiddenFromPlayers:false};
+ const enemy={...pc,type:"enemy"},npc={...pc,type:"npc"};
+ assert.equal(rangeSourceVisible(pc,true,false),true);
+ assert.equal(rangeSourceVisible(enemy,true,false),false);
+ assert.equal(rangeSourceVisible(npc,true,false),false);
+ assert.equal(rangeSourceVisible(enemy,true,true),true);
+ assert.equal(rangeSourceVisible({...pc,isHiddenFromPlayers:true},true,false),false);
+ assert.equal(rangeSourceVisible({...pc,isHiddenFromPlayers:true},true,true),true);
+ assert.equal(rangeSourceVisible({...pc,isActive:false},true,false),false);
+ assert.equal(rangeSourceVisible(pc,false,false),false);
+ assert.equal(rangeSourceVisible(undefined,true,false),false);
+ assert.equal(rangeParticipantVisible(enemy,true,false),true);
+ assert.equal(rangeParticipantVisible({...enemy,isHiddenFromPlayers:true},true,false),false);
+ // A lexically earlier private source with arrows enabled cannot suppress the player's PC arrow.
+ assert.equal(uniqueArrowOwner("z-pc","a-enemy",rangeSourceVisible(enemy,true,false)),true);
+ assert.equal(uniqueArrowOwner("z-pc","a-pc",rangeSourceVisible(pc,true,false)),false);
+});

@@ -4,7 +4,7 @@ import {isSupportedTacticalTokenItem} from "../../../core/tokens/tokenEligibilit
 import {readInitiativeState,subscribeToInitiativeState} from "../../initiative/services/initiativeStorage";
 import {initiativeTurnKey} from "../../initiative/services/initiativeTurnPresentationModel";
 import {defaultRibbonSource,effectiveRangeProfile,readTurnRange} from "./rangeTurnModel";
-import {rangeParticipantMap,rangeParticipantVisible,uniqueArrowOwner} from "./rangeInitiativeMembership";
+import {rangeParticipantMap,rangeParticipantVisible,rangeSourceVisible,uniqueArrowOwner} from "./rangeInitiativeMembership";
 import {updateRangeToken,RANGE_POINT_TOOL,RANGE_POINT_MODE,RANGE_SOURCE_MODE} from "./rangeTokenActions";
 import {readRangeTokenProfile,movementRadii,selectedRangeOrigin,RANGE_TOKEN_PROFILE_KEY,type RangePoint} from "./rangeTokenProfile";
 import {formatDistance,validDpi} from "./rangeUnits";
@@ -42,9 +42,9 @@ export function setupRangeOverlayBackground(){
   const sourceIcon=new URL(import.meta.env.BASE_URL+"range-source.svg",window.location.origin).href;
   const fr=()=>readPreferences().language==="fr";
   const notify=(messageFr:string,messageEn:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>OBR.notification.show(fr()?messageFr:messageEn,variant).catch(()=>undefined);
-  const visibleMembers=async(state?:Awaited<ReturnType<typeof readInitiativeState>>)=>{
+  const visibleMembers=async(state?:Awaited<ReturnType<typeof readInitiativeState>>,isGm=true)=>{
     const members=rangeParticipantMap(state??await readInitiativeState());
-    return (await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem).filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,true));
+    return (await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem).filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,isGm));
   };
   const choose=async(id:string)=>{
     const state=await readInitiativeState();
@@ -92,14 +92,16 @@ export function setupRangeOverlayBackground(){
     const isGm=await OBR.player.getRole()==="GM";
     const existing=(await OBR.scene.local.getItems()).filter(i=>i.metadata[KEY]!==undefined);
     const desired:Plan[]=[];
-    if(isGm){
+    {
      const state=await readInitiativeState();
-     const items=await visibleMembers(state);
+     const members=rangeParticipantMap(state);
+     const items=await visibleMembers(state,isGm);
+     const sourceIds=new Set(items.filter(i=>rangeSourceVisible(members.get(i.id),i.visible!==false,isGm)).map(i=>i.id));
      const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
      const grid={dpi,rawScale:scale.raw},language=readPreferences().language,cell=validDpi(dpi)?dpi:100;
      const profiles=new Map(items.map(item=>[item.id,effectiveRangeProfile(readRangeTokenProfile(item.metadata),state,item.id)]));
-     const active=items.filter(i=>{const p=profiles.get(i.id)!;return p.circles||p.arrows||p.ribbon&&!!p.ribbonPoint||p.reachObjects.some(o=>o.show);});
-     const geometry=active.length?await itemsToTrackedItems(items.some(i=>profiles.get(i.id)!.arrows)?items:active):[];
+     const active=items.filter(i=>{const p=profiles.get(i.id)!;return sourceIds.has(i.id)&&(p.circles||p.arrows||p.ribbon&&!!p.ribbonPoint||p.reachObjects.some(o=>o.show));});
+     const geometry=active.length?await itemsToTrackedItems(active.some(i=>profiles.get(i.id)!.arrows)?items:active):[];
      const byId=new Map(geometry.map(g=>[g.itemId,g]));
      for(const item of active){
       const p=profiles.get(item.id)!,origin=byId.get(item.id);
@@ -136,10 +138,12 @@ export function setupRangeOverlayBackground(){
        for(const target of geometry){
         if(target.itemId===item.id)continue;
         const other=profiles.get(target.itemId)!;
-        if(!uniqueArrowOwner(item.id,target.itemId,other.arrows))continue;
+        // A private enemy arrow must not suppress or double a public PC arrow.
+        const otherArrows=sourceIds.has(target.itemId)&&other.arrows;
+        if(!uniqueArrowOwner(item.id,target.itemId,otherArrows))continue;
         const m=createMeasurement(origin,target,grid,prefs);
         const text=formatDistance(m,p.distanceUnit,language)+(m.usedCenterFallback?"*":"");
-        addArrow(desired,"pair/"+[item.id,target.itemId].sort().join("/"),center,target.center,text,cell,other.arrows,"#90caff");
+        addArrow(desired,"pair/"+[item.id,target.itemId].sort().join("/"),center,target.center,text,cell,otherArrows,"#90caff");
        }
       }
      }
@@ -160,7 +164,7 @@ export function setupRangeOverlayBackground(){
    finally{running=false;if(dirty){dirty=false;schedule();}}
   }
   subscribeToInitiativeState(state=>{
-   const signature=JSON.stringify([initiativeTurnKey(state),readTurnRange(state),[...rangeParticipantMap(state)].map(([id,p])=>[id,p.isActive,p.isHiddenFromPlayers]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
+   const signature=JSON.stringify([initiativeTurnKey(state),readTurnRange(state),[...rangeParticipantMap(state)].map(([id,p])=>[id,p.type,p.isActive,p.isHiddenFromPlayers]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
    if(signature!==memberSignature){memberSignature=signature;schedule();}
   });
   OBR.scene.items.onChange(items=>{

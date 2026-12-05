@@ -12,12 +12,12 @@ import type {RangeTrackedItem} from "../../range/rangeTypes";
 import {isSupportedTacticalTokenItem} from "../../../core/tokens/tokenEligibility";
 import type {InitiativeParticipant} from "../initiativeTypes";
 
-type Props={sourceId:string;objects:EquippedReach[];items:Item[];participants:InitiativeParticipant[];isReady:boolean};
-export function InitiativeReachResults({sourceId,objects,items,participants,isReady}:Props){
+type Props={sourceId:string;objects:EquippedReach[];items:Item[];participants:InitiativeParticipant[];isGm:boolean;isReady:boolean};
+export function InitiativeReachResults({sourceId,objects,items,participants,isGm,isReady}:Props){
  const {t,language}=useI18n();
  const grid=useObrGridScale(isReady);
  const members=new Map(participants.flatMap(p=>p.sourceItemId?[[p.sourceItemId,p] as const]:[]));
- const visible=items.filter(isSupportedTacticalTokenItem).filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,true));
+ const visible=items.filter(isSupportedTacticalTokenItem).filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,isGm));
  // Ignore unrelated Stats changes. Never render an old geometry snapshot after a token moves or becomes hidden.
  const signature=JSON.stringify(visible.map(i=>[i.id,i.position,i.scale,i.rotation,i.visible,"image" in i?i.image:null,"grid" in i?i.grid:null]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
  const [geometry,setGeometry]=useState<{signature:string;items:RangeTrackedItem[]}|null>(null);

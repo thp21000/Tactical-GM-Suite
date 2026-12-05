@@ -17,7 +17,8 @@ export function RangeTokenCard({combatFocus,current,id,name,type,hidden,profile:
  const {language,t}=useI18n();const tr=(key:string)=>t("range."+key);
  const [remembered,setRemembered]=useRememberedFlag(uiEntityKey("range/token/"+view,id),false);
  const [manual,setManual]=useState<boolean|null>(null);
- const open=combatFocus?(manual??current):remembered;
+ const canSeeDetails=isGm||type==="pc";
+ const open=canSeeDetails&&(combatFocus?(manual??current):remembered);
  const toggleOpen=()=>combatFocus?setManual(!open):setRemembered(!open);
  const Icon=type==="pc"?User:type==="npc"?Users:type==="enemy"?Swords:Box;
  const fmt=(n:number,u:RangeDistanceUnit)=>formatNumber(n,language)+" "+tr("unitShort."+u);
@@ -27,8 +28,8 @@ export function RangeTokenCard({combatFocus,current,id,name,type,hidden,profile:
  const ribbonDistance=geometry&&ribbonTarget?formatDistance(createMeasurement(geometry,ribbonTarget,grid,{measurementMode:"center-to-center",defaultUnit:p.distanceUnit,presets:[]}),p.distanceUnit,language):"—";
  const radii=movementRadii(p,grid);
  return <article className="range-token core-ws-surface" data-hidden={hidden} data-current={current}>
-  <button className="range-token-head" type="button" aria-expanded={open} onClick={toggleOpen}><Icon size={18}/><span><strong>{name}</strong><small>{t("initiative.type_"+type)}{hidden?" · "+tr("hiddenToken"):""}{current?" · "+t("initiative.active"):""}{view==="reach"?"":isOrigin?" · "+tr("origin"):isTarget?" · "+tr("targetTag"):""}</small></span>{hidden?<EyeOff size={15}/>:null}<ChevronDown size={16} style={{transform:open?"none":"rotate(-90deg)"}}/></button>
-  {view==="distance"?<>
+  <button className="range-token-head" type="button" aria-expanded={open} disabled={!canSeeDetails} onClick={toggleOpen}><Icon size={18}/><span><strong>{name}</strong><small>{t("initiative.type_"+type)}{hidden?" · "+tr("hiddenToken"):""}{current?" · "+t("initiative.active"):""}{view==="reach"?"":isOrigin?" · "+tr("origin"):isTarget?" · "+tr("targetTag"):""}</small></span>{hidden?<EyeOff size={15}/>:null}<ChevronDown size={16} style={{transform:open?"none":"rotate(-90deg)"}}/></button>
+  {!canSeeDetails?null:view==="distance"?<>
    <div className="range-toggle-row">
     <button className="range-toggle" type="button" disabled={!isGm} aria-pressed={p.ribbon} onClick={()=>p.ribbon?onPatch({ribbon:false}):p.ribbonPoint?onPatch({ribbon:true}):onPoint()}><Ruler size={14}/>{tr("ribbon")}</button>
     <button className="range-toggle" type="button" disabled={!isGm} aria-pressed={p.distances} onClick={()=>onPatch({distances:!p.distances})}><Crosshair size={14}/>{tr("visibleDistances")}</button>

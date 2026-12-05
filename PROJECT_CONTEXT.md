@@ -608,3 +608,8 @@ La vue Portée utilise désormais une bibliothèque de catégories/objets en mé
 ### Outils tactiques du tour (0.4.18)
 
 Pendant le combat, le participant actif est le focus par défaut des trois onglets Range et du ruban. Les trois raccourcis du MJ dans Initiative partagent des surcharges temporaires turnRange avec Range, liées au tour actuel. Les mutations Initiative invalident ces surcharges quand le tour change. Ne pas écrire les surcharges dans les métadonnées permanentes du token. Hors combat, le fonctionnement et la mémoire précédents restent disponibles.
+
+
+### Visibilité des outils tactiques (0.4.20)
+
+La restriction « overlays locaux MJ uniquement » est remplacée : chaque client reconstruit localement les overlays autorisés. Les sources PJ actives et visibles sont publiques pour tous les joueurs, sauf masquage Initiative ; les autres sources restent privées au MJ. Les cibles joueur sont les participants actifs visibles et non masqués. Résultats de portée PJ du tour dans Initiative et profils PJ dans Range consultables par les joueurs. Édition réservée au MJ. Ne pas traiter la visibilité explicite comme un calcul de ligne de vue dynamique.
