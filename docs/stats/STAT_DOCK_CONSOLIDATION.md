@@ -27,3 +27,5 @@ Generated assets are produced by npm predev/prebuild, in public/assets/stats/doc
 0.3.73: compact scene-only Stat Dock geometry. Bar height 56→50.4; text moved down, track and text share a left edge; empty icon-to-content spacing halved based on rendered icon box; icon-unit slot gap 4→2; fixed label/value gap 8→4 and counter gap 3; removed oversized numeric minimum. Toggle nominal end padding 9→2.7 with a frame-stroke safety floor. Shared geometry used by renderer and layout, regression tests added. Popover/context menu unchanged.
 
 0.3.74: measure actual Georgia font widths in the browser, share measured geometry with the renderer, keep constant label-to-value gap and independent no-wrap numeric safety widths (including digits 10–20). Halve visible row/audience gaps accounting for SVG frame insets. Scene-only; added geometry regression tests. Actual Owlbear font rendering remains to be verified.
+
+0.3.75: account for floating-point arithmetic precision (1e-8 tolerance) in the bar-width geometry assertion; no runtime rendering changes from 0.3.74.

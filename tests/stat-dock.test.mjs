@@ -179,7 +179,7 @@ test("measured labels use a constant gap independent of length and safety box",(
  for(const name of ["PV","PV maximum","Résistance"]){
    const g=barGeometry(item("hp","bar",{name,current:13,max:20}),measure);
    assert.ok(Math.abs(g.valueX-g.textX-g.nameWidth-8)<1e-8);
-   assert.ok(g.trackWidth>=g.valueX+g.valueWidth-g.textX);
+   assert.ok(g.trackWidth+1e-8>=g.valueX+g.valueWidth-g.textX);
  }
 });
 test("visible vertical gaps are halved across plates, units and audience boundaries",()=>{
