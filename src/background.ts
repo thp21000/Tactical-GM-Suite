@@ -1,3 +1,4 @@
+import {setupRangeOverlayBackground} from "./features/range/services/rangeOverlayBackground";
 import {setupInitiativeTurnPresentation} from "./features/initiative/services/initiativeTurnPresentation";
 import {setupInitiativeContextMenu} from "./features/initiative/hooks/useInitiativeContextMenu";
 import { setupStatBackground } from "./features/stats/background/setupStatBackground";
@@ -13,3 +14,5 @@ setupTokenToolsBackground();
 setupInitiativeContextMenu();
 
 setupInitiativeTurnPresentation();
+
+setupRangeOverlayBackground();

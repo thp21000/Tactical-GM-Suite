@@ -147,3 +147,5 @@ body.token-tools-host #root {
 }
 
 .token-tools--group{display:grid;align-content:start;gap:12px;padding:18px;overflow:auto;background:var(--tgm-obr-bg,#292d40)}.token-tools--group h3{margin:0;text-align:center}.token-tools--group label{display:grid;gap:5px;color:var(--tgm-obr-text-muted,#b8bac7)}.token-tools--group select,.token-tools--group input:not([type=checkbox]){width:100%;padding:10px;border:1px solid var(--tgm-obr-border,#a29bdc);border-radius:8px;background:var(--tgm-obr-bg,#292d40);color:var(--tgm-obr-text,#fff);font:inherit}.token-tools--group .token-tools__group-check{display:flex;align-items:center;gap:8px}.token-tools__group-actions{display:flex;justify-content:flex-end;gap:8px}.token-tools__group-actions button{padding:8px 12px;border:1px solid var(--tgm-obr-border,#a29bdc);border-radius:6px;background:transparent;color:inherit;cursor:pointer}.token-tools__group-actions button:disabled{opacity:.4;cursor:default}
+
+.token-tools:not(.token-tools--group){overflow-y:auto;scrollbar-width:thin}.token-tools__row>span:nth-child(2){white-space:normal;overflow-wrap:anywhere;line-height:1.2}

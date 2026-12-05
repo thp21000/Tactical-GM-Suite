@@ -20,6 +20,10 @@ const en = {
   "tokenTools.initiative.groupName": "Group name",
   "tokenTools.initiative.groupInactive": "Add inactive",
   "tokenTools.initiative.groupConfirm": "Confirm",
+  "tokenTools.range.origin": "Set as origin",
+  "tokenTools.range.clearOrigin": "Clear origin",
+  "tokenTools.range.target": "Add to targets",
+  "tokenTools.range.removeTarget": "Remove from targets",
 } as const;
 
 export default en;

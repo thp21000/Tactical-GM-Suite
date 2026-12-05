@@ -811,3 +811,24 @@ test("range section dictionaries match and selection never measures the origin a
  const {currentRangeSelection}=await import("../src/features/range/services/rangeSelectionMemory.ts");
  const a={id:"a"},b={id:"b"};assert.deepEqual(currentRangeSelection([a,b],"a",["a","b"]),{origin:a,targets:[b]});
 });
+
+
+test("range token profile persists independently across copies and computes three cumulative radii",async()=>{
+ const {RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfile,movementRadii,selectedRangeOrigin}=await import("../src/features/range/services/rangeTokenProfile.ts");
+ const defaults=readRangeTokenProfile({});
+ assert.equal(defaults.speed,6);assert.equal(defaults.circles,false);
+ const data={speed:25,movementUnit:"feet",terrain:2,circles:true,ribbon:true,ribbonPoint:{x:123,y:-456},distances:true,distanceUnit:"meters",mode:"edge-to-edge",originAt:1234,target:false,reachValue:30,reachUnit:"feet"};
+ const meta={[RANGE_TOKEN_PROFILE_KEY]:data};
+ const copied=JSON.parse(JSON.stringify(meta));
+ assert.deepEqual(readRangeTokenProfile(copied),data);
+ const changed=readRangeTokenProfile({[RANGE_TOKEN_PROFILE_KEY]:{...copied[RANGE_TOKEN_PROFILE_KEY],speed:10}});
+ assert.equal(changed.speed,10);assert.equal(readRangeTokenProfile(meta).speed,25);
+ assert.deepEqual(movementRadii(data,{dpi:100,rawScale:"5 ft"}),[250,500,750]);
+ assert.deepEqual(movementRadii(data,{dpi:100,rawScale:""}),[]);
+ assert.deepEqual(movementRadii({...data,speed:0},{dpi:100,rawScale:"5 ft"}),[]);
+ assert.deepEqual(movementRadii({...data,speed:6,movementUnit:"grid",terrain:3},{dpi:100}),[200,400,600]);
+ assert.equal(selectedRangeOrigin([{id:"a",metadata:meta},{id:"b",metadata:{[RANGE_TOKEN_PROFILE_KEY]:{...data,originAt:1235}}}]).id,"b");
+ assert.equal(selectedRangeOrigin([{id:"b",metadata:meta},{id:"a",metadata:copied}]).id,"a");
+ assert.equal(selectedRangeOrigin([{id:"a",metadata:{}}]),undefined);
+ assert.equal(readRangeTokenProfile({[RANGE_TOKEN_PROFILE_KEY]:{speed:-1,terrain:4,ribbonPoint:{x:0,y:Infinity}}}).ribbonPoint,undefined);
+});

@@ -24,6 +24,8 @@ import {readInitiativeState,subscribeToInitiativeState,mutateInitiativeState} fr
 import {addParticipants,removeParticipant,assignParticipantGroup} from "../initiative/services/initiativeEncounter";
 import {initiativeInputForItem} from "../initiative/services/initiativeSceneState";
 import type {InitiativeEncounterState} from "../initiative/initiativeTypes";
+import {readRangeTokenProfile} from "../range/services/rangeTokenProfile";
+import {setRangeOrigin,updateRangeToken} from "../range/services/rangeTokenActions";
 import "./tokenToolsPopover.css";
 
 type ViewMode = "actions" | "players" | "groups";
@@ -154,6 +156,7 @@ export function TokenToolsPopoverApp() {
   const participant=item?initiative?.participants.find(p=>p.sourceItemId===item.id):undefined;
   const inInitiative=!!participant;
   const inGroup=!!participant?.groupId;
+  const rangeProfile=readRangeTokenProfile(item?.metadata??{});
   const selectedPlayer = useMemo(
     () => players.find((player) => player.id === assignment?.playerId),
     [assignment?.playerId, players],
@@ -358,6 +361,10 @@ export function TokenToolsPopoverApp() {
           url.searchParams.set("itemId",item.id);url.searchParams.set("groupDialog","1");
           await OBR.modal.open({id:GROUP_MODAL_ID,url:url.href,width:360,height:300});
         })}>{inGroup?<Minus size={16}/>:<Plus size={16}/>}<span>{t(inGroup?"tokenTools.initiative.groupRemove":"tokenTools.initiative.groupAdd")}</span>{inGroup?<span/>:<ChevronRight size={15}/>}</button>:null}
+        {tracked?<><button className="token-tools__row" type="button" disabled={busy} onClick={()=>void run(async()=>{
+          if(rangeProfile.originAt>0)await updateRangeToken(item.id,{originAt:0});else await setRangeOrigin(item.id);
+        })}>{rangeProfile.originAt>0?<Minus size={16}/>:<Plus size={16}/>}<span>{t(rangeProfile.originAt>0?"tokenTools.range.clearOrigin":"tokenTools.range.origin")}</span><span/></button>
+        {rangeProfile.originAt===0?<button className="token-tools__row" type="button" disabled={busy} onClick={()=>void run(()=>updateRangeToken(item.id,{target:!rangeProfile.target}))}>{rangeProfile.target?<Minus size={16}/>:<Plus size={16}/>}<span>{t(rangeProfile.target?"tokenTools.range.removeTarget":"tokenTools.range.target")}</span><span/></button>:null}</>:null}
         <button
           className="token-tools__row"
           disabled={busy}

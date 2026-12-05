@@ -56,7 +56,7 @@ export function setupTokenToolsBackground(): () => void {
       ],
       embed: {
         url: getTokenToolsUrl(),
-        height: 260,
+        height: 345,
       },
       onClick: () => undefined,
     });
