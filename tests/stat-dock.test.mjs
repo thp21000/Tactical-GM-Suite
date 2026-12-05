@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {dockLayout,barRatio,iconUnitCount,tokenScale,audienceOrigins,shortName} from "../src/features/stats/services/statDockLayout.ts";
+import {planDockChanges,dockItemId,describeDockError} from "../src/features/stats/services/statDockReconcile.ts";
+const item=(id,mode,extra={})=>({id,mode,visualType:mode==="value"?"counter":mode,name:id,value:2,...extra});
+const payload=items=>({items});
+test("bar ratio clamps invalid and extreme inputs",()=>{assert.equal(barRatio(18,27),2/3);assert.equal(barRatio(-2,10),0);assert.equal(barRatio(20,10),1);assert.equal(barRatio(1,0),0);assert.equal(barRatio(NaN,10),0);assert.equal(barRatio(2,Infinity),0);});
+test("icons have one to six integral units",()=>{assert.equal(iconUnitCount(item("i","icon",{max:12})),6);assert.equal(iconUnitCount(item("i","icon",{max:NaN})),1);assert.equal(iconUnitCount(item("i","icon",{max:2.6})),3);});
+test("layout groups small indicators, keeps bars and icons on separate rows and reports overflow",()=>{
+ const items=[item("a","value"),item("b","toggle"),item("c","bar",{current:3,max:5}),item("d","icon",{max:6}),item("e","value"),item("f","value"),item("g","value")];
+ const l=dockLayout(payload(items),1);
+ assert.equal(l.cells[0].y,l.cells[1].y);assert.ok(l.cells[2].y>l.cells[1].y);assert.ok(l.cells[3].y>l.cells[2].y);
+ assert.equal(l.cells.at(-1).overflowCount,1);assert.ok(l.cells.every(c=>c.x>=0&&c.x+c.width<=l.width+1e-8));
+ const doubled=dockLayout(payload(items),2);assert.equal(doubled.width,2*l.width);assert.equal(doubled.height,2*l.height);
+});
+test("top and bottom preserve group order and scale",()=>{
+ const bounds={min:{x:0,y:0},max:{x:100,y:100},center:{x:50,y:50},width:100,height:100};
+ const groups=[{visibility:"public",layout:dockLayout(payload([item("a","value")]),1)},{visibility:"gm",layout:dockLayout(payload([item("b","value")]),1)}];
+ const top=audienceOrigins(bounds,groups,"top",1),bottom=audienceOrigins(bounds,groups,"bottom",1);
+ assert.ok(top.get("gm").y<top.get("public").y);assert.ok(bottom.get("gm").y>bottom.get("public").y);
+ assert.equal(tokenScale(bounds,100),1);assert.equal(shortName("a😀bc",3),"a😀…");
+});
+test("reconciliation leaves unchanged items alone; distinguishes replacement and removal",()=>{
+ const a={id:"a",element:"A"},old={id:"b1",element:"B"},next={id:"b2",element:"B"},removed={id:"c",element:"C"};
+ assert.deepEqual(planDockChanges([a,old,removed],[a,next],x=>x.element),{add:[next],removed:["c"],replaced:["b1"]});
+ assert.deepEqual(planDockChanges([a],[a],x=>x.element),{add:[],removed:[],replaced:[]});
+ assert.equal(dockItemId("a",[1]),dockItemId("a",[1]));assert.notEqual(dockItemId("a",[1]),dockItemId("a",[2]));
+ assert.equal(describeDockError({message:"SDK failure"}),"SDK failure");
+});

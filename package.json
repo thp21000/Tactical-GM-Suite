@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "generate:stat-dock": "node scripts/generate-stat-dock-assets.mjs",
+    "predev": "npm run generate:stat-dock",
+    "prebuild": "npm run generate:stat-dock",
+    "test:stats": "node --experimental-strip-types --test tests/stat-dock.test.mjs"
   },
   "dependencies": {
     "@owlbear-rodeo/sdk": "latest",
@@ -23,6 +27,7 @@
     "@types/events": "^3.0.3",
     "@types/node": "^26.0.0",
     "@types/react": "latest",
-    "@types/react-dom": "latest"
+    "@types/react-dom": "latest",
+    "pngjs": "7.0.0"
   }
 }

@@ -1,0 +1,293 @@
+import OBR, { type Item } from "@owlbear-rodeo/sdk";
+import { isObrReady } from "../../../core/obr/obrReady";
+import type { StatTrackedToken, StatTrackerVisibility } from "../statTypes";
+import { STAT_OVERLAY_KIND, STAT_OVERLAY_METADATA_KEY, type StatOverlayObrMetadata } from "./statTokenOverlayObrAdapter";
+import { createOverlayId } from "./statTokenOverlayPlan";
+import { getStatRoomSettings } from "./statRoomSettings";
+import { createTokenSyncPayloadForVisibility } from "./statTokenSync";
+import { readEmbeddedStatToken } from "./statTokenSceneLinks";
+import { dockLayout, audienceOrigins, tokenScale, type PreparedAudience } from "./statDockLayout";
+import { audienceItems } from "./statDockRender";
+import { planDockChanges, dockItemId, describeDockError } from "./statDockReconcile";
+
+export type StatOverlayObrManualAction = "create-or-update" | "delete";
+export type StatOverlayObrSyncStatus =
+  | "created"
+  | "updated"
+  | "deleted"
+  | "not-found"
+  | "not-ready"
+  | "unavailable"
+  | "error";
+
+export type StatOverlayObrSyncResult = {
+  status: StatOverlayObrSyncStatus;
+  action: StatOverlayObrManualAction;
+  message: string;
+  overlayId?: string;
+  sourceItemId?: string;
+};
+
+export type StatOverlayObrExistingOverlay = {
+  item: Item;
+  metadata: StatOverlayObrMetadata;
+};
+
+type OverlayItemsApi = Pick<
+  typeof OBR.scene.items,
+  "addItems" | "deleteItems" | "getItems"
+>;
+
+const AUDIENCES: StatTrackerVisibility[] = ["public", "private", "gm"];
+
+function createResult(
+  action: StatOverlayObrManualAction,
+  status: StatOverlayObrSyncStatus,
+  message: string,
+  details?: Pick<StatOverlayObrSyncResult, "overlayId" | "sourceItemId">,
+): StatOverlayObrSyncResult {
+  return { action, status, message, ...details };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isVisibility(value: unknown): value is StatTrackerVisibility {
+  return value === "public" || value === "private" || value === "gm";
+}
+
+function readOverlayMetadata(item: Item): StatOverlayObrMetadata | undefined {
+  const value = item.metadata?.[STAT_OVERLAY_METADATA_KEY];
+  if (!isRecord(value)) return undefined;
+  if (
+    value.kind !== STAT_OVERLAY_KIND ||
+    typeof value.tokenId !== "string" ||
+    typeof value.sourceItemId !== "string" ||
+    typeof value.overlayId !== "string" ||
+    typeof value.updatedAt !== "string" ||
+    !isVisibility(value.visibility)
+  ) {
+    return undefined;
+  }
+  return {
+    kind: STAT_OVERLAY_KIND,
+    tokenId: value.tokenId,
+    sourceItemId: value.sourceItemId,
+    overlayId: value.overlayId,
+    updatedAt: value.updatedAt,
+    visibility: value.visibility,
+  };
+}
+
+function matchesTokenOverlay(
+  item: Item,
+  token: StatTrackedToken,
+  visibility?: StatTrackerVisibility,
+): boolean {
+  const metadata = readOverlayMetadata(item);
+  return Boolean(
+    metadata &&
+      token.sourceItemId &&
+      metadata.tokenId === token.id &&
+      metadata.sourceItemId === token.sourceItemId &&
+      (!visibility || metadata.visibility === visibility),
+  );
+}
+
+function getAudienceApi(visibility: StatTrackerVisibility): OverlayItemsApi {
+  return visibility === "public" ? OBR.scene.items : OBR.scene.local;
+}
+
+async function canCurrentPlayerManageOverlays(): Promise<boolean> {
+  try {
+    return (await OBR.player.getRole()) === "GM";
+  } catch {
+    return false;
+  }
+}
+
+function canUseDockOverlaySync(): boolean {
+  return Boolean(
+    OBR.isAvailable &&
+      isObrReady() &&
+      typeof OBR.scene?.items?.getItems === "function" &&
+      typeof OBR.scene.items.getItemBounds === "function" &&
+      typeof OBR.scene.items.addItems === "function" &&
+      typeof OBR.scene.items.deleteItems === "function" &&
+      typeof OBR.scene.grid?.getDpi === "function" &&
+      typeof OBR.scene.local?.getItems === "function" &&
+      typeof OBR.scene.local.addItems === "function" &&
+      typeof OBR.scene.local.deleteItems === "function",
+  );
+}
+
+export function canUseObrOverlaySync(): boolean {
+  return canUseDockOverlaySync();
+}
+
+
+function prepareAudience(
+  token: StatTrackedToken,
+  visibility: StatTrackerVisibility,
+  scale: number,
+): PreparedAudience {
+  const payload = createTokenSyncPayloadForVisibility(token, visibility);
+  if (!payload.sourceItemId || payload.status !== "ready") {
+    return { visibility, payload };
+  }
+  const overlayId = createOverlayId(payload.sourceItemId, visibility);
+  return {
+    visibility,
+    payload,
+    layout: dockLayout(payload, scale),
+    metadata: {
+      kind: STAT_OVERLAY_KIND,
+      tokenId: token.id,
+      sourceItemId: payload.sourceItemId,
+      overlayId,
+      updatedAt: token.updatedAt,
+      visibility,
+    },
+  };
+}
+
+
+
+function getElement(item: Item): string {
+  const data = item.metadata?.[STAT_OVERLAY_METADATA_KEY];
+  return isRecord(data) && typeof data.element === "string" ? data.element : item.id;
+}
+
+async function findOverlays(token: StatTrackedToken, visibility: StatTrackerVisibility): Promise<StatOverlayObrExistingOverlay[]> {
+  if (!token.sourceItemId) return [];
+  const items = await getAudienceApi(visibility).getItems(item => matchesTokenOverlay(item, token, visibility));
+  return items.flatMap(item => {
+    const metadata = readOverlayMetadata(item);
+    return metadata ? [{ item, metadata }] : [];
+  });
+}
+
+export async function findExistingStatsOverlay(token: StatTrackedToken, visibility: StatTrackerVisibility = "public"): Promise<StatOverlayObrExistingOverlay | undefined> {
+  if (!canUseDockOverlaySync()) return undefined;
+  return (await findOverlays(token, visibility))[0];
+}
+
+// Same-origin embeds (background, popover and context menu) share Web Locks
+// where available. A per-document queue is the fallback.
+const queues = new Map<string, Promise<unknown>>();
+function serialized<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const run = () => typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("tactical-gm-suite:stat-dock:" + key, work)
+    : work();
+  const next = (queues.get(key) ?? Promise.resolve()).catch(() => undefined).then(run);
+  queues.set(key, next);
+  void next.finally(() => { if (queues.get(key) === next) queues.delete(key); }).catch(() => undefined);
+  return next;
+}
+
+function stamp(item: Item, center: { x: number; y: number }): Item {
+  const logical = item.id;
+  const typed = item as Item & { text?: unknown; image?: unknown; grid?: unknown };
+  const relative = [item.position.x - center.x, item.position.y - center.y].map(n => Math.round(n * 1000) / 1000);
+  item.id = dockItemId(logical, [item.type, item.name, relative, item.scale, item.rotation,
+    item.layer, item.zIndex, typed.text, typed.image, typed.grid]);
+  return item;
+}
+
+async function replaceAudienceItems(token: StatTrackedToken, visibility: StatTrackerVisibility, desired: Item[]): Promise<{ created: number; deleted: number }> {
+  const api = getAudienceApi(visibility);
+  const existing = (await findOverlays(token, visibility)).map(x => x.item);
+  const changes = planDockChanges(existing, desired, getElement);
+  // Remove trackers that are no longer public before any other operation.
+  // For changed values keep the previous rendering until the new one is accepted.
+  const early = visibility === "public" ? changes.removed : [];
+  if (early.length) await api.deleteItems(early);
+  if (changes.add.length) await api.addItems(changes.add);
+  const late = [...changes.replaced, ...(visibility === "public" ? [] : changes.removed)];
+  if (late.length) await api.deleteItems(late);
+  return { created: changes.add.length, deleted: early.length + late.length };
+}
+
+async function clearDock(token: StatTrackedToken): Promise<number> {
+  let deleted = 0;
+  for (const visibility of AUDIENCES) {
+    const existing = await findOverlays(token, visibility);
+    if (!existing.length) continue;
+    await getAudienceApi(visibility).deleteItems(existing.map(x => x.item.id));
+    deleted += existing.length;
+  }
+  return deleted;
+}
+
+async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResult> {
+  const action = "create-or-update";
+  const sourceItemId = input.sourceItemId!;
+  let stage = "lecture du token";
+  try {
+    if (!(await OBR.scene.isReady())) return createResult(action, "not-ready", "Scène non prête.", {sourceItemId});
+    const [source] = await OBR.scene.items.getItems([sourceItemId]);
+    const embedded = source && readEmbeddedStatToken(source);
+    // A queued request must not overwrite a newer embedded profile.
+    const token = embedded && embedded.id === input.id &&
+      Date.parse(embedded.updatedAt) >= Date.parse(input.updatedAt) ? embedded : input;
+    if (!source || token.isTracked === false) {
+      stage = "retrait";
+      const deleted = await clearDock(token);
+      return createResult(action, deleted ? "updated" : "not-ready", "Stat Dock retiré.", {sourceItemId});
+    }
+    stage = "géométrie";
+    const [bounds, sceneDpi, settings] = await Promise.all([
+      OBR.scene.items.getItemBounds([sourceItemId]), OBR.scene.grid.getDpi(), getStatRoomSettings(),
+    ]);
+    if (!(sceneDpi > 0) || !Number.isFinite(sceneDpi)) throw new Error("DPI de scène invalide");
+    const scale = tokenScale(bounds, sceneDpi);
+    const audiences = AUDIENCES.map(visibility => prepareAudience(token, visibility, scale));
+    const origins = audienceOrigins(bounds, audiences, settings.tokenStatsPosition, scale);
+    // Build everything before changing the scene.
+    stage = "construction";
+    const plans = audiences.map(audience => {
+      const origin = origins.get(audience.visibility);
+      const items = origin ? audienceItems(token, sourceItemId, audience, origin, scale, sceneDpi) : [];
+      return {visibility: audience.visibility, items: items.map(item => stamp(item, bounds.center))};
+    });
+    let created = 0, deleted = 0, total = 0;
+    for (const plan of plans) {
+      stage = "synchronisation " + plan.visibility;
+      const result = await replaceAudienceItems(token, plan.visibility, plan.items);
+      created += result.created; deleted += result.deleted; total += plan.items.length;
+    }
+    return createResult(action, total ? (created && !deleted ? "created" : "updated") : deleted ? "updated" : "not-ready",
+      total ? "Stat Dock synchronisé · " + total + " éléments" : "Aucun tracker affiché.", {sourceItemId});
+  } catch (error) {
+    console.error("[Tactical GM Suite / Stat Dock]", stage, sourceItemId, error);
+    return createResult(action, "error", "Stat Dock (" + stage + ") : " + describeDockError(error), {sourceItemId});
+  }
+}
+
+export async function createOrUpdateTokenOverlay(token: StatTrackedToken): Promise<StatOverlayObrSyncResult> {
+  const action = "create-or-update";
+  const sourceItemId = token.sourceItemId;
+  if (!sourceItemId) return createResult(action, "not-ready", "Token non lié à Owlbear.");
+  if (!canUseDockOverlaySync()) return createResult(action, "unavailable", "Owlbear indisponible.", {sourceItemId});
+  if (!(await canCurrentPlayerManageOverlays())) return createResult(action, "unavailable", "Action réservée au MJ.", {sourceItemId});
+  try { return await serialized(sourceItemId, () => syncDock(token)); }
+  catch (error) { return createResult(action, "error", describeDockError(error), {sourceItemId}); }
+}
+
+export async function deleteTokenOverlay(token: StatTrackedToken): Promise<StatOverlayObrSyncResult> {
+  const action = "delete";
+  const sourceItemId = token.sourceItemId;
+  if (!sourceItemId) return createResult(action, "not-ready", "Token non lié à Owlbear.");
+  if (!canUseDockOverlaySync()) return createResult(action, "unavailable", "Owlbear indisponible.", {sourceItemId});
+  if (!(await canCurrentPlayerManageOverlays())) return createResult(action, "unavailable", "Action réservée au MJ.", {sourceItemId});
+  try {
+    return await serialized(sourceItemId, async () => {
+      const deleted = await clearDock(token);
+      return createResult(action, deleted ? "deleted" : "not-found", deleted ? "Stat Dock supprimé." : "Aucun Stat Dock.", {sourceItemId});
+    });
+  } catch (error) {
+    console.error("[Tactical GM Suite / Stat Dock] suppression", sourceItemId, error);
+    return createResult(action, "error", describeDockError(error), {sourceItemId});
+  }
+}

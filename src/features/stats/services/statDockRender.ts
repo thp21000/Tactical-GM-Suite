@@ -1,0 +1,408 @@
+import { buildImage, buildText, type Item, type Vector2 } from "@owlbear-rodeo/sdk";
+import type { StatTrackedToken } from "../statTypes";
+import { STAT_OVERLAY_METADATA_KEY, type StatOverlayObrMetadata } from "./statTokenOverlayObrAdapter";
+import type { StatTokenSyncItem } from "./statTokenSync";
+import { normalizeTrackerIconId } from "./statTrackerIcons";
+import accentPalette from "./statIconAccents.json";
+import { type DockCell, type PreparedAudience, ICON_UNIT_SIZE, ICON_UNIT_GAP,
+  VALUE_ICON_SLOT, BAR_ICON_SLOT, VALUE_RIGHT_PADDING, BAR_RIGHT_PADDING, TEXT_GAP,
+  iconUnitCount, shortName, displayValue, valueTextWidth, finiteNumber, barRatio } from "./statDockLayout";
+
+type RenderContext = { token: StatTrackedToken; sourceItemId: string; metadata: StatOverlayObrMetadata; scale: number; sceneDpi: number };
+type TextAlign = "LEFT" | "CENTER" | "RIGHT";
+const FONT_FAMILY = "Georgia";
+const COLOR_TEXT = "#f5efe3";
+const COLOR_VALUE = "#fff0cf";
+const COLOR_MUTED = "#aaacb1";
+const ASSET_VERSION = "1";
+const palette = new Set([...Object.values(accentPalette.icons), ...Object.values(accentPalette.categories), "#4fb5ff"]);
+function accentKey(color: string): string {
+  return (palette.has(color) ? color : "#4fb5ff").slice(1);
+}
+function sanitizeId(value: string): string {
+  return value.replace(/[^a-zA-Z0-9_-]+/g, "-");
+}
+function staticAsset(name: string): string {
+  return new URL(import.meta.env.BASE_URL + "assets/stats/" + name, window.location.origin).href;
+}
+function dockAsset(name: string): string {
+  return staticAsset("dock-v" + ASSET_VERSION + "/" + name);
+}
+
+// The scene uses only hosted, self-contained images and native Text.
+// No data: URLs, shape primitives, or post-creation Text mutation.
+function elementMetadata(metadata: StatOverlayObrMetadata, element: string) {
+  return { [STAT_OVERLAY_METADATA_KEY]: { ...metadata, element } };
+}
+
+function imageFrame(
+  ctx: RenderContext,
+  id: string,
+  url: string,
+  mime: string,
+  logicalWidth: number,
+  logicalHeight: number,
+  position: Vector2,
+  width: number,
+  height: number,
+  zIndex: number,
+): Item {
+  return buildImage(
+    { width: logicalWidth, height: logicalHeight, url, mime },
+    {
+      dpi: logicalWidth,
+      offset: { x: logicalWidth / 2, y: logicalHeight / 2 },
+    },
+  )
+    .id(id)
+    .name(`Stats Dock — ${ctx.token.name}`)
+    .position({ x: position.x + width / 2, y: position.y + height / 2 })
+    .rotation(0)
+    .scale({
+      x: width / ctx.sceneDpi,
+      y: (height * logicalWidth) / (logicalHeight * ctx.sceneDpi),
+    })
+    .layer("ATTACHMENT")
+    .zIndex(zIndex)
+    .attachedTo(ctx.sourceItemId)
+    .locked(true)
+    .disableHit(true)
+    .disableAutoZIndex(true)
+    .disableAttachmentBehavior(["COPY", "SCALE", "ROTATION"])
+    .metadata(elementMetadata(ctx.metadata, id))
+    .build();
+}
+
+function plateItem(
+  ctx: RenderContext, id: string, item: StatTokenSyncItem | undefined,
+  position: Vector2, width: number, height: number, muted = false,
+): Item {
+  const asset = item?.mode === "toggle"
+    ? (item.enabled ? "toggle-" + accentKey(item.accentColor) + ".svg" : "stat-plate-muted.svg")
+    : muted ? "stat-plate-muted.svg" : "stat-plate.svg";
+  const url = asset.startsWith("toggle-") ? dockAsset(asset) : staticAsset(asset);
+  return imageFrame(ctx, id, url, "image/svg+xml", 320, 96, position, width, height, -30);
+}
+
+function unitFrameItem(
+  ctx: RenderContext, id: string, item: StatTokenSyncItem,
+  position: Vector2, size: number, active: boolean,
+): Item {
+  const url = active ? dockAsset("unit-" + accentKey(item.accentColor) + ".svg")
+    : staticAsset("stat-unit-muted.svg");
+  return imageFrame(ctx, id, url, "image/svg+xml", 96, 96, position, size, size, -30);
+}
+
+function textItem(
+  ctx: RenderContext,
+  id: string,
+  value: string,
+  position: Vector2,
+  width: number,
+  height: number,
+  fontSize: number,
+  color = COLOR_TEXT,
+  weight = 600,
+  align: TextAlign = "LEFT",
+): Item {
+  return buildText()
+    .id(id)
+    .name(`Stats Dock — ${ctx.token.name}`)
+    .textType("PLAIN")
+    .plainText(value)
+    .width(Math.max(1, width))
+    .height(Math.max(1, height))
+    .fontFamily(FONT_FAMILY)
+    .fontSize(Math.max(1, fontSize))
+    .fontWeight(weight)
+    .lineHeight(1)
+    .padding(0)
+    .textAlign(align)
+    .textAlignVertical("MIDDLE")
+    .fillColor(color)
+    .position(position)
+    .rotation(0)
+    .layer("ATTACHMENT")
+    .attachedTo(ctx.sourceItemId)
+    .locked(true)
+    .disableHit(true)
+    .disableAutoZIndex(true)
+    .disableAttachmentBehavior(["COPY", "SCALE", "ROTATION"])
+    .metadata(elementMetadata(ctx.metadata, id))
+    .build();
+}
+
+function iconItem(
+  ctx: RenderContext, id: string, item: StatTokenSyncItem,
+  center: Vector2, size: number, active = true,
+): Item | null {
+  if (!item.iconSrc) return null;
+  const iconId = normalizeTrackerIconId(item.iconId);
+  const url = dockAsset("icons/" + iconId + (active ? ".png" : "-gray.png"));
+  // Generated icons are 256 x 256 with original aspect ratio and alpha preserved.
+  return imageFrame(ctx, id, url, "image/png", 256, 256,
+    { x: center.x - size / 2, y: center.y - size / 2 }, size, size, -10);
+}
+
+function iconTile(
+  ctx: RenderContext,
+  baseId: string,
+  item: StatTokenSyncItem,
+  position: Vector2,
+  size: number,
+  active = true,
+): Item[] {
+  const icon = iconItem(
+    ctx,
+    `${baseId}-icon`,
+    item,
+    { x: position.x + size / 2, y: position.y + size / 2 },
+    size * (item.mode === "bar" ? 0.84 : 0.86),
+    active,
+  );
+  return icon ? [icon] : [];
+}
+
+function valueOrToggleItems(
+  ctx: RenderContext,
+  item: StatTokenSyncItem,
+  cell: DockCell,
+  origin: Vector2,
+): Item[] {
+  const s = ctx.scale;
+  const x = origin.x + cell.x;
+  const y = origin.y + cell.y;
+  const baseId = `${ctx.metadata.overlayId}-${sanitizeId(item.id)}`;
+  const active = item.mode !== "toggle" || item.enabled === true;
+  const result: Item[] = [
+    plateItem(ctx, `${baseId}-plate`, item, { x, y }, cell.width, cell.height),
+  ];
+
+  const tileSize = 31 * s;
+  const tilePos = {
+    x: x + 5 * s,
+    y: y + (cell.height - tileSize) / 2,
+  };
+  result.push(...iconTile(ctx, baseId, item, tilePos, tileSize, active));
+
+  const textX = x + VALUE_ICON_SLOT * s;
+  const textHeight = 23 * s;
+  const textY = y + (cell.height - textHeight) / 2;
+
+  if (item.mode === "toggle") {
+    result.push(
+      textItem(
+        ctx,
+        `${baseId}-name`,
+        shortName(item.name, 16),
+        { x: textX, y: textY },
+        cell.width - (VALUE_ICON_SLOT + VALUE_RIGHT_PADDING) * s,
+        textHeight,
+        17 * s,
+        active ? COLOR_TEXT : COLOR_MUTED,
+        active ? 700 : 580,
+      ),
+    );
+    return result;
+  }
+
+  const value = displayValue(item);
+  const valueWidth = valueTextWidth(item, 20) * s;
+  const valueX = x + cell.width - VALUE_RIGHT_PADDING * s - valueWidth;
+  const nameWidth = Math.max(12 * s, valueX - TEXT_GAP * s - textX);
+  result.push(
+    textItem(
+      ctx,
+      `${baseId}-name`,
+      shortName(item.name),
+      { x: textX, y: textY },
+      nameWidth,
+      textHeight,
+      17 * s,
+      COLOR_TEXT,
+      650,
+    ),
+    textItem(
+      ctx,
+      `${baseId}-value`,
+      value,
+      { x: valueX, y: textY },
+      valueWidth,
+      textHeight,
+      20 * s,
+      COLOR_VALUE,
+      760,
+      "RIGHT",
+    ),
+  );
+  return result;
+}
+
+function barItems(
+  ctx: RenderContext,
+  item: StatTokenSyncItem,
+  cell: DockCell,
+  origin: Vector2,
+): Item[] {
+  const s = ctx.scale;
+  const x = origin.x + cell.x;
+  const y = origin.y + cell.y;
+  const baseId = `${ctx.metadata.overlayId}-${sanitizeId(item.id)}`;
+  const result: Item[] = [
+    plateItem(ctx, `${baseId}-plate`, item, { x, y }, cell.width, cell.height),
+  ];
+
+  const tileSize = 38 * s;
+  const tilePos = {
+    x: x + 7 * s,
+    y: y + (cell.height - tileSize) / 2,
+  };
+  result.push(...iconTile(ctx, baseId, item, tilePos, tileSize, true));
+
+  const contentX = x + BAR_ICON_SLOT * s;
+  const value = displayValue(item);
+  const valueWidth = valueTextWidth(item, 18) * s;
+  const valueX = x + cell.width - BAR_RIGHT_PADDING * s - valueWidth;
+  const nameWidth = Math.max(14 * s, valueX - TEXT_GAP * s - contentX);
+  const textHeight = 22 * s;
+  const textY = y + 5.5 * s;
+
+  result.push(
+    textItem(
+      ctx,
+      `${baseId}-name`,
+      shortName(item.name, 16),
+      { x: contentX, y: textY },
+      nameWidth,
+      textHeight,
+      18 * s,
+      COLOR_TEXT,
+      650,
+    ),
+    textItem(
+      ctx,
+      `${baseId}-value`,
+      value,
+      { x: valueX, y: textY },
+      valueWidth,
+      textHeight,
+      18 * s,
+      COLOR_VALUE,
+      760,
+      "RIGHT",
+    ),
+  );
+
+  const trackX = contentX;
+  const trackY = y + 34 * s;
+  const trackWidth = cell.width - (BAR_ICON_SLOT + BAR_RIGHT_PADDING) * s;
+  const trackHeight = 10 * s;
+  result.push(imageFrame(ctx, baseId + "-track", dockAsset("bar-track.svg"),
+    "image/svg+xml", 200, 24, { x: trackX, y: trackY }, trackWidth, trackHeight, -20));
+  const ratio = barRatio(item.current, item.max);
+  if (ratio > 0) {
+    const inset = 1.3 * s;
+    const available = Math.max(0, trackWidth - inset * 2);
+    const fillWidth = available * ratio;
+    if (fillWidth > 0) result.push(imageFrame(ctx, baseId + "-fill",
+      dockAsset("fill-" + accentKey(item.accentColor) + ".svg"), "image/svg+xml",
+      200, 24, { x: trackX + inset, y: trackY + inset },
+      fillWidth, trackHeight - inset * 2, -14));
+  }
+  return result;
+}
+
+function iconUnitItems(
+  ctx: RenderContext,
+  item: StatTokenSyncItem,
+  cell: DockCell,
+  origin: Vector2,
+): Item[] {
+  const result: Item[] = [];
+  const max = iconUnitCount(item);
+  const current = Math.min(max, Math.max(0, Math.round(finiteNumber(item.current))));
+  const size = ICON_UNIT_SIZE * ctx.scale;
+  const gap = ICON_UNIT_GAP * ctx.scale;
+  const startX = origin.x + cell.x;
+  const y = origin.y + cell.y;
+  const baseId = `${ctx.metadata.overlayId}-${sanitizeId(item.id)}`;
+
+  for (let index = 0; index < max; index += 1) {
+    const active = index < current;
+    const x = startX + index * (size + gap);
+    const unitId = `${baseId}-unit-${index}`;
+    result.push(
+      unitFrameItem(ctx, `${unitId}-frame`, item, { x, y }, size, active),
+    );
+    const icon = iconItem(
+      ctx,
+      `${unitId}-icon`,
+      item,
+      { x: x + size / 2, y: y + size / 2 },
+      size * 0.76,
+      active,
+    );
+    if (icon) result.push(icon);
+  }
+  return result;
+}
+
+function overflowItems(
+  ctx: RenderContext,
+  cell: DockCell,
+  origin: Vector2,
+): Item[] {
+  const x = origin.x + cell.x;
+  const y = origin.y + cell.y;
+  const baseId = `${ctx.metadata.overlayId}-overflow`;
+  return [
+    plateItem(
+      ctx,
+      `${baseId}-plate`,
+      undefined,
+      { x, y },
+      cell.width,
+      cell.height,
+      true,
+    ),
+    textItem(
+      ctx,
+      `${baseId}-text`,
+      `+${cell.overflowCount ?? 0}`,
+      { x, y },
+      cell.width,
+      cell.height,
+      16 * ctx.scale,
+      COLOR_MUTED,
+      800,
+      "CENTER",
+    ),
+  ];
+}
+
+export function audienceItems(
+  token: StatTrackedToken,
+  sourceItemId: string,
+  audience: PreparedAudience,
+  origin: Vector2,
+  scale: number,
+  sceneDpi: number,
+): Item[] {
+  if (!audience.layout || !audience.metadata) return [];
+  const ctx: RenderContext = {
+    token,
+    sourceItemId,
+    metadata: audience.metadata,
+    scale,
+    sceneDpi,
+  };
+  return audience.layout.cells.flatMap((cell) => {
+    if (cell.kind === "overflow") return overflowItems(ctx, cell, origin);
+    const item = cell.item;
+    if (!item) return [];
+    if (item.mode === "bar") return barItems(ctx, item, cell, origin);
+    if (item.mode === "icon") return iconUnitItems(ctx, item, cell, origin);
+    return valueOrToggleItems(ctx, item, cell, origin);
+  });
+}
+

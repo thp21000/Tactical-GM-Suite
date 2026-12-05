@@ -160,17 +160,7 @@ Direction détaillée : `docs/stats/STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1.md`.
 
 ### État technique actuel
 
-L’entrée publique `statTokenOverlayObrSync.ts` utilise actuellement **V17.1**.
-
-Cette version réutilise la géométrie V12 et conserve les vrais objets `Text` de scène sans les muter après création. Les plaques, shapes et icônes sont placées derrière le texte avec des zIndex négatifs.
-
-Cette décision vient de tests en room :
-
-- `Label` reste visible mais se comporte en screen-space et donne un mauvais résultat au zoom ;
-- `Text` suit correctement l’espace scène ;
-- modifier layer/zIndex d’un `Text` après création peut le faire disparaître.
-
-Le Stat Dock est donc **encore en stabilisation visuelle/technique**. Il ne doit pas être considéré comme final tant que le test `texte visible + zoom stable + empilement correct` n’est pas validé en room.
+L’entrée publique `statTokenOverlayObrSync.ts` utilise depuis 0.3.67 le moteur `statDockSync` (layout, rendu et réconciliation séparés). Les anciennes versions sont conservées hors du chemin actif. Le Stat Dock reste **en stabilisation visuelle/technique** : la validation en salle Owlbear est indispensable. Voir `docs/stats/STAT_DOCK_CONSOLIDATION.md`.
 
 ## Séparation Stats / Conditions
 

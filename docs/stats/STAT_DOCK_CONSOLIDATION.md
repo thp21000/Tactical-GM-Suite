@@ -1,0 +1,15 @@
+# Stat Dock — consolidation 0.3.67
+
+## Scope and audit
+
+The live entry previously used V22 -> V20 -> earlier renderers. Geometry was created and then modified; V22 also used dynamic SVG data URLs. V23 created final objects directly, but its dynamic images failed in Owlbear; its subsequent native-shape experiment caused a runtime error. A successful TypeScript/build job does not validate Owlbear rendering.
+
+The active renderer is now unnumbered: statDockLayout (pure geometry), statDockRender (hosted images and native Text), statDockReconcile (pure diff and diagnostics), statDockSync (SDK and audiences). The historical V12–V23 files are retained inactive for comparison until real-room acceptance. Existing profiles, metadata keys and Conditions services are unchanged. Public is shared; private and GM remain local to the GM in this iteration. Owner-side private scene rendering and cross-client update verification remain open.
+
+Generated assets are produced by npm predev/prebuild, in public/assets/stats/dock-v1. Original PNGs are not changed; the generated PNG pairs are normalized with alpha preserved and actual grayscale RGB. The same shared palette drives SVG borders/fills and tracker UI. No dynamic data URLs, no native shapes and no post-creation Text mutations in the active renderer. Stable visual IDs avoid rebuilding unchanged elements; changed objects are added before replacing the previous matching visual. Unpublished public elements are removed first. Web Locks serialize same-origin sync requests when available; the fallback is per-document only.
+
+## Acceptance
+
+- CI: npm run test:stats, npm run typecheck, npm run build.
+- In room: all four visual types; 0/partial/full bar and icon units; top/bottom; zoom and 0.5/1/2/3-square sizes; rapid edits; no old visual or red placeholders; hidden token and public/private/GM audiences; changes from player; reload/scene switch; no effect on Conditions.
+- A build success does not prove runtime acceptance. Keep 0.3.66 as rollback reference; remove inactive renderers only after acceptance.
