@@ -99,7 +99,7 @@ function textItem(
   id: string,
   value: string,
   position: Vector2,
-  width: number,
+  width: number | "AUTO",
   height: number,
   fontSize: number,
   color = COLOR_TEXT,
@@ -111,7 +111,7 @@ function textItem(
     .name(`Stats Dock — ${ctx.token.name}`)
     .textType("PLAIN")
     .plainText(value)
-    .width(Math.max(1, width))
+    .width(width === "AUTO" ? "AUTO" : Math.max(1, width))
     .height(Math.max(1, height))
     .fontFamily(DOCK_FONT_FAMILY)
     .fontSize(Math.max(1, fontSize))
@@ -191,52 +191,19 @@ function valueOrToggleItems(
   const textHeight = 23 * s;
   const textY = y + (cell.height - textHeight) / 2;
 
-  if (item.mode === "toggle") {
-    result.push(
-      textItem(
-        ctx,
-        `${baseId}-name`,
-        geometry.name,
-        { x: textX, y: textY },
-        geometry.nameBoxWidth * s,
-        textHeight,
-        17 * s,
-        active ? COLOR_TEXT : COLOR_MUTED,
-        active ? 700 : 580,
-      ),
-    );
-    return result;
-  }
-
-  const value = displayValue(item);
-  const valueWidth = geometry.valueWidth * s;
-  const valueX = x + geometry.valueX * s;
-  const nameWidth = geometry.nameWidth * s;
-  result.push(
-    textItem(
-      ctx,
-      `${baseId}-name`,
-      geometry.name,
-      { x: textX, y: textY },
-      nameWidth,
-      textHeight,
-      17 * s,
-      COLOR_TEXT,
-      DOCK_NAME_WEIGHT,
-    ),
-    textItem(
-      ctx,
-      `${baseId}-value`,
-      value,
-      { x: valueX, y: textY },
-      valueWidth,
-      textHeight,
-      20 * s,
-      COLOR_VALUE,
-      DOCK_VALUE_WEIGHT,
-      "LEFT",
-    ),
-  );
+  // One line means the host lays out all glyphs together. AUTO prevents
+  // wrapping or clipping even when the host font differs from the iframe.
+  result.push(textItem(
+    ctx,
+    `${baseId}-line`,
+    geometry.text,
+    { x: textX, y: textY },
+    "AUTO",
+    textHeight,
+    geometry.fontSize * s,
+    active ? COLOR_TEXT : COLOR_MUTED,
+    geometry.weight,
+  ));
   return result;
 }
 

@@ -3,7 +3,7 @@ import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrde
 import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional} from "../src/features/stats/services/statTrackerNumbers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,TOGGLE_RIGHT_PADDING,estimatedTextWidth,frameInset,ROW_GAP,AUDIENCE_GAP} from "../src/features/stats/services/statDockLayout.ts";
+import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,TOGGLE_RIGHT_PADDING,VALUE_RIGHT_PADDING,VALUE_LINE_SEPARATOR,VALUE_LINE_FONT_SIZE,estimatedTextWidth,frameInset,ROW_GAP,AUDIENCE_GAP} from "../src/features/stats/services/statDockLayout.ts";
 import {planDockChanges,dockItemId,describeDockError,dockTrackerSignature,dockGeometrySignature,DOCK_ITEM_ID_MAX_LENGTH} from "../src/features/stats/services/statDockReconcile.ts";
 const item=(id,mode,extra={})=>({id,mode,visualType:mode==="value"?"counter":mode,name:id,value:2,...extra});
 const payload=items=>({items});
@@ -120,7 +120,8 @@ test("compact Stat Dock halves icon gaps and reduces bar height by ten percent",
  close(VALUE_ICON_SLOT-VALUE_ICON_RIGHT,(41-VALUE_ICON_RIGHT)/2);
  close(BAR_ICON_SLOT-BAR_ICON_RIGHT,(53-BAR_ICON_RIGHT)/2);
  close(ICON_UNIT_GAP,2);
- close(TOGGLE_RIGHT_PADDING,2.7);
+ close(TOGGLE_RIGHT_PADDING,1.35);
+ close(VALUE_RIGHT_PADDING,4.5);
  const bar=item("hp","bar",{name:"PV",current:27,max:27});
  const g=barGeometry(bar);
  close(g.height,50.4);
@@ -132,50 +133,34 @@ test("compact Stat Dock halves icon gaps and reduces bar height by ten percent",
  close(cellSize(bar,2).height,100.8);
  close(cellSize(item("charges","icon",{max:6}),1).width,6*ICON_UNIT_SIZE+5*2);
 });
-test("compact value and toggle geometry follows text without empty reserved space",()=>{
- const fixed=item("ac","value",{name:"CA",visualType:"readonly",value:18});
- const counter=item("temp","value",{name:"PVT",value:2});
- const toggle=item("shield","toggle",{name:"Bouclier",enabled:true});
- for(const [tracker,gap] of [[fixed,4],[counter,3]]) {
-   const g=valueGeometry(tracker);
-   assert.equal(g.gap,gap);
-   assert.ok(Math.abs(g.valueX-g.textX-g.nameWidth-gap)<1e-8);
-   assert.ok(g.valueWidth<=36);
-   assert.ok(g.valueX+g.valueWidth<g.width);
-   assert.equal(cellSize(tracker,1).width,g.width);
+test("fixed and counter trackers use one complete line and a compact frame",()=>{
+ const measure=(text,size)=>text.length*size*.48;
+ for(const visualType of ["readonly","counter"]) for(const name of ["CA","CA Bouclier","PVT","Résistance"]){
+   const tracker=item("ac","value",{name,visualType,value:125});
+   const g=valueGeometry(tracker,measure);
+   assert.equal(g.text,g.name+VALUE_LINE_SEPARATOR+"125");
+   assert.equal(g.fontSize,VALUE_LINE_FONT_SIZE);
+   assert.equal(g.textWidth,measure(g.text,g.fontSize));
+   assert.equal(g.rightPadding,4.5);
+   assert.ok(Math.abs(g.width*(1-15/320)-g.textX-g.textWidth-4.5)<1e-8);
+   assert.equal(cellSize(tracker,1,measure).width,g.width);
+   assert.deepEqual(dockLayout(payload([tracker]),2,measure).cells[0].valueGeometry,g);
  }
- const g=valueGeometry(toggle);
- const right=g.width-g.textX-g.nameWidth;
- assert.ok(right>=2.7-1e-8&&right<9);
- assert.equal(g.valueWidth,0);
- assert.ok(g.width<41+Math.max(42,g.nameWidth)+9);
- for(const tracker of [item("long","toggle",{name:"WWWWWWWWWWWWWWWW"}),item("neg","value",{name:"Résistance magique",value:-12345}),item("hp","bar",{name:"Points de vie max",current:1000,max:10000})]){
-   const g=tracker.mode==="bar"?barGeometry(tracker):valueGeometry(tracker);
-   assert.ok(g.width>g.textX+g.nameWidth);
-   assert.ok(g.valueX+g.valueWidth<=g.width+1e-8);
- }
+ const toggle=valueGeometry(item("shield","toggle",{name:"Bouclier",enabled:true}),measure);
+ assert.equal(toggle.text,"Bouclier");
+ assert.equal(toggle.rightPadding,1.35);
+ assert.ok(Math.abs(toggle.width*(1-15/320)-toggle.textX-toggle.textWidth-1.35)<1e-8);
 });
-
-test("numbers 10 through 20 have safe single-line widths, including narrow digit 1",()=>{
- for(const visualType of ["readonly","counter"]) for(let value=0;value<=33;value++){
-   const tracker=item("number","value",{name:"CA Bouclier",visualType,value});
-   const g=valueGeometry(tracker);
-   assert.ok(g.valueWidth>=String(value).length*20*.68+3);
-   assert.ok(g.valueWidth>=estimatedTextWidth(String(value),20)+4);
-   assert.equal(g.valueX-g.textX-g.nameWidth>0,true);
+test("all numeric values are preserved in the complete single line, including 10–20",()=>{
+ for(const visualType of ["readonly","counter"]) for(const value of [...Array.from({length:34},(_,i)=>i),125,-125,1.5,999999]){
+   const g=valueGeometry(item("number","value",{name:"CA Bouclier",visualType,value}));
+   assert.equal(g.text,"CA Bouclier"+VALUE_LINE_SEPARATOR+String(value));
+   assert.ok(g.width>g.textX+g.textWidth);
  }
  assert.equal(estimatedTextWidth("13",20),estimatedTextWidth("33",20));
 });
-test("measured labels use a constant gap independent of length and safety box",()=>{
- const measure=(text,size,weight)=>text.length*size*.48;
- for(const visualType of ["readonly","counter"]) for(const name of ["CA","PVT","CA Bouclier","Résistance"]){
-   const tracker=item("a","value",{name,visualType,value:13});
-   const g=valueGeometry(tracker,measure);
-   assert.ok(Math.abs(g.valueX-g.textX-measure(g.name,17,650)-g.gap)<1e-8);
-   assert.ok(g.nameBoxWidth>=g.nameWidth+4);
-   const layout=dockLayout(payload([tracker]),2,measure);
-   assert.deepEqual(layout.cells[0].valueGeometry,g);
- }
+test("the bar keeps its existing separate label and gauge geometry",()=>{
+ const measure=(text,size)=>text.length*size*.48;
  for(const name of ["PV","PV maximum","Résistance"]){
    const g=barGeometry(item("hp","bar",{name,current:13,max:20}),measure);
    assert.ok(Math.abs(g.valueX-g.textX-g.nameWidth-8)<1e-8);

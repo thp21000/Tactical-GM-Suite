@@ -51,11 +51,12 @@ export const VALUE_ICON_RIGHT = VALUE_TILE_X + VALUE_TILE_SIZE * (1 + VALUE_ICON
 export const BAR_ICON_RIGHT = BAR_TILE_X + BAR_TILE_SIZE * (1 + BAR_ICON_RATIO) / 2;
 export const VALUE_ICON_SLOT = VALUE_ICON_RIGHT + (41 - VALUE_ICON_RIGHT) * 0.5;
 export const BAR_ICON_SLOT = BAR_ICON_RIGHT + (53 - BAR_ICON_RIGHT) * 0.5;
-export const VALUE_RIGHT_PADDING = 9;
-export const TOGGLE_RIGHT_PADDING = VALUE_RIGHT_PADDING * 0.3;
+export const VALUE_RIGHT_PADDING = 9 * 0.5;
+export const TOGGLE_RIGHT_PADDING = 2.7 * 0.5;
 export const BAR_RIGHT_PADDING = 10;
-export const TEXT_GAP = 8 * 0.5;
-export const COUNTER_TEXT_GAP = 3;
+export const VALUE_LINE_FONT_SIZE = 18;
+export const VALUE_LINE_FONT_WEIGHT = 700;
+export const VALUE_LINE_SEPARATOR = "\u00a0";
 export const BAR_TEXT_GAP = 8;
 export const MIN_BAR_CONTENT_WIDTH = 76;
 export const DOCK_FONT_FAMILY = "Georgia";
@@ -69,7 +70,7 @@ export const BAR_TRACK_HEIGHT = 10;
 
 // The existing SVG frame is inset from its logical bounds. A long label
 // needs sufficient room to avoid overlapping its outer stroke.
-const TOGGLE_FRAME_EDGE_RATIO = 0.035;
+const PLATE_INNER_EDGE_RATIO = 15 / 320;
 
 export function tokenScale(bounds: BoundingBox, sceneDpi: number): number {
   const diameter = Math.max(bounds.width, bounds.height);
@@ -118,21 +119,23 @@ export function valueTextWidth(item: StatTokenSyncItem, fontSize: number, measur
   return Math.max(12, Math.ceil(measure(value, fontSize, DOCK_VALUE_WEIGHT) + 4), Math.ceil(safe));
 }
 
+// A single native line, with a non-breaking space, delegates the exact
+// title/value spacing to Owlbear's own font renderer. Measurement is only
+// used for the plate, never to position the second part of the text.
 export function valueGeometry(item: StatTokenSyncItem, measure: DockTextMeasure = estimatedTextWidth) {
   const toggle = item.mode === "toggle";
   const name = shortName(item.name, toggle ? 16 : 11);
-  const weight = toggle ? (item.enabled ? 700 : 580) : DOCK_NAME_WEIGHT;
-  const nameWidth = Math.max(0, measure(name, 17, weight));
-  const nameBoxWidth = Math.max(12, nameWidth + 4);
-  const valueWidth = toggle ? 0 : valueTextWidth(item, 20, measure);
-  const gap = toggle ? 0 : item.visualType === "counter" ? COUNTER_TEXT_GAP : TEXT_GAP;
+  const value = toggle ? "" : displayValue(item);
+  const text = toggle || !name ? (toggle ? name : value) : name + VALUE_LINE_SEPARATOR + value;
+  const fontSize = toggle ? 17 : VALUE_LINE_FONT_SIZE;
+  const weight = toggle ? (item.enabled ? 700 : 580) : VALUE_LINE_FONT_WEIGHT;
+  const textWidth = Math.max(0, measure(text, fontSize, weight));
   const textX = VALUE_ICON_SLOT;
-  const valueX = textX + nameWidth + gap;
-  const end = toggle ? textX + nameWidth : valueX + valueWidth;
-  const width = toggle
-    ? Math.max(end + TOGGLE_RIGHT_PADDING, (end + 1) / (1 - TOGGLE_FRAME_EDGE_RATIO))
-    : end + VALUE_RIGHT_PADDING;
-  return { name, nameWidth, nameBoxWidth, valueWidth, textX, valueX, width, gap };
+  const rightPadding = toggle ? TOGGLE_RIGHT_PADDING : VALUE_RIGHT_PADDING;
+  // Account for the inner stroke of the 320-wide SVG frame. There is no
+  // longer a separate numeric safety box adding empty visible space.
+  const width = (textX + textWidth + rightPadding) / (1 - PLATE_INNER_EDGE_RATIO);
+  return { name, text, fontSize, weight, textWidth, textX, width, rightPadding };
 }
 
 export function barGeometry(item: StatTokenSyncItem, measure: DockTextMeasure = estimatedTextWidth) {
