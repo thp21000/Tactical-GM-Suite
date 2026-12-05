@@ -3,7 +3,7 @@ import type { StatTrackedToken } from "../statTypes";
 import { STAT_OVERLAY_METADATA_KEY, type StatOverlayObrMetadata } from "./statTokenOverlayObrAdapter";
 import type { StatTokenSyncItem } from "./statTokenSync";
 import { normalizeTrackerIconId } from "./statTrackerIcons";
-import { finiteNumber, barRatio } from "./statTrackerNumbers";
+import { finiteNumber, barRatio, barIconSaturation, barIconFilename } from "./statTrackerNumbers";
 import accentPalette from "./statIconAccents.json";
 import { type DockCell, type PreparedAudience, ICON_UNIT_SIZE, ICON_UNIT_GAP,
   VALUE_TILE_SIZE, VALUE_TILE_X, VALUE_ICON_RATIO, BAR_TILE_SIZE, BAR_TILE_X, BAR_ICON_RATIO,
@@ -139,7 +139,8 @@ function iconItem(
 ): Item | null {
   if (!item.iconSrc) return null;
   const iconId = normalizeTrackerIconId(item.iconId);
-  const url = dockAsset("icons/" + iconId + (active ? ".png" : "-gray.png"));
+  const saturation = item.mode === "bar" ? barIconSaturation(item.current, item.max) : active ? 100 : 0;
+  const url = dockAsset("icons/" + barIconFilename(iconId, saturation));
   // Generated icons are 256 x 256 with original aspect ratio and alpha preserved.
   return imageFrame(ctx, id, url, "image/png", 256, 256,
     { x: center.x - size / 2, y: center.y - size / 2 }, size, size, -10);

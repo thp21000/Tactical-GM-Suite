@@ -13,6 +13,26 @@ export function barRatio(current?: number, max?: number): number {
   return limit > 0 ? Math.min(1, Math.max(0, finiteNumber(current) / limit)) : 0;
 }
 
+// The scene uses hosted PNGs instead of runtime filters. Quantize the same
+// current/max ratio as the panel's CSS grayscale filter to 5% increments.
+export const BAR_ICON_SATURATION_STEP = 5;
+
+export function barIconSaturation(current?: number, max?: number): number {
+  return Math.round(barRatio(current, max) * 100 / BAR_ICON_SATURATION_STEP) * BAR_ICON_SATURATION_STEP;
+}
+
+export function barIconFilename(iconId: string, saturation: number): string {
+  if (saturation === 100) return iconId + ".png";
+  if (saturation === 0) return iconId + "-gray.png";
+  return iconId + "-sat-" + saturation + ".png";
+}
+
+// CSS grayscale is a linear interpolation between original RGB and the
+// luminance-gray RGB. Alpha is deliberately not part of this interpolation.
+export function interpolateIconChannel(color: number, gray: number, saturation: number): number {
+  return Math.round(gray + (color - gray) * saturation / 100);
+}
+
 export function normalizeIconMax(value?: number): number {
   return Math.min(6, Math.max(1, Math.round(finiteNumber(value, 1))));
 }

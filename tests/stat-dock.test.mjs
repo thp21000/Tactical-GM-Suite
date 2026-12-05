@@ -1,6 +1,6 @@
 import {preserveRecordOrder} from "../src/features/stats/services/statUiStability.ts";
 import {moveTrackerInToken} from "../src/features/stats/services/statTrackerOrder.ts";
-import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional} from "../src/features/stats/services/statTrackerNumbers.ts";
+import {barRatio, normalizeTrackerNumbers, boundedCurrent, parseInlineMath, finiteOptional, BAR_ICON_SATURATION_STEP, barIconSaturation, barIconFilename, interpolateIconChannel} from "../src/features/stats/services/statTrackerNumbers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {dockLayout,iconUnitCount,tokenScale,audienceOrigins,shortName,cellSize,valueGeometry,barGeometry,VALUE_ICON_RIGHT,VALUE_ICON_SLOT,BAR_ICON_RIGHT,BAR_ICON_SLOT,ICON_UNIT_GAP,ICON_UNIT_SIZE,PLATE_RIGHT_MARGIN,PLATE_OUTER_INSET,PLATE_INNER_INSET,PLATE_MIN_INNER_MARGIN,plateWidth,compactPlateTextWidth,COMPACT_REFERENCE_TEXT,COMPACT_EXCESS_WIDTH_FACTOR,VALUE_LINE_SEPARATOR,VALUE_LINE_FONT_SIZE,estimatedTextWidth,frameInset,ROW_GAP,AUDIENCE_GAP} from "../src/features/stats/services/statDockLayout.ts";
@@ -263,4 +263,34 @@ test("title preference invalidates dock sync and legacy profiles default to visi
  const token={id:"t",name:"Token",trackers:[tracker]};
  assert.equal(dockTrackerSignature(token),dockTrackerSignature({...token,trackers:[{...tracker,showTitleOnToken:true}]}));
  assert.notEqual(dockTrackerSignature(token),dockTrackerSignature({...token,trackers:[{...tracker,showTitleOnToken:false}]}));
+});
+
+test("bar icon desaturation follows current/max, including empty and invalid bars",()=>{
+ assert.equal(BAR_ICON_SATURATION_STEP,5);
+ for(const [current,max,expected] of [[100,100,100],[75,100,75],[50,100,50],[25,100,25],[0,100,0],[17,27,65],[1,27,5],[27,27,100],[-1,27,0],[50,27,100],[0,0,0],[1,undefined,0],[NaN,27,0]]){
+   assert.equal(barIconSaturation(current,max),expected);
+ }
+ let previous=-1;
+ for(let current=0;current<=1000;current++){
+   const saturation=barIconSaturation(current,1000);
+   assert.ok(saturation>=previous);
+   assert.ok(Math.abs(saturation-current/10)<=2.5+1e-8);
+   assert.equal(saturation%BAR_ICON_SATURATION_STEP,0);
+   previous=saturation;
+ }
+});
+test("hosted saturation filenames retain original and gray endpoints",()=>{
+ assert.equal(barIconFilename("heart",100),"heart.png");
+ assert.equal(barIconFilename("heart",0),"heart-gray.png");
+ const names=new Set();
+ for(let saturation=0;saturation<=100;saturation+=BAR_ICON_SATURATION_STEP) names.add(barIconFilename("heart",saturation));
+ assert.equal(names.size,21);
+ assert.equal(barIconFilename("heart",50),"heart-sat-50.png");
+});
+test("intermediate RGB saturation is a linear interpolation with exact endpoints",()=>{
+ for(const [color,gray] of [[255,54],[0,54],[150,100],[100,100]]){
+   assert.equal(interpolateIconChannel(color,gray,100),color);
+   assert.equal(interpolateIconChannel(color,gray,0),gray);
+   assert.equal(interpolateIconChannel(color,gray,50),Math.round((color+gray)/2));
+ }
 });

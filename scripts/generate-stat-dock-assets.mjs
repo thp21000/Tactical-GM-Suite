@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync } from "nod
 import { join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
+import { BAR_ICON_SATURATION_STEP, barIconFilename, interpolateIconChannel } from "../src/features/stats/services/statTrackerNumbers.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const source = join(root, "src/features/stats/assets/icons");
@@ -56,6 +57,18 @@ for(const path of files(source)){
   const a=PNG.sync.read(readFileSync(join(output,"icons",id+".png"))),b=PNG.sync.read(gray);
   for(let i=0;i<b.data.length;i+=4) if(b.data[i]!==b.data[i+1]||b.data[i]!==b.data[i+2]||a.data[i+3]!==b.data[i+3])throw Error("Invalid gray variant: "+id);
   writeFileSync(join(output,"icons",id+"-gray.png"),gray);
+  // Reuse the two normalized endpoint images. All intermediate images have
+  // identical dimensions and alpha; there is no gray overlay or extra scene item.
+  for(let saturation=BAR_ICON_SATURATION_STEP;saturation<100;saturation+=BAR_ICON_SATURATION_STEP){
+    const variant=new PNG({width:a.width,height:a.height});
+    for(let i=0;i<a.data.length;i+=4){
+      variant.data[i]=interpolateIconChannel(a.data[i],b.data[i],saturation);
+      variant.data[i+1]=interpolateIconChannel(a.data[i+1],b.data[i+1],saturation);
+      variant.data[i+2]=interpolateIconChannel(a.data[i+2],b.data[i+2],saturation);
+      variant.data[i+3]=a.data[i+3];
+    }
+    writeFileSync(join(output,"icons",barIconFilename(id,saturation)),PNG.sync.write(variant,{deflateLevel:6}));
+  }
 }
 if(!seen.size)throw Error("No tracker icons");
 const colors=new Set([...Object.values(palette.icons),...Object.values(palette.categories),"#4fb5ff"]);
@@ -67,4 +80,4 @@ for(const color of colors){
   writeFileSync(join(output,"fill-"+key+".svg"),fill(color));
 }
 writeFileSync(join(output,"bar-track.svg"),svg(200,24,'<defs><linearGradient id="track" x2="0" y2="1"><stop stop-color="#10151b"/><stop offset=".55" stop-color="#050608"/><stop offset="1" stop-color="#24282c"/></linearGradient></defs><rect x="1" y="1" width="198" height="22" rx="11" fill="url(#track)" stroke="#746954" stroke-width="2"/><rect x="3" y="3" width="194" height="18" rx="9" fill="none" stroke="#fff" stroke-opacity=".13"/>'));
-console.log("Stat Dock assets: "+seen.size+" icon pairs, "+colors.size+" accent sets.");
+console.log("Stat Dock assets: "+seen.size+" icons × "+(100/BAR_ICON_SATURATION_STEP+1)+" saturation levels, "+colors.size+" accent sets.");

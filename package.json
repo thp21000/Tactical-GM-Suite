@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "generate:stat-dock": "node scripts/generate-stat-dock-assets.mjs",
+    "generate:stat-dock": "node --experimental-strip-types scripts/generate-stat-dock-assets.mjs",
     "predev": "npm run generate:stat-dock",
     "prebuild": "npm run generate:stat-dock",
     "test:stats": "node --experimental-strip-types --test tests/stat-dock.test.mjs"
