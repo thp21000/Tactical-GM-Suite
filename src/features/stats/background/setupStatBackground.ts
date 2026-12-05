@@ -4,6 +4,7 @@ import {
   STAT_CONDITION_CONTEXT_MENU_ID,
   STAT_STATS_CONTEXT_MENU_ID,
 } from "../statConstants";
+import { setupTrackerSoundReceiver } from "../services/statTrackerSounds";
 import { preloadStatPngAssets } from "../services/statAssetPreload";
 import { setupStatConditionInitiativeSync } from "../services/statConditionInitiativeSync";
 import { setupStatConditionOverlayAutoSync } from "../services/statConditionOverlayAutoSync";
@@ -174,6 +175,7 @@ async function syncConditionContextMenu(
 }
 
 export function setupStatBackground(): () => void {
+  let unsubscribeSoundReceiver: (() => void) | undefined;
   let unsubscribeSceneReady: (() => void) | undefined;
   let unsubscribeInitiativeSync: (() => void) | undefined;
   let unsubscribeConditionOverlaySync: (() => void) | undefined;
@@ -198,6 +200,10 @@ export function setupStatBackground(): () => void {
         })
         .catch(() => undefined);
     };
+
+    // Every client, including Cast, receives sounds without opening the panel.
+    unsubscribeSoundReceiver?.();
+    unsubscribeSoundReceiver = setupTrackerSoundReceiver();
 
     // Preload is independent of scene synchronization.
     void preloadStatPngAssets();
@@ -228,6 +234,7 @@ export function setupStatBackground(): () => void {
   });
 
   return () => {
+    unsubscribeSoundReceiver?.();
     unsubscribeSceneReady?.();
     unsubscribeInitiativeSync?.();
     unsubscribeConditionOverlaySync?.();

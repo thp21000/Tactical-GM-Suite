@@ -1,3 +1,4 @@
+import {decodeTrackerSoundEvent,createTrackerSoundReceiver} from "../src/features/stats/services/statTrackerSoundBroadcast.ts";
 import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -466,4 +467,28 @@ test("sound generation copies all original files byte-for-byte to safe public fi
    assert.equal(trackerSoundFilename("arcane_portal","original#3.mp3",0),"arcane_portal-1.mp3");
    assert.equal(trackerSoundFilename("body_broken_heart","original#1.wav",1),"body_broken_heart-2.wav");
  }finally{rmSync(output,{recursive:true,force:true});}
+});
+
+test("room sound protocol accepts only known catalog variants and no remote URLs",()=>{
+ const catalog={body_heart:["a.wav"],body_broken_heart:["a.wav","b.wav"]};
+ const event={version:1,id:"example-1",iconId:"body_broken_heart",variant:1};
+ assert.deepEqual(decodeTrackerSoundEvent(event,catalog),event);
+ for(const invalid of [null,{}, {...event,version:2},{...event,id:""},{...event,iconId:"https://example.com/audio.wav"},{...event,iconId:"constructor"},{...event,variant:2},{...event,variant:-1},{...event,variant:.5},{...event,variant:"1"}]){
+   assert.equal(decodeTrackerSoundEvent(invalid,catalog),null);
+ }
+ assert.deepEqual(decodeTrackerSoundEvent({...event,url:"https://example.com",tokenName:"secret"},catalog),event);
+});
+test("each room recipient plays the chosen variant exactly once per event and connection",()=>{
+ const catalog={body_broken_heart:["a.wav","b.wav"]};
+ const event={version:1,id:"same-event",iconId:"body_broken_heart",variant:1};
+ const heardA=[],heardB=[],heardCast=[];
+ const receivers=[heardA,heardB,heardCast].map(heard=>createTrackerSoundReceiver(catalog,e=>heard.push(e)));
+ for(const receive of receivers){
+   assert.equal(receive(event,"sender"),true);
+   assert.equal(receive(event,"sender"),false);
+   assert.equal(receive({...event,variant:99},"sender"),false);
+ }
+ for(const heard of [heardA,heardB,heardCast])assert.deepEqual(heard,[event]);
+ assert.equal(receivers[0](event,"other-sender"),true);
+ assert.equal(heardA.length,2);
 });
