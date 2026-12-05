@@ -45,3 +45,5 @@ Generated assets are produced by npm predev/prebuild, in public/assets/stats/doc
 0.3.82: removed the global token counter and manual token creation UI from the Stats workspace; normal creation via existing scene context menu. Existing profiles are not removed. Token summaries show type and actual Core assignment (MJ if explicitly unassigned; legacy profile fallback if no Core metadata), in the existing single subtitle line. Search uses the same assignment label. The remove-from-tracker action is a sixth grid button with Trash icon and inline confirmation styled like its peers. No scene renderer or permission logic changes.
 
 0.3.83: make the assignment-label map optional for the legacy StatBlockCard wrapper; use the existing profile fallback when not provided. No visual changes from 0.3.82.
+
+0.3.84: existing preset tracker editing through the shared form; red delete actions and inline confirmation. Presets affect future applications, not already instantiated trackers.

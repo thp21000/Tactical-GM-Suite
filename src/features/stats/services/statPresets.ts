@@ -410,6 +410,16 @@ export function addTrackerToPreset(
   };
 }
 
+export function updateTrackerInPreset(
+  presets: StatTrackerPresetMap, tokenType: StatTokenType, trackerIndex: number, input: StatTrackerInput,
+): StatTrackerPresetMap {
+  const preset = getStatPresetForTokenType(tokenType, presets);
+  if (!Number.isInteger(trackerIndex) || trackerIndex < 0 || trackerIndex >= preset.trackers.length) return presets;
+  const tracker = normalizePresetTrackerInput(input);
+  if (!tracker) return presets;
+  return {...presets, [tokenType]: {...preset, trackers: preset.trackers.map((old,index) => index === trackerIndex ? tracker : old), updatedAt: now()}};
+}
+
 export function removeTrackerFromPreset(
   presets: StatTrackerPresetMap,
   tokenType: StatTokenType,

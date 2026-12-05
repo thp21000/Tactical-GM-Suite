@@ -127,7 +127,7 @@ export function StatTrackerPage({ obr }: Props) {
       {isGm && activeView === "presets" ? (
         <section className="stat-workspace__view" aria-label="Presets Stats">
           <StatPresetManager presets={stats.presets} onAddTracker={stats.addTrackerToPreset}
-            onRemoveTracker={stats.removeTrackerFromPreset} onResetPreset={stats.resetPreset}
+            onUpdateTracker={stats.updateTrackerInPreset} onRemoveTracker={stats.removeTrackerFromPreset} onResetPreset={stats.resetPreset}
             onResetPresets={stats.resetPresets} />
         </section>
       ) : null}

@@ -10,6 +10,7 @@ import type {
 } from "../statTypes";
 import {
   addTrackerToPreset,
+  updateTrackerInPreset,
   createTrackersFromPreset,
   getMissingPresetTrackerInputs,
   removeTrackerFromPreset as removeTrackerInputFromPreset,
@@ -487,6 +488,15 @@ export function useStatTrackerState(isObrReady: boolean) {
     [],
   );
 
+  const updateTrackerInPresetForType = useCallback(
+    (tokenType: StatTokenType, trackerIndex: number, input: StatTrackerInput) => {
+      setState(current => {
+        const presets = updateTrackerInPreset(current.presets, tokenType, trackerIndex, input);
+        return presets === current.presets ? current : touch({...current, presets});
+      });
+    }, [],
+  );
+
   const removeTrackerFromPresetForType = useCallback(
     (tokenType: StatTokenType, trackerIndex: number) => {
       setState((current) =>
@@ -565,6 +575,7 @@ export function useStatTrackerState(isObrReady: boolean) {
     addToken,
     addTracker,
     addTrackerToPreset: addTrackerToPresetForType,
+    updateTrackerInPreset: updateTrackerInPresetForType,
     applyPresetToToken,
     changeTrackerValue,
     displayGroups,

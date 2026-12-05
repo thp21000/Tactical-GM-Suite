@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Pencil } from "lucide-react";
 import { StatConfirmAction } from "./StatConfirmAction";
 import {
   STAT_TOKEN_TYPE_OPTIONS,
@@ -17,6 +17,7 @@ import { StatTrackerForm } from "./StatTrackerForm";
 type Props = {
   presets: StatTrackerPresetMap;
   onAddTracker: (tokenType: StatTokenType, input: StatTrackerInput) => void;
+  onUpdateTracker: (tokenType: StatTokenType, trackerIndex: number, input: StatTrackerInput) => void;
   onRemoveTracker: (tokenType: StatTokenType, trackerIndex: number) => void;
   onResetPreset: (tokenType: StatTokenType) => void;
   onResetPresets: () => void;
@@ -24,6 +25,7 @@ type Props = {
 
 export function StatPresetManager({
   onAddTracker,
+  onUpdateTracker,
   onRemoveTracker,
   onResetPreset,
   onResetPresets,
@@ -31,6 +33,8 @@ export function StatPresetManager({
 }: Props) {
   const [selectedType, setSelectedType] = useState<StatTokenType>("pc");
   const [isAddingTracker, setIsAddingTracker] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [removingIndex, setRemovingIndex] = useState<number | null>(null);
 
   const preset = presets[selectedType];
 
@@ -38,10 +42,10 @@ export function StatPresetManager({
     <div className="stat-ws-surface stat-ws-presets">
       <header className="stat-ws-presets__head">
         <div><h2>Presets</h2><p>Trackers par défaut selon le type de token.</p></div>
-        <button type="button" className="stat-ws-primary" onClick={() => setIsAddingTracker(true)}><Plus size={15}/> Tracker</button>
+        <button type="button" className="stat-ws-primary" onClick={() => {setEditingIndex(null); setRemovingIndex(null); setIsAddingTracker(true);}}><Plus size={15}/> Tracker</button>
       </header>
       <label className="stat-ws-field">Type de token
-        <select value={selectedType} onChange={event => setSelectedType(event.target.value as StatTokenType)}>
+        <select value={selectedType} onChange={event => {setSelectedType(event.target.value as StatTokenType); setEditingIndex(null); setRemovingIndex(null); setIsAddingTracker(false);}}>
           {STAT_TOKEN_TYPE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </label>
@@ -52,7 +56,14 @@ export function StatPresetManager({
             <div className="stat-ws-preset-row" key={`${tracker.name}-${index}`}>
               <span className="stat-ws-preset-icon">{icon.src ? <img src={icon.src} alt="" draggable={false}/> : icon.symbol}</span>
               <div><strong>{tracker.name}</strong><small>{STAT_TRACKER_VISUAL_TYPE_LABELS[tracker.visualType]} · {STAT_TRACKER_VISIBILITY_LABELS[tracker.visibility ?? "public"]}</small></div>
-              <button type="button" className="stat-ws-icon-button" title="Retirer" aria-label={`Retirer ${tracker.name} du preset`} onClick={() => onRemoveTracker(selectedType,index)}><Trash2 size={15}/></button>
+              <div className="stat-ws-preset-actions">
+                <button type="button" className="stat-ws-icon-button" title="Modifier" aria-label={`Modifier ${tracker.name} dans le preset`} onClick={() => {setEditingIndex(index); setRemovingIndex(null); setIsAddingTracker(false);}}><Pencil size={15}/></button>
+                <button type="button" className="stat-ws-icon-button stat-ws-delete" title="Retirer" aria-label={`Retirer ${tracker.name} du preset`} onClick={() => setRemovingIndex(index)}><Trash2 size={15}/></button>
+              </div>
+              {removingIndex === index ? <div className="stat-ws-preset-confirm">
+                <button type="button" className="stat-ws-delete" onClick={() => {onRemoveTracker(selectedType,index); setRemovingIndex(null);}}>Confirmer le retrait</button>
+                <button type="button" onClick={() => setRemovingIndex(null)}>Annuler</button>
+              </div> : null}
             </div>
           );
         }) : <p className="stat-ws-empty">Ce preset ne contient aucun tracker.</p>}
@@ -62,6 +73,7 @@ export function StatPresetManager({
         <StatConfirmAction label="Réinitialiser ce preset" confirmLabel="Confirmer ce preset" onConfirm={() => onResetPreset(selectedType)}/>
         <StatConfirmAction label="Réinitialiser tous les presets" confirmLabel="Confirmer tous les presets" onConfirm={onResetPresets}/>
       </details>
+      {editingIndex !== null && preset.trackers[editingIndex] ? <StatTrackerForm key={selectedType + ':' + editingIndex} tracker={{...preset.trackers[editingIndex], visibility: preset.trackers[editingIndex].visibility ?? 'public'}} onCancel={() => setEditingIndex(null)} onSubmit={input => {onUpdateTracker(selectedType,editingIndex,input); setEditingIndex(null);}}/> : null}
       {isAddingTracker ? <StatTrackerForm onCancel={() => setIsAddingTracker(false)}
         onSubmit={input => {onAddTracker(selectedType,input); setIsAddingTracker(false);}}/> : null}
     </div>

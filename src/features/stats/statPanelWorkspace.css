@@ -77,3 +77,12 @@
   .stat-ws-token__tools { gap:1px; }
   .stat-ws-dock-count { font-size:9px; }
 }
+
+/* Destructive actions use the same unmistakable red in all Stats menus. */
+.app-shell .stat-page .stat-ws-delete,
+.app-shell .stat-page .stat-ws-token__menu .stat-ws-danger { color:#ff7777; border-color:color-mix(in srgb,#ff6262 48%,transparent); background:rgba(180,45,45,.12); }
+.app-shell .stat-page .stat-ws-delete:hover,
+.app-shell .stat-page .stat-ws-token__menu .stat-ws-danger:hover { color:#ffaaaa; background:rgba(180,45,45,.28); }
+.stat-ws-preset-row { grid-template-columns:30px minmax(0,1fr) auto; }
+.stat-ws-preset-actions { display:flex; gap:4px; align-items:center; }
+.stat-ws-preset-confirm { grid-column:1/-1; display:flex; justify-content:flex-end; gap:5px; }

@@ -11,7 +11,6 @@ import {
   normalizeTrackerIconId,
 } from "../services/statTrackerIcons";
 import type {
-  StatTracker,
   StatTrackerInput,
   StatTrackerVisibility,
   StatTrackerVisualType,
@@ -20,7 +19,7 @@ import { boundedCurrent, finiteNumber, normalizeIconMax } from "../services/stat
 import { StatTrackerIconPicker } from "./StatTrackerIconPicker";
 
 type Props = {
-  tracker?: StatTracker;
+  tracker?: StatTrackerInput;
   onCancel: () => void;
   onSubmit: (input: StatTrackerInput) => void;
 };
