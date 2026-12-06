@@ -360,10 +360,6 @@
   object-fit: contain;
 }
 
-.stat-tracker-card__bar .stat-health__track span {
-  background: var(--stat-tracker-accent);
-}
-
 .stat-token-display-preview__icon {
   display: inline-block;
   width: 14px;
