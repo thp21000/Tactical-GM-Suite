@@ -1,3 +1,5 @@
+import {readPreferences} from "../../../core/storage/preferences";
+import {STORAGE_KEYS} from "../../../core/constants/ids";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import type { StatTrackedToken } from "../statTypes";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
@@ -16,6 +18,7 @@ export function setupStatDockAutoSync(): () => void {
   let disposed = false, running = false, ready = false, gm = false, generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let settingsSignature: string | undefined;
+  let language=readPreferences().language;
   const previous = new Map<string, { token: StatTrackedToken; signature: string }>();
   const pending = new Map<string, Pending>();
 
@@ -101,6 +104,14 @@ export function setupStatDockAutoSync(): () => void {
     for (const [id, value] of previous) pending.set(id,{token:value.token,remove:false});
     schedule();
   });
+  const languageChanged=(event:StorageEvent)=>{
+    if(event.key!==null&&event.key!==STORAGE_KEYS.PREFERENCES)return;
+    const next=readPreferences().language;if(next===language)return;language=next;
+    if(!ready||!gm)return;
+    for(const [id,value] of previous)pending.set(id,{token:value.token,remove:false});
+    schedule();
+  };
+  window.addEventListener("storage",languageChanged);
   void refresh();
-  return () => { disposed = true; reset(); unsubItems(); unsubReady(); unsubSettings(); };
+  return () => { disposed = true; reset(); unsubItems(); unsubReady(); unsubSettings();window.removeEventListener("storage",languageChanged); };
 }

@@ -73,14 +73,14 @@ export function StatTrackerPage({ obr }: Props) {
   const views = [
     {id: "tokens", label: "Tokens", Icon: List},
     {id: "presets", label: "Presets", Icon: Layers},
-    {id: "settings", label: "Réglages", Icon: Settings},
+    {id: "settings", label: t("ui.reglages"), Icon: Settings},
   ] as const;
 
   return (
     <StatScrollBoundary view={activeView}>
       <header className="stat-workspace__heading"><h1>Stats</h1></header>
       {isGm ? (
-        <nav className="stat-workspace__nav" aria-label="Sections Stats">
+        <nav className="stat-workspace__nav" aria-label={t("ui.sections.stats")}>
           {views.map(({id, label, Icon}) => (
             <button type="button" key={id} aria-pressed={activeView === id} onClick={() => setView(id)}>
               <Icon size={15} aria-hidden="true"/>{label}
@@ -89,19 +89,19 @@ export function StatTrackerPage({ obr }: Props) {
         </nav>
       ) : null}
 
-      <section hidden={activeView !== "tokens"} className="stat-workspace__view" aria-label="Tokens suivis">
+      <section hidden={activeView !== "tokens"} className="stat-workspace__view" aria-label={t("ui.tokens.suivis")}>
         {visibleDisplayGroups.length > 0 ? (
           <div className="stat-ws-search">
             <Search size={16} aria-hidden="true"/>
-            <input aria-label="Rechercher un token" placeholder="Rechercher un token…" value={query}
+            <input aria-label={t("ui.rechercher.un.token")} placeholder={t("ui.rechercher.un.token.44y4zv")} value={query}
               onChange={event => setQuery(event.target.value)} />
-            {query ? <button type="button" aria-label="Effacer la recherche" onClick={() => setQuery("")}><X size={15}/></button> : null}
+            {query ? <button type="button" aria-label={t("ui.effacer.la.recherche")} onClick={() => setQuery("")}><X size={15}/></button> : null}
           </div>
         ) : null}
         {visibleDisplayGroups.length === 0 ? (
           <StatTrackerEmptyState isGm={isGm}/>
         ) : searchedGroups.length === 0 ? (
-          <p className="stat-ws-empty">Aucun token correspondant à cette recherche.</p>
+          <p className="stat-ws-empty">{t("ui.aucun.token.correspondant.a.cette.recherche")}</p>
         ) : (
           <div className="stat-list stat-ws-list">
             {searchedGroups.map((group) => (
@@ -127,21 +127,21 @@ export function StatTrackerPage({ obr }: Props) {
         )}
       </section>
       {isGm && activeView === "presets" ? (
-        <section className="stat-workspace__view" aria-label="Presets Stats">
+        <section className="stat-workspace__view" aria-label={t("ui.presets.stats")}>
           <StatPresetManager key={gameSystem} presets={stats.presets} onAddTracker={stats.addTrackerToPreset}
             onUpdateTracker={stats.updateTrackerInPreset} onRemoveTracker={stats.removeTrackerFromPreset} onResetPreset={stats.resetPreset}
             onResetPresets={stats.resetPresets} />
         </section>
       ) : null}
       {isGm && activeView === "settings" ? (
-        <section className="stat-workspace__view" aria-label="Réglages Stats">
+        <section className="stat-workspace__view" aria-label={t("ui.reglages.stats")}>
           <Panel title={t("stats.settings.title")}>
             <StatRoomSettingsPanel enabled={obr.isReady} />
           </Panel>
           <div className="stat-ws-surface stat-ws-danger-zone">
-            <h2>Maintenance</h2>
-            <p>Réinitialiser les données Stats et retirer les profils liés de la scène active.</p>
-            <StatConfirmAction label="Réinitialiser Stats" confirmLabel="Confirmer la réinitialisation"
+            <h2>{t("ui.maintenance")}</h2>
+            <p>{t("ui.reinitialiser.les.donnees.stats.et.retirer.les.profils.lies.de.la.scene.active")}</p>
+            <StatConfirmAction label={t("ui.reinitialiser.stats")} confirmLabel={t("ui.confirmer.la.reinitialisation")}
               onConfirm={stats.resetTracker}/>
           </div>
         </section>

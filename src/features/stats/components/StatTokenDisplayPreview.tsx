@@ -1,3 +1,4 @@
+import {useI18n} from "../../../i18n";
 import { Badge } from "../../../shared/components/Badge";
 import {
   getPublicTokenDisplayItems,
@@ -14,6 +15,7 @@ type Props = {
 };
 
 export function StatTokenDisplayPreview({ token, isGm, maxItems = 6 }: Props) {
+  const {t}=useI18n();
   // The player fallback is public-only; private items are never inferred as public.
   const items = isGm
     ? getTokenDisplayItems(token)
@@ -22,7 +24,7 @@ export function StatTokenDisplayPreview({ token, isGm, maxItems = 6 }: Props) {
   if (items.length === 0) {
     return isGm ? (
       <div className="stat-token-display-preview stat-token-display-preview--empty">
-        <span>Aucun aperçu token préparé.</span>
+        <span>{t("ui.aucun.apercu.token.prepare")}</span>
       </div>
     ) : null;
   }
@@ -31,13 +33,13 @@ export function StatTokenDisplayPreview({ token, isGm, maxItems = 6 }: Props) {
   const overflowCount = Math.max(0, items.length - visibleItems.length);
 
   return (
-    <div className="stat-token-display-preview" aria-label="Aperçu token local">
+    <div className="stat-token-display-preview" aria-label={t("ui.apercu.token.local")}>
       <div className="stat-token-display-preview__header">
-        <span>Aperçu token</span>
+        <span>{t("ui.apercu.token")}</span>
         <small>
           {isGm
             ? getTokenDisplayPreviewSummary(token)
-            : `${items.length} élément${items.length > 1 ? "s" : ""} public${items.length > 1 ? "s" : ""}`}
+            : t("ui.preview.publicCount",{count:items.length})}
         </small>
       </div>
 

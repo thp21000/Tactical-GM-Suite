@@ -1,3 +1,4 @@
+import {useI18n} from "../../i18n";
 import { useMemo } from "react";
 import type { ObrReadyState } from "../../core/obr/obrReady";
 import { Badge } from "../../shared/components/Badge";
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function StatDashboardOverview({ obr }: Props) {
+  const {t,ui}=useI18n();
   const stats = useStatTrackerState(obr.isReady);
   const { isGm, viewer, viewerLabel } = useStatPermissionViewer(obr.isReady);
 
@@ -78,11 +80,10 @@ export function StatDashboardOverview({ obr }: Props) {
       <Panel>
         <div className="stat-header">
           <div>
-            <p className="eyebrow">Tokens suivis</p>
+            <p className="eyebrow">{t("ui.tokens.suivis")}</p>
             <h2>Stat Tracker</h2>
             <p>
-              Trackers personnalisables attachés aux tokens Owlbear ou ajoutés
-              manuellement.
+              {t("stats.overview.help")}
             </p>
           </div>
 
@@ -90,12 +91,12 @@ export function StatDashboardOverview({ obr }: Props) {
             <Badge tone={obr.isReady ? "success" : "warning"}>
               {obr.modeLabel}
             </Badge>
-            <Badge>{viewerLabel}</Badge>
+            <Badge>{ui(viewerLabel)}</Badge>
             {obr.isReady ? (
               <Badge tone={sceneBindings.sceneReady ? "success" : "warning"}>
                 {sceneBindings.sceneReady
-                  ? `Scène : ${sceneBindings.sceneTokens.length} token${sceneBindings.sceneTokens.length > 1 ? "s" : ""}`
-                  : "Scène en chargement…"}
+                  ? t("stats.overview.sceneCount",{count:sceneBindings.sceneTokens.length})
+                  : t("stats.overview.loading")}
               </Badge>
             ) : null}
             {isGm && obr.isReady && sceneBindings.sceneReady ? (
@@ -109,10 +110,10 @@ export function StatDashboardOverview({ obr }: Props) {
                 }
               >
                 {overlayAutoSync.lastError
-                  ? "Affichage auto : erreur"
+                  ? t("stats.overview.error")
                   : overlayAutoSync.isSyncing
-                    ? "Affichage auto : MAJ…"
-                    : "Affichage token : auto"}
+                    ? t("stats.overview.updating")
+                    : t("stats.overview.auto")}
               </Badge>
             ) : null}
           </div>

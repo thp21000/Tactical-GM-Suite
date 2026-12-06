@@ -1,3 +1,4 @@
+import {normalizeTrackerNameKey} from "./statPresetNames";
 import {readTokenPlayerAssignment} from "../../../core/tokens/tokenPlayerAssignment";
 import {normalizeTrackerRole} from "./statTrackerRoles";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
@@ -86,6 +87,7 @@ function normalizeEmbeddedTracker(value: unknown): StatTracker | null {
   return {
     id: value.id,
     name: value.name,
+    nameKey:normalizeTrackerNameKey(value.name,value.nameKey),
     visualType: value.visualType,
     semanticRole: normalizeTrackerRole(value.visualType,value.semanticRole),
     iconId: normalizeTrackerIconId(value.iconId),

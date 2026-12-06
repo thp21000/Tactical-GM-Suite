@@ -1,3 +1,4 @@
+import {trackerDisplayName} from "../services/statPresetNames";
 import {allowedTrackerRoles,normalizeTrackerRole} from "../services/statTrackerRoles";
 import {useI18n} from "../../../i18n";
 import { ChevronDown, X } from "lucide-react";
@@ -33,10 +34,10 @@ function toNumber(value: string): number {
 
 export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
   const titleId = useId();
-  const {language}=useI18n();
-  const en=language==="en";
-  const roles:Record<StatTrackerRole,string>=en?{none:"None",hp:"Hit points",ac:"Armor class",tempHp:"Temporary hit points"}:{none:"Aucun",hp:"Points de vie",ac:"Classe d’armure",tempHp:"Points de vie temporaires"};
-  const [name, setName] = useState(tracker?.name ?? "");
+  const {t,ui}=useI18n();
+  const roles:Record<StatTrackerRole,string>={none:t("ui.role.none"),hp:t("ui.role.hp"),ac:t("ui.role.ac"),tempHp:t("ui.role.tempHp")};
+  const [initialName]=useState(()=>tracker?trackerDisplayName(tracker,t):"");
+  const [name, setName] = useState(initialName);
   const [visualType, setVisualType] = useState<StatTrackerVisualType>(
     tracker?.visualType ?? "counter",
   );
@@ -74,7 +75,8 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
     const iconCurrent = boundedCurrent(toNumber(current), iconMax, true);
 
     onSubmit({
-      name,
+      name:tracker&&name===initialName?tracker.name:name,
+      nameKey:tracker&&name===initialName?tracker.nameKey:undefined,
       visualType,
       semanticRole:normalizeTrackerRole(visualType,semanticRole),
       iconId,
@@ -118,15 +120,15 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
       >
         <header className="stat-tracker-modal__header">
           <div>
-            <h2 id={titleId}>{tracker ? "Modifier le tracker" : "Ajouter un tracker"}</h2>
-            <p>Configurez son affichage et les droits d’accès.</p>
+            <h2 id={titleId}>{tracker ? t("ui.modifier.le.tracker") : t("ui.ajouter.un.tracker")}</h2>
+            <p>{t("ui.configurez.son.affichage.et.les.droits.d.acces")}</p>
           </div>
 
           <button
-            aria-label="Fermer"
+            aria-label={t("ui.fermer")}
             className="stat-tracker-modal__close"
             onClick={onCancel}
-            title="Fermer"
+            title={t("ui.fermer")}
             type="button"
           >
             <X aria-hidden size={18} />
@@ -135,18 +137,18 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
 
         <form className="stat-form stat-tracker-modal__form" onSubmit={submit}>
           <label>
-            Nom
+            {t("ui.nom")}
             <input
               autoFocus
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Nom du tracker"
+              placeholder={t("ui.nom.du.tracker")}
               required
             />
           </label>
 
           <label>
-            Type visuel
+            {t("ui.type.visuel")}
             <span className="stat-select-wrap">
               <select
                 value={visualType}
@@ -156,7 +158,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
               >
                 {STAT_TRACKER_VISUAL_TYPE_OPTIONS.map((item) => (
                   <option key={item.value} value={item.value}>
-                    {item.label}
+                    {ui(item.label)}
                   </option>
                 ))}
               </select>
@@ -165,19 +167,19 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
           </label>
 
           {allowedTrackerRoles(visualType).length>0?<label className="stat-form__wide">
-            {en?"Consider as":"Considérer comme"}
+            {t("ui.role.consider")}
             <span className="stat-select-wrap">
               <select value={normalizeTrackerRole(visualType,semanticRole)} onChange={event=>setSemanticRole(normalizeTrackerRole(visualType,event.target.value))}>
                 {allowedTrackerRoles(visualType).map(role=><option key={role} value={role}>{roles[role]}</option>)}
               </select><ChevronDown aria-hidden size={15}/>
             </span>
-            <small>{en?"Links this tracker to Initiative. Use each role once per token.":"Relie ce tracker à Initiative. Utilisez chaque rôle une seule fois par token."}</small>
+            <small>{t("ui.role.help")}</small>
           </label>:null}
 
           {visualType === "bar" || visualType === "icon" ? (
             <>
               <label>
-                {visualType === "icon" ? "Icônes actives" : "Valeur actuelle"}
+                {visualType === "icon" ? t("ui.icones.actives") : t("ui.valeur.actuelle")}
                 <input
                   value={current}
                   min={visualType === "icon" ? 0 : undefined}
@@ -188,7 +190,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
               </label>
 
               <label>
-                {visualType === "icon" ? "Nombre d’icônes (max 6)" : "Valeur max"}
+                {visualType === "icon" ? t("ui.nombre.d.icones.max.6") : t("ui.valeur.max")}
                 <input
                   value={max}
                   min={visualType === "icon" ? 1 : undefined}
@@ -202,7 +204,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
 
           {visualType === "counter" || visualType === "readonly" ? (
             <label className="stat-tracker-modal__half-field">
-              Valeur
+              {t("ui.valeur")}
               <input
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
@@ -214,34 +216,34 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
           {visualType === "toggle" ? (
             <div className="stat-tracker-modal__half-field stat-setting-row">
               <div>
-                <strong>État initial</strong>
-                <span>{enabled ? "Actif" : "Inactif"}</span>
+                <strong>{t("ui.etat.initial")}</strong>
+                <span>{enabled ? t("ui.actif") : t("ui.inactif")}</span>
               </div>
-              <Toggle checked={enabled} label="État activé" onChange={setEnabled} />
+              <Toggle checked={enabled} label={t("ui.etat.active")} onChange={setEnabled} />
             </div>
           ) : null}
 
           <section className="stat-tracker-modal__section stat-form__wide">
             <div className="stat-tracker-modal__section-title">
-              <strong>Icône</strong>
-              <span>Cliquez sur une icône pour la sélectionner et écouter son effet sonore.</span>
+              <strong>{t("ui.icone")}</strong>
+              <span>{t("ui.cliquez.sur.une.icone.pour.la.selectionner.et.ecouter.son.effet.sonore")}</span>
             </div>
             <StatTrackerIconPicker value={iconId} onChange={setIconId} />
             <div className="stat-setting-row">
-              <div><strong>Son lors d’un changement de valeur</strong><span>Diffuser le son lors d’un changement de valeur ou d’état, si le type de token est autorisé dans les réglages de la salle.</span></div>
-              <Toggle checked={soundOnValueChange} label="Son lors d’un changement de valeur" onChange={setSoundOnValueChange}/>
+              <div><strong>{t("ui.son.lors.d.un.changement.de.valeur")}</strong><span>{t("ui.diffuser.le.son.lors.d.un.changement.de.valeur.ou.d.etat.si.le.type.de.token.est.autorise.dans.les.reglages.de.la.salle")}</span></div>
+              <Toggle checked={soundOnValueChange} label={t("ui.son.lors.d.un.changement.de.valeur")} onChange={setSoundOnValueChange}/>
             </div>
           </section>
 
           <section className="stat-tracker-modal__section stat-form__wide">
             <div className="stat-tracker-modal__section-title">
-              <strong>Accès & affichage</strong>
-              <span>Contrôlez qui voit et qui peut modifier ce tracker.</span>
+              <strong>{t("ui.acces.affichage")}</strong>
+              <span>{t("ui.controlez.qui.voit.et.qui.peut.modifier.ce.tracker")}</span>
             </div>
 
             <div className="stat-tracker-modal__access-grid">
               <label>
-                Visibilité
+                {t("ui.visibilite")}
                 <span className="stat-select-wrap">
                   <select
                     value={visibility}
@@ -251,7 +253,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
                   >
                     {STAT_TRACKER_VISIBILITY_OPTIONS.map((item) => (
                       <option key={item.value} value={item.value}>
-                        {item.label}
+                        {ui(item.label)}
                       </option>
                     ))}
                   </select>
@@ -261,36 +263,36 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
 
               <div className="stat-setting-row">
                 <div>
-                  <strong>Modification joueur autorisée</strong>
-                  <span>Autoriser les changements rapides si les droits le permettent.</span>
+                  <strong>{t("ui.modification.joueur.autorisee")}</strong>
+                  <span>{t("ui.autoriser.les.changements.rapides.si.les.droits.le.permettent")}</span>
                 </div>
                 <Toggle
                   checked={canPlayerEdit}
-                  label="Modification joueur autorisée"
+                  label={t("ui.modification.joueur.autorisee")}
                   onChange={setCanPlayerEdit}
                 />
               </div>
 
               <div className="stat-setting-row">
                 <div>
-                  <strong>Afficher sur le token</strong>
-                  <span>Inclure ce tracker dans l’affichage au-dessus du token.</span>
+                  <strong>{t("ui.afficher.sur.le.token")}</strong>
+                  <span>{t("ui.inclure.ce.tracker.dans.l.affichage.au.dessus.du.token")}</span>
                 </div>
                 <Toggle
                   checked={showOnToken}
-                  label="Afficher sur token"
+                  label={t("ui.afficher.sur.token")}
                   onChange={setShowOnToken}
                 />
               </div>
               {visualType !== "icon" ? (
                 <div className="stat-setting-row">
                   <div>
-                    <strong>Afficher le titre sur le token</strong>
-                    <span>Masquer uniquement le nom dans le bloc Stats, sans masquer le tracker.</span>
+                    <strong>{t("ui.afficher.le.titre.sur.le.token")}</strong>
+                    <span>{t("ui.masquer.uniquement.le.nom.dans.le.bloc.stats.sans.masquer.le.tracker")}</span>
                   </div>
                   <Toggle
                     checked={showTitleOnToken}
-                    label="Afficher le titre sur le token"
+                    label={t("ui.afficher.le.titre.sur.le.token")}
                     onChange={setShowTitleOnToken}
                   />
                 </div>
@@ -300,10 +302,10 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
 
           <footer className="stat-form__actions stat-tracker-modal__footer">
             <Button className="stat-tracker-modal__cancel" onClick={onCancel}>
-              Annuler
+              {t("ui.annuler")}
             </Button>
             <Button className="stat-tracker-modal__primary" type="submit">
-              {tracker ? "Enregistrer" : "Ajouter"}
+              {tracker ? t("ui.enregistrer") : t("ui.ajouter")}
             </Button>
           </footer>
         </form>

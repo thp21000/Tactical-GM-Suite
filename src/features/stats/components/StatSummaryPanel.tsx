@@ -1,3 +1,4 @@
+import {useI18n} from "../../../i18n";
 import type { StatTrackerSummary } from "../statTypes";
 
 type Props = StatTrackerSummary;
@@ -10,12 +11,13 @@ const SUMMARY_ITEMS = [
 ] as const;
 
 export function StatSummaryPanel(props: Props) {
+  const {ui}=useI18n();
   return (
     <div className="stat-summary">
       {SUMMARY_ITEMS.map((item) => (
         <div key={item.key}>
           <strong>{props[item.key]}</strong>
-          <span>{item.label}</span>
+          <span>{ui(item.label)}</span>
         </div>
       ))}
     </div>

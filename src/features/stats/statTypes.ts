@@ -146,6 +146,8 @@ export type StatTokenCondition = {
 export type StatTracker = {
   id: string;
   name: string;
+  /** Optional built-in label key; custom names remain literal. */
+  nameKey?: string;
   visualType: StatTrackerVisualType;
   /** Explicit semantic role; independent of name, icon and visibility. */
   semanticRole?: StatTrackerRole;
@@ -205,6 +207,8 @@ export type StatTokenGroup = {
 
 export type StatTrackerInput = {
   name: string;
+  /** Optional built-in label key; custom names remain literal. */
+  nameKey?: string;
   visualType: StatTrackerVisualType;
   /** Explicit semantic role; independent of name, icon and visibility. */
   semanticRole?: StatTrackerRole;

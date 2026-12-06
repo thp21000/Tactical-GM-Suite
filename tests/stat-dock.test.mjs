@@ -544,11 +544,17 @@ test("module switches only allow implemented routes and keep Core available", as
  assert.equal(normalizeModuleStates({...normalized,"stat-tracker":true})["stat-tracker"],true);
 });
 
-test("dashboard and settings translations have matching French/English keys",async()=>{
- for(const feature of ["dashboard","settings"]){
-   const fr=(await import("../src/features/"+feature+"/i18n/fr.ts")).default;
-   const en=(await import("../src/features/"+feature+"/i18n/en.ts")).default;
-   assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());
+test("all registered locale dictionaries match the French reference",async()=>{
+ const {SUPPORTED_LANGUAGES}=await import("../src/core/config/appOptions.ts");
+ const fr=JSON.parse(readFileSync(new URL("../src/i18n/locales/fr.json",import.meta.url),"utf8"));
+ const keys=Object.keys(fr).sort();
+ const params=s=>[...s.matchAll(/\{([^}]+)\}/g)].map(m=>m[1]).sort();
+ assert.ok(keys.length>800);
+ assert.deepEqual(readdirSync(new URL("../src/i18n/locales/",import.meta.url)).filter(s=>s.endsWith(".json")).map(s=>s.slice(0,-5)).sort(),[...SUPPORTED_LANGUAGES].sort());
+ for(const language of SUPPORTED_LANGUAGES){
+  const dictionary=JSON.parse(readFileSync(new URL("../src/i18n/locales/"+language+".json",import.meta.url),"utf8"));
+  assert.deepEqual(Object.keys(dictionary).sort(),keys,language);
+  for(const key of keys){assert.equal(typeof dictionary[key],"string",language+" "+key);assert.ok(dictionary[key].trim(),language+" "+key);assert.deepEqual(params(dictionary[key]),params(fr[key]),language+" "+key);}
  }
 });
 
@@ -623,7 +629,7 @@ test("initiative linked additions deduplicate and hidden participants are exclud
  assert.equal(visibleParticipants(publicState,true).length,2);
 });
 
-test("initiative interface dictionaries have matching keys",async()=>{const fr=(await import("../src/features/initiative/i18n/fr.ts")).default;const en=(await import("../src/features/initiative/i18n/en.ts")).default;assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());});
+
 
 test("combat lifecycle, automatic sort, zero HP defeat and recovery",async()=>{
  const {addParticipants,editParticipant,startCombat,endCombat,isCombatActive,reconcileDefeated,activeParticipant,stepEncounter}=await import("../src/features/initiative/services/initiativeEncounter.ts");
@@ -805,9 +811,7 @@ test("range movement budget accounts for actions, terrain, remaining distance an
  assert.equal(movementResult({...m,usedCenterFallback:true},"grid",6,1,1),undefined);
  assert.equal(movementResult({...m,distanceGrid:0},"grid",0,1,1).requiredActions,0);
 });
-test("range section dictionaries match and selection never measures the origin as a target",async()=>{
- const fr=(await import("../src/features/range/i18n/fr.ts")).default,en=(await import("../src/features/range/i18n/en.ts")).default;
- assert.deepEqual(Object.keys(fr).sort(),Object.keys(en).sort());
+test("range selection never measures the origin as a target",async()=>{
  const {currentRangeSelection}=await import("../src/features/range/services/rangeSelectionMemory.ts");
  const a={id:"a"},b={id:"b"};assert.deepEqual(currentRangeSelection([a,b],"a",["a","b"]),{origin:a,targets:[b]});
 });
@@ -1053,4 +1057,15 @@ test("D&D preset families are distinct from PF2e",async()=>{
  assert.equal(dnd.pc.trackers.find(t=>t.name==="JS contre la mort — réussites").max,3);
  const state=withSystemPresets({presets:pf},"DND5E",dnd);
  assert.equal(presetsForSystem(state,"PF2E"),pf);assert.equal(presetsForSystem(state,"DND5E"),dnd);
+});
+
+test("built-in tracker names can be translated without changing custom data",async()=>{
+ const {builtinTrackerNameKey,trackerDisplayName,normalizeTrackerNameKey}=await import("../src/features/stats/services/statPresetNames.ts");
+ const en=JSON.parse(readFileSync(new URL("../src/i18n/locales/en.json",import.meta.url),"utf8"));
+ const t=k=>en[k]??k;
+ const nameKey=builtinTrackerNameKey("PV");
+ assert.equal(trackerDisplayName({name:"PV",nameKey},t),"HP");
+ assert.equal(trackerDisplayName({name:"PV"},t),"PV");
+ assert.equal(trackerDisplayName({name:"Ma réserve",nameKey},t),"Ma réserve");
+ assert.equal(normalizeTrackerNameKey("Ma réserve",nameKey),undefined);
 });

@@ -27,10 +27,9 @@ body{display:grid;place-items:center;color:#fff7e2;font-family:Georgia,"Times Ne
 </main>
 <script>
 const params=new URLSearchParams(location.search);
-const en=params.get("lang")==="en";
-document.documentElement.lang=en?"en":"fr";
+document.documentElement.lang=params.get("lang")||"fr";
 const hidden=params.get("hidden")==="1";
-document.getElementById("lead").textContent=hidden?(en?"Hidden turn":"Tour masqué"):(en?"Your turn to play":"À toi de jouer");
+document.getElementById("lead").textContent=(params.get("lead")||"").slice(0,200);
 document.getElementById("name").textContent=hidden?"":(params.get("name")||"").slice(0,150);
 </script>
 </body></html>

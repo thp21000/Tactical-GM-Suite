@@ -1,3 +1,6 @@
+import {readPreferences} from "../../../core/storage/preferences";
+import {translate} from "../../../i18n/translate";
+import {trackerDisplayName} from "./statPresetNames";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import { isObrReady } from "../../../core/obr/obrReady";
 import type { StatTrackedToken, StatTrackerVisibility } from "../statTypes";
@@ -39,6 +42,7 @@ type OverlayItemsApi = Pick<
   "addItems" | "deleteItems" | "getItems"
 >;
 
+const tr=(key:string,params?:Record<string,string|number>)=>translate(readPreferences().language,key,params);
 const AUDIENCES: StatTrackerVisibility[] = ["public", "private", "gm"];
 
 function createResult(
@@ -239,15 +243,17 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
   const sourceItemId = input.sourceItemId!;
   let stage = "lecture du token";
   try {
-    if (!(await OBR.scene.isReady())) return createResult(action, "not-ready", "Scène non prête.", {sourceItemId});
+    if (!(await OBR.scene.isReady())) return createResult(action, "not-ready", tr("stats.dock.sceneNotReady"), {sourceItemId});
     const [source] = await OBR.scene.items.getItems([sourceItemId]);
     const embedded = source && readEmbeddedStatToken(source);
     // A queued request must not overwrite a newer embedded profile.
-    const token=embedded??input;
+    const canonical=embedded??input;
+    const language=readPreferences().language;
+    const token={...canonical,trackers:canonical.trackers.map(tracker=>({...tracker,name:trackerDisplayName(tracker,(key,params)=>translate(language,key,params))}))};
     if (!source || token.isTracked === false || source.visible===false) {
       stage = "retrait";
       const deleted = await clearDock(token);
-      return createResult(action, deleted ? "updated" : "not-ready", "Stat Dock retiré.", {sourceItemId});
+      return createResult(action, deleted ? "updated" : "not-ready", tr("stats.dock.removed"), {sourceItemId});
     }
     stage = "géométrie";
     const [bounds, sceneDpi, settings] = await Promise.all([
@@ -303,7 +309,7 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
       created += result.created; deleted += result.deleted; total += plan.items.length;
     }
     return createResult(action, total ? (created && !deleted ? "created" : "updated") : deleted ? "updated" : "not-ready",
-      total ? "Stat Dock synchronisé · " + total + " éléments" : "Aucun tracker affiché.", {sourceItemId});
+      total ? tr("stats.dock.synced",{count:total}) : tr("stats.dock.noTrackers"), {sourceItemId});
   } catch (error) {
     console.error("[Tactical GM Suite / Stat Dock]", stage, sourceItemId, error);
     return createResult(action, "error", "Stat Dock (" + stage + ") : " + describeDockError(error), {sourceItemId});
@@ -313,9 +319,9 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
 export async function createOrUpdateTokenOverlay(token: StatTrackedToken): Promise<StatOverlayObrSyncResult> {
   const action = "create-or-update";
   const sourceItemId = token.sourceItemId;
-  if (!sourceItemId) return createResult(action, "not-ready", "Token non lié à Owlbear.");
-  if (!canUseDockOverlaySync()) return createResult(action, "unavailable", "Owlbear indisponible.", {sourceItemId});
-  if (!(await canCurrentPlayerManageOverlays())) return createResult(action, "unavailable", "Action réservée au MJ.", {sourceItemId});
+  if (!sourceItemId) return createResult(action, "not-ready", tr("stats.dock.unlinked"));
+  if (!canUseDockOverlaySync()) return createResult(action, "unavailable", tr("stats.dock.unavailable"), {sourceItemId});
+  if (!(await canCurrentPlayerManageOverlays())) return createResult(action, "unavailable", tr("stats.dock.gmOnly"), {sourceItemId});
   try { return await serialized(sourceItemId, () => syncDock(token)); }
   catch (error) { return createResult(action, "error", describeDockError(error), {sourceItemId}); }
 }
@@ -323,13 +329,13 @@ export async function createOrUpdateTokenOverlay(token: StatTrackedToken): Promi
 export async function deleteTokenOverlay(token: StatTrackedToken): Promise<StatOverlayObrSyncResult> {
   const action = "delete";
   const sourceItemId = token.sourceItemId;
-  if (!sourceItemId) return createResult(action, "not-ready", "Token non lié à Owlbear.");
-  if (!canUseDockOverlaySync()) return createResult(action, "unavailable", "Owlbear indisponible.", {sourceItemId});
-  if (!(await canCurrentPlayerManageOverlays())) return createResult(action, "unavailable", "Action réservée au MJ.", {sourceItemId});
+  if (!sourceItemId) return createResult(action, "not-ready", tr("stats.dock.unlinked"));
+  if (!canUseDockOverlaySync()) return createResult(action, "unavailable", tr("stats.dock.unavailable"), {sourceItemId});
+  if (!(await canCurrentPlayerManageOverlays())) return createResult(action, "unavailable", tr("stats.dock.gmOnly"), {sourceItemId});
   try {
     return await serialized(sourceItemId, async () => {
       const deleted = await clearDock(token);
-      return createResult(action, deleted ? "deleted" : "not-found", deleted ? "Stat Dock supprimé." : "Aucun Stat Dock.", {sourceItemId});
+      return createResult(action, deleted ? "deleted" : "not-found", deleted ? tr("stats.dock.deleted") : tr("stats.dock.none"), {sourceItemId});
     });
   } catch (error) {
     console.error("[Tactical GM Suite / Stat Dock] suppression", sourceItemId, error);

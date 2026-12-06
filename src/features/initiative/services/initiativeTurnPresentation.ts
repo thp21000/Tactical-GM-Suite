@@ -1,3 +1,4 @@
+import {translate} from "../../../i18n/translate";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {EXTENSION_ID} from "../../../core/constants/ids";
 import {readPreferences} from "../../../core/storage/preferences";
@@ -57,7 +58,9 @@ export function setupInitiativeTurnPresentation():void{
        }
        if(!current())return;
        const url=new URL(import.meta.env.BASE_URL+"initiative-turn.html",window.location.origin);
-       url.searchParams.set("lang",readPreferences().language);
+       const language=readPreferences().language;
+       url.searchParams.set("lang",language);
+       url.searchParams.set("lead",translate(language,allowed?"initiative.announcement.yourTurn":"initiative.announcement.hiddenTurn"));
        if(allowed)url.searchParams.set("name",participant.name);
        else url.searchParams.set("hidden","1");
        await OBR.modal.open({id:MODAL_ID,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true,disablePointerEvents:true});

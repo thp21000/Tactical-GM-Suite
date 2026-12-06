@@ -1,3 +1,4 @@
+import {getSystemStatConditionDefinitions} from "../../stats/services/statConditionCatalog";
 import {useAppPreferences} from "../../../core/preferences/AppPreferencesProvider";
 import {useState,type ReactNode} from "react";
 import {ChevronDown,EyeOff,Skull,Pause,Play,Pencil,Link2,User,Users,Swords,TriangleAlert,Box,Eye,Cat,Footprints,Package} from "lucide-react";
@@ -40,7 +41,7 @@ export function InitiativeParticipantCard({reachResults,grouped=false,participan
      {isGm?<button type="button" className="init-icon" disabled={busy} title={tr("edit")} aria-label={tr("edit")+" "+p.name} onClick={()=>{setOpen(true);setEditing(v=>!v);}}><Pencil size={15}/></button>:null}
    </div>
    {!p.isActive||(p.isDefeated&&vitals.kind==="exact")||p.isHiddenFromPlayers||conditions.length||(gameSystem==="DND5E"&&!p.isDefeated&&vitals.kind==="exact"&&vitals.hp?.current===0)?<div className="init-tags">
-      {!p.isActive?<span><Pause size={11}/>{tr("inactive")}</span>:null}{p.isDefeated&&vitals.kind==="exact"?<span className="init-red"><Skull size={12}/>{tr("defeated")}</span>:null}{gameSystem==="DND5E"&&!p.isDefeated&&vitals.kind==="exact"&&vitals.hp?.current===0?<span>{tr("dndAtZero")}</span>:null}{p.isHiddenFromPlayers&&isGm?<span><EyeOff size={12}/>{tr("hidden")}</span>:null}{conditions.map(c=>{const src=getConditionAssetUrl(c);const label=c.label+(c.value!==undefined?" "+c.value:"");return <span key={c.id} title={label}>{src?<img src={src} alt="" className="init-condition-icon"/>:null}{label}</span>;})}
+      {!p.isActive?<span><Pause size={11}/>{tr("inactive")}</span>:null}{p.isDefeated&&vitals.kind==="exact"?<span className="init-red"><Skull size={12}/>{tr("defeated")}</span>:null}{gameSystem==="DND5E"&&!p.isDefeated&&vitals.kind==="exact"&&vitals.hp?.current===0?<span>{tr("dndAtZero")}</span>:null}{p.isHiddenFromPlayers&&isGm?<span><EyeOff size={12}/>{tr("hidden")}</span>:null}{conditions.map(c=>{const src=getConditionAssetUrl(c);const label=(getSystemStatConditionDefinitions(gameSystem,t).find(def=>def.id===c.conditionId)?.label??c.label)+(c.value!==undefined?" "+c.value:"");return <span key={c.id} title={label}>{src?<img src={src} alt="" className="init-condition-icon"/>:null}{label}</span>;})}
    </div>:null}
    {isCurrentTurn?reachResults:null}
    {open?<div className="init-details">

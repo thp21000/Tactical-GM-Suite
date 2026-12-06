@@ -1,3 +1,4 @@
+import type {TranslateFunction} from "../../../i18n/types";
 import type {RangeGridInfo,RangeMeasurement} from "../rangeTypes";
 import {unitToPixels,validDpi} from "./rangeUnits.ts";
 export type DndReach={kind:"melee"|"ranged"|"single";normalFeet:number;longFeet?:number};
@@ -74,6 +75,6 @@ export function reachObjectLabel(obj:ReachObject,system:string,language:string,c
  if(system==="DND5E"&&obj.dnd)return fmt(obj.dnd.normalFeet)+(obj.dnd.kind==="ranged"&&obj.dnd.longFeet!==undefined?" / "+fmt(obj.dnd.longFeet):"")+" ft";
  return fmt(obj.meters)+" m";
 }
-export function reachFactorLabel(f:{factor:number;penalty:number;disadvantage:boolean},system:string,language:string){
- return system==="DND5E"?(f.disadvantage?(language==="fr"?"Désavantage":"Disadvantage"):(language==="fr"?"À portée":"In range")):(language==="fr"?"Facteur ":"Factor ")+f.factor+" · "+(f.penalty===0?"0":"−"+Math.abs(f.penalty));
+export function reachFactorLabel(f:{factor:number;penalty:number;disadvantage:boolean},system:string,t:TranslateFunction){
+ return system==="DND5E"?t(f.disadvantage?"range.reach.disadvantage":"range.reach.normal"):t("range.factor")+" "+f.factor+" · "+(f.penalty===0?"0":"−"+Math.abs(f.penalty));
 }

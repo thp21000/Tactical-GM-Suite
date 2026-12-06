@@ -1,3 +1,4 @@
+import {normalizeTrackerNameKey} from "./statPresetNames";
 import {normalizeTrackerRole} from "./statTrackerRoles";
 import type { StatTracker, StatTrackerInput } from "../statTypes";
 import { normalizeTrackerIconId } from "./statTrackerIcons";
@@ -13,6 +14,7 @@ export function createTracker(input: StatTrackerInput): StatTracker {
   return {
     id: createId("tracker"),
     name: input.name.trim() || "Tracker",
+    nameKey:normalizeTrackerNameKey(input.name,input.nameKey),
     visualType: input.visualType,
     semanticRole: normalizeTrackerRole(input.visualType,input.semanticRole),
     iconId: normalizeTrackerIconId(input.iconId),
@@ -33,6 +35,7 @@ export function updateTracker(tracker: StatTracker, patch: Partial<StatTrackerIn
     ...tracker,
     ...patch,
     name: patch.name !== undefined ? patch.name.trim() || "Tracker" : tracker.name,
+    nameKey:normalizeTrackerNameKey(patch.name?.trim()??tracker.name,patch.nameKey??tracker.nameKey),
     visualType,
     semanticRole: normalizeTrackerRole(visualType,patch.semanticRole??tracker.semanticRole),
     iconId: normalizeTrackerIconId(patch.iconId ?? tracker.iconId),

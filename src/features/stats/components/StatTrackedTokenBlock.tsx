@@ -1,3 +1,4 @@
+import {useI18n} from "../../../i18n";
 import type { TokenSoundPolicy } from "../services/statTokenSoundSettings";
 import { useState } from "react";
 import {changeSceneTracker,type QuickStatChange} from "../services/statPlayerActions";
@@ -57,6 +58,7 @@ function TokenCard({
   token, assignmentLabels, soundPolicy, isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
   onRemoveToken, onRemoveTracker, onMoveTracker, onToggleTracker, onUpdateToken, onUpdateTracker,
 }: TokenCardProps) {
+  const {t,ui}=useI18n();
   const memory=uiEntityKey("stats/token",token.id,token.sourceItemId??"manual");
   const [open, setOpen] = useRememberedFlag(memory+"/open",true);
   const [menuOpen, setMenuOpen] = useRememberedFlag(memory+"/actions",false);
@@ -68,7 +70,7 @@ function TokenCard({
   const sync = useStatTokenOverlaySync();
   const shown = token.trackers.filter(tracker => tracker.showOnToken).length;
   const assignment = statAssignmentLabel(token, assignmentLabels);
-  const description = [STAT_TOKEN_TYPE_LABELS[token.tokenType], assignment, token.isHiddenFromPlayers && isGm ? "Masqué aux joueurs" : null].filter(Boolean).join(" · ");
+  const description = [ui(STAT_TOKEN_TYPE_LABELS[token.tokenType]), (assignment==='MJ'||assignment==='Joueur assigné'?ui(assignment):assignment), token.isHiddenFromPlayers && isGm ? t("ui.masque.aux.joueurs") : null].filter(Boolean).join(" · ");
 
   async function playerChange(trackerId:string,change:QuickStatChange){
     if(!token.sourceItemId)return;
@@ -103,34 +105,34 @@ function TokenCard({
         </button>
         {isGm ? (
           <div className="stat-ws-token__tools">
-            <span className="stat-ws-dock-count" title={`${shown} tracker(s) configuré(s) pour le Stat Dock`}>
+            <span className="stat-ws-dock-count" title={t("ui.dock.configured",{count:shown})}>
               {shown ? <Eye size={14} aria-hidden="true"/> : <EyeOff size={14} aria-hidden="true"/>}
               {shown}/{token.trackers.length}
             </span>
             <button type="button" className="stat-ws-icon-button stat-ws-name-toggle" aria-pressed={token.showNameOnToken === true}
               disabled={!token.sourceItemId}
-              title={token.showNameOnToken ? "Masquer le nom sur le token" : "Afficher le nom sur le token"}
-              aria-label={`${token.showNameOnToken ? "Masquer" : "Afficher"} le nom de ${token.name} sur le token`}
+              title={token.showNameOnToken ? t("ui.masquer.le.nom.sur.le.token") : t("ui.afficher.le.nom.sur.le.token")}
+              aria-label={t("ui.token.nameToggle",{name:token.name})}
               onClick={() => onUpdateToken(token.id, {showNameOnToken: token.showNameOnToken !== true})}><Type size={16}/></button>
-            <button type="button" className="stat-ws-icon-button" title="Ajouter un tracker" aria-label={`Ajouter un tracker à ${token.name}`} onClick={() => {setAdding(true); setOpen(true);}}><Plus size={17}/></button>
-            <button type="button" className="stat-ws-icon-button" aria-expanded={menuOpen} title="Actions du token" aria-label={`Actions de ${token.name}`} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={19}/></button>
+            <button type="button" className="stat-ws-icon-button" title={t("ui.ajouter.un.tracker")} aria-label={t("ui.token.addNamed",{name:token.name})} onClick={() => {setAdding(true); setOpen(true);}}><Plus size={17}/></button>
+            <button type="button" className="stat-ws-icon-button" aria-expanded={menuOpen} title={t("ui.actions.du.token")} aria-label={t("ui.token.actionsNamed",{name:token.name})} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={19}/></button>
           </div>
         ) : null}
       </header>
 
       {isGm && menuOpen ? (
-        <div className="stat-ws-token__menu" role="group" aria-label="Actions du token">
-          <button type="button" onClick={() => {setEditing(true); setOpen(true); setMenuOpen(false);}}><Pencil size={14}/> Modifier le token</button>
-          <button type="button" onClick={() => {onApplyPreset(token.id); setOpen(true); setMenuOpen(false);}}><Layers size={14}/> Appliquer le preset</button>
-          <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync()}><RefreshCw size={14}/> {busy ? "Synchronisation…" : "Actualiser le Stat Dock"}</button>
-          <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync(true)}><EyeOff size={14}/> Retirer le Stat Dock</button>
-          <button type="button" aria-expanded={diagnostics} onClick={() => {setDiagnostics(value => !value); setOpen(true); setMenuOpen(false);}}><Wrench size={14}/> {diagnostics ? "Masquer les diagnostics" : "Diagnostics avancés"}</button>
-          <StatConfirmAction icon={<Trash2 size={14} aria-hidden="true"/>} label="Retirer du Stat Tracker" confirmLabel="Confirmer le retrait" onConfirm={() => onRemoveToken(token.id)}/>
+        <div className="stat-ws-token__menu" role="group" aria-label={t("ui.actions.du.token")}>
+          <button type="button" onClick={() => {setEditing(true); setOpen(true); setMenuOpen(false);}}><Pencil size={14}/> {t("ui.modifier.le.token")}</button>
+          <button type="button" onClick={() => {onApplyPreset(token.id); setOpen(true); setMenuOpen(false);}}><Layers size={14}/> {t("ui.appliquer.le.preset")}</button>
+          <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync()}><RefreshCw size={14}/> {busy ? t("ui.synchronisation") : t("ui.actualiser.le.stat.dock")}</button>
+          <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync(true)}><EyeOff size={14}/> {t("ui.retirer.le.stat.dock")}</button>
+          <button type="button" aria-expanded={diagnostics} onClick={() => {setDiagnostics(value => !value); setOpen(true); setMenuOpen(false);}}><Wrench size={14}/> {diagnostics ? t("ui.masquer.les.diagnostics") : t("ui.diagnostics.avances")}</button>
+          <StatConfirmAction icon={<Trash2 size={14} aria-hidden="true"/>} label={t("ui.retirer.du.stat.tracker")} confirmLabel={t("ui.confirmer.le.retrait")} onConfirm={() => onRemoveToken(token.id)}/>
         </div>
       ) : null}
 
       {result ? <div role={result.error ? "alert" : "status"} className={`stat-ws-sync-result${result.error ? " is-error" : ""}`}>
-        <span>{result.message}</span><button type="button" aria-label="Fermer le message" onClick={() => setResult(null)}>×</button>
+        <span>{result.message}</span><button type="button" aria-label={t("ui.fermer.le.message")} onClick={() => setResult(null)}>×</button>
       </div> : null}
 
       <div hidden={!open} className="stat-ws-token__body">
@@ -141,8 +143,8 @@ function TokenCard({
             onSubmit={input => {onUpdateToken(token.id, input); setEditing(false);}}/></div>
         ) : null}
         {token.trackers.length === 0 ? (
-          <div className="stat-ws-empty">Aucun tracker.
-            {isGm ? <button type="button" onClick={() => setAdding(true)}>Ajouter un tracker</button> : null}
+          <div className="stat-ws-empty">{t("ui.aucun.tracker")}
+            {isGm ? <button type="button" onClick={() => setAdding(true)}>{t("ui.ajouter.un.tracker")}</button> : null}
           </div>
         ) : (
           <div className="stat-tracker-list">
@@ -163,16 +165,16 @@ function TokenCard({
           </div>
         )}
         {isGm && diagnostics ? (
-          <section className="stat-ws-diagnostics" aria-label="Diagnostics avancés">
-            <header><strong>Diagnostics avancés</strong><button type="button" onClick={() => setDiagnostics(false)}>Fermer</button></header>
-            <p>Les anciens aperçus techniques sont conservés à titre de diagnostic ; ils ne représentent pas nécessairement le rendu actuel.</p>
+          <section className="stat-ws-diagnostics" aria-label={t("ui.diagnostics.avances")}>
+            <header><strong>{t("ui.diagnostics.avances")}</strong><button type="button" onClick={() => setDiagnostics(false)}>{t("ui.fermer")}</button></header>
+            <p>{t("ui.les.anciens.apercus.techniques.sont.conserves.a.titre.de.diagnostic.ils.ne.representent.pas.necessairement.le.rendu.actuel")}</p>
             <StatTokenDisplayPreview isGm={isGm} token={token}/>
             <StatTokenSyncPreview isGm={isGm} token={token}/>
             <StatTokenOverlayPlanPreview isGm={isGm} token={token}/>
             <StatTokenOverlaySvgPreview isGm={isGm} token={token}/>
             <div className="stat-ws-legacy-actions">
-              <button type="button" disabled={!token.sourceItemId || sync.isLoading} onClick={() => void sync.createOrUpdateOverlay(token)}>Actualiser Stats et Conditions</button>
-              <button type="button" disabled={!token.sourceItemId || sync.isLoading} onClick={() => void sync.deleteOverlay(token)}>Retirer Stats et Conditions</button>
+              <button type="button" disabled={!token.sourceItemId || sync.isLoading} onClick={() => void sync.createOrUpdateOverlay(token)}>{t("ui.actualiser.stats.et.conditions")}</button>
+              <button type="button" disabled={!token.sourceItemId || sync.isLoading} onClick={() => void sync.deleteOverlay(token)}>{t("ui.retirer.stats.et.conditions")}</button>
             </div>
             {sync.lastResult ? <p role="status">{sync.lastResult.message}</p> : null}
           </section>

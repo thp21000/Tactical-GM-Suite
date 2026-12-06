@@ -1,3 +1,4 @@
+import {useI18n} from "../../i18n";
 import type { ModuleStateMap } from "../../core/modules/moduleState";
 import type { ObrReadyState } from "../../core/obr/obrReady";
 import type { TgmTheme } from "../../core/theme/obrTheme";
@@ -11,11 +12,12 @@ type DebugPageProps = {
 };
 
 export function DebugPage({ obr, moduleStates, theme }: DebugPageProps) {
+  const {t}=useI18n();
   return (
     <div className="stack debug-page">
       <Panel title="Debug">
         <p className="muted">
-          Cette route reste disponible en accès direct. Le bloc Debug principal est désormais intégré dans Paramètres.
+          {t("debug.directRoute")}
         </p>
       </Panel>
       <SettingsDebugSection obr={obr} moduleStates={moduleStates} theme={theme} />

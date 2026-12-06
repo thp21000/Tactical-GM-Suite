@@ -1,5 +1,7 @@
+import {useI18n} from "../../../i18n";
 import { EmptyState } from "../../../shared/components/EmptyState";
 export function StatTrackerEmptyState({isGm = true}: {isGm?: boolean}) {
-  return <EmptyState title={isGm ? "Aucun token suivi" : "Aucun tracker disponible"}
-    message={isGm ? 'Depuis la scène Owlbear, faites un clic droit sur un token puis « Ajouter au Stat Tracker ».' : "Les trackers que le MJ vous autorise à modifier apparaîtront ici."}/>;
+  const {t}=useI18n();
+  return <EmptyState title={isGm ? t("ui.aucun.token.suivi") : t("ui.aucun.tracker.disponible")}
+    message={isGm ? t("ui.depuis.la.scene.owlbear.faites.un.clic.droit.sur.un.token.puis.ajouter.au.stat.tracker") : t("ui.les.trackers.que.le.mj.vous.autorise.a.modifier.apparaitront.ici")}/>;
 }

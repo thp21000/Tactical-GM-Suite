@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.25 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.26 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.25. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.26. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -370,3 +370,7 @@ Les hooks predev/prebuild génèrent les assets du dock, les contours des police
 | [Journal du 5 décembre](docs/journal/2026-12-05.md) · [Journal du 6 décembre](docs/journal/2026-12-06.md) | Historique, distinct de l'état courant |
 
 Les anciennes spécifications fusionnées restent consultables dans l'historique Git. Le README est le guide utilisateur canonique ; les documents spécialisés évitent de recopier la totalité de ce guide.
+
+### Traductions
+
+Les fichiers `src/i18n/locales/fr.json` et `en.json` centralisent les chaînes de l'interface. Voir [ajouter une langue](docs/LOCALIZATION_AND_SYSTEMS.md#ajouter-une-langue). Les données saisies par le MJ restent inchangées.

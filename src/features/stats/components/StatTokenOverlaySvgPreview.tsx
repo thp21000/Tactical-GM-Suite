@@ -1,3 +1,4 @@
+import {useI18n} from "../../../i18n";
 import { Badge } from "../../../shared/components/Badge";
 import { createTokenOverlayPlan } from "../services/statTokenOverlayPlan";
 import { renderOverlayPlanToSvg } from "../services/statTokenOverlaySvg";
@@ -10,6 +11,7 @@ type Props = {
 };
 
 export function StatTokenOverlaySvgPreview({ token, isGm }: Props) {
+  const {t}=useI18n();
   if (!isGm) return null;
 
   const payload = createTokenSyncPayloadForVisibility(token, "public");
@@ -18,7 +20,7 @@ export function StatTokenOverlaySvgPreview({ token, isGm }: Props) {
   if (!plan) {
     return (
       <div className="stat-token-overlay-svg-preview">
-        <Badge tone="warning">Rendu impossible · non lié Owlbear</Badge>
+        <Badge tone="warning">{t("ui.rendu.impossible.non.lie.owlbear")}</Badge>
       </div>
     );
   }
@@ -26,9 +28,9 @@ export function StatTokenOverlaySvgPreview({ token, isGm }: Props) {
   const result = renderOverlayPlanToSvg(plan);
 
   return (
-    <div className="stat-token-overlay-svg-preview" aria-label="Rendu SVG local">
+    <div className="stat-token-overlay-svg-preview" aria-label={t("ui.rendu.svg.local")}>
       <div className="stat-token-overlay-svg-preview__header">
-        <Badge>Rendu SVG local</Badge>
+        <Badge>{t("ui.rendu.svg.local")}</Badge>
         <span>
           {result.width}×{result.height} · {result.itemCount} item
           {result.itemCount > 1 ? "s" : ""}
@@ -36,7 +38,7 @@ export function StatTokenOverlaySvgPreview({ token, isGm }: Props) {
       </div>
 
       <img
-        alt={`Rendu SVG local pour ${token.name}`}
+        alt={t("ui.svg.named",{name:token.name})}
         className="stat-token-overlay-svg-preview__image"
         src={result.dataUrl}
       />

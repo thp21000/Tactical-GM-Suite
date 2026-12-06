@@ -1,3 +1,4 @@
+import {builtinTrackerNameKey,normalizeTrackerNameKey} from "./statPresetNames.ts";
 import {normalizeTrackerRole} from "./statTrackerRoles.ts";
 import { finiteOptional, normalizeTrackerNumbers } from "./statTrackerNumbers.ts";
 import { STAT_TOKEN_TYPE_LABELS } from "./statLabels.ts";
@@ -37,6 +38,7 @@ function bar(
 ): StatTrackerInput {
   return {
     name,
+    nameKey:builtinTrackerNameKey(name),
     visualType: "bar",
     iconId,
     current,
@@ -56,6 +58,7 @@ function counter(
 ): StatTrackerInput {
   return {
     name,
+    nameKey:builtinTrackerNameKey(name),
     visualType: "counter",
     iconId,
     value,
@@ -74,6 +77,7 @@ function readonly(
 ): StatTrackerInput {
   return {
     name,
+    nameKey:builtinTrackerNameKey(name),
     visualType: "readonly",
     iconId,
     value,
@@ -92,6 +96,7 @@ function toggle(
 ): StatTrackerInput {
   return {
     name,
+    nameKey:builtinTrackerNameKey(name),
     visualType: "toggle",
     iconId,
     enabled,
@@ -279,6 +284,7 @@ function normalizePresetTrackerInput(value: unknown): StatTrackerInput | null {
 
   return {
     name: value.name,
+    nameKey:normalizeTrackerNameKey(value.name,value.nameKey),
     visualType: value.visualType,
     semanticRole: normalizeTrackerRole(value.visualType,value.semanticRole),
     iconId: value.iconId,
@@ -313,6 +319,7 @@ function normalizePreset(
     ? value.trackers
         .map(normalizePresetTrackerInput)
         .filter((tracker): tracker is StatTrackerInput => Boolean(tracker))
+        .map(tracker=>({...tracker,nameKey:tracker.nameKey??fallback.trackers.find(base=>base.name===tracker.name&&base.iconId===tracker.iconId&&base.visualType===tracker.visualType)?.nameKey}))
     : fallback.trackers.map(cloneTrackerInput);
 
   return {
@@ -461,7 +468,7 @@ export function createDndStatTrackerPresets():StatTrackerPresetMap{
  const presets=createDefaultStatTrackerPresets();
  const pc=presets.pc;
  const privateEdit={visibility:"private" as const,canPlayerEdit:true,soundOnValueChange:false};
- const icon=(name:string,iconId:string):StatTrackerInput=>({name,visualType:"icon",iconId,current:0,max:3,...privateEdit,showOnToken:false});
+ const icon=(name:string,iconId:string):StatTrackerInput=>({name,nameKey:builtinTrackerNameKey(name),visualType:"icon",iconId,current:0,max:3,...privateEdit,showOnToken:false});
  pc.trackers=pc.trackers.filter(t=>!["Bouclier","Bouclier CA","Bouclier Solidité","PV bouclier","Sort","Point héroïsme"].includes(t.name));
  pc.trackers.push(
   counter("PE","resource_coin",0,privateEdit),

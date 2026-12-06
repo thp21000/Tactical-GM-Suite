@@ -1,3 +1,4 @@
+import {useI18n} from "../../../i18n";
 import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import {uiEntityKey} from "../../../core/storage/uiMemory";
 import { Badge } from "../../../shared/components/Badge";
@@ -19,6 +20,7 @@ function shorten(value: string, max = 28): string {
 }
 
 export function StatTokenOverlayPlanPreview({ token, isGm }: Props) {
+  const {t}=useI18n();
   const [detailsOpen, setDetailsOpen] = useRememberedFlag(uiEntityKey("stats/diagnostics/plan",token.id,token.sourceItemId??"manual"),false);
   const payload = createTokenSyncPayloadForVisibility(token, "public");
   const plan = createTokenOverlayPlan(payload);
@@ -28,13 +30,13 @@ export function StatTokenOverlayPlanPreview({ token, isGm }: Props) {
   if (!plan) {
     return (
       <div className="stat-token-overlay-plan-preview">
-        <Badge tone="warning">Overlay impossible · non lié Owlbear</Badge>
+        <Badge tone="warning">{t("ui.overlay.impossible.non.lie.owlbear")}</Badge>
       </div>
     );
   }
 
   return (
-    <div className="stat-token-overlay-plan-preview" aria-label="Plan overlay Owlbear">
+    <div className="stat-token-overlay-plan-preview" aria-label={t("ui.plan.overlay.owlbear")}>
       <div className="stat-token-overlay-plan-preview__header">
         <div className="stat-token-overlay-plan-preview__badges">
           <Badge tone={plan.status === "ready" ? "success" : "default"}>
@@ -48,7 +50,7 @@ export function StatTokenOverlayPlanPreview({ token, isGm }: Props) {
 
         {plan.items.length > 0 ? (
           <Button onClick={() => setDetailsOpen((current) => !current)}>
-            Plan overlay
+            {t("ui.plan.overlay")}
           </Button>
         ) : null}
       </div>

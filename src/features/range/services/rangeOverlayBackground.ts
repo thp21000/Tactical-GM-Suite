@@ -1,3 +1,4 @@
+import {translate} from "../../../i18n/translate";
 import OBR,{buildPath,buildText,Command,type Item} from "@owlbear-rodeo/sdk";
 import {readGameSystem,subscribeGameSystem} from "../../../core/preferences/roomGameSystem";
 import {readPreferences} from "../../../core/storage/preferences";
@@ -43,8 +44,8 @@ export function setupRangeOverlayBackground(){
   for(const id of [RANGE_ORIGIN_CONTEXT_MENU_ID,RANGE_TARGET_CONTEXT_MENU_ID,RANGE_CLEAR_TARGETS_CONTEXT_MENU_ID])void OBR.contextMenu.remove(id).catch(()=>undefined);
   const icon=new URL(import.meta.env.BASE_URL+"range-point.svg",window.location.origin).href;
   const sourceIcon=new URL(import.meta.env.BASE_URL+"range-source.svg",window.location.origin).href;
-  const fr=()=>readPreferences().language==="fr";
-  const notify=(messageFr:string,messageEn:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>OBR.notification.show(fr()?messageFr:messageEn,variant).catch(()=>undefined);
+  const tr=(key:string)=>translate(readPreferences().language,key);
+  const notify=(key:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>OBR.notification.show(tr(key),variant).catch(()=>undefined);
   const visibleMembers=async(state?:Awaited<ReturnType<typeof readInitiativeState>>,isGm=true)=>{
     const members=rangeParticipantMap(state??await readInitiativeState());
     return (await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem).filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,isGm));
@@ -58,10 +59,10 @@ export function setupRangeOverlayBackground(){
     const state=await readInitiativeState();
     const items=await controllableMembers(state);
     const item=items.find(i=>i.id===id);
-    if(!item){await notify("Choisis un token visible dans Initiative.","Choose a visible Initiative token.","ERROR");return;}
+    if(!item){await notify("range.tool.visibleToken","ERROR");return;}
     await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:id,turnKey:initiativeTurnKey(state)??""});
     await OBR.tool.activateMode(RANGE_POINT_TOOL,RANGE_POINT_MODE);
-    await notify("Ruban : clique sur le point de destination.","Ruler: click the destination point.");
+    await notify("range.tool.destination");
   };
   const place=async(point:RangePoint)=>{
     if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
@@ -71,21 +72,21 @@ export function setupRangeOverlayBackground(){
     const selection=await OBR.player.getSelection();
     const selected=selection?.length===1?items.find(i=>i.id===selection[0]):undefined;
     const item=defaultRibbonSource(items,state,metadata,selected,selectedRangeOrigin(items,await readGameSystem()));
-    if(!item){await notify("Ruban : clique sur « Choisir le token », puis sur un participant.","Ruler: click Choose token, then a participant.","ERROR");return;}
+    if(!item){await notify("range.tool.chooseSource","ERROR");return;}
     await updateRangeToken(item.id,{ribbon:true,ribbonPoint:{x:point.x,y:point.y}});
     await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:item.id,turnKey:initiativeTurnKey(state)??""});
-    await notify("Point de mesure enregistré.","Measurement point saved.","SUCCESS");
+    await notify("range.tool.saved","SUCCESS");
   };
-  const report=(error:unknown)=>{console.warn("[Range tool]",error);void notify("Échec du placement du ruban.","Failed to place the ruler.","ERROR");};
+  const report=(error:unknown)=>{console.warn("[Range tool]",error);void notify("range.tool.failed","ERROR");};
   const register=async()=>{
-   await OBR.tool.create({id:RANGE_POINT_TOOL,icons:[{icon,label:fr()?"Point de mesure Tactical GM":"Tactical GM measure point",filter:{roles:["GM","PLAYER"]}}],defaultMode:RANGE_POINT_MODE,defaultMetadata:{tokenId:"",turnKey:""}});
-   await OBR.tool.createMode({id:RANGE_SOURCE_MODE,icons:[{icon:sourceIcon,label:fr()?"Choisir le token":"Choose token",filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM","PLAYER"]}}],cursors:[{cursor:"crosshair"}],onToolClick(_,event){
+   await OBR.tool.create({id:RANGE_POINT_TOOL,icons:[{icon,label:tr("range.tool.title"),filter:{roles:["GM","PLAYER"]}}],defaultMode:RANGE_POINT_MODE,defaultMetadata:{tokenId:"",turnKey:""}});
+   await OBR.tool.createMode({id:RANGE_SOURCE_MODE,icons:[{icon:sourceIcon,label:tr("range.tool.chooseToken"),filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM","PLAYER"]}}],cursors:[{cursor:"crosshair"}],onToolClick(_,event){
     if(event.target)void choose(event.target.id).catch(report);
-    else void notify("Clique sur un participant visible.","Click a visible participant.","ERROR");
+    else void notify("range.tool.visibleParticipant","ERROR");
     return false;
    }});
-   await OBR.tool.createMode({id:RANGE_POINT_MODE,icons:[{icon,label:fr()?"Placer le point":"Place point",filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM","PLAYER"]}}],cursors:[{cursor:"crosshair"}],
-    onActivate(){void notify("Ruban : clique sur la carte. Pour changer de token, utilise « Choisir le token ».","Ruler: click the map. To change token, use Choose token.");},
+   await OBR.tool.createMode({id:RANGE_POINT_MODE,icons:[{icon,label:tr("range.tool.placePoint"),filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM","PLAYER"]}}],cursors:[{cursor:"crosshair"}],
+    onActivate(){void notify("range.tool.instructions");},
     onToolClick(_,event){void place(event.pointerPosition).catch(report);return false;},
     onToolDragEnd(_,event){void place(event.pointerPosition).catch(report);}
    });
@@ -126,7 +127,7 @@ export function setupRangeOverlayBackground(){
        }
       }
       for(const obj of p.reachObjects.filter(o=>o.show)){
-       const factors=reachFactors(obj,grid,system),name=obj.id==="builtin-fist"?(language==="fr"?"Poing":"Fist"):obj.name;
+       const factors=reachFactors(obj,grid,system),name=obj.id==="builtin-fist"?translate(language,"range.fist"):obj.name;
        for(const factor of [...factors].reverse()){
         const key=item.id+"/reach/"+obj.id+"/"+factor.factor,width=Math.max(2,cell*.035);
         const rx=factor.radius+(square?Math.max(0,((origin.bounds?.width??cell)-cell)/2):0);
@@ -134,7 +135,7 @@ export function setupRangeOverlayBackground(){
         const signature=JSON.stringify([center,factor.radius,factor.color,width,square,rx,ry]);
         desired.push({key,signature,build:()=>ring(center,factor.radius,factor.color,key,signature,width,square,rx,ry)});
         const penalty=factor.penalty===0?"0":"−"+Math.abs(factor.penalty);
-        const text=system==="DND5E"?name+" · "+formatNumber(factor.feet??0,language)+" ft · "+reachFactorLabel(factor,system,language):name+" · "+formatNumber(factor.meters,language)+" m · "+penalty;
+        const text=system==="DND5E"?name+" · "+formatNumber(factor.feet??0,language)+" ft · "+reachFactorLabel(factor,system,(key)=>translate(language,key)):name+" · "+formatNumber(factor.meters,language)+" m · "+penalty;
         const font=Math.max(12,cell*.16),textWidth=Math.max(font*4,text.length*font*.85),height=font*1.5;
         const labelKey=key+"/label",labelSignature=JSON.stringify([center,ry,text,font,factor.color]);
         desired.push({key:labelKey,signature:labelSignature,build:()=>buildText().textType("PLAIN").plainText(text).fontSize(font).fontWeight(700).fontFamily("Arial").lineHeight(1).padding(0).width(textWidth).height(height).textAlign("CENTER").textAlignVertical("MIDDLE").fillColor(factor.color).strokeColor("#161923").strokeOpacity(1).strokeWidth(Math.max(2,font*.16)).position({x:center.x-textWidth/2,y:center.y-ry-height/2}).layer("TEXT").locked(true).disableHit(true).metadata({[KEY]:{key:labelKey,signature:labelSignature}}).build()});
@@ -184,6 +185,7 @@ export function setupRangeOverlayBackground(){
    if(signature!==sceneSignature){sceneSignature=signature;schedule();}
   });
   subscribeGameSystem(schedule);
+  window.addEventListener("storage",event=>{if(event.key===null||event.key.endsWith("preferences"))schedule();});
   OBR.scene.grid.onChange(schedule);
   OBR.scene.onReadyChange(ready=>{sceneSignature="";if(ready)schedule();else revision++;});
   OBR.player.onChange(schedule);

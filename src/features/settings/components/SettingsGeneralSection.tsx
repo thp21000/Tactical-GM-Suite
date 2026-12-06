@@ -1,3 +1,4 @@
+import {SUPPORTED_LANGUAGES} from "../../../core/config/appOptions";
 import type {
   GameSystemPreference,
   LanguagePreference,
@@ -7,25 +8,8 @@ import { useI18n } from "../../../i18n";
 import flagFr from "../assets/flag-fr.svg";
 import flagGb from "../assets/flag-gb.svg";
 
-const LANGUAGE_OPTIONS: Array<{
-  id: LanguagePreference;
-  labelKey: string;
-  shortLabel: string;
-  flag: string;
-}> = [
-  {
-    id: "fr",
-    labelKey: "settings.general.language.fr",
-    shortLabel: "FR",
-    flag: flagFr,
-  },
-  {
-    id: "en",
-    labelKey: "settings.general.language.en",
-    shortLabel: "EN",
-    flag: flagGb,
-  },
-];
+const flags:Partial<Record<LanguagePreference,string>>={fr:flagFr,en:flagGb};
+const LANGUAGE_OPTIONS=SUPPORTED_LANGUAGES.map(id=>({id,shortLabel:id.toUpperCase(),flag:flags[id]}));
 
 const SYSTEM_OPTIONS: Array<{
   id: GameSystemPreference;
@@ -59,14 +43,9 @@ export function SettingsGeneralSection() {
                 type="button"
                 onClick={() => setLanguage(option.id)}
               >
-                <img
-                  alt=""
-                  aria-hidden="true"
-                  className="settings-choice__flag"
-                  src={option.flag}
-                />
+                {option.flag?<img alt="" aria-hidden="true" className="settings-choice__flag" src={option.flag}/>:null}
                 <span className="settings-choice__code">{option.shortLabel}</span>
-                <span>{t(option.labelKey)}</span>
+                <span>{new Intl.DisplayNames([option.id],{type:"language"}).of(option.id)??option.id}</span>
                 {active ? (
                   <span
                     aria-label={t("settings.general.selected")}

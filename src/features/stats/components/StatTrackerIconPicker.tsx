@@ -1,3 +1,4 @@
+import {useI18n} from "../../../i18n";
 import { playTrackerIconSound } from "../services/statTrackerSounds";
 import { Coins, HeartPulse, Shapes, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -21,6 +22,7 @@ const CATEGORY_TABS: Array<{
 ];
 
 export function StatTrackerIconPicker({ onChange, value }: Props) {
+  const {t}=useI18n();
   const selectedIcon = getTrackerIcon(value);
   const [activeCategory, setActiveCategory] = useState<StatTrackerIconCategory>(
     selectedIcon.category,
@@ -37,16 +39,16 @@ export function StatTrackerIconPicker({ onChange, value }: Props) {
 
   return (
     <div className="stat-icon-browser">
-      <div className="stat-icon-tabs" role="tablist" aria-label="Catégories d’icônes">
+      <div className="stat-icon-tabs" role="tablist" aria-label={t("ui.categories.d.icones")}>
         {CATEGORY_TABS.map(({ Icon, id, label }) => (
           <button
-            aria-label={label}
+            aria-label={t("stats.icons.category."+id)}
             aria-selected={id === activeCategory}
             className={id === activeCategory ? "stat-icon-tab stat-icon-tab--active" : "stat-icon-tab"}
             key={id}
             onClick={() => setActiveCategory(id)}
             role="tab"
-            title={label}
+            title={t("stats.icons.category."+id)}
             type="button"
           >
             <Icon aria-hidden size={18} strokeWidth={1.9} />
@@ -54,19 +56,19 @@ export function StatTrackerIconPicker({ onChange, value }: Props) {
         ))}
       </div>
 
-      <div className="stat-icon-picker" role="radiogroup" aria-label="Icône du tracker">
+      <div className="stat-icon-picker" role="radiogroup" aria-label={t("ui.icone.du.tracker")}>
         {icons.map((icon) => {
           const active = icon.id === value;
 
           return (
             <button
               aria-checked={active}
-              aria-label={icon.label}
+              aria-label={t("stats.icons."+icon.id)}
               className={active ? "stat-icon-picker__item stat-icon-picker__item--active" : "stat-icon-picker__item"}
               key={icon.id}
               onClick={() => {playTrackerIconSound(icon.id); onChange(icon.id);}}
               role="radio"
-              title={icon.label}
+              title={t("stats.icons."+icon.id)}
               type="button"
             >
               {icon.src ? (
@@ -79,7 +81,7 @@ export function StatTrackerIconPicker({ onChange, value }: Props) {
         })}
 
         {icons.length === 0 ? (
-          <p className="stat-icon-picker__empty">Aucune icône dans cette catégorie.</p>
+          <p className="stat-icon-picker__empty">{t("ui.aucune.icone.dans.cette.categorie")}</p>
         ) : null}
       </div>
     </div>

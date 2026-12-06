@@ -1,3 +1,5 @@
+import {trackerDisplayName} from "../services/statPresetNames";
+import {useI18n} from "../../../i18n";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Button } from "../../../shared/components/Button";
 import { getTrackerIcon, getTrackerIconAccent } from "../services/statTrackerIcons";
@@ -17,6 +19,7 @@ type ValueOrbProps = Props & {
 };
 
 function StatValueOrb({ canEdit, onChange, standalone = false, tracker }: ValueOrbProps) {
+  const {t}=useI18n();
   const value = tracker.value ?? tracker.current ?? 0;
   const icon = getTrackerIcon(tracker.iconId);
   const accent = getTrackerIconAccent(tracker.iconId);
@@ -64,12 +67,12 @@ function StatValueOrb({ canEdit, onChange, standalone = false, tracker }: ValueO
       <span className="stat-counter-bar__value-slot">
         {editing ? (
           <input
-            aria-label={`Valeur actuelle de ${tracker.name}`}
+            aria-label={t("ui.tracker.currentNamed",{name:trackerDisplayName(tracker,t)})}
             autoFocus
             className="stat-counter-bar__value-input"
             inputMode="decimal"
             placeholder="+3"
-            title="Valeur directe ou calcul : +3, -2, *2, /2"
+            title={t("ui.valeur.directe.ou.calcul.3.2.2.2")}
             type="text"
             value={draft}
             onBlur={commitEdit}
@@ -91,8 +94,8 @@ function StatValueOrb({ canEdit, onChange, standalone = false, tracker }: ValueO
             disabled={!canEdit}
             title={
               canEdit
-                ? "Cliquer pour saisir une valeur ou un calcul (+3, -2, *2, /2)"
-                : "Lecture seule"
+                ? t("ui.cliquer.pour.saisir.une.valeur.ou.un.calcul.3.2.2.2")
+                : t("ui.lecture.seule")
             }
             type="button"
             onClick={() => {
@@ -108,18 +111,19 @@ function StatValueOrb({ canEdit, onChange, standalone = false, tracker }: ValueO
 }
 
 function StatCounterBar({ canEdit, onChange, tracker }: Props) {
+  const {t}=useI18n();
   const accent = getTrackerIconAccent(tracker.iconId);
   const style = {
     "--stat-counter-accent": accent,
   } as CSSProperties;
 
   return (
-    <div className="stat-counter-bar" style={style} aria-label={`Contrôles ${tracker.name}`}>
+    <div className="stat-counter-bar" style={style} aria-label={t("ui.tracker.controlsNamed",{name:trackerDisplayName(tracker,t)})}>
       <div className="stat-counter-bar__rail">
         <button
           className="stat-counter-bar__step stat-counter-bar__step--minus-five"
           disabled={!canEdit}
-          title="Retirer 5"
+          title={t("ui.retirer.5")}
           type="button"
           onClick={() => onChange(-5)}
         >
@@ -128,7 +132,7 @@ function StatCounterBar({ canEdit, onChange, tracker }: Props) {
         <button
           className="stat-counter-bar__step stat-counter-bar__step--minus-one"
           disabled={!canEdit}
-          title="Retirer 1"
+          title={t("ui.retirer.1")}
           type="button"
           onClick={() => onChange(-1)}
         >
@@ -137,7 +141,7 @@ function StatCounterBar({ canEdit, onChange, tracker }: Props) {
         <button
           className="stat-counter-bar__step stat-counter-bar__step--plus-one"
           disabled={!canEdit}
-          title="Ajouter 1"
+          title={t("ui.ajouter.1")}
           type="button"
           onClick={() => onChange(1)}
         >
@@ -146,7 +150,7 @@ function StatCounterBar({ canEdit, onChange, tracker }: Props) {
         <button
           className="stat-counter-bar__step stat-counter-bar__step--plus-five"
           disabled={!canEdit}
-          title="Ajouter 5"
+          title={t("ui.ajouter.5")}
           type="button"
           onClick={() => onChange(5)}
         >
@@ -160,14 +164,16 @@ function StatCounterBar({ canEdit, onChange, tracker }: Props) {
 }
 
 function StatFixedOrb({ canEdit, onChange, tracker }: Props) {
+  const {t}=useI18n();
   return (
-    <div className="stat-fixed-orb" aria-label={`Valeur ${tracker.name}`}>
+    <div className="stat-fixed-orb" aria-label={t("ui.tracker.valueNamed",{name:trackerDisplayName(tracker,t)})}>
       <StatValueOrb canEdit={canEdit} onChange={onChange} standalone tracker={tracker} />
     </div>
   );
 }
 
 function StatToggleOrb({ canEdit, onChange, onToggle, tracker }: Props) {
+  const {t}=useI18n();
   const icon = getTrackerIcon(tracker.iconId);
   const accent = getTrackerIconAccent(tracker.iconId);
   const enabled = tracker.enabled ?? false;
@@ -176,7 +182,7 @@ function StatToggleOrb({ canEdit, onChange, onToggle, tracker }: Props) {
   } as CSSProperties;
 
   return (
-    <div className="stat-fixed-orb stat-toggle-orb" aria-label={`${tracker.name} : ${enabled ? "actif" : "inactif"}`}>
+    <div className="stat-fixed-orb stat-toggle-orb" aria-label={`${trackerDisplayName(tracker,t)} : ${t(enabled?"ui.actif":"ui.inactif")}`}>
       <button
         aria-pressed={enabled}
         className={`stat-counter-bar__orb stat-counter-bar__orb--standalone stat-toggle-orb__button${
@@ -184,7 +190,7 @@ function StatToggleOrb({ canEdit, onChange, onToggle, tracker }: Props) {
         }`}
         disabled={!canEdit}
         style={style}
-        title={canEdit ? (enabled ? "Cliquer pour désactiver" : "Cliquer pour activer") : enabled ? "Actif" : "Inactif"}
+        title={canEdit ? (enabled ? t("ui.cliquer.pour.desactiver") : t("ui.cliquer.pour.activer")) : enabled ? t("ui.actif") : t("ui.inactif")}
         type="button"
         onClick={() => {
           if (!canEdit) return;
@@ -202,6 +208,7 @@ function StatToggleOrb({ canEdit, onChange, onToggle, tracker }: Props) {
 }
 
 export function StatTrackerValueControls({ canEdit, onChange, onToggle, tracker }: Props) {
+  const {t}=useI18n();
   if (tracker.visualType === "counter") {
     return <StatCounterBar canEdit={canEdit} onChange={onChange} tracker={tracker} />;
   }
@@ -223,7 +230,7 @@ export function StatTrackerValueControls({ canEdit, onChange, onToggle, tracker 
 
   if (!canEdit || !canQuickModifyTracker(tracker)) return null;
   return (
-    <div className="stat-tracker-controls" aria-label={`Contrôles ${tracker.name}`}>
+    <div className="stat-tracker-controls" aria-label={t("ui.tracker.controlsNamed",{name:trackerDisplayName(tracker,t)})}>
       <Button onClick={() => onChange(-5)}>-5</Button>
       <Button onClick={() => onChange(-1)}>-1</Button>
       <Button onClick={() => onChange(1)}>+1</Button>

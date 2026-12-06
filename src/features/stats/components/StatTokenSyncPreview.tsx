@@ -1,3 +1,4 @@
+import {useI18n} from "../../../i18n";
 import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import {uiEntityKey} from "../../../core/storage/uiMemory";
 import { Badge } from "../../../shared/components/Badge";
@@ -19,6 +20,7 @@ function getShortSourceItemId(sourceItemId: string | undefined): string | null {
 }
 
 export function StatTokenSyncPreview({ token, isGm }: Props) {
+  const {t}=useI18n();
   const [detailsOpen, setDetailsOpen] = useRememberedFlag(uiEntityKey("stats/diagnostics/sync",token.id,token.sourceItemId??"manual"),false);
   const payload = createTokenSyncPayload(token);
   const shortSourceItemId = getShortSourceItemId(payload.sourceItemId);
@@ -26,7 +28,7 @@ export function StatTokenSyncPreview({ token, isGm }: Props) {
   if (!isGm) return null;
 
   return (
-    <div className="stat-token-sync-preview" aria-label="Aperçu technique sync Owlbear">
+    <div className="stat-token-sync-preview" aria-label={t("ui.apercu.technique.sync.owlbear")}>
       <div className="stat-token-sync-preview__header">
         <div className="stat-token-sync-preview__badges">
           <Badge
@@ -45,7 +47,7 @@ export function StatTokenSyncPreview({ token, isGm }: Props) {
 
         {payload.items.length > 0 ? (
           <Button onClick={() => setDetailsOpen((current) => !current)}>
-            Détails sync
+            {t("ui.details.sync")}
           </Button>
         ) : null}
       </div>

@@ -1,15 +1,19 @@
 # Localisation et systèmes de jeu
 
-Documentation 0.4.25 — code 0.4.25. Les préférences Core sont indépendantes : language = fr/en (défaut fr), gameSystem = DND5E/PF2E/GENERIC (défaut PF2E). La langue reste locale. En salle, gameSystem est partagé via CORE_STATE et contrôlé par le MJ hors combat. Hors salle, le choix local reste disponible. Sans valeur de salle, PF2E est utilisé.
+Documentation 0.4.26 — code 0.4.26. Les préférences Core sont indépendantes : language = fr/en (défaut fr), gameSystem = DND5E/PF2E/GENERIC (défaut PF2E). La langue reste locale. En salle, gameSystem est partagé via CORE_STATE et contrôlé par le MJ hors combat. Hors salle, le choix local reste disponible. Sans valeur de salle, PF2E est utilisé.
 
-## Contrat i18n
+## Contrat i18n — version 0.4.26
 
-- src/core/config/appOptions.ts : IDs stables.
-- src/core/storage/preferences.ts et core/preferences/AppPreferencesProvider.tsx : lecture, persistance, propagation.
-- src/i18n/index.tsx : registre central ; dictionnaires proches des features.
-- src/features/stats/i18n/conditions.fr.ts et conditions.en.ts : labels et résumés spécifiques au système.
+Les fichiers `src/i18n/locales/fr.json` (référence) et `src/i18n/locales/en.json` rassemblent les traductions par clés : Core, Dashboard, Stats, Conditions, Initiative, Range, menus et notifications. Chaque langue possède un seul dictionnaire. `src/i18n/translate.ts` charge ces fichiers automatiquement ; `useI18n().t(key, params)` est utilisé dans React et `translate(language, key, params)` dans les services. Le français est le repli pour une clé manquante. Les clés et paramètres doivent correspondre entre toutes les langues ; la CI vérifie leur parité.
 
-Toute nouvelle chaîne visible ou chaîne modifiée doit être fournie en FR et EN. Les IDs, clés de métadonnées et noms de fichiers ne sont jamais traduits. Les textes saisis par les utilisateurs (noms, descriptions, catégories, notes) restent tels quels. L'interface historique de Stats contient encore des chaînes françaises codées directement ; ne pas présenter la traduction comme exhaustive. Les outils de carte et notifications utilisent la préférence lue par leur surface/background.
+### Ajouter une langue
+
+1. Copier `src/i18n/locales/fr.json` vers un fichier portant le code de langue BCP 47, par exemple `es.json`.
+2. Traduire les valeurs uniquement ; conserver les clés et variables `{name}`, `{count}`, etc.
+3. Ajouter le code à `SUPPORTED_LANGUAGES` dans `src/core/config/appOptions.ts`. La sélection de langue est générée depuis cette liste ; aucun nouveau composant à créer.
+4. Lancer `npm run test:stats` et `npm run build`, puis contrôler les différents écrans dans Owlbear.
+
+Les noms, notes, descriptions, catégories et IDs saisis par les utilisateurs ne sont pas traduits. Les nouveaux trackers provenant des presets intégrés utilisent un champ optionnel nameKey ; le nom canonique est conservé dans les données. Un changement de nom personnalisé retire le lien de traduction. Les anciens trackers enregistrés sans nameKey restent inchangés ; les presets historiques correspondant exactement au modèle intégré peuvent récupérer leur clé. Les textes partagés sur la carte sont générés avec la langue du MJ ; les panneaux locaux utilisent la langue du client. Certains outils natifs enregistrés au démarrage nécessitent de recharger Owlbear pour rafraîchir leur libellé. Les erreurs techniques brutes et données personnalisées ne sont pas assimilées à des chaînes d'interface.
 
 ## Périmètre des systèmes
 

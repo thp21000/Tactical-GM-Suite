@@ -25,7 +25,7 @@ export function ReachEquipment({mode,objects,library,isGm,canControl,grid,geomet
    return <section className="reach-object" key={o.id}>
     <div className="reach-object-header"><div><strong>{o.id===FIST.id?tr("fist"):o.name}</strong><small>{distance(o)}</small></div><button className="range-toggle" type="button" aria-pressed={o.show} disabled={!canControl} onClick={()=>onToggleShow(o.id,!o.show)}><Crosshair size={14}/>{tr("reachCircles")}</button>{o.id!==FIST.id&&isGm?<button className="range-icon" type="button" aria-label={tr("removeObject")+" "+o.name} onClick={()=>onChange(old=>old.filter(x=>x.id!==o.id))}><Trash2 size={14}/></button>:null}</div>
     {o.description?<p className="reach-description">{o.description}</p>:null}
-    {o.show?<><div className="reach-factors">{factors.map(f=><div key={f.factor} style={{borderColor:f.color}}><span style={{color:f.color}}>{system==="DND5E"?formatNumber(f.feet??0,language)+" ft":o.meters==="contact"?tr("contact"):formatNumber(f.meters,language)+" m"}</span><strong>{system==="DND5E"?reachFactorLabel(f,system,language):penalty(f.penalty)}</strong></div>)}</div>
+    {o.show?<><div className="reach-factors">{factors.map(f=><div key={f.factor} style={{borderColor:f.color}}><span style={{color:f.color}}>{system==="DND5E"?formatNumber(f.feet??0,language)+" ft":o.meters==="contact"?tr("contact"):formatNumber(f.meters,language)+" m"}</span><strong>{system==="DND5E"?reachFactorLabel(f,system,t):penalty(f.penalty)}</strong></div>)}</div>
     {!factors.length?<p>{tr("gridUnknown")}</p>:null}
     <div className="range-token-results"><ReachTargetResults object={o} measurements={measurements} grid={grid} pending={pending}/></div></>:null}
    </section>;

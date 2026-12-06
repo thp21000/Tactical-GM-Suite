@@ -1,3 +1,5 @@
+import {trackerDisplayName} from "../services/statPresetNames";
+import {useI18n} from "../../../i18n";
 import {
   useEffect,
   useMemo,
@@ -68,6 +70,7 @@ function trackerToInput(
 ): StatTrackerInput {
   return {
     name: tracker.name,
+    nameKey:tracker.nameKey,
     visualType: tracker.visualType,
     semanticRole: tracker.semanticRole,
     iconId: tracker.iconId,
@@ -126,6 +129,7 @@ function StatMaxValueBar({
   onRemove,
   onUpdate,
 }: BarTrackerProps) {
+  const {t,ui}=useI18n();
   const [editingValue, setEditingValue] = useState(false);
   const [draftValue, setDraftValue] = useState(String(tracker.current ?? 0));
   const [menuOpen, setMenuOpen] = useState(false);
@@ -292,8 +296,8 @@ function StatMaxValueBar({
   return (
     <div className={`stat-max-bar${dragging ? " is-dragging" : ""}`} style={style}>
       <div className="stat-max-bar__header">
-        <span className="stat-max-bar__name" title={tracker.name}>
-          {tracker.name}
+        <span className="stat-max-bar__name" title={trackerDisplayName(tracker,t)}>
+          {trackerDisplayName(tracker,t)}
         </span>
 
         {isGm ? (
@@ -301,9 +305,9 @@ function StatMaxValueBar({
             <button
               aria-expanded={menuOpen}
               aria-haspopup="menu"
-              aria-label={`Actions pour ${tracker.name}`}
+              aria-label={t("ui.tracker.actionsNamed",{name:trackerDisplayName(tracker,t)})}
               className="stat-max-bar__menu-trigger"
-              title="Actions"
+              title={t("ui.actions")}
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
             >
@@ -334,7 +338,7 @@ function StatMaxValueBar({
                     onEdit();
                   }}
                 >
-                  Modifier
+                  {t("ui.modifier")}
                 </button>
                 <button
                   className="is-danger"
@@ -345,7 +349,7 @@ function StatMaxValueBar({
                     onRemove();
                   }}
                 >
-                  Supprimer
+                  {t("ui.supprimer")}
                 </button>
               </div>
             ) : null}
@@ -356,14 +360,14 @@ function StatMaxValueBar({
       <div className="stat-max-bar__assembly">
         <div
           ref={railRef}
-          aria-label={`${tracker.name} : ${displayedCurrent} sur ${max}`}
+          aria-label={t("ui.tracker.amount",{name:trackerDisplayName(tracker,t),current:displayedCurrent,max})}
           aria-valuemax={max}
           aria-valuemin={0}
           aria-valuenow={displayedCurrent}
           className="stat-max-bar__rail"
           role="slider"
           tabIndex={canEdit ? 0 : -1}
-          title={canEdit ? "Cliquer ou faire glisser pour modifier la valeur" : "Lecture seule"}
+          title={canEdit ? t("ui.cliquer.ou.faire.glisser.pour.modifier.la.valeur") : t("ui.lecture.seule")}
           onKeyDown={handleRailKeyDown}
           onPointerCancel={cancelDrag}
           onPointerDown={beginDrag}
@@ -405,12 +409,12 @@ function StatMaxValueBar({
         <div className="stat-max-bar__value-slot">
           {editingValue ? (
             <input
-              aria-label={`Valeur actuelle de ${tracker.name}`}
+              aria-label={t("ui.tracker.currentNamed",{name:trackerDisplayName(tracker,t)})}
               autoFocus
               className="stat-max-bar__value-input"
               inputMode="decimal"
               placeholder="+3, -2, ×2, ÷2"
-              title="Valeur directe ou calcul : +3, -2, *2, /2"
+              title={t("ui.valeur.directe.ou.calcul.3.2.2.2")}
               type="text"
               value={draftValue}
               onBlur={commitValue}
@@ -433,7 +437,7 @@ function StatMaxValueBar({
               title={
                 canEdit
                   ? "Cliquer pour saisir une valeur ou un calcul (+3, -2, *2, /2)"
-                  : "Lecture seule"
+                  : t("ui.lecture.seule")
               }
               type="button"
               onClick={() => {
@@ -458,6 +462,7 @@ function StatTrackerActionHeader({
   onRemove,
   onUpdate,
 }: Omit<BarTrackerProps, "canEdit">) {
+  const {t,ui}=useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -483,8 +488,8 @@ function StatTrackerActionHeader({
 
   return (
     <div className="stat-counter-card__header">
-      <span className="stat-counter-card__name" title={tracker.name}>
-        {tracker.name}
+      <span className="stat-counter-card__name" title={trackerDisplayName(tracker,t)}>
+        {trackerDisplayName(tracker,t)}
       </span>
 
       {isGm ? (
@@ -492,9 +497,9 @@ function StatTrackerActionHeader({
           <button
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            aria-label={`Actions pour ${tracker.name}`}
+            aria-label={t("ui.tracker.actionsNamed",{name:trackerDisplayName(tracker,t)})}
             className="stat-max-bar__menu-trigger"
-            title="Actions"
+            title={t("ui.actions")}
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
           >
@@ -525,7 +530,7 @@ function StatTrackerActionHeader({
                   onEdit();
                 }}
               >
-                Modifier
+                {t("ui.modifier")}
               </button>
               <button
                 className="is-danger"
@@ -536,7 +541,7 @@ function StatTrackerActionHeader({
                   onRemove();
                 }}
               >
-                Supprimer
+                {t("ui.supprimer")}
               </button>
             </div>
           ) : null}
@@ -556,6 +561,7 @@ function StatCounterValueTracker({
   onUpdate,
   onToggle,
 }: CounterTrackerProps & { onToggle?: () => void }) {
+  const {t,ui}=useI18n();
   return (
     <div className="stat-counter-card">
       <StatTrackerActionHeader
@@ -584,6 +590,7 @@ function StatIconUnitsTracker({
   onRemove,
   onUpdate,
 }: BarTrackerProps) {
+  const {t,ui}=useI18n();
   const icon = getTrackerIcon(tracker.iconId);
   const max = Math.min(6, Math.max(1, Math.round(tracker.max ?? 1)));
   const current = Math.max(0, Math.min(max, Math.round(tracker.current ?? 0)));
@@ -609,7 +616,7 @@ function StatIconUnitsTracker({
 
       <div
         className="stat-icon-units"
-        aria-label={`${tracker.name} : ${current} icône${current > 1 ? "s" : ""} active${current > 1 ? "s" : ""} sur ${max}`}
+        aria-label={t("ui.tracker.activeIcons",{name:trackerDisplayName(tracker,t),current,max})}
       >
         {Array.from({ length: max }, (_, index) => {
           const unit = index + 1;
@@ -624,8 +631,8 @@ function StatIconUnitsTracker({
               title={
                 canEdit
                   ? active
-                    ? "Désactiver cette icône et toutes celles après"
-                    : "Activer cette icône et toutes celles avant"
+                    ? t("ui.desactiver.cette.icone.et.toutes.celles.apres")
+                    : t("ui.activer.cette.icone.et.toutes.celles.avant")
                   : active
                     ? "Active"
                     : "Inactive"
@@ -658,6 +665,7 @@ export function StatTrackerCard({
   token,
   tracker,
 }: Props) {
+  const {t,ui}=useI18n();
   const [editing, setEditing] = useState(false);
   // Shared by the main panel and the quick context menu. Keep the effects
   // outside React state updaters and scene listeners: no replay on hydration.
@@ -678,9 +686,9 @@ export function StatTrackerCard({
   };
 
   const icon = getTrackerIcon(tracker.iconId);
-  const visualTypeLabel = STAT_TRACKER_VISUAL_TYPE_LABELS[tracker.visualType];
-  const visibilityLabel = getTrackerVisibilityBadgeLabel(tracker);
-  const editLabel = getTrackerEditBadgeLabel(token, tracker);
+  const visualTypeLabel = ui(STAT_TRACKER_VISUAL_TYPE_LABELS[tracker.visualType]);
+  const visibilityLabel = ui(getTrackerVisibilityBadgeLabel(tracker));
+  const editLabel = ui(getTrackerEditBadgeLabel(token, tracker));
   const isBar = tracker.visualType === "bar";
   const isCounter = tracker.visualType === "counter";
   const isReadonly = tracker.visualType === "readonly";
@@ -694,14 +702,14 @@ export function StatTrackerCard({
       }${isGm && orderControls ? " stat-tracker-card--reorderable" : ""}`}
     >
       {isGm && orderControls ? (
-        <div className="stat-tracker-order-controls" role="group" aria-label={`Ordre de ${tracker.name}`}>
+        <div className="stat-tracker-order-controls" role="group" aria-label={t("ui.tracker.order",{name:trackerDisplayName(tracker,t)})}>
           <button type="button" className="stat-tracker-order-button"
-            disabled={!orderControls.canMoveUp} title="Monter" aria-label={`Monter ${tracker.name}`}
+            disabled={!orderControls.canMoveUp} title={t("ui.monter")} aria-label={t("ui.tracker.up",{name:trackerDisplayName(tracker,t)})}
             onClick={() => orderControls.onMove(-1)}>
             <ChevronUp size={12} aria-hidden="true" />
           </button>
           <button type="button" className="stat-tracker-order-button"
-            disabled={!orderControls.canMoveDown} title="Descendre" aria-label={`Descendre ${tracker.name}`}
+            disabled={!orderControls.canMoveDown} title={t("ui.descendre")} aria-label={t("ui.tracker.down",{name:trackerDisplayName(tracker,t)})}
             onClick={() => orderControls.onMove(1)}>
             <ChevronDown size={12} aria-hidden="true" />
           </button>
@@ -759,7 +767,7 @@ export function StatTrackerCard({
             </span>
 
             <div>
-              <h4>{tracker.name}</h4>
+              <h4>{trackerDisplayName(tracker,t)}</h4>
               <span>
                 {icon.label} · {visualTypeLabel}
               </span>
@@ -772,7 +780,7 @@ export function StatTrackerCard({
           </div>
 
           <strong className="stat-tracker-card__value">
-            {getTrackerDisplayValue(tracker)}
+            {ui(getTrackerDisplayValue(tracker))}
           </strong>
 
           <StatTrackerValueControls
@@ -787,8 +795,8 @@ export function StatTrackerCard({
               Token {tracker.showOnToken ? "ON" : "OFF"}
             </Badge>
 
-            {isGm ? <Button onClick={() => setEditing(true)}>Modifier</Button> : null}
-            {isGm ? <Button onClick={onRemove}>Supprimer</Button> : null}
+            {isGm ? <Button onClick={() => setEditing(true)}>{t("ui.modifier")}</Button> : null}
+            {isGm ? <Button onClick={onRemove}>{t("ui.supprimer")}</Button> : null}
           </div>
         </>
       )}

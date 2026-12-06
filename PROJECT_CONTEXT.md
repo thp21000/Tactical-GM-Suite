@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-État fonctionnel 0.4.25 ; documentation 0.4.25 — 6 décembre 2026.
+État fonctionnel 0.4.26 ; documentation 0.4.26 — 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
@@ -41,3 +41,5 @@ Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. Rea
 La CI du correctif 0.4.23 est verte ([run](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47585838861)). Elle ne confirme pas la résolution définitive du 4003 côté MJ. Priorité : recette multijoueur prolongée, modifications simultanées, permissions natives, overlays résiduels au masquage/réactivation, rubans/cercles, annonces de tour, partage joueur et Cast. Vérifier le comportement des copies et le nettoyage de la dernière instance, les rendus privés propriétaire, les polices et les traductions historiques. Ne pas ajouter de nouvelles automatisations de règles sans demande.
 
 Les anciennes spécifications fusionnées au checkpoint documentaire restent dans le [commit source 0.4.23](https://github.com/thp21000/Tactical-GM-Suite/tree/fb624d73cb46c169735778c4abb8957bac81dc57). Ce document remplace l'accumulation historique dans le contexte ; le journal et Git conservent les étapes.
+
+- i18n : un JSON par langue dans `src/i18n/locales/`, français référence ; vérifier les clés et paramètres avec la CI. Ne pas ajouter de libellés d'interface en dur.

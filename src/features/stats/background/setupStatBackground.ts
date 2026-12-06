@@ -1,3 +1,6 @@
+import {readPreferences} from "../../../core/storage/preferences";
+import {STORAGE_KEYS} from "../../../core/constants/ids";
+import {translate} from "../../../i18n/translate";
 import OBR from "@owlbear-rodeo/sdk";
 import { TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY } from "../../../core/tokens/tokenPlayerAssignment";
 import {
@@ -71,7 +74,7 @@ async function registerStatsQuickContextMenu(
       icons: [
         {
           icon: iconUrl,
-          label: "Stats",
+          label: translate(readPreferences().language,"stats.menu.stats"),
           filter: {
             min: 1,
             max: 1,
@@ -97,7 +100,7 @@ async function registerStatsQuickContextMenu(
     icons: [
       {
         icon: iconUrl,
-        label: "Stats",
+        label: translate(readPreferences().language,"stats.menu.stats"),
         filter: {
           min: 1,
           max: 1,
@@ -143,7 +146,7 @@ async function syncConditionContextMenu(
     getStatRoomSettings(),
   ]);
   const allowed = role === "GM" || roomSettings.allowPlayerConditions;
-  const signature = `${role}:${allowed ? "allowed" : "blocked"}`;
+  const signature = `${role}:${allowed ? "allowed" : "blocked"}:${readPreferences().language}`;
 
   if (signature === previousSignature) return signature;
 
@@ -155,7 +158,7 @@ async function syncConditionContextMenu(
     icons: [
       {
         icon: conditionIconUrl,
-        label: "Conditions",
+        label: translate(readPreferences().language,"stats.menu.conditions"),
         filter: {
           min: 1,
           max: 1,
@@ -184,6 +187,7 @@ export function setupStatBackground(): () => void {
   let conditionMenuSignature: string | undefined;
   let unsubscribeStatsMenuPlayer:(()=>void)|undefined;
   let statsMenuSignature="";
+  let offLanguage:(()=>void)|undefined;
   let statsMenuQueue:Promise<void>=Promise.resolve();
   let conditionMenuSyncQueue: Promise<void> = Promise.resolve();
 
@@ -217,7 +221,7 @@ export function setupStatBackground(): () => void {
     const requestStatsMenu=()=>{
       statsMenuQueue=statsMenuQueue.catch(()=>undefined).then(async()=>{
         const [role,id]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
-        const signature=role+":"+id;
+        const signature=role+":"+id+":"+readPreferences().language;
         if(signature===statsMenuSignature)return;
         await OBR.contextMenu.remove(STAT_STATS_CONTEXT_MENU_ID).catch(()=>undefined);
         await registerStatsQuickContextMenu(iconUrl,tokenFilters);
@@ -228,6 +232,9 @@ export function setupStatBackground(): () => void {
     unsubscribeStatsMenuPlayer?.();
     unsubscribeStatsMenuPlayer=OBR.player.onChange(requestStatsMenu);
     requestConditionMenuSync();
+    offLanguage?.();
+    const languageChanged=(event:StorageEvent)=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES){requestStatsMenu();requestConditionMenuSync();}};
+    window.addEventListener("storage",languageChanged);offLanguage=()=>window.removeEventListener("storage",languageChanged);
 
     unsubscribeRoomSettings?.();
     unsubscribeRoomSettings = subscribeToStatRoomSettings(() => {
@@ -250,6 +257,7 @@ export function setupStatBackground(): () => void {
 
   return () => {
     unsubscribeSoundReceiver?.();
+    offLanguage?.();
     unsubscribeStatsMenuPlayer?.();
     statsMenuSignature="";
     unsubscribeSceneReady?.();

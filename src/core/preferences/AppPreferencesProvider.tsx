@@ -1,3 +1,4 @@
+import {translate} from "../../i18n/translate";
 import {
   createContext,
   useCallback,
@@ -134,7 +135,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppPreferencesContext.Provider value={value}>
-      {roomLoaded?children:<main style={{padding:16}}><p role="status">{systemError?(preferences.language==="fr"?"Impossible de lire le système de la salle.":"Unable to read the room system."):(preferences.language==="fr"?"Chargement du système de jeu…":"Loading game system…")}</p>{systemError?<button type="button" onClick={()=>window.location.reload()}>{preferences.language==="fr"?"Réessayer":"Retry"}</button>:null}</main>}
+      {roomLoaded?children:<main style={{padding:16}}><p role="status">{systemError?(translate(preferences.language,"ui.room.system.error")):(translate(preferences.language,"ui.room.system.loading"))}</p>{systemError?<button type="button" onClick={()=>window.location.reload()}>{translate(preferences.language,"ui.retry")}</button>:null}</main>}
     </AppPreferencesContext.Provider>
   );
 }

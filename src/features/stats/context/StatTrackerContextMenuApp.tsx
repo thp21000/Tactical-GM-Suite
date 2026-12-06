@@ -1,3 +1,4 @@
+import {useI18n} from "../../../i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import OBR, { type Player } from "@owlbear-rodeo/sdk";
 import {
@@ -37,6 +38,7 @@ function viewerFromPlayer(player: Player): StatPermissionViewer {
 }
 
 export function StatTrackerContextMenuApp() {
+  const {t}=useI18n();
   const [token, setToken] = useState<StatTrackedToken | null>(null);
   const [itemId, setItemId] = useState<string | null>(null);
   const [viewer, setViewer] = useState<StatPermissionViewer | null>(null);
@@ -66,9 +68,9 @@ export function StatTrackerContextMenuApp() {
       setToken(readEmbeddedStatToken(item) ?? null);
       setError(null);
     } catch {
-      setError("Impossible de lire les stats du token sélectionné.");
+      setError(t("ui.impossible.de.lire.les.stats.du.token.selectionne"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     let unsubscribePlayer: (() => void) | undefined;
@@ -148,7 +150,7 @@ export function StatTrackerContextMenuApp() {
           return update(current);
         });
         if (!updated) {
-          setError("Aucune configuration de stats n’est liée à ce token.");
+          setError(t("ui.aucune.configuration.de.stats.n.est.liee.a.ce.token"));
           return;
         }
 
@@ -158,13 +160,13 @@ export function StatTrackerContextMenuApp() {
         setError(
           cause instanceof Error
             ? cause.message
-            : "Impossible de modifier les stats du token.",
+            : t("ui.impossible.de.modifier.les.stats.du.token"),
         );
       } finally {
         setBusy(false);
       }
     },
-    [itemId, viewer],
+    [itemId, viewer,t],
   );
 
   const mutateTracker = useCallback(
@@ -186,7 +188,7 @@ export function StatTrackerContextMenuApp() {
   if (!itemId || !viewer) {
     return (
       <main className="stat-tracker-context stat-tracker-context--empty">
-        <p>{error ?? "Chargement des stats…"}</p>
+        <p>{error ?? t("ui.chargement.des.stats")}</p>
       </main>
     );
   }
@@ -197,8 +199,8 @@ export function StatTrackerContextMenuApp() {
         <p>
           {error ??
             (viewer.role === "gm"
-              ? "Aucun tracker configuré pour ce token."
-              : "Aucun tracker modifiable ne vous est attribué sur ce token.")}
+              ? t("ui.aucun.tracker.configure.pour.ce.token")
+              : t("ui.aucun.tracker.modifiable.ne.vous.est.attribue.sur.ce.token"))}
         </p>
       </main>
     );

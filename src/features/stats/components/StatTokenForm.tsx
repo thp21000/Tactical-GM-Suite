@@ -1,3 +1,4 @@
+import {useI18n} from "../../../i18n";
 import { FormEvent, useState } from "react";
 import { Button } from "../../../shared/components/Button";
 import { STAT_TOKEN_TYPE_OPTIONS } from "../services/statLabels";
@@ -14,6 +15,7 @@ type Props = {
 };
 
 export function StatTokenForm({ onCancel, onSubmit, token }: Props) {
+  const {t,ui}=useI18n();
   const [name, setName] = useState(token?.name ?? "");
   const [tokenType, setTokenType] = useState<StatTokenType>(
     token?.tokenType ?? "other",
@@ -45,7 +47,7 @@ export function StatTokenForm({ onCancel, onSubmit, token }: Props) {
   return (
     <form className="stat-form" onSubmit={submit}>
       <label>
-        Nom
+        {t("ui.nom")}
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -54,7 +56,7 @@ export function StatTokenForm({ onCancel, onSubmit, token }: Props) {
       </label>
 
       <label>
-        Type
+        {t("ui.type")}
         <select
           value={tokenType}
           onChange={(event) =>
@@ -63,14 +65,14 @@ export function StatTokenForm({ onCancel, onSubmit, token }: Props) {
         >
           {STAT_TOKEN_TYPE_OPTIONS.map((item) => (
             <option key={item.value} value={item.value}>
-              {item.label}
+              {ui(item.label)}
             </option>
           ))}
         </select>
       </label>
 
       <label className="stat-form__wide">
-        Notes
+        {t("ui.notes")}
         <textarea
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
@@ -79,8 +81,8 @@ export function StatTokenForm({ onCancel, onSubmit, token }: Props) {
       </label>
 
       <div className="stat-form__actions">
-        <Button type="submit">{token ? "Enregistrer" : "Ajouter"}</Button>
-        {onCancel ? <Button onClick={onCancel}>Annuler</Button> : null}
+        <Button type="submit">{token ? t("ui.enregistrer") : t("ui.ajouter")}</Button>
+        {onCancel ? <Button onClick={onCancel}>{t("ui.annuler")}</Button> : null}
       </div>
     </form>
   );
