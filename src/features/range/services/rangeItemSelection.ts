@@ -6,6 +6,7 @@ export async function itemToTrackedItem(item: Item): Promise<RangeTrackedItem | 
   try {
     const bounds: BoundingBox = await OBR.scene.items.getItemBounds([item.id]);
     const normalizedBounds = normalizeObrBounds(bounds);
+    if(!Object.values(normalizedBounds).every(Number.isFinite)||normalizedBounds.width<0||normalizedBounds.height<0)throw Error("Invalid bounds");
     return { id: item.id, itemId: item.id, name: item.name || "Token", center: getBoundsCenter(normalizedBounds), bounds: normalizedBounds };
   } catch {
     return { id: item.id, itemId: item.id, name: item.name || "Token", center: { x: item.position.x, y: item.position.y } };

@@ -15,13 +15,13 @@ export function ReachEquipment({mode,objects,library,isGm,canControl,grid,geomet
  const items=library.flatMap(c=>c.objects).filter(x=>!objects.some(o=>o.id===x.id));
  const distance=(o:ReachObject)=>reachObjectLabel(o,system,language,tr("contact"));
  const penalty=(n:number)=>n===0?"0":"−"+Math.abs(n);
- const measurements=reachTargetMeasurements(geometry,others,grid,system==="DND5E"?mode:"center-to-center");
+ const measurements=objects.some(o=>o.show)&&!pending?reachTargetMeasurements(geometry,others,grid,system==="DND5E"?mode:"center-to-center"):[];
  return <div className="reach-equipment">
   {system==="DND5E"?<p className="range-warning">{tr("dndReachHelp")}</p>:null}
   {isGm?<button type="button" className="range-primary" aria-expanded={adding} onClick={()=>setAdding(v=>!v)}><Plus size={14}/>{tr("equipObject")}</button>:null}
   {adding&&isGm?<div className="range-fields"><label className="range-field">{tr("chooseObject")}<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">{tr("chooseObject")}</option>{library.map(c=><optgroup key={c.id} label={c.name}>{c.objects.filter(o=>items.some(i=>i.id===o.id)).map(o=><option key={o.id} value={o.id}>{o.name} · {distance(o)}</option>)}</optgroup>)}</select></label><button type="button" disabled={!items.some(i=>i.id===selected)} onClick={()=>{const obj=items.find(i=>i.id===selected);if(obj)onChange(old=>old.some(o=>o.id===obj.id)?old:[...old,{...obj,show:false}]);setSelected("");setAdding(false);}}>{tr("confirm")}</button></div>:null}
   {objects.map(o=>{
-   const factors=reachFactors(o,grid,system);
+   const factors=o.show?reachFactors(o,grid,system):[];
    return <section className="reach-object" key={o.id}>
     <div className="reach-object-header"><div><strong>{o.id===FIST.id?tr("fist"):o.name}</strong><small>{distance(o)}</small></div><button className="range-toggle" type="button" aria-pressed={o.show} disabled={!canControl} onClick={()=>onToggleShow(o.id,!o.show)}><Crosshair size={14}/>{tr("reachCircles")}</button>{o.id!==FIST.id&&isGm?<button className="range-icon" type="button" aria-label={tr("removeObject")+" "+o.name} onClick={()=>onChange(old=>old.filter(x=>x.id!==o.id))}><Trash2 size={14}/></button>:null}</div>
     {o.description?<p className="reach-description">{o.description}</p>:null}

@@ -5,10 +5,11 @@ import { isObrReady } from "../../../core/obr/obrReady";
 const empty={items:[] as Item[],itemsReady:false};
 export function useObrSceneItems(isReady:boolean){
   const [snapshot,setSnapshot]=useState(empty);
+  const [sceneEpoch,setSceneEpoch]=useState(0);
   const refreshRef=useRef<()=>void>(()=>undefined);
   const refreshItems=useCallback(()=>refreshRef.current(),[]);
   useEffect(()=>{
-    setSnapshot(empty);
+    setSnapshot(empty);setSceneEpoch(n=>n+1);
     if(!isReady||!isObrReady())return;
     let active=true,revision=0,sceneReady:boolean|undefined;
     const refresh=async()=>{
@@ -29,11 +30,11 @@ export function useObrSceneItems(isReady:boolean){
     });
     const offReady=OBR.scene.onReadyChange(ready=>{
       if(!active)return;
-      revision++;sceneReady=ready;setSnapshot(empty);
+      revision++;sceneReady=ready;setSnapshot(empty);setSceneEpoch(n=>n+1);
       if(ready)void refresh();
     });
     void refresh();
     return()=>{active=false;revision++;refreshRef.current=()=>undefined;offItems();offReady();};
   },[isReady]);
-  return {...(isReady?snapshot:empty),refreshItems};
+  return {...(isReady?snapshot:empty),sceneEpoch,refreshItems};
 }

@@ -13,7 +13,8 @@ import {updateRangeToken,RANGE_POINT_TOOL,RANGE_POINT_MODE,RANGE_SOURCE_MODE} fr
 import {readRangeTokenProfile,movementRadii,selectedRangeOrigin,RANGE_TOKEN_PROFILE_KEY,DND_RANGE_TOKEN_PROFILE_KEY,type RangePoint} from "./rangeTokenProfile";
 import {formatDistance,validDpi} from "./rangeUnits";
 import {createMeasurement} from "./rangeGeometry";
-import {itemsToTrackedItems} from "./rangeItemSelection";
+import {itemToTrackedItem} from "./rangeItemSelection";
+import {createRangeGeometryCache,geometryInputs,geometryInputsSignature} from "./rangeGeometryCache";
 import {arrowGeometry} from "./rangeArrowGeometry";
 import {reachFactors,reachFactorLabel} from "./reachModel";
 import {formatNumber} from "./rangeUnits";
@@ -92,26 +93,36 @@ export function setupRangeOverlayBackground(){
    });
   };
   void register().catch(report);
-  let timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false,revision=0,sceneSignature="",memberSignature="";
-  const schedule=()=>{revision++;if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>void flush(),100);};
+  const geometryCache=createRangeGeometryCache(itemToTrackedItem);
+  let timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false,revision=0,sceneSignature="",memberSignature="",geometryScope="",playerSignature="";
+  const schedule=()=>{revision++;geometryCache.cancelPending();if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>void flush(),100);};
   async function flush(){
-   timer=undefined;if(running){dirty=true;return;}running=true;const epoch=revision;
+   timer=undefined;if(running){dirty=true;return;}running=true;const epoch=revision,roomId=OBR.room.id;
+   const valid=()=>epoch===revision&&OBR.room.id===roomId;
    try{
     if(!await OBR.scene.isReady())return;
-    const isGm=await OBR.player.getRole()==="GM";
-    const existing=(await OBR.scene.local.getItems()).filter(i=>i.metadata[KEY]!==undefined);
+    const [role,playerId]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
+    if(!valid())return;
+    playerSignature=JSON.stringify([playerId,role]);
+    const isGm=role==="GM";
+    const existing=await OBR.scene.local.getItems(i=>i.metadata[KEY]!==undefined);
     const desired:Plan[]=[];
     {
      const state=await readInitiativeState(),system=await readGameSystem();
      const members=rangeParticipantMap(state);
-     const items=await visibleMembers(state,isGm);
-     const playerId=await OBR.player.getId();
+     const sceneItems=await OBR.scene.items.getItems();
+     const items=sceneItems.filter(isSupportedTacticalTokenItem).filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,isGm));
      const sourceIds=new Set(items.filter(i=>rangeSourceVisible(members.get(i.id),i.visible!==false,isGm)||canControlRange(isGm,playerId,i,members.get(i.id))).map(i=>i.id));
      const [dpi,scale,gridType]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.grid.getType()]);
      const grid={dpi,rawScale:scale.raw,gridType},language=readPreferences().language,cell=validDpi(dpi)?dpi:100;
      const profiles=new Map(items.map(item=>[item.id,effectiveRangeProfile(readRangeTokenProfile(item.metadata,system),state,item.id)]));
      const active=items.filter(i=>{const p=profiles.get(i.id)!;return sourceIds.has(i.id)&&(p.circles||p.arrows||p.ribbon&&!!p.ribbonPoint||p.reachObjects.some(o=>o.show));});
-     const geometry=active.length?await itemsToTrackedItems(active.some(i=>profiles.get(i.id)!.arrows)?items:active):[];
+     const nextScope=JSON.stringify([roomId,role,playerId,dpi,scale.raw,gridType]);
+     if(nextScope!==geometryScope){geometryScope=nextScope;geometryCache.clear();}
+     if(!valid())return;
+     const wanted=active.some(i=>profiles.get(i.id)!.arrows)?items:active;
+     const geometry=await geometryCache.resolve(geometryInputs(wanted,sceneItems));
+     if(!geometry||!valid())return;
      const byId=new Map(geometry.map(g=>[g.itemId,g]));
      for(const item of active){
       const p=profiles.get(item.id)!,origin=byId.get(item.id);
@@ -161,7 +172,7 @@ export function setupRangeOverlayBackground(){
       }
      }
     }
-    if(epoch!==revision)return;
+    if(!valid())return;
     const byKey=new Map(desired.map(p=>[p.key,p])),kept=new Set<string>(),remove:string[]=[];
     for(const i of existing){
      const m=i.metadata[KEY] as {key?:string;signature?:string}|undefined;
@@ -170,7 +181,7 @@ export function setupRangeOverlayBackground(){
      else kept.add(plan.key);
     }
     if(remove.length)await OBR.scene.local.deleteItems(remove);
-    if(epoch!==revision)return;
+    if(!valid())return;
     const add=desired.filter(p=>!kept.has(p.key)).map(p=>p.build());
     if(add.length)await OBR.scene.local.addItems(add);
    }catch(error){console.warn("[Range overlays]",error);}
@@ -181,14 +192,15 @@ export function setupRangeOverlayBackground(){
    if(signature!==memberSignature){memberSignature=signature;schedule();}
   });
   OBR.scene.items.onChange(items=>{
-   const signature=JSON.stringify(items.filter(isSupportedTacticalTokenItem).map(i=>[i.id,i.visible,i.position,i.scale,i.rotation,i.metadata[RANGE_TOKEN_PROFILE_KEY],i.metadata[DND_RANGE_TOKEN_PROFILE_KEY],i.metadata[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+   const tokens=items.filter(isSupportedTacticalTokenItem);
+   const signature=JSON.stringify([geometryInputsSignature(geometryInputs(tokens,items)),tokens.map(i=>[i.id,i.metadata[RANGE_TOKEN_PROFILE_KEY],i.metadata[DND_RANGE_TOKEN_PROFILE_KEY],i.metadata[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
    if(signature!==sceneSignature){sceneSignature=signature;schedule();}
   });
   subscribeGameSystem(schedule);
   window.addEventListener("storage",event=>{if(event.key===null||event.key.endsWith("preferences"))schedule();});
-  OBR.scene.grid.onChange(schedule);
-  OBR.scene.onReadyChange(ready=>{sceneSignature="";if(ready)schedule();else revision++;});
-  OBR.player.onChange(schedule);
+  OBR.scene.grid.onChange(()=>{geometryCache.clear();geometryScope="";schedule();});
+  OBR.scene.onReadyChange(ready=>{geometryCache.clear();geometryScope="";sceneSignature="";if(ready)schedule();else revision++;});
+  OBR.player.onChange(player=>{const signature=JSON.stringify([player.id,player.role]);if(signature===playerSignature)return;playerSignature=signature;geometryCache.clear();geometryScope="";schedule();});
   schedule();
  });
 }

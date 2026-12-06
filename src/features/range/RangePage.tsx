@@ -1,5 +1,5 @@
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useState,useRef} from "react";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {Ruler,Footprints,Crosshair,Layers} from "lucide-react";
 import type {ObrReadyState} from "../../core/obr/obrReady";
@@ -9,7 +9,8 @@ import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {useObrGridScale} from "./hooks/useObrGridScale";
 import {useObrSceneItems} from "./hooks/useObrSceneItems";
-import {itemsToTrackedItems} from "./services/rangeItemSelection";
+import {itemToTrackedItem} from "./services/rangeItemSelection";
+import {createRangeGeometryCache,geometryInputs,geometryInputsSignature} from "./services/rangeGeometryCache";
 import {canControlRange} from "./services/rangeControlPermissions";
 import {updateRangeTurnToken,toggleRangeReach} from "./services/rangeTokenActions";
 import {updateRangeToken,prepareRangePoint} from "./services/rangeTokenActions";
@@ -73,17 +74,25 @@ export function RangePage({obr}:{obr:ObrReadyState}){
  const tracked=useMemo(()=>[...all].sort((a,b)=>Number(b.id===activeId)-Number(a.id===activeId)||tokenName(a).localeCompare(tokenName(b),language)),[all,language,members,activeId]);
  const origin=activeId?visible.find(i=>i.id===activeId):turnKey?undefined:selectedRangeOrigin(visible,system);
  const targets=visible.filter(i=>i.id!==origin?.id&&readRangeTokenProfile(i.metadata,system).target);
- const needsGeometry=view==="distance"?tracked.some(i=>readRangeTokenProfile(i.metadata,system).distances||readRangeTokenProfile(i.metadata,system).ribbon):view==="reach"&&visible.length>0;
+ const profiles=useMemo(()=>new Map(all.map(i=>[i.id,effectiveRangeProfile(readRangeTokenProfile(i.metadata,system),encounter,i.id)])),[all,system,encounter]);
+ const needsGeometry=view==="distance"?visible.some(i=>{const p=profiles.get(i.id)!;return p.distances||p.ribbon;}):view==="reach"&&visible.some(i=>profiles.get(i.id)!.reachObjects.some(o=>o.show));
  const geometryItems=needsGeometry?visible:[];
- // Only geometry changes trigger expensive bounds lookups, not Stats counters.
- const signature=JSON.stringify(geometryItems.map(i=>[i.id,i.name,i.position,i.scale,i.rotation,i.visible,"image" in i?i.image:null,"grid" in i?i.grid:null]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+ // Cache is scoped to the currently loaded scene, role and grid. The
+ // geometry list changes only for the affected native transforms.
+ const scope=JSON.stringify([obr.isReady?OBR.room.id:"",scene.sceneEpoch,role,playerId,grid.dpi,grid.rawScale,grid.gridType]);
+ const inputs=geometryInputs(geometryItems,scene.items);
+ const signature=JSON.stringify([scope,geometryInputsSignature(inputs)]);
+ const cache=useMemo(()=>createRangeGeometryCache(itemToTrackedItem),[]);
+ const scopeRef=useRef<string|undefined>(undefined);
  const [geometry,setGeometry]=useState<{signature:string;items:RangeTrackedItem[]}>({signature:"",items:[]});
+ useEffect(()=>()=>cache.clear(),[cache]);
  useEffect(()=>{
   let active=true;
-  if(!geometryItems.length){setGeometry({signature,items:[]});return;}
-  void itemsToTrackedItems(geometryItems).then(items=>{if(active)setGeometry({signature,items});}).catch(()=>{if(active)setGeometry({signature,items:[]});});
-  return()=>{active=false;};
- },[signature]);
+  if(scopeRef.current!==scope){cache.clear();scopeRef.current=scope;}
+  if(!inputs.length){cache.clear();setGeometry({signature,items:[]});return;}
+  void cache.resolve(inputs).then(items=>{if(active&&items)setGeometry({signature,items});}).catch(()=>{if(active)setGeometry({signature,items:[]});});
+  return()=>{active=false;cache.cancelPending();};
+ },[signature,cache]);
  const resolved=useMemo(()=>new Map((geometry.signature===signature?geometry.items:[]).map(i=>[i.itemId,i])),[geometry,signature]);
  const isGm=role==="GM";
  async function change(id:string,patch:Partial<RangeTokenProfile>){
@@ -127,7 +136,7 @@ export function RangePage({obr}:{obr:ObrReadyState}){
    {view==="reach"&&isGm?<button className="range-primary" type="button" onClick={()=>void openReachLibrary().catch(e=>setError(String(e)))}><Layers size={15}/>{tr("reachLibrary")}</button>:null}
    {error?<div className="core-ws-surface core-ws-error" role="alert">{tr("saveError")} {error}</div>:null}
    {!ready?<p role="status">{tr(obr.isReady?"loading":"offline")}</p>:!tracked.length?<div className="core-ws-surface"><p>{tr("noTracked")}</p></div>:tracked.map(item=><RangeTokenCard key={JSON.stringify([item.id,view,turnKey,system])} id={item.id} combatFocus={!!turnKey} current={item.id===activeId} name={tokenName(item)} type={members.get(item.id)?.type??readEmbeddedStatToken(item)?.tokenType??"other"} hidden={!rangeParticipantVisible(members.get(item.id),item.visible!==false,isGm)}
-    profile={effectiveRangeProfile(readRangeTokenProfile(item.metadata,system),encounter,item.id)} view={view} isGm={isGm} canControl={canControlRange(isGm,playerId,item,members.get(item.id))} grid={grid} geometry={resolved.get(item.id)}
+    profile={profiles.get(item.id)!} view={view} isGm={isGm} canControl={canControlRange(isGm,playerId,item,members.get(item.id))} grid={grid} geometry={resolved.get(item.id)}
     others={visible.filter(i=>i.id!==item.id).flatMap(i=>{const g=resolved.get(i.id);return g?[{...g,name:tokenName(i)}]:[];})}
     isOrigin={origin?.id===item.id} isTarget={targets.some(i=>i.id===item.id)} geometryPending={needsGeometry&&geometry.signature!==signature}
     armed={armed===item.id} library={isGm?library:[]} onReachChange={fn=>void changeReach(item.id,fn)} onToggleReach={(objectId,show)=>void toggleReach(item.id,objectId,show)} onPatch={patch=>void change(item.id,patch)} onPoint={()=>void point(item.id)}/>)}

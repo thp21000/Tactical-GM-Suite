@@ -77,3 +77,7 @@ Service de calcul Stats pur, projection Initiative distincte, réutilisation d'u
 ## 0.4.46 — Bibliothèques de portée locales
 
 Catalogues PF2e/D&D dans IndexedDB par salle, migration GM après validation et copie locale, petit marqueur dans la room. Équipements déjà copiés sur les tokens inchangés. Les modifications du catalogue ne publient plus ses objets dans la room. Exports Distances/globaux et sauvegardes automatiques compatibles ; anciens fichiers convertis à l’import. Tester changement de navigateur, migration, conflit, équipement, quota et passage PF2e/D&D. Le catalogue est propre au navigateur ; conserver des exports externes et recharger les clients anciens.
+
+## 0.4.47 — Cache géométrique
+
+Cache de bounds en mémoire par contexte, invalidé sur changement de géométrie native, grille, scène ou rôle. Maximum 512 entrées et huit lectures simultanées par cache ; les résultats obsolètes et repli sans bounds ne sont pas mis en cache. Pas de nouvelle métadonnée ni changement de règles. Vérifier les flèches et cercles pendant déplacements rapides, rotation, redimensionnement, attache, changement de scène/grille/rôle, compte joueur et grande scène. Les gains réels restent à mesurer.

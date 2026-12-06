@@ -1259,3 +1259,46 @@ test("reach library migration preserves both systems, rejects loss and protects 
  assert.equal(reachLibraryField("PF2E"),"reachCategories");assert.equal(reachLibraryField("DND5E"),"dndReachCategories");
  assert.notEqual(reachLibraryKey("a"),reachLibraryKey("b"));
 });
+
+test("range geometry cache reuses unchanged bounds, ignores metadata, and invalidates only moved tokens",async()=>{
+ const {geometryInputs,geometryInputsSignature,createRangeGeometryCache}=await import("../src/features/range/services/rangeGeometryCache.ts");
+ const item=(id,x=0)=>({id,type:"IMAGE",layer:"CHARACTER",position:{x,y:0},scale:{x:1,y:1},rotation:0,visible:true,image:{url:"x",width:100,height:100},grid:{dpi:100},metadata:{}});
+ const a=item("a"),b=item("b",100),c=item("c",200);
+ const calls=[];
+ const cache=createRangeGeometryCache(async i=>{calls.push(i.id);const x=i.position.x;return {id:i.id,itemId:i.id,name:i.id,center:{x,y:0},bounds:{minX:x-50,minY:-50,maxX:x+50,maxY:50,width:100,height:100}};});
+ const before=geometryInputs([a,b,c]);
+ assert.equal((await cache.resolve(before)).length,3);assert.deepEqual(calls,["a","b","c"]);
+ calls.length=0;
+ const changed=geometryInputs([{...a,metadata:{hp:10}},{...b,position:{x:150,y:0}},c]);
+ assert.equal(geometryInputsSignature(geometryInputs([{...a,metadata:{hp:8}},b,c])),geometryInputsSignature(before));
+ const updated=await cache.resolve(changed);assert.deepEqual(calls,["b"]);assert.equal(updated[1].center.x,150);
+ calls.length=0;await cache.resolve(changed);assert.deepEqual(calls,[]);
+ cache.clear();await cache.resolve(changed);assert.deepEqual(calls,["a","b","c"]);
+ const child={...a,attachedTo:"b"};
+ assert.notEqual(geometryInputs([child],[child,b])[0].key,geometryInputs([child],[child,{...b,rotation:90}])[0].key);
+ assert.equal(geometryInputs([child],[child])[0].cacheable,false);
+ assert.equal(geometryInputs([child],[child,{...b,attachedTo:"a"}])[0].cacheable,false);
+});
+test("range geometry cache never reuses a failed bounds fallback or an obsolete request",async()=>{
+ const {geometryInputs,createRangeGeometryCache}=await import("../src/features/range/services/rangeGeometryCache.ts");
+ const item={id:"a",type:"IMAGE",layer:"CHARACTER",position:{x:0,y:0},scale:{x:1,y:1},rotation:0,visible:true};
+ const inputs=geometryInputs([item]);
+ let calls=0;
+ const fallback=createRangeGeometryCache(async i=>{calls++;return {id:i.id,itemId:i.id,name:i.id,center:{x:0,y:0}};});
+ await fallback.resolve(inputs);await fallback.resolve(inputs);assert.equal(calls,2);
+ let release,entered;
+ const started=new Promise(resolve=>{entered=resolve;});
+ const cache=createRangeGeometryCache(async i=>{calls++;if(calls===3){entered();await new Promise(resolve=>{release=resolve;});}
+ return {id:i.id,itemId:i.id,name:i.id,center:{x:0,y:0},bounds:{minX:0,minY:0,maxX:1,maxY:1,width:1,height:1}};});
+ const pending=cache.resolve(inputs);await started;cache.clear();const next=cache.resolve(inputs);release();
+ assert.equal(await pending,undefined);assert.equal((await next).length,1);assert.equal(calls,4);
+});
+test("range geometry cache bounds simultaneous lookups and evicts nonrequested tokens",async()=>{
+ const {geometryInputs,createRangeGeometryCache}=await import("../src/features/range/services/rangeGeometryCache.ts");
+ const items=Array.from({length:25},(_,i)=>({id:String(i),type:"IMAGE",layer:"CHARACTER",position:{x:i,y:0},scale:{x:1,y:1},rotation:0,visible:true}));
+ let concurrent=0,peak=0,calls=0;
+ const cache=createRangeGeometryCache(async i=>{calls++;peak=Math.max(peak,++concurrent);await Promise.resolve();concurrent--;return {id:i.id,itemId:i.id,name:i.id,center:{x:0,y:0},bounds:{minX:0,minY:0,maxX:1,maxY:1,width:1,height:1}};},512,8);
+ await cache.resolve(geometryInputs(items));assert.equal(calls,25);assert.equal(peak,8);
+ await cache.resolve(geometryInputs(items.slice(0,1)));assert.equal(calls,25);
+ await cache.resolve(geometryInputs(items.slice(0,2)));assert.equal(calls,26);
+});

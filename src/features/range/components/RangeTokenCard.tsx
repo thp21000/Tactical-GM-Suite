@@ -25,10 +25,10 @@ export function RangeTokenCard({combatFocus,current,id,name,type,hidden,profile:
  const Icon=type==="pc"?User:type==="npc"?Users:type==="enemy"?Swords:Box;
  const fmt=(n:number,u:RangeDistanceUnit)=>formatNumber(n,language)+" "+tr("unitShort."+u);
  const unitSelect=(value:RangeDistanceUnit,change:(value:RangeDistanceUnit)=>void)=><select value={value} disabled={!canControl} onChange={e=>change(e.target.value as RangeDistanceUnit)}>{rangeUnits.map(u=><option key={u} value={u}>{tr("unit."+u)}</option>)}</select>;
- const results=geometry?others.map(target=>createMeasurement(geometry,target,grid,{measurementMode:p.mode,defaultUnit:p.distanceUnit,presets:[],rangeOverride:p.reachValue,rangeOverrideUnit:p.reachUnit})).sort((a,b)=>a.distancePixels-b.distancePixels||a.target.name.localeCompare(b.target.name,language)):[];
+ const results=view==="distance"&&canSeeDetails&&p.distances&&!geometryPending&&geometry?others.map(target=>createMeasurement(geometry,target,grid,{measurementMode:p.mode,defaultUnit:p.distanceUnit,presets:[],rangeOverride:p.reachValue,rangeOverrideUnit:p.reachUnit})).sort((a,b)=>a.distancePixels-b.distancePixels||a.target.name.localeCompare(b.target.name,language)):[];
  const ribbonTarget=p.ribbonPoint?{id:"point",itemId:"point",name:tr("point"),center:p.ribbonPoint}:undefined;
- const ribbonDistance=geometry&&ribbonTarget?formatDistance(createMeasurement(geometry,ribbonTarget,grid,{measurementMode:dnd&&p.mode==="square-grid"?"square-grid":"center-to-center",defaultUnit:p.distanceUnit,presets:[]}),p.distanceUnit,language):"—";
- const radii=movementRadii(p,grid,system);
+ const ribbonDistance=view==="distance"&&p.ribbon&&canSeeDetails&&geometry&&ribbonTarget?formatDistance(createMeasurement(geometry,ribbonTarget,grid,{measurementMode:dnd&&p.mode==="square-grid"?"square-grid":"center-to-center",defaultUnit:p.distanceUnit,presets:[]}),p.distanceUnit,language):"—";
+ const radii=view==="movement"&&open?movementRadii(p,grid,system):[];
  return <article className="range-token core-ws-surface" data-hidden={hidden} data-current={current}>
   <button className="range-token-head" type="button" aria-expanded={open} disabled={!canSeeDetails} onClick={toggleOpen}><Icon size={18}/><span><strong>{name}</strong><small>{t("initiative.type_"+type)}{hidden?" · "+tr("hiddenToken"):""}{current?" · "+t("initiative.active"):""}{view==="reach"?"":isOrigin?" · "+tr("origin"):isTarget?" · "+tr("targetTag"):""}</small></span>{hidden?<EyeOff size={15}/>:null}<ChevronDown size={16} style={{transform:open?"none":"rotate(-90deg)"}}/></button>
   {!canSeeDetails?null:view==="distance"?<>
