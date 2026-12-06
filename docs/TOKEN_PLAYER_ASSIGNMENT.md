@@ -1,6 +1,6 @@
 # Assignation Core token → joueur
 
-Documentation 0.4.24 — code 0.4.23. L'assignation appartient au Core et existe indépendamment du suivi Stats. Service : src/core/tokens/tokenPlayerAssignment.ts ; clé fr.quentin.tactical-gm-suite/token-player-assignment.
+Documentation de référence — version 0.4.72, 6 décembre 2026. L'assignation appartient au Core et existe indépendamment du suivi Stats. Service : src/core/tokens/tokenPlayerAssignment.ts ; clé fr.quentin.tactical-gm-suite/token-player-assignment.
 
 ```ts
 { version: 1, playerId?: string, playerName?: string, updatedAt: string }

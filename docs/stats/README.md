@@ -1,6 +1,6 @@
 # Stats et Conditions — référence consolidée
 
-Code 0.4.23, documentation 0.4.25 (6 décembre 2026).
+Documentation de référence — version 0.4.72, 6 décembre 2026.
 Pour les procédures utilisateur et exemples complets : [guide principal](../../README.md#stats).
 Pour la persistance transversale et les flux SDK : [architecture](../ARCHITECTURE.md).
 
@@ -24,7 +24,7 @@ La vue MJ Tokens/Presets/Réglages reste compacte ; recherche insensible aux acc
 
 ## Persistance et édition
 
-statTokenSceneLinks.ts normalise et lit stats-token-link ; statEmbeddedProfileActions.ts écrit le profil. Le type, les trackers, les conditions, le nom, les notes, le groupe, les timestamps, l'état de suivi et le miroir historique d'assignation y sont conservés. Le profil embarqué propre est prioritaire. L'assignation Core prime, même vide. Retirer du suivi n'efface pas les conditions ou la configuration. Les copies natives reprennent les métadonnées ; sourceItemId distingue les instances, y compris si un ID logique est partagé.
+statTokenSceneLinks.ts normalise et lit stats-token-link ; statEmbeddedProfileActions.ts écrit le profil. Le type, les trackers, les conditions, le nom, les références aux notes privées, le groupe, les timestamps, l'état de suivi et le miroir historique d'assignation y sont conservés. Le profil embarqué propre est prioritaire. L'assignation Core prime, même vide. Retirer du suivi n'efface pas les conditions ou la configuration. Les copies natives reprennent les métadonnées ; sourceItemId distingue les instances, y compris si un ID logique est partagé.
 
 Le MJ peut modifier la structure des trackers et les presets. Le joueur lié contrôle uniquement les trackers canPlayerEdit, via Stats ou son clic droit. Le menu rapide ne propose ni suppression ni modification structurelle. statPlayerActions.ts limite les mises à jour rapides aux valeurs et états permis ; la modification est effectuée sur le profil courant dans le callback SDK. La vue de contrôle joueur ne dépend pas de visibility mais de canPlayerEdit et de l'assignation. Aucun joueur ne publie le cache de salle Stats.
 
@@ -61,17 +61,17 @@ Tous les chemins de ce tableau sont relatifs à src/features/stats/.
 | services/statTokenSceneLinks.ts, statEmbeddedProfileActions.ts, statPlayerActions.ts | Profil durable et mutations autorisées |
 | context/StatTrackerContextMenuApp.tsx | Stats rapide |
 | context/StatConditionContextAccessGate.tsx, StatConditionContextMenuApp.tsx | Autorisation de salle et édition Conditions |
-| background/setupStatBackground.ts | Menus permanents, préchargement, audio, observateurs |
+| background/setupStatBackground.ts | Menus permanents, audio, observateurs |
 | services/statTokenOverlayObrSync.ts → statDockSync.ts | Entrée de rendu du dock |
 | services/statDockLayout.ts, statDockRender.ts, statDockTextMeasure.ts, statDockReconcile.ts | Géométrie, rendu, cache de mesure, diff |
 | services/statDockAutoSync.ts | Observateur permanent unique de reconstruction automatique Stats |
 | services/statConditionCatalog.ts, statConditionStorage.ts, statConditionContextActions.ts, statConditionDerivations.ts | Catalogue, normalisation, interactions et dérivations |
 | services/statConditionInitiativeSync.ts | Durées liées aux rencontres et rounds |
 | services/statConditionBadgeLayout.ts, statDockOccupancy.ts, statConditionOverlayObrSync.ts, statConditionOverlayAutoSync.ts | Placement et rendu des badges, observateur indépendant |
-| services/statTrackerIcons.ts, statAssetPreload.ts | Registre des icônes et cache des PNG |
+| services/statTrackerIcons.ts, statConditionAssets.ts | Registre des icônes et miniatures UI |
 | services/statTrackerSoundCatalog.json, statTrackerSounds.ts, statTrackerSoundPolicy.ts, statTrackerSoundBroadcast.ts | Registre et émission/réception audio |
 
-Les anciens renderers statTokenOverlayObrSyncV12–V23 et le hook useStatTokenOverlayAutoSync sont conservés dans le code pour diagnostic, mais ne sont pas la chaîne automatique active. Le background est désormais le seul observateur automatique du dock. Les vues de modification écrivent le profil, sans relancer une deuxième reconstruction systématique.
+Les anciens renderers statTokenOverlayObrSyncV12–V23 et le hook useStatTokenOverlayAutoSync ont été retirés ; Git conserve leur historique. Le background est désormais le seul observateur automatique du dock. Les vues de modification écrivent le profil, sans relancer une deuxième reconstruction systématique.
 
 ## Contrats de rendu et synchronisation
 
@@ -79,16 +79,16 @@ Les objets du dock sont créés dans leur état final sur ATTACHMENT, sans Label
 
 Public est partagé ; privé/MJ reste local au MJ pour les overlays Stats et Conditions. La visibilité des panneaux n'est pas identique à celle de la carte. Lorsqu'un token est invisible, la chaîne doit supprimer ses affichages et les reconstruire à la réactivation. Les conditions ne créent jamais un dock ; l'occupation du dock/nom peut uniquement déplacer leurs badges indépendants.
 
-Depuis 0.4.23 : publication Stats limitée aux éditions utilisateur, comparaison canonique du payload de salle hors timestamp d'enveloppe, écriture séquentielle. Les observateurs de dock/badges utilisent debounce 250 ms, espacement 200 ms entre sources en attente et mutations badges par lots. Les signatures évitent les mises à jour sans effet. Ne pas restaurer l'ancien double auto-sync. Les délais ne constituent pas une limite réseau officielle.
+Publication Stats limitée aux éditions utilisateur, comparaison canonique du payload de salle hors timestamp d'enveloppe, écriture séquentielle. Les observateurs de dock/badges utilisent debounce 250 ms, espacement 200 ms entre sources en attente et mutations badges par lots. Les signatures évitent les mises à jour sans effet. Ne pas restaurer l'ancien double auto-sync. Les délais ne constituent pas une limite réseau officielle.
 
-## Ressources de production et documentation spécialisée
+## Ressources et documentation spécialisée
 
 - [Spécification visuelle du Stat Dock](STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1.md) : dimensions, style, audiences, contraintes du renderer.
-- [Catalogue maître Conditions](CONDITIONS_MASTER_CATALOG_V1.md) : 46 IDs, textes et production des médaillons.
+- [Catalogue maître Conditions](CONDITIONS_MASTER_CATALOG_V1.md) : 46 IDs et modèles de valeur.
 - [Runtime Conditions](CONDITIONS_RUNTIME_SYNC.md) et [dérivations](CONDITION_DERIVATIONS.md) : comportement et limites.
-- [Audio](STAT_AUDIO_FEEDBACK_V1.md) et [prompts d'icônes](Prompt/README.md) : ressources originales, registre et conventions de génération.
+- [Audio](STAT_AUDIO_FEEDBACK_V1.md) : ressources originales, registre et règles runtime.
 
-Les quatre familles d'icônes ont un rôle de classement uniquement. Le registre statTrackerIcons.ts déclare labels et accents ; il charge les PNG réellement livrés. Inventaire actuel : 62 PNG, 63 WAV/MP3, 63 prompts historiques (rubis non livré). Le background précharge les Conditions puis les Trackers avec concurrence limitée. Les scripts de build produisent les variantes couleur/gris/saturation, les cadres, jauges, tracés de polices et copies audio, sans remplacer les fichiers d'origine.
+Les quatre familles d'icônes ont un rôle de classement uniquement. Le registre statTrackerIcons.ts déclare labels et accents ; il charge les PNG réellement livrés. Inventaire actuel : 62 PNG de trackers, 46 PNG de conditions, 63 fichiers WAV/MP3. Les miniatures UI de 256 px sont chargées à la demande ; pas de préchargement massif. Les scripts de build produisent les variantes couleur/gris/saturation, les cadres, jauges, tracés de polices et copies audio, sans remplacer les fichiers d'origine.
 
 ## Validation
 
@@ -98,18 +98,12 @@ Voir [recette commune](../VALIDATION.md). Les tests du dépôt couvrent les calc
 
 Le champ dndPresets conserve une famille de modèles indépendante. Inspiration, concentration, dés de vie et réussites/échecs contre la mort sont des trackers manuels. Les emplacements de sorts sont facultatifs, avec maximums à renseigner. Aucun changement de système ne supprime les trackers existants. Voir [D&D](../features/DND5E_2014.md).
 
-## 0.4.41 — Notes privées locales
+## Stockage local et compactage
 
-Notes des tokens liés migrées dans IndexedDB, référence opaque conservée sur le token, édition indépendante, conservation des copies lors de duplication, export/import Stats et global, contrôle des conflits. Les notes historiques des tokens non liés et conditions restent inchangées. Tester migration, modification, duplication, retrait/réajout, restauration, absence de stockage dans un autre navigateur et comportement joueur. Le stockage local est propre au navigateur ; conserver des exports externes. Pas de purge automatique des références historiques.
+Les presets PF2e/D&D sont stockés dans IndexedDB par salle ; la migration des anciens presets partagés ne retire la copie de salle qu'après écriture locale vérifiée. Les notes des tokens liés et les textes note/source des conditions liées sont dans IndexedDB, avec référence opaque et export/import de la bibliothèque privée. Les autres données des profils ne deviennent pas secrètes par masquage.
 
-## 0.4.42 — Valeurs vitales et synchronisation
+Les profils synchronisés sur les objets sont l'autorité. statRoomCompaction et son service background ne retirent une copie de salle que si le profil embarqué du même objet et ID est au moins aussi récent et de contenu équivalent. Les groupes, profils manuels, copies divergentes ou hors scène sont conservés. Les réglages partagés omettent les valeurs par défaut ; le lecteur les reconstitue. Le service utilise les événements mutualisés et des gardes de portée avant publication. Voir [sauvegardes](../features/BACKUP.md).
 
-Service de calcul Stats pur, projection Initiative distincte, réutilisation d'un instantané de scène par mutation et durées de conditions mises à jour par lots de 40 maximum sur les drafts. Règles PF2e/D&D, profils et stockage inchangés. Tester les tours, groupe, fin de combat, retrait de suivi, 0 PV D&D, durées et implications, concurrence joueur/MJ, changement de scène et le quota de requêtes. Les métadonnées numériques ne sont pas encore privées.
+## Synchronisation des valeurs et conditions
 
-## 0.4.43 — Textes privés des conditions
-
-Migration des champs historiques note/source des conditions canoniques liées dans IndexedDB, référence opaque par condition et lecture MJ dans le menu contextuel. Les exports utilisent la bibliothèque privée existante et les imports valident les références. Valeurs, durées, identités des conditions et règles inchangées. Vérifier les anciennes conditions, la duplication, le changement de navigateur et les imports ; les valeurs numériques et conditions MJ complètes restent à migrer.
-
-## 0.4.44 — Optimisation overlays
-
-Regroupement des lectures SDK par collection physique et projection unique des trackers. Les durées sans effet visuel ne déclenchent plus de reconstruction des badges. Profils masqués : aucune nouvelle publication de graphismes publics ; retrait des anciens graphismes lors de la synchronisation. Tester le masquage/démasquage, token natif invisible, suppression de profil, changement de rôle/scène, passage public/privé, mouvement, durée et valeur des conditions. Les statistiques brutes restent dans leur stockage actuel, les anciennes données reçues ne sont pas effacées. Les chiffres de réduction des requêtes sont issus du code, pas de mesures en partie.
+Les PV/CA/PVT utilisent les rôles explicites et le modèle statVitals. Les durées de conditions liées à l'initiative sont modifiées par lots de 40 maximum sur les drafts courants, sans réécriture des autres valeurs ; resynchronisation au retour de scène et au passage au rôle MJ. Les badges et docks mutualisent les lectures par collection, utilisent des signatures visuelles, ignorent les changements sans effet de rendu et limitent les graphismes publics sur tokens masqués. Les valeurs numériques brutes restent partagées.

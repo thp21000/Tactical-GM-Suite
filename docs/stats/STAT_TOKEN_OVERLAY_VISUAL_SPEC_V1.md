@@ -1,7 +1,6 @@
 # STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1
 
-> Statut : **direction visuelle validée / implémentation active, stabilisation technique en cours**  
-> Date de remise à niveau : **6 décembre 2026 — documentation 0.4.24, code 0.4.23**  
+> Documentation de référence — version 0.4.72, 6 décembre 2026.
 > Portée : affichage des **trackers Stats sur les tokens Owlbear Rodeo uniquement**.  
 > Hors périmètre : Conditions, édition directe depuis le token, automatisation de règles.
 
@@ -241,7 +240,7 @@ Le dock doit rester visuellement une seule zone même si les items réels sont r
 
 # 14. Architecture d’implémentation
 
-Entrée publique : `statTokenOverlayObrSync.ts` → `statDockSync.ts` (depuis 0.3.67). Les anciens renderers V12–V23 sont historiques, non actifs.
+Entrée publique : `statTokenOverlayObrSync.ts` → `statDockSync.ts` (depuis 0.3.67). Les anciens renderers V12–V23 ont été retirés du code.
 
 - `statDockLayout.ts` : géométrie pure, lignes et audiences, échelle proportionnelle, limite de six trackers par payload d'audience, overflow +N.
 - `statDockRender.ts` : objets Image hébergés, Text natifs et PATH pour les noms thématiques.
@@ -261,44 +260,25 @@ Label est historiquement screen-space et inadapté au zoom du dock. Text natif e
 
 Les objets sont créés dans leur état final sur ATTACHMENT. Plaques à zIndex négatif, icônes et jauges devant les plaques, textes natifs non mutés. Les anciennes règles V17.1 sont historiques. Voir `statDockRender.ts` pour l'ordre exact.
 
-# 17. Historique des itérations utiles
+# 17. État de validation
 
-Les numéros V12→V17 servent de traces de diagnostic, pas de versions produit publiques.
+La CI 0.4.71 est verte ([run 47689395018](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47689395018)). Le rendu réel, les audiences, les copies et le trafic prolongé nécessitent la [recette commune](../VALIDATION.md). Les résultats de CI ne constituent pas une validation de salle.
 
-Principaux apprentissages :
+Les overlays d'un token invisible doivent être retirés puis reconstruits à sa réactivation. Le background est l'unique auto-renderer actif ; les reconstructions sont regroupées (250 ms) et espacées (200 ms entre sources en attente). Voir [Stats](README.md) et [Architecture](../ARCHITECTURE.md).
 
-- V12 : base géométrique et `Text` de scène utile ;
-- essais suivants : amélioration des plaques, mais apparition de problèmes d’empilement ;
-- Label : texte visible mais zoom incorrect ;
-- changement de layer du `Text` : texte disparu ;
-- mutation zIndex du `Text` après création : comportement non fiable ;
-- V17.1 : conserver le `Text` intact et reculer uniquement les éléments graphiques.
-
-Ne pas réintroduire un renderer `Label` global pour résoudre un problème d’empilement : cela réintroduirait le bug de zoom déjà confirmé en vidéo.
-
----
-
-# 18. État de validation
-
-La CI du correctif 0.4.23 est verte ([run 47585838861](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47585838861)). Le rendu réel, les audiences, les copies et le trafic prolongé nécessitent la [recette commune](../VALIDATION.md). Les résultats de CI ne constituent pas une validation de salle.
-
-Depuis 0.4.22, les overlays d'un token invisible doivent être retirés puis reconstruits à sa réactivation. Depuis 0.4.23, le background est l'unique auto-renderer actif ; les reconstructions sont regroupées (250 ms) et espacées (200 ms entre sources en attente). Voir [Stats](README.md) et [Architecture](../ARCHITECTURE.md).
-
-# 19. Séparation avec Conditions
+# 18. Séparation avec Conditions
 
 Les médaillons Conditions sont distincts du Stat Dock et ne déclenchent pas son rendu. Le layout Conditions observe l'occupation réelle des côtés par le dock et le nom. Les règles de placement et de synchronisation sont maintenues dans [Runtime Conditions](CONDITIONS_RUNTIME_SYNC.md).
 
-# 20. Références
+# 19. Références
 
 - `PROJECT_CONTEXT.md`
 - `docs/ARCHITECTURE.md`
 - `docs/stats/README.md`
 - `src/features/stats/services/statTokenOverlayObrSync.ts`
-- `src/features/stats/services/statTokenOverlayObrSyncV12.ts`
-- `src/features/stats/services/statTokenOverlayObrSyncV17.ts`
 - `src/features/stats/services/statRoomSettings.ts`
 
-# 21. Géométrie compacte et nom du token
+# 20. Géométrie compacte et nom du token
 
 - Espaces icône/contenu réduits de moitié ; ROW_GAP 1,25, AUDIENCE_GAP 0,5, correction des insets SVG ; marge cible 7,5 unités au bord visible, sécurité du trait intérieur et correction de surlargeur 73/270 au-delà de la référence CA 125 pour plaques simples. Ces dimensions sont des unités du moteur, pas des pixels écran fixes.
 - Nom du token : bouton T, défaut masqué ; marge spécifique 1,125 × scale (−75 %), fond gris #40434a à 65 % facultatif. Sept polices classiques et huit thématiques : Almendra (Fantasy), Pirata One (Médiéval), Kaushan Script, Sacramento, Audiowide (SF), Creepster (Horreur), Black Ops One (Army), Rubik Dirt (Grunge). Tracés vectoriels latins, fallback Georgia si glyphe indisponible/complexité excessive/échec de chargement.

@@ -1,28 +1,12 @@
 # Conditions — runtime, cache et overlays
 
-> Mise à jour : **6 décembre 2026 — documentation 0.4.24, code 0.4.23**.
+> Documentation de référence — version 0.4.72, 6 décembre 2026.
 
 Ce document décrit le runtime actuel des Conditions après la migration vers le catalogue canonique, la séparation stricte avec l’overlay Stats et les dernières passes de géométrie sur token.
 
-## 1. Préchargement des PNG
+## 1. Assets et chargement
 
-Le background permanent Owlbear lance `preloadStatPngAssets()` dès `OBR.onReady`.
-
-Le préchargement :
-
-- ne bloque jamais l’enregistrement des Context Menus ;
-- charge en priorité les PNG canoniques des Conditions ;
-- charge ensuite les icônes PNG du Stat Tracker ;
-- limite volontairement la concurrence à 4 images ;
-- réutilise le cache HTTP du navigateur pour accélérer les popovers, sous-menus et overlays ouverts ensuite.
-
-Fichiers concernés :
-
-```text
-src/features/stats/services/statAssetPreload.ts
-src/features/stats/services/statConditionAssets.ts
-src/features/stats/background/setupStatBackground.ts
-```
+Les 46 PNG canoniques originaux restent sous `src/features/stats/assets/condition/Icon/`. Le build produit des miniatures UI de 256 px dans `public/assets/stats/dock-v1/conditions/`. `statConditionAssets.ts` distingue getConditionAssetUrl (interface) et getConditionSceneAssetUrl (original de scène). Aucun préchargement global au démarrage ; chargement à la demande, avec cache navigateur. Les chemins originaux de scène sont conservés pour compatibilité.
 
 ## 2. Catalogue runtime canonique
 
@@ -99,7 +83,7 @@ Le menu et le service de durée n'effectuent plus une seconde reconstruction imm
 
 Les Conditions conservent leur propre overlay de médaillons PNG, sans chiffre de niveau sur la scène. Leur moteur ne crée jamais le Stat Dock.
 
-Depuis 0.3.87, `statConditionBadgeLayout.ts` calcule le placement ; `statDockOccupancy.ts` observe les objets Stats/nom réellement présents dans les scènes publique et locale. Le champ `dockSide` indique leur côté ; pour les éléments anciens, repli sur les réglages de salle.
+`statConditionBadgeLayout.ts` calcule le placement ; `statDockOccupancy.ts` observe les objets Stats/nom réellement présents dans les scènes publique et locale. Le champ `dockSide` indique leur côté ; pour les éléments anciens, repli sur les réglages de salle.
 
 | Occupation | Placement |
 |---|---|
@@ -157,3 +141,5 @@ Cette audience est indépendante des permissions d’édition des trackers Stats
 ## 12. Validation
 
 Les tests de géométrie, dérivation et normalisation sont automatisés. La [recette commune](../VALIDATION.md) regroupe les scénarios réels : tailles, audiences, copies, changement de scène, durées, masquage, modifications joueur, coordination dock/nom et trafic. La CI seule ne démontre pas la stabilité en salle.
+
+Les durées liées à l'Initiative se réconcilient sur le round, la composition de rencontre et au retour de scène/rôle MJ, par lots de 40 maximum. Les notes/source des conditions liées sont locales, référencées dans le profil ; les valeurs brutes restent partagées. Voir [Stats](README.md).

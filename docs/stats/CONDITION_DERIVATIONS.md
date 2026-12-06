@@ -1,6 +1,6 @@
 # Automatic condition derivations
 
-Status: implemented derivation design; documentation refreshed 6 December 2026 (0.4.24, runtime 0.4.23). Runtime authority: statConditionCatalog.ts and statConditionDerivations.ts.
+Status: implemented; documentation 0.4.72 (6 December 2026). Runtime authority: statConditionCatalog.ts and statConditionDerivations.ts.
 
 Scope: D&D 5e 2014 / SRD 5.1 and Pathfinder 2e Remaster / Player Core.
 

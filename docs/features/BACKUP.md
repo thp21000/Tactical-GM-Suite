@@ -1,5 +1,7 @@
 # Sauvegarde et restauration JSON
 
+Documentation de référence — version 0.4.72, 6 décembre 2026.
+
 Les panneaux Importer / Exporter se trouvent dans Stats → Réglages et Paramètres → Général. Dans Distances et Initiative, le bouton icône de base de données en bas à droite ouvre un dialogue défilable. L'accès aux données d'une salle est réservé au MJ. Les fichiers contiennent des données privées : ne pas les distribuer aux joueurs.
 
 | Portée | Contenu |
@@ -13,28 +15,25 @@ Export : télécharger un JSON versionné. Import : choisir un fichier du même 
 
 Le SDK ne fournit pas un inventaire de toutes les scènes non chargées. Les sauvegardes ne sont pas des exports complets Owlbear : pas de cartes, images, fichiers, autres extensions, scènes non chargées ni données privées des navigateurs d'autres joueurs/MJ. Les instantanés publics du calendrier et overlays sont reconstruits par les services existants. Un export sans scène identifiable ne contient pas son profil météo. Le navigateur doit autoriser les téléchargements. Un échec intermédiaire SDK peut avoir appliqué une partie des modifications ; conserver les exports préalables et vérifier l'état avant de réessayer. Réaliser les imports sans autre MJ en train de modifier les données.
 
-Depuis 0.4.34 une copie de récupération est enregistrée dans IndexedDB avant la restauration. Une erreur de stockage bloque la restauration. Paramètres → Maintenance → Performances et stockage permet de créer, télécharger et supprimer des copies. Conserver des exports externes. Le contrôle du quota de room précède les écritures, mais les mutations SDK ne sont pas transactionnelles.
+Une copie de récupération est enregistrée dans IndexedDB avant la restauration. Une erreur de stockage bloque la restauration. Paramètres → Maintenance → Performances et stockage permet de créer, télécharger et supprimer des copies. Conserver des exports externes. Le contrôle du quota de room précède les écritures, mais les mutations SDK ne sont pas transactionnelles.
 
-## 0.4.35 — Historique local et récupération
+## Historique local et récupération
 
 Sauvegardes automatiques MJ au maximum toutes les 15 min sur changement utile, rétention 12 récentes / 7 jours / 4 semaines (chevauchements et budget 50 Mio), interrupteur par salle dans Maintenance. Copies pré-import protégées si restauration interrompue ; télécharger et réimporter après vérification, puis marquer résolue. Aucun rollback automatique. Vérifier les changements de scène, rôle, copies v1, quota, interruption de restauration et absence d’écriture room par les sauvegardes automatiques. Les sauvegardes ne couvrent que les scènes ouvertes au moment de la capture.
 
-## 0.4.39 — Modèles Stats locaux
+## Stockage pris en charge
 
-Bibliothèque IndexedDB par salle (PF2e et D&D), migration vérifiée depuis les anciennes métadonnées room et prise en compte dans sauvegardes Stats/globales. Tester conservation des modèles personnalisés, menu contextuel, changement de système, modification des PV, export/import ancien, sauvegarde automatique, stockage indisponible et changement de navigateur. Les profils des tokens ne sont pas modifiés. Les autres MJ doivent disposer d’un export de la bibliothèque.
+| Données | Emplacement et restauration |
+|---|---|
+| Presets Stats, bibliothèque de portée | IndexedDB par salle, séparés par système ; migration héritée validée avant retrait de la copie de salle |
+| Notes privées des tokens liés et note/source des conditions liées | IndexedDB par salle, références opaques sur le profil ; exports Stats et global incluent la bibliothèque privée |
+| Loot | IndexedDB par système et navigateur ; révisions, validation, anciens exports JSON compatibles |
+| Calendrier privé | localStorage par salle ; export spécifique et global ; pas de partage du projet privé |
+| Préférences et UI | localStorage ; état léger et navigation |
+| Initiative et réglages Stats | Métadonnées compactes, normalisées à la lecture et à la restauration |
 
-## 0.4.41 — Notes privées locales
+La taille maximale d'un checkpoint est de 25 Mio, le budget global de l'archive de 50 Mio. La rétention conserve jusqu'à huit copies manuelles/pré-import ordinaires par salle, en plus de l'historique automatique ; les récupérations pending/failed sont protégées.
 
-Notes des tokens liés migrées dans IndexedDB, référence opaque conservée sur le token, édition indépendante, conservation des copies lors de duplication, export/import Stats et global, contrôle des conflits. Les notes historiques des tokens non liés et conditions restent inchangées. Tester migration, modification, duplication, retrait/réajout, restauration, absence de stockage dans un autre navigateur et comportement joueur. Le stockage local est propre au navigateur ; conserver des exports externes. Pas de purge automatique des références historiques.
+## En cas d'interruption
 
-## 0.4.43 — Textes privés des conditions
-
-Migration des champs historiques note/source des conditions canoniques liées dans IndexedDB, référence opaque par condition et lecture MJ dans le menu contextuel. Les exports utilisent la bibliothèque privée existante et les imports valident les références. Valeurs, durées, identités des conditions et règles inchangées. Vérifier les anciennes conditions, la duplication, le changement de navigateur et les imports ; les valeurs numériques et conditions MJ complètes restent à migrer.
-
-## 0.4.46 — Bibliothèques de portée locales
-
-Catalogues PF2e/D&D dans IndexedDB par salle, migration GM après validation et copie locale, petit marqueur dans la room. Équipements déjà copiés sur les tokens inchangés. Les modifications du catalogue ne publient plus ses objets dans la room. Exports Distances/globaux et sauvegardes automatiques compatibles ; anciens fichiers convertis à l’import. Tester changement de navigateur, migration, conflit, équipement, quota et passage PF2e/D&D. Le catalogue est propre au navigateur ; conserver des exports externes et recharger les clients anciens.
-
-## 0.4.48 — Stockage Loot Tables
-
-Bibliothèques PF2e/D&D par navigateur dans IndexedDB, validation avant migration, contrôle de révision et confirmation des écritures. Export global conserve les clés historiques ; import global restaure les documents locaux. Préférences UI légères restent en localStorage. Tester ancienne bibliothèque, quota, deux fenêtres, import/export, changement de rôle et de système, sauvegardes automatiques. Limite 25 Mio par document et 25 Mio par checkpoint global ; pas de synchronisation entre navigateurs. Broadcast et pagination non modifiés.
+La collecte et la restauration vérifient la salle, la scène et le rôle ; une transition détectée annule les écritures suivantes. Une requête déjà envoyée peut avoir abouti. Le checkpoint pré-import reste protégé si une mutation a commencé. Dans Maintenance, télécharger la copie de récupération, vérifier salle et scène, revenir hors combat, réimporter puis marquer la récupération résolue. Pas de rollback automatique ni transaction distribuée. Voir [recette](../VALIDATION.md).

@@ -1,6 +1,6 @@
 # Initiative et outils tactiques — référence technique
 
-État fonctionnel 0.4.25, documentation 0.4.25. Guide d'utilisation : [README](../../README.md). Architecture générale : [ARCHITECTURE](../ARCHITECTURE.md).
+Documentation de référence — version 0.4.72, 6 décembre 2026. Guide d'utilisation : [README](../../README.md). Architecture générale : [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Initiative
 
@@ -38,7 +38,7 @@ range-token-profile sur l'item :
 | reachValue, reachUnit | Anciens seuils conservés pour compatibilité, plus utilisés comme équipement |
 | turnControls | Surcharge temporaire du tour, liée à key et sourceItemId |
 
-La bibliothèque reachCategories est partagée par room via range-state, normalisée par reachModel et modifiée par reachLibraryStorage. Catégories et objets sont identifiés par ID. Un objet a id, name, meters (nombre positif ou contact), description ; équipé, il possède show. Le Poing builtin-fist est normalisé en première position, non supprimable. Les modifications bibliothèque ne remplacent pas les instantanés équipés. Les anciens presets locaux n'ont pas de migration automatique vers la bibliothèque.
+La bibliothèque de portée est locale dans IndexedDB par salle et système, normalisée par reachModel et modifiée par reachLibraryStorage. range-state conserve le marqueur de migration et les données héritées non encore migrées. Catégories et objets sont identifiés par ID. Un objet a id, name, meters (nombre positif ou contact), description ; équipé, il possède show. Le Poing builtin-fist est normalisé en première position, non supprimable. Les modifications bibliothèque ne remplacent pas les instantanés équipés. Les anciens presets locaux n'ont pas de migration automatique vers la bibliothèque.
 
 ## Mesures
 
@@ -70,14 +70,18 @@ Les profils Range D&D sont stockés sur le token sous une clé distincte ; la bi
 
 Les cartes de participants possèdent un contour intégral et un accent intérieur pour le tour actif. Les modules Initiative et Distances utilisent une icône Importer / Exporter en bas à droite, accessible au MJ, qui ouvre un dialogue. La hauteur du panneau principal suit le contenu et conserve un défilement pour les listes longues.
 
-## 0.4.42 — Valeurs vitales et synchronisation
+## Valeurs vitales et synchronisation
 
-Service de calcul Stats pur, projection Initiative distincte, réutilisation d'un instantané de scène par mutation et durées de conditions mises à jour par lots de 40 maximum sur les drafts. Règles PF2e/D&D, profils et stockage inchangés. Tester les tours, groupe, fin de combat, retrait de suivi, 0 PV D&D, durées et implications, concurrence joueur/MJ, changement de scène et le quota de requêtes. Les métadonnées numériques ne sont pas encore privées.
+Service de calcul Stats pur, projection Initiative distincte, réutilisation d'un instantané de scène par mutation et durées de conditions mises à jour par lots de 40 maximum sur les drafts. Les durées sont réconciliées au retour sur scène et au changement de rôle MJ. Tester les tours, groupe, fin de combat, retrait de suivi, 0 PV D&D, durées et implications, concurrence joueur/MJ, changement de scène et le quota de requêtes. Les métadonnées numériques ne sont pas encore privées.
 
-## 0.4.46 — Bibliothèques de portée locales
+## Bibliothèques de portée locales
 
 Catalogues PF2e/D&D dans IndexedDB par salle, migration GM après validation et copie locale, petit marqueur dans la room. Équipements déjà copiés sur les tokens inchangés. Les modifications du catalogue ne publient plus ses objets dans la room. Exports Distances/globaux et sauvegardes automatiques compatibles ; anciens fichiers convertis à l’import. Tester changement de navigateur, migration, conflit, équipement, quota et passage PF2e/D&D. Le catalogue est propre au navigateur ; conserver des exports externes et recharger les clients anciens.
 
-## 0.4.47 — Cache géométrique
+## Cache géométrique
 
 Cache de bounds en mémoire par contexte, invalidé sur changement de géométrie native, grille, scène ou rôle. Maximum 512 entrées et huit lectures simultanées par cache ; les résultats obsolètes et repli sans bounds ne sont pas mis en cache. Pas de nouvelle métadonnée ni changement de règles. Vérifier les flèches et cercles pendant déplacements rapides, rotation, redimensionnement, attache, changement de scène/grille/rôle, compte joueur et grande scène. Les gains réels restent à mesurer.
+
+## État de rencontre compact
+
+initiativeRoomCompaction omet les flags actifs/vaincus/masqués à leur défaut et les conditions vides ; normalizeEncounter restaure ces valeurs. Scores, ordre, groupes, notes et dates sont conservés. Les écritures et imports utilisent le format compact. Une mutation compare l'état source et le système avant la publication sous verrou local ; un conflit ou changement de scène détecté interrompt l'écriture. Les profils permanents d'objets restent inchangés.

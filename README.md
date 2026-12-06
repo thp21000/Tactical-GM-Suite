@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.49 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.72 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.49. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.72. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -23,6 +23,10 @@ Ce guide décrit le code et la documentation de la version 0.4.49. Les exemples 
 - [Permissions et visibilité](#permissions-et-visibilité)
 - [Sauvegarde et duplication](#sauvegarde-et-duplication)
 - [Dépannage et limites](#dépannage-et-limites)
+- [D&D 5e (2014)](#dd-5e-2014--configuration-et-exemples)
+- [Calendrier vivant](#calendrier-vivant)
+- [Tables de butin](#tables-de-butin)
+- [Sauvegardes JSON](#sauvegardes-json)
 - [Développement et documentation](#développement-et-documentation)
 
 ## Installation et première partie
@@ -49,12 +53,12 @@ L'URL de l'application seule est utile pour le développement et l'aperçu ; ell
 | Dashboard | Connexion, rôle, système actif, version et commit compilé ; accès aux outils activés. |
 | Paramètres → Général | Langue FR/EN, système PF2e Remaster, D&D 5e 2014 ou générique, apparence intégrée au thème Owlbear. |
 | Paramètres → Modules | Afficher ou masquer l'accès aux modules disponibles. Ce réglage de navigation ne garantit pas l'arrêt de tous les services de fond. |
-| Paramètres → Maintenance | Informations de version, diagnostics et réinitialisation des préférences locales. |
+| Paramètres → Maintenance | Version, diagnostics de stockage, budget de salle, copies de récupération et réinitialisation des préférences locales. |
 | Stats → Réglages | Paramètres partagés de salle : Stat Dock, nom du token, Conditions joueur, sons par type de token et maintenance Stats. |
 
 La navigation, les onglets, les recherches, les cartes repliables et les positions de défilement sont mémorisés localement selon les surfaces. Un joueur peut donc avoir une interface différente du MJ sans modifier la salle.
 
-**Exemple :** choisir PF2e dans Général pour obtenir les conditions de Pathfinder ; désactiver le module Distance dans Modules si la table ne l'utilise pas ; consulter Maintenance si une version publiée ne semble pas chargée. Le Calendrier et les Tables de butin sont disponibles.
+**Exemple :** choisir PF2e dans Général pour obtenir les conditions de Pathfinder ; désactiver le module Distance dans Modules si la table ne l'utilise pas ; consulter Maintenance si une version publiée ne semble pas chargée. Le Calendrier et les Tables de butin sont disponibles. Les services partagés indispensables restent actifs ; les surfaces et écouteurs locaux inutiles sont suspendus lorsque leur module est désactivé.
 
 ## Menu contextuel Tactical GM Suite
 
@@ -111,7 +115,7 @@ Les modèles de trackers sont définis par type de token : PJ, monture, familier
 
 Le Stat Dock est l'affichage graphique compact au-dessus ou au-dessous du token : plaques, icônes, valeurs, jauges et unités actives. Les trackers dont l'affichage est désactivé restent disponibles dans le panneau. Le titre peut être masqué sans retirer la valeur. Le nom est indépendant du dock ; le MJ peut choisir sa position, sa police, sa taille et son fond.
 
-Les réglages partagés permettent aussi d'autoriser Conditions côté joueur et de choisir les catégories de tokens dont les sons sont actifs. Par défaut : PJ, monture, familier actifs ; autres types silencieux. Un son de modification effective est joué seulement si la catégorie et le tracker l'autorisent. Les 62 icônes PNG disponibles ont un son associé (63 fichiers WAV/MP3, dont deux variantes pour le cœur brisé). La préécoute est locale ; les événements sonores autorisés sont diffusés à la salle, y compris au Cast si pris en charge. Un son peut donc révéler qu'une statistique privée a changé : le désactiver si nécessaire.
+Les réglages partagés permettent aussi d'autoriser Conditions côté joueur et de choisir les catégories de tokens dont les sons sont actifs. Par défaut : PJ, monture, familier actifs ; autres types silencieux. Un son de modification effective est joué seulement si la catégorie et le tracker l'autorisent. Les 62 icônes PNG disponibles ont un son associé (63 fichiers WAV/MP3, dont deux variantes pour le cœur brisé). La préécoute est locale ; les événements sonores autorisés sont diffusés à la salle, y compris au Cast si pris en charge. Les changements privés/MJ et les tokens masqués ne déclenchent pas de diffusion publique.
 
 Le rendu public est partagé ; les rendus privés/MJ du dock restent locaux au MJ dans l'implémentation actuelle. La visibilité des données dans les panneaux est distincte.
 
@@ -319,10 +323,10 @@ Ne pas confondre duplication de token, suppression physique de l'objet, retrait 
 | Pas de CA/PV/PVT dans Initiative | Vérifier les rôles sémantiques uniques et les types visuels compatibles ; maximum PV positif. |
 | Distance ou portée indéterminée | Vérifier le DPI et l'échelle de la scène (m ou ft). Le logiciel ne fabrique pas une conversion si l'échelle manque. |
 | Son absent | Vérifier le réglage de catégorie, l'option du tracker et les permissions autoplay du navigateur. |
-| Erreur 4003 Rate limited | Limitation de trafic temps réel Owlbear. La 0.4.23 réduit les écritures en écho et les reconstructions redondantes. Sauvegarder si possible les modifications en cours, puis recharger après rétablissement de la connexion ; noter version, rôle, action et moment de l'incident. Si nécessaire isoler l'extension dans une salle de test. |
+| Erreur 4003 Rate limited | Limitation de trafic temps réel Owlbear. Les observateurs mutualisés et les comparaisons de contenu réduisent les écritures en écho et les reconstructions redondantes. Sauvegarder si possible les modifications en cours, puis recharger après rétablissement de la connexion ; noter version, rôle, action et moment de l'incident. Si nécessaire isoler l'extension dans une salle de test. |
 | Version ancienne | Consulter le Dashboard et le déploiement GitHub Pages ; après publication, recharger les clients. |
 
-Les limites restantes comprennent la validation multiclient réelle des modifications joueur, du Cast, du masquage/restauration et du trafic prolongé ; l'absence de calcul de brouillard, d'obstacles, de chemins, de couverture, d'allonge ou des diagonales propres aux règles ; l'absence d'automatisation générale des dégâts, jets ou repos ; la traduction partielle de certaines interfaces historiques ; les rendus Stats privés/MJ locaux au MJ ; et des anciens renderers conservés dans le code pour diagnostic. La correction 4003 n'est pas une garantie de disparition de toute déconnexion serveur.
+Les limites restantes comprennent la validation multiclient réelle des modifications joueur, du Cast, du masquage/restauration et du trafic prolongé ; l'absence de calcul de brouillard, d'obstacles, de chemins, de couverture, d'allonge ou des diagonales propres aux règles ; l'absence d'automatisation générale des dégâts, jets ou repos ; la traduction partielle de certaines interfaces historiques ; les rendus Stats privés/MJ locaux au MJ. La correction 4003 n'est pas une garantie de disparition de toute déconnexion serveur.
 
 ## D&D 5e (2014) : configuration et exemples
 
@@ -349,9 +353,9 @@ Voir [le guide du Calendrier](docs/features/CALENDAR.md).
 
 ## Tables de butin
 
-Le module reprend le code de [Loot Tables for OBR](https://github.com/thp21000/loot-tables-for-OBR/tree/f49e4d03fd585ba9cea2eb77c722348317f17c1e) dans la suite. Ouvrir Tables de butin depuis la barre latérale ou le tableau de bord : le popover passe automatiquement à 1150 px de large, avec une hauteur ajustée au contenu (950 px maximum), puis revient à 560 px de large et 720 px maximum ailleurs. Les tableaux larges défilent horizontalement. Créer des tables, modifier les objets, importer/exporter JSON et CSV, lancer des tirages avec filtres, relancer et partager les résultats validés avec les joueurs. Le MJ contrôle les modifications et les tirages.
+Le module reprend le code de [Loot Tables for OBR](https://github.com/thp21000/loot-tables-for-OBR/tree/f49e4d03fd585ba9cea2eb77c722348317f17c1e) dans la suite. Ouvrir Tables de butin depuis la barre latérale ou le tableau de bord : le popover passe automatiquement à 1150 px de large, avec une hauteur ajustée au contenu (950 px maximum), puis revient à 560 px de large et 720 px maximum ailleurs. Les tableaux larges défilent horizontalement dans leur propre zone ; le tri, la pagination et les commandes rapides restent en dehors de cette zone. L'éditeur conserve une largeur minimale de 980 px. Créer des tables, modifier les objets, importer/exporter JSON et CSV, lancer des tirages avec filtres, relancer et partager les résultats validés avec les joueurs. Le MJ contrôle les modifications et les tirages.
 
-La langue et le système de jeu proviennent exclusivement de Paramètres → Général. Les bibliothèques PF2e et D&D 5e sont séparées ; le mode générique ne prend pas en charge les tables. Les données restent locales au navigateur et indépendantes de l’addon autonome. Pour migrer, exporter le JSON depuis l’addon autonome, sélectionner le même système dans la suite et l’importer. Voir [le guide des Tables de butin](docs/features/LOOT_TABLES.md).
+La langue et le système de jeu proviennent exclusivement de Paramètres → Général. Les bibliothèques PF2e et D&D 5e sont séparées ; le mode générique ne prend pas en charge les tables. Les bibliothèques résident dans IndexedDB, localement au navigateur, indépendamment de l’addon autonome. Les listes sont paginées (12 tables ou 40 objets par page) ; le tri, la recherche et les tirages utilisent la collection complète. Pour migrer, exporter le JSON depuis l’addon autonome, sélectionner le même système dans la suite et l’importer. Voir [le guide des Tables de butin](docs/features/LOOT_TABLES.md).
 
 
 ## Développement et documentation
@@ -362,6 +366,11 @@ Stack : React, TypeScript, Vite, SDK Owlbear Rodeo, GitHub Pages. Node 22 et Pyt
 npm ci
 python -m pip install fonttools==4.55.3
 npm run test:stats
+npm run test:calendar
+npm run test:loot
+npm run test:backup
+npm run test:storage
+npm run test:checkpoint
 npm run typecheck
 npm run build
 # Pour développement local :
@@ -379,12 +388,13 @@ Les hooks predev/prebuild génèrent les assets du dock, les contours des police
 | [Initiative et outils tactiques](docs/features/INITIATIVE_AND_RANGE.md) | Contrats métier, mesures, état du tour et persistance |
 | [Stats et Conditions](docs/stats/README.md) | Référence technique et fonctionnelle consolidée |
 | [Stat Dock visuel](docs/stats/STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1.md) | Spécification du rendu |
-| [Catalogue Conditions](docs/stats/CONDITIONS_MASTER_CATALOG_V1.md) | 46 concepts, règles et production d'icônes |
+| [Catalogue Conditions](docs/stats/CONDITIONS_MASTER_CATALOG_V1.md) | 46 IDs, systèmes et modèles de valeur |
 | [Runtime Conditions](docs/stats/CONDITIONS_RUNTIME_SYNC.md) · [Dérivations](docs/stats/CONDITION_DERIVATIONS.md) | Synchronisation des badges et implications |
-| [Audio Stats](docs/stats/STAT_AUDIO_FEEDBACK_V1.md) · [Prompts d'icônes](docs/stats/Prompt/README.md) | Production et intégration des assets |
+| [Audio Stats](docs/stats/STAT_AUDIO_FEEDBACK_V1.md) | Catalogue, règles de lecture et diffusion |
 | [Localisation](docs/LOCALIZATION_AND_SYSTEMS.md) · [Assignation](docs/TOKEN_PLAYER_ASSIGNMENT.md) | Contrats transversaux |
 | [Recette](docs/VALIDATION.md) | Scénarios de validation technique et multijoueur |
-| [Journal du 5 décembre](docs/journal/2026-12-05.md) · [Journal du 6 décembre](docs/journal/2026-12-06.md) | Historique, distinct de l'état courant |
+| [Bilan de consolidation](docs/TECHNICAL_ROADMAP.md) | Résultats mesurés et limites restantes |
+| [Sauvegardes](docs/features/BACKUP.md) · [Calendrier](docs/features/CALENDAR.md) · [Butin](docs/features/LOOT_TABLES.md) | Guides spécialisés |
 
 Les anciennes spécifications fusionnées restent consultables dans l'historique Git. Le README est le guide utilisateur canonique ; les documents spécialisés évitent de recopier la totalité de ce guide.
 
@@ -398,30 +408,4 @@ Dans Statistiques → Réglages, ouvrir Importer / Exporter ; dans Distances et 
 
 La hauteur de la fenêtre principale s’ajuste au contenu de la page, aux sections dépliées et au menu disponible. Les pages longues restent défilables dans les limites de 720 px (950 px pour Loot Tables). Les fenêtres indépendantes de contexte et les dialogues de gains conservent leurs dimensions dédiées.
 
-## Consolidation technique
-
-Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.49 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.
-
-Sauvegardes automatiques locales : intervalle minimal 15 minutes, uniquement si les données ont changé, copies pré-import protégées en cas d'interruption. Voir [Sauvegardes](docs/features/BACKUP.md).
-
-Calendrier public v2 : index compact dans la room et instantané détaillé en cache local, transmis à la demande via Broadcast compressé. Voir [Calendrier](docs/features/CALENDAR.md).
-
-Modèles Stats : bibliothèque PF2e/D&D locale IndexedDB par salle, migration de l’ancien état partagé après écriture locale validée, export/import Stats et global compatibles. Les profils de tokens et conditions restent inchangés.
-
-Stats : contrôle des mutations au service, identité SDK stable, filtrage des conditions et notes dans les vues joueur, sons non publics locaux. Les métadonnées des profils restent partagées : ce durcissement applicatif ne constitue pas encore une confidentialité des données brutes.
-
-Notes des tokens liés : stockage privé IndexedDB par salle, référence opaque sur le token, migration des notes héritées dans les scènes ouvertes. Les exports Stats et globaux transportent les notes locales. Les autres données des profils restent partagées.
-
-Stats/Initiative : calcul centralisé des valeurs vitales, instantané de scène unique par mutation Initiative et réconciliation des durées de conditions par lots. Format des profils et règles de combat inchangés.
-
-Les champs historiques note/source des conditions liées sont migrés dans la bibliothèque de notes privées IndexedDB. Une référence opaque est conservée sur la condition. Les valeurs, durées et identités des conditions restent partagées.
-
-Rendu Stats/Conditions : lectures mutualisées par collection physique, calcul des audiences en une passe, changements de durée sans effet visuel ignorés, profils masqués rendus uniquement localement au MJ. Aucun changement de format de stockage.
-
-Portée : catalogues PF2e et D&D locaux dans IndexedDB, isolés par salle, avec migration sauvegardée et exports Distances/globaux. Les équipements déjà associés aux tokens restent partagés et utilisables par les joueurs.
-
-Distances : cache géométrique par token en mémoire, invalidation scène/grille/rôle, requêtes de bounds par lots de huit maximum ; pas de stockage supplémentaire. Les calculs inutilisés des cartes de portée et de distance sont évités.
-
-Loot Tables : bibliothèques IndexedDB par système, migration des clés localStorage de la suite, écritures transactionnelles et contrôle de révision. Préférences UI légères inchangées. Exports JSON existants et globaux compatibles.
-
-Loot Tables : protocole Broadcast v2, prix conservés uniquement chez le MJ émetteur, contrôle de connexion/rôle, schéma et taille, anti-rejeu et limitation des ouvertures de modales, liens HTTP(S) et protection des exports CSV.
+Les copies automatiques sont conservées dans IndexedDB, au maximum toutes les 15 minutes en cas de changement utile. Dans Maintenance, consulter le budget de métadonnées (cible interne 4 kB, quota partagé Owlbear inférieur à 16 kB) et les points de récupération. Exporter aussi les copies importantes hors du navigateur. Les profils Stats liés aux tokens, l'initiative partagée et les réglages compacts restent synchronisés ; les bibliothèques et préférences privées restent locales. Les détails et limites figurent dans [Architecture](docs/ARCHITECTURE.md) et [Sauvegardes](docs/features/BACKUP.md).
