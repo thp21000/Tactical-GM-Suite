@@ -494,7 +494,9 @@ export default function TableList({
                   <button type="button" style={buttons.secondary} onClick={()=>onDuplicate(table.id)}><Copy size={14} aria-hidden="true"/>{t("table.action.duplicate")}</button>
                   <button type="button" style={buttons.danger} onClick={()=>onDelete(table.id)}><Trash2 size={14} aria-hidden="true"/>{t("table.action.delete")}</button>
                 </div>:null}
-                {isExpanded?<ExpandedLootItems table={table} currentSystem={currentSystem} sortMode={getItemSortMode(table.id)} onSortModeChange={mode=>setItemSortMode(table.id,mode)}/>:null}
+                {isExpanded && (
+                  <ExpandedLootItems table={table} currentSystem={currentSystem} sortMode={getItemSortMode(table.id)} onSortModeChange={mode=>setItemSortMode(table.id,mode)}/>
+                )}
               </article>
             );
           })}
