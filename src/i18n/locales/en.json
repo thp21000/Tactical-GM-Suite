@@ -2553,5 +2553,16 @@
   "lootAddon.pagination.pending": "Go to first unconfirmed item",
   "modules.localDisabled": "This module is disabled in this browser.",
   "calendarAddon.integration.popupTooLarge": "Calendar notification is invalid or exceeds 12 KB. Shorten it before sharing.",
-  "modules.loading": "Loading module…"
+  "modules.loading": "Loading module…",
+  "stats.bulk.clear": "Delete all trackers",
+  "stats.bulk.presetTitle": "Replace trackers with preset",
+  "stats.bulk.presetWarning": "Applying the preset for “{name}” will replace all its trackers and reset their values. This cannot be undone without a backup.",
+  "stats.bulk.clearWarning": "Permanently delete all trackers on “{name}”? Their values and configurations will be lost.",
+  "stats.bulk.preserve": "The token remains tracked. Its conditions, type, notes, name and assignment are preserved.",
+  "stats.bulk.confirmPreset": "Confirm replacement",
+  "stats.bulk.confirmClear": "Confirm deletion",
+  "stats.bulk.error": "Unable to update trackers. Check the scene, permissions and storage, then try again.",
+  "stats.addType.title": "Token type",
+  "stats.addType.help": "Choose the type of “{name}” to initialize its statistics with the corresponding preset.",
+  "stats.addType.choose": "Select a type…"
 }

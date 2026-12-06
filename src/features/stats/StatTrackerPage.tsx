@@ -113,7 +113,7 @@ export function StatTrackerPage({ obr }: Props) {
                 isGm={isGm}
                 viewer={viewer}
                 onAddTracker={stats.addTracker}
-                onApplyPreset={stats.applyPresetToToken}
+                onChangeAllTrackers={stats.changeAllTrackers}
                 onChangeTrackerValue={stats.changeTrackerValue}
                 onRemoveToken={stats.removeToken}
                 onRemoveTracker={stats.removeTracker}

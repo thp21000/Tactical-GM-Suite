@@ -1,3 +1,4 @@
+import {ModalDialog} from "../../../shared/components/ModalDialog";
 import OBR from "@owlbear-rodeo/sdk";
 import {StatPrivateNote} from "./StatPrivateNote";
 import type {PrivateNotesController} from "../hooks/usePrivateNotes";
@@ -7,10 +8,9 @@ import { useState } from "react";
 import {changeSceneTracker,type QuickStatChange} from "../services/statPlayerActions";
 import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import {uiEntityKey} from "../../../core/storage/uiMemory";
-import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Wrench, Trash2, Type } from "lucide-react";
+import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Trash2, Type } from "lucide-react";
 import { statAssignmentLabel } from "../services/statPanelSearch";
 import { StatConfirmAction } from "./StatConfirmAction";
-import { useStatTokenOverlaySync } from "../hooks/useStatTokenOverlaySync";
 import { createOrUpdateTokenOverlay, deleteTokenOverlay } from "../services/statTokenOverlayObrSync";
 import type { TrackerMoveDirection } from "../services/statTrackerOrder";
 import { CollapsibleSection } from "../../../shared/components/CollapsibleSection";
@@ -23,10 +23,6 @@ import type {
   StatTrackerInput,
 } from "../statTypes";
 import { StatTokenForm } from "./StatTokenForm";
-import { StatTokenDisplayPreview } from "./StatTokenDisplayPreview";
-import { StatTokenSyncPreview } from "./StatTokenSyncPreview";
-import { StatTokenOverlayPlanPreview } from "./StatTokenOverlayPlanPreview";
-import { StatTokenOverlaySvgPreview } from "./StatTokenOverlaySvgPreview";
 import { StatTrackerCard } from "./StatTrackerCard";
 import { StatTrackerForm } from "./StatTrackerForm";
 
@@ -38,7 +34,7 @@ type Props = {
   isGm: boolean;
   viewer: StatPermissionViewer;
   onAddTracker: (tokenId: string, input: StatTrackerInput) => void;
-  onApplyPreset: (tokenId: string) => void;
+  onChangeAllTrackers: (token:StatTrackedToken,mode:"clear"|"preset") => Promise<void>;
   onChangeTrackerValue: (tokenId: string, trackerId: string, delta: number) => void;
   onRemoveToken: (tokenId: string) => void;
   onRemoveTracker: (tokenId: string, trackerId: string) => void;
@@ -59,7 +55,7 @@ function getTokenInstanceKey(token: StatTrackedToken): string {
 type TokenCardProps = Omit<Props, "group"> & { token: StatTrackedToken };
 
 function TokenCard({
-  token, assignmentLabels, soundPolicy, privateNotes,isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
+  token, assignmentLabels, soundPolicy, privateNotes,isGm, viewer, onAddTracker, onChangeAllTrackers, onChangeTrackerValue,
   onRemoveToken, onRemoveTracker, onMoveTracker, onToggleTracker, onUpdateToken, onUpdateTracker,
 }: TokenCardProps) {
   const {t,ui}=useI18n();
@@ -68,10 +64,10 @@ function TokenCard({
   const [menuOpen, setMenuOpen] = useRememberedFlag(memory+"/actions",false);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [diagnostics, setDiagnostics] = useRememberedFlag(memory+"/diagnostics",false);
+  const [bulkAction,setBulkAction]=useState<"clear"|"preset"|null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{message: string; error: boolean} | null>(null);
-  const sync = useStatTokenOverlaySync();
+
   const shown = token.trackers.filter(tracker => tracker.showOnToken).length;
   const assignment = statAssignmentLabel(token, assignmentLabels);
   const description = [ui(STAT_TOKEN_TYPE_LABELS[token.tokenType]), (assignment==='MJ'||assignment==='Joueur assigné'?ui(assignment):assignment), token.isHiddenFromPlayers && isGm ? t("ui.masque.aux.joueurs") : null].filter(Boolean).join(" · ");
@@ -81,6 +77,19 @@ function TokenCard({
     setResult(null);
     try{await changeSceneTracker(token.sourceItemId,trackerId,change);}
     catch(error){setResult({message:error instanceof Error?error.message:String(error),error:true});}
+  }
+
+  async function confirmBulkAction(){
+    if(!bulkAction||busy)return;
+    setBusy(true);setResult(null);
+    try{
+      await onChangeAllTrackers(token,bulkAction);
+      setBulkAction(null);setOpen(true);setMenuOpen(false);
+    }catch(error){
+      setBulkAction(null);
+      setResult({message:t("stats.bulk.error"),error:true});
+      console.warn("[Stats bulk trackers]",error);
+    }finally{setBusy(false);}
   }
 
   async function runSync(remove = false) {
@@ -127,10 +136,10 @@ function TokenCard({
       {isGm && menuOpen ? (
         <div className="stat-ws-token__menu" role="group" aria-label={t("ui.actions.du.token")}>
           <button type="button" onClick={() => {setEditing(true); setOpen(true); setMenuOpen(false);}}><Pencil size={14}/> {t("ui.modifier.le.token")}</button>
-          <button type="button" onClick={() => {onApplyPreset(token.id); setOpen(true); setMenuOpen(false);}}><Layers size={14}/> {t("ui.appliquer.le.preset")}</button>
+          <button type="button" disabled={busy} onClick={()=>setBulkAction("preset")}><Layers size={14}/> {t("ui.appliquer.le.preset")}</button>
           <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync()}><RefreshCw size={14}/> {busy ? t("ui.synchronisation") : t("ui.actualiser.le.stat.dock")}</button>
           <button type="button" disabled={!token.sourceItemId || busy} onClick={() => void runSync(true)}><EyeOff size={14}/> {t("ui.retirer.le.stat.dock")}</button>
-          <button type="button" aria-expanded={diagnostics} onClick={() => {setDiagnostics(value => !value); setOpen(true); setMenuOpen(false);}}><Wrench size={14}/> {diagnostics ? t("ui.masquer.les.diagnostics") : t("ui.diagnostics.avances")}</button>
+          <button type="button" className="stat-ws-danger" disabled={busy||token.trackers.length===0} onClick={()=>setBulkAction("clear")}><Trash2 size={14}/> {t("stats.bulk.clear")}</button>
           <StatConfirmAction icon={<Trash2 size={14} aria-hidden="true"/>} label={t("ui.retirer.du.stat.tracker")} confirmLabel={t("ui.confirmer.le.retrait")} onConfirm={() => onRemoveToken(token.id)}/>
         </div>
       ) : null}
@@ -168,22 +177,16 @@ function TokenCard({
             ))}
           </div>
         )}
-        {isGm && diagnostics ? (
-          <section className="stat-ws-diagnostics" aria-label={t("ui.diagnostics.avances")}>
-            <header><strong>{t("ui.diagnostics.avances")}</strong><button type="button" onClick={() => setDiagnostics(false)}>{t("ui.fermer")}</button></header>
-            <p>{t("ui.les.anciens.apercus.techniques.sont.conserves.a.titre.de.diagnostic.ils.ne.representent.pas.necessairement.le.rendu.actuel")}</p>
-            <StatTokenDisplayPreview isGm={isGm} token={token}/>
-            <StatTokenSyncPreview isGm={isGm} token={token}/>
-            <StatTokenOverlayPlanPreview isGm={isGm} token={token}/>
-            <StatTokenOverlaySvgPreview isGm={isGm} token={token}/>
-            <div className="stat-ws-legacy-actions">
-              <button type="button" disabled={!token.sourceItemId || sync.isLoading} onClick={() => void sync.createOrUpdateOverlay(token)}>{t("ui.actualiser.stats.et.conditions")}</button>
-              <button type="button" disabled={!token.sourceItemId || sync.isLoading} onClick={() => void sync.deleteOverlay(token)}>{t("ui.retirer.stats.et.conditions")}</button>
-            </div>
-            {sync.lastResult ? <p role="status">{sync.lastResult.message}</p> : null}
-          </section>
-        ) : null}
+
       </div>
+      {isGm&&bulkAction?<ModalDialog label={t(bulkAction==="preset"?"stats.bulk.presetTitle":"stats.bulk.clear")} onClose={()=>{if(!busy)setBulkAction(null);}}>
+        <header className="tgm-dialog__header"><h2>{t(bulkAction==="preset"?"stats.bulk.presetTitle":"stats.bulk.clear")}</h2></header>
+        <div className="tgm-dialog__body"><p>{t(bulkAction==="preset"?"stats.bulk.presetWarning":"stats.bulk.clearWarning",{name:token.name})}</p><p>{t("stats.bulk.preserve")}</p></div>
+        <footer className="tgm-dialog__footer">
+          <button type="button" data-dialog-initial-focus disabled={busy} onClick={()=>setBulkAction(null)}>{t("ui.annuler")}</button>
+          <button type="button" className="stat-ws-danger" disabled={busy} onClick={()=>void confirmBulkAction()}>{t(bulkAction==="preset"?"stats.bulk.confirmPreset":"stats.bulk.confirmClear")}</button>
+        </footer>
+      </ModalDialog>:null}
       {isGm && adding ? <StatTrackerForm onCancel={() => setAdding(false)}
         onSubmit={input => {onAddTracker(token.id, input); setAdding(false);}}/> : null}
     </article>

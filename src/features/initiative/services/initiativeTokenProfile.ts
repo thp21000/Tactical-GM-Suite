@@ -10,7 +10,9 @@ export function readInitiativeProfile(metadata:Record<string,unknown>):Initiativ
 export function profileForParticipant(p:InitiativeParticipant):InitiativeTokenProfile{
   return {name:p.name,initiative:p.initiative,notes:p.notes,groupId:p.groupId,groupName:p.groupName,isActive:p.isActive,isHiddenFromPlayers:p.isHiddenFromPlayers,...(p.dndTieOrder!==undefined?{dndTieOrder:p.dndTieOrder}:{}),...(p.dndZeroPolicy==="keep"||p.dndZeroPolicy==="dead"?{dndZeroPolicy:p.dndZeroPolicy}:{})};
 }
-export function initiativeVisibility(visible:boolean,marker:unknown,inactive:boolean):{visible:boolean;marker:boolean|undefined}{
+export function initiativeVisibility(visible:boolean,marker:unknown,inactive:boolean,reactivating=false):{visible:boolean;marker:boolean|undefined}{
   if(inactive)return {visible:false,marker:typeof marker==="boolean"?marker:visible};
-  return {visible:typeof marker==="boolean"?marker:visible,marker:undefined};
+  // Explicit reactivation reveals an inactive participant, including one
+  // disabled by native Hide. Removal still restores the original visibility.
+  return {visible:reactivating&&typeof marker==="boolean"?true:typeof marker==="boolean"?marker:visible,marker:undefined};
 }

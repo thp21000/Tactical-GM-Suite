@@ -1327,3 +1327,70 @@ test("all source sounds have a cache revision without changing public filenames"
  for(const [id,variants] of Object.entries(catalog)) for(const [i,path] of variants.entries())
   assert.match(revisions[trackerSoundFilename(id,path,i)],/^[a-f0-9]{24}$/);
 });
+
+
+test("bulk tracker replacement preserves token identity and independent data",async()=>{
+ const {replaceTokenTrackers}=await import("../src/features/stats/services/statBulkTrackers.ts");
+ const {createTrackersFromPreset,createDefaultStatTrackerPresets,createDndStatTrackerPresets}=await import("../src/features/stats/services/statPresets.ts");
+ const token={id:"token",sourceItemId:"item",name:"Garde",tokenType:"npc",isTracked:true,showNameOnToken:true,groupId:"group",assignedPlayerId:"player",privateNoteRef:{id:"note"},notes:"keep",conditions:[{id:"condition",conditionId:"blinded"}],trackers:[{id:"old",name:"Old HP",current:2,max:20}],createdAt:"2026-01-01T00:00:00Z",updatedAt:"2026-01-01T00:00:00Z"};
+ const cleared=replaceTokenTrackers(token,[]);
+ assert.deepEqual(cleared.trackers,[]);
+ assert.equal(cleared.conditions,token.conditions);
+ assert.equal(cleared.isTracked,true);
+ assert.equal(cleared.sourceItemId,token.sourceItemId);
+ assert.equal(replaceTokenTrackers(cleared,[]),cleared);
+ for(const presets of [createDefaultStatTrackerPresets(),createDndStatTrackerPresets()]){
+  const trackers=createTrackersFromPreset(token.tokenType,presets).map((input,i)=>({...input,id:"fresh-"+i}));
+  const replaced=replaceTokenTrackers(token,trackers);
+  assert.deepEqual(replaced.trackers,trackers);
+  assert.ok(replaced.trackers.every(t=>t.id!=="old"));
+  const {trackers:oldTrackers,updatedAt:oldTime,...oldRest}=token;
+  const {trackers:newTrackers,updatedAt:newTime,...newRest}=replaced;
+  assert.deepEqual(newRest,oldRest);
+ }
+ assert.equal(token.trackers[0].id,"old");
+});
+test("native hiding disables only the hidden participant and keeps valid turns",async()=>{
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const {addParticipants,startCombat,activeParticipant,toggleParticipant,reconcileNativeHidden}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const {reconcileEncounterWithProfiles}=await import("../src/features/initiative/services/initiativeHealthReconcile.ts");
+ const {initiativeVisibility}=await import("../src/features/initiative/services/initiativeTokenProfile.ts");
+ const state=startCombat(addParticipants(createEmptyEncounter(),[
+  {name:"A",sourceItemId:"a",type:"enemy",initiative:20,conditions:[],groupId:"g",groupName:"G"},
+  {name:"B",sourceItemId:"b",type:"enemy",initiative:20,conditions:[],groupId:"g",groupName:"G"},
+  {name:"C",sourceItemId:"c",type:"pc",initiative:10,conditions:[]}
+ ]));
+ const first=activeParticipant(state);
+ const hidden=new Set([first.sourceItemId]);
+ const next=reconcileNativeHidden(state,hidden);
+ assert.equal(next.participants.find(p=>p.id===first.id).isActive,false);
+ assert.equal(next.participants.filter(p=>p.isActive).length,2);
+ assert.notEqual(activeParticipant(next).id,first.id);
+ assert.equal(reconcileNativeHidden(next,hidden),next);
+ const profiles=new Map(state.participants.map(p=>[p.sourceItemId,{tracked:true,type:p.type,vitals:{},nativeHidden:hidden.has(p.sourceItemId)}]));
+ const reconciled=reconcileEncounterWithProfiles(state,"PF2E",profiles);
+ assert.equal(reconciled.participants.find(p=>p.id===first.id).isActive,false);
+ assert.equal(reconciled.participants.find(p=>p.id===first.id).groupId,first.groupId);
+ assert.deepEqual(initiativeVisibility(false,undefined,true),{visible:false,marker:false});
+ assert.deepEqual(initiativeVisibility(false,false,false,true),{visible:true,marker:undefined});
+ assert.deepEqual(initiativeVisibility(false,false,false),{visible:false,marker:undefined});
+ const reactivated=toggleParticipant(next,first.id,"isActive");
+ assert.equal(reactivated.participants.find(p=>p.id===first.id).isActive,true);
+});
+test("bulk actions confirm and first tracking uses the selected type",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const block=read("src/features/stats/components/StatTrackedTokenBlock.tsx");
+ assert.ok(block.includes('setBulkAction("preset")'));
+ assert.ok(block.includes('setBulkAction("clear")'));
+ assert.ok(block.includes("await onChangeAllTrackers(token,bulkAction)"));
+ assert.ok(!block.includes("setDiagnostics"));
+ const hook=read("src/features/stats/hooks/useStatTrackerState.ts");
+ assert.ok(hook.includes("updateEmbeddedStatToken(target.sourceItemId"));
+ assert.ok(!hook.includes("getMissingPresetTrackerInputs"));
+ const menu=read("src/features/token-tools/TokenToolsPopoverApp.tsx");
+ assert.ok(menu.includes('setMode("stat-type")'));
+ assert.ok(menu.includes("addSceneItemsToStatTracker([item],statType)"));
+ const actions=read("src/features/stats/services/statContextMenuActions.ts");
+ assert.ok(actions.includes("createTrackersFromPreset(tokenType,"));
+ assert.ok(actions.includes('throw Error("statsTokenTypeRequired")'));
+});

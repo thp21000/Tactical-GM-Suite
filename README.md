@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.72 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.73 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.72. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.73. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -76,9 +76,11 @@ L'assignation est indépendante du suivi Stats. Elle identifie le joueur par son
 
 ## Stats
 
+À la première inscription d'un token dans Stats, choisir son type pour créer les trackers du preset correspondant. Un token déjà configuré retrouve son profil au réajout. Dans Actions du token, **Supprimer tous les trackers** et **Appliquer le preset** demandent confirmation ; le preset remplace l'ensemble des trackers et leurs valeurs. Les conditions, l'identité, les notes et le suivi restent indépendants. Le Stat Dock se synchronise automatiquement. Les diagnostics avancés du token sont retirés.
+
 ### Onglet Tokens
 
-Le MJ voit les tokens suivis, classés selon les groupes et types de Stats. Il peut rechercher par nom, groupe ou assignation, déplier une fiche, changer son type, ajouter un tracker, réordonner les trackers et appliquer les éléments manquants d'un preset. Le bouton T contrôle l'affichage du nom sur la carte.
+Le MJ voit les tokens suivis, classés selon les groupes et types de Stats. Il peut rechercher par nom, groupe ou assignation, déplier une fiche, changer son type, ajouter un tracker, réordonner les trackers et remplacer tous les trackers par le preset du type de token après confirmation. Le bouton T contrôle l'affichage du nom sur la carte.
 
 Un tracker possède un nom, une icône, un type visuel, des données numériques ou booléennes, une visibilité, une permission de modification joueur, une option d'affichage sur le token, une option de titre et une option sonore. Ces choix sont indépendants : une icône cœur n'est pas nécessairement une statistique de PV.
 
@@ -107,9 +109,9 @@ Pour simuler 5 dégâts, le joueur ouvre Stats ou le clic droit Stats de son tok
 
 ### Onglet Presets
 
-Les modèles de trackers sont définis par type de token : PJ, monture, familier, PNJ, ennemi, objet, piège ou autre. Créer, modifier, retirer ou réinitialiser leurs trackers depuis Presets. Les nouveaux profils utilisent le preset de leur type ; le bouton d'application à un profil existant ajoute les trackers manquants sans écraser automatiquement les valeurs déjà configurées.
+Les modèles de trackers sont définis par type de token : PJ, monture, familier, PNJ, ennemi, objet, piège ou autre. Créer, modifier, retirer ou réinitialiser leurs trackers depuis Presets. Les nouveaux profils utilisent le preset de leur type ; le bouton d'application à un profil existant remplace intégralement les trackers et leurs valeurs après confirmation. Modifier un modèle seul n'affecte pas les profils existants.
 
-**Exemple :** créer dans le preset Ennemi une barre PV, une CA et un compteur de munitions. Ajouter un bandit à Stats, puis vérifier/appliquer les trackers manquants si nécessaire. Modifier son maximum de PV à 24. Changer ensuite le modèle n'écrase pas ses 24 PV.
+**Exemple :** créer dans le preset Ennemi une barre PV, une CA et un compteur de munitions. Ajouter un bandit à Stats, en choisissant le type Ennemi. Modifier son maximum de PV à 24. Changer ensuite le modèle n'écrase pas ses 24 PV.
 
 ### Onglet Réglages et Stat Dock
 
@@ -148,6 +150,8 @@ Les dépendances directes sont prises en compte : une condition automatique peut
 
 ## Initiative
 
+Le masquage natif (Hide) d'un token sur la carte désactive son participant dans l'Initiative, sans désactiver les autres membres du groupe. Pour le réactiver et le rendre visible, utiliser la commande d'activation de l'Initiative. Le retrait du participant conserve le comportement de restauration de la visibilité antérieure.
+
 ### Préparer la rencontre
 
 1. Ajouter les tokens compatibles à Stats, renseigner leur type et éventuellement leurs rôles PV/CA/PVT.
@@ -172,7 +176,7 @@ Le résumé affiche CA, PV puis PVT, ainsi que les Conditions autorisées. Les j
 
 La défaite est dérivée d'une barre PV unique, explicite et de maximum positif. Les soins peuvent restaurer l'éligibilité du participant. Les PVT ne déterminent pas la défaite.
 
-Désactiver un participant masque son token sur la carte ; sa visibilité précédente est mémorisée et restaurée à la réactivation. Le Stat Dock et les badges d'un token invisible doivent également être retirés. Masquer un participant de l'initiative est une autre commande : elle retire ses informations de la vue joueur sans être une garantie de masquage natif du token.
+Désactiver un participant masque son token sur la carte ; sa visibilité précédente est mémorisée pour le retrait du suivi Initiative. Hide natif désactive aussi le participant ; une réactivation explicite dans Initiative le rend visible, sans réactiver automatiquement les tokens masqués par Show natif. Le Stat Dock et les badges d'un token invisible doivent également être retirés. Masquer un participant de l'initiative est une autre commande : elle retire ses informations de la vue joueur sans être une garantie de masquage natif du token.
 
 Fin du combat retire les participants marqués vaincus, conserve les survivants et revient au round 1. Retirer un token de Stats retire aussi sa participation à Initiative. Les profils sauvegardés sont conservés.
 
@@ -305,7 +309,8 @@ Les outils tactiques de carte sont reconstruits localement pour chaque client. L
 |---|---|
 | Assignation, Stats, Conditions, paramètres d'initiative, vitesse, ruban, objets équipés | Métadonnées de chaque token |
 | Participants, groupes, round et tour courant | Métadonnées de salle Initiative |
-| Bibliothèque de portées, presets et réglages Stats | Métadonnées de salle |
+| Bibliothèque de portées et presets Stats | IndexedDB local par salle et système |
+| Réglages Stats | Métadonnées de salle compactes |
 | Préférences personnelles, navigation, onglets, recherche et défilement | Stockage local du navigateur |
 | Affichages temporaires du tour | Profil token, associé à l'ID du token et à la clé du tour ; ancien format de salle encore lu |
 

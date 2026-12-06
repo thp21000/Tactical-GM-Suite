@@ -1,6 +1,6 @@
 # Stats et Conditions — référence consolidée
 
-Documentation de référence — version 0.4.72, 6 décembre 2026.
+Documentation de référence — version 0.4.73, 6 décembre 2026.
 Pour les procédures utilisateur et exemples complets : [guide principal](../../README.md#stats).
 Pour la persistance transversale et les flux SDK : [architecture](../ARCHITECTURE.md).
 
@@ -20,7 +20,7 @@ Un tracker reste une donnée libre : nom, icône, rôle, type visuel, valeur et 
 
 Le parseur inline accepte valeur absolue, addition, soustraction, multiplication (*, x, ×) et division (/, ÷) ; rejet du non-fini et division par zéro. Une barre ancienne sans max conserve sa valeur positive non bornée supérieurement. Les roles semanticRole sont none/hp/ac/tempHp : hp seulement sur bar, ac et tempHp seulement sur counter/readonly. Un rôle ambigu (plusieurs trackers compatibles) est ignoré dans Initiative. Voir statTrackerNumbers.ts et statTrackerRoles.ts.
 
-La vue MJ Tokens/Presets/Réglages reste compacte ; recherche insensible aux accents, ordre persistant des trackers, titre/nom/son configurables. Les bar/counter/icon occupent la pleine largeur et readonly/toggle jusqu'à trois par ligne. Les boutons de réorganisation et les actions structurelles sont MJ. L'application d'un preset ajoute uniquement les éléments manquants.
+La vue MJ Tokens/Presets/Réglages reste compacte ; recherche insensible aux accents, ordre persistant des trackers, titre/nom/son configurables. Les bar/counter/icon occupent la pleine largeur et readonly/toggle jusqu'à trois par ligne. Les boutons de réorganisation et les actions structurelles sont MJ. L'application d'un preset remplace tous les trackers et réinitialise leurs valeurs après confirmation.
 
 ## Persistance et édition
 
@@ -107,3 +107,7 @@ Les profils synchronisés sur les objets sont l'autorité. statRoomCompaction et
 ## Synchronisation des valeurs et conditions
 
 Les PV/CA/PVT utilisent les rôles explicites et le modèle statVitals. Les durées de conditions liées à l'initiative sont modifiées par lots de 40 maximum sur les drafts courants, sans réécriture des autres valeurs ; resynchronisation au retour de scène et au passage au rôle MJ. Les badges et docks mutualisent les lectures par collection, utilisent des signatures visuelles, ignorent les changements sans effet de rendu et limitent les graphismes publics sur tokens masqués. Les valeurs numériques brutes restent partagées.
+
+## Gestion des trackers par token
+
+Lors de la première création de Stats (y compris depuis un hôte de conditions), Token Tools demande le type avant d'appliquer le preset du système actif. Réajout d'un profil existant : restauration sans réinitialisation. Suppression de tous les trackers ou remplacement complet par le preset après confirmation. Les mutations liées ciblent le profil de l'objet physique, à partir du draft courant, sans modifier conditions, groupe, notes, nom ni suivi ; le background reconstruit le dock. Les anciennes vues de diagnostic avancé sont supprimées. Les réglages de maintenance restent disponibles.

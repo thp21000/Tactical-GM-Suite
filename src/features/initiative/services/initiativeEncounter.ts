@@ -156,6 +156,12 @@ export function endCombat(s:Encounter):Encounter{
   const participants=sortParticipantsByInitiative(s.participants.filter(p=>!p.isDefeated),s.rulesSystem);
   return touchEncounter({...s,combatActive:false,hasStarted:false,participants,currentTurnIndex:first(participants),round:1});
 }
+// Native Hide disables only the hidden member, never its entire group.
+export function reconcileNativeHidden(s:Encounter,hidden:ReadonlySet<string>):Encounter{
+  const participants=s.participants.map(p=>p.isActive&&p.sourceItemId&&hidden.has(p.sourceItemId)?{...p,isActive:false,updatedAt:new Date().toISOString()}:p);
+  if(participants.every((p,i)=>p===s.participants[i]))return s;
+  return touchEncounter({...s,participants,currentTurnIndex:retainTurn(s,participants,s.currentTurnIndex)});
+}
 export function reconcileDefeated(s:Encounter,bySource:ReadonlyMap<string,boolean>):Encounter{
   let changed=false;
   const participants=s.participants.map(p=>{

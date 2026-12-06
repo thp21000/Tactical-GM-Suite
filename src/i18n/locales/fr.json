@@ -2553,5 +2553,16 @@
   "lootAddon.pagination.pending": "Aller au premier objet non validé",
   "modules.localDisabled": "Ce module est désactivé sur ce navigateur.",
   "calendarAddon.integration.popupTooLarge": "Notification Calendrier invalide ou supérieure à 12 Ko. Réduisez le texte avant de la partager.",
-  "modules.loading": "Chargement du module…"
+  "modules.loading": "Chargement du module…",
+  "stats.bulk.clear": "Supprimer tous les trackers",
+  "stats.bulk.presetTitle": "Remplacer les trackers par le preset",
+  "stats.bulk.presetWarning": "Appliquer le preset du type de « {name} » remplacera tous ses trackers et réinitialisera leurs valeurs. Cette action est irréversible sans sauvegarde.",
+  "stats.bulk.clearWarning": "Supprimer définitivement tous les trackers de « {name} » ? Leurs valeurs et configurations seront perdues.",
+  "stats.bulk.preserve": "Le token reste suivi. Ses conditions, son type, ses notes, son nom et son assignation sont conservés.",
+  "stats.bulk.confirmPreset": "Confirmer le remplacement",
+  "stats.bulk.confirmClear": "Confirmer la suppression",
+  "stats.bulk.error": "Modification impossible. Vérifiez la scène, les permissions et le stockage, puis réessayez.",
+  "stats.addType.title": "Type de token",
+  "stats.addType.help": "Choisissez le type de « {name} » pour initialiser ses statistiques avec le preset correspondant.",
+  "stats.addType.choose": "Sélectionner un type…"
 }

@@ -1,6 +1,6 @@
 # Initiative et outils tactiques — référence technique
 
-Documentation de référence — version 0.4.72, 6 décembre 2026. Guide d'utilisation : [README](../../README.md). Architecture générale : [ARCHITECTURE](../ARCHITECTURE.md).
+Documentation de référence — version 0.4.73, 6 décembre 2026. Guide d'utilisation : [README](../../README.md). Architecture générale : [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Initiative
 
@@ -85,3 +85,7 @@ Cache de bounds en mémoire par contexte, invalidé sur changement de géométri
 ## État de rencontre compact
 
 initiativeRoomCompaction omet les flags actifs/vaincus/masqués à leur défaut et les conditions vides ; normalizeEncounter restaure ces valeurs. Scores, ordre, groupes, notes et dates sont conservés. Les écritures et imports utilisent le format compact. Une mutation compare l'état source et le système avant la publication sous verrou local ; un conflit ou changement de scène détecté interrompt l'écriture. Les profils permanents d'objets restent inchangés.
+
+## Masquage natif
+
+Un token lié déjà masqué ou masqué par Hide est automatiquement désactivé dans l'Initiative ; le membre seul est concerné, pas son groupe entier. Le tour actif est réconcilié. Le marqueur de visibilité Initiative distingue le masquage natif du masquage causé par la désactivation. Réactivation explicite : rend le token visible ; retrait : restaure la visibilité antérieure. Pas de réactivation automatique par Show natif. Aucun nouveau champ de salle.

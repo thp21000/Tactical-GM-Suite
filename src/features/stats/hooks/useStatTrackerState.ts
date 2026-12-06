@@ -1,3 +1,6 @@
+import {updateEmbeddedStatToken} from "../services/statEmbeddedProfileActions";
+import {replaceTokenTrackers} from "../services/statBulkTrackers";
+import {subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {useAppPreferences} from "../../../core/preferences/AppPreferencesProvider";
 import {presetsForSystem,withSystemPresets,createDndStatTrackerPresets} from "../services/statPresets";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +17,6 @@ import {
   addTrackerToPreset,
   updateTrackerInPreset,
   createTrackersFromPreset,
-  getMissingPresetTrackerInputs,
   removeTrackerFromPreset as removeTrackerInputFromPreset,
   resetAllStatPresets,
   resetPresetForTokenType,
@@ -407,34 +409,40 @@ export function useStatTrackerState(isObrReady: boolean) {
     [mapToken],
   );
 
-  const applyPresetToToken = useCallback(
-    (tokenId: string) => {
-      setEditedState((current) => {
-        let changed = false;
-        const nextTokens = current.tokens.map((token) => {
-          if (token.id !== tokenId) return token;
-
-          const missingTrackers = getMissingPresetTrackerInputs(
-            token.tokenType,
-            token.trackers,
-            presetsForSystem(current,system),
-          ).map(createTracker);
-
-          if (missingTrackers.length === 0) return token;
-          changed = true;
-
-          const updated = missingTrackers.reduce(
-            (nextToken, tracker) => addTrackerToToken(nextToken, tracker),
-            token,
-          );
-          return markItemProfileDirty(updated);
+  const changeAllTrackers = useCallback(async (target:StatTrackedToken,mode:"clear"|"preset")=>{
+    if(!hasLoaded.current||storageFailed.current)throw Error("statsStorageUnavailable");
+    // A linked token is a physical scene instance. Do not edit every copy
+    // of a canonical ID or publish a stale profile to the room.
+    if(OBR.isAvailable&&target.sourceItemId){
+      const roomId=OBR.room.id;
+      let changed=false;
+      const off=subscribeSceneReady(()=>{changed=true;});
+      const assertCurrent=()=>{if(changed||OBR.room.id!==roomId)throw Error("statsSceneChanged");};
+      try{
+        if(await OBR.player.getRole()!=="GM"||!await OBR.scene.isReady())throw Error("statsPermission");
+        assertCurrent();
+        const latest=mode==="preset"?await readStatTrackerState():undefined;
+        assertCurrent();
+        const updated=await updateEmbeddedStatToken(target.sourceItemId,current=>{
+          assertCurrent();
+          if(current.id!==target.id||current.isTracked===false)throw Error("statsTokenChanged");
+          return replaceTokenTrackers(current,latest?createPresetTrackers(current.tokenType,latest,system):[]);
         });
-
-        return changed ? touch({ ...current, tokens: nextTokens }) : current;
+        if(!updated)throw Error("statsTokenChanged");
+      }finally{off();}
+      return;
+    }
+    setEditedState(current=>{
+      let changed=false;
+      const tokens=current.tokens.map(token=>{
+        if(token.id!==target.id||token.sourceItemId!==target.sourceItemId)return token;
+        const next=replaceTokenTrackers(token,mode==="preset"?createPresetTrackers(token.tokenType,current,system):[]);
+        if(next!==token)changed=true;
+        return next;
       });
-    },
-    [system],
-  );
+      return changed?touch({...current,tokens}):current;
+    });
+  },[system,setEditedState]);
 
   const updateTracker = useCallback(
     (
@@ -568,7 +576,7 @@ export function useStatTrackerState(isObrReady: boolean) {
     addTracker,
     addTrackerToPreset: addTrackerToPresetForType,
     updateTrackerInPreset: updateTrackerInPresetForType,
-    applyPresetToToken,
+    changeAllTrackers,
     changeTrackerValue,
     displayGroups,
     groups,

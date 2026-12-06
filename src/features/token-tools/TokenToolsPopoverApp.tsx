@@ -1,3 +1,5 @@
+import {STAT_TOKEN_TYPE_OPTIONS} from "../stats/services/statLabels";
+import type {StatTokenType} from "../stats/statTypes";
 import {MODULE_IDS} from "../../core/constants/ids";
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,6 +10,7 @@ import { useI18n } from "../../i18n";
 import {
   addSceneItemsToStatTracker,
   removeSceneItemsFromStatTracker,
+  needsStatTokenType,
 } from "../stats/services/statContextMenuActions";
 import {
   isStatTokenTrackedItem,
@@ -25,7 +28,7 @@ import {readRangeTokenProfile} from "../range/services/rangeTokenProfile";
 import {setRangeOrigin,updateRangeToken} from "../range/services/rangeTokenActions";
 import "./tokenToolsPopover.css";
 
-type ViewMode = "actions" | "players" | "groups";
+type ViewMode = "actions" | "players" | "groups" | "stat-type";
 const GROUP_MODAL_ID="fr.quentin.tactical-gm-suite/initiative-group";
 
 function normalizeRoomPlayers(players: Player[], locale: string): Player[] {
@@ -40,7 +43,7 @@ function normalizeRoomPlayers(players: Player[], locale: string): Player[] {
 }
 
 export function TokenToolsPopoverApp() {
-  const { language, t } = useI18n();
+  const { language, t,ui } = useI18n();
   const {gameSystem:system,moduleStates}=useAppPreferences();
   const statsEnabled=moduleStates[MODULE_IDS.STATS],initiativeEnabled=moduleStates[MODULE_IDS.INITIATIVE],rangeEnabled=moduleStates[MODULE_IDS.RANGE];
   const queryItemId = new URLSearchParams(window.location.search).get("itemId");
@@ -49,6 +52,8 @@ export function TokenToolsPopoverApp() {
   const groupDialog=new URLSearchParams(window.location.search).get("groupDialog")==="1";
   const [mode, setMode] = useState<ViewMode>(groupDialog?"groups":"actions");
   const [groupId,setGroupId]=useState("");
+  const [statType,setStatType]=useState<StatTokenType|"">("");
+  const [statTarget,setStatTarget]=useState<string|null>(null);
   const [groupName,setGroupName]=useState("");
   const [groupInactive,setGroupInactive]=useState(false);
   const [busy, setBusy] = useState(false);
@@ -176,6 +181,26 @@ export function TokenToolsPopoverApp() {
     );
   }
 
+  if(mode==="stat-type"){
+    if(!statsEnabled||statTarget!==item.id)return <main className="token-tools"><p>{t(!statsEnabled?"modules.localDisabled":"tokenTools.error.token")}</p><button type="button" onClick={()=>setMode("actions")}>{t("tokenTools.back")}</button></main>;
+    return <main className="token-tools token-tools--group">
+      <h3>{t("stats.addType.title")}</h3>
+      <p className="token-tools__empty-note">{t("stats.addType.help",{name:item.name})}</p>
+      <label>{t("ui.type")}<select value={statType} disabled={busy} onChange={event=>setStatType(event.target.value as StatTokenType|"")}>
+        <option value="">{t("stats.addType.choose")}</option>
+        {STAT_TOKEN_TYPE_OPTIONS.map(option=><option key={option.value} value={option.value}>{ui(option.label)}</option>)}
+      </select></label>
+      <div className="token-tools__group-actions">
+        <button type="button" disabled={busy} onClick={()=>setMode("actions")}>{t("ui.annuler")}</button>
+        <button type="button" disabled={busy||!statType} onClick={()=>void run(async()=>{
+          if(!statType)return;
+          await addSceneItemsToStatTracker([item],statType);
+          setMode("actions");
+        })}>{t("ui.ajouter")}</button>
+      </div>
+      {error?<p role="alert" className="token-tools__error">{error}</p>:null}
+    </main>;
+  }
   if(mode==="groups"&&!initiativeEnabled){
     return <main className="token-tools"><p>{t("modules.localDisabled")}</p><button type="button" onClick={()=>groupDialog?void OBR.modal.close(GROUP_MODAL_ID):setMode("actions")}>{t("tokenTools.back")}</button></main>;
   }
@@ -303,15 +328,15 @@ export function TokenToolsPopoverApp() {
           className="token-tools__row"
           disabled={busy}
           type="button"
-          onClick={() =>
-            void run(async () => {
-              if (tracked) {
-                await removeSceneItemsFromStatTracker([item]);
-              } else {
-                await addSceneItemsToStatTracker([item]);
-              }
-            })
-          }
+          onClick={()=>{
+            if(!tracked&&needsStatTokenType(item)){
+              setError(null);setStatType("");setStatTarget(item.id);setMode("stat-type");return;
+            }
+            void run(async()=>{
+              if(tracked)await removeSceneItemsFromStatTracker([item]);
+              else await addSceneItemsToStatTracker([item]);
+            });
+          }}
         >
           {tracked ? (
             <Minus size={16} aria-hidden="true" />

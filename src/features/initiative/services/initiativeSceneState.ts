@@ -18,7 +18,7 @@ export async function readInitiativeSceneSnapshot():Promise<InitiativeSceneSnaps
  const profiles=new Map<string,InitiativeHealthProfile>();
  for(const item of items){
   const token=readEmbeddedStatToken(item);
-  profiles.set(item.id,{tracked:isStatTokenTrackedItem(item),type:token?.tokenType,vitals:readStatVitals(token?.trackers??[])});
+  profiles.set(item.id,{tracked:isStatTokenTrackedItem(item),type:token?.tokenType,vitals:readStatVitals(token?.trackers??[]),nativeHidden:item.visible===false&&typeof item.metadata[INITIATIVE_VISIBILITY_KEY]!=="boolean"});
  }
  return {items,profiles};
 }
@@ -44,11 +44,12 @@ export async function syncInitiativeItems(previous:InitiativeEncounterState,next
   const nextById=new Map(next.participants.flatMap(p=>p.sourceItemId?[[p.sourceItemId,p] as const]:[]));
   const sceneItems=snapshot?.items??(await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem);
   const turnChanged=initiativeTurnKey(previous)!==initiativeTurnKey(next);
+  const visibilityFor=(item:Item)=>initiativeVisibility(item.visible,item.metadata[INITIATIVE_VISIBILITY_KEY],nextById.get(item.id)?.isActive===false,previousById.get(item.id)?.isActive===false&&nextById.get(item.id)?.isActive===true);
   const dirty=sceneItems.filter(item=>{
     if(turnChanged&&(readRangeTokenProfile(item.metadata).turnControls||readRangeTokenProfile(item.metadata,"DND5E").turnControls))return true;
     if(!previousById.has(item.id)&&!nextById.has(item.id)&&typeof item.metadata[INITIATIVE_VISIBILITY_KEY]!=="boolean")return false;
     const p=nextById.get(item.id)??previousById.get(item.id);
-    const v=initiativeVisibility(item.visible,item.metadata[INITIATIVE_VISIBILITY_KEY],nextById.get(item.id)?.isActive===false);
+    const v=visibilityFor(item);
     return (p&&JSON.stringify(profileForParticipant(p))!==JSON.stringify(readInitiativeProfile(item.metadata)))||v.visible!==item.visible||v.marker!==item.metadata[INITIATIVE_VISIBILITY_KEY];
   });
   if(!dirty.length)return;
@@ -63,7 +64,7 @@ export async function syncInitiativeItems(previous:InitiativeEncounterState,next
       }
       const p=nextById.get(item.id)??previousById.get(item.id);
       if(p)item.metadata[INITIATIVE_PROFILE_KEY]=JSON.parse(JSON.stringify(profileForParticipant(p)));
-      const v=initiativeVisibility(item.visible,item.metadata[INITIATIVE_VISIBILITY_KEY],nextById.get(item.id)?.isActive===false);
+      const v=visibilityFor(item);
       item.visible=v.visible;
       if(v.marker===undefined)delete item.metadata[INITIATIVE_VISIBILITY_KEY];
       else item.metadata[INITIATIVE_VISIBILITY_KEY]=v.marker;

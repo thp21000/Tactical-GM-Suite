@@ -1,6 +1,6 @@
 # Recette et validation
 
-Documentation de référence — version 0.4.72, 6 décembre 2026. Cette liste décrit les scénarios à vérifier, pas des résultats acquis. La CI 0.4.71 est verte : [run 47689395018](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47689395018).
+Documentation de référence — version 0.4.73, 6 décembre 2026. Cette liste décrit les scénarios à vérifier, pas des résultats acquis. La CI 0.4.71 est verte : [run 47689395018](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47689395018).
 
 ## Validation automatisée
 
@@ -87,3 +87,5 @@ Les limites actuelles restent listées dans le [README](../README.md#dépannage-
 - Loot : pagination (12/40), recherche/tri sur totalité, brouillon multipages, dernier item supprimé, ajout/duplication/collage, import CSV/JSON, gains sans prix, connexion et rôle GM, limite du message, erreurs visibles. Tester les commandes hors grille et l'accès à la dernière colonne.
 - Cycle de vie : désactiver/réactiver les modules sans duplication des abonnements ni perte des synchronisations partagées ; vérifier les menus et le nettoyage des overlays locaux. Audio : sons publics uniquement diffusés, préécoute locale, arrêt des réceptions quand Stats est désactivé, aucune répétition à l'hydratation.
 - Design : thème clair/sombre, focus clavier, textes FR/EN longs, onglets et modales imbriquées, Échap, annulation non destructive, hauteurs 180–720/950 px, réduction automatique après fermeture, scroll indépendant et pied de page accessible. Aucun rendu visuel n'est prouvé par les tests de source.
+
+Tester le choix de type initial, l'annulation, le réajout d'un profil conservé, le remplacement et la suppression de tous les trackers (annulation/confirmation, conditions conservées, dock et Initiative actualisés, deux copies du token). Masquer un participant actif sur la carte, vérifier le tour suivant et les autres membres du groupe ; réactiver explicitement et vérifier la visibilité. Tester aussi le retrait d'un participant masqué, les profils non liés et PF2e/D&D.
