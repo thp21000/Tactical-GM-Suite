@@ -126,3 +126,9 @@ test("source graph follows literal lazy imports, type imports and test-only modu
   assert.deepEqual(auditSourceGraph(root).missing,[{file:"src/background.ts",specifier:"./removed"}]);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test("runtime and tooling graph has no unexplained orphan sources",()=>{
+ const report=auditSourceGraph();
+ assert.deepEqual(report.missing,[]);
+ assert.deepEqual(report.candidates,["src/features/calendar/vendor/calendar/globalSearch.ts","src/features/calendar/vendor/components/search/GlobalSearchPanel.tsx"], "Review new orphan source files; document an intentional exception instead of silently accumulating dead code");
+});
