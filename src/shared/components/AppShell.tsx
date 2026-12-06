@@ -1,3 +1,4 @@
+import {DIALOG_LAYOUT_EVENT} from "./ModalDialog";
 import {useLayoutEffect,useRef,type ReactNode,type CSSProperties} from "react";
 import type {AppRoute} from "../../core/types/coreTypes";
 import type {ObrReadyState} from "../../core/obr/obrReady";
@@ -27,7 +28,8 @@ export function AppShell({route,onRouteChange,children,obr}:Props){
      const contentHeight=measure.getBoundingClientRect().height+padding(content);
      const sidebarHeight=links.getBoundingClientRect().height+padding(sidebar);
      const footerHeight=footer?.getBoundingClientRect().height??0;
-     const height=getActionPopoverSize(route,measurePopoverHeight(contentHeight,footerHeight,sidebarHeight)).height;
+     const dialogHeight=Math.max(0,...Array.from(shell.querySelectorAll<HTMLElement>("dialog.tgm-dialog[open] .tgm-dialog__content")).map(element=>Math.ceil(element.getBoundingClientRect().height+26)));
+     const height=getActionPopoverSize(route,Math.max(measurePopoverHeight(contentHeight,footerHeight,sidebarHeight),dialogHeight)).height;
      if(height===lastHeight)return;
      lastHeight=height;
      shell.style.setProperty("--tgm-shell-height",height+"px");
@@ -39,9 +41,10 @@ export function AppShell({route,onRouteChange,children,obr}:Props){
    // viewport height as the source of the desired height.
    observer?.observe(measure);observer?.observe(links);if(footer)observer?.observe(footer);
    window.addEventListener("resize",schedule);
+   window.addEventListener(DIALOG_LAYOUT_EVENT,schedule);
    document.fonts?.ready.then(()=>{if(!disposed)schedule();});
    update();
-   return()=>{disposed=true;if(timer!==undefined)clearTimeout(timer);observer?.disconnect();window.removeEventListener("resize",schedule);};
+   return()=>{disposed=true;if(timer!==undefined)clearTimeout(timer);observer?.disconnect();window.removeEventListener("resize",schedule);window.removeEventListener(DIALOG_LAYOUT_EVENT,schedule);};
  },[route,obr.isAvailable,obr.isReady]);
  return <div ref={shellRef} className={`app-shell${route==="loot"?" app-shell--loot":""}`} style={{"--tgm-shell-width":limit.width+"px","--tgm-shell-height":limit.height+"px"} as CSSProperties}>
   <div className="app-body">

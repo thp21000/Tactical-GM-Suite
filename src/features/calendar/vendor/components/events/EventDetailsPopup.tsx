@@ -1,3 +1,4 @@
+import {ModalDialog} from "../../../../../shared/components/ModalDialog";
 import { useState } from "react";
 import { formatEventDateTime, formatEventRecurrence, formatEventStatus, formatEventTriggerOptions, formatEventVisibility } from "../../calendar/formatEvent";
 import type { CalendarEvent, CalendarProject } from "../../domain/types";
@@ -11,11 +12,11 @@ export const EventDetailsPopup = ({ project, event, onClose, onUpdate, initialEd
 
   if (isEditing && onUpdate) {
     return (
-      <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }} onClick={onClose}>
-        <div style={{ width: "100%", maxWidth: 340, maxHeight: "85vh", overflow: "auto", border: "1px solid #374151", borderRadius: 8, padding: 8, background: "#0f172a" }} onClick={(e) => e.stopPropagation()}>
+      <ModalDialog label={t(project.locale,"events.editTitle")} onClose={onClose} maxWidth={340} dismissOnBackdrop>
+        <div className="tgm-dialog__body">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
             <strong>{t(project.locale, "events.editTitle")}</strong>
-            <button type="button" onClick={onClose} title={t(project.locale, "month.closeDayDetails")} style={{ width: 28, height: 28, borderRadius: 6, border: "1px solid #374151", background: "#1f2937", color: "#e5e7eb", fontSize: 18, lineHeight: 1, cursor: "pointer" }}>×</button>
+            <button type="button" onClick={onClose} title={t(project.locale, "month.closeDayDetails")} style={{ width: 28, height: 28, borderRadius: 6, border: "1px solid var(--tgm-obr-border)", background: "var(--tgm-obr-overlay)", color: "var(--tgm-obr-text)", fontSize: 18, lineHeight: 1, cursor: "pointer" }}>×</button>
           </div>
           <EventForm
             project={project}
@@ -31,26 +32,26 @@ export const EventDetailsPopup = ({ project, event, onClose, onUpdate, initialEd
             compactEventPopup
           />
         </div>
-      </div>
+      </ModalDialog>
     );
   }
   
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }} onClick={onClose}>
-      <div style={{ width: "100%", maxWidth: 340, maxHeight: "85vh", overflow: "auto", border: "1px solid #374151", borderRadius: 8, padding: 8, background: "#111827" }} onClick={(e) => e.stopPropagation()}>
+    <ModalDialog label={event.name} onClose={onClose} maxWidth={340} dismissOnBackdrop>
+      <div className="tgm-dialog__body">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
             <EventIcon icon={event.icon} locale={project.locale} />
             <strong style={{ lineHeight: 1.2, overflowWrap: "anywhere" }}>{event.name}</strong>
           </div>
-          <button type="button" onClick={onClose} title={t(project.locale, "month.closeDayDetails")} style={{ width: 28, height: 28, borderRadius: 6, border: "1px solid #374151", background: "#1f2937", color: "#e5e7eb", fontSize: 18, lineHeight: 1, cursor: "pointer" }}>×</button>
+          <button type="button" onClick={onClose} title={t(project.locale, "month.closeDayDetails")} style={{ width: 28, height: 28, borderRadius: 6, border: "1px solid var(--tgm-obr-border)", background: "var(--tgm-obr-overlay)", color: "var(--tgm-obr-text)", fontSize: 18, lineHeight: 1, cursor: "pointer" }}>×</button>
         </div>
 
         <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
           <div style={{ fontSize: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <span style={{ color: "#9ca3af" }}>{t(project.locale, "events.date")}</span>
-            <span style={{ color: "#e5e7eb", textAlign: "right" }}>{formatEventDateTime(project, event)}</span>
+            <span style={{ color: "var(--tgm-obr-text-muted)" }}>{t(project.locale, "events.date")}</span>
+            <span style={{ color: "var(--tgm-obr-text)", textAlign: "right" }}>{formatEventDateTime(project, event)}</span>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             <Badge>{t(project.locale, "events.recurrence")}: {formatEventRecurrence(project, event)}</Badge>
@@ -63,17 +64,17 @@ export const EventDetailsPopup = ({ project, event, onClose, onUpdate, initialEd
         <div style={{ display: "grid", gap: 8 }}>
           {event.summary ? (
             <CollapsibleDetailSection title={t(project.locale, "events.summary")}>
-              <div style={{ whiteSpace: "pre-wrap", color: "#d1d5db" }}>{event.summary}</div>
+              <div style={{ whiteSpace: "pre-wrap", color: "var(--tgm-obr-text)" }}>{event.summary}</div>
             </CollapsibleDetailSection>
           ) : null}
           {event.playerDescription ? (
             <CollapsibleDetailSection title={t(project.locale, "events.playerDescription")}>
-              <div style={{ whiteSpace: "pre-wrap", color: "#d1d5db" }}>{event.playerDescription}</div>
+              <div style={{ whiteSpace: "pre-wrap", color: "var(--tgm-obr-text)" }}>{event.playerDescription}</div>
             </CollapsibleDetailSection>
           ) : null}
           {event.gmDescription ? (
             <CollapsibleDetailSection title={t(project.locale, "events.gmDescription")} tone="gm" meta={t(project.locale, "common.gm")}>
-              <div style={{ whiteSpace: "pre-wrap", color: "#d1d5db" }}>{event.gmDescription}</div>
+              <div style={{ whiteSpace: "pre-wrap", color: "var(--tgm-obr-text)" }}>{event.gmDescription}</div>
             </CollapsibleDetailSection>
           ) : null}
         </div>
@@ -82,6 +83,6 @@ export const EventDetailsPopup = ({ project, event, onClose, onUpdate, initialEd
           {onUpdate ? <SecondaryButton type="button" onClick={() => setIsEditing(true)}>{t(project.locale, "events.edit")}</SecondaryButton> : null}
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 };

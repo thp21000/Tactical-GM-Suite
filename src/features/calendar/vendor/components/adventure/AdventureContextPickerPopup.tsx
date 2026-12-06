@@ -1,3 +1,4 @@
+import {ModalDialog} from "../../../../../shared/components/ModalDialog";
 import { useState } from "react";
 import { getAdventureContextLabel, normalizeAdventureContext, setActiveAdventureContexts } from "../../calendar/adventureContext";
 import type { AdventureContextCategory, CalendarProject } from "../../domain/types";
@@ -17,11 +18,11 @@ export const AdventureContextPickerPopup = ({ project, onClose, onApply }: { pro
   };
 
   return (
-    <div style={backdropStyle} role="dialog" aria-modal="true" aria-label={t(project.locale, "adventureContext.title")}>
-      <div style={modalStyle}>
+    <ModalDialog label={t(project.locale,"adventureContext.title")} onClose={onClose} maxWidth={620}>
+      <div className="tgm-dialog__body" style={{display:"grid",gap:8}}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
           <h2 style={{ margin: 0, fontSize: 16 }}>{t(project.locale, "adventureContext.title")}</h2>
-          <button type="button" onClick={onClose} style={closeButtonStyle}>×</button>
+          <button type="button" onClick={onClose} aria-label={t(project.locale,"common.close")} style={closeButtonStyle}>×</button>
         </div>
         <div style={{ display: "grid", gap: 4 }}>
           <div style={labelStyle}>{t(project.locale, "adventureContext.activeContexts")}</div>
@@ -55,12 +56,10 @@ export const AdventureContextPickerPopup = ({ project, onClose, onApply }: { pro
           <SecondaryButton type="button" onClick={apply}>{t(project.locale, "common.apply")}</SecondaryButton>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 };
 
-const backdropStyle: React.CSSProperties = { position: "fixed", inset: 0, background: "rgba(2,6,23,0.7)", zIndex: 60, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 12, overflowY: "auto" };
-const modalStyle: React.CSSProperties = { width: "min(620px, 100%)", background: ui.colors.surfaceElevated, border: `1px solid ${ui.colors.border}`, borderRadius: ui.radius.lg, padding: ui.spacing.md, display: "grid", gap: 10, color: ui.colors.textPrimary };
 const closeButtonStyle: React.CSSProperties = { border: 0, background: "transparent", color: ui.colors.textSecondary, cursor: "pointer", fontSize: 22 };
 const labelStyle: React.CSSProperties = { fontSize: 12, color: ui.colors.textSecondary };
 const hintStyle: React.CSSProperties = { fontSize: 12, color: ui.colors.textSecondary };

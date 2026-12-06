@@ -30,10 +30,10 @@ export default function ConfirmModal({
       footer={
         customFooter ?? (
           <>
-            <button onClick={onConfirm} style={buttons.danger}>
+            <button type="button" onClick={onConfirm} style={buttons.danger}>
               {confirmLabel}
             </button>
-            <button onClick={onCancel} style={buttons.secondary}>
+            <button type="button" data-dialog-initial-focus onClick={onCancel} style={buttons.secondary}>
               {cancelLabel}
             </button>
           </>

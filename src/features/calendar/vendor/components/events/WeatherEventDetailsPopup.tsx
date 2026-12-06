@@ -1,3 +1,4 @@
+import {ModalDialog} from "../../../../../shared/components/ModalDialog";
 import { absoluteDayToCalendarDate } from "../../calendar/dateEngine";
 import { isWeatherEventManuallyPublished } from "../../calendar/eventPublicationLogic";
 import { getWeatherStateLabel, getWeatherTrendLabel } from "../../calendar/weatherAdvancedSettings";
@@ -65,7 +66,7 @@ const formatWeatherHistoryDate = (project: CalendarProject, triggeredAtMinutes: 
   const dateLabel = `${date.weekdayName ?? ""} ${date.dayOfMonth} ${date.monthName} ${date.year}`.trim();
   return `${dateLabel} — ${timeLabel}`;
 };
-const textStyle = { whiteSpace: "pre-wrap" as const, color: "#d1d5db" };
+const textStyle = { whiteSpace: "pre-wrap" as const, color: "var(--tgm-obr-text)" };
 
 export const WeatherEventDetailsPopup = ({ project, event, onClose, onProjectUpdate }: { project: CalendarProject; event: WeatherEvent; onClose: () => void; onProjectUpdate?: (project: CalendarProject) => void }) => {
   const kind = event.kind ?? "informational";
@@ -93,14 +94,14 @@ export const WeatherEventDetailsPopup = ({ project, event, onClose, onProjectUpd
     : undefined;
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }} onClick={onClose}>
-      <div style={{ width: "100%", maxWidth: 380, maxHeight: "85vh", overflow: "auto", border: "1px solid #374151", borderRadius: 8, padding: 8, background: "#111827" }} onClick={(e) => e.stopPropagation()}>
+    <ModalDialog label={event.name} onClose={onClose} maxWidth={380} dismissOnBackdrop>
+      <div className="tgm-dialog__body">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
             <span>{event.icon ?? "🌩️"}</span>
             <strong style={{ lineHeight: 1.2, overflowWrap: "anywhere" }}>{event.name}</strong>
           </div>
-          <button type="button" onClick={onClose} title={t(project.locale, "month.closeDayDetails")} style={{ width: 28, height: 28, borderRadius: 6, border: "1px solid #374151", background: "#1f2937", color: "#e5e7eb", fontSize: 18, lineHeight: 1, cursor: "pointer" }}>×</button>
+          <button type="button" onClick={onClose} title={t(project.locale, "month.closeDayDetails")} style={{ width: 28, height: 28, borderRadius: 6, border: "1px solid var(--tgm-obr-border)", background: "var(--tgm-obr-overlay)", color: "var(--tgm-obr-text)", fontSize: 18, lineHeight: 1, cursor: "pointer" }}>×</button>
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
@@ -192,6 +193,6 @@ export const WeatherEventDetailsPopup = ({ project, event, onClose, onProjectUpd
           <SecondaryButton type="button" onClick={onClose}>{t(project.locale, "month.closeDayDetails")}</SecondaryButton>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 };

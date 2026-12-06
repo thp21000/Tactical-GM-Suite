@@ -37,7 +37,7 @@ export const ImportDataModal = ({ project, locale, onClose, onProjectUpdate, onS
     if (!applied.ok) { setError(applied.error); return; }
     onProjectUpdate(applied.project); onStatus(t(locale, "settings.importSuccess")); onClose();
   };
-  return <Modal title={t(locale, "settings.importExport.importTitle")} onClose={onClose}>
+  return <Modal title={t(locale, "settings.importExport.importTitle")} closeLabel={t(locale,"common.close")} onClose={onClose}>
     <label style={{ display: "grid", gap: 4, fontSize: 12 }}><span>{t(locale, "settings.importExport.importFile")}</span><input type="file" accept="application/json,.json" onChange={onFile} /></label>
     <JsonPreviewEditor locale={locale} open={manualOpen} json={manualJson} error={null} label={t(locale, "settings.importExport.editJsonImport")} onToggle={() => setManualOpen((value) => !value)} onChange={setManualJson} />
     {manualOpen ? <button type="button" onClick={() => detectText(manualJson)} style={buttonStyle}>{t(locale, "settings.importExport.detectFileType")}</button> : null}

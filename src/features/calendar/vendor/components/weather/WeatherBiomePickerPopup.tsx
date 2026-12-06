@@ -1,3 +1,4 @@
+import {ModalDialog} from "../../../../../shared/components/ModalDialog";
 import { useState } from "react";
 import { changeWeatherBiome, getCurrentWeatherBiomeDefinition, getWeatherBiomeDefinition, WEATHER_BIOME_DEFINITIONS, type WeatherBiomeId } from "../../calendar/weather/biomes";
 import { absoluteDayToCalendarDate } from "../../calendar/dateEngine";
@@ -32,11 +33,11 @@ export const WeatherBiomePickerPopup = ({ project, onClose, onApply }: { project
   };
 
   return (
-    <div style={overlayStyle} role="dialog" aria-modal="true">
-      <div style={modalStyle}>
+    <ModalDialog label={t(project.locale,"weatherBiome.changeTitle")} onClose={onClose} maxWidth={560}>
+      <div className="tgm-dialog__body" style={{display:"grid",gap:8}}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <h2 style={{ margin: 0, fontSize: 16 }}>{t(project.locale, "weatherBiome.changeTitle")}</h2>
-          <SecondaryButton type="button" onClick={onClose}>×</SecondaryButton>
+          <SecondaryButton type="button" onClick={onClose} aria-label={t(project.locale,"common.close")}>×</SecondaryButton>
         </div>
 
         <div style={{ display: "grid", gap: 6, maxHeight: 360, overflowY: "auto", paddingRight: 2 }}>
@@ -48,12 +49,12 @@ export const WeatherBiomePickerPopup = ({ project, onClose, onApply }: { project
                 key={definition.id}
                 type="button"
                 onClick={() => setSelectedBiomeId(definition.id)}
-                style={{ ...biomeButtonStyle, borderColor: selected ? "#8b7cf6" : "#374151", background: selected ? "rgba(139, 124, 246, 0.2)" : "#111827" }}
+                style={{ ...biomeButtonStyle, borderColor: selected ? "var(--tgm-obr-accent)" : "var(--tgm-obr-border)", background: selected ? "var(--tgm-obr-overlay-active)" : "var(--tgm-obr-overlay)" }}
               >
                 <span style={{ fontSize: 20 }}>{definition.icon}</span>
                 <span style={{ display: "grid", gap: 2, textAlign: "left" }}>
                   <span style={{ fontWeight: 800 }}>{t(project.locale, definition.nameKey)} {current ? `· ${t(project.locale, "weatherBiome.current")}` : ""}</span>
-                  <span style={{ fontSize: 11, color: "#9ca3af" }}>{t(project.locale, definition.descriptionKey)}</span>
+                  <span style={{ fontSize: 11, color: "var(--tgm-obr-text-muted)" }}>{t(project.locale, definition.descriptionKey)}</span>
                 </span>
               </button>
             );
@@ -65,30 +66,8 @@ export const WeatherBiomePickerPopup = ({ project, onClose, onApply }: { project
           <PrimaryButton type="button" onClick={applySelection}>{t(project.locale, "weatherBiome.apply")}</PrimaryButton>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
-};
-
-const overlayStyle: React.CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  zIndex: 1000,
-  background: "rgba(2, 6, 23, 0.72)",
-  display: "grid",
-  placeItems: "center",
-  padding: 12
-};
-
-const modalStyle: React.CSSProperties = {
-  width: "min(560px, 100%)",
-  maxHeight: "92vh",
-  overflow: "hidden",
-  border: "1px solid #374151",
-  borderRadius: 10,
-  background: "#0f172a",
-  color: "#f3f4f6",
-  padding: 12,
-  boxShadow: "0 18px 45px rgba(0,0,0,0.45)"
 };
 
 const biomeButtonStyle: React.CSSProperties = {
@@ -99,7 +78,7 @@ const biomeButtonStyle: React.CSSProperties = {
   alignItems: "start",
   border: "1px solid #374151",
   borderRadius: 8,
-  color: "#f3f4f6",
+  color: "var(--tgm-obr-text)",
   padding: 8,
   cursor: "pointer"
 };

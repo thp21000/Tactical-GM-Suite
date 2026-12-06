@@ -1,3 +1,4 @@
+import {ModalDialog} from "./ModalDialog";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {Download,Upload,Database,X} from "lucide-react";
@@ -11,11 +12,9 @@ export function BackupPanel({scope,compact=false}:{scope:BackupScope;compact?:bo
  const [allowed,setAllowed]=useState(!OBR.isAvailable);
  const [open,setOpen]=useRememberedFlag("backup/"+scope,false);
  const [compactOpen,setCompactOpen]=useState(false);
- const dialog=useRef<HTMLDialogElement>(null);
  const [pending,setPending]=useState<Backup|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[done,setDone]=useState(false);
  const input=useRef<HTMLInputElement>(null);
  useEffect(()=>{if(!OBR.isAvailable)return;let active=true,off:undefined|(()=>void);const ready=()=>{if(!active)return;void OBR.player.getRole().then(role=>{if(active)setAllowed(role==="GM");});off=OBR.player.onChange(p=>{if(active)setAllowed(p.role==="GM");});};if(OBR.isReady)ready();else OBR.onReady(ready);return()=>{active=false;off?.();};},[]);
- useEffect(()=>{const el=dialog.current;if(!el)return;if(compactOpen&&allowed&&!el.open)el.showModal();else if((!compactOpen||!allowed)&&el.open)el.close();},[compactOpen,allowed]);
  if(!allowed)return null;
  const error=(e:unknown)=>{const key=e instanceof Error?e.message:"";setStatus(tr(["format","keys","scene","token","room","gmOnly","roomMismatch","sceneMismatch","systemMismatch","activeCombat","invalid","storage","size","roomQuota","checkpointStorage","privateNotesInvalid","privateNotesConflict","reachLibraryMissing","reachLibraryInvalid","reachLibraryConflict"].includes(key)?key:"error"));};
  const run=async(action:()=>Promise<void>)=>{setBusy(true);setStatus("");try{await action();}catch(e){console.error("[Backup]",e);error(e);}finally{setBusy(false);}};
@@ -27,12 +26,12 @@ export function BackupPanel({scope,compact=false}:{scope:BackupScope;compact?:bo
  {status?<p role="status">{status}</p>:null}{done?<button type="button" onClick={()=>window.location.reload()}>{tr("reload")}</button>:null}</>;
  if(compact)return <div className="tgm-backup-compact">
    <button type="button" className="tgm-backup-trigger" aria-label={tr("title")} title={tr("title")} aria-haspopup="dialog" aria-expanded={compactOpen} onClick={()=>setCompactOpen(true)}><Database size={18}/></button>
-   <dialog ref={dialog} className="tgm-backup-dialog" aria-label={tr("title")} onCancel={event=>{event.preventDefault();if(!busy)setCompactOpen(false);}} onClose={()=>{setCompactOpen(false);setPending(null);}}>
-    <div className="core-ws core-ws-section">
-     <header className="tgm-backup-dialog-header"><strong>{tr("title")}</strong><button type="button" className="tgm-backup-close" title={tr("cancel")} aria-label={tr("cancel")} disabled={busy} onClick={()=>setCompactOpen(false)}><X size={17}/></button></header>
+   {compactOpen?<ModalDialog label={tr("title")} maxWidth={440} onClose={()=>{if(!busy){setCompactOpen(false);setPending(null);}}}>
+    <div className="core-ws core-ws-section tgm-dialog__body">
+     <header className="tgm-backup-dialog-header"><strong>{tr("title")}</strong><button type="button" className="tgm-backup-close" title={tr("cancel")} aria-label={tr("cancel")} disabled={busy} data-dialog-initial-focus onClick={()=>{setCompactOpen(false);setPending(null);}}><X size={17}/></button></header>
      {body}
     </div>
-   </dialog>
+   </ModalDialog>:null}
  </div>;
  return <section className="core-ws-surface core-ws-section tgm-backup">
    <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Database size={15}/>{tr("title")} {open?"▾":"▸"}</button>

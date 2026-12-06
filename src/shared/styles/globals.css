@@ -1104,8 +1104,6 @@ pre {
 .app-footer{grid-row:2;margin-left:var(--tgm-sidebar-collapsed);min-width:0;display:flex;justify-content:flex-end;align-items:center;padding:3px 10px 7px;gap:6px;}
 .app-footer:empty{display:none;}
 .app-shell button.tgm-backup-trigger,.app-shell button.tgm-backup-close{display:grid;place-items:center;width:34px;height:34px;min-width:34px;flex:none;padding:0;border:1px solid var(--tgm-obr-border);border-radius:8px;color:var(--tgm-obr-text);background:var(--tgm-obr-overlay);}
-.tgm-backup-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(440px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;padding:14px;border:1px solid var(--tgm-obr-border);border-radius:10px;background:var(--tgm-obr-surface);color:var(--tgm-obr-text);}
-.tgm-backup-dialog::backdrop{background:rgba(0,0,0,.5);}
 .tgm-backup-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-.tgm-backup-dialog .core-ws-actions{display:flex;flex-wrap:wrap;gap:6px;}
-.tgm-backup-dialog .core-ws-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px;}
+.tgm-backup-compact .tgm-dialog .core-ws-actions{display:flex;flex-wrap:wrap;gap:6px;}
+.tgm-backup-compact .tgm-dialog .core-ws-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px;}

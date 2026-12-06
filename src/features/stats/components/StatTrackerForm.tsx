@@ -1,8 +1,9 @@
+import {ModalDialog} from "../../../shared/components/ModalDialog";
 import {trackerDisplayName} from "../services/statPresetNames";
 import {allowedTrackerRoles,normalizeTrackerRole} from "../services/statTrackerRoles";
 import {useI18n} from "../../../i18n";
 import { ChevronDown, X } from "lucide-react";
-import { FormEvent, useEffect, useId, useState } from "react";
+import { FormEvent, useId, useState } from "react";
 import { Button } from "../../../shared/components/Button";
 import { Toggle } from "../../../shared/components/Toggle";
 import {
@@ -59,14 +60,7 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
   const [showTitleOnToken, setShowTitleOnToken] = useState(tracker?.showTitleOnToken !== false);
   const [soundOnValueChange, setSoundOnValueChange] = useState(tracker?.soundOnValueChange !== false);
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onCancel();
-    }
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onCancel]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -106,18 +100,8 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
   }
 
   return (
-    <div
-      className="stat-tracker-modal__backdrop"
-      onMouseDown={(event) => {
-        if (event.currentTarget === event.target) onCancel();
-      }}
-    >
-      <section
-        aria-labelledby={titleId}
-        aria-modal="true"
-        className="stat-tracker-modal"
-        role="dialog"
-      >
+    <ModalDialog labelledBy={titleId} onClose={onCancel} maxWidth={500} className="tgm-dialog--stats" dismissOnBackdrop>
+      <section className="stat-tracker-modal">
         <header className="stat-tracker-modal__header">
           <div>
             <h2 id={titleId}>{tracker ? t("ui.modifier.le.tracker") : t("ui.ajouter.un.tracker")}</h2>
@@ -310,6 +294,6 @@ export function StatTrackerForm({ onCancel, onSubmit, tracker }: Props) {
           </footer>
         </form>
       </section>
-    </div>
+    </ModalDialog>
   );
 }

@@ -168,3 +168,20 @@ test("section navigation uses a common component and exposes selected state",asy
   assert.ok(read(path).includes("<SectionTabs"),path);
  assert.ok(read("src/shared/components/sectionTabs.css").includes("minmax(min(100%,72px),1fr)"));
 });
+
+test("internal modal windows share the native dialog and trigger intrinsic action sizing",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const modal=read("src/shared/components/ModalDialog.tsx");
+ assert.ok(modal.includes("dialog.showModal()"));
+ assert.ok(modal.includes("dialog.close()"));
+ assert.ok(modal.includes("observer?.disconnect()"));
+ assert.ok(modal.includes("event.target!==event.currentTarget"));
+ assert.ok(modal.includes("dismissOnBackdrop&&dismiss"));
+ const shell=read("src/shared/components/AppShell.tsx");
+ assert.ok(shell.includes('dialog.tgm-dialog[open] .tgm-dialog__content'));
+ assert.ok(shell.includes("Math.max(measurePopoverHeight(contentHeight,footerHeight,sidebarHeight),dialogHeight)"));
+ for(const path of ["src/shared/components/BackupPanel.tsx","src/features/stats/components/StatTrackerForm.tsx","src/features/loot/vendor/components/Modal.tsx","src/features/loot/vendor/components/RollDialog.tsx","src/features/loot/vendor/components/ResultDialog.tsx","src/features/calendar/vendor/components/events/EventCreatePopup.tsx","src/features/calendar/vendor/components/events/EventDetailsPopup.tsx","src/features/calendar/vendor/components/events/MoonEventDetailsPopup.tsx","src/features/calendar/vendor/components/events/WeatherEventDetailsPopup.tsx","src/features/calendar/vendor/components/player/PublicEventDetailsPopup.tsx","src/features/calendar/vendor/components/events/MoonEventPopup.tsx","src/features/calendar/vendor/components/events/WeatherEventPopup.tsx","src/features/calendar/vendor/components/settings/importExport/ExportDataModal.tsx","src/features/calendar/vendor/components/adventure/AdventureContextPickerPopup.tsx","src/features/calendar/vendor/components/weather/WeatherBiomePickerPopup.tsx"])
+  assert.ok(read(path).includes("<ModalDialog"),path);
+ assert.ok(read("src/features/loot/vendor/components/ConfirmModal.tsx").includes("data-dialog-initial-focus"));
+});

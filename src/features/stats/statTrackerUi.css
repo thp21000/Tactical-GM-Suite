@@ -1,19 +1,6 @@
-.stat-tracker-modal__backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 250;
-  display: grid;
-  place-items: center;
-  padding: 12px;
-  background: rgba(11, 12, 18, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-
 .stat-tracker-modal {
-  width: min(500px, 100%);
-  max-height: calc(100vh - 24px);
-  overflow: hidden;
+  width: 100%;
+  min-width: 0;
   border: 1px solid color-mix(in srgb, var(--tgm-accent) 26%, var(--tgm-border));
   border-radius: 18px;
   background:
@@ -68,10 +55,7 @@
 .stat-tracker-modal__form {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
-  max-height: calc(100vh - 92px);
   padding: 16px 18px 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .stat-tracker-modal__form input,
@@ -488,18 +472,12 @@
 }
 
 @media (max-width: 480px) {
-  .stat-tracker-modal__backdrop {
-    padding: 7px;
-  }
-
   .stat-tracker-modal {
-    max-height: calc(100vh - 14px);
     border-radius: 14px;
   }
 
   .stat-tracker-modal__form {
     grid-template-columns: 1fr;
-    max-height: calc(100vh - 82px);
     padding-inline: 14px;
   }
 

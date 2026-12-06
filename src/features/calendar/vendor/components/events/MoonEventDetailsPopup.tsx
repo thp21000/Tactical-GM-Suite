@@ -1,3 +1,4 @@
+import {ModalDialog} from "../../../../../shared/components/ModalDialog";
 import { absoluteDayToCalendarDate } from "../../calendar/dateEngine";
 import { isLunarEventManuallyPublished } from "../../calendar/eventPublicationLogic";
 import { getNextMoonEventActivationDays } from "../../calendar/moonEventsLogic";
@@ -30,14 +31,14 @@ export const MoonEventDetailsPopup = ({ project, event, onClose, contextDateLabe
   const isPublished = isLunarEventManuallyPublished(project, event.id);
   
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 2000, display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }} onClick={onClose}>
-      <div style={{ width: "100%", maxWidth: 360, maxHeight: "85vh", overflow: "auto", border: "1px solid #374151", borderRadius: 8, padding: 8, background: "#111827" }} onClick={(e) => e.stopPropagation()}>
+    <ModalDialog label={event.name} onClose={onClose} maxWidth={360} dismissOnBackdrop>
+      <div className="tgm-dialog__body">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
             <span>{event.icon ?? "🌕"}</span>
             <strong style={{ lineHeight: 1.2, overflowWrap: "anywhere" }}>{event.name}</strong>
           </div>
-          <button type="button" onClick={onClose} title={t(project.locale, "month.closeDayDetails")} style={{ width: 28, height: 28, borderRadius: 6, border: "1px solid #374151", background: "#1f2937", color: "#e5e7eb", fontSize: 18, lineHeight: 1, cursor: "pointer" }}>×</button>
+          <button type="button" onClick={onClose} title={t(project.locale, "month.closeDayDetails")} style={{ width: 28, height: 28, borderRadius: 6, border: "1px solid var(--tgm-obr-border)", background: "var(--tgm-obr-overlay)", color: "var(--tgm-obr-text)", fontSize: 18, lineHeight: 1, cursor: "pointer" }}>×</button>
         </div>
 
         <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
@@ -47,7 +48,7 @@ export const MoonEventDetailsPopup = ({ project, event, onClose, contextDateLabe
             <Badge>{t(project.locale, "moonEvents.activationEnabled")}: {event.enabled ? t(project.locale, "moonEvents.activationEnabledYes") : t(project.locale, "moonEvents.activationEnabledNo")}</Badge>
             <Badge>{t(project.locale, "moonEvents.notifyOnTrigger")}: {event.notifyOnTrigger ? t(project.locale, "common.yes") : t(project.locale, "common.no")}</Badge>
           </div>
-          <div style={{ fontSize: 12, color: "#e5e7eb" }}>
+          <div style={{ fontSize: 12, color: "var(--tgm-obr-text)" }}>
             {moon?.name ?? t(project.locale, "moonEvents.unknownMoon")} · {t(project.locale, `moon.phase.${event.phaseId}`)}
           </div>
         </div>
@@ -55,17 +56,17 @@ export const MoonEventDetailsPopup = ({ project, event, onClose, contextDateLabe
         <div style={{ display: "grid", gap: 8 }}>
           {event.summary ? (
             <CollapsibleDetailSection title={t(project.locale, "moonEvents.summary")}>
-              <div style={{ whiteSpace: "pre-wrap", color: "#d1d5db" }}>{event.summary}</div>
+              <div style={{ whiteSpace: "pre-wrap", color: "var(--tgm-obr-text)" }}>{event.summary}</div>
             </CollapsibleDetailSection>
           ) : null}
           <CollapsibleDetailSection title={t(project.locale, "moonEvents.playerDescription")} empty={!event.playerDescription?.trim()} meta={!event.playerDescription?.trim() ? t(project.locale, "common.empty") : undefined}>
-            <div style={{ whiteSpace: "pre-wrap", color: "#d1d5db" }}>{event.playerDescription?.trim() || t(project.locale, "moonEvents.noPlayerDescription")}</div>
+            <div style={{ whiteSpace: "pre-wrap", color: "var(--tgm-obr-text)" }}>{event.playerDescription?.trim() || t(project.locale, "moonEvents.noPlayerDescription")}</div>
           </CollapsibleDetailSection>
           <CollapsibleDetailSection title={t(project.locale, "moonEvents.gmDescription")} empty={!event.gmDescription?.trim()} tone="gm" meta={event.gmDescription?.trim() ? t(project.locale, "common.gm") : t(project.locale, "common.empty")}>
-            <div style={{ whiteSpace: "pre-wrap", color: "#d1d5db" }}>{event.gmDescription?.trim() || t(project.locale, "moonEvents.noGmDescription")}</div>
+            <div style={{ whiteSpace: "pre-wrap", color: "var(--tgm-obr-text)" }}>{event.gmDescription?.trim() || t(project.locale, "moonEvents.noGmDescription")}</div>
           </CollapsibleDetailSection>
           <CollapsibleDetailSection title={t(project.locale, "moonEvents.nextActivationsTitle")} empty={nextActivationLabels.length === 0} meta={formatMoonCountMeta(project, nextActivationLabels.length)}>
-            <div style={{ color: "#d1d5db" }}>
+            <div style={{ color: "var(--tgm-obr-text)" }}>
               {nextActivationLabels.length === 0 ? <div>{t(project.locale, "moonEvents.nextActivationUnknown")}</div> : <ul style={{ margin: 0, paddingLeft: 16 }}>{nextActivationLabels.map((label) => <li key={label}>{label}</li>)}</ul>}
             </div>
           </CollapsibleDetailSection>
@@ -78,6 +79,6 @@ export const MoonEventDetailsPopup = ({ project, event, onClose, contextDateLabe
           </div>
         ) : null}
       </div>
-    </div>
+    </ModalDialog>
   );
 };

@@ -1,3 +1,4 @@
+import {ModalDialog} from "../../../../shared/components/ModalDialog";
 import { useEffect, useRef, useState } from "react";
 import type { GameSystem, LootCategory, LootCurrency, ProbabilityMode, RollOptions } from "../types";
 import { buttons, controls, colors, typography } from "../styles/ui";
@@ -271,77 +272,7 @@ export default function RollDialog({
       .join(" / ");
   }
 
-  useEffect(() => {
-    if (!isOpen) return;
 
-    setMinLevel(Math.max(levelBounds.min, Math.min(initialOptions.minLevel, levelBounds.max)));
-    setMaxLevel(Math.max(levelBounds.min, Math.min(initialOptions.maxLevel, levelBounds.max)));
-    setMinQuantity(Math.max(quantityBounds.min, Math.min(initialOptions.minQuantity, quantityBounds.max)));
-    setMaxQuantity(Math.max(quantityBounds.min, Math.min(initialOptions.maxQuantity, quantityBounds.max)));
-    setMinValuePc(Math.max(valueBounds.min, Math.min(initialOptions.minValuePc, valueBounds.max)));
-    setMaxValuePc(Math.max(valueBounds.min, Math.min(initialOptions.maxValuePc, valueBounds.max)));
-    setSelectedCategories(initialOptions.categories);
-    setAllowDuplicates(initialOptions.allowDuplicates);
-    setAllowMagic(initialOptions.allowMagic);
-    setProbabilityMode(initialOptions.probabilityMode);
-  }, [isOpen, initialOptions, levelBounds.min, levelBounds.max, valueBounds.min, valueBounds.max, quantityBounds.min, quantityBounds.max]);
-
-  function toggleCategory(category: LootCategory) {
-    setSelectedCategories((prev) =>
-      prev.includes(category)
-        ? prev.filter((entry) => entry !== category)
-        : [...prev, category]
-    );
-  }
-
-  function handleSubmit() {
-    if (minLevel < 0 || maxLevel < 0 || minLevel > maxLevel) {
-      onShowAlert(t("roll.maxLevelError"));
-      return;
-    }
-
-    if (minQuantity <= 0 || maxQuantity <= 0 || minQuantity > maxQuantity) {
-      onShowAlert(t("roll.quantityError"));
-      return;
-    }
-
-    if (minValuePc < 0 || maxValuePc < 0 || minValuePc > maxValuePc) {
-      onShowAlert(t("roll.valueError"));
-      return;
-    }
-
-    onConfirm({
-      minLevel,
-      maxLevel,
-      minQuantity,
-      maxQuantity,
-      minValuePc,
-      maxValuePc,
-      categories: selectedCategories,
-      allowDuplicates,
-      allowMagic,
-      probabilityMode,
-    });
-  }
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const html = document.documentElement;
-    const body = document.body;
-    const previousHtmlOverflow = html.style.overflow;
-    const previousBodyOverflow = body.style.overflow;
-
-    html.style.overflow = "hidden";
-    body.style.overflow = "hidden";
-
-    return () => {
-      html.style.overflow = previousHtmlOverflow;
-      body.style.overflow = previousBodyOverflow;
-    };
-  }, [isOpen]);
 
 
   if (!isOpen) {
@@ -349,34 +280,8 @@ export default function RollDialog({
   }
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0, 0, 0, 0.65)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "40px 16px",
-        boxSizing: "border-box",
-        zIndex: 1000,
-        backdropFilter: "blur(3px)",
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: "640px",
-          maxHeight: "calc(100svh - 80px)",
-          overflowY: "auto",
-          overscrollBehavior: "contain",
-          background: colors.cardBg,
-          border: `1px solid ${colors.border}`,
-          borderRadius: "16px",
-          padding: "22px",
-        }}
-      >
+    <ModalDialog label={t("roll.title")} onClose={onClose} maxWidth={640}>
+      <div className="tgm-dialog__body">
         <h2 style={typography.cardTitle}>{t("roll.title")}</h2>
 
         <p style={{ ...typography.pageSubtitle, marginBottom: "18px" }}>
@@ -678,6 +583,6 @@ export default function RollDialog({
           </button>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 }

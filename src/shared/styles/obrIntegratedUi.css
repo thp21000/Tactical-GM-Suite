@@ -387,12 +387,6 @@
 
 /* Stat Tracker modal ---------------------------------------------------- */
 
-.stat-tracker-modal__backdrop {
-  background: color-mix(in srgb, var(--tgm-obr-bg) 54%, transparent);
-  backdrop-filter: blur(7px);
-  -webkit-backdrop-filter: blur(7px);
-}
-
 .stat-tracker-modal {
   border: 1px solid var(--tgm-obr-border);
   border-radius: 12px;
@@ -583,3 +577,6 @@
 #root :is(.init-form,.stat-form) label>input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]){width:100%;}
 #root :is(.calendar-workspace,.loot-workspace) :is(button,input,select,textarea):disabled{opacity:.55;}
 #root :is(.calendar-workspace,.loot-workspace) button{overflow-wrap:anywhere;}
+
+/* Stats keeps its dedicated form layout but uses the native dialog surface. */
+#root .tgm-dialog--stats .stat-tracker-modal{width:100%;max-height:none;overflow:visible;border:0;border-radius:0;box-shadow:none;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;}
