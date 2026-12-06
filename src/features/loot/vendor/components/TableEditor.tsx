@@ -1,5 +1,7 @@
 import {safeLootUrl} from "../../lootBroadcastPolicy";
 import { useEffect, useState } from "react";
+import LootPagination from "./LootPagination";
+import { LOOT_ITEMS_PER_PAGE, lootPageRange } from "../../lootPagination";
 import type {
   GameSystem,
   LootCategory,
@@ -245,10 +247,16 @@ export default function TableEditor({
   const [name, setName] = useState(table.name);
   const [isEditingName, setIsEditingName] = useState(false);
   const [items, setItems] = useState<EditableLootItem[]>([]);
+  const [page,setPage]=useState(0);
+  const range=lootPageRange(items.length,page,LOOT_ITEMS_PER_PAGE);
+  const visibleItems=items.slice(range.start,range.end);
+  const pendingIndex=items.findIndex(item=>item.isEditing);
+  useEffect(()=>{setPage(p=>lootPageRange(items.length,p,LOOT_ITEMS_PER_PAGE).page);},[items.length]);
   const [pasteArea, setPasteArea] = useState("");
   const [isPasteAreaOpen, setIsPasteAreaOpen] = useState(false);
 
   useEffect(() => {
+    setPage(0);
     setName(table.name);
     setIsEditingName(false);
     setPasteArea("");
@@ -262,6 +270,7 @@ export default function TableEditor({
   }, [table]);
 
   function handleAddItem() {
+    setPage(Math.floor(items.length/LOOT_ITEMS_PER_PAGE));
     setItems((prev) => [...prev, createEmptyItem()]);
   }
 
@@ -281,6 +290,7 @@ export default function TableEditor({
       isNew: false,
     };
 
+    setPage(Math.floor(items.length/LOOT_ITEMS_PER_PAGE));
     setItems((prev) => [...prev, duplicated]);
   }
 
@@ -364,6 +374,7 @@ export default function TableEditor({
       })
     );
 
+    setPage(Math.floor(items.length/LOOT_ITEMS_PER_PAGE));
     setItems((prev) => [...prev, ...importedEditableItems]);
     setPasteArea("");
     setIsPasteAreaOpen(false);
@@ -484,6 +495,10 @@ export default function TableEditor({
         )}
       </div>
 
+      {pendingIndex>=0 && <div style={{...layout.centerRow,margin:"8px 0"}}>
+        <button type="button" style={buttons.secondary} onClick={()=>setPage(Math.floor(pendingIndex/LOOT_ITEMS_PER_PAGE))}>{t("pagination.pending")}</button>
+      </div>}
+      <LootPagination kind="items" total={items.length} page={range.page} size={LOOT_ITEMS_PER_PAGE} onChange={setPage} />
       <div className="loot-grid-scroll" tabIndex={0} aria-label={name}>
       <div className="loot-editor-grid">
       <div
@@ -512,7 +527,7 @@ export default function TableEditor({
       </div>
 
       <div style={{ display: "grid", gap: "8px" }}>
-        {items.map((item) => {
+        {visibleItems.map((item) => {
           if (item.isEditing) {
             return (
               <div
@@ -749,6 +764,7 @@ export default function TableEditor({
       </div>
       </div>
       </div>
+      <LootPagination kind="items" total={items.length} page={range.page} size={LOOT_ITEMS_PER_PAGE} onChange={setPage} />
 
       <div
         style={{

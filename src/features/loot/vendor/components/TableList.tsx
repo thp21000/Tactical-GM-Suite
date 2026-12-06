@@ -1,6 +1,8 @@
 import {safeLootUrl} from "../../lootBroadcastPolicy";
 import type { GameSystem, ItemSortMode, LootTable, TableSortMode } from "../types";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import LootPagination from "./LootPagination";
+import { LOOT_TABLES_PER_PAGE, LOOT_ITEMS_PER_PAGE, lootPageRange } from "../../lootPagination";
 import TableEditor from "./TableEditor";
 import { buttons, colors, controls, layout, radius, typography } from "../styles/ui";
 import { useI18n } from "../i18n";
@@ -174,6 +176,185 @@ function sortItems(items: LootTable["items"], mode: ItemSortMode) {
   return sorted;
 }
 
+
+const toAdaptiveWidth = (
+    values: string[],
+    minWidth: number,
+    maxWidth: number,
+    characterWidth = 8
+  ) => {
+    const longest = values.reduce((max, value) => Math.max(max, value.trim().length), 0);
+    const computed = longest * characterWidth + 36;
+    return `${Math.max(minWidth, Math.min(maxWidth, computed))}px`;
+  };
+
+type PreviewProps={table:LootTable;currentSystem:GameSystem;sortMode:ItemSortMode;onSortModeChange:(mode:ItemSortMode)=>void};
+function ExpandedLootItems({table,currentSystem,sortMode,onSortModeChange}:PreviewProps){
+  const {t,language:currentLanguage}=useI18n();
+  const [page,setPage]=useState(0);
+  const sortedItems=useMemo(()=>sortItems(table.items,sortMode),[table.items,sortMode]);
+  const range=lootPageRange(sortedItems.length,page,LOOT_ITEMS_PER_PAGE);
+  const visibleItems=sortedItems.slice(range.start,range.end);
+  useEffect(()=>{setPage(p=>lootPageRange(sortedItems.length,p,LOOT_ITEMS_PER_PAGE).page);},[sortedItems.length]);
+  // Use the entire table for stable column widths, once per data/locale change.
+  const viewItemGridTemplate=useMemo(()=>{
+    const nameColumnWidth=toAdaptiveWidth([t("column.name"),...table.items.map(item=>item.name)],180,420);
+    const categoryColumnWidth=toAdaptiveWidth([t("column.category"),...table.items.map(item=>tCategory(item.category,currentLanguage))],140,280);
+    return currentSystem==="DND5E"
+      ? `minmax(${nameColumnWidth}, max-content) 72px minmax(${categoryColumnWidth}, max-content) 128px 118px 108px`
+      : `minmax(${nameColumnWidth}, max-content) 72px 72px minmax(${categoryColumnWidth}, max-content) 86px 118px 118px 108px`;
+  },[table.items,t,currentLanguage,currentSystem]);
+  return (
+    <>
+      <LootPagination kind="items" total={sortedItems.length} page={range.page} size={LOOT_ITEMS_PER_PAGE} onChange={setPage} />
+      <div className="loot-grid-scroll" tabIndex={0} aria-label={table.name}
+                          style={{
+                            marginTop: "16px",
+                            borderTop: `1px solid ${colors.borderSoft}`,
+                            paddingTop: "12px",
+                            overflowX: "auto",
+                          }}
+                        >
+                          {table.items.length === 0 ? (
+                            <p
+                              style={{
+                                margin: 0,
+                                color: colors.textMuted,
+                                textAlign: "center",
+                              }}
+                            >
+                              {t("table.emptyItems")}
+                            </p>
+                          ) : (
+                            <div style={viewItemBlockStyle}>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "flex-end",
+                                  marginBottom: "10px",
+                                  width: "100%",
+                                }}
+                              >
+                                <div style={{ width: "220px" }}>
+                                <label style={typography.label}>{t("table.sortItems")}</label>
+                                  <select
+                                    value={sortMode}
+                                    onChange={(event) =>
+                                      { setPage(0); onSortModeChange(event.target.value as ItemSortMode); }
+                                    }
+                                    style={controls.select}
+                                  >
+                                    {currentSystem === "PF2E" ? (
+                                      <>
+                                        <option value="level-asc">{t("table.itemSort.levelAsc")}</option>
+                                        <option value="level-desc">{t("table.itemSort.levelDesc")}</option>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <option value="type-asc">{t("table.itemSort.typeAsc")}</option>
+                                        <option value="type-desc">{t("table.itemSort.typeDesc")}</option>
+                                      </>
+                                    )}
+                                    <option value="name-asc">{t("table.itemSort.nameAsc")}</option>
+                                    <option value="name-desc">{t("table.itemSort.nameDesc")}</option>
+                                    <option value="category-asc">{t("table.itemSort.categoryAsc")}</option>
+                                    <option value="category-desc">{t("table.itemSort.categoryDesc")}</option>
+                                    <option value="rarity-asc">{t("table.itemSort.rarityAsc")}</option>
+                                    <option value="rarity-desc">{t("table.itemSort.rarityDesc")}</option>
+                                    <option value="value-asc">{t("table.itemSort.valueAsc")}</option>
+                                    <option value="value-desc">{t("table.itemSort.valueDesc")}</option>
+                                  </select>
+                                </div>
+                              </div>
+
+                              <div
+                                style={{
+                                  display: "grid",
+                                  gridTemplateColumns: viewItemGridTemplate,
+                                  gap: "8px",
+                                  alignItems: "center",
+                                  padding: "8px",
+                                  marginBottom: "8px",
+                                  fontWeight: "bold",
+                                  color: colors.textSoft,
+                                  textAlign: "left",
+                                  ...viewItemRowStyle,
+                                }}
+                              >
+                                <div>{t("column.name")}</div>
+                                <div>{t("column.sheet")}</div>
+                                {currentSystem === "PF2E" ? <div>{t("column.level")}</div> : null}
+                                <div>{t("column.category")}</div>
+                                {currentSystem === "PF2E" ? <div>{t("column.magic")}</div> : null}
+                                {currentSystem === "DND5E" ? <div>{t("column.type")}</div> : null}
+                                <div>{t("column.rarity")}</div>
+                                <div>{t("column.amount")}</div>
+                              </div>
+
+                              <div style={{ display: "grid", gap: "8px" }}>
+                                {visibleItems.map((item) => (
+                                  <div
+                                    key={item.id}
+                                    style={{
+                                      display: "grid",
+                                      gridTemplateColumns: viewItemGridTemplate,
+                                      gap: "8px",
+                                      alignItems: "center",
+                                      padding: "10px",
+                                      border: `1px solid ${colors.borderSoft}`,
+                                      borderRadius: radius.md,
+                                      background: colors.cardBgAlt,
+                                      textAlign: "left",
+                                      ...viewItemRowStyle,
+                                    }}
+                                  >
+                                    <div style={viewItemNameCellStyle} title={item.name || t("common.unnamed")}>
+                                    <strong>{item.name || t("common.unnamed")}</strong>
+                                    </div>
+
+                                    <div>
+                                      {safeLootUrl(item.url) ? (
+                                        <a
+                                          href={safeLootUrl(item.url)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          style={{ color: colors.primary }}
+                                        >
+                                        {t("column.sheet")}
+                                        </a>
+                                      ) : (
+                                        "—"
+                                      )}
+                                    </div>
+
+                                    {currentSystem === "PF2E" ? <div>{t("common.levelShort")} {item.level}</div> : null}
+                                    <div>{tCategory(item.category, currentLanguage)}</div>
+                                    {currentSystem === "PF2E" ? <div>{item.magic ? t("common.yes") : t("common.no")}</div> : null}
+                                    {currentSystem === "DND5E" ? (
+                                      <div>{tType(item.type || "Aucun", currentLanguage)}</div>
+                                    ) : null}
+                                    <div
+                                      style={{
+                                        color: getRarityColor(item.rarity),
+                                        fontWeight: 700,
+                                      }}
+                                    >
+                                      {tRarity(item.rarity, currentLanguage)}
+                                    </div>
+                                    <div>
+                                      {item.valueAmount} {tCurrency(item.valueCurrency, currentLanguage)}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+      <LootPagination kind="items" total={sortedItems.length} page={range.page} size={LOOT_ITEMS_PER_PAGE} onChange={setPage} />
+    </>
+  );
+}
+
 export default function TableList({
   tables,
   editingTableId,
@@ -196,17 +377,8 @@ export default function TableList({
   canManageTables,
   currentSystem,
 }: TableListProps) {
-  const { t, language: currentLanguage } = useI18n();
-  const toAdaptiveWidth = (
-    values: string[],
-    minWidth: number,
-    maxWidth: number,
-    characterWidth = 8
-  ) => {
-    const longest = values.reduce((max, value) => Math.max(max, value.trim().length), 0);
-    const computed = longest * characterWidth + 36;
-    return `${Math.max(minWidth, Math.min(maxWidth, computed))}px`;
-  };
+  const { t } = useI18n();
+  const [page,setPage]=useState(0);
   function toggleExpanded(tableId: string) {
     onExpandedTableIdsChange(
       expandedTableIds.includes(tableId)
@@ -239,6 +411,18 @@ export default function TableList({
     return sortTables(filtered, tableSortMode);
   }, [tables, searchTerm, tableSortMode]);
 
+  const range=lootPageRange(filteredAndSortedTables.length,page,LOOT_TABLES_PER_PAGE);
+  const visibleTables=filteredAndSortedTables.slice(range.start,range.end);
+  useEffect(()=>{setPage(p=>lootPageRange(filteredAndSortedTables.length,p,LOOT_TABLES_PER_PAGE).page);},[filteredAndSortedTables.length]);
+  // Editing stays mounted regardless of search, sorting or list pagination.
+  const editingTable=canManageTables&&editingTableId?tables.find(table=>table.id===editingTableId):undefined;
+  if(editingTable){
+    return <div className="loot-table-card" style={{...layout.card,width:"100%",maxWidth:"100%"}}>
+      <TableEditor key={editingTable.id} table={editingTable} currentSystem={currentSystem}
+        onSave={onSaveTable} onCancel={onCancelEdit} onShowAlert={onShowAlert} />
+    </div>;
+  }
+
   if (tables.length === 0) {
     return <p style={typography.pageSubtitle}>{t("table.none")}</p>;
   }
@@ -257,7 +441,7 @@ export default function TableList({
           <input
             type="text"
             value={searchTerm}
-            onChange={(event) => onSearchTermChange(event.target.value)}
+            onChange={(event) => {setPage(0);onSearchTermChange(event.target.value);}}
             placeholder={t("table.searchPlaceholder")}
             style={controls.input}
           />
@@ -268,7 +452,7 @@ export default function TableList({
           <select
             value={tableSortMode}
             onChange={(event) =>
-              onTableSortModeChange(event.target.value as TableSortMode)
+              {setPage(0);onTableSortModeChange(event.target.value as TableSortMode);}
             }
             style={controls.select}
           >
@@ -282,34 +466,13 @@ export default function TableList({
         </div>
       </div>
 
+      <LootPagination kind="tables" total={filteredAndSortedTables.length} page={range.page} size={LOOT_TABLES_PER_PAGE} onChange={setPage} />
       {filteredAndSortedTables.length === 0 ? (
         <p style={typography.pageSubtitle}>{t("table.searchNoMatch")}</p>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns:"minmax(0,1fr)", gap: "16px", width: "100%" }}>
-          {filteredAndSortedTables.map((table) => {
-            const isEditing = editingTableId === table.id;
+          {visibleTables.map((table) => {
             const isExpanded = expandedTableIds.includes(table.id);
-            const sortedItems = sortItems(
-              table.items,
-              getItemSortMode(table.id)
-            );
-            const nameColumnWidth = toAdaptiveWidth(
-              [t("column.name"), ...sortedItems.map((item) => item.name)],
-              180,
-              420
-            );
-            const categoryColumnWidth = toAdaptiveWidth(
-              [
-                t("column.category"),
-                ...sortedItems.map((item) => tCategory(item.category, currentLanguage)),
-              ],
-              140,
-              280
-            );
-            const viewItemGridTemplate =
-              currentSystem === "DND5E"
-                ? `minmax(${nameColumnWidth}, max-content) 72px minmax(${categoryColumnWidth}, max-content) 128px 118px 108px`
-                : `minmax(${nameColumnWidth}, max-content) 72px 72px minmax(${categoryColumnWidth}, max-content) 86px 118px 118px 108px`;
             return (
               <div
                 key={table.id}
@@ -320,7 +483,6 @@ export default function TableList({
                   maxWidth: "100%",
                 }}
               >
-                {!isEditing ? (
                   <div>
                     <div>
                       <h3 style={typography.cardTitle}>{table.name}</h3>
@@ -404,169 +566,18 @@ export default function TableList({
                       ) : null}
 
                       {isExpanded && (
-                        <div className="loot-grid-scroll" tabIndex={0} aria-label={table.name}
-                          style={{
-                            marginTop: "16px",
-                            borderTop: `1px solid ${colors.borderSoft}`,
-                            paddingTop: "12px",
-                            overflowX: "auto",
-                          }}
-                        >
-                          {table.items.length === 0 ? (
-                            <p
-                              style={{
-                                margin: 0,
-                                color: colors.textMuted,
-                                textAlign: "center",
-                              }}
-                            >
-                              {t("table.emptyItems")}
-                            </p>
-                          ) : (
-                            <div style={viewItemBlockStyle}>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  justifyContent: "flex-end",
-                                  marginBottom: "10px",
-                                  width: "100%",
-                                }}
-                              >
-                                <div style={{ width: "220px" }}>
-                                <label style={typography.label}>{t("table.sortItems")}</label>
-                                  <select
-                                    value={getItemSortMode(table.id)}
-                                    onChange={(event) =>
-                                      setItemSortMode(
-                                        table.id,
-                                        event.target.value as ItemSortMode
-                                      )
-                                    }
-                                    style={controls.select}
-                                  >
-                                    {currentSystem === "PF2E" ? (
-                                      <>
-                                        <option value="level-asc">{t("table.itemSort.levelAsc")}</option>
-                                        <option value="level-desc">{t("table.itemSort.levelDesc")}</option>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <option value="type-asc">{t("table.itemSort.typeAsc")}</option>
-                                        <option value="type-desc">{t("table.itemSort.typeDesc")}</option>
-                                      </>
-                                    )}
-                                    <option value="name-asc">{t("table.itemSort.nameAsc")}</option>
-                                    <option value="name-desc">{t("table.itemSort.nameDesc")}</option>
-                                    <option value="category-asc">{t("table.itemSort.categoryAsc")}</option>
-                                    <option value="category-desc">{t("table.itemSort.categoryDesc")}</option>
-                                    <option value="rarity-asc">{t("table.itemSort.rarityAsc")}</option>
-                                    <option value="rarity-desc">{t("table.itemSort.rarityDesc")}</option>
-                                    <option value="value-asc">{t("table.itemSort.valueAsc")}</option>
-                                    <option value="value-desc">{t("table.itemSort.valueDesc")}</option>
-                                  </select>
-                                </div>
-                              </div>
-
-                              <div
-                                style={{
-                                  display: "grid",
-                                  gridTemplateColumns: viewItemGridTemplate,
-                                  gap: "8px",
-                                  alignItems: "center",
-                                  padding: "8px",
-                                  marginBottom: "8px",
-                                  fontWeight: "bold",
-                                  color: colors.textSoft,
-                                  textAlign: "left",
-                                  ...viewItemRowStyle,
-                                }}
-                              >
-                                <div>{t("column.name")}</div>
-                                <div>{t("column.sheet")}</div>
-                                {currentSystem === "PF2E" ? <div>{t("column.level")}</div> : null}
-                                <div>{t("column.category")}</div>
-                                {currentSystem === "PF2E" ? <div>{t("column.magic")}</div> : null}
-                                {currentSystem === "DND5E" ? <div>{t("column.type")}</div> : null}
-                                <div>{t("column.rarity")}</div>
-                                <div>{t("column.amount")}</div>
-                              </div>
-
-                              <div style={{ display: "grid", gap: "8px" }}>
-                                {sortedItems.map((item) => (
-                                  <div
-                                    key={item.id}
-                                    style={{
-                                      display: "grid",
-                                      gridTemplateColumns: viewItemGridTemplate,
-                                      gap: "8px",
-                                      alignItems: "center",
-                                      padding: "10px",
-                                      border: `1px solid ${colors.borderSoft}`,
-                                      borderRadius: radius.md,
-                                      background: colors.cardBgAlt,
-                                      textAlign: "left",
-                                      ...viewItemRowStyle,
-                                    }}
-                                  >
-                                    <div style={viewItemNameCellStyle} title={item.name || t("common.unnamed")}>
-                                    <strong>{item.name || t("common.unnamed")}</strong>
-                                    </div>
-
-                                    <div>
-                                      {safeLootUrl(item.url) ? (
-                                        <a
-                                          href={safeLootUrl(item.url)}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          style={{ color: colors.primary }}
-                                        >
-                                        {t("column.sheet")}
-                                        </a>
-                                      ) : (
-                                        "—"
-                                      )}
-                                    </div>
-
-                                    {currentSystem === "PF2E" ? <div>{t("common.levelShort")} {item.level}</div> : null}
-                                    <div>{tCategory(item.category, currentLanguage)}</div>
-                                    {currentSystem === "PF2E" ? <div>{item.magic ? t("common.yes") : t("common.no")}</div> : null}
-                                    {currentSystem === "DND5E" ? (
-                                      <div>{tType(item.type || "Aucun", currentLanguage)}</div>
-                                    ) : null}
-                                    <div
-                                      style={{
-                                        color: getRarityColor(item.rarity),
-                                        fontWeight: 700,
-                                      }}
-                                    >
-                                      {tRarity(item.rarity, currentLanguage)}
-                                    </div>
-                                    <div>
-                                      {item.valueAmount} {tCurrency(item.valueCurrency, currentLanguage)}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                        <ExpandedLootItems table={table} currentSystem={currentSystem}
+                          sortMode={getItemSortMode(table.id)} onSortModeChange={mode=>setItemSortMode(table.id,mode)} />
                       )}
                     </div>
                   </div>
-                ) : (
-                  <TableEditor
-                    table={table}
-                    currentSystem={currentSystem}
-                    onSave={onSaveTable}
-                    onCancel={onCancelEdit}
-                    onShowAlert={onShowAlert}
-                  />
-                )}
+
               </div>
             );
           })}
         </div>
       )}
+      <LootPagination kind="tables" total={filteredAndSortedTables.length} page={range.page} size={LOOT_TABLES_PER_PAGE} onChange={setPage} />
     </div>
   );
 }

@@ -2542,5 +2542,13 @@
   "lootAddon.integration.librarySaving": "Saving locally…",
   "lootAddon.integration.importTooLarge": "The selected files exceed 25 MiB in total.",
   "lootAddon.integration.shareError": "Unable to share this roll. Check the Owlbear connection or reduce the number of items and the size of their text.",
-  "lootAddon.integration.localGainError": "Roll sent, but the local gain window could not be opened."
+  "lootAddon.integration.localGainError": "Roll sent, but the local gain window could not be opened.",
+  "lootAddon.pagination.tables": "Tables",
+  "lootAddon.pagination.items": "Items",
+  "lootAddon.pagination.range": "{start}–{end} / {total} · Page {page}/{pages}",
+  "lootAddon.pagination.first": "First page",
+  "lootAddon.pagination.previous": "Previous page",
+  "lootAddon.pagination.next": "Next page",
+  "lootAddon.pagination.last": "Last page",
+  "lootAddon.pagination.pending": "Go to first unconfirmed item"
 }

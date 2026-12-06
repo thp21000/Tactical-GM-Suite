@@ -2542,5 +2542,13 @@
   "lootAddon.integration.librarySaving": "Enregistrement local…",
   "lootAddon.integration.importTooLarge": "Les fichiers sélectionnés dépassent 25 Mio au total.",
   "lootAddon.integration.shareError": "Impossible de diffuser ce tirage. Vérifiez la connexion Owlbear ou réduisez le nombre d’objets et la taille de leurs textes.",
-  "lootAddon.integration.localGainError": "Tirage envoyé, mais la fenêtre locale de gain n’a pas pu être ouverte."
+  "lootAddon.integration.localGainError": "Tirage envoyé, mais la fenêtre locale de gain n’a pas pu être ouverte.",
+  "lootAddon.pagination.tables": "Tables",
+  "lootAddon.pagination.items": "Objets",
+  "lootAddon.pagination.range": "{start}–{end} / {total} · Page {page}/{pages}",
+  "lootAddon.pagination.first": "Première page",
+  "lootAddon.pagination.previous": "Page précédente",
+  "lootAddon.pagination.next": "Page suivante",
+  "lootAddon.pagination.last": "Dernière page",
+  "lootAddon.pagination.pending": "Aller au premier objet non validé"
 }

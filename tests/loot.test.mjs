@@ -125,3 +125,30 @@ test("loot receiver checks SDK connection role and sender does not swallow Broad
  assert.ok(source.includes("gmIds.has(event.connectionId)"));
  assert.ok(source.includes('await OBR.broadcast.sendMessage(VALIDATED_ROLL_CHANNEL,message,{destination:"REMOTE"})'));
 });
+
+test("loot pagination covers the complete collection, clamps deleted pages and handles empty data",async()=>{
+ const {lootPageRange,LOOT_TABLES_PER_PAGE,LOOT_ITEMS_PER_PAGE}=await import("../src/features/loot/lootPagination.ts");
+ assert.deepEqual(lootPageRange(0,9,LOOT_ITEMS_PER_PAGE),{page:0,pages:1,start:0,end:0});
+ assert.deepEqual(lootPageRange(41,9,LOOT_ITEMS_PER_PAGE),{page:1,pages:2,start:40,end:41});
+ assert.deepEqual(lootPageRange(40,1,LOOT_ITEMS_PER_PAGE),{page:0,pages:1,start:0,end:40});
+ assert.equal(lootPageRange(41,-1,LOOT_ITEMS_PER_PAGE).page,0);
+ assert.equal(lootPageRange(41,NaN,LOOT_ITEMS_PER_PAGE).page,0);
+ for(const size of [LOOT_TABLES_PER_PAGE,LOOT_ITEMS_PER_PAGE]){
+   const all=Array.from({length:10003},(_,i)=>i),out=[];
+   for(let p=0;p<lootPageRange(all.length,0,size).pages;p++){
+     const {start,end}=lootPageRange(all.length,p,size);
+     assert.ok(end-start<=size);out.push(...all.slice(start,end));
+   }
+   assert.deepEqual(out,all);
+ }
+});
+test("loot editor keeps the full draft and previews only mount for expanded tables",()=>{
+ const read=path=>readFileSync(new URL("../src/features/loot/vendor/components/"+path,import.meta.url),"utf8");
+ const list=read("TableList.tsx"),editor=read("TableEditor.tsx");
+ assert.ok(list.includes("visibleTables.map"));
+ assert.ok(list.includes("{isExpanded && ("));
+ assert.ok(list.includes("visibleItems.map"));
+ assert.ok(editor.includes("visibleItems.map"));
+ assert.ok(editor.includes("const cleanedItems: LootItem[] = items.map"));
+ assert.ok(editor.includes("items.some((item) => item.isEditing)"));
+});

@@ -27,3 +27,7 @@ Bibliothèques PF2e/D&D par navigateur dans IndexedDB, validation avant migratio
 ## 0.4.49 — Tirages et liens Loot
 
 Broadcast v2 limité à 15 000 octets et 200 objets, vérification connexion/rôle du MJ, contrôle de forme, salle, fraîcheur et anti-rejeu. Les prix et monnaies ne sont plus transmis. Liens HTTP(S) seulement, neutralisation des formules CSV, erreur d'envoi visible. Recharger tous les clients ; tester deux comptes, Cast, reconnexion et gros tirage. La pagination n'est pas encore modifiée.
+
+## 0.4.50 — Pagination locale
+
+12 tables par page, 40 objets par page en aperçu et en édition. Recherche et tri portent sur toutes les tables/objets avant pagination. Les tables repliées ne trient plus leurs objets. L'édition dispose d'une vue dédiée, conserve le brouillon complet entre pages et indique comment revenir au premier objet non validé. Ajout, duplication et collage rejoignent la page des nouveaux objets. Tirages, import/export et stockage IndexedDB continuent à utiliser les collections complètes ; aucune nouvelle métadonnée de salle. Les pages sont temporaires. Vérifier dans Owlbear la navigation, le filtre, les suppressions en dernière page et les modifications réparties sur plusieurs pages.
