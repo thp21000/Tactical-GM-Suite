@@ -61,7 +61,10 @@ export function makeIndex(snapshot:PublicCalendarTodaySnapshot,revision:number,d
 // chunks are rejected and a new revision resets the entire assembly.
 export class ChunkAssembly{
  private pieces=new Map<number,string>();
- constructor(readonly sender:string,readonly total:number,readonly encoding:"gzip"|"plain"){}
+ readonly sender:string;
+ readonly total:number;
+ readonly encoding:"gzip"|"plain";
+ constructor(sender:string,total:number,encoding:"gzip"|"plain"){this.sender=sender;this.total=total;this.encoding=encoding;}
  add(sender:string,chunk:CalendarChunk):string[]|null{
   if(sender!==this.sender||chunk.total!==this.total||chunk.encoding!==this.encoding)return null;
   const previous=this.pieces.get(chunk.part);if(previous!==undefined&&previous!==chunk.data){this.pieces.clear();return null;}
