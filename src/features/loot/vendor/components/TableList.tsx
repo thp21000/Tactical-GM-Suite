@@ -243,7 +243,7 @@ export default function TableList({
   }
 
   return (
-    <div style={{ marginTop: "16px", width: "fit-content", maxWidth: "100%" }}>
+    <div className="loot-table-list" style={{ marginTop: "16px" }}>
       <div
         style={{
           ...layout.toolbarCard,
@@ -284,7 +284,7 @@ export default function TableList({
       {filteredAndSortedTables.length === 0 ? (
         <p style={typography.pageSubtitle}>{t("table.searchNoMatch")}</p>
       ) : (
-        <div style={{ display: "grid", gap: "16px", width: "100%" }}>
+        <div style={{ display: "grid", gridTemplateColumns:"minmax(0,1fr)", gap: "16px", width: "100%" }}>
           {filteredAndSortedTables.map((table) => {
             const isEditing = editingTableId === table.id;
             const isExpanded = expandedTableIds.includes(table.id);
@@ -312,6 +312,7 @@ export default function TableList({
             return (
               <div
                 key={table.id}
+                className="loot-table-card"
                 style={{
                   ...layout.card,
                   width: "100%",
@@ -402,7 +403,7 @@ export default function TableList({
                       ) : null}
 
                       {isExpanded && (
-                        <div
+                        <div className="loot-grid-scroll" tabIndex={0} aria-label={table.name}
                           style={{
                             marginTop: "16px",
                             borderTop: `1px solid ${colors.borderSoft}`,

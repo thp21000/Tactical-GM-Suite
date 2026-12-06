@@ -750,8 +750,9 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
       <div
         
         style={{
-          width: "max-content",
-          maxWidth: "none",
+          width: "100%",
+           minWidth: 0,
+           maxWidth: "100%",
           paddingBottom: "8px",
           boxSizing: "border-box",
           background: colors.pageBg,

@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-État fonctionnel 0.4.30 ; documentation 0.4.30 — 6 décembre 2026.
+État fonctionnel 0.4.31 ; documentation 0.4.31 — 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
@@ -47,3 +47,5 @@ Les anciennes spécifications fusionnées au checkpoint documentaire restent dan
 - Calendrier : moteur et interfaces sous `src/features/calendar/vendor/`, intégration native lazy-loaded, préférences de langue globales, stockage privé local par salle et snapshot public via le seul background. Voir `docs/features/CALENDAR.md`.
 
 - Tables de butin : port local sous `src/features/loot/vendor/`, langue et système uniquement via les préférences globales, bibliothèques et état UI séparés par système, import JSON compatible sans conversion inter-systèmes, partage éphémère via background et fenêtre de gain interne. Mode générique non pris en charge. Voir `docs/features/LOOT_TABLES.md`.
+
+- Dimensions de l’action : 560 × 720 px par défaut ; route Loot 1150 × 950 px comme l’addon autonome. `core/obr/popoverSize.ts` centralise les tailles et sérialise les demandes SDK. Le conteneur s’adapte à la fenêtre et les grilles Loot larges restent défilables.

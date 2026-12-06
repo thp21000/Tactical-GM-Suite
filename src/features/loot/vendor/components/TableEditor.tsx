@@ -88,10 +88,10 @@ const DND5E_RARITY_OPTIONS: LootRarity[] = [
 ];
 
 const EDITOR_ITEM_GRID_TEMPLATE_PF2E =
-  "minmax(220px, 300px) minmax(160px, 220px) 86px 130px 96px 130px 160px auto";
+  "minmax(220px, 300px) minmax(160px, 220px) 86px 130px 96px 130px 160px 152px";
 const EDITOR_ITEM_GRID_TEMPLATE_DND5E =
-  "minmax(220px, 300px) minmax(160px, 220px) 130px 130px 130px 160px auto";
-const EDITOR_ITEM_MIN_WIDTH = "980px";
+  "minmax(220px, 300px) minmax(160px, 220px) 130px 130px 130px 160px 152px";
+const EDITOR_ITEM_MIN_WIDTH = "1210px";
 
 function createEmptyItem(): EditableLootItem {
   return {
@@ -409,7 +409,9 @@ export default function TableEditor({
   }
 
   function handleScrollToTop() {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const content=document.querySelector<HTMLElement>(".app-shell--loot .content");
+    if(content)content.scrollTo({top:0,behavior:"smooth"});
+    else window.scrollTo({top:0,behavior:"smooth"});
   }
 
   return (
@@ -481,6 +483,8 @@ export default function TableEditor({
         )}
       </div>
 
+      <div className="loot-grid-scroll" tabIndex={0} aria-label={name}>
+      <div className="loot-editor-grid">
       <div
         style={{
           display: "grid",
@@ -512,6 +516,7 @@ export default function TableEditor({
             return (
               <div
                 key={item.id}
+                className="loot-editor-row"
                 style={{
                   display: "grid",
                   gridTemplateColumns: editorItemGridTemplate,
@@ -682,6 +687,7 @@ export default function TableEditor({
           return (
             <div
               key={item.id}
+              className="loot-editor-row"
               style={{
                 display: "grid",
                 gridTemplateColumns: editorItemGridTemplate,
@@ -739,6 +745,8 @@ export default function TableEditor({
             </div>
           );
         })}
+      </div>
+      </div>
       </div>
 
       <div

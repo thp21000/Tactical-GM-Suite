@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.30 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.31 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.30. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.31. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -349,7 +349,7 @@ Voir [le guide du Calendrier](docs/features/CALENDAR.md).
 
 ## Tables de butin
 
-Le module reprend le code de [Loot Tables for OBR](https://github.com/thp21000/loot-tables-for-OBR/tree/f49e4d03fd585ba9cea2eb77c722348317f17c1e) dans la suite. Ouvrir Tables de butin depuis la barre latérale ou le tableau de bord. Créer des tables, modifier les objets, importer/exporter JSON et CSV, lancer des tirages avec filtres, relancer et partager les résultats validés avec les joueurs. Le MJ contrôle les modifications et les tirages.
+Le module reprend le code de [Loot Tables for OBR](https://github.com/thp21000/loot-tables-for-OBR/tree/f49e4d03fd585ba9cea2eb77c722348317f17c1e) dans la suite. Ouvrir Tables de butin depuis la barre latérale ou le tableau de bord : le popover passe automatiquement à 1150 × 950 px, puis revient à 560 × 720 px sur les autres modules. Les tableaux larges défilent horizontalement. Créer des tables, modifier les objets, importer/exporter JSON et CSV, lancer des tirages avec filtres, relancer et partager les résultats validés avec les joueurs. Le MJ contrôle les modifications et les tirages.
 
 La langue et le système de jeu proviennent exclusivement de Paramètres → Général. Les bibliothèques PF2e et D&D 5e sont séparées ; le mode générique ne prend pas en charge les tables. Les données restent locales au navigateur et indépendantes de l’addon autonome. Pour migrer, exporter le JSON depuis l’addon autonome, sélectionner le même système dans la suite et l’importer. Voir [le guide des Tables de butin](docs/features/LOOT_TABLES.md).
 

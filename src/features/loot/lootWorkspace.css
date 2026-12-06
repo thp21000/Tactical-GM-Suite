@@ -2,6 +2,12 @@
 .loot-workspace *{box-sizing:border-box;}
 .loot-workspace input,.loot-workspace select,.loot-workspace textarea{max-width:100%;min-width:0;}
 .loot-workspace button{white-space:normal;}
-.loot-workspace>div>div:first-child>div{max-width:100%;}
-.loot-workspace div[style*="overflow-x: auto"]{max-width:100%;overflow-x:auto!important;}
-.loot-workspace div[style*="padding-bottom: 112px"]{max-width:100%;overflow-x:auto;}
+.loot-workspace .loot-table-list,.loot-workspace .loot-table-card{width:100%;min-width:0;max-width:100%;}
+.loot-workspace .loot-table-card{overflow-wrap:anywhere;}
+.loot-workspace .loot-grid-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;}
+.loot-workspace .loot-editor-grid{width:100%;min-width:1210px;}
+.loot-workspace .loot-editor-grid>div{min-width:0;}
+.loot-workspace .loot-editor-grid .loot-editor-row>div:last-child{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:8px;min-width:152px;}
+.loot-workspace .loot-editor-grid .loot-editor-row>div:last-child>button{flex:0 0 auto;}
+.loot-workspace .loot-grid-scroll::-webkit-scrollbar{height:10px;}
+.loot-workspace .loot-grid-scroll:focus-visible{outline:2px solid var(--tgm-obr-accent,#8b7cf6);outline-offset:-2px;}

@@ -29,3 +29,21 @@ test("Loot translations present in both suite dictionaries",()=>{
  for(const key of keys){assert.equal(typeof en[key],"string");}
  assert.equal(fr["dashboard.nav.loot"],"Tables de butin");assert.equal(en["dashboard.nav.loot"],"Loot tables");
 });
+
+
+import {getActionPopoverSize,createActionPopoverSizer} from "../src/core/obr/popoverSize.ts";
+test("Loot action uses standalone dimensions; other routes use manifest dimensions",()=>{
+ const manifest=JSON.parse(readFileSync(new URL("../public/manifest.json",import.meta.url),"utf8"));
+ assert.deepEqual(getActionPopoverSize("loot"),{width:1150,height:950});
+ for(const route of ["dashboard","initiative","range","stats","calendar","modules","settings","debug"])
+   assert.deepEqual(getActionPopoverSize(route),{width:manifest.action.width,height:manifest.action.height});
+});
+test("Action resize serializes navigation and skips redundant dimensions",async()=>{
+ const calls=[];let release;
+ const first=new Promise(resolve=>release=resolve);
+ const resize=createActionPopoverSizer({setWidth:async width=>{calls.push(["width",width]);if(width===1150)await first;},setHeight:async height=>{calls.push(["height",height]);}});
+ const wide=resize("loot");const compact=resize("stats");release();
+ await Promise.all([wide,compact]);await resize("settings");
+ assert.deepEqual(calls,[["width",1150],["height",950],["width",560],["height",720]]);
+ await resize("loot");assert.deepEqual(calls.slice(-2),[["width",1150],["height",950]]);
+});

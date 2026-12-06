@@ -11,6 +11,7 @@ import { RangePage } from "./features/range/RangePage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { StatTrackerPage } from "./features/stats/StatTrackerPage";
 import { AppShell } from "./shared/components/AppShell";
+import {resizeActionPopover} from "./core/obr/obrAction";
 import { useObrReady } from "./shared/hooks/useObrReady";
 import { useObrTheme } from "./shared/hooks/useObrTheme";
 import {useI18n} from "./i18n";
@@ -27,6 +28,9 @@ export default function App() {
 
   const activeRoute = resolveAppRoute(route,moduleStates);
   useEffect(()=>{if(route!==activeRoute)setRoute(activeRoute);},[route,activeRoute]);
+  useEffect(()=>{
+    if(obr.isAvailable&&obr.isReady)void resizeActionPopover(activeRoute).catch(error=>console.error("Action popover resize failed",error));
+  },[activeRoute,obr.isAvailable,obr.isReady]);
   const navigate=(next:AppRoute)=>setRoute(resolveAppRoute(next,moduleStates));
   const page = (() => {
     switch (activeRoute) {
