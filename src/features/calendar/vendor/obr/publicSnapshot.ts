@@ -289,7 +289,7 @@ const broadSoilLabel = (project: CalendarProject, rainTotal = 0): string => {
   return t(project.locale, level);
 };
 
-const fillNarrative = (template: string, values: Record<string, string>): string => Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{${key}}`, value), template);
+const fillNarrative = (template: string, values: Record<string, string>): string => Object.entries(values).reduce((text, [key, value]) => text.split(`{${key}}`).join(value), template);
 
 const buildPublicBroadWeather = (project: CalendarProject, weather: { temperature: number; windSpeed: number; windDirection?: WindDirection; rain: number; rainTotal?: number; stateLabel: string; dominantIcon: string; dominantLabel: string; trendIcon?: string; trendLabel?: string }) => {
   const temperature = broadTemperatureLabel(project, weather.temperature);

@@ -141,7 +141,7 @@ const soilBroadKey = (valueMm = 0): string => {
 const directionLabel = (locale: LocaleCode, direction?: WindDirection): string => direction ? t(locale, `player.weatherBroad.direction.${direction}`) : "";
 
 const sentence = (template: string, values: Record<string, string>): string =>
-  Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{${key}}`, value), template);
+  Object.entries(values).reduce((text, [key, value]) => text.split(`{${key}}`).join(value), template);
 
 const displayTemperatureToCelsius = (value: number, unitLabel: string): number => unitLabel === "°F" ? (value - 32) * 5 / 9 : value;
 const displayWindToKmh = (value: number, unitLabel: string): number => unitLabel === "mph" ? value / 0.621371 : value;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useAppPreferences} from "../../../core/preferences/AppPreferencesProvider";
 import {createDefaultCalendarProject} from "./storage/calendarStorage";
-import type { CalendarDate, CalendarProject } from "./domain/types";
+import type { CalendarDate, CalendarProject, LocaleCode } from "./domain/types";
 import type { CalendarNotification } from "./calendar/notifications";
 import { processAutomaticEventNotifications, type AutomaticEventNotificationEffect } from "./calendar/automaticEventNotifications";
 import { absoluteDayToCalendarDate } from "./calendar/dateEngine";
@@ -25,7 +25,7 @@ import { openLocalPopupNotification, sendPopupNotificationToPlayers } from "./ob
 
 export const App = ({modalView=null}:{modalView?:string|null}) => {
   const {language}=useAppPreferences();
-  const locale=language==='en'?'en':'fr';
+  const locale:LocaleCode=language==='en'?'en':'fr';
   const [loadError,setLoadError]=useState(false);
   const [retry,setRetry]=useState(0);
   const roleRef=useRef<ViewerRole|null>(null);
