@@ -1,5 +1,20 @@
 import type {LocaleDictionary} from "../../../i18n/types";
 const dictionary:LocaleDictionary={
+  "range.squareGrid": "Cases D&D (diagonale = 1 case)",
+  "range.dndReachHelp": "Portée indicative. Le désavantage à courte distance, la couverture et les autres modificateurs restent à vérifier par le MJ. Les attaques à distance peuvent subir un désavantage si un ennemi capable de te voir et non neutralisé est à 5 ft.",
+  "range.turn": "tour",
+  "range.speedTurn": "Vitesse par tour",
+  "range.normalMove": "Déplacement normal",
+  "range.dashMove": "Avec action Foncer (Dash)",
+  "range.dndMovementHelp": "Deux rayons indicatifs : vitesse normale et une action Foncer. Terrain uniforme ; ajuster la vitesse en cas de condition, escalade, nage ou effet spécial.",
+  "range.attackType": "Type de portée",
+  "range.attackType.melee": "Mêlée / allonge",
+  "range.attackType.ranged": "Arme à distance / jet",
+  "range.attackType.single": "Portée unique (sort, effet)",
+  "range.normalFeet": "Portée normale / allonge (ft)",
+  "range.longFeet": "Portée longue (ft)",
+  "range.invalidDndRange": "Renseigne une portée positive ; la portée longue doit être au moins égale à la normale.",
+
   "range.title": "Distance / Déplacement / Portée",
   "range.subtitle": "Outils tactiques de mesure",
   "range.sections": "Sections de mesure",

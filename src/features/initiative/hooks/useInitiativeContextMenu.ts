@@ -1,3 +1,4 @@
+import {subscribeGameSystem} from "../../../core/preferences/roomGameSystem";
 import OBR from "@owlbear-rodeo/sdk";
 import {INITIATIVE_CONTEXT_MENU_ID} from "../initiativeConstants";
 import {mutateInitiativeState} from "../services/initiativeStorage";
@@ -25,6 +26,7 @@ export function setupInitiativeContextMenu():void{
      const next=JSON.stringify(items.filter(isSupportedTacticalTokenItem).map(item=>{const token=readEmbeddedStatToken(item);return [item.id,isStatTokenTrackedItem(item),isZeroHitPoints(token?.trackers??[]),normalizeParticipantType(token?.tokenType),item.visible,item.metadata[INITIATIVE_VISIBILITY_KEY]];}).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
      if(next!==signature){signature=next;schedule();}
    });
+   subscribeGameSystem(()=>schedule());
    OBR.scene.onReadyChange(ready=>{if(ready){signature="";schedule();}});
    schedule();
  });

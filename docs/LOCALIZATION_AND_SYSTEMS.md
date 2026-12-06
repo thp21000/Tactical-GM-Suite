@@ -1,6 +1,6 @@
 # Localisation et systèmes de jeu
 
-Documentation 0.4.24 — code 0.4.23. Les préférences Core sont indépendantes : language = fr/en (défaut fr), gameSystem = DND5E/PF2E/GENERIC (défaut PF2E). Elles sont locales au navigateur, partagées entre surfaces de l'extension via le provider et le stockage local ; elles ne sont pas une règle de salle imposée à chaque joueur.
+Documentation 0.4.25 — code 0.4.25. Les préférences Core sont indépendantes : language = fr/en (défaut fr), gameSystem = DND5E/PF2E/GENERIC (défaut PF2E). La langue reste locale. En salle, gameSystem est partagé via CORE_STATE et contrôlé par le MJ hors combat. Hors salle, le choix local reste disponible. Sans valeur de salle, PF2E est utilisé.
 
 ## Contrat i18n
 
@@ -21,6 +21,6 @@ Toute nouvelle chaîne visible ou chaîne modifiée doit être fournie en FR et 
 
 Les 11 concepts communs partagent les mêmes IDs et PNG, mais les résumés et modèles de valeur restent propres au système. Le picker trie les libellés selon la langue ; la description et le résumé de règles au survol utilisent le système actif. Les IDs inconnus ne sont pas conservés par la normalisation actuelle. Ne pas réintroduire de vieux alias sans plan de migration explicite.
 
-Stats demeure libre de système, de même que l'ordre d'initiative. Le modèle de six facteurs de portée (-2 cumulatif) et les trois actions de déplacement sont inspirés de PF2e et restent appliqués même si un autre système est sélectionné. Ce choix n'automatise ni les jets ni les règles de diagonale, couverture et allonge. D&D 2024 et les futurs catalogues restent hors périmètre ; Calendar et Loot Table ne sont pas implémentés.
+Les trackers restent libres ; les presets D&D sont distincts. Initiative, déplacements, distances et portées adaptent leurs règles au système partagé. Le mode générique conserve les règles tactiques historiques ; D&D 2024 reste hors périmètre. Voir [D&D 2014](features/DND5E_2014.md). Calendar et Loot Table ne sont pas implémentés.
 
 Voir [guide principal](../README.md), [catalogue](stats/CONDITIONS_MASTER_CATALOG_V1.md) et [Initiative/Range](features/INITIATIVE_AND_RANGE.md).

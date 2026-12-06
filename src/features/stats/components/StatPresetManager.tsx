@@ -1,3 +1,5 @@
+import {useAppPreferences} from "../../../core/preferences/AppPreferencesProvider";
+import {useI18n} from "../../../i18n";
 import { useState } from "react";
 import {useRememberedChoice,useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import { Plus, Trash2, Pencil } from "lucide-react";
@@ -32,6 +34,7 @@ export function StatPresetManager({
   onResetPresets,
   presets,
 }: Props) {
+  const {gameSystem}=useAppPreferences();const {t,language}=useI18n();
   const [selectedType, setSelectedType] = useRememberedChoice<StatTokenType>("stats/preset/type","pc",STAT_TOKEN_TYPE_OPTIONS.map(option=>option.value));
   const [isAddingTracker, setIsAddingTracker] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -51,6 +54,12 @@ export function StatPresetManager({
           {STAT_TOKEN_TYPE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </label>
+      {gameSystem==="DND5E"&&(selectedType==="pc"||selectedType==="npc"||selectedType==="enemy")?<button type="button" className="stat-ws-primary" onClick={()=>{
+        for(let level=1;level<=9;level++){
+          const name="Emplacements de sort N"+level;
+          if(!preset.trackers.some(x=>x.name===name||x.name==="Spell slots L"+level))onAddTracker(selectedType,{name:language==="fr"?name:"Spell slots L"+level,visualType:"bar",iconId:"arcane_book",current:0,max:0,visibility:selectedType==="pc"?"private":"gm",canPlayerEdit:selectedType==="pc",showOnToken:false});
+        }
+      }}><Plus size={15}/>{t("stats.dnd.spellSlots")}</button>:null}
       <div className="stat-ws-presets__list">
         {preset.trackers.length ? preset.trackers.map((tracker, index) => {
           const icon = getTrackerIcon(tracker.iconId);

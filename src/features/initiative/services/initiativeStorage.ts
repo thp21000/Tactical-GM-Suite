@@ -1,3 +1,5 @@
+import {roomGameSystem} from "../../../core/preferences/roomGameSystem";
+import {readPreferences} from "../../../core/storage/preferences";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {ROOM_METADATA_KEYS,STORAGE_KEYS} from "../../../core/constants/ids";
 import {readJson,writeJson} from "../../../core/storage/localStorage";
@@ -41,9 +43,11 @@ let queue:Promise<unknown>=Promise.resolve();
 export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>InitiativeEncounterState):Promise<InitiativeEncounterState>{
   const work=async()=>{
     if(OBR.isAvailable&&(!OBR.isReady||await OBR.player.getRole()!=="GM"))throw Error("Initiative: GM permission required");
-    const current=await readInitiativeState();
-    const refreshed=await refreshEncounterHealth(current);
-    const next=clearChangedTurnRange(current,await refreshEncounterHealth(change(refreshed)));
+    const metadata=OBR.isAvailable?await OBR.room.getMetadata():undefined;
+    const current=metadata?(fromMetadata(metadata)??(emptyRoom??=createEmptyEncounter())):await readInitiativeState();
+    const system=metadata?roomGameSystem(metadata):readPreferences().gameSystem;
+    const refreshed=await refreshEncounterHealth(current,system);
+    const next=clearChangedTurnRange(current,await refreshEncounterHealth(change(refreshed),system));
     if(OBR.isAvailable)await syncInitiativeItems(current,next);
     if(next===current||JSON.stringify(next)===JSON.stringify(current))return current;
     if(OBR.isAvailable){

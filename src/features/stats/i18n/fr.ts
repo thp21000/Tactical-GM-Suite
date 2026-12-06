@@ -2,6 +2,8 @@ import type { LocaleDictionary } from "../../../i18n/types";
 import conditionContent from "./conditions.fr";
 
 const fr: LocaleDictionary = {
+  "stats.dnd.durationHelp": "Les rounds sont un repère global. Pour un effet prenant fin au début ou à la fin du tour d’une créature, utilise Manuelle et retire-le au moment prévu.",
+  "stats.dnd.spellSlots": "Ajouter les emplacements de sorts (niveaux 1–9)",
   "stats.conditions.duration.manual": "Manuelle",
   "stats.conditions.duration.rounds": "Rounds",
   "stats.conditions.duration.encounter": "Rencontre",

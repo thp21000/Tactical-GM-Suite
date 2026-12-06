@@ -1,5 +1,13 @@
 import type {LocaleDictionary} from "../../../i18n/types";
 const dictionary:LocaleDictionary={
+  "initiative.dndTieOrder": "Départage D&D",
+  "initiative.dndTieHelp": "À initiative égale, le nombre le plus élevé joue en premier. S'applique au groupe entier si groupé.",
+  "initiative.dndZeroPolicy": "Gestion à 0 PV / décès",
+  "initiative.dndZero.auto": "Automatique (PJ conserve ses tours, autres vaincus à 0 PV)",
+  "initiative.dndZero.keep": "Conserver les tours, même à 0 PV",
+  "initiative.dndZero.dead": "Déclarer mort / vaincu",
+  "initiative.dndAtZero": "0 PV · tours conservés",
+
   "initiative.group": "Groupe",
   "initiative.rangeTools": "Outils tactiques du tour",
   "initiative.rangeArrows": "Flèches",

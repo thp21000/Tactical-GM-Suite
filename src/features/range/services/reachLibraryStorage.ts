@@ -1,26 +1,28 @@
 import OBR from "@owlbear-rodeo/sdk";
 import {ROOM_METADATA_KEYS} from "../../../core/constants/ids";
 import {normalizeReachLibrary,type ReachCategory} from "./reachModel";
+import type {GameSystemPreference} from "../../../core/config/appOptions";
 const KEY=ROOM_METADATA_KEYS.RANGE_STATE;
-export async function readReachLibrary():Promise<ReachCategory[]>{
+const field=(system:GameSystemPreference)=>system==="DND5E"?"dndReachCategories":"reachCategories";
+export async function readReachLibrary(system:GameSystemPreference="PF2E"):Promise<ReachCategory[]>{
  if(!OBR.isReady)throw Error("Owlbear not ready");
- const data=(await OBR.room.getMetadata())[KEY] as {reachCategories?:unknown}|undefined;
- return normalizeReachLibrary(data?.reachCategories);
+ const data=(await OBR.room.getMetadata())[KEY] as Record<string,unknown>|undefined;
+ return normalizeReachLibrary(data?.[field(system)]);
 }
-export function subscribeReachLibrary(fn:(categories:ReachCategory[])=>void){
+export function subscribeReachLibrary(fn:(categories:ReachCategory[])=>void,system:GameSystemPreference="PF2E"){
  return OBR.room.onMetadataChange(metadata=>{
-  const data=metadata[KEY] as {reachCategories?:unknown}|undefined;
-  fn(normalizeReachLibrary(data?.reachCategories));
+  const data=metadata[KEY] as Record<string,unknown>|undefined;
+  fn(normalizeReachLibrary(data?.[field(system)]));
  });
 }
 let queue:Promise<unknown>=Promise.resolve();
-export function mutateReachLibrary(change:(categories:ReachCategory[])=>ReachCategory[]):Promise<ReachCategory[]>{
+export function mutateReachLibrary(change:(categories:ReachCategory[])=>ReachCategory[],system:GameSystemPreference="PF2E"):Promise<ReachCategory[]>{
  const work=async()=>{
   if(await OBR.player.getRole()!=="GM")throw Error("GM only");
   const metadata=await OBR.room.getMetadata(),current=metadata[KEY];
   const previous=current&&typeof current==="object"&&!Array.isArray(current)?current as Record<string,unknown>:{};
-  const next=normalizeReachLibrary(change(normalizeReachLibrary(previous.reachCategories)));
-  await OBR.room.setMetadata({[KEY]:JSON.parse(JSON.stringify({...previous,reachCategories:next}))});
+  const next=normalizeReachLibrary(change(normalizeReachLibrary(previous[field(system)])));
+  await OBR.room.setMetadata({[KEY]:JSON.parse(JSON.stringify({...previous,[field(system)]:next}))});
   return next;
  };
  const run=()=>typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tactical-gm-suite:reach-library",work):work();

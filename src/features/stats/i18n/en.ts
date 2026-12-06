@@ -2,6 +2,8 @@ import type { LocaleDictionary } from "../../../i18n/types";
 import conditionContent from "./conditions.en";
 
 const en: LocaleDictionary = {
+  "stats.dnd.durationHelp": "Rounds are a global reference. For an effect ending at a creature's turn start or end, choose Manual and remove it at the specified time.",
+  "stats.dnd.spellSlots": "Add spell slots (levels 1–9)",
   "stats.conditions.duration.manual": "Manual",
   "stats.conditions.duration.rounds": "Rounds",
   "stats.conditions.duration.encounter": "Encounter",

@@ -1,3 +1,4 @@
+import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import {useState,useMemo,Fragment} from "react";
 import type {InitiativeParticipant} from "./initiativeTypes";
 import {InitiativeGroupHeader} from "./components/InitiativeGroupHeader";
@@ -27,6 +28,7 @@ import "../../shared/styles/coreWorkspace.css";
 import "./initiativeWorkspace.css";
 
 export function InitiativePage({obr}:{obr:ObrReadyState}){
+ const {gameSystem:system}=useAppPreferences();
  const {t}=useI18n();const tr=(key:string)=>t("initiative."+key);
  const state=useInitiativeState(obr);
  const {encounter,isGm,busy,loaded,error}=state;
@@ -46,7 +48,7 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
  const current=ready&&combat?state.activeParticipant:undefined;
  const turnKey=initiativeTurnKey(encounter);
  const currentItem=current?.sourceItemId?byId.get(current.sourceItemId):undefined;
- const rangeProfile=currentItem&&isSupportedTacticalTokenItem(currentItem)&&currentItem.visible!==false?effectiveRangeProfile(readRangeTokenProfile(currentItem.metadata),encounter,currentItem.id):undefined;
+ const rangeProfile=currentItem&&isSupportedTacticalTokenItem(currentItem)&&currentItem.visible!==false?effectiveRangeProfile(readRangeTokenProfile(currentItem.metadata,system),encounter,currentItem.id):undefined;
  const canControlCurrent=!!currentItem&&canControlRange(isGm,viewer.role==="player"?viewer.playerId:undefined,currentItem,current);
  const [rangeError,setRangeError]=useState("");
  const activeReach=combat&&currentItem&&(rangeSourceVisible(current,currentItem.visible!==false,isGm)||canControlCurrent)?rangeProfile?.reachObjects.filter(o=>o.show)??[]:[];

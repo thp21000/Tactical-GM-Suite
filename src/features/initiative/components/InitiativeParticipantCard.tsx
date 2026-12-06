@@ -1,3 +1,4 @@
+import {useAppPreferences} from "../../../core/preferences/AppPreferencesProvider";
 import {useState,type ReactNode} from "react";
 import {ChevronDown,EyeOff,Skull,Pause,Play,Pencil,Link2,User,Users,Swords,TriangleAlert,Box,Eye,Cat,Footprints,Package} from "lucide-react";
 import type {InitiativeParticipant,InitiativeParticipantInput} from "../initiativeTypes";
@@ -12,6 +13,7 @@ type Action=(id:string)=>Promise<boolean>;
 type Props={reachResults?:ReactNode;grouped?:boolean;participant:InitiativeParticipant;isCurrentTurn:boolean;isGm:boolean;busy:boolean;conditions:StatTokenCondition[];vitals:ParticipantVitals;onToggleActive:Action;onToggleHidden:Action;onUpdate:(id:string,input:InitiativeParticipantInput)=>Promise<boolean>;onUpdateInitiative:(id:string,value:number)=>Promise<boolean>};
 const icons={pc:User,npc:Users,enemy:Swords,mount:Footprints,object:Package,trap:TriangleAlert,familiar:Cat,other:Box,creature:Swords,hazard:TriangleAlert,unknown:Box};
 export function InitiativeParticipantCard({reachResults,grouped=false,participant:p,isCurrentTurn,isGm,busy,conditions,vitals,onToggleActive,onToggleHidden,onUpdate,onUpdateInitiative}:Props){
+ const {gameSystem}=useAppPreferences();
  const {t}=useI18n();const tr=(key:string)=>t("initiative."+key);
  const [open,setOpen]=useRememberedFlag(uiEntityKey("initiative/participant",p.id),false);
  const [editing,setEditing]=useState(false);
@@ -37,8 +39,8 @@ export function InitiativeParticipantCard({reachResults,grouped=false,participan
      </button>
      {isGm?<button type="button" className="init-icon" disabled={busy} title={tr("edit")} aria-label={tr("edit")+" "+p.name} onClick={()=>{setOpen(true);setEditing(v=>!v);}}><Pencil size={15}/></button>:null}
    </div>
-   {!p.isActive||(p.isDefeated&&vitals.kind==="exact")||p.isHiddenFromPlayers||conditions.length?<div className="init-tags">
-      {!p.isActive?<span><Pause size={11}/>{tr("inactive")}</span>:null}{p.isDefeated&&vitals.kind==="exact"?<span className="init-red"><Skull size={12}/>{tr("defeated")}</span>:null}{p.isHiddenFromPlayers&&isGm?<span><EyeOff size={12}/>{tr("hidden")}</span>:null}{conditions.map(c=>{const src=getConditionAssetUrl(c);const label=c.label+(c.value!==undefined?" "+c.value:"");return <span key={c.id} title={label}>{src?<img src={src} alt="" className="init-condition-icon"/>:null}{label}</span>;})}
+   {!p.isActive||(p.isDefeated&&vitals.kind==="exact")||p.isHiddenFromPlayers||conditions.length||(gameSystem==="DND5E"&&!p.isDefeated&&vitals.kind==="exact"&&vitals.hp?.current===0)?<div className="init-tags">
+      {!p.isActive?<span><Pause size={11}/>{tr("inactive")}</span>:null}{p.isDefeated&&vitals.kind==="exact"?<span className="init-red"><Skull size={12}/>{tr("defeated")}</span>:null}{gameSystem==="DND5E"&&!p.isDefeated&&vitals.kind==="exact"&&vitals.hp?.current===0?<span>{tr("dndAtZero")}</span>:null}{p.isHiddenFromPlayers&&isGm?<span><EyeOff size={12}/>{tr("hidden")}</span>:null}{conditions.map(c=>{const src=getConditionAssetUrl(c);const label=c.label+(c.value!==undefined?" "+c.value:"");return <span key={c.id} title={label}>{src?<img src={src} alt="" className="init-condition-icon"/>:null}{label}</span>;})}
    </div>:null}
    {isCurrentTurn?reachResults:null}
    {open?<div className="init-details">

@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.24 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.25 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code livré en 0.4.23, avec remise à niveau documentaire 0.4.24. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.25. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -35,7 +35,7 @@ Ce guide décrit le code livré en 0.4.23, avec remise à niveau documentaire 0.
 
 2. Activer Tactical GM Suite dans la salle, puis ouvrir une scène contenant des tokens.
 3. Ouvrir le panneau de l'extension et vérifier sur le Dashboard le numéro de version, le rôle et la connexion à la scène.
-4. Dans Paramètres, choisir la langue et le système de jeu. Français et Pathfinder 2e sont les valeurs par défaut.
+4. Dans Paramètres, choisir la langue et le système de jeu. Français et Pathfinder 2e sont les valeurs par défaut. Le MJ choisit le système de la salle ; tous les clients le suivent. Les anciennes salles non configurées utilisent PF2e : sélectionner explicitement D&D 5e (2014) avant le combat.
 5. Pour chaque personnage, faire clic droit sur son token → **Tactical GM Suite** → **Ajouter au Stat Tracker**. Pour un PJ, utiliser également **Lié à personne** pour choisir son joueur.
 6. Dans Stats, vérifier le type, les valeurs, les rôles PV/CA/PVT et les permissions.
 7. Pour préparer un combat, faire clic droit → Tactical GM Suite → **Ajouter à l'initiative** ou **Ajouter à l'initiative groupée**. Les trois onglets Distance / Déplacement / Portée sont alors alimentés automatiquement.
@@ -190,7 +190,7 @@ Sous l'encadré du tour, le MJ et le joueur lié au participant actif ont accès
 | Bouton | Effet |
 |---|---|
 | Flèches | Bascule les mesures vers les autres participants actifs visibles. |
-| Déplacement | Bascule les trois cercles de mouvement du token actif. |
+| Déplacement | Bascule les zones de mouvement du token actif (trois actions PF2e ou déplacement + Dash D&D). |
 | Portée | Ouvre les objets équipés, Poing inclus. Sélectionner un objet affiche ses cercles et ses résultats ; recliquer pour changer d'objet ou masquer la portée. |
 
 Les résultats de portée sont directement intégrés à la fiche du participant actif, même repliée. Les raccourcis et les onglets Distance partagent le même état effectif du tour. Les surcharges temporaires sont nettoyées au changement de tour ; les activations permanentes reprennent alors effet. Le ruban vers un point, ses paramètres et les vitesses restent des réglages de token, et ne sont pas automatiquement effacés à chaque tour.
@@ -215,7 +215,7 @@ Dans les paramètres de la fiche, choisir centre à centre ou bord à bord, ains
 
 ## Déplacement
 
-Déplier un participant pour configurer sa vitesse par action, son unité et le terrain. Chaque profil est indépendant ; les nouveaux profils ont par défaut 6 cases/action, terrain normal. Le bouton Cercles de déplacement affiche trois rayons cumulés, qui suivent le token et restent actifs lorsque la fiche est repliée.
+En PF2e, déplier un participant pour configurer sa vitesse par action, son unité et le terrain. Chaque profil est indépendant ; les nouveaux profils ont par défaut 6 cases/action, terrain normal. Le bouton Cercles de déplacement affiche trois rayons cumulés, qui suivent le token et restent actifs lorsque la fiche est repliée.
 
 | Action | Couleur | Rayon (vitesse 7,5 m/action, terrain normal) | Terrain difficile |
 |---|---|---:|---:|
@@ -231,7 +231,7 @@ Formule : rayon = vitesse × nombre d'actions / multiplicateur du terrain (norma
 
 ### Créer la bibliothèque d'objets
 
-Le MJ ouvre Portée → **Gérer les presets de portée**. Une fenêtre permet de créer, renommer et supprimer des catégories, puis de créer, modifier et supprimer leurs objets. Chaque objet contient un nom, un facteur de portée positif en mètres ou Contact, et une description facultative.
+Le MJ ouvre Portée → **Gérer les presets de portée**. Une fenêtre permet de créer, renommer et supprimer des catégories, puis de créer, modifier et supprimer leurs objets. En PF2e, chaque objet contient un nom, un facteur de portée positif en mètres ou Contact, et une description facultative. D&D utilise des champs distincts (voir ci-dessous).
 
 **Exemple de bibliothèque personnalisée (non préinstallée) :**
 
@@ -247,7 +247,7 @@ Dans la fiche du participant, cliquer sur Ajouter un objet et choisir dans la bi
 
 Activer Cercles de portée sur un objet, ou utiliser le raccourci Portée d'Initiative. Les cercles indiquent le nom de l'objet, leur limite et le malus. Sous l'objet et dans Initiative pendant le tour, les autres participants visibles sont classés par distance avec facteur et malus, ou Hors portée. Les couleurs correspondent aux zones.
 
-Le calcul numérique suit le modèle des six facteurs de PF2e, actuellement indépendamment du système sélectionné dans Paramètres. Exemple pour un facteur de 18 m :
+En PF2e (et en mode générique historique), le calcul numérique suit le modèle des six facteurs. Exemple pour un facteur de 18 m :
 
 | Facteur | Distance maximale | Malus d'attaque | Couleur |
 |---|---:|---:|---|
@@ -323,6 +323,19 @@ Ne pas confondre duplication de token, suppression physique de l'objet, retrait 
 | Version ancienne | Consulter le Dashboard et le déploiement GitHub Pages ; après publication, recharger les clients. |
 
 Les limites restantes comprennent la validation multiclient réelle des modifications joueur, du Cast, du masquage/restauration et du trafic prolongé ; l'absence de calcul de brouillard, d'obstacles, de chemins, de couverture, d'allonge ou des diagonales propres aux règles ; l'absence d'automatisation générale des dégâts, jets ou repos ; la traduction partielle de certaines interfaces historiques ; les rendus Stats privés/MJ locaux au MJ ; et des anciens renderers conservés dans le code pour diagnostic. La correction 4003 n'est pas une garantie de disparition de toute déconnexion serveur.
+
+## D&D 5e (2014) : configuration et exemples
+
+Le système de jeu est partagé par la salle et modifiable par le MJ hors combat. Les profils tactiques, bibliothèques de portée et presets Stats D&D sont distincts des données PF2e. Les trackers et conditions déjà appliqués aux tokens sont conservés : aucune conversion destructive lors d'un changement de système.
+
+- **Stats** : presets PJ avec inspiration, concentration, dés de vie, pièces d'électrum et deux compteurs de trois cases de sauvegardes contre la mort. Les champs de bouclier PF2e et points d'héroïsme sont retirés des modèles D&D. Dans Presets, ajouter si nécessaire les emplacements de sorts niveaux 1 à 9 puis saisir les maximums réels selon la fiche. Les ressources et repos restent manuels.
+- **Initiative** : saisir le résultat d20 + modificateur de Dextérité (et éventuels autres bonus). En cas d'égalité, régler le départage D&D : priorité numérique supérieure d'abord. Un PJ à 0 PV conserve ses tours ; le MJ peut aussi conserver un PNJ/ennemi à 0 PV ou déclarer un participant mort. Les jets de sauvegarde contre la mort restent manuels.
+- **Distance** : grille carrée, mode cases D&D par défaut, diagonale comptée comme une case ; réglage conseillé 5 ft par case. Mesures géométriques disponibles. Sur grille non carrée, calcul géométrique.
+- **Déplacement** : vitesse par tour, terrain normal ou difficile. Exemple 30 ft : 30 ft de déplacement ou 60 ft avec une action Foncer (Dash) ; en terrain difficile, 15/30 ft. Deux zones, pas trois actions PF2e. Le budget n'est pas consommé automatiquement.
+- **Portée** : créer un objet de mêlée (5 ft ou allonge 10 ft), à distance (portée normale et longue), ou à portée unique (sort/effet). Exemple arc long 150/600 ft : normal jusqu'à 150 ft, désavantage au-delà jusqu'à 600 ft, hors portée ensuite. Aucun malus numérique PF2e. Le désavantage lié à un ennemi proche, la couverture et les exceptions restent à apprécier par le MJ.
+- **Conditions** : catalogue D&D 2014 de 15 conditions, épuisement niveaux 1–6. Les rounds sont globaux ; utiliser la durée manuelle pour les effets qui expirent au début/à la fin d'un tour précis. La surprise n'est pas une condition officielle et se gère manuellement.
+
+[Guide D&D 5e 2014 et références officielles](docs/features/DND5E_2014.md).
 
 ## Développement et documentation
 

@@ -1,4 +1,4 @@
-export type RangeMeasurementMode = "center-to-center" | "edge-to-edge";
+export type RangeMeasurementMode = "center-to-center" | "edge-to-edge" | "square-grid";
 
 export type RangeDistanceUnit = "grid" | "feet" | "meters" | "pixels";
 
@@ -57,6 +57,7 @@ export type RangePreferences = {
 export type RangeGridInfo = {
   dpi?: number;
   rawScale?: string;
+  gridType?: string;
 };
 
 export type ParsedGridScale = {

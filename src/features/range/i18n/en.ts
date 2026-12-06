@@ -1,5 +1,20 @@
 import type {LocaleDictionary} from "../../../i18n/types";
 const dictionary:LocaleDictionary={
+  "range.squareGrid": "D&D squares (diagonal = 1 square)",
+  "range.dndReachHelp": "Estimated range. The GM checks close-combat disadvantage, cover and other modifiers. Ranged attacks may have disadvantage if a hostile creature that can see you and is not incapacitated is within 5 ft.",
+  "range.turn": "turn",
+  "range.speedTurn": "Speed per turn",
+  "range.normalMove": "Normal movement",
+  "range.dashMove": "With Dash action",
+  "range.dndMovementHelp": "Two estimated radii: normal speed and one Dash. Uniform terrain; adjust speed for conditions, climbing, swimming or special effects.",
+  "range.attackType": "Range type",
+  "range.attackType.melee": "Melee / reach",
+  "range.attackType.ranged": "Ranged / thrown weapon",
+  "range.attackType.single": "Single range (spell, effect)",
+  "range.normalFeet": "Normal range / reach (ft)",
+  "range.longFeet": "Long range (ft)",
+  "range.invalidDndRange": "Enter a positive range; long range must be at least normal range.",
+
   "range.title": "Distance / Movement / Range",
   "range.subtitle": "Tactical measurement tools",
   "range.sections": "Measurement sections",

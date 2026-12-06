@@ -1,6 +1,6 @@
 # Stats et Conditions — référence consolidée
 
-Code 0.4.23, documentation 0.4.24 (6 décembre 2026).
+Code 0.4.23, documentation 0.4.25 (6 décembre 2026).
 Pour les procédures utilisateur et exemples complets : [guide principal](../../README.md#stats).
 Pour la persistance transversale et les flux SDK : [architecture](../ARCHITECTURE.md).
 
@@ -93,3 +93,7 @@ Les quatre familles d'icônes ont un rôle de classement uniquement. Le registre
 ## Validation
 
 Voir [recette commune](../VALIDATION.md). Les tests du dépôt couvrent les calculs, normalisations, permissions, signatures et réconciliations ; les tests réels de copies, masquage, modifications joueur, dock privé, audio et réseau restent distincts.
+
+## Presets D&D 2014
+
+Le champ dndPresets conserve une famille de modèles indépendante. Inspiration, concentration, dés de vie et réussites/échecs contre la mort sont des trackers manuels. Les emplacements de sorts sont facultatifs, avec maximums à renseigner. Aucun changement de système ne supprime les trackers existants. Voir [D&D](../features/DND5E_2014.md).

@@ -37,7 +37,7 @@ const SYSTEM_OPTIONS: Array<{
 ];
 
 export function SettingsGeneralSection() {
-  const { language, gameSystem, setGameSystem, setLanguage } = useAppPreferences();
+  const { language, gameSystem, setGameSystem, setLanguage,canSetGameSystem,systemError } = useAppPreferences();
   const { t } = useI18n();
 
   return (
@@ -97,7 +97,7 @@ export function SettingsGeneralSection() {
                 className={`settings-choice settings-choice--system${active ? " settings-choice--active" : ""}`}
                 key={option.id}
                 type="button"
-                onClick={() => setGameSystem(option.id)}
+                disabled={!canSetGameSystem} onClick={() => setGameSystem(option.id)}
               >
                 <span>{t(option.labelKey)}</span>
                 <span
@@ -111,6 +111,8 @@ export function SettingsGeneralSection() {
           })}
         </div>
 
+        {!canSetGameSystem?<p>{t("settings.general.system.gmOnly")}</p>:null}
+        {systemError?<p role="alert">{systemError}</p>:null}
         {gameSystem === "GENERIC" ? (
           <p className="settings-preference-note">
             {t("settings.general.system.genericHint")}

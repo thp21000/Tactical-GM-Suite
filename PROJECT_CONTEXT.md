@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-État fonctionnel 0.4.23 ; documentation 0.4.24 — 6 décembre 2026.
+État fonctionnel 0.4.25 ; documentation 0.4.25 — 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
@@ -17,7 +17,7 @@ Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. Rea
 1. Modifier directement main selon les demandes du propriétaire ; vérifier HEAD avant mutation, ne pas forcer une réécriture.
 2. Chaque modification main, même documentaire ou corrective, incrémente de 1 le dernier segment du manifest. Les segments mineur/correctif vont de 00 à 99 ; 0.3.99 → 0.4.00, 0.99.99 → 1.0.00 (conserver le format actuel). La source de version est public/manifest.json.
 3. Garder App léger, logique métier par feature, Core transversal, Shared réellement générique. Préserver les IDs et formats de métadonnées ; normaliser et migrer sans destruction.
-4. Toute nouvelle chaîne ou modification visible doit avoir une variante FR/EN ; langue et système sont des préférences Core indépendantes.
+4. Toute nouvelle chaîne ou modification visible doit avoir une variante FR/EN ; langue locale et système de salle partagé sont indépendants.
 5. Mettre à jour README et le document spécialisé si une fonctionnalité change. Journaliser les décisions et les correctifs, sans empiler des sections historiques dans le guide courant.
 6. Vérifier tests, TypeScript, build et déploiement ; distinguer CI et recette réelle. Signaler les limites et choix non explicitement demandés.
 
@@ -28,8 +28,8 @@ Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. Rea
 - Stats : cinq types visuels libres. L'icône et le nom ne déterminent jamais le rôle métier. Les rôles PV/CA/PVT sont explicites, uniques et compatibles avec le type. Presets sans écrasement rétroactif.
 - Profils embarqués persistants au retrait/réajout et à la copie native des métadonnées. Distinguer identité logique et sourceItemId. Le profil propre de l'item prime sur les instantanés de salle.
 - Conditions : 46 IDs canoniques (15 D&D 2014, 42 PF2e Remaster, 11 communs), dépendances directes seulement, overlay séparé. Aucun moteur de repos ni d'automatisation générale des malus.
-- Initiative : score individuel ou commun au groupe ; types lus de Stats ; participants à zéro PV explicite marqués vaincus ; fin du combat conserve les survivants. Désactivation masque le token et ses overlays, restaure sa visibilité préalable. Présentation du tour sur les clients sans révéler un token explicitement caché.
-- Range : Initiative est l'unique source de participants. Focus du tour dans les trois onglets. Ruban fixe, distances/flèches vers participants visibles, mouvement à trois rayons, portée par objets avec Poing/contact et six facteurs PF2e. Pas de calcul de chemin, d'obstacle ni de brouillard dynamique. Les états de tour sont temporaires et associés au token ; les valeurs permanentes restent intactes.
+- Initiative : score individuel ou commun au groupe ; types lus de Stats ; participants à zéro PV explicite marqués vaincus en PF2e ; en D&D un PJ conserve ses tours et le MJ dispose d'une politique de défaite ; fin du combat conserve les survivants. Désactivation masque le token et ses overlays, restaure sa visibilité préalable. Présentation du tour sur les clients sans révéler un token explicitement caché.
+- Range : Initiative est l'unique source de participants. Focus du tour dans les trois onglets. Ruban fixe, distances/flèches vers participants visibles, mouvement à trois rayons et six facteurs en PF2e ; en D&D deux zones de déplacement, portée normale/longue et diagonales de grille carrée. Profils et bibliothèques distincts. Pas de calcul de chemin, d'obstacle ni de brouillard dynamique. Les états de tour sont temporaires et associés au token ; les valeurs permanentes restent intactes.
 - Joueur lié : modifications Stats permises par canPlayerEdit, commandes Range et raccourcis de son participant ; bibliothèque/équipement et administration MJ. Affichages Range des PJ visibles publics, sources non-PJ MJ/joueur assigné. Dock et Conditions privés/MJ encore locaux au MJ.
 - Visibilité UI et données sensibles ne sont pas synonymes : les métadonnées ne sont pas confidentielles. Les permissions Owlbear natives restent applicables.
 - Rendu : pas de Label global ni de SVG data URL dynamique ; conserver le renderer consolidé et la séparation dock/badges. Les anciens renderers ne sont pas à supprimer sans recette.

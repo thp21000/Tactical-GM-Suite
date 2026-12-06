@@ -155,6 +155,7 @@ function QuickEditor({
   onSubmit,
 }: QuickEditorProps) {
   const { t } = useI18n();
+  const {gameSystem:durationSystem}=useAppPreferences();
   const needsValue = definition.severityType !== "none";
   const [value, setValue] = useState(String(condition?.value ?? 1));
   const [durationType, setDurationType] = useState<StatConditionDurationType>(
@@ -260,6 +261,7 @@ function QuickEditor({
           />
         </label>
 
+        {durationSystem==="DND5E"?<p className="muted">{t("stats.dnd.durationHelp")}</p>:null}
         {durationType === "rounds" ? (
           <label>
             <span>{t("stats.conditions.editor.roundCount")}</span>

@@ -239,6 +239,7 @@ export type StatTrackerState = {
   tokens: StatTrackedToken[];
   groups: StatTokenGroup[];
   presets: StatTrackerPresetMap;
+  dndPresets?: StatTrackerPresetMap;
   selectedTokenId?: string;
   createdAt: string;
   updatedAt: string;

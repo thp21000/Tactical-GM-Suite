@@ -18,10 +18,23 @@ export function getEdgeToEdgeDistancePixels(originBounds?:SimpleBounds,targetBou
   const dy=Math.max(0,targetBounds.minY-originBounds.maxY,originBounds.minY-targetBounds.maxY);
   return Math.hypot(dx,dy);
 }
+// D&D 2014 square-grid range counts the shortest number of occupied squares.
+// Bounds are used for larger tokens; for ungridded points / unavailable bounds
+// the Chebyshev center distance is an estimate, never a pathfinding claim.
+export function squareGridDistance(origin:RangeTrackedItem,target:RangeTrackedItem,dpi:number):number{
+ const a=origin.bounds,b=target.bounds;
+ if(a&&b&&[a.width,a.height,b.width,b.height].every(n=>n>=dpi*.99)){
+  const dx=Math.max(0,Math.max(b.minX-a.maxX,a.minX-b.maxX)+dpi);
+  const dy=Math.max(0,Math.max(b.minY-a.maxY,a.minY-b.maxY)+dpi);
+  return Math.max(dx,dy);
+ }
+ return Math.max(Math.abs(origin.center.x-target.center.x),Math.abs(origin.center.y-target.center.y));
+}
 export function createMeasurement(origin:RangeTrackedItem,target:RangeTrackedItem,gridInfo:RangeGridInfo,preferences:RangePreferences):RangeMeasurement{
   const edge=preferences.measurementMode==="edge-to-edge";
   const usedCenterFallback=edge&&(!origin.bounds||!target.bounds);
-  const distancePixels=edge&&!usedCenterFallback?getEdgeToEdgeDistancePixels(origin.bounds,target.bounds):getDistancePixels(origin.center,target.center);
+  const square=preferences.measurementMode==="square-grid"&&gridInfo.gridType==="SQUARE"&&validDpi(gridInfo.dpi);
+  const distancePixels=square?squareGridDistance(origin,target,gridInfo.dpi!):edge&&!usedCenterFallback?getEdgeToEdgeDistancePixels(origin.bounds,target.bounds):getDistancePixels(origin.center,target.center);
   const distanceGrid=validDpi(gridInfo.dpi)?distancePixels/gridInfo.dpi:undefined;
   const scale=parseGridScale(gridInfo.rawScale);
   const preset=preferences.presets.find(p=>p.id===preferences.selectedPresetId);

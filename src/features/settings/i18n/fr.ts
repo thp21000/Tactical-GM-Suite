@@ -1,6 +1,7 @@
 import type { LocaleDictionary } from "../../../i18n/types";
 
 const fr: LocaleDictionary = {
+  "settings.general.system.gmOnly": "Seul le MJ peut changer le système de la salle.",
   "settings.general.sectionTitle": "Langue / Système",
   "settings.general.sectionSummary": "Préférences globales",
   "settings.general.selected": "Sélectionné",
@@ -9,8 +10,8 @@ const fr: LocaleDictionary = {
   "settings.general.language.fr": "Français",
   "settings.general.language.en": "English",
   "settings.general.system.label": "Système de jeu",
-  "settings.general.system.help": "Les modules compatibles chargent le contenu correspondant au système sélectionné. Conditions utilise ce réglage dès maintenant.",
-  "settings.general.system.dnd5e": "D&D 5e",
+  "settings.general.system.help": "Le MJ choisit le système de la salle ; tous les clients utilisent les mêmes règles.",
+  "settings.general.system.dnd5e": "D&D 5e (2014)",
   "settings.general.system.pf2e": "Pathfinder 2e",
   "settings.general.system.generic": "Générique",
   "settings.general.system.genericHint": "Structure prête ; le contenu générique sera ajouté plus tard.",
@@ -37,7 +38,7 @@ const fr: LocaleDictionary = {
   "settings.workspace.modulesHelp": "Ces interrupteurs contrôlent l’accès aux outils dans cette interface uniquement. Les services permanents de la salle et les menus contextuels ne sont pas arrêtés.",
   "settings.workspace.coreHelp": "Navigation et paramètres toujours disponibles",
   "settings.workspace.locked": "Toujours disponible",
-  "settings.workspace.resetHelp": "Rétablit la langue, le système et les modules par défaut. Ne supprime ni les trackers, ni les rencontres, ni les données de salle.",
+  "settings.workspace.resetHelp": "Réinitialise les préférences locales, sans modifier le système de la salle ni les données de partie.",
   "settings.workspace.confirmReset": "Confirmer la réinitialisation",
   "settings.workspace.cancel": "Annuler",
   "settings.workspace.reset": "Réinitialiser les préférences",

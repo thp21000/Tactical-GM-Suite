@@ -7,6 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import OBR from "@owlbear-rodeo/sdk";
+import {readGameSystem,subscribeGameSystem,setRoomGameSystem} from "./roomGameSystem";
 import { STORAGE_KEYS } from "../constants/ids";
 import type {
   GameSystemPreference,
@@ -31,6 +33,8 @@ type AppPreferencesContextValue = {
   moduleStates: ModuleStateMap;
   setLanguage: (language: LanguagePreference) => void;
   setGameSystem: (gameSystem: GameSystemPreference) => void;
+  canSetGameSystem:boolean;
+  systemError:string|null;
   setModuleEnabled: (moduleId: string, enabled: boolean) => void;
   resetLocalPreferences: () => void;
 };
@@ -60,9 +64,34 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     setPreferences((current) => ({ ...current, language }));
   }, []);
 
+  const [roomSystem,setRoomSystem]=useState<GameSystemPreference>("PF2E");
+  const [roomLoaded,setRoomLoaded]=useState(!OBR.isAvailable);
+  const [canSetGameSystem,setCanSetGameSystem]=useState(!OBR.isAvailable);
+  const [systemError,setSystemError]=useState<string|null>(null);
+  useEffect(()=>{
+    if(!OBR.isAvailable)return;
+    let active=true,off:undefined|(()=>void),offRole:undefined|(()=>void),revision=0,roleRevision=0;
+    OBR.onReady(()=>{
+      if(!active)return;
+      off=subscribeGameSystem(system=>{revision++;if(active)setRoomSystem(system);});
+      offRole=OBR.player.onChange(player=>{roleRevision++;if(active)setCanSetGameSystem(player.role==="GM");});
+      const initial=revision,initialRole=roleRevision;
+      void Promise.all([readGameSystem(),OBR.player.getRole()]).then(([system,role])=>{
+        if(!active)return;
+        if(initial===revision)setRoomSystem(system);
+        if(initialRole===roleRevision)setCanSetGameSystem(role==="GM");
+        setRoomLoaded(true);
+      }).catch(e=>{if(active)setSystemError(String(e));});
+    });
+    return()=>{active=false;off?.();offRole?.();};
+  },[]);
   const setGameSystem = useCallback((gameSystem: GameSystemPreference) => {
-    setPreferences((current) => ({ ...current, gameSystem }));
-  }, []);
+    setSystemError(null);
+    if(OBR.isAvailable){
+      if(!canSetGameSystem||!OBR.isReady)return;
+      void setRoomGameSystem(gameSystem).catch(e=>setSystemError(String(e)));
+    }else setPreferences((current)=>({...current,gameSystem}));
+  }, [canSetGameSystem]);
 
   const setModuleEnabled = useCallback((moduleId: string, enabled: boolean) => {
     setPreferences((current) => ({
@@ -85,7 +114,8 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
       preferences,
       storageStatus,
       language: preferences.language,
-      gameSystem: preferences.gameSystem,
+      gameSystem: OBR.isAvailable?roomSystem:preferences.gameSystem,
+      canSetGameSystem,systemError,
       moduleStates: preferences.moduleStates,
       setLanguage,
       setGameSystem,
@@ -94,7 +124,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     }),
     [
       preferences,
-      storageStatus,
+      storageStatus,roomSystem,canSetGameSystem,systemError,
       resetLocalPreferences,
       setGameSystem,
       setLanguage,
@@ -104,7 +134,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppPreferencesContext.Provider value={value}>
-      {children}
+      {roomLoaded?children:<main style={{padding:16}}><p role="status">{systemError?(preferences.language==="fr"?"Impossible de lire le système de la salle.":"Unable to read the room system."):(preferences.language==="fr"?"Chargement du système de jeu…":"Loading game system…")}</p>{systemError?<button type="button" onClick={()=>window.location.reload()}>{preferences.language==="fr"?"Réessayer":"Retry"}</button>:null}</main>}
     </AppPreferencesContext.Provider>
   );
 }

@@ -1,6 +1,6 @@
 # Architecture — Tactical GM Suite
 
-État du code 0.4.23 ; documentation 0.4.24, 6 décembre 2026. Pour l'utilisation : [README](../README.md). Pour les règles de travail : [PROJECT_CONTEXT](../PROJECT_CONTEXT.md).
+État du code 0.4.25 ; documentation 0.4.25, 6 décembre 2026. Pour l'utilisation : [README](../README.md). Pour les règles de travail : [PROJECT_CONTEXT](../PROJECT_CONTEXT.md).
 
 ## Frontières et runtime
 
@@ -31,7 +31,7 @@ Préfixe de toutes les clés ci-dessous : `fr.quentin.tactical-gm-suite/`.
 | Salle | stat-tracker-state | Presets, groupes, profils non embarqués ou dirty |
 | Salle | stats-room-settings | Position dock, police/nom, Conditions joueur, politique audio ; version 2 |
 | Salle | range-state | reachCategories, bibliothèque d'objets |
-| Navigateur | preferences, module-states, mémoire UI | Langue, système, routes, onglets, états repliés et scroll |
+| Navigateur | preferences, module-states, mémoire UI | Langue, système hors salle, routes, onglets, états repliés et scroll |
 | Navigateur | fallback Stats/Initiative et anciennes range-preferences | Compatibilité, hors Owlbear ; ne pas confondre avec l'autorité en salle |
 
 Le profil Stats embarqué propre est prioritaire sur les instantanés de salle. Les profils dirty permettent les éditions MJ en cours ; les valeurs synchronisées ne sont pas dupliquées dans le payload de salle. Pour les éditions joueur, écrire sur le profil courant dans le callback SDK, après contrôle des droits ; ne pas republier le cache de salle joueur. Les copies natives peuvent reprendre des IDs canoniques de profil : l'identité physique sourceItemId distingue les instances et les overlays. Une assignation Core explicitement vide prime sur l'ancien miroir Stats.
@@ -79,3 +79,7 @@ Les callbacks de réception doivent rester en lecture seule sauf réconciliation
 `npm run test:stats`, `npm run typecheck`, `npm run build` (Node 22, Python/fonttools). Le script de génération du dock produit dock-v1, celui des noms produit name-fonts-v1, celui des sons produit sounds-v1. Les originaux et leurs licences restent préservés. Le Dashboard affiche le manifest et le SHA réel de compilation. CI verte ≠ validation graphique, SDK réel ou réseau multijoueur.
 
 Références : [Stats](stats/README.md), [Initiative et Range](features/INITIATIVE_AND_RANGE.md), [localisation](LOCALIZATION_AND_SYSTEMS.md), [assignation](TOKEN_PLAYER_ASSIGNMENT.md), [recette](VALIDATION.md).
+
+### Séparation D&D (0.4.25)
+
+Le système en salle est stocké dans CORE_STATE et lu via roomGameSystem. Les règles d'initiative sont projetées à partir de ce choix ; dndTieOrder et dndZeroPolicy sont distincts des champs PF2e. Les presets Stats D&D et les catégories de portée D&D utilisent des champs dédiés ; range-token-profile-dnd5e isole les profils de déplacement/mesure/portée. Les trackers existants restent communs et ne sont pas convertis. Voir [D&D 2014](features/DND5E_2014.md).

@@ -1,3 +1,4 @@
+import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import {useEffect,useMemo,useState} from "react";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {Ruler,Footprints,Crosshair,Layers} from "lucide-react";
@@ -29,6 +30,7 @@ import "./rangeWorkspace.css";
 const VIEWS=["distance","movement","reach"] as const;
 type View=typeof VIEWS[number];
 export function RangePage({obr}:{obr:ObrReadyState}){
+ const {gameSystem:system}=useAppPreferences();
  const {language,t}=useI18n();const tr=(key:string)=>t("range."+key);
  const [view,setView]=useRememberedChoice<View>("range/view","distance",VIEWS);
  const grid=useObrGridScale(obr.isReady),scene=useObrSceneItems(obr.isReady);
@@ -39,10 +41,11 @@ export function RangePage({obr}:{obr:ObrReadyState}){
  useEffect(()=>{
   if(!obr.isReady)return;
   let active=true,changed=false;
-  const off=subscribeReachLibrary(next=>{changed=true;if(active)setLibrary(next);});
-  void readReachLibrary().then(next=>{if(active&&!changed)setLibrary(next);}).catch(e=>{if(active)setError(String(e));});
+  setLibrary([]);
+  const off=subscribeReachLibrary(next=>{changed=true;if(active)setLibrary(next);},system);
+  void readReachLibrary(system).then(next=>{if(active&&!changed)setLibrary(next);}).catch(e=>{if(active)setError(String(e));});
   return()=>{active=false;off();};
- },[obr.isReady]);
+ },[obr.isReady,system]);
  useEffect(()=>{
    setRole(null);
    if(!obr.isReady)return;
@@ -67,9 +70,9 @@ export function RangePage({obr}:{obr:ObrReadyState}){
  const visible=all.filter(i=>rangeParticipantVisible(members.get(i.id),i.visible!==false,role==="GM"));
  const activeId=visible.find(i=>i.id===activeRangeTokenId(encounter))?.id;
  const tracked=useMemo(()=>[...all].sort((a,b)=>Number(b.id===activeId)-Number(a.id===activeId)||tokenName(a).localeCompare(tokenName(b),language)),[all,language,members,activeId]);
- const origin=activeId?visible.find(i=>i.id===activeId):turnKey?undefined:selectedRangeOrigin(visible);
- const targets=visible.filter(i=>i.id!==origin?.id&&readRangeTokenProfile(i.metadata).target);
- const needsGeometry=view==="distance"?tracked.some(i=>readRangeTokenProfile(i.metadata).distances||readRangeTokenProfile(i.metadata).ribbon):view==="reach"&&visible.length>0;
+ const origin=activeId?visible.find(i=>i.id===activeId):turnKey?undefined:selectedRangeOrigin(visible,system);
+ const targets=visible.filter(i=>i.id!==origin?.id&&readRangeTokenProfile(i.metadata,system).target);
+ const needsGeometry=view==="distance"?tracked.some(i=>readRangeTokenProfile(i.metadata,system).distances||readRangeTokenProfile(i.metadata,system).ribbon):view==="reach"&&visible.length>0;
  const geometryItems=needsGeometry?visible:[];
  // Only geometry changes trigger expensive bounds lookups, not Stats counters.
  const signature=JSON.stringify(geometryItems.map(i=>[i.id,i.name,i.position,i.scale,i.rotation,i.visible,"image" in i?i.image:null,"grid" in i?i.grid:null]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
@@ -122,8 +125,8 @@ export function RangePage({obr}:{obr:ObrReadyState}){
    <nav className="core-ws-tabs" aria-label={tr("sections")}>{tabs.map(({id,Icon})=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}><Icon size={15}/>{tr("tab."+id)}</button>)}</nav>
    {view==="reach"&&isGm?<button className="range-primary" type="button" onClick={()=>void openReachLibrary().catch(e=>setError(String(e)))}><Layers size={15}/>{tr("reachLibrary")}</button>:null}
    {error?<div className="core-ws-surface core-ws-error" role="alert">{tr("saveError")} {error}</div>:null}
-   {!ready?<p role="status">{tr(obr.isReady?"loading":"offline")}</p>:!tracked.length?<div className="core-ws-surface"><p>{tr("noTracked")}</p></div>:tracked.map(item=><RangeTokenCard key={JSON.stringify([item.id,view,turnKey])} id={item.id} combatFocus={!!turnKey} current={item.id===activeId} name={tokenName(item)} type={members.get(item.id)?.type??readEmbeddedStatToken(item)?.tokenType??"other"} hidden={!rangeParticipantVisible(members.get(item.id),item.visible!==false,isGm)}
-    profile={effectiveRangeProfile(readRangeTokenProfile(item.metadata),encounter,item.id)} view={view} isGm={isGm} canControl={canControlRange(isGm,playerId,item,members.get(item.id))} grid={grid} geometry={resolved.get(item.id)}
+   {!ready?<p role="status">{tr(obr.isReady?"loading":"offline")}</p>:!tracked.length?<div className="core-ws-surface"><p>{tr("noTracked")}</p></div>:tracked.map(item=><RangeTokenCard key={JSON.stringify([item.id,view,turnKey,system])} id={item.id} combatFocus={!!turnKey} current={item.id===activeId} name={tokenName(item)} type={members.get(item.id)?.type??readEmbeddedStatToken(item)?.tokenType??"other"} hidden={!rangeParticipantVisible(members.get(item.id),item.visible!==false,isGm)}
+    profile={effectiveRangeProfile(readRangeTokenProfile(item.metadata,system),encounter,item.id)} view={view} isGm={isGm} canControl={canControlRange(isGm,playerId,item,members.get(item.id))} grid={grid} geometry={resolved.get(item.id)}
     others={visible.filter(i=>i.id!==item.id).flatMap(i=>{const g=resolved.get(i.id);return g?[{...g,name:tokenName(i)}]:[];})}
     isOrigin={origin?.id===item.id} isTarget={targets.some(i=>i.id===item.id)} geometryPending={needsGeometry&&geometry.signature!==signature}
     armed={armed===item.id} library={library} onReachChange={fn=>void changeReach(item.id,fn)} onToggleReach={(objectId,show)=>void toggleReach(item.id,objectId,show)} onPatch={patch=>void change(item.id,patch)} onPoint={()=>void point(item.id)}/>)}

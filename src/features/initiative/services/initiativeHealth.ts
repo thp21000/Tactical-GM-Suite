@@ -29,3 +29,12 @@ export function participantVitals(trackers:readonly StatTracker[],type:StatToken
   const tempHp=findRoleTracker(trackers,"tempHp")?.value;
   return {kind:"exact",ac:finite(ac)?ac:undefined,hp,tempHp:finite(tempHp)?tempHp:undefined};
 }
+
+// At zero HP, a D&D PC still has turns for death saving throws. The GM can
+// retain other creatures or explicitly declare death; HP alone is not death.
+export function defeatedForRules(zeroHp:boolean,type:string,system:string,policy?:string):boolean{
+ if(system!=="DND5E")return zeroHp;
+ if(policy==="dead")return true;
+ if(policy==="keep"||type==="pc")return false;
+ return zeroHp;
+}

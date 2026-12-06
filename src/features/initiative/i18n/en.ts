@@ -1,5 +1,13 @@
 import type {LocaleDictionary} from "../../../i18n/types";
 const dictionary:LocaleDictionary={
+  "initiative.dndTieOrder": "D&D tie order",
+  "initiative.dndTieHelp": "For equal initiative, the highest number goes first. Applies to the entire group if grouped.",
+  "initiative.dndZeroPolicy": "Zero HP / death handling",
+  "initiative.dndZero.auto": "Automatic (PC keeps turns; others defeated at 0 HP)",
+  "initiative.dndZero.keep": "Keep turns even at 0 HP",
+  "initiative.dndZero.dead": "Declare dead / defeated",
+  "initiative.dndAtZero": "0 HP · turns retained",
+
   "initiative.group": "Group",
   "initiative.rangeTools": "Current turn tactical tools",
   "initiative.rangeArrows": "Arrows",

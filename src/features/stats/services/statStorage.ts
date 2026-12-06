@@ -6,7 +6,7 @@ import { isObrReady } from "../../../core/obr/obrReady";
 import { readJson, removeItem, writeJson } from "../../../core/storage/localStorage";
 import type { StatTrackedToken, StatTrackerState } from "../statTypes";
 import { normalizeTokenConditions } from "./statConditionStorage";
-import { normalizeStatTrackerPresets } from "./statPresets";
+import { normalizeDndStatPresets,normalizeStatTrackerPresets } from "./statPresets";
 import { normalizeTrackerNumbers } from "./statTrackerNumbers";
 import { createTracker } from "./statTrackers";
 import {
@@ -213,6 +213,7 @@ export function normalizeStatTrackerState(value: unknown): StatTrackerState {
       })),
       groups: value.groups,
       presets: normalizeStatTrackerPresets(isRecord(value) ? value.presets : undefined),
+      ...(value.dndPresets?{dndPresets:normalizeDndStatPresets(value.dndPresets)}:{}),
       selectedTokenId: value.selectedTokenId,
       createdAt:
         typeof value.createdAt === "string" ? value.createdAt : fallback.createdAt,

@@ -1,3 +1,4 @@
+import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import OBR, { type Item, type Player } from "@owlbear-rodeo/sdk";
 import { ArrowLeft, Check, ChevronRight, Minus, Plus, UserRound } from "lucide-react";
@@ -44,6 +45,7 @@ function normalizeRoomPlayers(players: Player[], locale: string): Player[] {
 
 export function TokenToolsPopoverApp() {
   const { language, t } = useI18n();
+  const {gameSystem:system}=useAppPreferences();
   const queryItemId = new URLSearchParams(window.location.search).get("itemId");
   const [item, setItem] = useState<Item | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -156,7 +158,7 @@ export function TokenToolsPopoverApp() {
   const participant=item?initiative?.participants.find(p=>p.sourceItemId===item.id):undefined;
   const inInitiative=!!participant;
   const inGroup=!!participant?.groupId;
-  const rangeProfile=readRangeTokenProfile(item?.metadata??{});
+  const rangeProfile=readRangeTokenProfile(item?.metadata??{},system);
   const selectedPlayer = useMemo(
     () => players.find((player) => player.id === assignment?.playerId),
     [assignment?.playerId, players],

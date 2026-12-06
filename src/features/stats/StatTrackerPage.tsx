@@ -1,3 +1,4 @@
+import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import { useStatRoomSettings } from "./hooks/useStatRoomSettings";
 import { useMemo } from "react";
 import {useRememberedChoice,useRememberedText} from "../../shared/hooks/useRememberedUi";
@@ -24,6 +25,7 @@ type Props = {
 };
 
 export function StatTrackerPage({ obr }: Props) {
+  const {gameSystem}=useAppPreferences();
   const { t } = useI18n();
   const [view, setView] = useRememberedChoice<"tokens" | "presets" | "settings">("stats/view","tokens",["tokens","presets","settings"]);
   const [query, setQuery] = useRememberedText("stats/search");
@@ -126,7 +128,7 @@ export function StatTrackerPage({ obr }: Props) {
       </section>
       {isGm && activeView === "presets" ? (
         <section className="stat-workspace__view" aria-label="Presets Stats">
-          <StatPresetManager presets={stats.presets} onAddTracker={stats.addTrackerToPreset}
+          <StatPresetManager key={gameSystem} presets={stats.presets} onAddTracker={stats.addTrackerToPreset}
             onUpdateTracker={stats.updateTrackerInPreset} onRemoveTracker={stats.removeTrackerFromPreset} onResetPreset={stats.resetPreset}
             onResetPresets={stats.resetPresets} />
         </section>

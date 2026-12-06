@@ -1008,3 +1008,49 @@ test("room Stats publication ignores timestamps, order and undefined but preserv
  assert.equal(shouldPublishStats(null,current),true);
  assert.equal(shouldPublishStats(current,{...echo,tokens:[{id:"x"}]}),true);
 });
+
+test("D&D movement profiles preserve PF2e and offer normal movement and Dash",async()=>{
+ const {movementRadii,readRangeTokenProfile,RANGE_TOKEN_PROFILE_KEY,DND_RANGE_TOKEN_PROFILE_KEY}=await import("../src/features/range/services/rangeTokenProfile.ts");
+ const grid={dpi:100,rawScale:"5 ft",gridType:"SQUARE"};
+ const meta={[RANGE_TOKEN_PROFILE_KEY]:{speed:6,movementUnit:"grid",terrain:3},[DND_RANGE_TOKEN_PROFILE_KEY]:{speed:30,movementUnit:"feet",terrain:2}};
+ assert.deepEqual(movementRadii(readRangeTokenProfile(meta,"DND5E"),grid,"DND5E"),[300,600]);
+ assert.deepEqual(movementRadii(readRangeTokenProfile(meta),grid),[200,400,600]);
+ assert.equal(readRangeTokenProfile({},"DND5E").mode,"square-grid");
+ assert.equal(readRangeTokenProfile({},"DND5E").speed,30);
+});
+test("D&D ranged weapons have normal and long range, not PF2e penalties",async()=>{
+ const {reachFactors,classifyReach,normalizeDndReach,FIST}=await import("../src/features/range/services/reachModel.ts");
+ const grid={dpi:100,rawScale:"5 ft"};
+ const bow={id:"bow",name:"Longbow",meters:45.72,description:"",dnd:{kind:"ranged",normalFeet:150,longFeet:600}};
+ assert.deepEqual(reachFactors(bow,grid,"DND5E").map(f=>f.radius),[3000,12000]);
+ assert.equal(classifyReach(bow,{distancePixels:3000},grid,"DND5E").disadvantage,false);
+ assert.equal(classifyReach(bow,{distancePixels:3001},grid,"DND5E").disadvantage,true);
+ assert.equal(classifyReach(bow,{distancePixels:12000},grid,"DND5E").disadvantage,true);
+ assert.equal(classifyReach(bow,{distancePixels:12001},grid,"DND5E").status,"out-of-range");
+ assert.equal(reachFactors(FIST,grid,"DND5E").length,1);
+ assert.equal(normalizeDndReach({kind:"ranged",normalFeet:100,longFeet:50}),undefined);
+ assert.equal(reachFactors({...bow,dnd:{kind:"melee",normalFeet:10}},grid,"DND5E").length,1);
+});
+test("D&D square grid counts diagonals and nearest occupied squares",async()=>{
+ const {squareGridDistance}=await import("../src/features/range/services/rangeGeometry.ts");
+ assert.equal(squareGridDistance({center:{x:0,y:0}},{center:{x:100,y:100}},100),100);
+ assert.equal(squareGridDistance({center:{x:100,y:100},bounds:{minX:0,minY:0,maxX:200,maxY:200,width:200,height:200}},{center:{x:250,y:150},bounds:{minX:200,minY:100,maxX:300,maxY:200,width:100,height:100}},100),100);
+});
+test("D&D zero hit points and explicit defeat policy",async()=>{
+ const {defeatedForRules}=await import("../src/features/initiative/services/initiativeHealth.ts");
+ assert.equal(defeatedForRules(true,"pc","DND5E"),false);
+ assert.equal(defeatedForRules(true,"enemy","DND5E"),true);
+ assert.equal(defeatedForRules(true,"enemy","DND5E","keep"),false);
+ assert.equal(defeatedForRules(false,"pc","DND5E","dead"),true);
+ assert.equal(defeatedForRules(true,"pc","PF2E"),true);
+});
+test("D&D preset families are distinct from PF2e",async()=>{
+ const {createDefaultStatTrackerPresets,createDndStatTrackerPresets,presetsForSystem,withSystemPresets}=await import("../src/features/stats/services/statPresets.ts");
+ const pf=createDefaultStatTrackerPresets(),dnd=createDndStatTrackerPresets();
+ const names=dnd.pc.trackers.map(t=>t.name);
+ assert.ok(names.includes("Inspiration"));assert.ok(names.includes("Concentration"));assert.ok(names.includes("Dés de vie"));
+ assert.ok(!names.includes("Point héroïsme"));assert.ok(!names.includes("Bouclier Solidité"));
+ assert.equal(dnd.pc.trackers.find(t=>t.name==="JS contre la mort — réussites").max,3);
+ const state=withSystemPresets({presets:pf},"DND5E",dnd);
+ assert.equal(presetsForSystem(state,"PF2E"),pf);assert.equal(presetsForSystem(state,"DND5E"),dnd);
+});

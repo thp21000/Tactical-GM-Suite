@@ -1,3 +1,5 @@
+import {readGameSystem} from "../../../core/preferences/roomGameSystem";
+import {presetsForSystem} from "./statPresets";
 import type { Item } from "@owlbear-rodeo/sdk";
 import { readTokenPlayerAssignment } from "../../../core/tokens/tokenPlayerAssignment";
 import type { StatTrackedToken } from "../statTypes";
@@ -25,7 +27,7 @@ function now(): string {
 }
 
 async function createTokenForItem(item: Item): Promise<StatTrackedToken> {
-  const state = await readStatTrackerState();
+  const [state,system]=await Promise.all([readStatTrackerState(),readGameSystem()]);
   const assignment = readTokenPlayerAssignment(item);
   const token = createTrackedToken({
     sourceItemId: item.id,
@@ -39,7 +41,7 @@ async function createTokenForItem(item: Item): Promise<StatTrackedToken> {
 
   return {
     ...token,
-    trackers: createTrackersFromPreset("enemy", state.presets).map(createTracker),
+    trackers: createTrackersFromPreset("enemy", presetsForSystem(state,system)).map(createTracker),
   };
 }
 

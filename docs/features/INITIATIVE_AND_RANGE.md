@@ -1,6 +1,6 @@
 # Initiative et outils tactiques — référence technique
 
-État fonctionnel 0.4.23, documentation 0.4.24. Guide d'utilisation : [README](../../README.md). Architecture générale : [ARCHITECTURE](../ARCHITECTURE.md).
+État fonctionnel 0.4.25, documentation 0.4.25. Guide d'utilisation : [README](../../README.md). Architecture générale : [ARCHITECTURE](../ARCHITECTURE.md).
 
 ## Initiative
 
@@ -30,7 +30,7 @@ range-token-profile sur l'item :
 | Champs | Signification |
 |---|---|
 | speed, movementUnit, terrain | Budget par action (défaut 6 cases, terrain 1) |
-| circles | Activation permanente des trois contours |
+| circles | Activation permanente des contours (trois PF2e, deux D&D) |
 | ribbon, ribbonPoint | Activation et point absolu de carte |
 | distances, arrows, distanceUnit, mode | Liste, flèches, unité et centre/bord |
 | originAt, target | Anciennes sélections contextuelles conservées ; origine de secours hors combat |
@@ -48,7 +48,7 @@ Ruban : outil Point de mesure Tactical GM, deux modes (source, point), métadonn
 
 Mouvement : movementRadii = unitToPixels(speed/terrain) × 1/2/3, vert/orange/rouge. Aucun chemin, terrain mixte, déplacement automatisé ou règle diagonale.
 
-Portée : reachModel définit un facteur contact = DPI, sinon conversion du facteur métrique en pixels. Six facteurs numériques, pénalité -2 × (facteur - 1), limite inclusive, couleur fixe par facteur. Contact : une seule case, 0 de malus. reachTargetMeasurements / ReachTargetResults partagent la projection UI entre Initiative et Portée ; mesures centre à centre, pas de ligne de vue ni couverture. La logique PF2e de portée reste active quel que soit le système choisi. Pas de calcul d'allonge selon taille ou d'application des malus au jet.
+Portée : reachModel définit un facteur contact = DPI, sinon conversion du facteur métrique en pixels. Six facteurs numériques, pénalité -2 × (facteur - 1), limite inclusive, couleur fixe par facteur. Contact : une seule case, 0 de malus. reachTargetMeasurements / ReachTargetResults partagent la projection UI entre Initiative et Portée ; mesures centre à centre, pas de ligne de vue ni couverture. Cette logique est celle de PF2e et du mode générique historique. D&D emploie les seuils normal/long, voir ci-dessous. Pas de calcul d'allonge selon taille ou d'application des malus au jet.
 
 ## Tour et permissions
 
@@ -61,3 +61,7 @@ rangeOverlayBackground reconstruit des objets locaux non interactifs (paths et t
 ## Validation
 
 Tests de normalisation, géométrie, conversions, facteurs, groupes, visibilité, changement de tour, profils et permissions dans tests/stat-dock.test.mjs. Voir [recette](../VALIDATION.md) pour les cas Owlbear réels. Ne pas assimiler un test de modèle à une preuve d'affichage sur tous les clients.
+
+## Variante D&D 2014
+
+Les profils Range D&D sont stockés sur le token sous une clé distincte ; la bibliothèque D&D est séparée. Le système partagé est utilisé par le panneau, le background et les contrôles d'initiative. Mesures en pieds par défaut, grille carrée avec diagonale = une case, géométrie disponible. Mouvement normal/Dash, terrain ×1/2. Les portées D&D ont un type mêlée, distance ou unique ; seuls les objets à distance possèdent une portée longue avec désavantage. Le départage numérique D&D est manuel ; les PJ à 0 PV restent dans les tours sauf défaite déclarée. Voir [guide et limites](DND5E_2014.md).

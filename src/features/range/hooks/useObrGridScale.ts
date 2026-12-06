@@ -15,11 +15,11 @@ export function useObrGridScale(isReady:boolean):RangeGridInfo{
     if(!active||gen!==revision)return;
     sceneReady=ready;
     if(!ready){setInfo({});return;}
-    const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
-    if(active&&gen===revision)setInfo({dpi,rawScale:scale.raw});
+    const [dpi,scale,gridType]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.grid.getType()]);
+    if(active&&gen===revision)setInfo({dpi,rawScale:scale.raw,gridType});
    }catch{if(active&&gen===revision)setInfo({});}
   }
-  const offGrid=OBR.scene.grid.onChange(grid=>{if(active&&sceneReady){revision++;setInfo({dpi:grid.dpi,rawScale:grid.scale});}});
+  const offGrid=OBR.scene.grid.onChange(grid=>{if(active&&sceneReady){revision++;setInfo({dpi:grid.dpi,rawScale:grid.scale,gridType:grid.type});}});
   const offReady=OBR.scene.onReadyChange(ready=>{if(active){revision++;sceneReady=ready;setInfo({});if(ready)void load();}});
   void load();
   return()=>{active=false;revision++;offGrid();offReady();};

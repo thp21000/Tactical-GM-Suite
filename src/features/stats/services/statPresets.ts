@@ -1,12 +1,13 @@
-import {normalizeTrackerRole} from "./statTrackerRoles";
-import { finiteOptional, normalizeTrackerNumbers } from "./statTrackerNumbers";
-import { STAT_TOKEN_TYPE_LABELS } from "./statLabels";
+import {normalizeTrackerRole} from "./statTrackerRoles.ts";
+import { finiteOptional, normalizeTrackerNumbers } from "./statTrackerNumbers.ts";
+import { STAT_TOKEN_TYPE_LABELS } from "./statLabels.ts";
 import type {
   StatTokenType,
   StatTracker,
   StatTrackerInput,
   StatTrackerPreset,
   StatTrackerPresetMap,
+  StatTrackerState,
   StatTrackerSkinId,
   StatTrackerVisibility,
   StatTrackerVisualType,
@@ -452,4 +453,41 @@ export function resetPresetForTokenType(
 
 export function resetAllStatPresets(): StatTrackerPresetMap {
   return createDefaultStatTrackerPresets();
+}
+
+// D&D 2014 templates are deliberately separate from PF2e's editable templates.
+// Existing token trackers are never removed or reinterpreted when the room switches.
+export function createDndStatTrackerPresets():StatTrackerPresetMap{
+ const presets=createDefaultStatTrackerPresets();
+ const pc=presets.pc;
+ const privateEdit={visibility:"private" as const,canPlayerEdit:true,soundOnValueChange:false};
+ const icon=(name:string,iconId:string):StatTrackerInput=>({name,visualType:"icon",iconId,current:0,max:3,...privateEdit,showOnToken:false});
+ pc.trackers=pc.trackers.filter(t=>!["Bouclier","Bouclier CA","Bouclier Solidité","PV bouclier","Sort","Point héroïsme"].includes(t.name));
+ pc.trackers.push(
+  counter("PE","resource_coin",0,privateEdit),
+  toggle("Inspiration","arcane_star",false,privateEdit),
+  toggle("Concentration","arcane_rune",false,privateEdit),
+  bar("Dés de vie","body_bone",0,0,privateEdit),
+  icon("JS contre la mort — réussites","body_heal_cross"),
+  icon("JS contre la mort — échecs","body_skull"),
+ );
+ // Class-dependent spell slots are opt-in tracker resources; no fictitious
+ // maximum or automatic rest recovery is assigned to every character.
+ presets.enemy.trackers=presets.enemy.trackers.filter(t=>t.name!=="Sort");
+ presets.object.trackers=presets.object.trackers.filter(t=>t.name!=="Solidité");
+ presets.object.trackers.push(readonly("CA","body_armor",10,{semanticRole:"ac"}));
+ return presets;
+}
+export function normalizeDndStatPresets(raw:unknown):StatTrackerPresetMap{
+ const defaults=createDndStatTrackerPresets();
+ if(!isRecord(raw))return defaults;
+ return STAT_PRESET_TOKEN_TYPES.reduce((out,type)=>{
+  out[type]=normalizePreset(type,raw[type],defaults[type]);return out;
+ },{} as StatTrackerPresetMap);
+}
+export function presetsForSystem(state:Pick<StatTrackerState,"presets"|"dndPresets">,system:string):StatTrackerPresetMap{
+ return system==="DND5E"?state.dndPresets??createDndStatTrackerPresets():state.presets;
+}
+export function withSystemPresets(state:StatTrackerState,system:string,presets:StatTrackerPresetMap):StatTrackerState{
+ return system==="DND5E"?{...state,dndPresets:presets}:{...state,presets};
 }

@@ -1,4 +1,5 @@
 import OBR,{buildPath,buildText,Command,type Item} from "@owlbear-rodeo/sdk";
+import {readGameSystem,subscribeGameSystem} from "../../../core/preferences/roomGameSystem";
 import {readPreferences} from "../../../core/storage/preferences";
 import {isSupportedTacticalTokenItem} from "../../../core/tokens/tokenEligibility";
 import {readInitiativeState,subscribeToInitiativeState} from "../../initiative/services/initiativeStorage";
@@ -8,21 +9,21 @@ import {rangeParticipantMap,rangeParticipantVisible,rangeSourceVisible,uniqueArr
 import {canControlRange} from "./rangeControlPermissions";
 import {TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY} from "../../../core/tokens/tokenPlayerAssignment";
 import {updateRangeToken,RANGE_POINT_TOOL,RANGE_POINT_MODE,RANGE_SOURCE_MODE} from "./rangeTokenActions";
-import {readRangeTokenProfile,movementRadii,selectedRangeOrigin,RANGE_TOKEN_PROFILE_KEY,type RangePoint} from "./rangeTokenProfile";
+import {readRangeTokenProfile,movementRadii,selectedRangeOrigin,RANGE_TOKEN_PROFILE_KEY,DND_RANGE_TOKEN_PROFILE_KEY,type RangePoint} from "./rangeTokenProfile";
 import {formatDistance,validDpi} from "./rangeUnits";
 import {createMeasurement} from "./rangeGeometry";
 import {itemsToTrackedItems} from "./rangeItemSelection";
 import {arrowGeometry} from "./rangeArrowGeometry";
-import {reachFactors} from "./reachModel";
+import {reachFactors,reachFactorLabel} from "./reachModel";
 import {formatNumber} from "./rangeUnits";
 import {RANGE_ORIGIN_CONTEXT_MENU_ID,RANGE_TARGET_CONTEXT_MENU_ID,RANGE_CLEAR_TARGETS_CONTEXT_MENU_ID} from "../rangeConstants";
 const KEY="fr.quentin.tactical-gm-suite/range-overlay";
 const COLORS=["#50d88a","#ffbd50","#f05b61"];
 type Plan={key:string;signature:string;build:()=>Item};
 type Commands=Parameters<ReturnType<typeof buildPath>["commands"]>[0];
-function ring(center:RangePoint,radius:number,color:string,key:string,signature:string,width:number){
+function ring(center:RangePoint,radius:number,color:string,key:string,signature:string,width:number,square=false,rx=radius,ry=radius){
  const k=radius*0.5522847498307936;
- const commands=[[Command.MOVE,radius,0],[Command.CUBIC,radius,k,k,radius,0,radius],[Command.CUBIC,-k,radius,-radius,k,-radius,0],[Command.CUBIC,-radius,-k,-k,-radius,0,-radius],[Command.CUBIC,k,-radius,radius,-k,radius,0],[Command.CLOSE]] as Commands;
+ const commands=(square?[[Command.MOVE,-rx,-ry],[Command.LINE,rx,-ry],[Command.LINE,rx,ry],[Command.LINE,-rx,ry],[Command.CLOSE]]:[[Command.MOVE,radius,0],[Command.CUBIC,radius,k,k,radius,0,radius],[Command.CUBIC,-k,radius,-radius,k,-radius,0],[Command.CUBIC,-radius,-k,-k,-radius,0,-radius],[Command.CUBIC,k,-radius,radius,-k,radius,0],[Command.CLOSE]]) as Commands;
  return buildPath().commands(commands).fillOpacity(0).strokeColor(color).strokeOpacity(.9).strokeWidth(width).position(center).layer("DRAWING").locked(true).disableHit(true).metadata({[KEY]:{key,signature}}).build();
 }
 function addArrow(plans:Plan[],key:string,a:RangePoint,b:RangePoint,measurement:string,dpi:number,both:boolean,color:string){
@@ -69,7 +70,7 @@ export function setupRangeOverlayBackground(){
     const metadata=await OBR.tool.getMetadata(RANGE_POINT_TOOL);
     const selection=await OBR.player.getSelection();
     const selected=selection?.length===1?items.find(i=>i.id===selection[0]):undefined;
-    const item=defaultRibbonSource(items,state,metadata,selected,selectedRangeOrigin(items));
+    const item=defaultRibbonSource(items,state,metadata,selected,selectedRangeOrigin(items,await readGameSystem()));
     if(!item){await notify("Ruban : clique sur « Choisir le token », puis sur un participant.","Ruler: click Choose token, then a participant.","ERROR");return;}
     await updateRangeToken(item.id,{ribbon:true,ribbonPoint:{x:point.x,y:point.y}});
     await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:item.id,turnKey:initiativeTurnKey(state)??""});
@@ -100,14 +101,14 @@ export function setupRangeOverlayBackground(){
     const existing=(await OBR.scene.local.getItems()).filter(i=>i.metadata[KEY]!==undefined);
     const desired:Plan[]=[];
     {
-     const state=await readInitiativeState();
+     const state=await readInitiativeState(),system=await readGameSystem();
      const members=rangeParticipantMap(state);
      const items=await visibleMembers(state,isGm);
      const playerId=await OBR.player.getId();
      const sourceIds=new Set(items.filter(i=>rangeSourceVisible(members.get(i.id),i.visible!==false,isGm)||canControlRange(isGm,playerId,i,members.get(i.id))).map(i=>i.id));
-     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
-     const grid={dpi,rawScale:scale.raw},language=readPreferences().language,cell=validDpi(dpi)?dpi:100;
-     const profiles=new Map(items.map(item=>[item.id,effectiveRangeProfile(readRangeTokenProfile(item.metadata),state,item.id)]));
+     const [dpi,scale,gridType]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.grid.getType()]);
+     const grid={dpi,rawScale:scale.raw,gridType},language=readPreferences().language,cell=validDpi(dpi)?dpi:100;
+     const profiles=new Map(items.map(item=>[item.id,effectiveRangeProfile(readRangeTokenProfile(item.metadata,system),state,item.id)]));
      const active=items.filter(i=>{const p=profiles.get(i.id)!;return sourceIds.has(i.id)&&(p.circles||p.arrows||p.ribbon&&!!p.ribbonPoint||p.reachObjects.some(o=>o.show));});
      const geometry=active.length?await itemsToTrackedItems(active.some(i=>profiles.get(i.id)!.arrows)?items:active):[];
      const byId=new Map(geometry.map(g=>[g.itemId,g]));
@@ -115,31 +116,34 @@ export function setupRangeOverlayBackground(){
       const p=profiles.get(item.id)!,origin=byId.get(item.id);
       if(!origin)continue;
       const center=origin.center;
+      const square=system==="DND5E"&&gridType==="SQUARE"&&p.mode==="square-grid";
       if(p.circles){
-       const radii=movementRadii(p,grid);
+       const radii=movementRadii(p,grid,system);
        for(let n=radii.length-1;n>=0;n--){
         const radius=radii[n],key=item.id+"/circle/"+n,width=Math.max(2,cell*.035);
-        const signature=JSON.stringify([center,radius,width,COLORS[n]]);
-        desired.push({key,signature,build:()=>ring(center,radius,COLORS[n],key,signature,width)});
+        const signature=JSON.stringify([center,radius,width,COLORS[n],square]);
+        desired.push({key,signature,build:()=>ring(center,radius,COLORS[n],key,signature,width,square)});
        }
       }
       for(const obj of p.reachObjects.filter(o=>o.show)){
-       const factors=reachFactors(obj,grid),name=obj.id==="builtin-fist"?(language==="fr"?"Poing":"Fist"):obj.name;
+       const factors=reachFactors(obj,grid,system),name=obj.id==="builtin-fist"?(language==="fr"?"Poing":"Fist"):obj.name;
        for(const factor of [...factors].reverse()){
         const key=item.id+"/reach/"+obj.id+"/"+factor.factor,width=Math.max(2,cell*.035);
-        const signature=JSON.stringify([center,factor.radius,factor.color,width]);
-        desired.push({key,signature,build:()=>ring(center,factor.radius,factor.color,key,signature,width)});
+        const rx=factor.radius+(square?Math.max(0,((origin.bounds?.width??cell)-cell)/2):0);
+        const ry=factor.radius+(square?Math.max(0,((origin.bounds?.height??cell)-cell)/2):0);
+        const signature=JSON.stringify([center,factor.radius,factor.color,width,square,rx,ry]);
+        desired.push({key,signature,build:()=>ring(center,factor.radius,factor.color,key,signature,width,square,rx,ry)});
         const penalty=factor.penalty===0?"0":"−"+Math.abs(factor.penalty);
-        const text=name+" · "+formatNumber(factor.meters,language)+" m · "+penalty;
+        const text=system==="DND5E"?name+" · "+formatNumber(factor.feet??0,language)+" ft · "+reachFactorLabel(factor,system,language):name+" · "+formatNumber(factor.meters,language)+" m · "+penalty;
         const font=Math.max(12,cell*.16),textWidth=Math.max(font*4,text.length*font*.85),height=font*1.5;
-        const labelKey=key+"/label",labelSignature=JSON.stringify([center,factor.radius,text,font,factor.color]);
-        desired.push({key:labelKey,signature:labelSignature,build:()=>buildText().textType("PLAIN").plainText(text).fontSize(font).fontWeight(700).fontFamily("Arial").lineHeight(1).padding(0).width(textWidth).height(height).textAlign("CENTER").textAlignVertical("MIDDLE").fillColor(factor.color).strokeColor("#161923").strokeOpacity(1).strokeWidth(Math.max(2,font*.16)).position({x:center.x-textWidth/2,y:center.y-factor.radius-height/2}).layer("TEXT").locked(true).disableHit(true).metadata({[KEY]:{key:labelKey,signature:labelSignature}}).build()});
+        const labelKey=key+"/label",labelSignature=JSON.stringify([center,ry,text,font,factor.color]);
+        desired.push({key:labelKey,signature:labelSignature,build:()=>buildText().textType("PLAIN").plainText(text).fontSize(font).fontWeight(700).fontFamily("Arial").lineHeight(1).padding(0).width(textWidth).height(height).textAlign("CENTER").textAlignVertical("MIDDLE").fillColor(factor.color).strokeColor("#161923").strokeOpacity(1).strokeWidth(Math.max(2,font*.16)).position({x:center.x-textWidth/2,y:center.y-ry-height/2}).layer("TEXT").locked(true).disableHit(true).metadata({[KEY]:{key:labelKey,signature:labelSignature}}).build()});
        }
       }
       const prefs={measurementMode:p.mode,defaultUnit:p.distanceUnit,presets:[]};
       if(p.ribbon&&p.ribbonPoint){
        const point=p.ribbonPoint;
-       const m=createMeasurement(origin,{id:"point",itemId:"point",name:"",center:point},grid,{...prefs,measurementMode:"center-to-center"});
+       const m=createMeasurement(origin,{id:"point",itemId:"point",name:"",center:point},grid,{...prefs,measurementMode:square?"square-grid":"center-to-center"});
        addArrow(desired,item.id+"/ribbon",center,point,formatDistance(m,p.distanceUnit,language),cell,false,"#e5c986");
       }
       if(p.arrows){
@@ -176,9 +180,10 @@ export function setupRangeOverlayBackground(){
    if(signature!==memberSignature){memberSignature=signature;schedule();}
   });
   OBR.scene.items.onChange(items=>{
-   const signature=JSON.stringify(items.filter(isSupportedTacticalTokenItem).map(i=>[i.id,i.visible,i.position,i.scale,i.rotation,i.metadata[RANGE_TOKEN_PROFILE_KEY],i.metadata[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+   const signature=JSON.stringify(items.filter(isSupportedTacticalTokenItem).map(i=>[i.id,i.visible,i.position,i.scale,i.rotation,i.metadata[RANGE_TOKEN_PROFILE_KEY],i.metadata[DND_RANGE_TOKEN_PROFILE_KEY],i.metadata[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
    if(signature!==sceneSignature){sceneSignature=signature;schedule();}
   });
+  subscribeGameSystem(schedule);
   OBR.scene.grid.onChange(schedule);
   OBR.scene.onReadyChange(ready=>{sceneSignature="";if(ready)schedule();else revision++;});
   OBR.player.onChange(schedule);

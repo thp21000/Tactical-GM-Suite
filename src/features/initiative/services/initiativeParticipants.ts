@@ -41,6 +41,8 @@ export function createParticipant(
     type: input.type,
     initiative: input.initiative,
     tieBreaker: input.tieBreaker,
+    ...(input.dndTieOrder!==undefined?{dndTieOrder:input.dndTieOrder}:{}),
+    ...(input.dndZeroPolicy!==undefined?{dndZeroPolicy:input.dndZeroPolicy}:{}),
     groupId: input.groupId,
     groupName: input.groupName,
     isActive: input.isActive!==false,

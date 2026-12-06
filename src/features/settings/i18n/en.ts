@@ -1,6 +1,7 @@
 import type { LocaleDictionary } from "../../../i18n/types";
 
 const en: LocaleDictionary = {
+  "settings.general.system.gmOnly": "Only the GM can change the room system.",
   "settings.general.sectionTitle": "Language / System",
   "settings.general.sectionSummary": "Global preferences",
   "settings.general.selected": "Selected",
@@ -9,8 +10,8 @@ const en: LocaleDictionary = {
   "settings.general.language.fr": "Français",
   "settings.general.language.en": "English",
   "settings.general.system.label": "Game system",
-  "settings.general.system.help": "Compatible modules load the content for the selected system. Conditions already uses this setting.",
-  "settings.general.system.dnd5e": "D&D 5e",
+  "settings.general.system.help": "The GM selects the room system; all clients use the same rules.",
+  "settings.general.system.dnd5e": "D&D 5e (2014)",
   "settings.general.system.pf2e": "Pathfinder 2e",
   "settings.general.system.generic": "Generic",
   "settings.general.system.genericHint": "The structure is ready; generic content will be added later.",
@@ -37,7 +38,7 @@ const en: LocaleDictionary = {
   "settings.workspace.modulesHelp": "These switches control access to tools in this interface only. Room background services and context menus are not stopped.",
   "settings.workspace.coreHelp": "Navigation and settings always available",
   "settings.workspace.locked": "Always available",
-  "settings.workspace.resetHelp": "Restores default language, system and modules. Does not delete trackers, encounters or room data.",
+  "settings.workspace.resetHelp": "Resets local preferences without changing the room system or game data.",
   "settings.workspace.confirmReset": "Confirm reset",
   "settings.workspace.cancel": "Cancel",
   "settings.workspace.reset": "Reset preferences",

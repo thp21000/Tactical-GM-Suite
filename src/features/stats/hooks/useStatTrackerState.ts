@@ -1,3 +1,5 @@
+import {useAppPreferences} from "../../../core/preferences/AppPreferencesProvider";
+import {presetsForSystem,withSystemPresets,createDndStatTrackerPresets} from "../services/statPresets";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import type {
@@ -107,27 +109,27 @@ function mergeRoomState(
 
 function createPresetTrackers(
   tokenType: StatTokenInput["tokenType"],
-  state: StatTrackerState,
+  state: StatTrackerState,system:string,
 ): StatTracker[] {
-  return createTrackersFromPreset(tokenType, state.presets).map(createTracker);
+  return createTrackersFromPreset(tokenType, presetsForSystem(state,system)).map(createTracker);
 }
 
 function createTokenWithPreset(
   input: StatTokenInput,
-  state: StatTrackerState,
+  state: StatTrackerState,system:string,
 ): StatTrackedToken {
   const token = createTrackedToken(input);
 
   return {
     ...token,
-    trackers: createPresetTrackers(input.tokenType, state),
+    trackers: createPresetTrackers(input.tokenType, state,system),
     isItemMetadataSynced: input.sourceItemId ? false : undefined,
   };
 }
 
 function createTokenFromObrItemWithPreset(
   item: Item,
-  state: StatTrackerState,
+  state: StatTrackerState,system:string,
 ): StatTrackedToken {
   return createTokenWithPreset(
     {
@@ -135,11 +137,12 @@ function createTokenFromObrItemWithPreset(
       name: item.name || "Token",
       tokenType: "enemy",
     },
-    state,
+    state,system,
   );
 }
 
 export function useStatTrackerState(isObrReady: boolean) {
+  const {gameSystem:system}=useAppPreferences();
   const [model,setModel]=useState(()=>({state:createEmptyStatTrackerState(),edit:0}));
   const {state,edit}=model;
   const hasLoaded=useRef(false);
@@ -197,7 +200,7 @@ export function useStatTrackerState(isObrReady: boolean) {
 
   const tokens = state.tokens;
   const groups = state.groups;
-  const presets = state.presets;
+  const presets = useMemo(()=>presetsForSystem(state,system),[state.presets,state.dndPresets,system]);
 
   const hydrateSceneItems = useCallback((items: Item[]) => {
     const embeddedTokens = getEmbeddedStatTokens(items);
@@ -253,10 +256,10 @@ export function useStatTrackerState(isObrReady: boolean) {
     setEditedState((current) =>
       touch({
         ...current,
-        tokens: [...current.tokens, createTokenWithPreset(input, current)],
+        tokens: [...current.tokens, createTokenWithPreset(input, current,system)],
       }),
     );
-  }, []);
+  }, [system]);
 
   const addItems = useCallback((items: Item[]) => {
     setEditedState((current) => {
@@ -299,7 +302,7 @@ export function useStatTrackerState(isObrReady: boolean) {
           continue;
         }
 
-        const created = createTokenFromObrItemWithPreset(item, current);
+        const created = createTokenFromObrItemWithPreset(item, current,system);
         if (linkedTokenId) created.id = linkedTokenId;
         nextTokens.push(created);
         changed = true;
@@ -307,7 +310,7 @@ export function useStatTrackerState(isObrReady: boolean) {
 
       return changed ? touch({ ...current, tokens: nextTokens }) : current;
     });
-  }, []);
+  }, [system]);
 
   const removeItems = useCallback((items: Item[]) => {
     setEditedState((current) => {
@@ -403,7 +406,7 @@ export function useStatTrackerState(isObrReady: boolean) {
           const missingTrackers = getMissingPresetTrackerInputs(
             token.tokenType,
             token.trackers,
-            current.presets,
+            presetsForSystem(current,system),
           ).map(createTracker);
 
           if (missingTrackers.length === 0) return token;
@@ -419,7 +422,7 @@ export function useStatTrackerState(isObrReady: boolean) {
         return changed ? touch({ ...current, tokens: nextTokens }) : current;
       });
     },
-    [],
+    [system],
   );
 
   const updateTracker = useCallback(
@@ -490,60 +493,21 @@ export function useStatTrackerState(isObrReady: boolean) {
     [mapToken],
   );
 
-  const addTrackerToPresetForType = useCallback(
-    (tokenType: StatTokenType, input: StatTrackerInput) => {
-      setEditedState((current) =>
-        touch({
-          ...current,
-          presets: addTrackerToPreset(current.presets, tokenType, input),
-        }),
-      );
-    },
-    [],
-  );
-
-  const updateTrackerInPresetForType = useCallback(
-    (tokenType: StatTokenType, trackerIndex: number, input: StatTrackerInput) => {
-      setEditedState(current => {
-        const presets = updateTrackerInPreset(current.presets, tokenType, trackerIndex, input);
-        return presets === current.presets ? current : touch({...current, presets});
-      });
-    }, [],
-  );
-
-  const removeTrackerFromPresetForType = useCallback(
-    (tokenType: StatTokenType, trackerIndex: number) => {
-      setEditedState((current) =>
-        touch({
-          ...current,
-          presets: removeTrackerInputFromPreset(
-            current.presets,
-            tokenType,
-            trackerIndex,
-          ),
-        }),
-      );
-    },
-    [],
-  );
-
-  const resetPreset = useCallback((tokenType: StatTokenType) => {
-    setEditedState((current) =>
-      touch({
-        ...current,
-        presets: resetPresetForTokenType(current.presets, tokenType),
-      }),
-    );
-  }, []);
-
-  const resetPresets = useCallback(() => {
-    setEditedState((current) =>
-      touch({
-        ...current,
-        presets: resetAllStatPresets(),
-      }),
-    );
-  }, []);
+  const addTrackerToPresetForType=useCallback((tokenType:StatTokenType,input:StatTrackerInput)=>{
+    setEditedState(current=>touch(withSystemPresets(current,system,addTrackerToPreset(presetsForSystem(current,system),tokenType,input))));
+  },[system]);
+  const updateTrackerInPresetForType=useCallback((tokenType:StatTokenType,index:number,input:StatTrackerInput)=>{
+    setEditedState(current=>touch(withSystemPresets(current,system,updateTrackerInPreset(presetsForSystem(current,system),tokenType,index,input))));
+  },[system]);
+  const removeTrackerFromPresetForType=useCallback((tokenType:StatTokenType,index:number)=>{
+    setEditedState(current=>touch(withSystemPresets(current,system,removeTrackerInputFromPreset(presetsForSystem(current,system),tokenType,index))));
+  },[system]);
+  const resetPreset=useCallback((tokenType:StatTokenType)=>{
+    setEditedState(current=>touch(withSystemPresets(current,system,system==="DND5E"?{...presetsForSystem(current,system),[tokenType]:createDndStatTrackerPresets()[tokenType]}:resetPresetForTokenType(current.presets,tokenType))));
+  },[system]);
+  const resetPresets=useCallback(()=>{
+    setEditedState(current=>touch(withSystemPresets(current,system,system==="DND5E"?createDndStatTrackerPresets():resetAllStatPresets())));
+  },[system]);
 
   const resetTracker = useCallback(() => {
     void (async () => {

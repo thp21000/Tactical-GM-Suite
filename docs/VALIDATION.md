@@ -1,6 +1,6 @@
 # Recette et validation
 
-Documentation 0.4.24. Cette liste décrit les scénarios à vérifier, pas des résultats acquis. La CI de 0.4.23 (correctif trafic) est verte : [run 47585838861](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47585838861).
+Documentation 0.4.25. Cette liste décrit les scénarios à vérifier, pas des résultats acquis. La CI de 0.4.23 (correctif trafic) est verte : [run 47585838861](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47585838861).
 
 ## Validation automatisée
 
@@ -12,7 +12,7 @@ Utiliser une salle de test, une scène métrique et une en pieds, un MJ et au mo
 
 | Domaine | Scénario | Résultat attendu à vérifier |
 |---|---|---|
-| Dashboard | Changer langue/système, route, onglet, recherche, scroll ; recharger | Préférences locales restaurées, contexte de salle intact |
+| Dashboard | Changer langue/système, route, onglet, recherche, scroll ; recharger | Langue et UI locales restaurées, système de salle partagé conservé |
 | Core | Lier/délier, joueur hors ligne, homonymes, copie | ID prioritaire ; assignation vide persistante ; permissions correctes |
 | Stats | Cinq types, valeurs négatives, max, drag/calcul, ordre, titre | Rendu et normalisation corrects, ordre repris dans menu/dock |
 | Presets | Ajouter/modifier/réinitialiser modèle puis appliquer sur token | Aucun écrasement rétroactif des valeurs existantes |
@@ -45,3 +45,12 @@ Utiliser une salle de test, une scène métrique et une en pieds, un MJ et au mo
 La 0.4.23 supprime plusieurs écritures inutiles ; la cause exacte et la limite serveur du 4003 ne sont pas mesurées. Faire une session prolongée représentative avec déplacements, modifications rapides Stats/Conditions, groupes, changements de tour, overlays activés et panneau fermé/ouvert. Observer également une période sans action. Noter toute répétition de requêtes/écritures, erreurs console et déconnexion avec version, heure et action. Comparer, si nécessaire, une salle isolée avec extension désactivée. Ne pas attribuer automatiquement un incident serveur à l'extension. Ne pas générer une charge agressive pour provoquer artificiellement une limitation.
 
 Les limites actuelles restent listées dans le [README](../README.md#dépannage-et-limites) et le [contexte](../PROJECT_CONTEXT.md).
+
+### Recette supplémentaire D&D 2014
+
+- Deux clients, changement du système par MJ hors combat ; vérifier synchronisation et refus en combat.
+- Comparer PF2e et D&D sur le même token : profils et bibliothèques distincts ; presets non écrasés.
+- PJ à 0 PV, ennemi maintenu à 0 PV, mort déclarée, soins ; égalité d'initiative et groupes.
+- Grille carrée 5 ft : diagonale, token de grande taille, déplacement 30/60 ft et terrain difficile 15/30 ft ; comparer les affichages sur les clients.
+- Arc long 150/600 ft : limites inclusives, désavantage, hors portée ; mêlée et sort à portée unique.
+- Ajouter les emplacements de sorts facultatifs ; vérifier les sauvegardes contre la mort et absence de conversion destructive.

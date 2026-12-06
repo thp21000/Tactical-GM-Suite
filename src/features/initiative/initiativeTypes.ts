@@ -1,3 +1,5 @@
+import type {GameSystemPreference} from "../../core/config/appOptions";
+export type DndZeroPolicy="auto"|"keep"|"dead";
 import type {StatTokenType} from "../stats/statTypes";
 
 // Legacy aliases remain accepted when reading saved encounters.
@@ -12,6 +14,8 @@ export type InitiativeParticipant = {
   groupId?: string;
   groupName?: string;
   tieBreaker?: number;
+  dndTieOrder?: number;
+  dndZeroPolicy?: DndZeroPolicy;
   isActive: boolean;
   isDefeated: boolean;
   isHiddenFromPlayers: boolean;
@@ -25,6 +29,7 @@ export type InitiativeEncounterState = {
   id: string;
   name: string;
   round: number;
+  rulesSystem?: GameSystemPreference;
   currentTurnIndex: number;
   /** Once a turn has advanced, sorting preserves the active participant. */
   hasStarted?: boolean;
@@ -45,6 +50,8 @@ export type InitiativeParticipantInput = {
   isActive?: boolean;
   isHiddenFromPlayers?: boolean;
   tieBreaker?: number;
+  dndTieOrder?: number;
+  dndZeroPolicy?: DndZeroPolicy;
   conditions: string[];
   notes?: string;
   sourceItemId?: string;
