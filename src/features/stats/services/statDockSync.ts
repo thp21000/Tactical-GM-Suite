@@ -243,8 +243,7 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     const [source] = await OBR.scene.items.getItems([sourceItemId]);
     const embedded = source && readEmbeddedStatToken(source);
     // A queued request must not overwrite a newer embedded profile.
-    const token = embedded && (embedded.id !== input.id ||
-      Date.parse(embedded.updatedAt) >= Date.parse(input.updatedAt)) ? embedded : input;
+    const token=embedded??input;
     if (!source || token.isTracked === false || source.visible===false) {
       stage = "retrait";
       const deleted = await clearDock(token);

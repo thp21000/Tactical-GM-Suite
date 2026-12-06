@@ -140,10 +140,22 @@ function createTokenFromObrItemWithPreset(
 }
 
 export function useStatTrackerState(isObrReady: boolean) {
-  const [state, setState] = useState<StatTrackerState>(() =>
-    createEmptyStatTrackerState(),
-  );
-  const hasLoaded = useRef(false);
+  const [model,setModel]=useState(()=>({state:createEmptyStatTrackerState(),edit:0}));
+  const {state,edit}=model;
+  const hasLoaded=useRef(false);
+  const savedEdit=useRef(0);
+  const setState=useCallback((update:StatTrackerState|((s:StatTrackerState)=>StatTrackerState))=>{
+    setModel(current=>{
+      const next=typeof update==="function"?update(current.state):update;
+      return next===current.state?current:{...current,state:next};
+    });
+  },[]);
+  const setEditedState=useCallback((update:(s:StatTrackerState)=>StatTrackerState)=>{
+    setModel(current=>{
+      const next=update(current.state);
+      return next===current.state?current:{state:next,edit:current.edit+1};
+    });
+  },[]);
 
   useEffect(() => {
     if (OBR.isAvailable && !isObrReady) {
@@ -177,10 +189,11 @@ export function useStatTrackerState(isObrReady: boolean) {
   }, [isObrReady]);
 
   useEffect(() => {
-    if (!hasLoaded.current) return;
+    if (!hasLoaded.current||savedEdit.current===edit) return;
     if (OBR.isAvailable && !isObrReady) return;
-    void writeStatTrackerState(state);
-  }, [isObrReady, state]);
+    savedEdit.current=edit;
+    void writeStatTrackerState(state).catch(error=>console.warn("[Stats storage]",error));
+  }, [isObrReady,state,edit]);
 
   const tokens = state.tokens;
   const groups = state.groups;
@@ -237,7 +250,7 @@ export function useStatTrackerState(isObrReady: boolean) {
   }, []);
 
   const addToken = useCallback((input: StatTokenInput) => {
-    setState((current) =>
+    setEditedState((current) =>
       touch({
         ...current,
         tokens: [...current.tokens, createTokenWithPreset(input, current)],
@@ -246,7 +259,7 @@ export function useStatTrackerState(isObrReady: boolean) {
   }, []);
 
   const addItems = useCallback((items: Item[]) => {
-    setState((current) => {
+    setEditedState((current) => {
       const nextTokens = [...current.tokens];
       let changed = false;
 
@@ -297,7 +310,7 @@ export function useStatTrackerState(isObrReady: boolean) {
   }, []);
 
   const removeItems = useCallback((items: Item[]) => {
-    setState((current) => {
+    setEditedState((current) => {
       const sourceItemIds = new Set(items.map((item) => item.id));
       const linkedTokenIds = new Set(
         items
@@ -327,7 +340,7 @@ export function useStatTrackerState(isObrReady: boolean) {
 
   const updateToken = useCallback(
     (tokenId: string, patch: Partial<StatTokenInput>) => {
-      setState((current) =>
+      setEditedState((current) =>
         touch({
           ...current,
           tokens: current.tokens.map((token) =>
@@ -342,7 +355,7 @@ export function useStatTrackerState(isObrReady: boolean) {
   );
 
   const removeToken = useCallback((tokenId: string) => {
-    setState((current) => {
+    setEditedState((current) => {
       let changed = false;
       const nextTokens = current.tokens.map((token) => {
         if (token.id !== tokenId || token.isTracked === false) return token;
@@ -361,7 +374,7 @@ export function useStatTrackerState(isObrReady: boolean) {
 
   const mapToken = useCallback(
     (tokenId: string, update: (token: StatTrackedToken) => StatTrackedToken) => {
-      setState((current) =>
+      setEditedState((current) =>
         touch({
           ...current,
           tokens: current.tokens.map((token) =>
@@ -382,7 +395,7 @@ export function useStatTrackerState(isObrReady: boolean) {
 
   const applyPresetToToken = useCallback(
     (tokenId: string) => {
-      setState((current) => {
+      setEditedState((current) => {
         let changed = false;
         const nextTokens = current.tokens.map((token) => {
           if (token.id !== tokenId) return token;
@@ -426,7 +439,7 @@ export function useStatTrackerState(isObrReady: boolean) {
 
   const moveTracker = useCallback(
     (tokenId: string, trackerId: string, direction: TrackerMoveDirection) => {
-      setState(current => {
+      setEditedState(current => {
         let changed = false;
         const tokens = current.tokens.map(token => {
           if (token.id !== tokenId) return token;
@@ -479,7 +492,7 @@ export function useStatTrackerState(isObrReady: boolean) {
 
   const addTrackerToPresetForType = useCallback(
     (tokenType: StatTokenType, input: StatTrackerInput) => {
-      setState((current) =>
+      setEditedState((current) =>
         touch({
           ...current,
           presets: addTrackerToPreset(current.presets, tokenType, input),
@@ -491,7 +504,7 @@ export function useStatTrackerState(isObrReady: boolean) {
 
   const updateTrackerInPresetForType = useCallback(
     (tokenType: StatTokenType, trackerIndex: number, input: StatTrackerInput) => {
-      setState(current => {
+      setEditedState(current => {
         const presets = updateTrackerInPreset(current.presets, tokenType, trackerIndex, input);
         return presets === current.presets ? current : touch({...current, presets});
       });
@@ -500,7 +513,7 @@ export function useStatTrackerState(isObrReady: boolean) {
 
   const removeTrackerFromPresetForType = useCallback(
     (tokenType: StatTokenType, trackerIndex: number) => {
-      setState((current) =>
+      setEditedState((current) =>
         touch({
           ...current,
           presets: removeTrackerInputFromPreset(
@@ -515,7 +528,7 @@ export function useStatTrackerState(isObrReady: boolean) {
   );
 
   const resetPreset = useCallback((tokenType: StatTokenType) => {
-    setState((current) =>
+    setEditedState((current) =>
       touch({
         ...current,
         presets: resetPresetForTokenType(current.presets, tokenType),
@@ -524,7 +537,7 @@ export function useStatTrackerState(isObrReady: boolean) {
   }, []);
 
   const resetPresets = useCallback(() => {
-    setState((current) =>
+    setEditedState((current) =>
       touch({
         ...current,
         presets: resetAllStatPresets(),

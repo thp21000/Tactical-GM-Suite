@@ -307,7 +307,7 @@ export async function ensureCurrentSceneStatTokenLinks(
     if (!token) return false;
 
     const existing = readStatTokenLinkMetadata(item);
-    if(existing?.profile&&token.isItemMetadataSynced===true)return false;
+    if(existing?.profile&&(token.isItemMetadataSynced===true||Date.parse(existing.profile.updatedAt)>=Date.parse(token.updatedAt)))return false;
     const tracked = token.isTracked !== false;
     const playerEditable = hasPlayerEditableTrackers(token);
     return (

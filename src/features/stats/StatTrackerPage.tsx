@@ -15,7 +15,6 @@ import { StatTrackedTokenBlock } from "./components/StatTrackedTokenBlock";
 import { StatTrackerEmptyState } from "./components/StatTrackerEmptyState";
 import { useStatPermissionViewer } from "./hooks/useStatPermissionViewer";
 import { useStatSceneTokenBindings } from "./hooks/useStatSceneTokenBindings";
-import { useStatTokenOverlayAutoSync } from "./hooks/useStatTokenOverlayAutoSync";
 import { useStatTrackerState } from "./hooks/useStatTrackerState";
 import { filterTokensForControlViewer } from "./services/statPermissions";
 import type { StatTrackedToken } from "./statTypes";
@@ -66,11 +65,7 @@ export function StatTrackerPage({ obr }: Props) {
     [sceneTokensByCanonicalId, stats.displayGroups, viewer],
   );
 
-  useStatTokenOverlayAutoSync({
-    enabled: obr.isReady && sceneBindings.sceneReady && isGm,
-    tokens: sceneBindings.sceneTokens,
-  });
-
+  // The permanent background is the single automatic Stat Dock renderer.
   const activeView = isGm ? view : "tokens";
   const searchedGroups = useMemo(() => searchStatGroups(visibleDisplayGroups, query, sceneBindings.assignmentLabels), [visibleDisplayGroups, query, sceneBindings.assignmentLabels]);
   const views = [

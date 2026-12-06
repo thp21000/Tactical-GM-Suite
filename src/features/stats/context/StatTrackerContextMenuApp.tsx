@@ -20,7 +20,6 @@ import {
   type StatPermissionViewer,
 } from "../services/statPermissions";
 import { isSupportedStatTokenItem } from "../services/statTokenEligibility";
-import { createOrUpdateTokenOverlay } from "../services/statTokenOverlayObrSync";
 import { readEmbeddedStatToken } from "../services/statTokenSceneLinks";
 import { updateTokenTracker } from "../services/statTokens";
 import {
@@ -154,9 +153,7 @@ export function StatTrackerContextMenuApp() {
         }
 
         setToken(updated);
-        if (viewer?.role === "gm") {
-          await createOrUpdateTokenOverlay(updated).catch(() => undefined);
-        }
+        // The background observes the persisted profile.
       } catch (cause) {
         setError(
           cause instanceof Error

@@ -7,7 +7,7 @@ import { tokenNameSettingsSignature } from "./statTokenNameSettings";
 import { getStatRoomSettings, subscribeToStatRoomSettings } from "./statRoomSettings";
 
 type Pending = { token: StatTrackedToken; remove: boolean };
-const DEBOUNCE_MS = 140;
+const DEBOUNCE_MS=250;
 
 // Permanent background observer: edits written from a player context menu are
 // reflected by the GM even if the Stats popover is closed. Own overlay writes
@@ -37,6 +37,8 @@ export function setupStatDockAutoSync(): () => void {
           ? await deleteTokenOverlay(request.token)
           : await createOrUpdateTokenOverlay(request.token);
         if (result.status === "error") console.warn("[Tactical GM Suite / Stat Dock auto-sync]", result.message);
+        // Bound automatic rebuild bursts; new notifications coalesce by source ID.
+        if(pending.size)await new Promise<void>(resolve=>setTimeout(resolve,200));
       }
     } catch (error) {
       console.warn("[Tactical GM Suite / Stat Dock auto-sync]", error);

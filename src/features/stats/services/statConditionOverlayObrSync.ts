@@ -250,57 +250,8 @@ async function getExistingItems(
   return api.getItems((item) => matchesTokenOverlay(item, token));
 }
 
-async function updateExistingItem(
-  api: OverlayItemsApi,
-  existing: Item,
-  desired: DesiredBadgeItem,
-): Promise<boolean> {
-  if (!isImage(existing) || !isImage(desired)) return false;
-
-  await api.updateItems([existing], (drafts) => {
-    const [draft] = drafts;
-    if (!draft || !isImage(draft)) return;
-    draft.name = desired.name;
-    draft.image = desired.image;
-    draft.grid = desired.grid;
-    draft.position = desired.position;
-    draft.rotation = desired.rotation;
-    draft.scale = desired.scale;
-    draft.layer = desired.layer;
-    draft.attachedTo = desired.attachedTo;
-    draft.locked = desired.locked;
-    draft.disableAutoZIndex = desired.disableAutoZIndex;
-    draft.disableAttachmentBehavior = desired.disableAttachmentBehavior;
-    draft.metadata = desired.metadata;
-  });
-  return true;
-}
-
-async function syncApiItems(
-  api: OverlayItemsApi,
-  token: StatTrackedToken,
-  desiredItems: DesiredBadgeItem[],
-): Promise<{ created: number; updated: number; deleted: number }> {
-  const existingItems = await getExistingItems(api, token);
-  const existingById = new Map(existingItems.map((item) => [item.id, item]));
-  const desiredIds = new Set(desiredItems.map((item) => item.id));
-  const staleIds = existingItems
-    .filter((item) => !desiredIds.has(item.id))
-    .map((item) => item.id);
-
-  if (staleIds.length > 0) await api.deleteItems(staleIds);
-
-  let created = 0;
-  let updated = 0;
-  for (const desired of desiredItems) {
-    const existing = existingById.get(desired.id);
-    if (!existing) {
-      await api.addItems([desired]);
-      created += 1;
-      continue;
-    }
-    // Overlay notifications may arrive in batches. Do not write identical badges.
-    if (isImage(existing) &&
+function sameBadge(existing:Item,desired:DesiredBadgeItem,token:StatTrackedToken):boolean{
+ return isImage(existing)&&
         Math.abs(existing.position.x-desired.position.x)<.001 &&
         Math.abs(existing.position.y-desired.position.y)<.001 &&
         Math.abs(existing.scale.x-desired.scale.x)<.00001 &&
@@ -309,17 +260,35 @@ async function syncApiItems(
         existing.image.url===desired.image.url &&
         readMetadata(existing)?.tokenId===token.id &&
         readMetadata(existing)?.updatedAt===readMetadata(desired)?.updatedAt &&
-        readMetadata(existing)?.visibility===readMetadata(desired)?.visibility) continue;
-    if (await updateExistingItem(api, existing, desired)) {
-      updated += 1;
-      continue;
-    }
-    await api.deleteItems([existing.id]);
-    await api.addItems([desired]);
-    created += 1;
+        readMetadata(existing)?.visibility===readMetadata(desired)?.visibility;
+}
+async function syncApiItems(api:OverlayItemsApi,token:StatTrackedToken,desiredItems:DesiredBadgeItem[]):Promise<{created:number;updated:number;deleted:number}>{
+ const existing=await getExistingItems(api,token);
+ const byId=new Map(existing.map(i=>[i.id,i]));
+ const desiredIds=new Set(desiredItems.map(i=>i.id));
+ const remove=existing.filter(i=>!desiredIds.has(i.id)).map(i=>i.id);
+ const add:DesiredBadgeItem[]=[],updates=new Map<string,DesiredBadgeItem>();
+ for(const item of desiredItems){
+  const old=byId.get(item.id);
+  if(!old){add.push(item);continue;}
+  if(sameBadge(old,item,token))continue;
+  if(!isImage(old)){remove.push(old.id);add.push(item);continue;}
+  updates.set(item.id,item);
+ }
+ if(remove.length)await api.deleteItems(remove);
+ if(updates.size)await api.updateItems([...updates.keys()],drafts=>{
+  for(const draft of drafts){
+   const desired=updates.get(draft.id);
+   if(!desired||!isImage(draft))continue;
+   draft.name=desired.name;draft.image=desired.image;draft.grid=desired.grid;
+   draft.position=desired.position;draft.rotation=desired.rotation;draft.scale=desired.scale;
+   draft.layer=desired.layer;draft.attachedTo=desired.attachedTo;draft.locked=desired.locked;
+   draft.disableAutoZIndex=desired.disableAutoZIndex;draft.disableAttachmentBehavior=desired.disableAttachmentBehavior;
+   draft.metadata=desired.metadata;
   }
-
-  return { created, updated, deleted: staleIds.length };
+ });
+ if(add.length)await api.addItems(add);
+ return {created:add.length,updated:updates.size,deleted:remove.length};
 }
 
 async function syncConditionOverlay(

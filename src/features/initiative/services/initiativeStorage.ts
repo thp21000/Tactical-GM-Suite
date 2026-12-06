@@ -45,7 +45,7 @@ export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>I
     const refreshed=await refreshEncounterHealth(current);
     const next=clearChangedTurnRange(current,await refreshEncounterHealth(change(refreshed)));
     if(OBR.isAvailable)await syncInitiativeItems(current,next);
-    if(next===current)return current;
+    if(next===current||JSON.stringify(next)===JSON.stringify(current))return current;
     if(OBR.isAvailable){
       if(await OBR.player.getRole()!=="GM")throw Error("Initiative: GM permission required");
       // JSON round-trip omits undefined optional properties before SDK validation.

@@ -1,3 +1,4 @@
+import {shouldPublishStats} from "./statSyncPolicy";
 import {normalizeTrackerRole} from "./statTrackerRoles";
 import OBR, { type Metadata } from "@owlbear-rodeo/sdk";
 import { ROOM_METADATA_KEYS, STORAGE_KEYS } from "../../../core/constants/ids";
@@ -252,13 +253,19 @@ export async function readStatTrackerState(): Promise<StatTrackerState> {
   );
 }
 
+let roomWrites:Promise<void>=Promise.resolve();
 export async function writeStatTrackerState(state: StatTrackerState): Promise<void> {
   if (isObrReady()) {
-    if(await OBR.player.getRole()!=="GM")return;
-    await OBR.room.setMetadata({
-      [ROOM_METADATA_KEYS.STAT_TRACKER_STATE]: prepareStateForRoomStorage(state),
-    });
-    return;
+    const next=JSON.parse(JSON.stringify(prepareStateForRoomStorage(state)));
+    const work=async()=>{
+      if(!isObrReady()||await OBR.player.getRole()!=="GM")return;
+      const metadata=await OBR.room.getMetadata();
+      if(!shouldPublishStats(metadata[ROOM_METADATA_KEYS.STAT_TRACKER_STATE],next))return;
+      await OBR.room.setMetadata({[ROOM_METADATA_KEYS.STAT_TRACKER_STATE]:next});
+    };
+    const result=roomWrites.catch(()=>undefined).then(work);
+    roomWrites=result;
+    return result;
   }
   writeJson(STORAGE_KEYS.STAT_TRACKER_STATE, state);
 }
@@ -266,6 +273,8 @@ export async function writeStatTrackerState(state: StatTrackerState): Promise<vo
 export async function resetStatTrackerState(): Promise<StatTrackerState> {
   const state = createEmptyStatTrackerState();
   if (isObrReady()) {
+    if(await OBR.player.getRole()!=="GM")throw Error("GM only");
+    await roomWrites.catch(()=>undefined);
     await OBR.room.setMetadata({ [ROOM_METADATA_KEYS.STAT_TRACKER_STATE]: state });
     return state;
   }

@@ -8,8 +8,7 @@ import {
 } from "../../initiative/services/initiativeStorage";
 import type { StatTokenCondition, StatTrackedToken } from "../statTypes";
 import { reconcileDerivedConditionList } from "./statConditionDerivations";
-import { writeEmbeddedStatToken } from "./statEmbeddedProfileActions";
-import { createOrUpdateTokenConditionOverlay } from "./statConditionOverlayObrSync";
+import { updateEmbeddedStatToken } from "./statEmbeddedProfileActions";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
 
 function now(): string {
@@ -155,12 +154,8 @@ async function syncEncounterConditions(
       const updated = reconcileToken(token, encounter, item.id);
       if (!updated) continue;
 
-      const persisted = await writeEmbeddedStatToken(
-        item,
-        updated,
-        updated.isTracked !== false,
-      );
-      await createOrUpdateTokenConditionOverlay(persisted).catch(() => undefined);
+      // Reconcile against current metadata; the permanent observer draws badges.
+      await updateEmbeddedStatToken(item.id,current=>reconcileToken(current,encounter,item.id)??current);
     }
   } catch {
     // La synchronisation des durées ne doit jamais bloquer le background Owlbear.
@@ -171,7 +166,11 @@ export function setupStatConditionInitiativeSync(): () => void {
   let disposed = false;
   let queue = Promise.resolve();
 
+  let previousSignature:string|undefined;
   const enqueue = (encounter: InitiativeEncounterState) => {
+    const signature=JSON.stringify([encounter.id,encounter.round,isCombatActive(encounter),encounter.participants.map(p=>p.sourceItemId).sort()]);
+    if(signature===previousSignature)return;
+    previousSignature=signature;
     queue = queue
       .then(async () => {
         if (!disposed) {

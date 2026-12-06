@@ -34,7 +34,6 @@ import {
   type SystemStatConditionDefinition,
 } from "../services/statConditionCatalog";
 import { updateOrCreateEmbeddedConditionToken } from "../services/statEmbeddedProfileActions";
-import { createOrUpdateTokenConditionOverlay } from "../services/statConditionOverlayObrSync";
 import { isSupportedStatTokenItem } from "../services/statTokenEligibility";
 import { readEmbeddedStatToken } from "../services/statTokenSceneLinks";
 import { getTrackerIcon } from "../services/statTrackerIcons";
@@ -429,7 +428,7 @@ export function StatConditionContextMenuApp() {
           return;
         }
         setToken(updated);
-        await createOrUpdateTokenConditionOverlay(updated);
+        // The background observes the persisted condition profile.
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : t("stats.conditions.error.update"));
       } finally {

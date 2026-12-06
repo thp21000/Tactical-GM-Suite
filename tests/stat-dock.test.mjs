@@ -997,3 +997,14 @@ test("token-local turn controls are shared and cannot follow a copied token or a
  assert.equal(effectiveRangeProfile(profile,legacy,"a").arrows,true);
  assert.equal(effectiveRangeProfile(profile,legacy,"a").circles,true);
 });
+
+
+test("room Stats publication ignores timestamps, order and undefined but preserves real edits",async()=>{
+ const {shouldPublishStats}=await import("../src/features/stats/services/statSyncPolicy.ts");
+ const current={id:"room",updatedAt:"a",tokens:[],presets:{pc:[{name:"PV",current:10}]},groups:[]};
+ const echo={groups:[],presets:{pc:[{current:10,name:"PV",extra:undefined}]},tokens:[],updatedAt:"b",id:"room"};
+ assert.equal(shouldPublishStats(current,echo),false);
+ assert.equal(shouldPublishStats(current,{...echo,presets:{pc:[{name:"PV",current:9}]}}),true);
+ assert.equal(shouldPublishStats(null,current),true);
+ assert.equal(shouldPublishStats(current,{...echo,tokens:[{id:"x"}]}),true);
+});

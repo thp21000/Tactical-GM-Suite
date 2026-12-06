@@ -5,7 +5,7 @@ import { readEmbeddedStatToken } from "./statTokenSceneLinks";
 import { occupiedDockSides } from "./statDockOccupancy";
 import { getStatRoomSettings, subscribeToStatRoomSettings, type StatRoomSettings } from "./statRoomSettings";
 
-const DEBOUNCE_MS=120;
+const DEBOUNCE_MS=250;
 
 // Observe public AND GM-local overlays, including manual removal and name-only
 // display. Condition writes and changes of tracker value do not affect sides.
@@ -31,6 +31,8 @@ export function setupStatConditionOverlayAutoSync():()=>void {
         pending.delete(id);
         const result=await createOrUpdateTokenConditionOverlay(token);
         if(result.status==="error")console.warn("[Tactical GM Suite / Conditions]",result.message);
+        // Bound automatic rebuild bursts; new notifications coalesce by source ID.
+        if(pending.size)await new Promise<void>(resolve=>setTimeout(resolve,200));
       }
     }catch(error){console.warn("[Tactical GM Suite / Conditions]",error);}
     finally{running=false;schedule();}
