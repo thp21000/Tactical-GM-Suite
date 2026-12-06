@@ -4,16 +4,16 @@ Référence de l’audit : 0.4.33, commit 39e1319b25c039468ba28ef40663e4bbe32025
 
 | Étape | Objectif | État |
 |---|---|---|
-| 1 | Infrastructure Local First, quotas et diagnostic | 0.4.34 : premier socle livré ; migrations de données par module à venir |
-| 2 | Sauvegardes automatiques, restauration et reprise après erreur | 0.4.35 : historique automatique et journal de récupération ; restauration transactionnelle, migrations et recette à poursuivre |
-| 3 | Calendrier : index public compact, échanges à la demande | 0.4.36 : transport v2 intégré ; validation réelle et migration IndexedDB du projet à poursuivre |
-| 4 | Stats : séparation public/privé, presets, overlays | 0.4.44 : modèles, permissions, textes privés locaux, valeurs vitales centralisées et première optimisation overlays ; stockage privé des valeurs et conditions à traiter |
-| 5 | Initiative : état compact, lectures et écritures minimales | 0.4.42 : première réduction des lectures ; état compact à faire |
-| 6 | Distances : bibliothèques locales et cache géométrique | 0.4.47 : catalogues locaux et cache géométrique intégré ; recette réelle à faire |
-| 7 | Loot Tables : IndexedDB, sécurité Broadcast, pagination | 0.4.50 : bibliothèques IndexedDB, Broadcast v2 et pagination ; recette à poursuivre |
-| 8 | Cycle de vie des modules et passerelle SDK | 0.4.53 : abonnements room/player/scène et cycle de vie des surfaces locales ; recette à poursuivre |
-| 9 | Ressources graphiques et sonores, nettoyage du code | 0.4.54 : préchargement retiré, miniatures UI et cache audio par contenu ; mesures et nettoyage à poursuivre |
-| 10 | Design system, responsive et accessibilité | À faire |
+| 1 | Infrastructure Local First, quotas et diagnostic | Livré : passerelle, diagnostic, budget vérifié dans la salle |
+| 2 | Sauvegardes automatiques, restauration et reprise après erreur | Livré : historique IndexedDB, checkpoint pré-import, garde de salle/scène ; restauration distribuée non atomique |
+| 3 | Calendrier : index public compact, échanges à la demande | Livré : transport v2, notifications validées et données locales ; projet localStorage conservé |
+| 4 | Stats : séparation public/privé, presets, overlays | Livré : textes privés locaux, presets IndexedDB, profils objets, compactage room ; confidentialité complète des valeurs non garantie par masquage |
+| 5 | Initiative : état compact, lectures et écritures minimales | Livré : réconciliation, profils objets, payload compact, garde de concurrence |
+| 6 | Distances : bibliothèques locales et cache géométrique | Livré : bibliothèques locales, cache et cycle de vie |
+| 7 | Loot Tables : IndexedDB, sécurité Broadcast, pagination | Livré : bibliothèque locale, transport v2, pagination et design harmonisé |
+| 8 | Cycle de vie des modules et passerelle SDK | Livré : abonnements mutualisés, activation locale et gardes asynchrones |
+| 9 | Ressources graphiques et sonores, nettoyage du code | Livré : miniatures, cache son, audits source/CSS |
+| 10 | Design system, responsive et accessibilité | Livré : thème, onglets, modales et dimensions communes ; recette visuelle à poursuivre |
 
 ## Principes non négociables
 
@@ -173,3 +173,13 @@ Audit des sources : les presets sont déjà en IndexedDB, les profils synchronis
 ## 0.4.70 — Dernière optimisation ciblée de l'Initiative
 
 Mesure réelle communiquée après 0.4.69 : Stats 3,15 → 0,40 kB ; suite 5,17 → 2,41 kB (−53,4 %, marge 1,59 kB sous la cible). Initiative 1,63 kB. Compactage sans nouveau format : omission des quatre champs répétitifs isActive:true, isDefeated:false, isHiddenFromPlayers:false, conditions:[] dans les participants. Le lecteur normalizeEncounter reconstitue exactement ces valeurs. Conserver identifiants, dates, scores, ordre des tours, groupe, état actif/désactivé, visibilité, politiques D&D5e, notes, conditions non vides et contrôles temporaires de portée. Les écritures et restaurations utilisent le payload compact ; la réconciliation existante migre aussi les enregistrements à l'identique, uniquement avec une différence réelle et une comparaison du snapshot sous verrou de room, sans nouvelle boucle de polling. Signature canonique des états pour éviter les notifications liées uniquement à l'ordre des propriétés. Réconciliation déclenchée également en cas de passage au rôle MJ. Test de réversibilité PF2e/D&D5e avec groupe, participant masqué, participant vaincu, notes et portée. Pas de modification des profils objets ni du stockage local. Les notes de combat restent partagées comme avant : leur migration locale n'est pas nécessaire au budget et demande une décision distincte sur leur portée multi-MJ. Validation réelle et audit final à suivre.
+
+## 0.4.71 — Audit de clôture et garde-fous
+
+La 0.4.70 a passé les contrôles et le déploiement. Relecture ciblée des chemins critiques : passerelle room, sauvegardes, compactage Stats/Initiative, conditions, notifications et cycle automatique. Corrections : garde de portée conservée pendant la collecte et restauration (changement de scène, rôle et salle ; contrôle du checkpoint et de la scène cible ; vérification avant chaque mutation et dans le draft SDK). Passerelle room : garde optionnelle réévaluée après lecture et après vérification de rôle, juste avant envoi ; protection appliquée aux restaurations, compactage Stats et Initiative. Initiative : rejet d'une écriture dont l'état source ou système de jeu a changé dans l'intervalle. Conditions : relecture de l'état de combat lorsque la scène redevient prête ou le rôle GM est acquis. Calendrier : rejet des types de notification non-string, même convertibles en un type valide. Sauvegardes automatiques : les changements de joueur sans changement d'identité/rôle ne rendent plus seuls la sauvegarde dirty. Tests supplémentaires de portée et validation du transport. Aucun changement de format ni de budget de métadonnées.
+
+### Bilan et limites de validation
+
+Mesure réelle fournie par le MJ après 0.4.69 : 5,17 → 2,41 kB pour la suite, 3,15 → 0,40 kB pour Stats. Budget cible 4 kB atteint dans cette salle ; marge 1,59 kB. Gain après 0.4.70 non chiffré. Le quota total dépend aussi des autres extensions. Ces mesures ne garantissent pas la capacité de toutes les salles futures.
+
+Les tests automatisés contrôlent les modèles, quotas, migrations et invariants de source ; ils ne constituent pas une mesure de latence, de mémoire ou de rendu ni un test distribué. La sauvegarde reste locale au navigateur ; exporter les fichiers de récupération. Les verrous sont locaux à l'origine, sans transaction distribuée ni garantie d'annuler une requête SDK déjà envoyée. Les valeurs d'un profil objet/room visibles via SDK ne deviennent pas secrètes par masquage UI ; les notes privées locales migrées sont distinctes. Les notes d'Initiative restent partagées. Le stockage du projet Calendrier reste localStorage ; pas de migration IndexedDB imposée dans cette série. Ces sujets, ainsi que l'exercice de restauration interrompue, la recette multijoueur (MJ/joueur/Cast), les changements de scène et les fenêtres étroites restent à contrôler. Pas de modification des dépôts autonomes. La clôture concerne le lot de consolidation livré, pas une certification de sécurité ou de performance.

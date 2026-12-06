@@ -12,18 +12,24 @@ export function readRoomMetadata():Promise<Metadata>{
  return reads.read();
 }
 export function writeRoomMetadata(update:Metadata):Promise<boolean>{return updateRoomMetadata(()=>update);}
-export function updateRoomMetadata(transform:(current:Metadata)=>Metadata):Promise<boolean>{
+export function updateRoomMetadata(transform:(current:Metadata)=>Metadata,assertScope?:()=>void):Promise<boolean>{
  const roomId=OBR.room.id;
  const work=async()=>{
   if(!OBR.isAvailable||!OBR.isReady||OBR.room.id!==roomId)throw Error("Owlbear not ready");
   if(await OBR.player.getRole()!=="GM")throw Error("gmOnly");
+  if(OBR.room.id!==roomId)throw Error("roomMismatch");
+  assertScope?.();
   // Fresh read inside the lock. Other extensions/remote GMs cannot be locked
   // by this client; the SDK remains the ultimate quota authority.
   const current=await OBR.room.getMetadata();
+  if(OBR.room.id!==roomId)throw Error("roomMismatch");
+  assertScope?.();
   const {patch,usage}=planRoomWrite(current,transform(current));
   if(!Object.keys(patch).length)return false;
   if(usage.suite>SUITE_TARGET_BYTES&&usage.suite!==lastWarnedBytes){lastWarnedBytes=usage.suite;console.debug("[TGM room budget]",usage.suite,"bytes");}
-  if(OBR.room.id!==roomId||await OBR.player.getRole()!=="GM")throw Error("gmOnly");
+  if(await OBR.player.getRole()!=="GM")throw Error("gmOnly");
+  if(OBR.room.id!==roomId)throw Error("roomMismatch");
+  assertScope?.();
   reads.invalidate();
   try{await OBR.room.setMetadata(patch);}
   finally{reads.invalidate();}

@@ -1,7 +1,7 @@
 import {compactInitiativeState,initiativeStateSignature,planInitiativeCompaction} from "./initiativeRoomCompaction";
 import {subscribeRoomMetadata,subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {planRoomWrite} from "../../../core/storage/roomBudget";
-import {readRoomMetadata,writeRoomMetadata,updateRoomMetadata} from "../../../core/obr/roomGateway";
+import {readRoomMetadata,updateRoomMetadata} from "../../../core/obr/roomGateway";
 import {roomGameSystem} from "../../../core/preferences/roomGameSystem";
 import {readPreferences} from "../../../core/storage/preferences";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
@@ -54,6 +54,7 @@ export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>I
     let sceneChanged=false;
     const offScene=OBR.isAvailable?subscribeSceneReady(()=>{sceneChanged=true;}):()=>undefined;
     const valid=()=>!sceneChanged&&(!OBR.isAvailable||OBR.room.id===roomId);
+    const assertScope=()=>{if(!valid())throw Error("Initiative: scene changed");};
     try{
     // Reuse a single fresh scene snapshot within this mutation only.
     const snapshot=await readInitiativeSceneSnapshot();
@@ -73,14 +74,18 @@ export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>I
         if(!valid()||initiativeStateSignature(latest[key])!==initiativeStateSignature(raw))return {};
         const patch=planInitiativeCompaction(latest[key]);
         return patch?{[key]:patch}:{};
-      });
+      },assertScope);
       return current;
     }
     if(OBR.isAvailable){
       if(OBR.room.id!==roomId||await OBR.player.getRole()!=="GM")throw Error("Initiative: GM permission required");
       if(!valid())throw Error("Initiative: scene changed");
       // JSON round-trip omits undefined optional properties before SDK validation.
-      await writeRoomMetadata({[key]:JSON.parse(JSON.stringify(compacted))});
+      await updateRoomMetadata(latest=>{
+        if(initiativeStateSignature(latest[key])!==initiativeStateSignature(raw))throw Error("Initiative: concurrent encounter change");
+        if(roomGameSystem(latest)!==system)throw Error("Initiative: game system changed");
+        return {[key]:JSON.parse(JSON.stringify(compacted))};
+      },assertScope);
     }else if(!writeJson(STORAGE_KEYS.INITIATIVE_FALLBACK_STATE,next))throw Error("Initiative storage unavailable");
     return next;
     }finally{offScene();}

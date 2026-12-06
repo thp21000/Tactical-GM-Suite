@@ -19,7 +19,7 @@ export function safePopupLink(value:unknown):string|undefined{
  try{const u=new URL(value);if((u.protocol==="https:"||u.protocol==="http:")&&!u.username&&!u.password)return u.href;}catch{/* invalid */}
 }
 export function normalizePopupPayload(value:unknown):PopupNotificationPayload|undefined{
- if(!record(value)||!types.has(String(value.type))||!(value.audience==="gm"||value.audience==="players")||
+ if(!record(value)||typeof value.type!=="string"||!types.has(value.type)||!(value.audience==="gm"||value.audience==="players")||
  !text(value.title,512)||!text(value.body,32768)||!text(value.date,512))return;
  const result:PopupNotificationPayload={type:value.type as PopupNotificationType,audience:value.audience,title:value.title,body:value.body,date:value.date};
  for(const [key,max] of [["icon",128],["summary",32768],["playerDescription",32768],["gmDescription",32768],["timeLabel",128]] as const){

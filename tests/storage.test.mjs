@@ -401,3 +401,33 @@ test("initiative sparse room payload restores complete runtime state in both sys
  assert.equal(planInitiativeCompaction(undefined),undefined);
  assert.throws(()=>compactInitiativeState({participants:[]}),/Invalid initiative encounter/);
 });
+
+import {createOperationScope} from "../src/core/obr/operationScope.ts";
+test("operation scope rejects a changed room, scene transition and disposed operation",()=>{
+ let room="a";const scope=createOperationScope(()=>room);
+ assert.equal(scope.roomId,"a");assert.doesNotThrow(scope.assertCurrent);
+ room="b";assert.throws(scope.assertCurrent,/roomMismatch/);
+ room="a";scope.invalidate();assert.throws(scope.assertCurrent,/sceneMismatch/);
+ const fresh=createOperationScope(()=>room);assert.doesNotThrow(fresh.assertCurrent);
+ fresh.close();assert.throws(fresh.assertCurrent,/roomMismatch/);
+});
+test("backup and encounter mutations recheck their scope at the final room write",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const gateway=read("src/core/obr/roomGateway.ts");
+ const finalCheck=gateway.lastIndexOf("assertScope?.()");
+ assert.ok(finalCheck>gateway.lastIndexOf('await OBR.player.getRole()'));
+ assert.ok(finalCheck<gateway.indexOf("await OBR.room.setMetadata(patch)"));
+ const backup=read("src/core/backup/backupService.ts");
+ assert.ok(backup.includes("subscribeSceneReady(()=>scope.invalidate())"));
+ assert.ok(backup.includes("assertBackupTarget(previous,fresh.roomId,fresh.gameSystem,freshAnchors)"));
+ assert.ok(backup.includes("},guard.assertCurrent)"));
+ assert.ok(backup.includes("started?\"failed\":\"complete\""));
+ assert.equal((backup.match(/finally\{guard.dispose\(\);\}/g)||[]).length,2);
+ const init=read("src/features/initiative/services/initiativeStorage.ts");
+ assert.ok(init.includes('throw Error("Initiative: concurrent encounter change")'));
+ assert.ok(init.includes("},assertScope)"));
+ const durations=read("src/features/stats/services/statConditionInitiativeSync.ts");
+ assert.ok(durations.includes("if(ready&&!disposed)void refresh()"));
+ assert.ok(durations.includes('if(player.role==="GM"&&!disposed)void refresh()'));
+});

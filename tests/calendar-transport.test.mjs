@@ -52,3 +52,10 @@ test("popup seen IDs are time limited, bounded and reject duplicate and invalid 
  assert.equal(Object.keys(pruneSeen(many,now)).length,POPUP_SEEN_LIMIT);
  assert.deepEqual(pruneSeen(many,now+POPUP_TTL),{});
 });
+
+test("popup type must be a recognized primitive string",()=>{
+ for(const type of [["event"],{toString:()=>"event"},null,1,"unknown"]){
+  assert.equal(normalizePopupPayload({...popup,type}),undefined);
+ }
+ assert.equal(normalizePopupPayload({...popup,type:"event"}).type,"event");
+});

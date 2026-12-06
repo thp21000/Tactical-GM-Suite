@@ -10,7 +10,7 @@ import {isSupportedStatTokenItem} from "./statTokenEligibility";
 import {reconcileTokenConditionsForEncounter} from "./statConditionDurationModel";
 const BATCH_SIZE=40;
 async function syncEncounterConditions(encounter:InitiativeEncounterState,valid:()=>boolean){
- if(!valid()||await OBR.player.getRole()!=="GM"||!await OBR.scene.isReady())return;
+ if(!valid()||await OBR.player.getRole()!=="GM"||!await OBR.scene.isReady()||!valid())return;
  const members=new Set(encounter.participants.flatMap(p=>p.sourceItemId?[p.sourceItemId]:[]));
  const items=await OBR.scene.items.getItems();
  const ids=items.filter(item=>{
@@ -57,9 +57,9 @@ export function setupStatConditionInitiativeSync():()=>void{
   }catch(error){console.warn("[Stats condition duration initialization]",error);}
  };
  const off=subscribeToInitiativeState(enqueue);
- const offScene=subscribeSceneReady(()=>{sceneEpoch++;previousSignature=undefined;});
+ const offScene=subscribeSceneReady(ready=>{sceneEpoch++;previousSignature=undefined;if(ready&&!disposed)void refresh();});
  let lastRole:string|undefined;
- const offRole=subscribePlayerChange(player=>{const before=lastRole;lastRole=player.role;if(before!==undefined&&before!==player.role){sceneEpoch++;previousSignature=undefined;}else if(before===undefined&&player.role!=="GM"){sceneEpoch++;previousSignature=undefined;}});
+ const offRole=subscribePlayerChange(player=>{if(lastRole===player.role)return;lastRole=player.role;sceneEpoch++;previousSignature=undefined;if(player.role==="GM"&&!disposed)void refresh();});
  void OBR.player.getRole().then(role=>{if(lastRole===undefined)lastRole=role;}).catch(()=>undefined);
  void refresh();
  return ()=>{disposed=true;sceneEpoch++;off();offScene();offRole();};

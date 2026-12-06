@@ -65,7 +65,7 @@ export function setupRoomStatsCompaction():()=>void{
     const latestSettings=current[settingsKey],nextSettings=compactStatRoomSettings(latestSettings);
     if(nextSettings!==latestSettings)patch[settingsKey]=nextSettings;
     return patch;
-   });
+   },()=>{if(!valid(run)||proofRun!==proofRevision)throw Error("Stats compaction scope changed");});
   }catch(error){console.warn("[Stats room compaction]",error);}
   finally{running=false;if(pending)schedule();}
  }

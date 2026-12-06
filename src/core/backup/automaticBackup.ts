@@ -23,7 +23,8 @@ export function setupAutomaticBackup(){
   subscribeSceneItems(changed);
   subscribeSceneReady(changed);
   subscribeSceneMetadata(changed);
-  subscribePlayerChange(changed);
+  let roleSignature:string|undefined;
+  subscribePlayerChange(player=>{const next=JSON.stringify([player.id,player.role]);if(next!==roleSignature){roleSignature=next;changed();}});
   window.addEventListener("storage",event=>{const roomId=OBR.room.id;if(event.key===null||localAllowed("all",roomId,event.key)||event.key===key(roomId)||event.key===statsPresetSignal(roomId)||event.key===privateNotesSignal(roomId)||event.key===reachLibrarySignal(roomId)||LOOT_SYSTEMS.some(system=>event.key===lootLibrarySignal(system)))changed();});
   async function tick(){
    if(running||!dirty)return;
