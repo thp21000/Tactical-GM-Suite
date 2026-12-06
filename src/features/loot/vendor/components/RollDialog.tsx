@@ -275,6 +275,59 @@ export default function RollDialog({
 
 
 
+  useEffect(() => {
+    if (!isOpen) return;
+
+    setMinLevel(Math.max(levelBounds.min, Math.min(initialOptions.minLevel, levelBounds.max)));
+    setMaxLevel(Math.max(levelBounds.min, Math.min(initialOptions.maxLevel, levelBounds.max)));
+    setMinQuantity(Math.max(quantityBounds.min, Math.min(initialOptions.minQuantity, quantityBounds.max)));
+    setMaxQuantity(Math.max(quantityBounds.min, Math.min(initialOptions.maxQuantity, quantityBounds.max)));
+    setMinValuePc(Math.max(valueBounds.min, Math.min(initialOptions.minValuePc, valueBounds.max)));
+    setMaxValuePc(Math.max(valueBounds.min, Math.min(initialOptions.maxValuePc, valueBounds.max)));
+    setSelectedCategories(initialOptions.categories);
+    setAllowDuplicates(initialOptions.allowDuplicates);
+    setAllowMagic(initialOptions.allowMagic);
+    setProbabilityMode(initialOptions.probabilityMode);
+  }, [isOpen, initialOptions, levelBounds.min, levelBounds.max, valueBounds.min, valueBounds.max, quantityBounds.min, quantityBounds.max]);
+
+  function toggleCategory(category: LootCategory) {
+    setSelectedCategories((prev) =>
+      prev.includes(category)
+        ? prev.filter((entry) => entry !== category)
+        : [...prev, category]
+    );
+  }
+
+  function handleSubmit() {
+    if (minLevel < 0 || maxLevel < 0 || minLevel > maxLevel) {
+      onShowAlert(t("roll.maxLevelError"));
+      return;
+    }
+
+    if (minQuantity <= 0 || maxQuantity <= 0 || minQuantity > maxQuantity) {
+      onShowAlert(t("roll.quantityError"));
+      return;
+    }
+
+    if (minValuePc < 0 || maxValuePc < 0 || minValuePc > maxValuePc) {
+      onShowAlert(t("roll.valueError"));
+      return;
+    }
+
+    onConfirm({
+      minLevel,
+      maxLevel,
+      minQuantity,
+      maxQuantity,
+      minValuePc,
+      maxValuePc,
+      categories: selectedCategories,
+      allowDuplicates,
+      allowMagic,
+      probabilityMode,
+    });
+  }
+
   if (!isOpen) {
     return null;
   }

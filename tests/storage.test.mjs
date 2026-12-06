@@ -185,3 +185,16 @@ test("internal modal windows share the native dialog and trigger intrinsic actio
   assert.ok(read(path).includes("<ModalDialog"),path);
  assert.ok(read("src/features/loot/vendor/components/ConfirmModal.tsx").includes("data-dialog-initial-focus"));
 });
+
+test("loot roll modal retains option initialization and validation",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../src/features/loot/vendor/components/RollDialog.tsx",import.meta.url),"utf8");
+ for(const field of ["minLevel","maxLevel","minQuantity","maxQuantity","minValuePc","maxValuePc","categories","allowDuplicates","allowMagic","probabilityMode"])
+  assert.ok(source.includes("initialOptions."+field),field);
+ assert.ok(source.includes("function toggleCategory(category: LootCategory)"));
+ assert.ok(source.includes("function handleSubmit()"));
+ for(const key of ["roll.maxLevelError","roll.quantityError","roll.valueError"])assert.ok(source.includes(key),key);
+ assert.ok(source.includes("onConfirm({"));
+ assert.ok(source.includes("<ModalDialog"));
+ assert.ok(!source.includes("previousHtmlOverflow"));
+});
