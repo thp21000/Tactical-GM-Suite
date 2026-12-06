@@ -19,3 +19,7 @@ Dans l’addon autonome, exporter les tables du système courant en JSON. Dans T
 ## Technique et limites
 
 Sources copiées sous src/features/loot/vendor, chargement différé, thème global pour la palette principale, largeur Owlbear 1150 px sur la route Loot, retour à 560 px sur les autres routes ; hauteur dynamique plafonnée respectivement à 950 et 720 px, stockage et canal isolés. Les anciennes fenêtres de réglages et d’actualités de l’addon autonome ne sont pas reprises. Certaines couleurs et dispositions héritées sont conservées ; les tableaux larges disposent d’un défilement horizontal dédié ; l’éditeur conserve au moins 1210 px pour ses colonnes et actions. La taille réelle dépend de l’espace disponible dans Owlbear. La recette multijoueur et l’ergonomie dans la taille réelle du popover restent à vérifier. Les tests de la suite ne remplacent pas cette recette.
+
+## 0.4.48 — Stockage Loot Tables
+
+Bibliothèques PF2e/D&D par navigateur dans IndexedDB, validation avant migration, contrôle de révision et confirmation des écritures. Export global conserve les clés historiques ; import global restaure les documents locaux. Préférences UI légères restent en localStorage. Tester ancienne bibliothèque, quota, deux fenêtres, import/export, changement de rôle et de système, sauvegardes automatiques. Limite 25 Mio par document et 25 Mio par checkpoint global ; pas de synchronisation entre navigateurs. Broadcast et pagination non modifiés.

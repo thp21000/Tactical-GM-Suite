@@ -1,3 +1,5 @@
+import {LOOT_SYSTEMS,lootLegacyKey,validateLootTables} from "../../features/loot/lootLibraryModel";
+import {collectLootLibrary,restoreLootLibrary} from "../../features/loot/lootLibraryStorage";
 import {assertConditionTextReferences} from "../../features/stats/services/statConditionPrivateText";
 import {PRIVATE_NOTE_KEY,privateNotesKey,readPrivateNoteRef,normalizePrivateNotes,mergePrivateNotes} from "../../features/stats/services/statPrivateNoteModel";
 import {readStoredPrivateNotes,restorePrivateNotes} from "../../features/stats/services/statPrivateNoteStorage";
@@ -45,7 +47,7 @@ export async function collectBackup(scope:BackupScope):Promise<Backup>{
  const local:Record<string,unknown>={};
  const allowed=new Set(localKeys(scope,ctx.roomId));
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&localAllowed(scope,ctx.roomId,k))allowed.add(k);}
- for(const key of allowed){if(key===statsPresetKey(ctx.roomId)||key===privateNotesKey(ctx.roomId)||key===reachLibraryKey(ctx.roomId))continue;const raw=localStorage.getItem(key);local[key]=raw===null?null:JSON.parse(raw);}
+ for(const key of allowed){if(key===statsPresetKey(ctx.roomId)||key===privateNotesKey(ctx.roomId)||key===reachLibraryKey(ctx.roomId)||LOOT_SYSTEMS.some(system=>lootLegacyKey(system)===key))continue;const raw=localStorage.getItem(key);local[key]=raw===null?null:JSON.parse(raw);}
  if(OBR.isAvailable&&(scope==="stats"||scope==="all")){
   const raw=room[ROOM_METADATA_KEYS.STAT_TRACKER_STATE],stored=await readStoredPresets(ctx.roomId);
   local[statsPresetKey(ctx.roomId)]=stored??(legacyPresetSignature(raw)!==undefined?presetsFromLegacy(raw):null);
@@ -63,6 +65,7 @@ export async function collectBackup(scope:BackupScope):Promise<Backup>{
   }
  }
  if(scope==="all"){
+   for(const system of LOOT_SYSTEMS)local[lootLegacyKey(system)]=await collectLootLibrary(system,ctx.roomId);
    local[STORAGE_KEYS.PREFERENCES]=readPreferences();
  }
  const tokens=ctx.items.filter(isSupportedTacticalTokenItem).map(item=>({id:item.id,metadata:pick(item.metadata,tokenKeys[scope]),...(scope==="initiative"||scope==="all"?{visible:item.visible}:{})}));
@@ -78,9 +81,6 @@ export function downloadBackup(backup:Backup,label=""){
 function validateStats(value:unknown){
  if(!record(value)||!Array.isArray(value.tokens)||!Array.isArray(value.groups)||value.tokens.some(t=>!record(t)||typeof t.id!=="string"||!Array.isArray(t.trackers)||t.trackers.some(x=>!record(x)||typeof x.id!=="string"||typeof x.name!=="string"))||value.groups.some(g=>!record(g)||!Array.isArray(g.tokenIds)))throw Error("invalid");
  return normalizeStatTrackerState(value);
-}
-function validateLoot(value:unknown,system:string){
- if(!Array.isArray(value)||value.some(t=>!record(t)||typeof t.id!=="string"||typeof t.name!=="string"||t.system!==system||!Array.isArray(t.items)||t.items.some(i=>!record(i)||typeof i.id!=="string"||typeof i.name!=="string"||typeof i.category!=="string"||typeof i.rarity!=="string"||typeof i.type!=="string"||typeof i.valueCurrency!=="string")))throw Error("invalid");
 }
 export async function prepareRestore(raw:unknown,scope:BackupScope){
  const backup=clean(parseBackup(raw,scope)),ctx=await context();
@@ -134,7 +134,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
    else if(key===STORAGE_KEYS.INITIATIVE_FALLBACK_STATE){backup.local[key]=normalizeEncounter(value);}
    else if(key===STORAGE_KEYS.PREFERENCES){if(!record(value)||!isLanguagePreference(value.language)||!isGameSystemPreference(value.gameSystem)||!record(value.moduleStates))throw Error("invalid");backup.local[key]={...value,moduleSchemaVersion:3};}
    else if(key.startsWith("tgm-calendar.project.")){const result=sanitizeCalendarProject(value);if(!result.ok)throw Error("invalid");backup.local[key]=result.project;}
-   else if(key==="tgm-loot-tables-pf2e"||key==="tgm-loot-tables-dnd5e")validateLoot(value,key.endsWith("pf2e")?"PF2E":"DND5E");
+   else if(key==="tgm-loot-tables-pf2e"||key==="tgm-loot-tables-dnd5e")validateLootTables(value,key.endsWith("pf2e")?"PF2E":"DND5E");
    else if(key.includes("/ui-v1/")){if(!["boolean","string","number"].includes(typeof value))throw Error("invalid");}
    else if(!record(value))throw Error("invalid");
  }
@@ -178,6 +178,8 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  }
  for(const [key,value] of Object.entries(backup.local)){
    if(key===presetKey||key===notesKey||key===reachKey)continue;
+   const lootSystem=LOOT_SYSTEMS.find(system=>lootLegacyKey(system)===key);
+   if(lootSystem){await restoreLootLibrary(lootSystem,fresh.roomId,value);continue;}
    if(key.startsWith("tgm-calendar.project.")&&value!==null){const checked=sanitizeCalendarProject(value);if(!checked.ok)throw Error("invalid");const result=saveCalendarProject(checked.project,key);if(!result.ok)throw Error("storage");}
    else if(value===null)localStorage.removeItem(key);
    else localStorage.setItem(key,JSON.stringify(value));

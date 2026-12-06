@@ -2532,5 +2532,13 @@
   "range.libraryError": "Local library unavailable. Check storage or import a Range backup.",
   "backup.reachLibraryMissing": "This room's reach catalog is missing from this backup or browser.",
   "backup.reachLibraryInvalid": "The reach catalog is invalid. Existing data is preserved.",
-  "backup.reachLibraryConflict": "The local catalog conflicts with the legacy shared data."
+  "backup.reachLibraryConflict": "The local catalog conflicts with the legacy shared data.",
+  "lootAddon.integration.localLibrary": "PF2e and D&D libraries are stored in this browser, across rooms. Export them before switching browsers.",
+  "lootAddon.integration.storageSaveError": "Could not save the change. The last saved data is preserved. Check storage or reload the library.",
+  "lootAddon.integration.storageLoadError": "Local library unavailable or changed in another window. Reload it or restore an export if needed.",
+  "lootAddon.integration.reloadLibrary": "Reload library",
+  "lootAddon.integration.discardEditor": "Reloading the library will discard unsaved editor changes. Continue?",
+  "lootAddon.integration.libraryLoading": "Loading local library…",
+  "lootAddon.integration.librarySaving": "Saving locally…",
+  "lootAddon.integration.importTooLarge": "The selected files exceed 25 MiB in total."
 }

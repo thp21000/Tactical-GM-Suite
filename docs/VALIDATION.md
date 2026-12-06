@@ -121,3 +121,7 @@ Catalogues PF2e/D&D dans IndexedDB par salle, migration GM après validation et 
 ## 0.4.47 — Cache géométrique
 
 Cache de bounds en mémoire par contexte, invalidé sur changement de géométrie native, grille, scène ou rôle. Maximum 512 entrées et huit lectures simultanées par cache ; les résultats obsolètes et repli sans bounds ne sont pas mis en cache. Pas de nouvelle métadonnée ni changement de règles. Vérifier les flèches et cercles pendant déplacements rapides, rotation, redimensionnement, attache, changement de scène/grille/rôle, compte joueur et grande scène. Les gains réels restent à mesurer.
+
+## 0.4.48 — Stockage Loot Tables
+
+Bibliothèques PF2e/D&D par navigateur dans IndexedDB, validation avant migration, contrôle de révision et confirmation des écritures. Export global conserve les clés historiques ; import global restaure les documents locaux. Préférences UI légères restent en localStorage. Tester ancienne bibliothèque, quota, deux fenêtres, import/export, changement de rôle et de système, sauvegardes automatiques. Limite 25 Mio par document et 25 Mio par checkpoint global ; pas de synchronisation entre navigateurs. Broadcast et pagination non modifiés.

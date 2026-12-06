@@ -430,6 +430,7 @@ export function mergeImportedTables(
 
   const normalizedImportedTables = importedTables.map((table) => {
     if (!existingIds.has(table.id)) {
+      existingIds.add(table.id);
       return table;
     }
 

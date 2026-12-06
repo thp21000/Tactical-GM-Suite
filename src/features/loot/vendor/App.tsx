@@ -1,3 +1,6 @@
+import OBR from "@owlbear-rodeo/sdk";
+import {readLootLibrary,commitLootLibrary} from "../lootLibraryStorage";
+import {lootLibrarySignal,type LootLibraryDocument} from "../lootLibraryModel";
 import { useEffect, useRef, useState } from "react";
 import type {
   ImportItemsResult,
@@ -22,10 +25,8 @@ import {
   importItemsFromCsvFile,
   importSingleTableFromCsv,
   importTablesFromFile,
-  loadTables,
   loadUIState,
   mergeImportedTables,
-  saveTables,
   saveUIState,
 } from "./utils/storage";
 import TableList from "./components/TableList";
@@ -171,7 +172,9 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
   const { language, t } = useI18n();
   const [initialUIState] = useState(() => loadUIState(currentSystem));
 
-  const [tables, setTables] = useState<LootTable[]>(() => loadTables(currentSystem));
+  const [tables, setTables] = useState<LootTable[]>([]);
+  const [libraryReady,setLibraryReady]=useState(false),[libraryBusy,setLibraryBusy]=useState(false),[libraryError,setLibraryError]=useState(false),[libraryReload,setLibraryReload]=useState(0);
+  const libraryRef=useRef<LootLibraryDocument|null>(null),saving=useRef(false),libraryGeneration=useRef(0);
   const [editingTableId, setEditingTableId] = useState<string | null>(null);
   const [rollingTableId, setRollingTableId] = useState<string | null>(null);
   const [lastRollTableId, setLastRollTableId] = useState<string | null>(null);
@@ -210,7 +213,40 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
   const [transferImportMode, setTransferImportMode] = useState<ImportMode>("append");
 
 
-  useEffect(() => { if(playerRole==="GM")saveTables(tables,currentSystem); }, [tables,currentSystem,playerRole]);
+  useEffect(()=>{
+    let active=true;
+    const run=++libraryGeneration.current;
+    libraryRef.current=null;setTables([]);setLibraryReady(false);setLibraryError(false);
+    setEditingTableId(null);setRollingTableId(null);setRollResult(null);setRollHistory([]);setLastRollTableId(null);setTableIdToDelete(null);setIsTransferModalOpen(false);
+    const roomId=owlbearContext.roomId;
+    if(playerRole!=="GM"||!roomId)return;
+    void readLootLibrary(currentSystem,roomId).then(doc=>{
+      if(!active||run!==libraryGeneration.current)return;
+      libraryRef.current=doc;setTables(doc.tables);setLibraryReady(true);
+    }).catch(error=>{console.warn("[Loot library load]",error);if(active)setLibraryError(true);});
+    const changed=(event:StorageEvent)=>{
+      if(event.key!==lootLibrarySignal(currentSystem)&&event.key!==null)return;
+      // Do not discard an active editor. A stale revision cannot commit.
+      if(active){setLibraryError(true);}
+    };
+    window.addEventListener("storage",changed);
+    return()=>{active=false;libraryGeneration.current++;libraryRef.current=null;window.removeEventListener("storage",changed);};
+  },[currentSystem,playerRole,owlbearContext.roomId,libraryReload]);
+
+  async function commitTables(change:LootTable[]|((prior:LootTable[])=>LootTable[])):Promise<boolean>{
+    const doc=libraryRef.current,roomId=owlbearContext.roomId,run=libraryGeneration.current;
+    if(!doc||!roomId||playerRole!=="GM"||saving.current||libraryError)return false;
+    saving.current=true;setLibraryBusy(true);
+    try{
+      const next=await commitLootLibrary(currentSystem,roomId,doc.revision,typeof change==="function"?change(doc.tables):change);
+      if(run!==libraryGeneration.current)return false;
+      libraryRef.current=next;setTables(next.tables);return true;
+    }catch(error){
+      console.warn("[Loot library save]",error);
+      if(run===libraryGeneration.current){setAlertMessage(t("integration.storageSaveError"));if(error instanceof Error&&error.message==="lootLibraryConflict")setLibraryError(true);}
+      return false;
+    }finally{saving.current=false;setLibraryBusy(false);}
+  }
 
   useEffect(() => {
     saveUIState({
@@ -236,7 +272,8 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
 
   useEffect(() => {
     let unsubscribeRoom: (() => void) | null = null;
-    let active = true;
+    let active = true,roleEvent=false;
+    const offRole=OBR.player.onChange(player=>{roleEvent=true;if(active){setPlayerRole(player.role);if(player.role!=="GM"){libraryGeneration.current++;libraryRef.current=null;setTables([]);setLibraryReady(false);}}});
 
     async function initOwlbearContext() {
       const roomId = await getOwlbearRoomId();
@@ -248,7 +285,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
         isOwlbearReady: true,
         roomId,
       });
-      setPlayerRole(role);
+      if(!roleEvent)setPlayerRole(role);
       setLocalRoomState(currentRoomState);
 
       await setRoomState({lastOpenedAt:new Date().toISOString()});
@@ -265,7 +302,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
     });
 
     return () => {
-      active = false;
+      active = false;offRole();
       if (unsubscribeRoom) {
         unsubscribeRoom();
       }
@@ -273,7 +310,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
   }, []);
 
 
-  function handleCreateTable() {
+  async function handleCreateTable() {
     const now = new Date().toISOString();
 
     const newTable: LootTable = {
@@ -285,7 +322,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
       updatedAt: now,
     };
 
-    setTables((prev) => [...prev, newTable]);
+    if(!await commitTables(prev=>[...prev,newTable]))return;
     setEditingTableId(newTable.id);
   }
 
@@ -293,14 +330,14 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
     setTableIdToDelete(tableId);
   }
 
-  function confirmDeleteTable() {
+  async function confirmDeleteTable() {
     if (!tableIdToDelete) {
       return;
     }
 
     const tableId = tableIdToDelete;
 
-    setTables((prev) => prev.filter((table) => table.id !== tableId));
+    if(!await commitTables(prev=>prev.filter(table=>table.id!==tableId)))return;
 
     if (editingTableId === tableId) {
       setEditingTableId(null);
@@ -374,12 +411,12 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
     pushHistory(result);
   }
 
-  function handleDuplicateTable(tableId: string) {
+  async function handleDuplicateTable(tableId: string) {
     const table = tables.find((entry) => entry.id === tableId);
     if (!table) return;
 
     const duplicated = duplicateTable(table);
-    setTables((prev) => [...prev, duplicated]);
+    if(!await commitTables(prev=>[...prev,duplicated]))return;
     setAlertMessage(t("app.tableDuplicated", { name: duplicated.name }));
   }
 
@@ -399,10 +436,8 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
     setAlertMessage(t("app.exportCsvReady", { name: table.name }));
   }
 
-  function handleSaveEditedTable(updatedTable: LootTable) {
-    setTables((prev) =>
-      prev.map((table) => (table.id === updatedTable.id ? updatedTable : table))
-    );
+  async function handleSaveEditedTable(updatedTable: LootTable) {
+    if(!await commitTables(prev=>prev.map(table=>table.id===updatedTable.id?updatedTable:table)))return;
     setEditingTableId(null);
     setAlertMessage(t("app.tableSaved", { name: updatedTable.name }));
   }
@@ -411,7 +446,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
     setEditingTableId(null);
   }
 
-  function importItemsIntoTable(
+  async function importItemsIntoTable(
     tableId: string,
     importedItems: LootItem[],
     mode: ImportMode
@@ -435,7 +470,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
       mode
     );
 
-    setTables((prev) =>
+    if(!await commitTables((prev) =>
       prev.map((table) =>
         table.id === tableId
           ? {
@@ -445,7 +480,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
             }
           : table
       )
-    );
+    ))return;
 
     const baseMessage = merged.replaced
       ? t("app.importDoneReplace", { count: merged.importedCount })
@@ -588,14 +623,19 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
 
   async function handleTransferFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
+    const importRevision=libraryRef.current?.revision,importGeneration=libraryGeneration.current;
+    const stillCurrent=()=>libraryGeneration.current===importGeneration&&libraryRef.current?.revision===importRevision;
 
     if (files.length === 0) {
       return;
     }
 
     try {
+      if(!libraryReady||libraryBusy||libraryError||playerRole!=="GM")return;
+      if(files.reduce((n,file)=>n+file.size,0)>25*1024*1024){setAlertMessage(t("integration.importTooLarge"));return;}
       if (transferFormat === "json" && transferScope === "global") {
         const importedTables = (await Promise.all(files.map((file) => importTablesFromFile(file)))).flat();
+        if(!stillCurrent()){setAlertMessage(t("integration.storageLoadError"));return;}
         if(importedTables.some(table=>table.system!==currentSystem)){setAlertMessage(t("integration.systemMismatch"));return;}
         const importedTablesForSystem = importedTables.map((table) => ({
           ...table,
@@ -605,11 +645,11 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
             type: item.type ?? "Aucun",
           })),
         }));
-        const mergedTables = mergeImportedTables(tables, importedTablesForSystem);
-        setTables(mergedTables);
+        if(!await commitTables(prev=>mergeImportedTables(prev,importedTablesForSystem)))return;
         setAlertMessage(t("app.importTablesSuccess", { count: importedTables.length }));
       } else if (transferFormat === "json" && transferScope === "new-table") {
         const importedTables = (await Promise.all(files.map((file) => importTablesFromFile(file)))).flat();
+        if(!stillCurrent()){setAlertMessage(t("integration.storageLoadError"));return;}
         if(importedTables.some(table=>table.system!==currentSystem)){setAlertMessage(t("integration.systemMismatch"));return;}
 
         if (importedTables.length === 0) {
@@ -630,7 +670,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
           updatedAt: now,
         }));
 
-        setTables((prev) => [...prev, ...newTables]);
+        if(!await commitTables(prev=>[...prev,...newTables]))return;
         setAlertMessage(
           newTables.length === 1
             ? t("app.importNewTableFromJson", { name: newTables[0].name })
@@ -640,7 +680,8 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
         const importedTables = await Promise.all(
           files.map((file) => importSingleTableFromCsv(file, undefined, currentSystem))
         );
-        setTables((prev) => [...prev, ...importedTables]);
+        if(!stillCurrent()){setAlertMessage(t("integration.storageLoadError"));return;}
+        if(!await commitTables(prev=>[...prev,...importedTables]))return;
         setAlertMessage(
           importedTables.length === 1
             ? t("app.importCsvTable", { name: importedTables[0].name })
@@ -650,7 +691,8 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
         const importedTables = await Promise.all(
           files.map((file) => importSingleTableFromCsv(file, undefined, currentSystem))
         );
-        setTables((prev) => [...prev, ...importedTables]);
+        if(!stillCurrent()){setAlertMessage(t("integration.storageLoadError"));return;}
+        if(!await commitTables(prev=>[...prev,...importedTables]))return;
         setAlertMessage(
           importedTables.length === 1
             ? t("app.importNewTableFromCsv", { name: importedTables[0].name })
@@ -664,6 +706,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
 
         if (transferFormat === "json") {
           const importedTables = (await Promise.all(files.map((file) => importTablesFromFile(file)))).flat();
+        if(!stillCurrent()){setAlertMessage(t("integration.storageLoadError"));return;}
         if(importedTables.some(table=>table.system!==currentSystem)){setAlertMessage(t("integration.systemMismatch"));return;}
           const importedItems = importedTables.flatMap((table) => table.items);
 
@@ -672,12 +715,13 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
             return;
           }
 
-          importItemsIntoTable(transferTableId, importedItems, transferImportMode);
+          await importItemsIntoTable(transferTableId, importedItems, transferImportMode);
         } else {
           const importedItems = (
             await Promise.all(files.map((file) => importItemsFromCsvFile(file, currentSystem)))
           ).flat();
-          importItemsIntoTable(transferTableId, importedItems, transferImportMode);
+          if(!stillCurrent()){setAlertMessage(t("integration.storageLoadError"));return;}
+          await importItemsIntoTable(transferTableId, importedItems, transferImportMode);
         }
       } else {
         setAlertMessage(t("app.transfer.unavailable"));
@@ -732,7 +776,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
       ? null
       : tables.find((table) => table.id === rollingTableId) ?? null;
 
-  const canManageTables = playerRole === "GM";
+  const canManageTables = playerRole === "GM"&&libraryReady&&!libraryBusy&&!libraryError;
 
   return (
     <div
@@ -762,9 +806,13 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
           <h1 style={{ ...typography.pageTitle, marginBottom: "4px" }}>{t("app.title")}</h1>
 
           <p style={{ ...typography.pageSubtitle, marginBottom: "14px" }}>
-            {t("app.subtitle")} ({tables.length})
+            {t("app.subtitle")} ({playerRole==="GM"?tables.length:0})
           </p>
 
+          {playerRole==="GM"?<p style={typography.pageSubtitle}>{t("integration.localLibrary")}</p>:null}
+          {playerRole==="GM"&&libraryError?<p role="alert">{t("integration.storageLoadError")} <button type="button" disabled={libraryBusy} style={buttons.secondary} onClick={()=>{if(editingTableId&&!window.confirm(t("integration.discardEditor")))return;setLibraryReload(n=>n+1);}}>{t("integration.reloadLibrary")}</button></p>:null}
+          {playerRole==="GM"&&!libraryReady&&!libraryError?<p role="status">{t("integration.libraryLoading")}</p>:null}
+          {libraryBusy?<p role="status">{t("integration.librarySaving")}</p>:null}
           {canManageTables ? (
             <div style={{ ...layout.topBar, marginBottom: "14px" }}>
               <button onClick={handleCreateTable} style={buttons.primary}>
@@ -785,7 +833,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
           />
 
           <div style={{ width: "100%", maxWidth: "100%", minWidth:0 }}>
-            <TableList
+            {playerRole==="GM"&&libraryReady?<div aria-busy={libraryBusy} style={{pointerEvents:libraryBusy?"none":undefined}}><TableList
               key={currentSystem}
               tables={tables}
               editingTableId={editingTableId}
@@ -807,7 +855,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
               onItemSortModesChange={setItemSortModes}
               canManageTables={canManageTables}
               currentSystem={currentSystem}
-            />
+            /></div>:null}
 
             <div
               style={{
@@ -874,7 +922,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
         </div>
 
       <Modal
-        isOpen={isTransferModalOpen}
+        isOpen={playerRole==="GM"&&isTransferModalOpen}
         title={t("app.transfer.title")}
         onClose={closeTransferModal}
         footer={
@@ -972,7 +1020,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
 
       <RollDialog
         key={currentSystem+"-roll"}
-        isOpen={rollingTable !== null}
+        isOpen={playerRole==="GM"&&rollingTable !== null}
         currentSystem={currentSystem}
         tableName={rollingTable?.name ?? ""}
         tableItems={rollingTable?.items ?? []}
@@ -987,7 +1035,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
 
       <ResultDialog
         key={currentSystem+"-result"}
-        isOpen={rollResult !== null}
+        isOpen={playerRole==="GM"&&rollResult !== null}
         result={rollResult}
         history={rollHistory}
         onClose={handleCloseResultDialog}
@@ -998,7 +1046,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
       />
 
       <ConfirmModal
-        isOpen={tableIdToDelete !== null}
+        isOpen={playerRole==="GM"&&tableIdToDelete !== null}
         title={t("app.delete.title")}
         message={t("app.delete.message")}
         confirmLabel={t("app.delete.confirm")}

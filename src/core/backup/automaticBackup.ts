@@ -1,3 +1,4 @@
+import {LOOT_SYSTEMS,lootLibrarySignal} from "../../features/loot/lootLibraryModel";
 import {reachLibrarySignal} from "../../features/range/services/reachLibraryDocument";
 import {privateNotesSignal} from "../../features/stats/services/statPrivateNoteModel";
 import OBR from "@owlbear-rodeo/sdk";
@@ -22,7 +23,7 @@ export function setupAutomaticBackup(){
   OBR.scene.onReadyChange(changed);
   OBR.scene.onMetadataChange(changed);
   OBR.player.onChange(changed);
-  window.addEventListener("storage",event=>{const roomId=OBR.room.id;if(event.key===null||localAllowed("all",roomId,event.key)||event.key===key(roomId)||event.key===statsPresetSignal(roomId)||event.key===privateNotesSignal(roomId)||event.key===reachLibrarySignal(roomId))changed();});
+  window.addEventListener("storage",event=>{const roomId=OBR.room.id;if(event.key===null||localAllowed("all",roomId,event.key)||event.key===key(roomId)||event.key===statsPresetSignal(roomId)||event.key===privateNotesSignal(roomId)||event.key===reachLibrarySignal(roomId)||LOOT_SYSTEMS.some(system=>event.key===lootLibrarySignal(system)))changed();});
   async function tick(){
    if(running||!dirty)return;
    running=true;

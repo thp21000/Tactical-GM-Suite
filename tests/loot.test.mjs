@@ -69,3 +69,29 @@ test("Initiative borders stay continuous and compact backup controls live in sha
  const shell=readFileSync(new URL("../src/shared/components/AppShell.tsx",import.meta.url),"utf8");
  assert.ok(shell.includes('<footer className="app-footer">'));assert.ok(shell.includes('scope={route} compact'));
 });
+
+test("loot IndexedDB migration preserves both systems and rejects invalid or missing migrated data",async()=>{
+ const {chooseLootDocument,changeLootDocument,validateLootTables,lootDocumentKey,lootLegacyKey}=await import("../src/features/loot/lootLibraryModel.ts");
+ const table=system=>({id:"a",name:"Trésor",system,items:[{id:"b",name:"Épée",url:"",level:1,category:"Armes",magic:false,type:"Aucun",rarity:"Courant",valueAmount:2,valueCurrency:"po"}],createdAt:"2026-12-06",updatedAt:"2026-12-06"});
+ const legacy=[table("PF2E")],doc=chooseLootDocument(undefined,JSON.stringify(legacy),false,"PF2E",()=>"r1");
+ assert.deepEqual(doc.tables,legacy);assert.equal(doc.revision,"r1");
+ assert.deepEqual(chooseLootDocument(doc,null,true,"PF2E",()=>"r2"),doc);
+ assert.throws(()=>chooseLootDocument(undefined,null,true,"PF2E",()=>"r2"),/lootLibraryMissing/);
+ assert.throws(()=>chooseLootDocument(doc,"[]",true,"PF2E",()=>"r2"),/lootLibraryConflict/);
+ assert.throws(()=>validateLootTables([table("DND5E")],"PF2E"),/lootLibraryInvalid/);
+ assert.throws(()=>validateLootTables([...legacy,...legacy],"PF2E"),/lootLibraryInvalid/);
+ assert.throws(()=>validateLootTables([{...legacy[0],items:[...legacy[0].items,...legacy[0].items]}],"PF2E"),/lootLibraryInvalid/);
+ assert.notEqual(lootDocumentKey("PF2E"),lootDocumentKey("DND5E"));assert.equal(lootLegacyKey("PF2E"),"tgm-loot-tables-pf2e");
+ const next=changeLootDocument(doc,"PF2E","r1",[{...legacy[0],name:"New"}],()=>"r2");
+ assert.equal(next.revision,"r2");assert.throws(()=>changeLootDocument(next,"PF2E","r1",legacy,()=>"r3"),/lootLibraryConflict/);
+ assert.equal(changeLootDocument(doc,"PF2E","r1",legacy,()=>"r3").revision,"r1");
+});
+test("loot production UI loads after GM authorization and commits explicitly",()=>{
+ const app=readFileSync(new URL("../src/features/loot/vendor/App.tsx",import.meta.url),"utf8");
+ assert.ok(!app.includes("saveTables(tables,currentSystem)"));
+ assert.ok(app.includes('if(playerRole!=="GM"||!roomId)return;'));
+ assert.ok(app.includes("await commitLootLibrary("));
+ const backup=readFileSync(new URL("../src/core/backup/backupService.ts",import.meta.url),"utf8");
+ assert.ok(backup.includes("await collectLootLibrary(system,ctx.roomId)"));
+ assert.ok(backup.includes("await restoreLootLibrary(lootSystem,fresh.roomId,value)"));
+});

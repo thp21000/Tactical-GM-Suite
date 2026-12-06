@@ -2532,5 +2532,13 @@
   "range.libraryError": "Bibliothèque locale indisponible. Vérifiez le stockage ou importez une sauvegarde Distances.",
   "backup.reachLibraryMissing": "Le catalogue de portée de cette salle n’est pas présent dans cette sauvegarde ou ce navigateur.",
   "backup.reachLibraryInvalid": "Le catalogue de portée est invalide. Les données existantes sont conservées.",
-  "backup.reachLibraryConflict": "Le catalogue local et les anciennes données partagées sont en conflit."
+  "backup.reachLibraryConflict": "Le catalogue local et les anciennes données partagées sont en conflit.",
+  "lootAddon.integration.localLibrary": "Les bibliothèques PF2e et D&D sont conservées dans ce navigateur, toutes salles confondues. Exportez-les avant de changer de navigateur.",
+  "lootAddon.integration.storageSaveError": "Impossible d’enregistrer la modification. Les dernières données enregistrées sont conservées. Vérifiez le stockage ou rechargez la bibliothèque.",
+  "lootAddon.integration.storageLoadError": "Bibliothèque locale indisponible ou modifiée dans une autre fenêtre. Rechargez-la ou restaurez un export si nécessaire.",
+  "lootAddon.integration.reloadLibrary": "Recharger la bibliothèque",
+  "lootAddon.integration.discardEditor": "Recharger la bibliothèque abandonnera les modifications non enregistrées de l’éditeur. Continuer ?",
+  "lootAddon.integration.libraryLoading": "Chargement de la bibliothèque locale…",
+  "lootAddon.integration.librarySaving": "Enregistrement local…",
+  "lootAddon.integration.importTooLarge": "Les fichiers sélectionnés dépassent 25 Mio au total."
 }
