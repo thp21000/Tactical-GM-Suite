@@ -1,3 +1,4 @@
+import {compactInitiativeState} from "../../features/initiative/services/initiativeRoomCompaction";
 import {compactRoomStatsState,compactStatRoomSettings} from "../../features/stats/services/statRoomCompaction";
 import {LOOT_SYSTEMS,lootLegacyKey,validateLootTables} from "../../features/loot/lootLibraryModel";
 import {collectLootLibrary,restoreLootLibrary} from "../../features/loot/lootLibraryStorage";
@@ -106,7 +107,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
    const state=normalizeEncounter(room[initKey]);
    if(state.rulesSystem&&state.rulesSystem!==backup.gameSystem)throw Error("systemMismatch");
    if(state.participants.some(p=>p.sourceItemId&&!ctx.items.some(i=>i.id===p.sourceItemId)))throw Error("sceneMismatch");
-   room[initKey]=state;
+   room[initKey]=compactInitiativeState(state);
  }
  if(OBR.isAvailable&&(scope==="range"||scope==="all")){
   const key=reachLibraryKey(ctx.roomId),prepared=prepareReachLibraryRestore(room[rangeKey],backup.local[key],ctx.room[rangeKey]);

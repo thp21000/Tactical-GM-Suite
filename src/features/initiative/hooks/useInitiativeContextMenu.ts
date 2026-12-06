@@ -1,4 +1,4 @@
-import {subscribeSceneReady,subscribeSceneItems} from "../../../core/obr/sdkEvents";
+import {subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../../core/obr/sdkEvents";
 import {subscribeGameSystem} from "../../../core/preferences/roomGameSystem";
 import OBR from "@owlbear-rodeo/sdk";
 import {INITIATIVE_CONTEXT_MENU_ID} from "../initiativeConstants";
@@ -29,6 +29,9 @@ export function setupInitiativeContextMenu():void{
    });
    subscribeGameSystem(()=>schedule());
    subscribeSceneReady(ready=>{if(ready){signature="";schedule();}});
+   let lastRole:string|undefined;
+   subscribePlayerChange(player=>{if(player.role===lastRole)return;lastRole=player.role;if(player.role==="GM")schedule();});
+   void OBR.player.getRole().then(role=>{if(lastRole===undefined)lastRole=role;}).catch(()=>undefined);
    schedule();
  });
 }

@@ -365,3 +365,39 @@ test("verified copies reduce the measured room budget without touching other mod
  assert.ok(planned.usage.groups.stats<300);
  console.log("Stats synthetic room bytes:",roomUsage(old).groups.stats,"->",planned.usage.groups.stats);
 });
+
+import {compactInitiativeState,initiativeStateSignature,planInitiativeCompaction} from "../src/features/initiative/services/initiativeRoomCompaction.ts";
+import {normalizeEncounter,addParticipants,startCombat,stepEncounter,activeParticipant,endCombat,visibleParticipants} from "../src/features/initiative/services/initiativeEncounter.ts";
+import {createEmptyEncounter} from "../src/features/initiative/services/initiativeParticipants.ts";
+test("initiative sparse room payload restores complete runtime state in both systems",()=>{
+ for(const rulesSystem of ["PF2E","DND5E"]){
+  const base={...createEmptyEncounter(),rulesSystem};
+  const encounter=addParticipants(base,[
+   {sourceItemId:"hero",name:"Héros",type:"pc",initiative:21,conditions:[]},
+   {sourceItemId:"guard1",name:"Garde 1",type:"enemy",initiative:16,conditions:[],groupId:"guards",groupName:"Gardes",dndTieOrder:2,dndZeroPolicy:"keep"},
+   {sourceItemId:"guard2",name:"Garde 2",type:"enemy",initiative:16,conditions:["Effrayé"],groupId:"guards",groupName:"Gardes",isActive:false,isHiddenFromPlayers:true,notes:"Ne pas effacer",dndTieOrder:2,dndZeroPolicy:"dead"},
+   {name:"Manuel",type:"npc",initiative:9,conditions:[]}
+  ]);
+  let state=stepEncounter(startCombat(encounter),1);
+  state={...state,participants:state.participants.map(p=>p.name==="Manuel"?{...p,isDefeated:true,unknownField:"preserved"}:p),turnRange:{key:"test",sourceItemId:"guard1",arrows:false,reachId:null}};
+  const before=JSON.stringify(state),sparse=compactInitiativeState(state);
+  assert.equal(JSON.stringify(state),before);
+  assert.deepEqual(normalizeEncounter(sparse),normalizeEncounter(state));
+  assert.equal(initiativeStateSignature(normalizeEncounter(sparse)),initiativeStateSignature(normalizeEncounter(state)));
+  assert.equal(activeParticipant(normalizeEncounter(sparse))?.id,activeParticipant(state)?.id);
+  assert.deepEqual(visibleParticipants(normalizeEncounter(sparse),false),visibleParticipants(normalizeEncounter(state),false));
+  assert.deepEqual(endCombat(normalizeEncounter(sparse)).participants.map(p=>p.id),endCombat(normalizeEncounter(state)).participants.map(p=>p.id));
+  assert.equal(sparse.participants.find(p=>p.name==="Garde 2").isActive,false);
+  assert.equal(sparse.participants.find(p=>p.name==="Garde 2").isHiddenFromPlayers,true);
+  assert.equal(sparse.participants.find(p=>p.name==="Manuel").isDefeated,true);
+  assert.equal(sparse.participants.find(p=>p.name==="Garde 1").isActive,undefined);
+  assert.equal(sparse.participants.find(p=>p.name==="Héros").conditions,undefined);
+  assert.deepEqual(sparse.turnRange,state.turnRange);
+  assert.ok(jsonBytes(state)-jsonBytes(sparse)>=200);
+  assert.equal(planInitiativeCompaction(sparse),undefined);
+  assert.deepEqual(planInitiativeCompaction(state),sparse);
+  console.log("Initiative synthetic "+rulesSystem+" bytes:",jsonBytes(state),"->",jsonBytes(sparse));
+ }
+ assert.equal(planInitiativeCompaction(undefined),undefined);
+ assert.throws(()=>compactInitiativeState({participants:[]}),/Invalid initiative encounter/);
+});

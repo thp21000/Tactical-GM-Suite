@@ -1,6 +1,7 @@
+import {compactInitiativeState,initiativeStateSignature,planInitiativeCompaction} from "./initiativeRoomCompaction";
 import {subscribeRoomMetadata,subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {planRoomWrite} from "../../../core/storage/roomBudget";
-import {readRoomMetadata,writeRoomMetadata} from "../../../core/obr/roomGateway";
+import {readRoomMetadata,writeRoomMetadata,updateRoomMetadata} from "../../../core/obr/roomGateway";
 import {roomGameSystem} from "../../../core/preferences/roomGameSystem";
 import {readPreferences} from "../../../core/storage/preferences";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
@@ -34,7 +35,7 @@ export function subscribeToInitiativeState(onChange:(state:InitiativeEncounterSt
     try{
       const state=fromMetadata(metadata);
       if(!state)return;
-      const signature=JSON.stringify(state);
+      const signature=initiativeStateSignature(state);
       if(signature===previous)return;
       previous=signature;onChange(state);
     }catch(error){console.warn("[Initiative metadata]",error);}
@@ -58,16 +59,28 @@ export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>I
     const snapshot=await readInitiativeSceneSnapshot();
     const refreshed=refreshEncounterFromSnapshot(current,system,snapshot);
     const next=clearChangedTurnRange(current,refreshEncounterFromSnapshot(change(refreshed),system,snapshot));
-    // Reject a known oversized encounter before altering token visibility.
-    if(metadata)planRoomWrite(metadata,{[key]:next});
+    const changed=next!==current&&initiativeStateSignature(next)!==initiativeStateSignature(current);
+    const raw=metadata?.[key];
+    const compacted=metadata?(changed?compactInitiativeState(next):planInitiativeCompaction(raw)):undefined;
+    // Check the actual persisted payload, not the expanded runtime model.
+    if(metadata&&compacted)planRoomWrite(metadata,{[key]:compacted});
     if(!valid())throw Error("Initiative: scene changed");
     if(snapshot)await syncInitiativeItems(current,next,snapshot,valid);
-    if(next===current||JSON.stringify(next)===JSON.stringify(current))return current;
+    if(!changed){
+      // Existing scene reconciliation also migrates old verbose records.
+      // Compare inside the room lock: never overwrite a concurrent encounter.
+      if(metadata&&compacted&&valid())await updateRoomMetadata(latest=>{
+        if(!valid()||initiativeStateSignature(latest[key])!==initiativeStateSignature(raw))return {};
+        const patch=planInitiativeCompaction(latest[key]);
+        return patch?{[key]:patch}:{};
+      });
+      return current;
+    }
     if(OBR.isAvailable){
       if(OBR.room.id!==roomId||await OBR.player.getRole()!=="GM")throw Error("Initiative: GM permission required");
       if(!valid())throw Error("Initiative: scene changed");
       // JSON round-trip omits undefined optional properties before SDK validation.
-      await writeRoomMetadata({[key]:JSON.parse(JSON.stringify(next))});
+      await writeRoomMetadata({[key]:JSON.parse(JSON.stringify(compacted))});
     }else if(!writeJson(STORAGE_KEYS.INITIATIVE_FALLBACK_STATE,next))throw Error("Initiative storage unavailable");
     return next;
     }finally{offScene();}
