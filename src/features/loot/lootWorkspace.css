@@ -5,9 +5,9 @@
 .loot-workspace .loot-table-list,.loot-workspace .loot-table-card{width:100%;min-width:0;max-width:100%;}
 .loot-workspace .loot-table-card{overflow-wrap:anywhere;}
 .loot-workspace .loot-grid-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;}
-.loot-workspace .loot-editor-grid{width:100%;min-width:1210px;}
+.loot-workspace .loot-editor-grid{width:100%;}
 .loot-workspace .loot-editor-grid>div{min-width:0;}
-.loot-workspace .loot-editor-grid .loot-editor-row>div:last-child{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:8px;min-width:152px;}
+.loot-workspace .loot-editor-grid .loot-editor-row>div:last-child{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:6px;min-width:0;}
 .loot-workspace .loot-editor-grid .loot-editor-row>div:last-child>button{flex:0 0 auto;}
 .loot-workspace .loot-grid-scroll::-webkit-scrollbar{height:10px;}
 .loot-workspace .loot-grid-scroll:focus-visible{outline:2px solid var(--tgm-obr-accent,#8b7cf6);outline-offset:-2px;}
@@ -50,3 +50,23 @@
 .loot-dialog-body p{overflow-wrap:anywhere;}
 .loot-dialog-body>.loot-dialog-section{display:grid;gap:8px;padding:8px;border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-md);background:var(--tgm-ui-glass-soft);}
 @media(max-width:520px){.loot-card-rolls{flex:1 1 100%;justify-content:flex-start;}}
+
+/* Action shortcuts share SectionTabs' visual grammar without pretending
+   that momentary actions are persistent navigation tabs. */
+#root .loot-workspace .loot-top-actions>button[aria-expanded=true]{
+ background:var(--tgm-obr-overlay-active);color:var(--tgm-obr-text);
+ box-shadow:inset 0 -2px 0 var(--tgm-obr-accent);
+}
+.loot-card-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;}
+.loot-card-controls[data-expanded=true]{position:sticky;top:0;z-index:3;background:var(--tgm-obr-surface);border-radius:var(--tgm-ui-radius-md);padding:4px;}
+.loot-expanded-items{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;max-width:100%;border-top:1px solid var(--tgm-obr-border);padding-top:7px;}
+.loot-preview-toolbar{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:6px;min-width:0;}
+.loot-preview-sort{display:block;min-width:0;width:min(100%,240px);}
+.loot-preview-toolbar .loot-pagination{margin:0;}
+.loot-preview-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;width:100%;}
+.loot-preview-row{display:grid;gap:6px;align-items:center;padding:8px;border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-sm);background:var(--tgm-obr-overlay);font-size:12px;min-width:0;}
+.loot-preview-row>div{min-width:0;overflow-wrap:anywhere;white-space:normal;}
+.loot-preview-header{border-color:transparent;background:transparent;color:var(--tgm-obr-text-muted);font-size:11px;font-weight:650;}
+.loot-editor-grid .loot-editor-row>div{min-width:0;overflow-wrap:anywhere;}
+/* Keep all horizontal scrolling inside the data grid, not the card. */
+.loot-app,.loot-main,.loot-table-list,.loot-table-card{max-width:100%;min-width:0;}

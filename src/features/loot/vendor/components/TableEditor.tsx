@@ -92,10 +92,10 @@ const DND5E_RARITY_OPTIONS: LootRarity[] = [
 ];
 
 const EDITOR_ITEM_GRID_TEMPLATE_PF2E =
-  "minmax(220px, 300px) minmax(160px, 220px) 86px 130px 96px 130px 160px 152px";
+  "minmax(170px,1.6fr) minmax(140px,1.2fr) 60px minmax(112px,1fr) 70px minmax(100px,0.8fr) 132px 130px";
 const EDITOR_ITEM_GRID_TEMPLATE_DND5E =
-  "minmax(220px, 300px) minmax(160px, 220px) 130px 130px 130px 160px 152px";
-const EDITOR_ITEM_MIN_WIDTH = "1210px";
+  "minmax(170px,1.6fr) minmax(140px,1.2fr) minmax(112px,1fr) minmax(112px,1fr) minmax(100px,0.8fr) 132px 130px";
+const EDITOR_ITEM_MIN_WIDTH = "980px";
 
 function createEmptyItem(): EditableLootItem {
   return {
@@ -501,18 +501,20 @@ export default function TableEditor({
       </div>}
       <LootPagination kind="items" total={items.length} page={range.page} size={LOOT_ITEMS_PER_PAGE} onChange={setPage} />
       <div className="loot-grid-scroll" tabIndex={0} aria-label={name}>
-      <div className="loot-editor-grid">
+      <div className="loot-editor-grid" style={{minWidth:EDITOR_ITEM_MIN_WIDTH}}>
       <div
         style={{
           display: "grid",
           gridTemplateColumns: editorItemGridTemplate,
-          gap: "8px",
+          gap: "6px",
           alignItems: "center",
-          padding: "10px",
-          marginBottom: "8px",
+          padding: "8px",
+          border: "1px solid transparent",
+          marginBottom: "6px",
           fontWeight: "bold",
           color: colors.textSoft,
-          minWidth: EDITOR_ITEM_MIN_WIDTH,
+          width: "100%",
+          minWidth: 0,
           textAlign: "center",
         }}
       >
@@ -537,13 +539,14 @@ export default function TableEditor({
                 style={{
                   display: "grid",
                   gridTemplateColumns: editorItemGridTemplate,
-                  gap: "8px",
+                  gap: "6px",
                   alignItems: "center",
-                  padding: "10px",
+                  padding: "8px",
                   border: `1px solid ${colors.borderSoft}`,
                   borderRadius: radius.md,
                   background: colors.cardBgAlt,
-                  minWidth: EDITOR_ITEM_MIN_WIDTH,
+                  width: "100%",
+          minWidth: 0,
                 }}
               >
                 <input
@@ -708,13 +711,14 @@ export default function TableEditor({
               style={{
                 display: "grid",
                 gridTemplateColumns: editorItemGridTemplate,
-                gap: "8px",
+                gap: "6px",
                 alignItems: "center",
-                padding: "10px",
+                padding: "8px",
                 border: `1px solid ${colors.borderSoft}`,
                 borderRadius: radius.md,
                 background: colors.cardBgAlt,
-                minWidth: EDITOR_ITEM_MIN_WIDTH,
+                width: "100%",
+          minWidth: 0,
                 textAlign: "center",
               }}
             >

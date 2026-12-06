@@ -258,3 +258,34 @@ test("loot uses the common workspace and retains its dedicated editor and roll a
  assert.ok(!style.includes('width: "76px"'));
  assert.ok(style.includes("var(--tgm-ui-danger-soft)"));
 });
+
+test("loot shortcuts and expanded table controls are outside horizontal scroll",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const app=read("src/features/loot/vendor/App.tsx");
+ assert.ok(app.includes('className="tgm-section-tabs loot-top-actions"'));
+ assert.ok(app.includes("onClick={handleCreateTable}"));
+ assert.ok(app.includes("onClick={openTransferModal}"));
+ const list=read("src/features/loot/vendor/components/TableList.tsx");
+ const toolbar=list.indexOf('className="loot-preview-toolbar"');
+ const scroll=list.indexOf('className="loot-grid-scroll"');
+ assert.ok(toolbar>=0&&scroll>toolbar);
+ assert.ok(list.indexOf('value={sortMode}',toolbar)<scroll);
+ assert.ok(list.includes('className="loot-card-controls" data-expanded={isExpanded}'));
+ assert.ok(!list.includes('width: "fit-content"'));
+ const css=read("src/features/loot/lootWorkspace.css");
+ assert.ok(css.includes('.loot-card-controls[data-expanded=true]{position:sticky;top:0'));
+ assert.ok(css.includes('overflow-x:auto'));
+ const editor=read("src/features/loot/vendor/components/TableEditor.tsx");
+ assert.ok(editor.includes('const EDITOR_ITEM_MIN_WIDTH = "980px"'));
+ // Width includes each minimum track, gaps, padding and the two borders.
+ const minWidth=(template,gap)=>{const widths=[...template.matchAll(/([0-9]+)px/g)].map(m=>Number(m[1]));return widths.reduce((a,b)=>a+b,0)+(widths.length-1)*gap+18;};
+ for(const [system,limit] of [["PF2E",980],["DND5E",980]]){
+  const m=editor.match(new RegExp('EDITOR_ITEM_GRID_TEMPLATE_'+system+' =\\s*"([^"]+)"'));
+  assert.ok(m,system);assert.ok(minWidth(m[1],6)<=limit,system);
+ }
+ const previews=[...list.matchAll(/"(minmax\(160px,[^"]+)"/g)].map(m=>m[1]);
+ assert.equal(previews.length,2);
+ assert.ok(minWidth(previews[0],6)<=660);
+ assert.ok(minWidth(previews[1],6)<=690);
+});

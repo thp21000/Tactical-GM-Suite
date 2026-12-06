@@ -782,12 +782,14 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
           {playerRole==="GM"&&!libraryReady&&!libraryError?<p role="status">{t("integration.libraryLoading")}</p>:null}
           {libraryBusy?<p role="status">{t("integration.librarySaving")}</p>:null}
           {canManageTables ? (
-            <div className="core-ws-actions loot-top-actions">
-              <button type="button" className="loot-primary" onClick={handleCreateTable} style={buttons.primary}>
-                <Plus size={15} aria-hidden="true"/> {t("app.createTable")}
+            <div className="tgm-section-tabs loot-top-actions" role="group" aria-label={t("app.title")}>
+              <button type="button" onClick={handleCreateTable}>
+                <span className="tgm-section-tabs__icon"><Plus size={15} aria-hidden="true"/></span>
+                <span className="tgm-section-tabs__label">{t("app.createTable")}</span>
               </button>
-              <button type="button" onClick={openTransferModal} style={buttons.secondary}>
-                <ArrowDownUp size={15} aria-hidden="true"/> {t("app.transfer")}
+              <button type="button" onClick={openTransferModal} aria-haspopup="dialog" aria-expanded={isTransferModalOpen}>
+                <span className="tgm-section-tabs__icon"><ArrowDownUp size={15} aria-hidden="true"/></span>
+                <span className="tgm-section-tabs__label">{t("app.transfer")}</span>
               </button>
             </div>
           ) : null}

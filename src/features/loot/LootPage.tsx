@@ -4,6 +4,7 @@ import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import {useI18n} from "../../i18n";
 import {useObrReady} from "../../shared/hooks/useObrReady";
 import "../../shared/styles/coreWorkspace.css";
+import "../../shared/components/sectionTabs.css";
 import "./lootWorkspace.css";
 export default function LootPage({gain=false}:{gain?:boolean}){
  const {gameSystem}=useAppPreferences();
