@@ -1,7 +1,7 @@
 import {subscribePlayerChange,subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {setupPrivateNoteMigration} from "../services/statPrivateNoteBackground";
 import {readPreferences} from "../../../core/storage/preferences";
-import {STORAGE_KEYS} from "../../../core/constants/ids";
+import {MODULE_IDS,STORAGE_KEYS} from "../../../core/constants/ids";
 import {translate} from "../../../i18n/translate";
 import OBR from "@owlbear-rodeo/sdk";
 import { TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY } from "../../../core/tokens/tokenPlayerAssignment";
@@ -143,11 +143,15 @@ async function syncConditionContextMenu(
   tokenFilters: ReturnType<typeof getStatTokenContextKeyFilters>,
   previousSignature: string | undefined,
 ): Promise<string> {
+  if(!readPreferences().moduleStates[MODULE_IDS.STATS]){
+    if(previousSignature!=="disabled")await OBR.contextMenu.remove(STAT_CONDITION_CONTEXT_MENU_ID).catch(()=>undefined);
+    return "disabled";
+  }
   const [role, roomSettings] = await Promise.all([
     OBR.player.getRole(),
     getStatRoomSettings(),
   ]);
-  const allowed = role === "GM" || roomSettings.allowPlayerConditions;
+  const allowed = readPreferences().moduleStates[MODULE_IDS.STATS]&&(role === "GM" || roomSettings.allowPlayerConditions);
   const signature = `${role}:${allowed ? "allowed" : "blocked"}:${readPreferences().language}`;
 
   if (signature === previousSignature) return signature;
@@ -224,24 +228,43 @@ export function setupStatBackground(): () => void {
     // Ajouter/Retirer du Stat Tracker vit désormais dans le menu Tactical GM Suite.
     const requestStatsMenu=()=>{
       statsMenuQueue=statsMenuQueue.catch(()=>undefined).then(async()=>{
+        if(!readPreferences().moduleStates[MODULE_IDS.STATS]){
+          if(statsMenuSignature!=="disabled")await OBR.contextMenu.remove(STAT_STATS_CONTEXT_MENU_ID).catch(()=>undefined);
+          statsMenuSignature="disabled";return;
+        }
         const [role,id]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
         const signature=role+":"+id+":"+readPreferences().language;
         if(signature===statsMenuSignature)return;
         await OBR.contextMenu.remove(STAT_STATS_CONTEXT_MENU_ID).catch(()=>undefined);
-        await registerStatsQuickContextMenu(iconUrl,tokenFilters);
+        if(readPreferences().moduleStates[MODULE_IDS.STATS])await registerStatsQuickContextMenu(iconUrl,tokenFilters);
         statsMenuSignature=signature;
       }).catch(error=>console.warn("[Stats quick menu]",error));
     };
     requestStatsMenu();
     unsubscribeStatsMenuPlayer?.();
-    unsubscribeStatsMenuPlayer=subscribePlayerChange(requestStatsMenu);
+    let menuPlayerSignature:string|undefined;
+    unsubscribeStatsMenuPlayer=subscribePlayerChange(player=>{
+      const signature=JSON.stringify([player.id,player.role]);
+      if(signature===menuPlayerSignature)return;
+      menuPlayerSignature=signature;
+      requestStatsMenu();requestConditionMenuSync();
+    });
     requestConditionMenuSync();
     offLanguage?.();
-    const languageChanged=(event:StorageEvent)=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES){requestStatsMenu();requestConditionMenuSync();}};
+    let menuPreferences=JSON.stringify([readPreferences().language,readPreferences().moduleStates[MODULE_IDS.STATS]]);
+    const languageChanged=(event:StorageEvent)=>{
+      if(event.key!==null&&event.key!==STORAGE_KEYS.PREFERENCES)return;
+      const prefs=readPreferences(),next=JSON.stringify([prefs.language,prefs.moduleStates[MODULE_IDS.STATS]]);
+      if(next===menuPreferences)return;
+      menuPreferences=next;requestStatsMenu();requestConditionMenuSync();
+    };
     window.addEventListener("storage",languageChanged);offLanguage=()=>window.removeEventListener("storage",languageChanged);
 
     unsubscribeRoomSettings?.();
-    unsubscribeRoomSettings = subscribeToStatRoomSettings(() => {
+    let previousAccess:boolean|undefined;
+    unsubscribeRoomSettings = subscribeToStatRoomSettings(settings => {
+      if(settings.allowPlayerConditions===previousAccess)return;
+      previousAccess=settings.allowPlayerConditions;
       requestConditionMenuSync();
     });
     void syncCurrentScenePlayerEditMetadata();

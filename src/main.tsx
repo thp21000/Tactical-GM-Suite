@@ -1,3 +1,6 @@
+import {MODULE_IDS} from "./core/constants/ids";
+import {useAppPreferences} from "./core/preferences/AppPreferencesProvider";
+import {useI18n} from "./i18n";
 import React,{lazy,Suspense} from "react";
 const LootPage=lazy(()=>import("./features/loot/LootPage"));
 const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
@@ -23,6 +26,11 @@ import "./features/stats/statCounterBar.css";
 import "./features/stats/statFixedOrb.css";
 import "./features/stats/statIconUnits.css";
 
+function LocalModuleView({id,children}:{id:string;children:React.ReactNode}){
+ const {moduleStates}=useAppPreferences();
+ const {t}=useI18n();
+ return moduleStates[id]?children:<main style={{padding:16}}><p role="status">{t("modules.localDisabled")}</p></main>;
+}
 const view = new URLSearchParams(window.location.search).get("view");
 
 if (view === "background") {
@@ -35,11 +43,11 @@ if (view === "background") {
     ) : view?.startsWith("calendar-") ? (
       <Suspense fallback={null}><CalendarPage modalView={view.slice("calendar-".length)}/></Suspense>
     ) : view === "reach-library" ? (
-      <ReachLibraryApp />
+      <LocalModuleView id={MODULE_IDS.RANGE}><ReachLibraryApp /></LocalModuleView>
     ) : view === "stats-conditions" ? (
-      <StatConditionContextAccessGate />
+      <LocalModuleView id={MODULE_IDS.STATS}><StatConditionContextAccessGate /></LocalModuleView>
     ) : view === "stats-trackers" ? (
-      <StatTrackerContextMenuApp />
+      <LocalModuleView id={MODULE_IDS.STATS}><StatTrackerContextMenuApp /></LocalModuleView>
     ) : view === "token-tools" ? (
       <TokenToolsPopoverApp />
     ) : (

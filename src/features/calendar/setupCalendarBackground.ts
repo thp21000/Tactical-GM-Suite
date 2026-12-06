@@ -1,7 +1,7 @@
 import {subscribePlayerChange} from "../../core/obr/sdkEvents";
 import OBR from "@owlbear-rodeo/sdk";
 import {readPreferences} from "../../core/storage/preferences";
-import {STORAGE_KEYS} from "../../core/constants/ids";
+import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {translate} from "../../i18n/translate";
 import {getStorageScope} from "./vendor/obr/roomScope";
 import {getViewerRole} from "./vendor/obr/playerRole";
@@ -26,6 +26,7 @@ export function setupCalendarBackground(){
  OBR.onReady(()=>{
   let timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false,weatherDirty=false,allowPrompt=false;
   let scopeKey:string|undefined,role:string|undefined,stopPopup:(()=>void)|undefined,stopResponder:(()=>void)|undefined,lastPrompt:string|undefined,lastPublishedRaw:string|undefined,lastLanguage:string|undefined;
+  const enabled=()=>readPreferences().moduleStates[MODULE_IDS.CALENDAR]===true;
   const schedule=(weather=false,prompt=false)=>{
    dirty=true;weatherDirty||=weather;allowPrompt||=prompt;
    if(running)return;
@@ -61,10 +62,10 @@ export function setupCalendarBackground(){
         const result=saveCalendarProject(next,scopeKey);if(!result.ok)throw Error(result.error);
         project=next;raw=localStorage.getItem(scopeKey);
       }
-      if(prompt&&profile&&state&&!state.isActive&&lastPrompt!==profile.id){
+      if(enabled()&&prompt&&profile&&state&&!state.isActive&&lastPrompt!==profile.id){
         lastPrompt=profile.id;
         await setSceneWeatherState({...state,lastPromptedAtMinutes:now});
-        await OBR.modal.open({id:CONFIRM,url:url("scene-weather-confirm"),width:520,height:320});
+        if(enabled())await OBR.modal.open({id:CONFIRM,url:url("scene-weather-confirm"),width:520,height:320});
       }
     }
     if(raw!==lastPublishedRaw||language!==lastLanguage){
@@ -74,10 +75,16 @@ export function setupCalendarBackground(){
    }catch(error){report(error);}
    finally{running=false;if(dirty)schedule();}
   };
+  let toolQueue=Promise.resolve(),toolSignature:string|undefined;
+  const removeTool=async()=>{
+   await OBR.tool.removeAction(ACTION).catch(()=>undefined);
+   await OBR.tool.remove(TOOL).catch(()=>undefined);
+  };
   const register=async()=>{
    const icon=new URL("calendar-scene-weather.svg",window.location.href).href;
-   await OBR.tool.create({id:TOOL,icons:[{icon,label:tr("sceneWeather.title"),filter:{roles:["GM"]}}],onClick:()=>true});
-   await OBR.tool.createAction({id:ACTION,icons:[{icon,label:tr("sceneWeather.title"),filter:{activeTools:[TOOL],roles:["GM"]}}],onClick:async()=>{if(await getViewerRole()==="gm")await OBR.modal.open({id:MODAL,url:url("scene-weather"),width:520,height:620});}});
+   await OBR.tool.create({id:TOOL,icons:[{icon,label:tr("sceneWeather.title"),filter:{roles:["GM"]}}],onClick:()=>enabled()});
+   if(!enabled())return;
+   await OBR.tool.createAction({id:ACTION,icons:[{icon,label:tr("sceneWeather.title"),filter:{activeTools:[TOOL],roles:["GM"]}}],onClick:async()=>{if(enabled()&&await getViewerRole()==="gm"&&enabled())await OBR.modal.open({id:MODAL,url:url("scene-weather"),width:520,height:620});}});
   };
   const updateRole=(next:string)=>{
    if(next===role)return;role=next;lastPublishedRaw=undefined;
@@ -85,12 +92,25 @@ export function setupCalendarBackground(){
    stopResponder?.();stopResponder=undefined;
    if(next==="GM"){stopResponder=setupGmPublicResponder();schedule(true,true);}
   };
-  void register().catch(report);
+  const refreshTool=()=>{
+   toolQueue=toolQueue.catch(()=>undefined).then(async()=>{
+    const signature=enabled()?readPreferences().language:"disabled";
+    if(signature===toolSignature)return;
+    await removeTool();
+    if(enabled()){
+     try{await register();}catch(error){await removeTool();throw error;}
+    }
+    toolSignature=signature;
+   }).catch(error=>{toolSignature=undefined;report(error);});
+  };
+  refreshTool();
   let observedRole=false;
   subscribePlayerChange(player=>{observedRole=true;updateRole(player.role);});
   void OBR.player.getRole().then(next=>{if(!observedRole)updateRole(next);}).catch(report);
   subscribeCalendarProjectUpdates(message=>{if(!scopeKey||message.storageKey===scopeKey)schedule();});
   subscribeToObrSceneChange(reason=>{if(reason==="ready")lastPrompt=undefined;schedule(true,reason==="ready");});
-  window.addEventListener("storage",event=>{if(event.key===STORAGE_KEYS.PREFERENCES||event.key===null)schedule();});
+  window.addEventListener("storage",event=>{
+   if(event.key===STORAGE_KEYS.PREFERENCES||event.key===null){refreshTool();schedule();}
+  });
  });
 }

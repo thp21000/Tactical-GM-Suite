@@ -78,3 +78,25 @@ test("local module can retry a failed start without phantom active state",()=>{
  module.update(true);module.update(true);module.dispose();
  assert.equal(attempts,2);assert.equal(stops,1);
 });
+
+test("disabled range service cleans only its local overlays and retains shared profiles",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../src/features/range/services/rangeOverlayBackground.ts",import.meta.url),"utf8");
+ assert.ok(source.includes("watchLocalModule(MODULE_IDS.RANGE"));
+ assert.ok(source.includes("OBR.scene.local.getItems(i=>i.metadata[KEY]!==undefined)"));
+ assert.ok(source.includes("OBR.scene.local.deleteItems(items.map(i=>i.id))"));
+ assert.ok(!source.includes("OBR.scene.items.deleteItems"));
+ assert.ok(source.includes("OBR.tool.removeMode(RANGE_SOURCE_MODE)"));
+ assert.ok(source.includes("OBR.tool.removeMode(RANGE_POINT_MODE)"));
+ assert.ok(source.includes("OBR.tool.remove(RANGE_POINT_TOOL)"));
+ assert.ok(source.includes("offInitiative();offItems();offSystem();offGrid();offReady();offPlayer();"));
+ assert.ok(source.includes("enqueue(async()=>{await removeTool();await clearLocal();})"));
+});
+test("local module preferences gate context actions but preserve the core assignment",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../src/features/token-tools/TokenToolsPopoverApp.tsx",import.meta.url),"utf8");
+ assert.ok(source.includes("{statsEnabled?<button"));
+ assert.ok(source.includes("{initiativeEnabled&&!inGroup?"));
+ assert.ok(source.includes("{rangeEnabled&&inInitiative?"));
+ assert.ok(source.includes('onClick={() => setMode("players")}'));
+});

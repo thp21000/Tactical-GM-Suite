@@ -1,3 +1,4 @@
+import {MODULE_IDS} from "../../core/constants/ids";
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import OBR, { type Item, type Player } from "@owlbear-rodeo/sdk";
@@ -45,7 +46,8 @@ function normalizeRoomPlayers(players: Player[], locale: string): Player[] {
 
 export function TokenToolsPopoverApp() {
   const { language, t } = useI18n();
-  const {gameSystem:system}=useAppPreferences();
+  const {gameSystem:system,moduleStates}=useAppPreferences();
+  const statsEnabled=moduleStates[MODULE_IDS.STATS],initiativeEnabled=moduleStates[MODULE_IDS.INITIATIVE],rangeEnabled=moduleStates[MODULE_IDS.RANGE];
   const queryItemId = new URLSearchParams(window.location.search).get("itemId");
   const [item, setItem] = useState<Item | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
@@ -191,6 +193,9 @@ export function TokenToolsPopoverApp() {
     );
   }
 
+  if(mode==="groups"&&!initiativeEnabled){
+    return <main className="token-tools"><p>{t("modules.localDisabled")}</p><button type="button" onClick={()=>groupDialog?void OBR.modal.close(GROUP_MODAL_ID):setMode("actions")}>{t("tokenTools.back")}</button></main>;
+  }
   if(mode==="groups"){
     const groups=[...new Map((initiative?.participants??[]).filter(p=>p.groupId).map(p=>[p.groupId!,p])).values()];
     const existing=groups.find(p=>p.groupId===groupId);
@@ -311,7 +316,7 @@ export function TokenToolsPopoverApp() {
   return (
     <main className="token-tools">
       <div className="token-tools__list">
-        <button
+        {statsEnabled?<button
           className="token-tools__row"
           disabled={busy}
           type="button"
@@ -334,9 +339,9 @@ export function TokenToolsPopoverApp() {
             {t(tracked ? "tokenTools.stat.remove" : "tokenTools.stat.add")}
           </span>
           <span />
-        </button>
+        </button>:null}
 
-        {!inGroup?<button className="token-tools__row" disabled={busy||!initiative||(!tracked&&!inInitiative)} type="button" onClick={()=>void run(async()=>{
+        {initiativeEnabled&&!inGroup?<button className="token-tools__row" disabled={busy||!initiative||(!tracked&&!inInitiative)} type="button" onClick={()=>void run(async()=>{
           const [fresh]=await OBR.scene.items.getItems([item.id]);
           const next=await mutateInitiativeState(s=>{
             const existing=s.participants.find(p=>p.sourceItemId===item.id);
@@ -350,7 +355,7 @@ export function TokenToolsPopoverApp() {
           {inInitiative?<Minus size={16} aria-hidden="true"/>:<Plus size={16} aria-hidden="true"/>}
           <span>{t(inInitiative?"tokenTools.initiative.remove":"tokenTools.initiative.add")}</span><span/>
         </button>:null}
-        {(!inInitiative||inGroup)?<button className="token-tools__row" disabled={busy||!initiative||(!tracked&&!inGroup)} type="button" onClick={()=>void run(async()=>{
+        {initiativeEnabled&&(!inInitiative||inGroup)?<button className="token-tools__row" disabled={busy||!initiative||(!tracked&&!inGroup)} type="button" onClick={()=>void run(async()=>{
           if(inGroup){
             const next=await mutateInitiativeState(s=>{
               const existing=s.participants.find(p=>p.sourceItemId===item.id);
@@ -363,7 +368,7 @@ export function TokenToolsPopoverApp() {
           url.searchParams.set("itemId",item.id);url.searchParams.set("groupDialog","1");
           await OBR.modal.open({id:GROUP_MODAL_ID,url:url.href,width:360,height:300});
         })}>{inGroup?<Minus size={16}/>:<Plus size={16}/>}<span>{t(inGroup?"tokenTools.initiative.groupRemove":"tokenTools.initiative.groupAdd")}</span>{inGroup?<span/>:<ChevronRight size={15}/>}</button>:null}
-        {inInitiative?<><button className="token-tools__row" type="button" disabled={busy} onClick={()=>void run(async()=>{
+        {rangeEnabled&&inInitiative?<><button className="token-tools__row" type="button" disabled={busy} onClick={()=>void run(async()=>{
           if(rangeProfile.originAt>0)await updateRangeToken(item.id,{originAt:0});else await setRangeOrigin(item.id);
         })}>{rangeProfile.originAt>0?<Minus size={16}/>:<Plus size={16}/>}<span>{t(rangeProfile.originAt>0?"tokenTools.range.clearOrigin":"tokenTools.range.origin")}</span><span/></button>
         {rangeProfile.originAt===0?<button className="token-tools__row" type="button" disabled={busy} onClick={()=>void run(()=>updateRangeToken(item.id,{target:!rangeProfile.target}))}>{rangeProfile.target?<Minus size={16}/>:<Plus size={16}/>}<span>{t(rangeProfile.target?"tokenTools.range.removeTarget":"tokenTools.range.target")}</span><span/></button>:null}</>:null}

@@ -1,3 +1,5 @@
+import {watchLocalModule} from "../../../core/modules/localModuleBackground";
+import {MODULE_IDS,STORAGE_KEYS} from "../../../core/constants/ids";
 import {subscribePlayerChange,subscribeSceneReady,subscribeSceneItems} from "../../../core/obr/sdkEvents";
 import {translate} from "../../../i18n/translate";
 import OBR,{buildPath,buildText,Command,type Item} from "@owlbear-rodeo/sdk";
@@ -44,6 +46,31 @@ function addArrow(plans:Plan[],key:string,a:RangePoint,b:RangePoint,measurement:
 export function setupRangeOverlayBackground(){
  OBR.onReady(()=>{
   for(const id of [RANGE_ORIGIN_CONTEXT_MENU_ID,RANGE_TARGET_CONTEXT_MENU_ID,RANGE_CLEAR_TARGETS_CONTEXT_MENU_ID])void OBR.contextMenu.remove(id).catch(()=>undefined);
+  const enabled=()=>readPreferences().moduleStates[MODULE_IDS.RANGE]===true;
+  // All overlay writes and teardown share a queue across enable/disable cycles.
+  let queue=Promise.resolve();
+  const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(error=>console.warn("[Range lifecycle]",error));};
+  const clearLocal=async()=>{
+   if(!await OBR.scene.isReady())return;
+   const roomId=OBR.room.id;
+   let changed=false;
+   const off=subscribeSceneReady(()=>{changed=true;});
+   try{
+    const items=await OBR.scene.local.getItems(i=>i.metadata[KEY]!==undefined);
+    if(!changed&&OBR.room.id===roomId&&items.length)await OBR.scene.local.deleteItems(items.map(i=>i.id));
+   }finally{off();}
+  };
+  const removeTool=async()=>{
+   await OBR.tool.removeMode(RANGE_SOURCE_MODE).catch(()=>undefined);
+   await OBR.tool.removeMode(RANGE_POINT_MODE).catch(()=>undefined);
+   await OBR.tool.remove(RANGE_POINT_TOOL).catch(()=>undefined);
+  };
+  // Clear orphaned local overlays after reload or a scene change while disabled.
+  subscribeSceneReady(ready=>{if(ready&&!enabled())enqueue(async()=>{if(!enabled())await clearLocal();});});
+  if(!enabled())enqueue(async()=>{await removeTool();await clearLocal();});
+  watchLocalModule(MODULE_IDS.RANGE,()=>{
+  let active=true;
+  const live=()=>active&&enabled();
   const icon=new URL(import.meta.env.BASE_URL+"range-point.svg",window.location.origin).href;
   const sourceIcon=new URL(import.meta.env.BASE_URL+"range-source.svg",window.location.origin).href;
   const tr=(key:string)=>translate(readPreferences().language,key);
@@ -58,55 +85,72 @@ export function setupRangeOverlayBackground(){
     return (await visibleMembers(state,role==="GM")).filter(i=>canControlRange(role==="GM",id,i,members.get(i.id)));
   };
   const choose=async(id:string)=>{
+    if(!live())return;
     const state=await readInitiativeState();
     const items=await controllableMembers(state);
     const item=items.find(i=>i.id===id);
+    if(!live())return;
     if(!item){await notify("range.tool.visibleToken","ERROR");return;}
     await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:id,turnKey:initiativeTurnKey(state)??""});
+    if(!live())return;
     await OBR.tool.activateMode(RANGE_POINT_TOOL,RANGE_POINT_MODE);
-    await notify("range.tool.destination");
+    if(live())await notify("range.tool.destination");
   };
   const place=async(point:RangePoint)=>{
-    if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
+    if(!live()||!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
     const state=await readInitiativeState();
     const items=await controllableMembers(state);
     const metadata=await OBR.tool.getMetadata(RANGE_POINT_TOOL);
     const selection=await OBR.player.getSelection();
     const selected=selection?.length===1?items.find(i=>i.id===selection[0]):undefined;
     const item=defaultRibbonSource(items,state,metadata,selected,selectedRangeOrigin(items,await readGameSystem()));
+    if(!live())return;
     if(!item){await notify("range.tool.chooseSource","ERROR");return;}
     await updateRangeToken(item.id,{ribbon:true,ribbonPoint:{x:point.x,y:point.y}});
+    if(!live())return;
     await OBR.tool.setMetadata(RANGE_POINT_TOOL,{tokenId:item.id,turnKey:initiativeTurnKey(state)??""});
-    await notify("range.tool.saved","SUCCESS");
+    if(live())await notify("range.tool.saved","SUCCESS");
   };
-  const report=(error:unknown)=>{console.warn("[Range tool]",error);void notify("range.tool.failed","ERROR");};
+  const report=(error:unknown)=>{if(live()){console.warn("[Range tool]",error);void notify("range.tool.failed","ERROR");}};
   const register=async()=>{
+   if(!live())return;
    await OBR.tool.create({id:RANGE_POINT_TOOL,icons:[{icon,label:tr("range.tool.title"),filter:{roles:["GM","PLAYER"]}}],defaultMode:RANGE_POINT_MODE,defaultMetadata:{tokenId:"",turnKey:""}});
+   if(!live())return;
    await OBR.tool.createMode({id:RANGE_SOURCE_MODE,icons:[{icon:sourceIcon,label:tr("range.tool.chooseToken"),filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM","PLAYER"]}}],cursors:[{cursor:"crosshair"}],onToolClick(_,event){
+    if(!live())return false;
     if(event.target)void choose(event.target.id).catch(report);
     else void notify("range.tool.visibleParticipant","ERROR");
     return false;
    }});
+   if(!live())return;
    await OBR.tool.createMode({id:RANGE_POINT_MODE,icons:[{icon,label:tr("range.tool.placePoint"),filter:{activeTools:[RANGE_POINT_TOOL],roles:["GM","PLAYER"]}}],cursors:[{cursor:"crosshair"}],
-    onActivate(){void notify("range.tool.instructions");},
+    onActivate(){if(live())void notify("range.tool.instructions");},
     onToolClick(_,event){void place(event.pointerPosition).catch(report);return false;},
     onToolDragEnd(_,event){void place(event.pointerPosition).catch(report);}
    });
   };
-  void register().catch(report);
+  enqueue(async()=>{try{await register();}catch(error){await removeTool();report(error);}});
   const geometryCache=createRangeGeometryCache(itemToTrackedItem);
   let timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false,revision=0,sceneSignature="",memberSignature="",geometryScope="",playerSignature="";
-  const schedule=()=>{revision++;geometryCache.cancelPending();if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>void flush(),100);};
+  const schedule=()=>{
+   if(!live())return;
+   revision++;geometryCache.cancelPending();
+   if(timer!==undefined)clearTimeout(timer);
+   if(running){dirty=true;return;}
+   timer=setTimeout(()=>{timer=undefined;enqueue(flush);},100);
+  };
   async function flush(){
-   timer=undefined;if(running){dirty=true;return;}running=true;const epoch=revision,roomId=OBR.room.id;
-   const valid=()=>epoch===revision&&OBR.room.id===roomId;
+   if(!live())return;
+   if(running){dirty=true;return;}running=true;const epoch=revision,roomId=OBR.room.id;
+   const valid=()=>live()&&epoch===revision&&OBR.room.id===roomId;
    try{
-    if(!await OBR.scene.isReady())return;
+    if(!await OBR.scene.isReady()||!valid())return;
     const [role,playerId]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
     if(!valid())return;
     playerSignature=JSON.stringify([playerId,role]);
     const isGm=role==="GM";
     const existing=await OBR.scene.local.getItems(i=>i.metadata[KEY]!==undefined);
+    if(!valid())return;
     const desired:Plan[]=[];
     {
      const state=await readInitiativeState(),system=await readGameSystem();
@@ -188,20 +232,34 @@ export function setupRangeOverlayBackground(){
    }catch(error){console.warn("[Range overlays]",error);}
    finally{running=false;if(dirty){dirty=false;schedule();}}
   }
-  subscribeToInitiativeState(state=>{
+  const offInitiative=subscribeToInitiativeState(state=>{
    const signature=JSON.stringify([initiativeTurnKey(state),readTurnRange(state),[...rangeParticipantMap(state)].map(([id,p])=>[id,p.type,p.isActive,p.isHiddenFromPlayers]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
    if(signature!==memberSignature){memberSignature=signature;schedule();}
   });
-  subscribeSceneItems(items=>{
+  const offItems=subscribeSceneItems(items=>{
    const tokens=items.filter(isSupportedTacticalTokenItem);
    const signature=JSON.stringify([geometryInputsSignature(geometryInputs(tokens,items)),tokens.map(i=>[i.id,i.metadata[RANGE_TOKEN_PROFILE_KEY],i.metadata[DND_RANGE_TOKEN_PROFILE_KEY],i.metadata[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
    if(signature!==sceneSignature){sceneSignature=signature;schedule();}
   });
-  subscribeGameSystem(schedule);
-  window.addEventListener("storage",event=>{if(event.key===null||event.key.endsWith("preferences"))schedule();});
-  OBR.scene.grid.onChange(()=>{geometryCache.clear();geometryScope="";schedule();});
-  subscribeSceneReady(ready=>{geometryCache.clear();geometryScope="";sceneSignature="";if(ready)schedule();else revision++;});
-  subscribePlayerChange(player=>{const signature=JSON.stringify([player.id,player.role]);if(signature===playerSignature)return;playerSignature=signature;geometryCache.clear();geometryScope="";schedule();});
+  const offSystem=subscribeGameSystem(schedule);
+  let language=readPreferences().language;
+  const onStorage=(event:StorageEvent)=>{
+   if(event.key!==null&&event.key!==STORAGE_KEYS.PREFERENCES)return;
+   const next=readPreferences().language;
+   if(next!==language){language=next;schedule();}
+  };
+  window.addEventListener("storage",onStorage);
+  const offGrid=OBR.scene.grid.onChange(()=>{geometryCache.clear();geometryScope="";schedule();});
+  const offReady=subscribeSceneReady(ready=>{geometryCache.clear();geometryScope="";sceneSignature="";if(ready)schedule();else revision++;});
+  const offPlayer=subscribePlayerChange(player=>{const signature=JSON.stringify([player.id,player.role]);if(signature===playerSignature)return;playerSignature=signature;geometryCache.clear();geometryScope="";schedule();});
   schedule();
+  return ()=>{
+   active=false;revision++;dirty=false;geometryCache.clear();
+   if(timer!==undefined){clearTimeout(timer);timer=undefined;}
+   offInitiative();offItems();offSystem();offGrid();offReady();offPlayer();
+   window.removeEventListener("storage",onStorage);
+   enqueue(async()=>{await removeTool();await clearLocal();});
+  };
+  });
  });
 }

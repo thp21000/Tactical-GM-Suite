@@ -2550,5 +2550,6 @@
   "lootAddon.pagination.previous": "Page précédente",
   "lootAddon.pagination.next": "Page suivante",
   "lootAddon.pagination.last": "Dernière page",
-  "lootAddon.pagination.pending": "Aller au premier objet non validé"
+  "lootAddon.pagination.pending": "Aller au premier objet non validé",
+  "modules.localDisabled": "Ce module est désactivé sur ce navigateur."
 }

@@ -2550,5 +2550,6 @@
   "lootAddon.pagination.previous": "Previous page",
   "lootAddon.pagination.next": "Next page",
   "lootAddon.pagination.last": "Last page",
-  "lootAddon.pagination.pending": "Go to first unconfirmed item"
+  "lootAddon.pagination.pending": "Go to first unconfirmed item",
+  "modules.localDisabled": "This module is disabled in this browser."
 }
