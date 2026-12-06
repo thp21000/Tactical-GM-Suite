@@ -72,7 +72,7 @@ export function StatTrackerIconPicker({ onChange, value }: Props) {
               type="button"
             >
               {icon.src ? (
-                <img alt="" draggable={false} src={icon.src} />
+                <img alt="" draggable={false} loading="lazy" decoding="async" src={icon.src} />
               ) : (
                 <span aria-hidden>{icon.symbol ?? "◆"}</span>
               )}

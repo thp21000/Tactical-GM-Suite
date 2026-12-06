@@ -18,7 +18,7 @@ import { conditionBadgeScale, conditionBadgePositions, type OccupiedSides } from
 import { occupiedDockSides, dockOverlaySource } from "./statDockOccupancy";
 import { getStatRoomSettings } from "./statRoomSettings";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
-import { getConditionAssetUrl } from "./statConditionAssets";
+import { getConditionSceneAssetUrl } from "./statConditionAssets";
 import { getConditionDisplayName } from "./statConditionContextActions";
 
 export const STAT_CONDITION_OVERLAY_METADATA_KEY = `${EXTENSION_ID}/stats-condition-overlay`;
@@ -239,7 +239,7 @@ function buildDesiredItems(
   placements: BadgePlacement[],
 ): DesiredBadgeItem[] {
   return placements.flatMap((placement) => {
-    const assetUrl = getConditionAssetUrl(placement.condition);
+    const assetUrl = getConditionSceneAssetUrl(placement.condition);
     if (!assetUrl) return [];
     return [buildConditionBadgeImage(token, placement, assetUrl)];
   });

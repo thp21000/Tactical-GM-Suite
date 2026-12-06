@@ -1,3 +1,5 @@
+import {subscribeRoomMetadata} from "../../../../core/obr/sdkEvents";
+import {readRoomMetadata} from "../../../../core/obr/roomGateway";
 import OBR from "@owlbear-rodeo/sdk";
 import { absoluteDayToCalendarDate } from "../calendar/dateEngine";
 import type { CalendarNotification } from "../calendar/notifications";
@@ -229,7 +231,7 @@ export const readLatestPlayerPopupNotification = async (): Promise<PopupNotifica
   return new Promise((resolve) => {
     OBR.onReady(async () => {
       try {
-        const metadata = await OBR.room.getMetadata();
+        const metadata = await readRoomMetadata();
         const value = metadata[PUBLIC_PLAYER_NOTIFICATION_KEY];
         resolve(isPopupNotificationMessage(value) ? value : null);
       } catch (error) {
@@ -262,6 +264,7 @@ export const setupPopupNotificationListener = (viewerRole: ViewerRole, onNotific
     if(!active)return;
     debugPopupNotification("subscribing to remote player popup notification channel", POPUP_NOTIFICATION_CHANNEL);
     const unsubscribeBroadcast = OBR.broadcast.onMessage(POPUP_NOTIFICATION_CHANNEL, (event) => {
+      if(!active)return;
       debugPopupNotification("remote popup notification message received", event.data);
       if (!isPopupNotificationMessage(event.data)) {
         debugPopupNotification("remote popup notification rejected: invalid message shape", event.data);
@@ -269,7 +272,8 @@ export const setupPopupNotificationListener = (viewerRole: ViewerRole, onNotific
       }
       void handleRemotePlayerNotification(event.data, onNotification);
     });
-    const unsubscribeMetadata = OBR.room.onMetadataChange((metadata) => {
+    const unsubscribeMetadata = subscribeRoomMetadata((metadata) => {
+      if(!active)return;
       const message = metadata[PUBLIC_PLAYER_NOTIFICATION_KEY];
       debugPopupNotification("remote popup notification metadata received", message);
       if (!isPopupNotificationMessage(message)) {

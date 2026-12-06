@@ -400,7 +400,7 @@ function StatMaxValueBar({
 
         <span className="stat-max-bar__icon" aria-hidden="true">
           {icon.src ? (
-            <img alt="" draggable={false} src={icon.src} />
+            <img alt="" draggable={false} decoding="async" src={icon.src} />
           ) : (
             icon.symbol ?? "◆"
           )}
@@ -641,7 +641,7 @@ function StatIconUnitsTracker({
               onClick={() => setFromUnit(unit)}
             >
               {icon.src ? (
-                <img alt="" draggable={false} src={icon.src} />
+                <img alt="" draggable={false} decoding="async" src={icon.src} />
               ) : (
                 <span aria-hidden="true">{icon.symbol ?? "◆"}</span>
               )}
@@ -760,7 +760,7 @@ export function StatTrackerCard({
           <div className="stat-tracker-card__header">
             <span className="stat-tracker-card__icon" aria-hidden>
               {icon.src ? (
-                <img alt="" draggable={false} src={icon.src} />
+                <img alt="" draggable={false} decoding="async" src={icon.src} />
               ) : (
                 icon.symbol ?? "◆"
               )}

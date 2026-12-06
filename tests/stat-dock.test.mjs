@@ -1302,3 +1302,28 @@ test("range geometry cache bounds simultaneous lookups and evicts nonrequested t
  await cache.resolve(geometryInputs(items.slice(0,1)));assert.equal(calls,25);
  await cache.resolve(geometryInputs(items.slice(0,2)));assert.equal(calls,26);
 });
+
+import {trackerSoundRevisions} from "../scripts/stat-sound-revisions.mjs";
+test("audio revisions are content-addressed, deterministic and scoped to each file",async()=>{
+ const {writeFileSync}=await import("node:fs");
+ const source=mkdtempSync(join(tmpdir(),"tgm-sound-revisions-"));
+ try{
+  const catalog={body_heart:["a.wav"],body_shield:["b.wav"]};
+  writeFileSync(join(source,"a.wav"),"first");writeFileSync(join(source,"b.wav"),"second");
+  const first=trackerSoundRevisions(catalog,source);
+  assert.deepEqual(trackerSoundRevisions(catalog,source),first);
+  assert.match(first["body_heart-1.wav"],/^[a-f0-9]{24}$/);
+  writeFileSync(join(source,"a.wav"),"changed");
+  const second=trackerSoundRevisions(catalog,source);
+  assert.notEqual(first["body_heart-1.wav"],second["body_heart-1.wav"]);
+  assert.equal(first["body_shield-1.wav"],second["body_shield-1.wav"]);
+  assert.throws(()=>trackerSoundRevisions({body_heart:["../outside.wav"]},source),/Invalid sound path/);
+ }finally{rmSync(source,{recursive:true,force:true});}
+});
+test("all source sounds have a cache revision without changing public filenames",()=>{
+ const catalog=JSON.parse(readFileSync(new URL("../src/features/stats/services/statTrackerSoundCatalog.json",import.meta.url),"utf8"));
+ const revisions=trackerSoundRevisions(catalog);
+ assert.equal(Object.keys(revisions).length,Object.values(catalog).flat().length);
+ for(const [id,variants] of Object.entries(catalog)) for(const [i,path] of variants.entries())
+  assert.match(revisions[trackerSoundFilename(id,path,i)],/^[a-f0-9]{24}$/);
+});

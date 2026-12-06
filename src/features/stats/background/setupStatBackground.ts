@@ -10,7 +10,7 @@ import {
   STAT_STATS_CONTEXT_MENU_ID,
 } from "../statConstants";
 import { setupTrackerSoundReceiver } from "../services/statTrackerSounds";
-import { preloadStatPngAssets } from "../services/statAssetPreload";
+import {watchLocalModule} from "../../../core/modules/localModuleBackground";
 import { setupStatConditionInitiativeSync } from "../services/statConditionInitiativeSync";
 import { setupStatConditionOverlayAutoSync } from "../services/statConditionOverlayAutoSync";
 import { createEmbeddedStatTokenMetadata } from "../services/statEmbeddedProfileActions";
@@ -218,10 +218,9 @@ export function setupStatBackground(): () => void {
     // Every client, including Cast, receives sounds without opening the panel.
     unsubscribePrivateNotes?.();unsubscribePrivateNotes=setupPrivateNoteMigration();
     unsubscribeSoundReceiver?.();
-    unsubscribeSoundReceiver = setupTrackerSoundReceiver();
+    unsubscribeSoundReceiver = watchLocalModule(MODULE_IDS.STATS,setupTrackerSoundReceiver);
 
-    // Preload is independent of scene synchronization.
-    void preloadStatPngAssets();
+    // Images load when used; never warm the entire original library at startup.
     unsubscribeDockSync?.();
     unsubscribeDockSync = setupStatDockAutoSync();
 

@@ -71,6 +71,30 @@ for(const path of files(source)){
   }
 }
 if(!seen.size)throw Error("No tracker icons");
+// Small UI-only condition icons. Preserve the original URLs for persisted scene
+// images; the browser menus do not need the full-resolution masters.
+const conditionSource=join(root,"src/features/stats/assets/condition/Icon");
+const conditionOutput=join(output,"conditions");
+mkdirSync(conditionOutput,{recursive:true});
+const conditionIds=new Set();
+let conditionOriginalBytes=0,conditionThumbBytes=0,trackerOriginalBytes=0,trackerThumbBytes=0;
+for(const path of files(conditionSource)){
+ const id=basename(path,".png").replace(/^\d+[_-]/,"").replace(/-/g,"_");
+ if(!/^[a-z0-9_]+$/.test(id)||conditionIds.has(id))throw Error("Invalid condition thumbnail: "+id);
+ conditionIds.add(id);
+ const original=readFileSync(path),thumb=makeIcon(PNG.sync.read(original),false);
+ const decoded=PNG.sync.read(thumb);
+ if(decoded.width!==size||decoded.height!==size)throw Error("Invalid condition thumbnail dimensions: "+id);
+ writeFileSync(join(conditionOutput,id+".png"),thumb);
+ conditionOriginalBytes+=original.length;conditionThumbBytes+=thumb.length;
+}
+if(!conditionIds.size)throw Error("No condition thumbnails");
+for(const path of files(source)){
+ trackerOriginalBytes+=readFileSync(path).length;
+ trackerThumbBytes+=readFileSync(join(output,"icons",basename(path))).length;
+}
+console.log("Stats UI assets: tracker "+trackerOriginalBytes+" -> "+trackerThumbBytes+" bytes; conditions "+conditionOriginalBytes+" -> "+conditionThumbBytes+" bytes ("+conditionIds.size+" thumbnails).");
+
 const colors=new Set([...Object.values(palette.icons),...Object.values(palette.categories),"#4fb5ff"]);
 for(const color of colors){
   if(!/^#[0-9a-f]{6}$/i.test(color))throw Error("Invalid accent: "+color);

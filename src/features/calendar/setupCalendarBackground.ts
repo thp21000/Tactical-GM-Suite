@@ -86,9 +86,14 @@ export function setupCalendarBackground(){
    if(!enabled())return;
    await OBR.tool.createAction({id:ACTION,icons:[{icon,label:tr("sceneWeather.title"),filter:{activeTools:[TOOL],roles:["GM"]}}],onClick:async()=>{if(enabled()&&await getViewerRole()==="gm"&&enabled())await OBR.modal.open({id:MODAL,url:url("scene-weather"),width:520,height:620});}});
   };
+  const refreshPopup=()=>{
+   const wanted=enabled()&&role==="PLAYER";
+   if(wanted&&!stopPopup)stopPopup=setupPopupNotificationListener("player");
+   else if(!wanted&&stopPopup){stopPopup();stopPopup=undefined;}
+  };
   const updateRole=(next:string)=>{
    if(next===role)return;role=next;lastPublishedRaw=undefined;
-   stopPopup?.();stopPopup=setupPopupNotificationListener(next==="GM"?"gm":"player");
+   refreshPopup();
    stopResponder?.();stopResponder=undefined;
    if(next==="GM"){stopResponder=setupGmPublicResponder();schedule(true,true);}
   };
@@ -110,7 +115,7 @@ export function setupCalendarBackground(){
   subscribeCalendarProjectUpdates(message=>{if(!scopeKey||message.storageKey===scopeKey)schedule();});
   subscribeToObrSceneChange(reason=>{if(reason==="ready")lastPrompt=undefined;schedule(true,reason==="ready");});
   window.addEventListener("storage",event=>{
-   if(event.key===STORAGE_KEYS.PREFERENCES||event.key===null){refreshTool();schedule();}
+   if(event.key===STORAGE_KEYS.PREFERENCES||event.key===null){refreshTool();refreshPopup();schedule();}
   });
  });
 }

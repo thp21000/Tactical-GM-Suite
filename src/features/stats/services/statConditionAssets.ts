@@ -43,12 +43,20 @@ function toAbsoluteAssetUrl(url: string): string {
   }
 }
 
-export function getConditionAssetUrl(
+// Scene images keep their existing hashed source URLs. UI uses small thumbnails.
+export function getConditionSceneAssetUrl(
   condition: Pick<StatTokenCondition, "conditionId" | "label" | "shortLabel">,
 ): string | undefined {
   if (!isCanonicalStatConditionId(condition.conditionId)) return undefined;
   const asset = CONDITION_ASSET_BY_ID.get(condition.conditionId);
   return asset ? toAbsoluteAssetUrl(asset) : undefined;
+}
+
+export function getConditionAssetUrl(
+  condition: Pick<StatTokenCondition, "conditionId" | "label" | "shortLabel">,
+): string | undefined {
+  if(!isCanonicalStatConditionId(condition.conditionId)||!CONDITION_ASSET_BY_ID.has(condition.conditionId))return undefined;
+  return toAbsoluteAssetUrl(import.meta.env.BASE_URL+"assets/stats/dock-v1/conditions/"+condition.conditionId+".png");
 }
 
 export function hasConditionAsset(

@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 import { execFileSync } from "node:child_process";
 import react from "@vitejs/plugin-react";
+import soundCatalog from "./src/features/stats/services/statTrackerSoundCatalog.json";
+import {trackerSoundRevisions} from "./scripts/stat-sound-revisions.mjs";
 
 function getBuildCommit(): string {
   // Read the checked-out revision, not the current remote branch or a manually
@@ -17,6 +19,7 @@ function getBuildCommit(): string {
 
 export default defineConfig({
   define: {
+    __TGM_SOUND_REVISIONS__: JSON.stringify(trackerSoundRevisions(soundCatalog)),
     "import.meta.env.VITE_APP_COMMIT": JSON.stringify(getBuildCommit()),
   },
   base: "/Tactical-GM-Suite/",

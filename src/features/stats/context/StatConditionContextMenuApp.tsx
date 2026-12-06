@@ -607,9 +607,9 @@ export function StatConditionContextMenuApp() {
               >
                 <span className="stat-condition-context__condition-icon" aria-hidden="true">
                   {assetUrl ? (
-                    <img src={assetUrl} alt="" />
+                    <img src={assetUrl} loading="lazy" decoding="async" alt="" />
                   ) : fallback.src ? (
-                    <img src={fallback.src} alt="" />
+                    <img src={fallback.src} loading="lazy" decoding="async" alt="" />
                   ) : (
                     fallback.symbol
                   )}

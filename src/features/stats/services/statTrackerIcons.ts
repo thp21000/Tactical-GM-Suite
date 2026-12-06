@@ -194,7 +194,9 @@ export const STAT_TRACKER_ICONS: StatTrackerIcon[] = Object.entries(iconModules)
         id,
         label: ICON_LABELS[id] ?? humanizeIconId(id),
         category,
-        src,
+        // Keep the original URL imports for legacy build compatibility; UI uses
+        // the existing 256px normalized color asset, also used by the Stat Dock.
+        src: src ? import.meta.env.BASE_URL+"assets/stats/dock-v1/icons/"+id+".png" : undefined,
         symbol: "◆",
       },
     ];
@@ -203,6 +205,8 @@ export const STAT_TRACKER_ICONS: StatTrackerIcon[] = Object.entries(iconModules)
     const orderDiff = getOrder(a.id) - getOrder(b.id);
     return orderDiff || a.label.localeCompare(b.label, "fr");
   });
+
+const trackerIconById=new Map(STAT_TRACKER_ICONS.map(icon=>[icon.id,icon]));
 
 export function getDefaultTrackerIconId(): string {
   return (
@@ -213,10 +217,10 @@ export function getDefaultTrackerIconId(): string {
 }
 
 export function normalizeTrackerIconId(iconId: string): string {
-  if (STAT_TRACKER_ICONS.some((icon) => icon.id === iconId)) return iconId;
+  if (trackerIconById.has(iconId)) return iconId;
 
   const alias = LEGACY_ICON_ALIASES[iconId];
-  if (alias && STAT_TRACKER_ICONS.some((icon) => icon.id === alias)) return alias;
+  if (alias && trackerIconById.has(alias)) return alias;
 
   return getDefaultTrackerIconId();
 }
@@ -225,7 +229,7 @@ export function getTrackerIcon(iconId: string): StatTrackerIcon {
   const normalized = normalizeTrackerIconId(iconId);
 
   return (
-    STAT_TRACKER_ICONS.find((icon) => icon.id === normalized) ?? {
+    trackerIconById.get(normalized) ?? {
       id: "other",
       label: "Autre",
       category: "object",
