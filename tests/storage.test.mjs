@@ -100,3 +100,29 @@ test("local module preferences gate context actions but preserve the core assign
  assert.ok(source.includes("{rangeEnabled&&inInitiative?"));
  assert.ok(source.includes('onClick={() => setMode("players")}'));
 });
+
+import {auditSourceGraph} from "../scripts/audit-source-graph.mjs";
+test("source graph follows literal lazy imports, type imports and test-only modules",async()=>{
+ const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import("node:fs");
+ const {join}=await import("node:path"),{tmpdir}=await import("node:os");
+ const root=mkdtempSync(join(tmpdir(),"tgm-graph-"));
+ try{
+  mkdirSync(join(root,"src"));mkdirSync(join(root,"tests"));
+  const write=(file,source)=>writeFileSync(join(root,file),source);
+  write("src/main.tsx",'import type {X} from "./type"; import("./page"); import(variable);');
+  write("src/background.ts",'export {service} from "./service";');
+  write("src/type.ts","export type X=string;");
+  write("src/page.tsx","export const Page=()=> <div/>;");
+  write("src/service.ts","export const service=1;");
+  write("src/testOnly.ts","export const value=1;");
+  write("src/orphan.ts","export const orphan=1;");
+  write("tests/test.mjs",'import "../src/testOnly.ts";');
+  const graph=auditSourceGraph(root);
+  assert.equal(graph.sourceCount,7);assert.equal(graph.runtimeCount,5);
+  assert.deepEqual(graph.toolingOnly,["src/testOnly.ts"]);
+  assert.deepEqual(graph.candidates,["src/orphan.ts"]);
+  assert.equal(graph.dynamic.length,1);assert.deepEqual(graph.missing,[]);
+  write("src/background.ts",'export * from "./removed";');
+  assert.deepEqual(auditSourceGraph(root).missing,[{file:"src/background.ts",specifier:"./removed"}]);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});

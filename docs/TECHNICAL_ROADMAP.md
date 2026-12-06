@@ -117,3 +117,7 @@ Notifications Calendrier : nouveau Broadcast v2 limité à 12 000 octets UTF-8, 
 
 ### 0.4.56 — Correctif compilation
 Correction du chevron générique surnuméraire dans le type du récepteur de notifications. Les suites de tests de la 0.4.55 étaient réussies, mais le typecheck avait bloqué le déploiement.
+
+## 0.4.57 — Nettoyage historique, premier lot
+
+Suppression des douze implémentations de rendu Stats V12 à V23, de leurs visuels V22 et du préchargeur d'images désormais inutilisé (14 fichiers sources, 177 614 octets à la révision 0.4.56). Le moteur actif statDockSync, ses clés/identifiants de métadonnées, la réconciliation des anciens overlays, les assets et les aperçus avancés visibles restent en place. Aucun effacement de données ni migration. Retrait de l'aide au préchargement devenue inutilisée. Le callback de préparation Owlbear est invalidé après nettoyage même si le SDK ne fournit pas de désabonnement. Nouveau script audit:code : graphe des imports littéraux statiques/dynamiques et type-only depuis les deux entrées UI/background et les scripts/tests ; signale les imports relatifs introuvables, les candidats hors graphe et les chargements dynamiques non littéraux. Exécuté avec test:storage ; les candidats sont des pistes à vérifier, non une autorisation de suppression automatique. Le poids source supprimé n'est pas une réduction mesurée du bundle ou du réseau. Les mécanismes de compatibilité des anciennes scènes restent conservés.

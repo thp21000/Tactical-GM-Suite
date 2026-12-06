@@ -34,7 +34,13 @@ export function subscribeToObrReady(onReady: () => void): () => void {
     return () => undefined;
   }
 
-  const unsubscribe = (OBR.onReady as (callback: () => void) => void | (() => void))(onReady);
-
-  return typeof unsubscribe === "function" ? unsubscribe : () => undefined;
+  let active=true;
+  const unsubscribe = (OBR.onReady as (callback: () => void) => void | (() => void))(()=>{
+    if(active)onReady();
+  });
+  return ()=>{
+    if(!active)return;
+    active=false;
+    if(typeof unsubscribe==="function")unsubscribe();
+  };
 }
