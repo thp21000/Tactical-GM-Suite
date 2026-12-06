@@ -1,3 +1,4 @@
+import {safeLootUrl} from "../../lootBroadcastPolicy";
 import type { GameSystem, ItemSortMode, LootTable, TableSortMode } from "../types";
 import { useMemo } from "react";
 import TableEditor from "./TableEditor";
@@ -512,11 +513,11 @@ export default function TableList({
                                     </div>
 
                                     <div>
-                                      {item.url ? (
+                                      {safeLootUrl(item.url) ? (
                                         <a
-                                          href={item.url}
+                                          href={safeLootUrl(item.url)}
                                           target="_blank"
-                                          rel="noreferrer"
+                                          rel="noopener noreferrer"
                                           style={{ color: colors.primary }}
                                         >
                                         {t("column.sheet")}

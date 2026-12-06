@@ -1,3 +1,5 @@
+import OBR from "@owlbear-rodeo/sdk";
+import {safeLootUrl} from "../../lootBroadcastPolicy";
 import { useEffect, useState } from "react";
 import type {
   OwlbearPlayerRole,
@@ -40,15 +42,15 @@ function ItemName({
   name: string;
   url: string;
 }) {
-  if (!url.trim()) {
+  if (!safeLootUrl(url)) {
     return <div style={{ fontWeight: 700, fontSize: "1.06rem" }}>{name}</div>;
   }
 
   return (
     <a
-      href={url}
+      href={safeLootUrl(url)}
       target="_blank"
-      rel="noreferrer"
+      rel="noopener noreferrer"
       style={{
         fontWeight: 700,
         fontSize: "1.06rem",
@@ -69,7 +71,8 @@ export default function SharedGainPage() {
 
   useEffect(() => {
     let unsubscribe: (() => void) | null = null;
-    let isMounted = true;
+    let isMounted = true,roleSeen=false;
+    let offRole:(()=>void)|undefined;
 
     const html = document.documentElement;
     const body = document.body;
@@ -96,12 +99,14 @@ export default function SharedGainPage() {
       try {
         await waitForOwlbearReady();
 
+        if(!isMounted)return;
+        offRole=OBR.player.onChange(player=>{roleSeen=true;if(isMounted)setPlayerRole(player.role);});
         const role = await getOwlbearPlayerRole();
         const state = await getRoomState();
 
         if (!isMounted) return;
 
-        setPlayerRole(role);
+        if(!roleSeen)setPlayerRole(role);
         setRoomState(state);
         setIsLoading(false);
 
@@ -119,7 +124,7 @@ export default function SharedGainPage() {
     init();
 
     return () => {
-      isMounted = false;
+      isMounted = false;offRole?.();
 
       html.style.overflow = previousHtmlOverflow;
       body.style.overflow = previousBodyOverflow;
@@ -233,7 +238,7 @@ export default function SharedGainPage() {
                     >
                       <ItemName name={item.name} url={item.url} />
 
-                      {playerRole === "GM" ? (
+                      {playerRole === "GM"&&item.valueAmount!==undefined&&item.valueCurrency!==undefined ? (
                         <div style={{ color: colors.textMuted }}>
                           {item.valueAmount} {tCurrency(item.valueCurrency, language)}
                         </div>

@@ -10,8 +10,8 @@ export function setupLootBackground(){
    subscribeToValidatedRolls(summary=>{
      const preferences=readPreferences();
      if(!preferences.moduleStates["loot-table"])return;
-     void openValidatedRollModal(summary);
-     void notifyInfo(translate(preferences.language,"lootAddon.integration.sharedNotification",{name:summary.validatedBy||"",table:summary.tableName}));
+     const roomId=OBR.room.id;
+     void openValidatedRollModal(summary,roomId).then(()=>notifyInfo(translate(preferences.language,"lootAddon.integration.sharedNotification",{name:summary.validatedBy||"",table:summary.tableName}))).catch(error=>console.warn("[Loot received gain]",error));
    });
  });
 }

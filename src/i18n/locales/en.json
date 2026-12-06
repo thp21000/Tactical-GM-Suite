@@ -2540,5 +2540,7 @@
   "lootAddon.integration.discardEditor": "Reloading the library will discard unsaved editor changes. Continue?",
   "lootAddon.integration.libraryLoading": "Loading local library…",
   "lootAddon.integration.librarySaving": "Saving locally…",
-  "lootAddon.integration.importTooLarge": "The selected files exceed 25 MiB in total."
+  "lootAddon.integration.importTooLarge": "The selected files exceed 25 MiB in total.",
+  "lootAddon.integration.shareError": "Unable to share this roll. Check the Owlbear connection or reduce the number of items and the size of their text.",
+  "lootAddon.integration.localGainError": "Roll sent, but the local gain window could not be opened."
 }

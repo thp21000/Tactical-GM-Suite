@@ -1,3 +1,4 @@
+import {safeLootUrl,csvSafeText} from "../../lootBroadcastPolicy.ts";
 import type {
   GameSystem,
   ItemSortMode,
@@ -140,7 +141,7 @@ function normalizeItem(item: Partial<LootItem>, system: GameSystem): LootItem {
   return {
     id: item.id ?? crypto.randomUUID(),
     name: (item.name ?? "").trim(),
-    url: (item.url ?? "").trim(),
+    url: safeLootUrl(item.url),
     level: Number(item.level) || 0,
     category: normalizeCategory(item.category ?? ""),
     magic: normalizeMagic(item.magic),
@@ -327,7 +328,7 @@ export function exportSingleTableToJson(table: LootTable): void {
 }
 
 function escapeCsvValue(value: string | number): string {
-  const stringValue = String(value ?? "");
+  const stringValue = csvSafeText(value);
   const escaped = stringValue.replace(/"/g, '""');
   return `"${escaped}"`;
 }
@@ -547,7 +548,7 @@ export async function importSingleTableFromCsv(
       return {
         id: crypto.randomUUID(),
         name: values[0],
-        url: values[1],
+        url: safeLootUrl(values[1]),
         level: Number(values[2]) || 0,
         category: normalizeCategory(values[3]),
         magic: isLegacy ? false : normalizeMagic(values[5]),
@@ -561,7 +562,7 @@ export async function importSingleTableFromCsv(
     return {
       id: crypto.randomUUID(),
       name: values[0],
-      url: values[1],
+      url: safeLootUrl(values[1]),
       level: 0,
       category: normalizeCategory(values[2]),
       magic: false,
@@ -634,7 +635,7 @@ export async function importItemsFromCsvFile(
       return {
         id: crypto.randomUUID(),
         name: values[0],
-        url: values[1],
+        url: safeLootUrl(values[1]),
         level: Number(values[2]) || 0,
         category: normalizeCategory(values[3]),
         magic: isLegacy ? false : normalizeMagic(values[5]),
@@ -648,7 +649,7 @@ export async function importItemsFromCsvFile(
     return {
       id: crypto.randomUUID(),
       name: values[0],
-      url: values[1],
+      url: safeLootUrl(values[1]),
       level: 0,
       category: normalizeCategory(values[2]),
       magic: false,

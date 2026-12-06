@@ -115,9 +115,9 @@ export default function GainModal({
                   }}
                 >
                   <div style={{ fontWeight: 700 }}>{item.name}</div>
-                  <div style={{ color: colors.textMuted }}>
+                  {playerRole==="GM"&&item.valueAmount!==undefined&&item.valueCurrency!==undefined?<div style={{ color: colors.textMuted }}>
                     {item.valueAmount} {tCurrency(item.valueCurrency, language)}
-                  </div>
+                  </div>:null}
                 </div>
 
                 <div

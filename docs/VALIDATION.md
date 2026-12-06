@@ -125,3 +125,7 @@ Cache de bounds en mémoire par contexte, invalidé sur changement de géométri
 ## 0.4.48 — Stockage Loot Tables
 
 Bibliothèques PF2e/D&D par navigateur dans IndexedDB, validation avant migration, contrôle de révision et confirmation des écritures. Export global conserve les clés historiques ; import global restaure les documents locaux. Préférences UI légères restent en localStorage. Tester ancienne bibliothèque, quota, deux fenêtres, import/export, changement de rôle et de système, sauvegardes automatiques. Limite 25 Mio par document et 25 Mio par checkpoint global ; pas de synchronisation entre navigateurs. Broadcast et pagination non modifiés.
+
+## 0.4.49 — Tirages et liens Loot
+
+Broadcast v2 limité à 15 000 octets et 200 objets, vérification connexion/rôle du MJ, contrôle de forme, salle, fraîcheur et anti-rejeu. Les prix et monnaies ne sont plus transmis. Liens HTTP(S) seulement, neutralisation des formules CSV, erreur d'envoi visible. Recharger tous les clients ; tester deux comptes, Cast, reconnexion et gros tirage. La pagination n'est pas encore modifiée.

@@ -133,11 +133,11 @@ export type ValidatedRollSummaryItem = {
   url: string;
   level: number;
   category: LootCategory;
-  magic: boolean;
-  type: string;
+  magic?: boolean;
+  type?: string;
   rarity: LootRarity;
-  valueAmount: number;
-  valueCurrency: LootCurrency;
+  valueAmount?: number;
+  valueCurrency?: LootCurrency;
 };
 
 export type ValidatedRollSummary = {

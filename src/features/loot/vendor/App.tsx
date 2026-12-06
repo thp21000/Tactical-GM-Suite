@@ -138,23 +138,6 @@ function buildValidatedSummary(
   };
 }
 
-function formatValidatedRollMessage(
-  summary: ValidatedRollSummary,
-  roleText: string
-): string {
-  const prefix = summary.validatedBy
-    ? `${summary.validatedBy} ${roleText}`
-    : roleText;
-
-  if (summary.items.length === 0) {
-    return `${prefix} : aucun objet trouvé.`;
-  }
-
-  const itemList = summary.items.map((item) => item.name).join(", ");
-
-  return `${prefix} : ${itemList}`;
-}
-
 function getRoleLabel(
   role: OwlbearPlayerRole,
   t: (key: string) => string
@@ -182,6 +165,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
     initialUIState.lastRollOptions
   );
   const [rollResult, setRollResult] = useState<RollResult | null>(null);
+  const validatingRoll=useRef(false);
   const [rollHistory, setRollHistory] = useState<RollResult[]>([]);
   const [tableIdToDelete, setTableIdToDelete] = useState<string | null>(null);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
@@ -527,12 +511,16 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
       return;
     }
 
-    const validatedBy = await getOwlbearPlayerName();
-    const summary = buildValidatedSummary(rollResult, validatedBy);
-
-    await publishValidatedRoll(summary);
-    await notifySuccess(formatValidatedRollMessage(summary, "a validé un tirage"));
-    setAlertMessage(t("app.rollShared"));
+    if(validatingRoll.current)return;
+    validatingRoll.current=true;
+    try{
+      const validatedBy=await getOwlbearPlayerName();
+      const summary=buildValidatedSummary(rollResult,validatedBy);
+      const result=await publishValidatedRoll(summary);
+      await notifySuccess(t("integration.sharedNotification",{name:validatedBy??"",table:summary.tableName}));
+      setAlertMessage(t(result.localOpened?"app.rollShared":"integration.localGainError"));
+    }catch(error){console.warn("[Loot share]",error);setAlertMessage(t("integration.shareError"));}
+    finally{validatingRoll.current=false;}
   }
 
   function handleCloseResultDialog() {

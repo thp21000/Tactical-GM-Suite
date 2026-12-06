@@ -1,9 +1,9 @@
+import {createLootBroadcast,parseLootBroadcast,createLootReceiveGuard,publicLootSummary} from "../lootBroadcastPolicy";
 import OBR from "@owlbear-rodeo/sdk";
 import {readPreferences} from "../../../core/storage/preferences";
 import type {
   OwlbearPlayerRole,
   OwlbearRoomState,
-  ValidatedRollBroadcast,
   ValidatedRollSummary,
 } from "./types";
 
@@ -184,70 +184,50 @@ export async function notifySuccess(message: string): Promise<void> {
   }
 }
 
-export async function publishValidatedRoll(
-  summary: ValidatedRollSummary
-): Promise<void> {
-  try {
-    // The validating GM receives the modal locally.
-    await openValidatedRollModal(summary);
-
-    const message: ValidatedRollBroadcast = {
-      type: "validated-roll",
-      payload: summary,
-    };
-
-    // A validated roll is ephemeral room communication, so use Broadcast
-    // instead of room metadata. REMOTE avoids sending the same event back
-    // to the validating GM, who already opened the modal above.
-    await OBR.broadcast.sendMessage(VALIDATED_ROLL_CHANNEL, message, {
-      destination: "REMOTE",
-    });
-  } catch (error) {
-    console.error("Impossible d'envoyer le tirage validé :", error);
-  }
+export async function publishValidatedRoll(summary:ValidatedRollSummary):Promise<{localOpened:boolean}>{
+ if(!OBR.isAvailable||!OBR.isReady||await OBR.player.getRole()!=="GM")throw Error("gmOnly");
+ const roomId=OBR.room.id,message=createLootBroadcast(summary,roomId,crypto.randomUUID());
+ if(OBR.room.id!==roomId||await OBR.player.getRole()!=="GM")throw Error("gmOnly");
+ // Transmit only the public projection. No values or currencies leave the GM.
+ await OBR.broadcast.sendMessage(VALIDATED_ROLL_CHANNEL,message,{destination:"REMOTE"});
+ let localOpened=false;
+ try{await openValidatedRollModal(summary,roomId);localOpened=true;}
+ catch(error){console.warn("[Loot local gain]",error);}
+ return {localOpened};
 }
 
-export function subscribeToValidatedRolls(
-  callback: (summary: ValidatedRollSummary) => void
-): () => void {
-  return OBR.broadcast.onMessage(VALIDATED_ROLL_CHANNEL, (event) => {
-    const data = event.data as ValidatedRollBroadcast | undefined;
-
-    if (!data || data.type !== "validated-roll") {
-      return;
-    }
-
-    callback(data.payload);
-  });
+export function subscribeToValidatedRolls(callback:(summary:ValidatedRollSummary)=>void):()=>void{
+ const roomId=OBR.room.id,guard=createLootReceiveGuard();
+ let active=true,partySeen=false,gmIds=new Set<string>();
+ const update=(players:Awaited<ReturnType<typeof OBR.party.getPlayers>>)=>{
+  gmIds=new Set(players.filter(p=>p.role==="GM").map(p=>p.connectionId));
+ };
+ const offParty=OBR.party.onChange(players=>{partySeen=true;update(players);});
+ void OBR.party.getPlayers().then(players=>{if(active&&!partySeen)update(players);}).catch(()=>undefined);
+ const offMessage=OBR.broadcast.onMessage(VALIDATED_ROLL_CHANNEL,event=>{
+  if(!active||OBR.room.id!==roomId||!gmIds.has(event.connectionId))return;
+  const now=Date.now(),parsed=parseLootBroadcast(event.data,roomId,now);
+  if(!parsed||!guard(event.connectionId,parsed.id,now))return;
+  callback(parsed.summary);
+ });
+ return ()=>{active=false;offParty();offMessage();};
 }
 
-export async function openValidatedRollModal(
-  summary: ValidatedRollSummary
-): Promise<void> {
-  try {
-    // Keep the payload local to this browser so the modal iframe can read it.
-    // No Owlbear room metadata is used for validated rolls.
-    await setRoomState({
-      lastValidatedRoll: summary,
-    });
-
-    try {
-      await OBR.modal.close(VALIDATED_ROLL_MODAL_ID);
-    } catch {
-      // ignore
-    }
-
-    const modalUrl = new URL(`${import.meta.env.BASE_URL}?view=loot-gain`,window.location.origin).href;
-
-    await OBR.modal.open({
-      id: VALIDATED_ROLL_MODAL_ID,
-      url: modalUrl,
-      width: GAIN_MODAL_WIDTH,
-      height: GAIN_MODAL_HEIGHT,
-    });
-  } catch (error) {
-    console.error("Impossible d'ouvrir la modale de gain Owlbear :", error);
-  }
+export async function openValidatedRollModal(summary:ValidatedRollSummary,roomId=OBR.room.id):Promise<void>{
+ if(!OBR.isReady||OBR.room.id!==roomId)throw Error("roomMismatch");
+ const role=await OBR.player.getRole();
+ if(OBR.room.id!==roomId)throw Error("roomMismatch");
+ // Local state for non-GM viewers must also contain the public projection.
+ const value=role==="GM"?summary:publicLootSummary(summary);
+ const key=getLocalRoomStateKey(),current=await getRoomState();
+ if(OBR.room.id!==roomId)throw Error("roomMismatch");
+ const next={...current,lastValidatedRoll:value};
+ localStorage.setItem(key,JSON.stringify(next));
+ window.dispatchEvent(new CustomEvent<OwlbearRoomState>(LOCAL_ROOM_STATE_EVENT,{detail:next}));
+ try{await OBR.modal.close(VALIDATED_ROLL_MODAL_ID);}catch{/* already closed */}
+ if(OBR.room.id!==roomId)throw Error("roomMismatch");
+ const modalUrl=new URL(`${import.meta.env.BASE_URL}?view=loot-gain`,window.location.origin).href;
+ await OBR.modal.open({id:VALIDATED_ROLL_MODAL_ID,url:modalUrl,width:GAIN_MODAL_WIDTH,height:GAIN_MODAL_HEIGHT});
 }
 
 export async function closeValidatedRollModal(): Promise<void> {

@@ -95,3 +95,33 @@ test("loot production UI loads after GM authorization and commits explicitly",()
  assert.ok(backup.includes("await collectLootLibrary(system,ctx.roomId)"));
  assert.ok(backup.includes("await restoreLootLibrary(lootSystem,fresh.roomId,value)"));
 });
+
+test("loot broadcast removes GM-only prices and rejects invalid, stale or oversized messages",async()=>{
+ const {createLootBroadcast,parseLootBroadcast,createLootReceiveGuard,LOOT_BROADCAST_MAX_BYTES}=await import("../src/features/loot/lootBroadcastPolicy.ts");
+ const now=Date.now(),summary={tableId:"t",tableName:"Trésor",validatedAt:new Date(now).toISOString(),validatedBy:"GM",items:[{name:"Épée",url:"https://example.org/item",level:1,category:"Armes",rarity:"Courant",magic:true,type:"Aucun",valueAmount:250,valueCurrency:"po"}]};
+ const message=createLootBroadcast(summary,"room","event");
+ assert.deepEqual(Object.keys(message.payload.items[0]).sort(),["name","url","level","category","rarity"].sort());
+ assert.equal(summary.items[0].valueAmount,250);
+ assert.equal(parseLootBroadcast(message,"room",now).id,"event");
+ assert.equal(parseLootBroadcast(message,"other",now),undefined);
+ assert.equal(parseLootBroadcast(message,"room",now+301000),undefined);
+ assert.equal(parseLootBroadcast({...message,version:1},"room",now),undefined);
+ assert.equal(parseLootBroadcast({...message,payload:{...message.payload,items:[{...message.payload.items[0],level:"1"}]}},"room",now),undefined);
+ assert.equal(parseLootBroadcast({...message,extra:"é".repeat(LOOT_BROADCAST_MAX_BYTES)},"room",now),undefined);
+ assert.throws(()=>createLootBroadcast({...summary,items:Array(201).fill(summary.items[0])},"room","x"),/lootBroadcastInvalid/);
+ const guard=createLootReceiveGuard();assert.equal(guard("gm","id",now),true);assert.equal(guard("gm","id",now+1000),false);assert.equal(guard("other","new",now+100),false);assert.equal(guard("gm","new",now+1000),true);
+});
+test("loot links and spreadsheet text are sanitized",async()=>{
+ const {safeLootUrl,csvSafeText}=await import("../src/features/loot/lootBroadcastPolicy.ts");
+ for(const bad of ["javascript:alert(1)","data:text/html,test","file:///tmp/x","//example.org","https://user:pass@example.org","https://exa\nmple.org","https://example.org/"+ "a".repeat(2048)])assert.equal(safeLootUrl(bad),"");
+ assert.equal(safeLootUrl(" https://example.org/a "),"https://example.org/a");
+ assert.equal(safeLootUrl("http://example.org"),"http://example.org");
+ for(const formula of ["=1+1","+SUM(A1)","-1+2","@SUM(A1)","  =1","\tfoo"])assert.equal(csvSafeText(formula),"'"+formula);
+ assert.equal(csvSafeText(-1),"-1");assert.equal(csvSafeText("Épée"),"Épée");
+});
+test("loot receiver checks SDK connection role and sender does not swallow Broadcast errors",()=>{
+ const source=readFileSync(new URL("../src/features/loot/vendor/owlbear.ts",import.meta.url),"utf8");
+ assert.ok(source.includes('players.filter(p=>p.role==="GM").map(p=>p.connectionId)'));
+ assert.ok(source.includes("gmIds.has(event.connectionId)"));
+ assert.ok(source.includes('await OBR.broadcast.sendMessage(VALIDATED_ROLL_CHANNEL,message,{destination:"REMOTE"})'));
+});

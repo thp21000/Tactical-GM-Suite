@@ -2540,5 +2540,7 @@
   "lootAddon.integration.discardEditor": "Recharger la bibliothèque abandonnera les modifications non enregistrées de l’éditeur. Continuer ?",
   "lootAddon.integration.libraryLoading": "Chargement de la bibliothèque locale…",
   "lootAddon.integration.librarySaving": "Enregistrement local…",
-  "lootAddon.integration.importTooLarge": "Les fichiers sélectionnés dépassent 25 Mio au total."
+  "lootAddon.integration.importTooLarge": "Les fichiers sélectionnés dépassent 25 Mio au total.",
+  "lootAddon.integration.shareError": "Impossible de diffuser ce tirage. Vérifiez la connexion Owlbear ou réduisez le nombre d’objets et la taille de leurs textes.",
+  "lootAddon.integration.localGainError": "Tirage envoyé, mais la fenêtre locale de gain n’a pas pu être ouverte."
 }

@@ -1,3 +1,4 @@
+import {safeLootUrl} from "../../lootBroadcastPolicy";
 import { useEffect, useState } from "react";
 import type {
   GameSystem,
@@ -212,7 +213,7 @@ function parsePastedRows(text: string): LootItem[] {
     return {
       id: crypto.randomUUID(),
       name: (parts[0] ?? "").trim(),
-      url: (parts[1] ?? "").trim(),
+      url: safeLootUrl(parts[1] ?? ""),
       level: Number(parts[2]) || 0,
       category: normalizePastedCategory((parts[3] ?? "").trim()),
       magic: false,
@@ -317,7 +318,7 @@ export default function TableEditor({
           ? {
               ...entry,
               name: entry.name.trim(),
-              url: entry.url.trim(),
+              url: safeLootUrl(entry.url),
               level: Number(entry.level) || 0,
               valueAmount: Number(entry.valueAmount) || 0,
               isEditing: false,
@@ -388,7 +389,7 @@ export default function TableEditor({
     const cleanedItems: LootItem[] = items.map((item) => ({
       id: item.id,
       name: item.name.trim(),
-      url: item.url.trim(),
+      url: safeLootUrl(item.url),
       level: Number(item.level) || 0,
       category: item.category,
       magic: Boolean(item.magic),
@@ -706,11 +707,11 @@ export default function TableEditor({
               </div>
 
               <div>
-                {item.url ? (
+                {safeLootUrl(item.url) ? (
                   <a
-                    href={item.url}
+                    href={safeLootUrl(item.url)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     style={{ color: colors.primary }}
                   >
                     {t("column.sheet")}

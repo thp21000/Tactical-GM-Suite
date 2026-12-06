@@ -1,3 +1,4 @@
+import {safeLootUrl} from "../../lootBroadcastPolicy";
 import { useEffect, useMemo, useState } from "react";
 import type { GameSystem, OwlbearPlayerRole, ProbabilityMode, RollResult } from "../types";
 import { buttons, colors, layout, radius, typography } from "../styles/ui";
@@ -68,7 +69,7 @@ function formatResultText(
     ? [t("result.noItem")]
       : result.items.map(
         (item, index) =>
-         `${index + 1}. ${item.name} — ${t("result.level", { level: item.level })} — ${tCategory(item.category, language)} — ${tRarity(item.rarity, language)} — ${item.valueAmount} ${tCurrency(item.valueCurrency, language)}${item.url ? ` — ${item.url}` : ""}`
+         `${index + 1}. ${item.name} — ${t("result.level", { level: item.level })} — ${tCategory(item.category, language)} — ${tRarity(item.rarity, language)} — ${item.valueAmount} ${tCurrency(item.valueCurrency, language)}${safeLootUrl(item.url) ? ` — ${safeLootUrl(item.url)}` : ""}`
       );
 
   return [header, options, categories, "", ...items].join("\n");
@@ -218,13 +219,13 @@ export default function ResultDialog({
                 >
                   <div>
                     <strong>{item.name}</strong>
-                    {item.url ? (
+                    {safeLootUrl(item.url) ? (
                       <>
                         {" · "}
                         <a
-                          href={item.url}
+                          href={safeLootUrl(item.url)}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           style={{ color: colors.primary }}
                         >
                           {t("column.sheet")}
