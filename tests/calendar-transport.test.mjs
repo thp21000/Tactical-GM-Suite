@@ -1,0 +1,27 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {encodeSnapshot,decodeSnapshot,hashText,makeIndex,isCalendarChunk,matchesIndex,ChunkAssembly,MAX_RAW_BYTES} from "../src/features/calendar/vendor/obr/publicTransport.ts";
+test("compressed public snapshots preserve Unicode and fit broadcast budget",async()=>{
+ const text=JSON.stringify({events:Array.from({length:200},(_,i)=>({name:"Événement "+i,description:"🌙 météo et aventure ".repeat(20)}))});
+ const wire=await encodeSnapshot(text);assert.ok(wire.parts.length>=1);
+ assert.equal(await decodeSnapshot(wire.parts,wire.encoding),text);
+ for(const data of wire.parts)assert.ok(Buffer.byteLength(JSON.stringify({data,roomId:"a",revision:123,digest:"a".repeat(64),type:"calendar-public-chunk-v2",encoding:wire.encoding,part:0,total:wire.parts.length}))<16000);
+ assert.equal((await hashText(text)).length,64);
+ await assert.rejects(encodeSnapshot("x".repeat(MAX_RAW_BYTES+1)),/calendarTransportSize/);
+});
+test("index hides the date if the GM disables it; index is compact",()=>{
+ const snapshot={formattedDate:"12 Neth 4710",playerView:{enabledTabs:{today:true},today:{showDate:false}}};
+ const index=makeIndex(snapshot,100,"a".repeat(64),true);assert.equal(index.dateLabel,undefined);
+ assert.ok(Buffer.byteLength(JSON.stringify(index))<256);
+ snapshot.playerView.today.showDate=true;assert.equal(makeIndex(snapshot,100,index.digest,true).dateLabel,"12 Neth 4710");
+});
+test("chunk validation, revision, room and sender boundaries",()=>{
+ const index={schemaVersion:2,revision:100,digest:"a".repeat(64),available:true};
+ const part={type:"calendar-public-chunk-v2",roomId:"a",revision:100,digest:index.digest,encoding:"plain",part:0,total:2,data:"YQ=="};
+ assert.ok(isCalendarChunk(part));assert.ok(matchesIndex(part,index,"a"));
+ assert.ok(!matchesIndex({...part,revision:99},index,"a"));assert.ok(!matchesIndex(part,index,"b"));
+ assert.ok(!isCalendarChunk({...part,total:17}));assert.ok(!isCalendarChunk({...part,data:"!"}));
+ const assembly=new ChunkAssembly("gm",2,"plain");
+ assert.equal(assembly.add("gm",part),null);assert.equal(assembly.add("other",{...part,part:1}),null);
+ assert.deepEqual(assembly.add("gm",{...part,part:1,data:"Yg=="}),["YQ==","Yg=="]);
+});

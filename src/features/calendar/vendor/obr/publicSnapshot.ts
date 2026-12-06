@@ -522,21 +522,21 @@ export const createPublicCalendarTodaySnapshot = (
       String(displayDate.year),
       `${String(project.currentTime.hour).padStart(2, "0")}:${String(project.currentTime.minute).padStart(2, "0")}`
     ].filter((part): part is string => Boolean(part)),
-    season: currentSeason ? { name: currentSeason.name, icon: currentSeason.icon } : undefined,
-    weather: publicWeather,
-    weatherBiome: {
+    season: playerView.enabledTabs.today && playerView.today.showSeason && currentSeason ? { name: currentSeason.name, icon: currentSeason.icon } : undefined,
+    weather: playerView.enabledTabs.today && playerView.today.showWeather ? publicWeather : undefined,
+    weatherBiome: playerView.enabledTabs.today && playerView.today.showBiome ? {
       name: t(project.locale, currentBiome.nameKey),
       icon: currentBiome.icon,
       description: t(project.locale, currentBiome.descriptionKey)
-    },
-    moons: getCurrentMoonPhases(project).map(({ moon, phase }) => ({
+    } : {name:"",icon:"",description:""},
+    moons: (playerView.enabledTabs.today && playerView.today.showMoons ? getCurrentMoonPhases(project) : []).map(({ moon, phase }) => ({
       name: moon.name,
       icon: moon.icon ?? phase.icon,
       phaseId: phase.id,
       phaseIcon: phase.icon,
       illumination: phase.illumination
     })),
-    eventsToday: getPlayerVisibleEventsForCurrentDay(project).map((event) => ({
+    eventsToday: (playerView.enabledTabs.today && playerView.today.showEvents ? getPlayerVisibleEventsForCurrentDay(project) : []).map((event) => ({
       id: event.id,
       name: event.name,
       icon: event.icon,
@@ -545,7 +545,7 @@ export const createPublicCalendarTodaySnapshot = (
       link: event.link || undefined,
       timeLabel: formatEventTimeShort(project, event)
     })),
-    weatherEventsToday: publishedWeatherEvents.map((event) => ({
+    weatherEventsToday: (playerView.enabledTabs.today ? publishedWeatherEvents : []).map((event) => ({
       id: event.id,
       name: event.name,
       icon: event.icon,
@@ -553,7 +553,7 @@ export const createPublicCalendarTodaySnapshot = (
       playerDescription: event.playerDescription || undefined,
       link: event.link || undefined
     })),
-    moonEventsToday: publishedMoonEvents.map((event) => ({
+    moonEventsToday: (playerView.enabledTabs.today ? publishedMoonEvents : []).map((event) => ({
       id: event.id,
       name: event.name,
       icon: event.icon,
@@ -562,14 +562,14 @@ export const createPublicCalendarTodaySnapshot = (
       moonName: project.moons.find((moon) => moon.id === event.moonId)?.name ?? "?",
       phaseId: event.phaseId
     })),
-    dayNotesToday: getPlayerVisibleDayNotesForDay(project, displayDate).map((note) => ({ id: note.id, playerNote: note.playerNote || undefined })),
-    hourlyForecast: buildPublicHourlyForecast(project, playerView),
-    month: buildPublicMonthSnapshot(project, playerView),
+    dayNotesToday: (playerView.enabledTabs.today && playerView.today.showDayNotes ? getPlayerVisibleDayNotesForDay(project, displayDate) : []).map((note) => ({ id: note.id, playerNote: note.playerNote || undefined })),
+    hourlyForecast: playerView.enabledTabs.today ? buildPublicHourlyForecast(project, playerView) : undefined,
+    month: playerView.enabledTabs.month ? buildPublicMonthSnapshot(project, playerView) : undefined,
     playerView
   };
 };
 
-export const estimateJsonSize = (value: unknown): number => JSON.stringify(value).length;
+export const estimateJsonSize = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

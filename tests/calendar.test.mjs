@@ -39,3 +39,11 @@ test("weather simulation preserves the source and computes hourly rows",async()=
  const result=runWeatherSimulation(p,{startAbsoluteDay:0,durationDays:2,biomeId:"coast",seed:"test-seed"});
  assert.equal(result.rows.length,48);assert.equal(JSON.stringify(p),before);
 });
+
+test("public projection omits disabled today and month sections",async()=>{
+ const {createDefaultCalendarProject}=await load("storage/calendarStorage.ts");
+ const {createPublicCalendarTodaySnapshot}=await load("obr/publicSnapshot.ts");
+ const {normalizePlayerViewSettings}=await load("calendar/playerViewSettings.ts");
+ const p=createDefaultCalendarProject();p.uiSettings.playerView=normalizePlayerViewSettings({enabledTabs:{today:true,month:false},today:{showMoons:false,showWeather:false,showBiome:false,showSeason:false,showEvents:false,showDayNotes:false,showHourlyForecast:false}});
+ const s=createPublicCalendarTodaySnapshot(p,1);assert.equal(s.month,undefined);assert.equal(s.weather,undefined);assert.equal(s.season,undefined);assert.deepEqual(s.moons,[]);assert.deepEqual(s.dayNotesToday,[]);assert.deepEqual(s.eventsToday,[]);assert.equal(s.weatherBiome.name,"");
+});

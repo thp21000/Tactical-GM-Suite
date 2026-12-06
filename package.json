@@ -14,7 +14,7 @@
     "test:stats": "node --experimental-strip-types --test tests/stat-dock.test.mjs",
     "generate:stat-names": "python scripts/generate-stat-name-fonts.py",
     "generate:stat-sounds": "node --experimental-strip-types scripts/generate-stat-sounds.mjs",
-    "test:calendar": "node --test tests/calendar.test.mjs",
+    "test:calendar": "node --test tests/calendar.test.mjs && node --experimental-strip-types --test tests/calendar-transport.test.mjs",
     "test:loot": "node --experimental-strip-types --test tests/loot.test.mjs",
     "test:backup": "node --experimental-strip-types --test tests/backup.test.mjs",
     "test:storage": "node --experimental-strip-types --test tests/storage.test.mjs",

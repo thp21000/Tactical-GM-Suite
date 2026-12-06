@@ -32,7 +32,7 @@ export const PublicEventDetailsPopup = ({ locale, event, onClose }: { locale: Lo
       {event.summary ? <div style={{ fontSize: 12, marginBottom: 6 }}><strong>{t(locale, "events.summary")}:</strong> {event.summary}</div> : null}
       {event.details ? <div style={{ fontSize: 12, marginBottom: 6 }}>{event.details}</div> : null}
       {event.playerDescription ? <div style={{ fontSize: 12, marginBottom: 6, whiteSpace: "pre-wrap" }}><strong>{t(locale, "events.playerDescription")}:</strong> {event.playerDescription}</div> : null}
-      {event.link ? <a href={event.link} target="_blank" rel="noreferrer" style={{ color: "#93c5fd", fontSize: 12, overflowWrap: "anywhere" }}>{event.link}</a> : null}
+      {event.link && /^https?:\/\//i.test(event.link.trim()) ? <a href={event.link.trim()} target="_blank" rel="noreferrer" style={{ color: "#93c5fd", fontSize: 12, overflowWrap: "anywhere" }}>{event.link}</a> : null}
     </div>
   </div>
 );

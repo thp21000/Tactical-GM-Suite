@@ -85,3 +85,7 @@ Voir les critères de recette dans [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md).
 ## 0.4.35 — Historique local et récupération
 
 Sauvegardes automatiques MJ au maximum toutes les 15 min sur changement utile, rétention 12 récentes / 7 jours / 4 semaines (chevauchements et budget 50 Mio), interrupteur par salle dans Maintenance. Copies pré-import protégées si restauration interrompue ; télécharger et réimporter après vérification, puis marquer résolue. Aucun rollback automatique. Vérifier les changements de scène, rôle, copies v1, quota, interruption de restauration et absence d’écriture room par les sauvegardes automatiques. Les sauvegardes ne couvrent que les scènes ouvertes au moment de la capture.
+
+## 0.4.36 — Synchronisation publique v2
+
+Index de révision, date autorisée et empreinte dans la room. Ancien snapshot public remplacé par null lors de publication GM valide. Détails compressés à la demande, cache local par salle, fragments bornés, contrôle de la connexion GM, contrôle d’intégrité et révisions. Sans MJ ni cache courant, affichage limité et possibilité de réessayer. Tous les clients doivent recharger l’extension. Le calendrier privé et l’addon autonome restent inchangés. Tester les arrivées tardives, le MJ panneau fermé, les changements de date/visibilité, l’absence du MJ, le cache périmé, les descriptions longues, les erreurs réseau et le quota de room avant/après. Le changement d’onglet GM est local et ne sauvegarde plus le projet.

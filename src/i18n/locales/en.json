@@ -2508,5 +2508,8 @@
   "storageAudit.protected": "Protected recovery",
   "storageAudit.resolve": "Mark resolved",
   "storageAudit.resolveHelp": "This action does not restore any data. It only makes the checkpoint eligible for automatic deletion. Check the room and keep an external export first.",
-  "storageAudit.confirmResolve": "Confirm resolution"
+  "storageAudit.confirmResolve": "Confirm resolution",
+  "calendarAddon.integration.syncWaiting": "Synchronizing public calendar…",
+  "calendarAddon.integration.syncUnavailable": "Public details for this revision are unavailable. The GM must be connected to transmit them. Retry if needed.",
+  "calendarAddon.integration.syncTooLarge": "The public calendar exceeds the transfer capacity. The GM can reduce public sections or descriptions without deleting private data."
 }

@@ -6,7 +6,7 @@ import {getStorageScope} from "./vendor/obr/roomScope";
 import {getViewerRole} from "./vendor/obr/playerRole";
 import {loadCalendarProject,saveCalendarProject} from "./vendor/storage/calendarStorage";
 import {subscribeCalendarProjectUpdates} from "./vendor/storage/projectSync";
-import {publishIntegratedCalendar} from "./vendor/obr/publicSync";
+import {publishIntegratedCalendar,setupGmPublicResponder} from "./vendor/obr/publicSync";
 import {setupPopupNotificationListener} from "./vendor/obr/popupNotifications";
 import {subscribeToObrSceneChange} from "./vendor/obr/sceneInfo";
 import {getSceneWeatherState,setSceneWeatherState} from "./vendor/obr/sceneWeatherMetadata";
@@ -24,7 +24,7 @@ export function setupCalendarBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
   let timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false,weatherDirty=false,allowPrompt=false;
-  let scopeKey:string|undefined,role:string|undefined,stopPopup:(()=>void)|undefined,lastPrompt:string|undefined,lastPublishedRaw:string|undefined,lastLanguage:string|undefined;
+  let scopeKey:string|undefined,role:string|undefined,stopPopup:(()=>void)|undefined,stopResponder:(()=>void)|undefined,lastPrompt:string|undefined,lastPublishedRaw:string|undefined,lastLanguage:string|undefined;
   const schedule=(weather=false,prompt=false)=>{
    dirty=true;weatherDirty||=weather;allowPrompt||=prompt;
    if(running)return;
@@ -81,7 +81,8 @@ export function setupCalendarBackground(){
   const updateRole=(next:string)=>{
    if(next===role)return;role=next;lastPublishedRaw=undefined;
    stopPopup?.();stopPopup=setupPopupNotificationListener(next==="GM"?"gm":"player");
-   if(next==="GM")schedule(true,true);
+   stopResponder?.();stopResponder=undefined;
+   if(next==="GM"){stopResponder=setupGmPublicResponder();schedule(true,true);}
   };
   void register().catch(report);
   void OBR.player.getRole().then(updateRole).catch(report);

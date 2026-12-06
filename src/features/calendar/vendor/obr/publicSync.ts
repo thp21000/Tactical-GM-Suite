@@ -1,231 +1,126 @@
-import {readRoomMetadata,writeRoomMetadata} from "../../../../core/obr/roomGateway";
 import OBR from "@owlbear-rodeo/sdk";
-import type { CalendarProject } from "../domain/types";
-import {
-  buildPublicCalendarIndex,
-  createPublicCalendarTodaySnapshot,
-  estimateJsonSize,
-  isPublicCalendarIndex,
-  isPublicCalendarTodaySnapshot,
-  type PublicCalendarIndex,
-  type PublicCalendarTodaySnapshot
-} from "./publicSnapshot";
-
-export { buildPublicCalendarIndex } from "./publicSnapshot";
-export type { PublicCalendarIndex, PublicCalendarTodaySnapshot } from "./publicSnapshot";
-
-const PUBLIC_INDEX_KEY = "fr.quentin.tactical-gm-suite/calendar/publicIndex";
-export const PUBLIC_SNAPSHOT_KEY = "fr.quentin.tactical-gm-suite/calendar/publicSnapshotLatest";
-const SNAPSHOT_CACHE_KEY = "tgm-calendar.publicSnapshot.cache";
-const SNAPSHOT_REQUEST_CHANNEL = "fr.quentin.tactical-gm-suite/calendar/requestPublicSnapshot";
-export const SNAPSHOT_RESPONSE_CHANNEL = "fr.quentin.tactical-gm-suite/calendar/publicSnapshot";
-const SNAPSHOT_WARN_SIZE = 12_000;
-
-type SnapshotRequestMessage = {
-  type: "request-today-snapshot";
-};
-
-type SnapshotResponseMessage = {
-  type: "today-snapshot";
-  snapshot: PublicCalendarTodaySnapshot;
-};
-
-const onObrReady = async <T>(callback: () => Promise<T> | T, fallback: T): Promise<T> => {
-  if (!OBR.isAvailable) return fallback;
-
-  return new Promise((resolve) => {
-    OBR.onReady(async () => {
-      try {
-        resolve(await callback());
-      } catch (error) {
-        console.warn("Calendar OBR public sync failed", error);
-        resolve(fallback);
-      }
-    });
-  });
-};
-
-export const readPublicIndex = async (): Promise<PublicCalendarIndex | null> =>
-  onObrReady(async () => {
-    const metadata = await readRoomMetadata();
-    const value = metadata[PUBLIC_INDEX_KEY];
-    return isPublicCalendarIndex(value) ? value : null;
-  }, null);
-
-export const publishPublicIndex = async (index: PublicCalendarIndex): Promise<void> => {
-  await onObrReady(async () => {
-    await writeRoomMetadata({ [PUBLIC_INDEX_KEY]: index });
-  }, undefined);
-};
-
-export const readCachedPublicSnapshot = (): PublicCalendarTodaySnapshot | null => {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(SNAPSHOT_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    if (isPublicCalendarTodaySnapshot(parsed)) return parsed;
-    localStorage.removeItem(SNAPSHOT_CACHE_KEY);
-    return null;
-  } catch {
-    localStorage.removeItem(SNAPSHOT_CACHE_KEY);
-    return null;
-  }
-};
-
-export const writeCachedPublicSnapshot = (snapshot: PublicCalendarTodaySnapshot): void => {
-  if (typeof localStorage === "undefined") return;
-  try {
-    localStorage.setItem(SNAPSHOT_CACHE_KEY, JSON.stringify(snapshot));
-  } catch (error) {
-    console.warn("Calendar OBR public snapshot cache failed", error);
-  }
-};
-
-const getSnapshotCacheKey = (scopeId?: string): string =>
-  scopeId && scopeId.length > 0 ? `${SNAPSHOT_CACHE_KEY}.${scopeId}` : SNAPSHOT_CACHE_KEY;
-
-export const readScopedCachedPublicSnapshot = (scopeId?: string): PublicCalendarTodaySnapshot | null => {
-  if (typeof localStorage === "undefined") return null;
-  const cacheKey = getSnapshotCacheKey(scopeId);
-  try {
-    const raw = localStorage.getItem(cacheKey);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    if (isPublicCalendarTodaySnapshot(parsed)) return parsed;
-    localStorage.removeItem(cacheKey);
-    return null;
-  } catch {
-    localStorage.removeItem(cacheKey);
-    return null;
-  }
-};
-
-export const writeScopedCachedPublicSnapshot = (snapshot: PublicCalendarTodaySnapshot, scopeId?: string): void => {
-  if (typeof localStorage === "undefined") return;
-  try {
-    localStorage.setItem(getSnapshotCacheKey(scopeId), JSON.stringify(snapshot));
-  } catch (error) {
-    console.warn("Calendar OBR public snapshot cache failed", error);
-  }
-};
-
-export const setupPlayerSnapshotListener = (callback: (snapshot: PublicCalendarTodaySnapshot) => void): (() => void) => {
-  if (!OBR.isAvailable) return () => undefined;
-
-  let unsubscribe: () => void = () => undefined;
-  OBR.onReady(() => {
-    unsubscribe = OBR.broadcast.onMessage(SNAPSHOT_RESPONSE_CHANNEL, (event) => {
-      const data = event.data;
-      if (!isSnapshotResponseMessage(data)) return;
-      callback(data.snapshot);
-    });
-  });
-
-  return () => unsubscribe();
-};
-
-export const publishPublicSnapshot = async (project: CalendarProject, revision: number): Promise<void> => {
-  await onObrReady(async () => {
-    const snapshot = createPublicCalendarTodaySnapshot(project, revision);
-    const size = estimateJsonSize(snapshot);
-    if (size > SNAPSHOT_WARN_SIZE) {
-      console.warn(`Calendar OBR public snapshot is large (${size} bytes).`);
-    }
-
-    const response: SnapshotResponseMessage = { type: "today-snapshot", snapshot };
-    await writeRoomMetadata({ [PUBLIC_SNAPSHOT_KEY]: snapshot });
-    await OBR.broadcast.sendMessage(SNAPSHOT_RESPONSE_CHANNEL, response, { destination: "REMOTE" });
-  }, undefined);
-};
-
-export const readLatestPublicSnapshot = async (): Promise<PublicCalendarTodaySnapshot | null> =>
-  onObrReady(async () => {
-    const metadata = await readRoomMetadata();
-    const value = metadata[PUBLIC_SNAPSHOT_KEY];
-    return isPublicCalendarTodaySnapshot(value) ? value : null;
-  }, null);
-
-export const subscribeLatestPublicSnapshot = (callback: (snapshot: PublicCalendarTodaySnapshot) => void): (() => void) => {
-  if (!OBR.isAvailable) return () => undefined;
-
-  let unsubscribe: () => void = () => undefined;
-  let active=true;
-  OBR.onReady(() => {
-    if(!active)return;
-    unsubscribe = OBR.room.onMetadataChange((metadata) => {
-      const value = metadata[PUBLIC_SNAPSHOT_KEY];
-      if (!isPublicCalendarTodaySnapshot(value)) return;
-      callback(value);
-    });
-  });
-
-  return () => {active=false;unsubscribe();};
-};
-
-export const requestPublicSnapshot = async (): Promise<void> => {
-  await onObrReady(async () => {
-    const message: SnapshotRequestMessage = { type: "request-today-snapshot" };
-    await OBR.broadcast.sendMessage(SNAPSHOT_REQUEST_CHANNEL, message, { destination: "REMOTE" });
-  }, undefined);
-};
-
-export const subscribePublicIndex = (callback: (index: PublicCalendarIndex) => void): (() => void) => {
-  if (!OBR.isAvailable) return () => undefined;
-
-  let unsubscribe: () => void = () => undefined;
-  OBR.onReady(() => {
-    unsubscribe = OBR.room.onMetadataChange((metadata) => {
-      const value = metadata[PUBLIC_INDEX_KEY];
-      if (!isPublicCalendarIndex(value)) return;
-      callback(value);
-    });
-  });
-
-  return () => unsubscribe();
-};
-
-export const setupGmSnapshotResponder = (
-  getProject: () => CalendarProject,
-  getRevision: () => number
-): (() => void) => {
-  if (!OBR.isAvailable) return () => undefined;
-
-  let unsubscribe: () => void = () => undefined;
-  OBR.onReady(() => {
-    unsubscribe = OBR.broadcast.onMessage(SNAPSHOT_REQUEST_CHANNEL, async (event) => {
-      if (!isSnapshotRequestMessage(event.data)) return;
-
-      await publishPublicSnapshot(getProject(), getRevision());
-    });
-  });
-
-  return () => unsubscribe();
-};
-
-const isSnapshotRequestMessage = (value: unknown): value is SnapshotRequestMessage =>
-  typeof value === "object" && value !== null && (value as { type?: unknown }).type === "request-today-snapshot";
-
-const isSnapshotResponseMessage = (value: unknown): value is SnapshotResponseMessage => {
-  if (typeof value !== "object" || value === null) return false;
-  const candidate = value as { type?: unknown; snapshot?: unknown };
-  return candidate.type === "today-snapshot" && isPublicCalendarTodaySnapshot(candidate.snapshot);
-};
-
-// Single background publisher: never send the private project; combine index and
-// snapshot into one room metadata update, with a durable monotonic revision.
-const comparable=(snapshot:PublicCalendarTodaySnapshot)=>{
- const {revision,updatedAt,...data}=snapshot;return JSON.stringify(data);
-};
+import {readRoomMetadata,writeRoomMetadata} from "../../../../core/obr/roomGateway";
+import type {CalendarProject} from "../domain/types";
+import {createPublicCalendarTodaySnapshot,isPublicCalendarTodaySnapshot,type PublicCalendarTodaySnapshot} from "./publicSnapshot";
+import {isCalendarIndex,isCalendarChunk,isCalendarRequest,makeIndex,snapshotText,hashText,encodeSnapshot,decodeSnapshot,matchesIndex,ChunkAssembly,MAX_RAW_BYTES,type CalendarIndex,type CalendarChunk,type CalendarRequest} from "./publicTransport";
+export type {PublicCalendarTodaySnapshot} from "./publicSnapshot";
+const INDEX="fr.quentin.tactical-gm-suite/calendar/publicIndex";
+export const PUBLIC_SNAPSHOT_KEY="fr.quentin.tactical-gm-suite/calendar/publicSnapshotLatest";
+const REQUEST="fr.quentin.tactical-gm-suite/calendar/request-v2";
+const RESPONSE="fr.quentin.tactical-gm-suite/calendar/response-v2";
+const cacheKey=(roomId:string)=>"tgm-calendar.publicSnapshot.cache.v2."+roomId;
+type Published={roomId:string;index:CalendarIndex;wire:Awaited<ReturnType<typeof encodeSnapshot>>|null};
+let published:Published|undefined;
 export async function publishIntegratedCalendar(project:CalendarProject):Promise<boolean>{
- if(!OBR.isAvailable||await OBR.player.getRole()!=="GM")return false;
- const metadata=await readRoomMetadata();
- const previous=metadata[PUBLIC_SNAPSHOT_KEY];
- const revision=Math.max(Date.now(),isPublicCalendarTodaySnapshot(previous)?previous.revision+1:0);
- const snapshot=createPublicCalendarTodaySnapshot(project,revision);
- if(isPublicCalendarTodaySnapshot(previous)&&comparable(previous)===comparable(snapshot))return false;
- const size=estimateJsonSize(snapshot);
- if(size>SNAPSHOT_WARN_SIZE)console.warn("[TGM Calendar] Public snapshot size",size);
- await writeRoomMetadata({[PUBLIC_INDEX_KEY]:buildPublicCalendarIndex(project,revision),[PUBLIC_SNAPSHOT_KEY]:snapshot});
- return true;
+ if(!OBR.isAvailable||!OBR.isReady||await OBR.player.getRole()!=="GM")return false;
+ const roomId=OBR.room.id,metadata=await readRoomMetadata();
+ const snapshot=createPublicCalendarTodaySnapshot(project,0),text=snapshotText(snapshot),digest=await hashText(text);
+ const old=metadata[INDEX],legacy=metadata[PUBLIC_SNAPSHOT_KEY];
+ let wire:Published["wire"]=null;
+ try{wire=await encodeSnapshot(text);}catch(error){console.warn("[TGM Calendar transport size]",error);}
+ const same=isCalendarIndex(old)&&old.digest===digest&&old.available===!!wire;
+ const revision=same?old.revision:Math.max(Date.now(),isCalendarIndex(old)?old.revision+1:0,isPublicCalendarTodaySnapshot(legacy)?legacy.revision+1:0);
+ const index=makeIndex(snapshot,revision,digest,!!wire);
+ if(OBR.room.id!==roomId||await OBR.player.getRole()!=="GM")return false;
+ // Replace only the redundant public projection, never the private calendar.
+ // null is an explicit small SDK metadata value, not an assumed deletion.
+ // Keep the index and legacy replacement in one write.
+ const next={...(!same?{[INDEX]:index}:{}),...(legacy!==undefined&&legacy!==null?{[PUBLIC_SNAPSHOT_KEY]:null}:{})};
+ if(Object.keys(next).length)await writeRoomMetadata(next);
+ published={roomId,index,wire};
+ return Object.keys(next).length>0;
+}
+export function setupGmPublicResponder(){
+ let active=true,running=false,lastSend=0;
+ const stop=OBR.broadcast.onMessage(REQUEST,event=>{
+  const request=event.data;
+  if(!active||running||!isCalendarRequest(request)||!published||request.roomId!==published.roomId||request.revision!==published.index.revision||request.digest!==published.index.digest||!published.wire||Date.now()-lastSend<2500)return;
+  const current=published;running=true;
+  void (async()=>{
+   try{
+    if(await OBR.player.getRole()!=="GM"||OBR.room.id!==current.roomId)return;
+    const peers=await OBR.party.getPlayers();
+    if(!peers.some(p=>p.connectionId===event.connectionId))return;
+    if(!current.wire)return;
+    lastSend=Date.now();
+    for(let part=0;part<current.wire.parts.length;part++){
+     if(!active||published!==current||OBR.room.id!==current.roomId)return;
+     const chunk:CalendarChunk={type:"calendar-public-chunk-v2",roomId:current.roomId,revision:current.index.revision,digest:current.index.digest,encoding:current.wire.encoding,part,total:current.wire.parts.length,data:current.wire.parts[part]};
+     await OBR.broadcast.sendMessage(RESPONSE,chunk,{destination:"REMOTE"});
+    }
+   }catch(error){console.warn("[TGM Calendar response]",error);}finally{running=false;}
+  })();
+ });
+ return ()=>{active=false;published=undefined;stop();};
+}
+export type PublicCalendarState={snapshot:PublicCalendarTodaySnapshot|null;index:CalendarIndex|null;waiting:boolean};
+async function checkedSnapshot(text:string,index:CalendarIndex):Promise<PublicCalendarTodaySnapshot|null>{
+ if(new TextEncoder().encode(text).byteLength>MAX_RAW_BYTES||await hashText(text)!==index.digest)return null;
+ const parsed:unknown=JSON.parse(text);
+ if(!isPublicCalendarTodaySnapshot(parsed)||!parsed.playerView||!parsed.weatherBiome)return null;
+ return {...parsed,revision:index.revision,updatedAt:index.revision};
+}
+export function subscribePublicCalendar(roomId:string,callback:(state:PublicCalendarState)=>void){
+ let active=true,index:CalendarIndex|null=null,assembly:ChunkAssembly|null=null,received=false,epoch=0,attempt=0,timer:ReturnType<typeof setTimeout>|undefined;
+ let gmIds=new Set<string>(),signature="",metadataSeen=false,partySeen=false;
+ const clear=()=>{if(timer!==undefined)clearTimeout(timer);timer=undefined;};
+ const alive=()=>active&&OBR.room.id===roomId;
+ const emit=(snapshot:PublicCalendarTodaySnapshot|null,waiting:boolean)=>{if(alive())callback({snapshot,index,waiting});};
+ const request=()=>{
+  clear();if(!alive()||!index?.available||received)return;
+  if(attempt>=3){emit(null,false);return;}
+  if(!gmIds.size){emit(null,false);return;}
+  attempt++;assembly=null;
+  const message:CalendarRequest={type:"calendar-public-request-v2",roomId,revision:index.revision,digest:index.digest};
+  void OBR.broadcast.sendMessage(REQUEST,message,{destination:"REMOTE"}).catch(error=>console.warn("[TGM Calendar request]",error));
+  timer=setTimeout(request,5000);
+ };
+ const accept=async(text:string,target:CalendarIndex,run:number)=>{
+  try{
+   const snapshot=await checkedSnapshot(text,target);
+   if(!snapshot||!alive()||run!==epoch||index?.digest!==target.digest||index.revision!==target.revision)return false;
+   received=true;clear();
+   try{if(localStorage.getItem(cacheKey(roomId))!==text)localStorage.setItem(cacheKey(roomId),text);}catch(error){console.warn("[TGM Calendar cache]",error);}
+   emit(snapshot,false);return true;
+  }catch{return false;}
+ };
+ const apply=(metadata:Record<string,unknown>)=>{
+  if(!alive())return;
+  const next=metadata[INDEX],legacy=metadata[PUBLIC_SNAPSHOT_KEY];
+  if(!isCalendarIndex(next)){
+   const sig=isPublicCalendarTodaySnapshot(legacy)?"legacy:"+legacy.revision+":"+legacy.updatedAt:"empty";
+   if(signature===sig)return;signature=sig;epoch++;clear();index=null;assembly=null;received=false;
+   emit(isPublicCalendarTodaySnapshot(legacy)?legacy:null,false);return;
+  }
+  const sig=next.revision+":"+next.digest+":"+next.available;
+  if(signature===sig)return;signature=sig;epoch++;clear();index=next;assembly=null;received=false;attempt=0;
+  emit(null,next.available);
+  const run=epoch;
+  void (async()=>{
+   if(!next.available){try{localStorage.removeItem(cacheKey(roomId));}catch{/* optional cache */}emit(null,false);return;}
+   let cached:string|null=null;try{cached=localStorage.getItem(cacheKey(roomId));}catch{/* optional cache */}
+   if(cached&&await accept(cached,next,run))return;
+   if(alive()&&run===epoch&&!received){try{localStorage.removeItem(cacheKey(roomId));}catch{/* optional cache */}request();}
+  })();
+ };
+ const stopRoom=OBR.room.onMetadataChange(metadata=>{metadataSeen=true;apply(metadata);});
+ const updateParty=(players:Awaited<ReturnType<typeof OBR.party.getPlayers>>)=>{
+  if(!alive())return;
+  const next=new Set(players.filter(p=>p.role==="GM").map(p=>p.connectionId));
+  const changed=[...next].some(id=>!gmIds.has(id))||next.size!==gmIds.size;gmIds=next;
+  if(assembly&&!gmIds.has(assembly.sender))assembly=null;
+  if(changed&&index?.available&&!received){attempt=0;request();}
+ };
+ const stopParty=OBR.party.onChange(players=>{partySeen=true;updateParty(players);});
+ void OBR.party.getPlayers().then(players=>{if(!partySeen)updateParty(players);}).catch(()=>undefined);
+ const stopResponse=OBR.broadcast.onMessage(RESPONSE,event=>{
+  const chunk=event.data;
+  if(!alive()||received||!index||!gmIds.has(event.connectionId)||!isCalendarChunk(chunk)||!matchesIndex(chunk,index,roomId))return;
+  if(!assembly||assembly.sender!==event.connectionId)assembly=new ChunkAssembly(event.connectionId,chunk.total,chunk.encoding);
+  const parts=assembly.add(event.connectionId,chunk);if(!parts)return;
+  assembly=null;const target=index,run=epoch;
+  void decodeSnapshot(parts,chunk.encoding).then(text=>accept(text,target,run)).catch(error=>console.warn("[TGM Calendar decode]",error));
+ });
+ void readRoomMetadata().then(metadata=>{if(!metadataSeen)apply(metadata);}).catch(()=>emit(null,false));
+ return ()=>{active=false;epoch++;clear();stopRoom();stopParty();stopResponse();};
 }

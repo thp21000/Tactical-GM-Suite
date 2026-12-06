@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import OBR from "@owlbear-rodeo/sdk";
+import {useRememberedChoice} from "../../../shared/hooks/useRememberedUi";
 import {useAppPreferences} from "../../../core/preferences/AppPreferencesProvider";
 import {createDefaultCalendarProject} from "./storage/calendarStorage";
 import type { CalendarDate, CalendarProject, LocaleCode } from "./domain/types";
@@ -18,7 +19,7 @@ import { getStorageScope, type StorageScope } from "./obr/roomScope";
 import { getViewerRole, type ViewerRole } from "./obr/playerRole";
 import { loadCalendarProject, resetCalendarProject, saveCalendarProject } from "./storage/calendarStorage";
 import { subscribeCalendarProjectUpdates } from "./storage/projectSync";
-import {readLatestPublicSnapshot,subscribeLatestPublicSnapshot,type PublicCalendarTodaySnapshot} from "./obr/publicSync";
+import {subscribePublicCalendar,type PublicCalendarState} from "./obr/publicSync";
 import { SceneWeatherModalView } from "./components/SceneWeatherManagementPopup";
 import { NotificationModalView } from "./components/notifications/NotificationModalView";
 import { openLocalPopupNotification, sendPopupNotificationToPlayers } from "./obr/popupNotifications";
@@ -33,7 +34,7 @@ export const App = ({modalView=null}:{modalView?:string|null}) => {
   const [project, setProject] = useState<CalendarProject | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [viewerRole, setViewerRole] = useState<ViewerRole | null>(null);
-  const [publicSnapshot, setPublicSnapshot] = useState<PublicCalendarTodaySnapshot | null>(null);
+  const [publicState,setPublicState]=useState<PublicCalendarState>({snapshot:null,index:null,waiting:false});
   const [pendingCreateEventDate, setPendingCreateEventDate] = useState<CalendarDate | null>(null);
   const [pendingMonthSelectedDate, setPendingMonthSelectedDate] = useState<CalendarDate | null>(null);
   const [pendingEditEventId, setPendingEditEventId] = useState<string | null>(null);
@@ -81,7 +82,7 @@ export const App = ({modalView=null}:{modalView?:string|null}) => {
     const init=async(role:ViewerRole)=>{
       const run=++generation;
       roleRef.current=role;
-      stopUpdates?.();stopSnapshot?.();setScope(null);setProject(null);setViewerRole(null);setPublicSnapshot(null);setLoadError(false);
+      stopUpdates?.();stopSnapshot?.();setScope(null);setProject(null);setViewerRole(null);setPublicState({snapshot:null,index:null,waiting:false});setLoadError(false);
       try{
         const resolved=await getStorageScope();
         if(!active||run!==generation)return;
@@ -99,11 +100,7 @@ export const App = ({modalView=null}:{modalView?:string|null}) => {
             projectRef.current=next;setProject(next);
           });
         }else if(!isModalView){
-          const accept=(snapshot:PublicCalendarTodaySnapshot)=>{
-            if(active&&run===generation)setPublicSnapshot(current=>!current||snapshot.revision>current.revision||snapshot.revision===current.revision&&snapshot.updatedAt>current.updatedAt?snapshot:current);
-          };
-          stopSnapshot=subscribeLatestPublicSnapshot(accept);
-          const initial=await readLatestPublicSnapshot();if(initial)accept(initial);
+          stopSnapshot=subscribePublicCalendar(resolved.id,state=>{if(active&&run===generation)setPublicState(state);});
         }
       }catch(error){if(active&&run===generation){console.warn("[TGM Calendar load]",error);setLoadError(true);}}
     };
@@ -115,8 +112,9 @@ export const App = ({modalView=null}:{modalView?:string|null}) => {
     return()=>{active=false;generation++;roleRef.current=null;stopUpdates?.();stopSnapshot?.();stopRole?.();};
   },[retry,isModalView]);
 
-  const displayProject=useMemo(()=>project?{...project,locale}:null,[project,locale]);
-  const localizedSnapshot=useMemo(()=>publicSnapshot?{...publicSnapshot,locale}:null,[publicSnapshot,locale]);
+  const [activeTab,setActiveTab]=useRememberedChoice("calendar/activeTab/"+(scope?.id??"loading"),project?.uiSettings.activeTab??"today",["today","month","events","settings","player"] as const);
+  const displayProject=useMemo(()=>project?{...project,locale,uiSettings:{...project.uiSettings,activeTab}}:null,[project,locale,activeTab]);
+  const localizedSnapshot=useMemo(()=>publicState.snapshot?{...publicState.snapshot,locale}:null,[publicState.snapshot,locale]);
   if(loadError)return <div role="alert" style={appShellStyle}>{t(locale,"integration.error")} <button type="button" onClick={()=>setRetry(n=>n+1)}>{t(locale,"integration.retry")}</button></div>;
   if(!scope||!project||!displayProject||!viewerRole)return <div ref={contentRef} style={appShellStyle}>{t(locale,"integration.loading")}</div>;
   // Interface language follows the Suite; stored campaign names and notes stay unchanged.
@@ -124,7 +122,7 @@ export const App = ({modalView=null}:{modalView?:string|null}) => {
   const updateProject=(nextProject:CalendarProject)=>{
     if(roleRef.current!=="gm")return;
     const previousProject=projectRef.current??storedProject;
-    const processed=processAutomaticEventNotifications(previousProject,{...nextProject,locale});
+    const processed=processAutomaticEventNotifications(previousProject,{...nextProject,locale,uiSettings:{...nextProject.uiSettings,activeTab:previousProject.uiSettings.activeTab}});
     const result=saveCalendarProject(processed.project,scope.storageKey);
     if(!result.ok){setSaveError(result.error);return;}
     projectRef.current=processed.project;setProject(processed.project);setSaveError(null);
@@ -137,7 +135,6 @@ export const App = ({modalView=null}:{modalView?:string|null}) => {
     return <SceneWeatherModalView project={displayProject} onProjectUpdate={updateProject} mode={modalView === "scene-weather-confirm" ? "confirm" : "menu"} />;
   }
 
-  const setActiveTab = (activeTab: "today" | "month" | "events" | "settings" | "player") => updateProject({ ...displayProject, uiSettings: { ...displayProject.uiSettings, activeTab } });
 
   const handleOpenNotification = (notification: CalendarNotification) => {
     if (notification.type === "event" || notification.type === "eventReminder") {
@@ -172,7 +169,7 @@ export const App = ({modalView=null}:{modalView?:string|null}) => {
         <button type="button" onClick={() => setActiveTab("player")} style={tabButtonStyle(displayProject.uiSettings.activeTab === "player")}>{t(locale, "nav.player")}</button>
       </div>
       {displayProject.uiSettings.activeTab === "month" ? <MonthView project={displayProject} onProjectUpdate={updateProject} initialSelectedDate={pendingMonthSelectedDate} /> : displayProject.uiSettings.activeTab === "events" ? <EventsView project={displayProject} onProjectUpdate={updateProject} initialCreateDate={pendingCreateEventDate} initialEditEventId={pendingEditEventId} onInitialCreateDateConsumed={() => setPendingCreateEventDate(null)} onInitialEditEventIdConsumed={() => setPendingEditEventId(null)} /> : displayProject.uiSettings.activeTab === "settings" ? <SettingsView project={displayProject} onProjectUpdate={updateProject} saveError={saveError} scope={scope} onReset={handleReset} /> : displayProject.uiSettings.activeTab === "player" ? <PlayerView project={displayProject} /> : <TodayView project={displayProject} onProjectUpdate={updateProject} onReset={handleReset} onOpenNotification={handleOpenNotification} />}
-    </> : localizedSnapshot ? <PlayerView project={displayProject} snapshot={localizedSnapshot} /> : <SectionCard><EmptyState text={t(locale, "player.waitingForGmData")} /></SectionCard>}
+    </> : localizedSnapshot ? <PlayerView project={displayProject} snapshot={localizedSnapshot} /> : <SectionCard>{publicState.index?.dateLabel?<p>{publicState.index.dateLabel}</p>:null}<EmptyState text={t(locale,publicState.index?(publicState.waiting?"integration.syncWaiting":publicState.index.available?"integration.syncUnavailable":"integration.syncTooLarge"):"player.waitingForGmData")}/><button type="button" onClick={()=>setRetry(n=>n+1)}>{t(locale,"integration.retry")}</button></SectionCard>}
     </div>
   </div>;
 };
