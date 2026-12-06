@@ -78,3 +78,21 @@
 .init-group,.init-participant{border:1px solid var(--tgm-obr-border);border-radius:8px;overflow:visible;background-clip:padding-box;}
 .init-participant[data-current=true]{border-color:var(--tgm-obr-accent);}
 .init-details{min-width:0;max-width:100%;}
+
+/* Participant queries use actual card width, not the iframe width. */
+.init-identity>.init-vitals{max-width:100%;white-space:normal;}
+.init-vitals>span{max-width:100%;min-width:0;overflow-wrap:anywhere;}
+.init-identity>.init-name{min-width:0;}
+.init-turn-top{flex-wrap:wrap;}
+.init-turn-name{flex:1 1 90px;}
+.init-turn-buttons{max-width:100%;}
+.init-turn-buttons button{white-space:normal;overflow-wrap:anywhere;}
+.init-heading-actions{flex-wrap:wrap;}
+.init-heading-actions button,.init-toolbar button,.init-actions button{overflow-wrap:anywhere;white-space:normal;}
+@container(max-width:220px){
+ .init-row{flex-wrap:wrap;}
+ .app-shell .init-ws button.init-identity{flex:1 1 75px;}
+ .init-identity>.init-vitals{gap:2px;}
+ .init-vitals>span{padding:2px;}
+}
+@media(max-width:390px){.init-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));}}

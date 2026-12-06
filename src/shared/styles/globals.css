@@ -53,11 +53,14 @@ body,
 }
 
 body {
-  min-width: 320px;
-  overflow: hidden;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
   color: var(--tgm-text);
   background: transparent;
 }
+
+body.tgm-action-host { overflow: hidden; }
 
 .app-shell {
   position: relative;
@@ -99,7 +102,8 @@ body {
   margin-left: var(--tgm-sidebar-collapsed);
   padding: 12px;
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
+  overscroll-behavior: contain;
   background: transparent;
 }
 
@@ -986,6 +990,9 @@ pre {
 
 /* Measure content independent of the current iframe/scroll viewport. */
 .content-measure{display:flow-root;min-width:0;width:100%;}
+.content-measure> :is(.core-ws,.stat-page,.calendar-workspace,.loot-workspace){min-width:0;max-width:100%;}
+@media(max-width:390px){.app-shell .content{padding:7px;}.app-footer{padding-inline:7px;}}
+@media(max-width:300px){.app-shell{--tgm-sidebar-collapsed:40px;}.sidebar{padding-inline:3px;}.nav-item__icon{width:32px;}.nav-item{grid-template-columns:32px minmax(0,1fr);}.sidebar--open .nav-item{grid-template-columns:32px minmax(0,1fr);}}
 .app-footer{grid-row:2;margin-left:var(--tgm-sidebar-collapsed);min-width:0;display:flex;justify-content:flex-end;align-items:center;padding:3px 10px 7px;gap:6px;}
 .app-footer:empty{display:none;}
 .app-shell button.tgm-backup-trigger,.app-shell button.tgm-backup-close{display:grid;place-items:center;width:34px;height:34px;min-width:34px;flex:none;padding:0;border:1px solid var(--tgm-obr-border);border-radius:8px;color:var(--tgm-obr-text);background:var(--tgm-obr-overlay);}

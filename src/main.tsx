@@ -32,6 +32,9 @@ function LocalModuleView({id,children}:{id:string;children:React.ReactNode}){
 }
 function ViewLoading(){const {t}=useI18n();return <p role="status" style={{padding:12}}>{t("modules.loading")}</p>;}
 const view = new URLSearchParams(window.location.search).get("view");
+// Only the action has a permanently constrained, internally scrolling shell.
+const standalone=view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
+if(view!=="background"&&!standalone)document.body.classList.add("tgm-action-host");
 
 if (view === "background") {
   // Legacy background URL: do not load these services in every action/modal.

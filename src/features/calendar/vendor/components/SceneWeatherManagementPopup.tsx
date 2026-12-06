@@ -166,9 +166,9 @@ export const SceneWeatherModalView = ({ project, onProjectUpdate, mode }: { proj
   </main>;
 };
 
-const modalShellStyle: CSSProperties = { minHeight: "100vh", background: "#030712", color: "#e5e7eb", padding: 12, boxSizing: "border-box", overflowY: "auto" };
+const modalShellStyle: CSSProperties = { minHeight: 0, background: "#030712", color: "#e5e7eb", padding: 12, boxSizing: "border-box", overflowY: "auto" };
 const overlayStyle: CSSProperties = { position: "fixed", inset: 0, zIndex: 50, background: "rgba(3,7,18,0.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 };
-const panelStyle: CSSProperties = { width: "min(100%, 496px)", maxHeight: "calc(100vh - 24px)", overflowY: "auto", background: "#111827", border: "1px solid #374151", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,.45)", padding: 14, color: "#e5e7eb", boxSizing: "border-box" };
+const panelStyle: CSSProperties = { width: "min(100%, 496px)", maxHeight: "calc(100vh - 40px)", overflowY: "auto", background: "#111827", border: "1px solid #374151", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,.45)", padding: 14, color: "#e5e7eb", boxSizing: "border-box" };
 const inputStyle: CSSProperties = { width: "100%", margin: "4px 0 8px", background: "#1f2937", border: "1px solid #374151", color: "#e5e7eb", borderRadius: 6, padding: "6px 8px", boxSizing: "border-box" };
 const buttonStyle: CSSProperties = { border: "1px solid #374151", borderRadius: 6, background: "#1f2937", color: "#e5e7eb", padding: "7px 10px", cursor: "pointer" };
 const ghostButtonStyle: CSSProperties = { ...buttonStyle, background: "transparent" };

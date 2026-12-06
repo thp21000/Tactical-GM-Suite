@@ -35,7 +35,7 @@ export const appShellStyle: CSSProperties = {
   color: ui.colors.textPrimary,
   padding: ui.spacing.sm,
   borderRadius: ui.radius.lg,
-  overflowX: "hidden",
+  minWidth: 0,
   display: "flex",
   flexDirection: "column",
   gap: ui.spacing.sm

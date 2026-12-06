@@ -35,9 +35,14 @@ export function RememberedScrollArea({route,children}:{route:AppRoute;children:R
       queued={key,top:normalizeScrollTop(el.scrollTop)};
       if(timer===undefined)timer=setTimeout(flush,120);
     };
-    const userIntent=()=>{changeView();goal=null;};
+    const userIntent=(event:Event)=>{
+      // Do not cancel the underlying module's vertical scroll restoration
+      // when the user interacts with an independent scroll region.
+      if(event.target instanceof Element&&event.target.closest('dialog,.loot-grid-scroll,.calendar-month-scroll'))return;
+      changeView();goal=null;
+    };
     const keyIntent=(event:KeyboardEvent)=>{
-      if(["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(event.key))userIntent();
+      if(["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(event.key))userIntent(event);
     };
     const resize=typeof ResizeObserver==="undefined"?null:new ResizeObserver(()=>{changeView();restore();});
     resize?.observe(el);

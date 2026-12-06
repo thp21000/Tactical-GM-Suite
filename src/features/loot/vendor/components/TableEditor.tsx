@@ -427,7 +427,7 @@ export default function TableEditor({
   }
 
   return (
-    <div style={{ width: "100%", overflow: "visible", paddingBottom: "112px" }}>
+    <div style={{ width: "100%", minWidth:0, overflow: "visible" }}>
       <div style={{ marginBottom: "16px", textAlign: "center" }}>
         {!isEditingName ? (
           <div style={{ ...layout.centerRow }}>
@@ -445,7 +445,7 @@ export default function TableEditor({
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
-              style={{ ...controls.input, minWidth: "320px", maxWidth: "420px" }}
+              style={{ ...controls.input, minWidth: 0, maxWidth: "min(420px,100%)" }}
             />
             <button onClick={() => setIsEditingName(false)} style={buttons.primary}>
               ✅
@@ -768,17 +768,20 @@ export default function TableEditor({
 
       <div
         style={{
-          position: "fixed",
-          right: "22px",
-          bottom: "20px",
-          zIndex: 1300,
+          position: "sticky",
+          bottom: 0,
+          zIndex: 2,
           display: "flex",
           gap: "8px",
           alignItems: "center",
-          padding: "10px",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          minWidth: 0,
+          maxWidth: "100%",
+          padding: "8px",
           borderRadius: radius.lg,
           border: `1px solid ${colors.border}`,
-          background: "rgba(17, 18, 20, 0.92)",
+          background: colors.panelBg,
           boxShadow: "0 10px 28px rgba(0, 0, 0, 0.35)",
           backdropFilter: "blur(3px)",
         }}

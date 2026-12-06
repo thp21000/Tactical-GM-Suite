@@ -16,3 +16,7 @@
 .calendar-workspace button{white-space:normal;overflow-wrap:anywhere;min-width:0;}
 .calendar-workspace--modal{padding:8px;}
 @media(max-width:360px){.calendar-workspace .today-quick-change-grid{grid-template-columns:minmax(0,1fr)!important;}}
+
+.calendar-month-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;}
+.calendar-workspace :is(h1,h2,h3,p,strong,a){overflow-wrap:anywhere;}
+.calendar-workspace--modal{min-width:0;max-width:100%;}

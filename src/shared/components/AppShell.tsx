@@ -40,6 +40,8 @@ export function AppShell({route,onRouteChange,children,obr}:Props){
    // Observe intrinsic children and width changes from Owlbear, not the
    // viewport height as the source of the desired height.
    observer?.observe(measure);observer?.observe(links);if(footer)observer?.observe(footer);
+   // A narrow host can reflow the intrinsic content without changing route.
+   observer?.observe(content);
    window.addEventListener("resize",schedule);
    window.addEventListener(DIALOG_LAYOUT_EVENT,schedule);
    document.fonts?.ready.then(()=>{if(!disposed)schedule();});

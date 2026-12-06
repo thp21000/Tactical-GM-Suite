@@ -115,9 +115,10 @@ export const MonthGrid = ({ project, viewedTime, selectedDate, onSelectDate, mod
   if (weekdays.length === 0) return null;
 
   return (
-    <>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${weekdays.length}, 1fr)`, gap: 4, marginBottom: 4 }}>{weekdays.map((day) => <div key={day} style={{ fontSize: 11, color: "#9ca3af", textAlign: "center" }}>{day}</div>)}</div>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${weekdays.length}, 1fr)`, gap: 4 }}>
+    <div className="calendar-month-scroll" tabIndex={0} aria-label={t(publicLocale,"nav.month")}>
+      <div style={{minWidth:weekdays.length*32+Math.max(0,weekdays.length-1)*4}}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${weekdays.length}, minmax(0,1fr))`, gap: 4, marginBottom: 4 }}>{weekdays.map((day,i) => <div key={i} style={{ fontSize: 11, color: "var(--tgm-obr-text-muted)", textAlign: "center",minWidth:0,overflowWrap:"anywhere" }}>{day}</div>)}</div>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${weekdays.length}, minmax(0,1fr))`, gap: 4 }}>
         {leading.map((n) => <div key={`lead-${n}`} />)}
         {cells.map((cell) => {
           const isCurrentAndSelected = cell.isToday && cell.isSelected;
@@ -132,13 +133,14 @@ export const MonthGrid = ({ project, viewedTime, selectedDate, onSelectDate, mod
               style={{ minHeight: 44, borderRadius: 8, border, background, display: "flex", flexDirection: "column", justifyContent: "space-between", alignItems: "center", fontSize: 12, padding: "4px 2px", width: "100%", cursor: cell.onClick ? "pointer" : "default", color: "#f3f4f6" }}
             >
               <span style={{ fontWeight: 700, lineHeight: 1 }}>{cell.label}</span>
-              <div style={{ display: "flex", alignItems: "center", gap: 2, minHeight: 16 }}>
+              <div style={{ display: "flex", flexWrap:"wrap",justifyContent:"center",maxWidth:"100%",alignItems: "center", gap: 2, minHeight: 16 }}>
                 {cell.markers.map((marker) => <span key={marker.key} style={{ lineHeight: 1 }}>{marker.node}</span>)}
               </div>
             </button>
           );
         })}
       </div>
-    </>
+      </div>
+    </div>
   );
 };

@@ -433,3 +433,9 @@ body.stat-condition-context-host #root {
     transition: none;
   }
 }
+
+.stat-condition-context:not(.stat-condition-context--empty):not(.stat-condition-context--editor){display:flex;flex-direction:column;}
+.stat-condition-context__search-wrap,.stat-condition-context__error{flex:none;}
+.stat-condition-context__error{overflow-wrap:anywhere;}
+.stat-condition-context__list{flex:1 1 0;min-height:0;max-height:none;overscroll-behavior:contain;}
+.stat-condition-context__editor{overflow-wrap:anywhere;}

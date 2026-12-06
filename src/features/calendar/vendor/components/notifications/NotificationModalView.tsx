@@ -65,11 +65,11 @@ export const NotificationModalView = ({ project,viewerRole }: { project: Calenda
 };
 
 const modalShellStyle: CSSProperties = { background: "transparent", color: "#e5e7eb", padding: 0, margin: 0, boxSizing: "border-box", width: "100%", overflow: "hidden" };
-const panelStyle: CSSProperties = { width: "100%", maxHeight: "min(460px, 100vh)", overflowY: "auto", background: "#111827", border: "1px solid #374151", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,.45)", padding: 14, boxSizing: "border-box" };
+const panelStyle: CSSProperties = { width: "100%", maxHeight: "min(460px, calc(100vh - 16px))", overflowY: "auto", background: "#111827", border: "1px solid #374151", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,.45)", padding: 14, boxSizing: "border-box" };
 const headingRowStyle: CSSProperties = { display: "flex", alignItems: "center", gap: 12, marginBottom: 10 };
 const iconStyle: CSSProperties = { width: 44, height: 44, display: "grid", placeItems: "center", borderRadius: 12, background: "#1f2937", border: "1px solid #374151", fontSize: 26, flex: "0 0 auto" };
 const eyebrowStyle: CSSProperties = { color: "#93c5fd", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.7 };
-const titleStyle: CSSProperties = { margin: 0, fontSize: 18, lineHeight: 1.25 };
+const titleStyle: CSSProperties = { margin: 0, fontSize: 18, lineHeight: 1.25,overflowWrap:"anywhere" };
 const badgeRowStyle: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 };
 const badgeStyle: CSSProperties = { display: "inline-block", borderRadius: 999, padding: "2px 8px", fontSize: 11, background: "#1e3a8a", color: "#dbeafe" };
 const metaStyle: CSSProperties = { color: "#cbd5e1", fontSize: 12, marginBottom: 10 };

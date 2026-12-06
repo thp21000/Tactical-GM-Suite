@@ -216,3 +216,21 @@ test("CSS inventory handles shared selectors, media queries and dynamic prefixes
   assert.equal(auditCss(root).retiredReferences[0].name,"range-origin-panel");
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test("action height is bounded while standalone and internal scrolling remain reachable",async()=>{
+ const {getActionPopoverSize,measurePopoverHeight}=await import("../src/core/obr/popoverSize.ts");
+ assert.deepEqual(getActionPopoverSize("initiative",measurePopoverHeight(120,44,260)),{width:560,height:262});
+ assert.deepEqual(getActionPopoverSize("range",measurePopoverHeight(1000,44,260)),{width:560,height:720});
+ assert.deepEqual(getActionPopoverSize("loot",2000),{width:1150,height:950});
+ assert.deepEqual(getActionPopoverSize("loot",100),{width:1150,height:180});
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ assert.ok(!read("src/shared/styles/globals.css").includes("min-width: 320px"));
+ assert.ok(read("src/main.tsx").includes('document.body.classList.add("tgm-action-host")'));
+ assert.ok(read("src/shared/components/AppShell.tsx").includes("observer?.observe(content)"));
+ for(const path of ["src/features/stats/context/statTrackerContextMenu.css","src/features/stats/context/statConditionContextMenu.css"])assert.ok(read(path).includes("flex:1 1 0;min-height:0"),path);
+ assert.ok(read("src/features/calendar/vendor/components/month/MonthGrid.tsx").includes('className="calendar-month-scroll"'));
+ assert.ok(read("src/features/loot/vendor/components/TableEditor.tsx").includes('position: "sticky"'));
+ assert.ok(read("src/features/loot/vendor/components/TableEditor.tsx").includes('className="loot-grid-scroll"'));
+ assert.ok(read("src/shared/components/RememberedScrollArea.tsx").includes("dialog,.loot-grid-scroll,.calendar-month-scroll"));
+});

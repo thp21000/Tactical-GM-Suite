@@ -47,3 +47,9 @@
 
 .core-ws .core-ws-module .toggle{flex:none;}
 .core-ws .core-ws-actions button,.core-ws button.core-ws-danger{display:flex;align-items:center;justify-content:center;gap:6px;}
+
+/* Allow translated labels and action rows to wrap instead of expanding a panel. */
+.core-ws,.core-ws-section,.core-ws-surface,.core-ws-tool-list{grid-template-columns:minmax(0,1fr);}
+.core-ws-heading{flex-wrap:wrap;min-width:0;}
+.core-ws-heading>*,.core-ws-actions>*,.core-ws-links>*{min-width:0;max-width:100%;}
+.core-ws h1,.core-ws h2,.core-ws strong,.core-ws-swatches small{overflow-wrap:anywhere;}
