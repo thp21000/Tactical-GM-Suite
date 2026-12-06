@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-État fonctionnel 0.4.42 ; documentation 0.4.42 — 6 décembre 2026.
+État fonctionnel 0.4.43 ; documentation 0.4.43 — 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
@@ -56,7 +56,7 @@ Les anciennes spécifications fusionnées au checkpoint documentaire restent dan
 
 ## Consolidation technique
 
-Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.42 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.
+Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.43 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.
 
 Sauvegardes automatiques locales : intervalle minimal 15 minutes, uniquement si les données ont changé, copies pré-import protégées en cas d'interruption. Voir [Sauvegardes](docs/features/BACKUP.md).
 
@@ -69,3 +69,5 @@ Stats : contrôle des mutations au service, identité SDK stable, filtrage des c
 Notes des tokens liés : stockage privé IndexedDB par salle, référence opaque sur le token, migration des notes héritées dans les scènes ouvertes. Les exports Stats et globaux transportent les notes locales. Les autres données des profils restent partagées.
 
 Stats/Initiative : calcul centralisé des valeurs vitales, instantané de scène unique par mutation Initiative et réconciliation des durées de conditions par lots. Format des profils et règles de combat inchangés.
+
+Les champs historiques note/source des conditions liées sont migrés dans la bibliothèque de notes privées IndexedDB. Une référence opaque est conservée sur la condition. Les valeurs, durées et identités des conditions restent partagées.

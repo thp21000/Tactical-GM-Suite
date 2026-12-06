@@ -1,3 +1,4 @@
+import {readPrivateNoteRef} from "./statPrivateNoteModel";
 import type {
   StatConditionDerivationMode,
   StatConditionDerivationSource,
@@ -110,6 +111,7 @@ function normalizeCondition(entry: unknown): StatTokenCondition | undefined {
     initiativeExpiresAtRound: integer(record.initiativeExpiresAtRound),
     source: cleanText(record.source),
     note: cleanText(record.note),
+    privateTextRef:readPrivateNoteRef(record.privateTextRef),
     showOnToken: true,
     tokenDisplayMode: "icon",
     tokenDisplayPriority: integer(record.tokenDisplayPriority) ?? 50,

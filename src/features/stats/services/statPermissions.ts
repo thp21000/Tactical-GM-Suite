@@ -107,7 +107,7 @@ export function filterTokensForViewer(
       trackers: filterTrackersForViewer(token, viewer),
       conditions: token.conditions.filter((condition) =>
         canViewerSeeCondition(token, condition, viewer),
-      ),
+      ).map(c=>({...c,note:undefined,source:undefined,privateTextRef:undefined})),
     }))
     .filter((token) => token.trackers.length > 0 || token.conditions.length > 0);
 }

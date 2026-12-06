@@ -1,3 +1,4 @@
+import {assertConditionTextReferences} from "../../features/stats/services/statConditionPrivateText";
 import {PRIVATE_NOTE_KEY,privateNotesKey,readPrivateNoteRef,normalizePrivateNotes,mergePrivateNotes} from "../../features/stats/services/statPrivateNoteModel";
 import {readStoredPrivateNotes,restorePrivateNotes} from "../../features/stats/services/statPrivateNoteStorage";
 import {statsPresetKey,legacyPresetSignature,presetsFromLegacy,normalizePresetDocument,stripRoomPresets} from "../../features/stats/services/statPresetDocuments";
@@ -89,6 +90,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  const statKey=ROOM_METADATA_KEYS.STAT_TRACKER_STATE,initKey=ROOM_METADATA_KEYS.INITIATIVE_STATE,rangeKey=ROOM_METADATA_KEYS.RANGE_STATE,coreKey=ROOM_METADATA_KEYS.CORE_STATE;
  if(room[statKey]!=null){
   const raw=room[statKey],key=statsPresetKey(ctx.roomId);
+  if(record(raw)&&Array.isArray(raw.tokens))for(const token of raw.tokens)if(record(token))assertConditionTextReferences(token.conditions,combined);
   if(legacyPresetSignature(raw)!==undefined&&backup.local[key]==null)backup.local[key]=presetsFromLegacy(raw);
   room[statKey]=stripRoomPresets(validateStats(raw));
  }
@@ -106,7 +108,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
   const m=token.metadata;
   if(Object.prototype.hasOwnProperty.call(m,STAT_TOKEN_LINK_METADATA_KEY)&&!Object.prototype.hasOwnProperty.call(m,PRIVATE_NOTE_KEY))m[PRIVATE_NOTE_KEY]=null;
   if(m[PRIVATE_NOTE_KEY]!=null){const ref=readPrivateNoteRef(m[PRIVATE_NOTE_KEY]);if(!ref||combined?.notes[ref.id]===undefined||m[STAT_TOKEN_LINK_METADATA_KEY]==null)throw Error("privateNotesInvalid");m[PRIVATE_NOTE_KEY]=ref;}
-  if(m[STAT_TOKEN_LINK_METADATA_KEY]!=null){const link=readStatTokenLinkMetadata({metadata:m});if(!link)throw Error("invalid");m[STAT_TOKEN_LINK_METADATA_KEY]=link;}
+  if(m[STAT_TOKEN_LINK_METADATA_KEY]!=null){const link=readStatTokenLinkMetadata({metadata:m});if(!link)throw Error("invalid");const rawLink=m[STAT_TOKEN_LINK_METADATA_KEY];if(record(rawLink)&&record(rawLink.profile))assertConditionTextReferences(rawLink.profile.conditions,combined);m[STAT_TOKEN_LINK_METADATA_KEY]=link;}
   if(m[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]!=null&&!readTokenPlayerAssignment({metadata:m}))throw Error("invalid");
   if(m[INITIATIVE_PROFILE_KEY]!=null&&!readInitiativeProfile(m))throw Error("invalid");
   if(m[INITIATIVE_VISIBILITY_KEY]!=null&&typeof m[INITIATIVE_VISIBILITY_KEY]!=="boolean")throw Error("invalid");
@@ -116,7 +118,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
    if(value===null)continue;
    if(key===notesKey){backup.local[key]=normalizePrivateNotes(value);}
    else if(key===statsPresetKey(ctx.roomId)){backup.local[key]=normalizePresetDocument(value);}
-   else if(key===STORAGE_KEYS.STAT_TRACKER_STATE){backup.local[key]=validateStats(value);}
+   else if(key===STORAGE_KEYS.STAT_TRACKER_STATE){if(record(value)&&Array.isArray(value.tokens))for(const token of value.tokens)if(record(token))assertConditionTextReferences(token.conditions,combined);backup.local[key]=validateStats(value);}
    else if(key===STORAGE_KEYS.INITIATIVE_FALLBACK_STATE){backup.local[key]=normalizeEncounter(value);}
    else if(key===STORAGE_KEYS.PREFERENCES){if(!record(value)||!isLanguagePreference(value.language)||!isGameSystemPreference(value.gameSystem)||!record(value.moduleStates))throw Error("invalid");backup.local[key]={...value,moduleSchemaVersion:3};}
    else if(key.startsWith("tgm-calendar.project.")){const result=sanitizeCalendarProject(value);if(!result.ok)throw Error("invalid");backup.local[key]=result.project;}

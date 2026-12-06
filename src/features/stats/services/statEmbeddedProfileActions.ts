@@ -1,3 +1,4 @@
+import {preserveConditionTextReferences} from "./statConditionPrivateText";
 import {PRIVATE_NOTE_KEY,readPrivateNoteRef} from "./statPrivateNoteModel";
 import {assertPlayerStatMutation,type StatMutationKind} from "./statMutationPolicy";
 import {getStatRoomSettings} from "./statRoomSettings";
@@ -88,7 +89,7 @@ export async function writeEmbeddedStatToken(
   await OBR.scene.items.updateItems([item], (drafts) => {
     const [draft] = drafts;
     if (!draft) return;
-    draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = JSON.parse(JSON.stringify(createEmbeddedStatTokenMetadata({...nextToken,notes:readStatTokenLinkMetadata(draft)?.profile?.notes??(readPrivateNoteRef(draft.metadata[PRIVATE_NOTE_KEY])?undefined:nextToken.notes)},tracked)));
+    draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = JSON.parse(JSON.stringify(createEmbeddedStatTokenMetadata({...nextToken,conditions:preserveConditionTextReferences(nextToken.conditions,readStatTokenLinkMetadata(draft)?.profile?.conditions),notes:readStatTokenLinkMetadata(draft)?.profile?.notes??(readPrivateNoteRef(draft.metadata[PRIVATE_NOTE_KEY])?undefined:nextToken.notes)},tracked)));
   });
 
   return nextToken;

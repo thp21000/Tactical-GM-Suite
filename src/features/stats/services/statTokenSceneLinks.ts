@@ -1,3 +1,4 @@
+import {preserveConditionTextReferences} from "./statConditionPrivateText";
 import {PRIVATE_NOTE_KEY,readPrivateNoteRef} from "./statPrivateNoteModel";
 import {normalizeTrackerNameKey} from "./statPresetNames";
 import {readTokenPlayerAssignment} from "../../../core/tokens/tokenPlayerAssignment";
@@ -341,7 +342,7 @@ export async function ensureCurrentSceneStatTokenLinks(
         tracked: token.isTracked !== false,
         playerEditable: hasPlayerEditableTrackers(token),
         assignedPlayerId: token.assignedPlayerId,
-        profile: serializeProfile({...token,notes:existing?.profile?.notes??(readPrivateNoteRef(draft.metadata[PRIVATE_NOTE_KEY])?undefined:token.notes)}),
+        profile: serializeProfile({...token,conditions:preserveConditionTextReferences(token.conditions,existing?.profile?.conditions),notes:existing?.profile?.notes??(readPrivateNoteRef(draft.metadata[PRIVATE_NOTE_KEY])?undefined:token.notes)}),
       } satisfies StatTokenLinkMetadata;
     }
   });

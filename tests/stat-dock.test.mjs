@@ -1188,3 +1188,30 @@ test("initiative mutations reuse a scene snapshot and durations write bounded co
  assert.ok(durations.includes("raw.profile.conditions="));
  assert.ok(!durations.includes("updateEmbeddedStatToken("));
 });
+
+test("condition private text migration is lossless, rejects stale writes and preserves the local reference",async()=>{
+ const {planConditionTextChanges,applyConditionTextChange,resolveConditionText,decodeConditionText,preserveConditionTextReferences,assertConditionTextReferences}=await import("../src/features/stats/services/statConditionPrivateText.ts");
+ const ref={version:1,id:"11111111-1111-4111-8111-111111111111"};
+ const raw={id:"c",conditionId:"frightened",note:"  Secret du MJ 🌙 ",source:"Piège",value:2,remainingRounds:3};
+ const changes=planConditionTextChanges([raw],new Set(["c"]),()=>ref);
+ assert.equal(changes.length,1);
+ const doc={version:1,notes:{[ref.id]:changes[0].encoded}};
+ assert.deepEqual(decodeConditionText(changes[0].encoded),{note:raw.note,source:raw.source});
+ assert.equal(applyConditionTextChange({...raw,note:"edited"},changes[0]),false);
+ const draft={...raw};assert.equal(applyConditionTextChange(draft,changes[0]),true);
+ assert.equal(draft.note,undefined);assert.equal(draft.source,undefined);assert.equal(draft.value,2);assert.equal(draft.remainingRounds,3);
+ assert.deepEqual(resolveConditionText(draft,doc),{text:{note:raw.note,source:raw.source},status:"ready"});
+ assert.equal(resolveConditionText(draft,undefined).status,"missing");
+ assert.deepEqual(planConditionTextChanges([draft],new Set(["c"]),()=>ref),[]);
+ assert.deepEqual(planConditionTextChanges([raw,{...raw}],new Set(["c"]),()=>ref),[]);
+ assert.deepEqual(planConditionTextChanges([raw],new Set(),()=>ref),[]);
+ assert.doesNotThrow(()=>assertConditionTextReferences([draft],doc));
+ assert.throws(()=>assertConditionTextReferences([draft],undefined),/privateNotesInvalid/);
+ assert.throws(()=>assertConditionTextReferences([draft],{version:1,notes:{[ref.id]:"ordinary note"}}),/privateNotesInvalid/);
+ const saved=preserveConditionTextReferences([{...raw,value:4}],[draft])[0];assert.equal(saved.note,undefined);assert.equal(saved.source,undefined);assert.equal(saved.value,4);assert.deepEqual(saved.privateTextRef,ref);
+ const {assertPlayerStatMutation,playerConditionView}=await import("../src/features/stats/services/statMutationPolicy.ts");
+ const token={id:"t",trackers:[],conditions:[{...draft,visibility:"public"}]};
+ const player={role:"player",playerId:"p"};
+ assert.throws(()=>assertPlayerStatMutation(token,{...token,conditions:[{...token.conditions[0],privateTextRef:undefined}]},player,"condition"),/statsPermission/);
+ assert.equal(playerConditionView(token,player).conditions[0].privateTextRef,undefined);
+});

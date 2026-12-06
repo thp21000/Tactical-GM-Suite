@@ -1,3 +1,4 @@
+import {legacyConditionText,planConditionTextChanges,applyConditionTextChange,type ConditionTextChange} from "./statConditionPrivateText";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {modifyLocalDocument,readLocalDocument} from "../../../core/storage/localDatabase";
 import {backupLockName} from "../../../core/backup/automaticBackup";
@@ -31,18 +32,20 @@ type Change={itemId:string;tokenId:string;legacy:string;oldRef:PrivateNoteRef|un
 function rawNote(item:Item){return readStatTokenLinkMetadata(item)?.profile?.notes??"";}
 function sameRef(a:PrivateNoteRef|undefined,b:PrivateNoteRef|undefined){return a?.id===b?.id;}
 function newRef():PrivateNoteRef{return {version:1,id:crypto.randomUUID()};}
-async function commitChanges(roomId:string,changes:Change[]){
+async function commitChanges(roomId:string,changes:Change[],valid:()=>boolean=()=>true){
  if(!changes.length)return;
  await requireGm(roomId);
+ if(!valid())throw Error("sceneMismatch");
  // Durable immutable records first; references are published only afterward.
  // On a partial SDK failure the local note is retained, never erased.
  await modifyLocalDocument<PrivateNotesDocument>(privateNotesKey(roomId),current=>mergePrivateNotes(current,{version:1,notes:Object.fromEntries(changes.map(c=>[c.ref.id,c.text]))}));
  notify(roomId);
  await requireGm(roomId);
- if(!await OBR.scene.isReady())throw Error("sceneMismatch");
+ if(!await OBR.scene.isReady()||!valid())throw Error("sceneMismatch");
  const byId=new Map(changes.map(c=>[c.itemId,c]));
  const applied=new Set<string>();
  await OBR.scene.items.updateItems(changes.map(c=>c.itemId),drafts=>{
+  if(!valid())throw Error("sceneMismatch");
   for(const item of drafts){
    const c=byId.get(item.id);if(!c||!isSupportedStatTokenItem(item))continue;
    const link=readStatTokenLinkMetadata(item);
@@ -75,25 +78,73 @@ export function savePrivateNote(token:StatTrackedToken,text:string):Promise<void
   await commitChanges(roomId,[{itemId:item.id,tokenId:token.id,legacy,oldRef,ref:newRef(),text}]);
  });
 }
-export function needsNoteMigration(item:Item){
+function needsTokenNoteMigration(item:Item){
  // Inspect raw metadata first, without normalizing every tracker on each scene notification.
  const raw=item.metadata[STAT_TOKEN_LINK_METADATA_KEY] as {profile?:{notes?:unknown}}|undefined;
  return typeof raw?.profile?.notes==="string"&&!!raw.profile.notes.trim()&&!readPrivateNoteRef(item.metadata[PRIVATE_NOTE_KEY])&&isSupportedStatTokenItem(item);
+}
+function rawConditions(item:Item):unknown{
+ const raw=item.metadata[STAT_TOKEN_LINK_METADATA_KEY] as {profile?:{conditions?:unknown}}|undefined;
+ return raw?.profile?.conditions;
+}
+function hasConditionText(item:Item){
+ const raw=rawConditions(item);
+ return Array.isArray(raw)&&raw.some(c=>c&&typeof c==="object"&&c.privateTextRef===undefined&&legacyConditionText(c)!==undefined)&&isSupportedStatTokenItem(item);
+}
+export function needsNoteMigration(item:Item){return needsTokenNoteMigration(item)||hasConditionText(item);}
+type ConditionItemChange={itemId:string;tokenId:string;changes:ConditionTextChange[]};
+async function commitConditionTexts(roomId:string,batch:ConditionItemChange[],valid:()=>boolean){
+ if(!batch.length)return;
+ await requireGm(roomId);
+ if(!valid())throw Error("sceneMismatch");
+ await modifyLocalDocument<PrivateNotesDocument>(privateNotesKey(roomId),current=>mergePrivateNotes(current,{version:1,notes:Object.fromEntries(batch.flatMap(row=>row.changes.map(c=>[c.ref.id,c.encoded])))}));
+ notify(roomId);
+ await requireGm(roomId);
+ if(!await OBR.scene.isReady()||!valid())throw Error("sceneMismatch");
+ const byId=new Map(batch.map(row=>[row.itemId,row]));
+ let applied=0;
+ await OBR.scene.items.updateItems(batch.map(row=>row.itemId),drafts=>{
+  if(!valid())throw Error("sceneMismatch");
+  for(const item of drafts){
+   const row=byId.get(item.id);
+   if(!row||!isSupportedStatTokenItem(item)||readStatTokenLinkMetadata(item)?.tokenId!==row.tokenId)continue;
+   const raw=item.metadata[STAT_TOKEN_LINK_METADATA_KEY] as {profile?:{conditions?:unknown;updatedAt?:string}};
+   if(!raw?.profile||!Array.isArray(raw.profile.conditions))continue;
+   const conditions=raw.profile.conditions;
+   const before=applied;
+   for(const change of row.changes){
+    const matches=conditions.filter(c=>c&&typeof c==="object"&&c.id===change.id);
+    if(matches.length===1&&applyConditionTextChange(matches[0],change))applied++;
+   }
+   if(applied!==before)raw.profile.updatedAt=new Date(Math.max(Date.now(),Date.parse(raw.profile.updatedAt??"")+1||0)).toISOString();
+  }
+ });
+ if(applied!==batch.reduce((n,row)=>n+row.changes.length,0))throw Error("privateNotesConflict");
 }
 export function migrateScenePrivateNotes():Promise<void>{
  const roomId=OBR.room.id;
  return serialized(roomId,async()=>{
   await requireGm(roomId);
   if(!await OBR.scene.isReady())return;
+  let changed=false;
+  const off=OBR.scene.onReadyChange(()=>{changed=true;});
+  const valid=()=>!changed&&OBR.room.id===roomId;
+  try{
   const items=await OBR.scene.items.getItems();
-  const changes:Change[]=[];
+  const changes:Change[]=[],conditionChanges:ConditionItemChange[]=[];
   for(const item of items){
    if(!needsNoteMigration(item))continue;
    const link=readStatTokenLinkMetadata(item);if(!link?.profile)continue;
-   const legacy=rawNote(item);
-   changes.push({itemId:item.id,tokenId:link.tokenId,legacy,oldRef:undefined,ref:newRef(),text:legacy});
+   if(needsTokenNoteMigration(item))changes.push({itemId:item.id,tokenId:link.tokenId,legacy:rawNote(item),oldRef:undefined,ref:newRef(),text:rawNote(item)});
+   if(hasConditionText(item)){
+    const known=new Set(link.profile.conditions.map(c=>c.id));
+    const planned=planConditionTextChanges(rawConditions(item),known,newRef);
+    if(planned.length)conditionChanges.push({itemId:item.id,tokenId:link.tokenId,changes:planned});
+   }
   }
   // Limit each SDK mutation batch; no polling and no writes when no legacy notes.
-  for(let i=0;i<changes.length;i+=40)await commitChanges(roomId,changes.slice(i,i+40));
+  for(let i=0;i<changes.length;i+=40){if(!valid())throw Error("sceneMismatch");await commitChanges(roomId,changes.slice(i,i+40),valid);}
+  for(let i=0;i<conditionChanges.length;i+=40)await commitConditionTexts(roomId,conditionChanges.slice(i,i+40),valid);
+  }finally{off();}
  });
 }

@@ -2525,5 +2525,7 @@
   "stats.privateNotes.retry": "Retry",
   "stats.privateNotes.migrationError": "Private note migration interrupted. Unmigrated data remains in place. Check storage and reload the scene.",
   "backup.privateNotesInvalid": "A private note reference is invalid or its content is missing. Import a complete backup containing the notes.",
-  "backup.privateNotesConflict": "Conflict between local and imported private notes. Existing notes will not be overwritten."
+  "backup.privateNotesConflict": "Conflict between local and imported private notes. Existing notes will not be overwritten.",
+  "stats.privateNotes.conditionTitle": "Private condition information (GM)",
+  "stats.privateNotes.conditionSource": "Source"
 }

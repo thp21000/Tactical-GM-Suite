@@ -2525,5 +2525,7 @@
   "stats.privateNotes.retry": "Réessayer",
   "stats.privateNotes.migrationError": "Migration des notes privées interrompue. Les données non migrées restent en place. Vérifiez le stockage et rechargez la scène.",
   "backup.privateNotesInvalid": "Une référence de note privée est invalide ou son contenu manque. Importez une sauvegarde complète contenant les notes.",
-  "backup.privateNotesConflict": "Conflit entre des notes privées locales et importées. Aucune note existante ne sera écrasée."
+  "backup.privateNotesConflict": "Conflit entre des notes privées locales et importées. Aucune note existante ne sera écrasée.",
+  "stats.privateNotes.conditionTitle": "Informations privées de la condition (MJ)",
+  "stats.privateNotes.conditionSource": "Source"
 }

@@ -1,3 +1,5 @@
+import {usePrivateNotes} from "../hooks/usePrivateNotes";
+import {resolveConditionText} from "../services/statConditionPrivateText";
 import {TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY} from "../../../core/tokens/tokenPlayerAssignment";
 import {GM_VIEWER,type StatPermissionViewer} from "../services/statPermissions";
 import {playerConditionView} from "../services/statMutationPolicy";
@@ -334,6 +336,7 @@ export function StatConditionContextMenuApp() {
   const [viewer,setViewer]=useState<StatPermissionViewer>({role:"player"});
   const [roleReady,setRoleReady]=useState(false);
   const roomSettings=useStatRoomSettings(roleReady);
+  const privateNotes=usePrivateNotes(roleReady&&viewer.role==="gm");
   const canMutate=roleReady&&(viewer.role==="gm"||!rawToken?.isHiddenFromPlayers)&&(viewer.role==="gm"||!roomSettings.loading&&!roomSettings.error&&roomSettings.settings.allowPlayerConditions);
   const token=useMemo(()=>rawToken?playerConditionView(rawToken,viewer):null,[rawToken,viewer]);
   const assigned=!!rawToken?.assignedPlayerId&&viewer.role==="player"&&rawToken.assignedPlayerId===viewer.playerId;
@@ -483,9 +486,19 @@ export function StatConditionContextMenuApp() {
       : undefined;
 
   if (editorDefinition) {
+    const privateText=viewer.role==="gm"&&editorCondition?resolveConditionText(editorCondition,privateNotes.doc):undefined;
     return (
       <main className="stat-condition-context stat-condition-context--editor">
         {error?<p role="alert" className="stat-condition-context__error">{error}</p>:null}
+        {privateText&&(privateText.text||privateText.status==="missing")?<section className="stat-condition-context__hint" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>
+          <strong>{t("stats.privateNotes.conditionTitle")}</strong>
+          {privateText.text?.source!==undefined?<p>{t("stats.privateNotes.conditionSource")} : {privateText.text.source}</p>:null}
+          {privateText.text?.note!==undefined?<p>{privateText.text.note}</p>:null}
+          {privateNotes.ready&&privateText.status==="missing"?<p role="alert">{t("stats.privateNotes.missing")}</p>:null}
+          {privateText.status==="conflict"?<p role="alert">{t("stats.privateNotes.conflict")}</p>:null}
+          {privateText.status==="legacy"?<p>{t("stats.privateNotes.legacy")}</p>:null}
+          {privateNotes.error?<p role="alert">{t("stats.privateNotes.storageError")}</p>:null}
+        </section>:null}
         <QuickEditor
           key={`${editorDefinition.id}:${editorCondition?.updatedAt ?? "new"}`}
           definition={editorDefinition}

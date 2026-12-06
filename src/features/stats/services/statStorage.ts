@@ -85,6 +85,7 @@ function prepareTokenForRoomStorage(token: StatTrackedToken): StatTrackedToken {
   delete copy.isItemMetadataSynced;
   if(copy.privateNoteRef)delete copy.notes;
   delete copy.privateNoteRef;
+  copy.conditions=copy.conditions.map(c=>c.privateTextRef?{...c,note:undefined,source:undefined}:c);
   return copy;
 }
 

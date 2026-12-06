@@ -128,6 +128,8 @@ export type StatTokenCondition = {
   initiativeExpiresAtRound?: number;
   source?: string;
   note?: string;
+  /** Reference to local GM-only legacy condition text. */
+  privateTextRef?: {version:1;id:string};
   showOnToken?: boolean;
   tokenDisplayMode?: StatConditionTokenDisplayMode;
   tokenDisplayPriority?: number;
