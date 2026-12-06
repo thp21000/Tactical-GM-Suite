@@ -23,6 +23,8 @@
   --tgm-ui-gap-lg: 10px;
   --tgm-ui-gap-xl: 12px;
   --tgm-ui-control-height: 32px;
+  --tgm-ui-field-padding: 6px 8px;
+  --tgm-ui-button-padding: 7px 10px;
   --tgm-ui-icon-size: 34px;
   --tgm-obr-accent-contrast: #000;
   --tgm-focus: var(--tgm-obr-accent);
@@ -568,3 +570,16 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Standard form controls only: avoid tracker counters, color/range sliders,
+   checkbox/toggle geometry, and the initiative score input. */
+#root :is(.init-form,.stat-form,.stat-ws-field,.range-field,.reach-edit) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]),select,textarea){
+ min-width:0;max-width:100%;min-height:var(--tgm-ui-control-height);
+ border-radius:var(--tgm-ui-radius-sm);padding:var(--tgm-ui-field-padding);
+ font-size:12px;
+}
+#root :is(.init-form,.stat-form,.range-field,.reach-edit) textarea{resize:vertical;}
+#root :is(.init-form,.stat-form) label{min-width:0;overflow-wrap:anywhere;}
+#root :is(.init-form,.stat-form) label>input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]){width:100%;}
+#root :is(.calendar-workspace,.loot-workspace) :is(button,input,select,textarea):disabled{opacity:.55;}
+#root :is(.calendar-workspace,.loot-workspace) button{overflow-wrap:anywhere;}

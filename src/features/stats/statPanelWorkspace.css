@@ -8,11 +8,6 @@
 .stat-page .stat-workspace__heading h1 { margin:0; font-size:22px; line-height:1.2; letter-spacing:-.03em; }
 .stat-workspace__heading p, .stat-ws-presets__head p { margin:3px 0 0; font-size:11px; color:var(--tgm-obr-text-muted); }
 .stat-page h2 { font-size:14px; margin:0 0 7px; }
-.stat-page .stat-workspace__nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px; padding:3px;
-  border:1px solid var(--tgm-obr-border); border-radius:9px; background:var(--tgm-ui-glass-soft); }
-.app-shell .stat-page .stat-workspace__nav button { min-width:0; display:flex; justify-content:center; align-items:center; gap:5px; font-size:11px;
-  padding:7px 3px; background:transparent; border:0; box-shadow:none; color:var(--tgm-obr-text-muted); }
-.app-shell .stat-page .stat-workspace__nav button[aria-pressed="true"] { color:var(--tgm-obr-text); background:var(--tgm-obr-overlay-active); box-shadow:inset 0 -2px 0 var(--tgm-obr-accent); }
 .app-shell .stat-page .stat-ws-primary { display:inline-flex; align-items:center; justify-content:center; gap:5px; white-space:nowrap; padding:6px 10px;
   border:1px solid color-mix(in srgb,var(--tgm-obr-accent) 48%,transparent); background:var(--tgm-obr-overlay-active); color:var(--tgm-obr-text); font-weight:650; }
 .stat-workspace__view { display:grid; gap:10px; min-width:0; }
@@ -44,10 +39,10 @@
 .stat-ws-token__menu svg { flex:none; }
 .stat-ws-token__menu > .stat-ws-confirm { display:contents; }
 .stat-ws-confirm { display:flex; flex-wrap:wrap; gap:5px; }
-.app-shell .stat-page .stat-ws-danger { color:#ef9c9c; border-color:color-mix(in srgb,#ef7777 35%,transparent); }
+.app-shell .stat-page .stat-ws-danger { color:var(--tgm-danger); border-color:color-mix(in srgb,#ef7777 35%,transparent); }
 .stat-ws-sync-result { display:flex; align-items:start; gap:5px; margin:0 8px 7px; padding:6px; background:var(--tgm-obr-overlay); border-radius:6px; font-size:11px; overflow-wrap:anywhere; }
 .stat-ws-sync-result span { flex:1; min-width:0; }
-.stat-ws-sync-result.is-error { color:#ef9c9c; }
+.stat-ws-sync-result.is-error { color:var(--tgm-danger); }
 .stat-ws-sync-result button { padding:0 6px; }
 .stat-ws-surface,.stat-ws-form { padding:10px; }
 .stat-ws-form { margin-bottom:5px; }
@@ -80,9 +75,9 @@
 
 /* Destructive actions use the same unmistakable red in all Stats menus. */
 .app-shell .stat-page .stat-ws-delete,
-.app-shell .stat-page .stat-ws-token__menu .stat-ws-danger { color:#ff7777; border-color:color-mix(in srgb,#ff6262 48%,transparent); background:rgba(180,45,45,.12); }
+.app-shell .stat-page .stat-ws-token__menu .stat-ws-danger { color:var(--tgm-danger); border-color:color-mix(in srgb,#ff6262 48%,transparent); background:var(--tgm-ui-danger-soft); }
 .app-shell .stat-page .stat-ws-delete:hover,
-.app-shell .stat-page .stat-ws-token__menu .stat-ws-danger:hover { color:#ffaaaa; background:rgba(180,45,45,.28); }
+.app-shell .stat-page .stat-ws-token__menu .stat-ws-danger:hover { color:var(--tgm-danger); background:color-mix(in srgb,var(--tgm-danger) 20%,var(--tgm-obr-surface)); }
 .stat-ws-preset-row { grid-template-columns:30px minmax(0,1fr) auto; }
 .stat-ws-preset-actions { display:flex; gap:4px; align-items:center; }
 .stat-ws-preset-confirm { grid-column:1/-1; display:flex; justify-content:flex-end; gap:5px; }

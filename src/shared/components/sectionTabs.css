@@ -1,0 +1,22 @@
+/* Opt-in section navigation, shared by core and embedded Calendar. */
+#root .tgm-section-tabs {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr));
+ gap:3px;padding:3px;min-width:0;
+ border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-lg);
+ background:var(--tgm-ui-glass-soft);
+}
+#root .tgm-section-tabs>button{
+ display:flex;align-items:center;justify-content:center;gap:4px;
+ min-width:0;min-height:var(--tgm-ui-control-height);padding:5px 3px;
+ border:0;border-radius:var(--tgm-ui-radius-sm);box-shadow:none;
+ background:transparent;color:var(--tgm-obr-text-muted);
+ font:600 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer;text-align:center;
+}
+#root .tgm-section-tabs>button:hover{background:var(--tgm-obr-overlay-hover);color:var(--tgm-obr-text);}
+#root .tgm-section-tabs>button[aria-pressed=true]{
+ background:var(--tgm-obr-overlay-active);color:var(--tgm-obr-text);
+ box-shadow:inset 0 -2px 0 var(--tgm-obr-accent);
+}
+.tgm-section-tabs__icon{display:flex;flex:none;}
+.tgm-section-tabs__label{min-width:0;overflow-wrap:anywhere;white-space:normal;}
+@media(max-width:350px){.tgm-section-tabs__icon{display:none;}}

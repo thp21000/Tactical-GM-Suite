@@ -1,3 +1,4 @@
+import {SectionTabs} from "../../shared/components/SectionTabs";
 import {usePrivateNotes} from "./hooks/usePrivateNotes";
 import {BackupPanel} from "../../shared/components/BackupPanel";
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
@@ -84,13 +85,7 @@ export function StatTrackerPage({ obr }: Props) {
       <header className="stat-workspace__heading"><h1>{t("dashboard.nav.stats")}</h1></header>
       {stats.storageError?<p role="alert">{t("stats.localModels.error")} <button type="button" onClick={()=>window.location.reload()}>{t("backup.reload")}</button></p>:null}
       {isGm ? (
-        <nav className="stat-workspace__nav" aria-label={t("ui.sections.stats")}>
-          {views.map(({id, label, Icon}) => (
-            <button type="button" key={id} aria-pressed={activeView === id} onClick={() => setView(id)}>
-              <Icon size={15} aria-hidden="true"/>{label}
-            </button>
-          ))}
-        </nav>
+        <SectionTabs label={t("ui.sections.stats")} value={activeView} items={views.map(({id,label,Icon})=>({id,label,icon:<Icon size={15}/>}))} onChange={setView}/>
       ) : null}
 
       <section hidden={activeView !== "tokens"} className="stat-workspace__view" aria-label={t("ui.tokens.suivis")}>

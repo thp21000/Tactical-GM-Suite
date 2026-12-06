@@ -1,3 +1,4 @@
+import {SectionTabs} from "../../../../shared/components/SectionTabs";
 import { useMemo, useState } from "react";
 import { normalizePlayerViewSettings } from "../calendar/playerViewSettings";
 import type { CalendarProject, PlayerViewTab } from "../domain/types";
@@ -37,10 +38,7 @@ export const PlayerView = ({ project, snapshot, popupNotification, onDismissPopu
         </div>
       </SectionCard> : null}
       
-      {showTabSelector ? <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
-        <TabButton active={activeTab === "today"} label={t(model.locale, "player.tab.today")} onClick={() => setSelectedTab("today")} />
-        <TabButton active={activeTab === "month"} label={t(model.locale, "player.tab.month")} onClick={() => setSelectedTab("month")} />
-      </div> : null}
+      {showTabSelector ? <SectionTabs label={t(model.locale,"nav.player")} value={activeTab} items={([{id:"today",label:t(model.locale,"player.tab.today")},{id:"month",label:t(model.locale,"player.tab.month")}] as const)} onChange={setSelectedTab}/> : null}
 
       {activeTab === "month" ? <PlayerMonthView project={snapshot ? undefined : project} snapshotMonth={snapshot?.month} isSnapshotMode={Boolean(snapshot)} settings={settings} locale={model.locale} onSelectEvent={setSelectedPublicEvent} /> : <>
         <TodayLayout
@@ -116,6 +114,3 @@ export const PlayerView = ({ project, snapshot, popupNotification, onDismissPopu
   );
 };
 
-const TabButton = ({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) => (
-  <button type="button" onClick={onClick} style={{ border: "1px solid #374151", borderRadius: 999, background: active ? "#2563eb" : "#111827", color: active ? "white" : "#d1d5db", padding: "5px 10px", fontSize: 12, cursor: "pointer" }}>{label}</button>
-);

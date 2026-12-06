@@ -30,9 +30,6 @@
 .core-ws a {color:var(--tgm-obr-accent);overflow-wrap:anywhere;}
 .core-ws-footer a,.core-ws-links a {display:inline-flex;align-items:center;gap:4px;}
 .app-shell .core-ws button.core-ws-icon-button {display:grid;place-items:center;width:var(--tgm-ui-icon-size);height:var(--tgm-ui-icon-size);padding:0;flex:none;border-radius:var(--tgm-ui-radius-md);}
-.core-ws-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--tgm-ui-glass-soft,var(--tgm-surface-glass));border:1px solid var(--tgm-obr-border);border-radius:9px;}
-.app-shell .core-ws .core-ws-tabs button {display:flex;justify-content:center;align-items:center;gap:4px;min-width:0;padding:7px 2px;font-size:11px;background:transparent;border:0;box-shadow:none;color:var(--tgm-obr-text-muted);}
-.app-shell .core-ws .core-ws-tabs button[aria-pressed=true] {background:var(--tgm-obr-overlay-active);color:var(--tgm-obr-text);box-shadow:inset 0 -2px 0 var(--tgm-obr-accent);}
 .core-ws-appearance {display:grid;gap:8px;}
 .core-ws-line span {font-size:11px;color:var(--tgm-obr-text-muted);}
 .core-ws-swatches {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
@@ -46,7 +43,7 @@
 .core-ws-report summary {cursor:pointer;font-size:11px;color:var(--tgm-obr-text-muted);}
 .core-ws-report textarea {display:block;width:100%;box-sizing:border-box;resize:vertical;margin-top:6px;font:11px monospace;background:var(--tgm-obr-bg);color:var(--tgm-obr-text);border:1px solid var(--tgm-obr-border);border-radius:6px;padding:6px;}
 .core-ws button:focus-visible,.core-ws a:focus-visible {outline:2px solid var(--tgm-obr-accent);outline-offset:2px;}
-@media(max-width:330px){.core-ws-tabs svg{display:none;}.core-ws-tool-icon{width:32px;height:32px;}.core-ws h1{font-size:19px;}}
+@media(max-width:330px){.core-ws-tool-icon{width:32px;height:32px;}.core-ws h1{font-size:19px;}}
 
 .core-ws .core-ws-module .toggle{flex:none;}
 .core-ws .core-ws-actions button,.core-ws button.core-ws-danger{display:flex;align-items:center;justify-content:center;gap:6px;}

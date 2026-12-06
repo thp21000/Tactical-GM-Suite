@@ -1,3 +1,4 @@
+import {SectionTabs} from "../../shared/components/SectionTabs";
 import {SettingsPerformanceSection} from "./components/SettingsPerformanceSection";
 import {BackupPanel} from "../../shared/components/BackupPanel";
 import {useRememberedChoice} from "../../shared/hooks/useRememberedUi";
@@ -23,9 +24,7 @@ export function SettingsPage({obr,moduleStates,onToggleModule,onReset,theme}:Pro
   const [view,setView]=useRememberedChoice<typeof views[number]["id"]>("settings/view","general",views.map(view=>view.id));
   return <div className="core-ws settings-page" data-ui-scroll-view={view}>
     <header className="core-ws-heading"><div><h1>{t("dashboard.nav.settings")}</h1><p>{t("settings.workspace.subtitle")}</p></div></header>
-    <nav className="core-ws-tabs" aria-label={t("dashboard.nav.settings")}>
-      {views.map(({id,Icon})=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}><Icon size={15}/>{t("settings.workspace."+id)}</button>)}
-    </nav>
+    <SectionTabs label={t("dashboard.nav.settings")} value={view} items={views.map(({id,Icon})=>({id,label:t("settings.workspace."+id),icon:<Icon size={15}/>}))} onChange={setView}/>
     {storageStatus==="error"?<p className="core-ws-error" role="alert">{t("settings.workspace.storageError")}</p>:null}
     {view==="general"?<>
       <section className="core-ws-surface core-ws-section"><h2>{t("settings.general.sectionTitle")}</h2><SettingsGeneralSection/></section>

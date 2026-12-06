@@ -156,3 +156,15 @@ test("theme application is centralized and keyboard focus reaches standalone vie
   assert.ok(!/OBR\.theme\.onChange|useObrTheme\(/.test(read(path)),path);
  assert.ok(read("src/shared/styles/obrIntegratedUi.css").includes("outline: 2px solid var(--tgm-focus)"));
 });
+
+test("section navigation uses a common component and exposes selected state",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const component=read("src/shared/components/SectionTabs.tsx");
+ assert.ok(component.includes('type="button"'));
+ assert.ok(component.includes('aria-pressed={value===item.id}'));
+ assert.ok(component.includes('aria-label={label}'));
+ for(const path of ["src/features/stats/StatTrackerPage.tsx","src/features/range/RangePage.tsx","src/features/settings/SettingsPage.tsx","src/features/calendar/vendor/App.tsx","src/features/calendar/vendor/components/PlayerView.tsx","src/features/calendar/vendor/components/events/EventTypeTabs.tsx"])
+  assert.ok(read(path).includes("<SectionTabs"),path);
+ assert.ok(read("src/shared/components/sectionTabs.css").includes("minmax(min(100%,72px),1fr)"));
+});

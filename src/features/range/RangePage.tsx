@@ -1,3 +1,4 @@
+import {SectionTabs} from "../../shared/components/SectionTabs";
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import {useEffect,useMemo,useState,useRef} from "react";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
@@ -132,7 +133,7 @@ export function RangePage({obr}:{obr:ObrReadyState}){
  const tabs=[{id:"distance",Icon:Ruler},{id:"movement",Icon:Footprints},{id:"reach",Icon:Crosshair}] as const;
  return <div className="core-ws range-ws" data-ui-scroll-view={view}>
    <header className="core-ws-heading"><div><h1>{tr("title")}</h1><p>{tr("subtitle")}</p></div><Ruler size={21}/></header>
-   <nav className="core-ws-tabs" aria-label={tr("sections")}>{tabs.map(({id,Icon})=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}><Icon size={15}/>{tr("tab."+id)}</button>)}</nav>
+   <SectionTabs label={tr("sections")} value={view} items={tabs.map(({id,Icon})=>({id,label:tr("tab."+id),icon:<Icon size={15}/>}))} onChange={setView}/>
    {view==="reach"&&isGm?<button className="range-primary" type="button" onClick={()=>void openReachLibrary().catch(e=>setError(String(e)))}><Layers size={15}/>{tr("reachLibrary")}</button>:null}
    {error?<div className="core-ws-surface core-ws-error" role="alert">{tr("saveError")} {error}</div>:null}
    {!ready?<p role="status">{tr(obr.isReady?"loading":"offline")}</p>:!tracked.length?<div className="core-ws-surface"><p>{tr("noTracked")}</p></div>:tracked.map(item=><RangeTokenCard key={JSON.stringify([item.id,view,turnKey,system])} id={item.id} combatFocus={!!turnKey} current={item.id===activeId} name={tokenName(item)} type={members.get(item.id)?.type??readEmbeddedStatToken(item)?.tokenType??"other"} hidden={!rangeParticipantVisible(members.get(item.id),item.visible!==false,isGm)}

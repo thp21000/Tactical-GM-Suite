@@ -14,7 +14,9 @@ import { SettingsView } from "./components/SettingsView";
 import { TodayView } from "./components/TodayView";
 import { PlayerView } from "./components/PlayerView";
 import { EmptyState, SectionCard } from "./components/ui";
-import { appShellStyle, tabButtonStyle, tabsGridStyle } from "./components/ui/styles";
+import { appShellStyle } from "./components/ui/styles";
+import {SectionTabs} from "../../../shared/components/SectionTabs";
+import {useI18n} from "../../../i18n";
 import { getStorageScope, type StorageScope } from "./obr/roomScope";
 import { getViewerRole, type ViewerRole } from "./obr/playerRole";
 import { loadCalendarProject, resetCalendarProject, saveCalendarProject } from "./storage/calendarStorage";
@@ -26,6 +28,7 @@ import { openLocalPopupNotification, sendPopupNotificationToPlayers } from "./ob
 
 export const App = ({modalView=null}:{modalView?:string|null}) => {
   const {language}=useAppPreferences();
+  const {t:translate}=useI18n();
   const locale:LocaleCode=language==='en'?'en':'fr';
   const [loadError,setLoadError]=useState(false);
   const [retry,setRetry]=useState(0);
@@ -161,13 +164,7 @@ export const App = ({modalView=null}:{modalView?:string|null}) => {
     <div ref={contentRef} style={appShellStyle}>
       {saveError?<p role="alert">{t(locale,"integration.saveError")}: {saveError}</p>:null}
       {viewerRole === "gm" ? <>
-      <div style={tabsGridStyle}>
-        <button type="button" onClick={() => setActiveTab("today")} style={tabButtonStyle(displayProject.uiSettings.activeTab === "today")}>{t(locale, "nav.today")}</button>
-        <button type="button" onClick={() => setActiveTab("month")} style={tabButtonStyle(displayProject.uiSettings.activeTab === "month")}>{t(locale, "nav.month")}</button>
-        <button type="button" onClick={() => setActiveTab("events")} style={tabButtonStyle(displayProject.uiSettings.activeTab === "events")}>{t(locale, "nav.events")}</button>
-        <button type="button" onClick={() => setActiveTab("settings")} style={tabButtonStyle(displayProject.uiSettings.activeTab === "settings")}>{t(locale, "nav.settings")}</button>
-        <button type="button" onClick={() => setActiveTab("player")} style={tabButtonStyle(displayProject.uiSettings.activeTab === "player")}>{t(locale, "nav.player")}</button>
-      </div>
+      <SectionTabs label={translate("dashboard.nav.calendar")} value={displayProject.uiSettings.activeTab} items={(["today","month","events","settings","player"] as const).map(id=>({id,label:t(locale,"nav."+id)}))} onChange={setActiveTab}/>
       {displayProject.uiSettings.activeTab === "month" ? <MonthView project={displayProject} onProjectUpdate={updateProject} initialSelectedDate={pendingMonthSelectedDate} /> : displayProject.uiSettings.activeTab === "events" ? <EventsView project={displayProject} onProjectUpdate={updateProject} initialCreateDate={pendingCreateEventDate} initialEditEventId={pendingEditEventId} onInitialCreateDateConsumed={() => setPendingCreateEventDate(null)} onInitialEditEventIdConsumed={() => setPendingEditEventId(null)} /> : displayProject.uiSettings.activeTab === "settings" ? <SettingsView project={displayProject} onProjectUpdate={updateProject} saveError={saveError} scope={scope} onReset={handleReset} /> : displayProject.uiSettings.activeTab === "player" ? <PlayerView project={displayProject} /> : <TodayView project={displayProject} onProjectUpdate={updateProject} onReset={handleReset} onOpenNotification={handleOpenNotification} />}
     </> : localizedSnapshot ? <PlayerView project={displayProject} snapshot={localizedSnapshot} /> : <SectionCard>{publicState.index?.dateLabel?<p>{publicState.index.dateLabel}</p>:null}<EmptyState text={t(locale,publicState.index?(publicState.waiting?"integration.syncWaiting":publicState.index.available?"integration.syncUnavailable":"integration.syncTooLarge"):"player.waitingForGmData")}/><button type="button" onClick={()=>setRetry(n=>n+1)}>{t(locale,"integration.retry")}</button></SectionCard>}
     </div>

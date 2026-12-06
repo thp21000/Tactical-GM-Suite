@@ -5,7 +5,7 @@
 .range-selection-row{display:flex;align-items:end;gap:5px;min-width:0}
 .range-selection-row>.range-field{flex:1}
 .range-field{display:grid;gap:4px;min-width:0;font-size:11px;color:var(--tgm-obr-text-muted)}
-.range-field input,.range-field select{box-sizing:border-box;width:100%;min-width:0;min-height:32px;padding:5px 7px;font:inherit;font-size:12px;color:var(--tgm-obr-text);background:var(--tgm-obr-bg);border:1px solid var(--tgm-obr-border);border-radius:6px}
+.range-field input,.range-field select{box-sizing:border-box;width:100%;min-width:0;min-height:var(--tgm-ui-control-height);padding:var(--tgm-ui-field-padding);font:inherit;font-size:12px;color:var(--tgm-obr-text);background:var(--tgm-obr-bg);border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-sm)}
 .range-field select option{background:var(--tgm-obr-bg);color:var(--tgm-obr-text)}
 .range-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
 .range-fields>.range-field:only-child{grid-column:1/-1}
@@ -42,7 +42,7 @@
 .range-preset-row strong{flex:1;overflow-wrap:anywhere;min-width:0}
 .range-preset-row small{color:var(--tgm-obr-text-muted)}
 .range-confirm{display:flex;flex-wrap:wrap;gap:6px}.range-confirm>p{width:100%}
-@media(max-width:350px){.range-result-main>svg{display:none}.range-result-value{font-size:13px}.range-fields{gap:4px}.range-ws .core-ws-tabs button{font-size:10px}}
+@media(max-width:350px){.range-result-main>svg{display:none}.range-result-value{font-size:13px}.range-fields{gap:4px}}
 
 .range-token{gap:7px}.range-token[data-hidden=true]{opacity:.75}.app-shell .range-ws button.range-token-head{display:flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;text-align:left;background:transparent;border:0;box-shadow:none;padding:1px;color:var(--tgm-obr-text)}.range-token-head>span{display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}.range-token-head strong{font-size:14px}.range-token-head small{font-size:10px;color:var(--tgm-obr-text-muted)}.range-token-head svg{flex:none}.range-toggle-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px}.range-toggle-row>strong{margin-left:auto;font-size:12px}.range-toggle-row>span{color:var(--tgm-obr-text-muted)}.app-shell .range-ws button.range-toggle[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active);color:var(--tgm-obr-text)}.range-token-results{display:grid;gap:3px;border-top:1px solid var(--tgm-obr-border);padding-top:5px}.range-token-result{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;font-size:11px}.range-token-result>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.range-token-result>strong{white-space:nowrap}.range-token-result small{color:var(--tgm-warning)}.range-radii{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.range-radii>div{display:grid;gap:3px;padding:5px 3px;text-align:center;border:1px solid var(--tgm-obr-border);border-radius:6px;min-width:0}.range-radii span{font-size:10px}.range-radii strong{font-size:12px;overflow-wrap:anywhere}
 

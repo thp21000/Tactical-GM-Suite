@@ -20,9 +20,9 @@ export const colors = {
 };
 
 export const radius = {
-  sm: "8px",
-  md: "12px",
-  lg: "16px",
+  sm: "var(--tgm-ui-radius-sm,6px)",
+  md: "var(--tgm-ui-radius-md,8px)",
+  lg: "var(--tgm-ui-radius-lg,10px)",
   pill: "999px",
 };
 
@@ -133,7 +133,8 @@ export const typography = {
 export const controls = {
   input: {
     width: "100%",
-    padding: "10px 12px",
+    padding: "var(--tgm-ui-field-padding,6px 8px)",
+    minHeight: "var(--tgm-ui-control-height,32px)",
     borderRadius: radius.md,
     border: `1px solid ${colors.border}`,
     background: colors.pageBg,
@@ -144,7 +145,8 @@ export const controls = {
 
   textarea: {
     width: "100%",
-    padding: "10px 12px",
+    padding: "var(--tgm-ui-field-padding,6px 8px)",
+    minHeight: "var(--tgm-ui-control-height,32px)",
     borderRadius: radius.md,
     border: `1px solid ${colors.border}`,
     background: colors.pageBg,
@@ -156,7 +158,8 @@ export const controls = {
 
   select: {
     width: "100%",
-    padding: "10px 12px",
+    padding: "var(--tgm-ui-field-padding,6px 8px)",
+    minHeight: "var(--tgm-ui-control-height,32px)",
     borderRadius: radius.md,
     border: `1px solid ${colors.border}`,
     background: colors.pageBg,
@@ -168,7 +171,8 @@ export const controls = {
 
 export const buttons = {
   primary: {
-    padding: "10px 14px",
+    padding: "var(--tgm-ui-button-padding,7px 10px)",
+    minHeight: "var(--tgm-ui-control-height,32px)",
     borderRadius: radius.md,
     border: "none",
     background: colors.primary,
@@ -178,7 +182,8 @@ export const buttons = {
   },
 
   secondary: {
-    padding: "10px 14px",
+    padding: "var(--tgm-ui-button-padding,7px 10px)",
+    minHeight: "var(--tgm-ui-control-height,32px)",
     borderRadius: radius.md,
     border: `1px solid ${colors.border}`,
     background: colors.secondary,
@@ -188,7 +193,8 @@ export const buttons = {
   },
 
   danger: {
-    padding: "10px 14px",
+    padding: "var(--tgm-ui-button-padding,7px 10px)",
+    minHeight: "var(--tgm-ui-control-height,32px)",
     borderRadius: radius.md,
     border: "none",
     background: colors.danger,

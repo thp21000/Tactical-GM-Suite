@@ -40,7 +40,7 @@
 .init-confirm{display:grid;gap:6px}.init-confirm>div,.init-form-actions{display:flex;gap:6px;flex-wrap:wrap}
 .init-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .init-form label{display:grid;gap:4px;font-size:11px;min-width:0;color:var(--tgm-obr-text-muted)}
-.init-form input,.init-form select,.init-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:6px;background:var(--tgm-obr-bg);color:var(--tgm-obr-text);border:1px solid var(--tgm-obr-border);border-radius:6px}
+.init-form input,.init-form select,.init-form textarea{width:100%;min-width:0;box-sizing:border-box;padding:var(--tgm-ui-field-padding);background:var(--tgm-obr-bg);color:var(--tgm-obr-text);border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-sm);min-height:var(--tgm-ui-control-height);font:inherit;font-size:12px}
 .init-wide{grid-column:1/-1}
 @media(max-width:330px){.init-toolbar button svg{display:none}.init-type{display:none}.init-turn-buttons button{font-size:10px}}
 
