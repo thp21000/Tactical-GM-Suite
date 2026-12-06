@@ -1,3 +1,4 @@
+import {subscribeRoomMetadata} from "../../../core/obr/sdkEvents";
 import {planRoomWrite} from "../../../core/storage/roomBudget";
 import {readRoomMetadata,writeRoomMetadata} from "../../../core/obr/roomGateway";
 import {roomGameSystem} from "../../../core/preferences/roomGameSystem";
@@ -29,7 +30,7 @@ export async function readInitiativeState():Promise<InitiativeEncounterState>{
 export function subscribeToInitiativeState(onChange:(state:InitiativeEncounterState)=>void):()=>void{
   if(!OBR.isReady)return ()=>undefined;
   let previous:string|undefined;
-  return OBR.room.onMetadataChange(metadata=>{
+  return subscribeRoomMetadata(metadata=>{
     try{
       const state=fromMetadata(metadata);
       if(!state)return;

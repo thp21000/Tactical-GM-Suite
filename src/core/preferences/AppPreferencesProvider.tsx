@@ -1,3 +1,4 @@
+import {subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {translate} from "../../i18n/translate";
 import {
   createContext,
@@ -75,7 +76,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     OBR.onReady(()=>{
       if(!active)return;
       off=subscribeGameSystem(system=>{revision++;if(active)setRoomSystem(system);});
-      offRole=OBR.player.onChange(player=>{roleRevision++;if(active)setCanSetGameSystem(player.role==="GM");});
+      offRole=subscribePlayerChange(player=>{roleRevision++;if(active)setCanSetGameSystem(player.role==="GM");});
       const initial=revision,initialRole=roleRevision;
       void Promise.all([readGameSystem(),OBR.player.getRole()]).then(([system,role])=>{
         if(!active)return;

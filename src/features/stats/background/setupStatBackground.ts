@@ -1,3 +1,4 @@
+import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
 import {setupPrivateNoteMigration} from "../services/statPrivateNoteBackground";
 import {readPreferences} from "../../../core/storage/preferences";
 import {STORAGE_KEYS} from "../../../core/constants/ids";
@@ -233,7 +234,7 @@ export function setupStatBackground(): () => void {
     };
     requestStatsMenu();
     unsubscribeStatsMenuPlayer?.();
-    unsubscribeStatsMenuPlayer=OBR.player.onChange(requestStatsMenu);
+    unsubscribeStatsMenuPlayer=subscribePlayerChange(requestStatsMenu);
     requestConditionMenuSync();
     offLanguage?.();
     const languageChanged=(event:StorageEvent)=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES){requestStatsMenu();requestConditionMenuSync();}};

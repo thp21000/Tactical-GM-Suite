@@ -1,3 +1,4 @@
+import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
 import { useEffect, useMemo, useState } from "react";
 import OBR, { type Player } from "@owlbear-rodeo/sdk";
 import { isObrReady } from "../../../core/obr/obrReady";
@@ -49,7 +50,8 @@ export function useStatPermissionViewer(isReady: boolean) {
     }
 
     void loadViewer();
-    const unsubscribe = OBR.player.onChange((player) => {
+    const unsubscribe = subscribePlayerChange((player) => {
+      if(!mounted)return;
       observedPlayer=true;
       setViewer(viewerFromPlayer(player));
     });

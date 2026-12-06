@@ -1,3 +1,4 @@
+import {subscribeRoomMetadata} from "../../../../core/obr/sdkEvents";
 import OBR from "@owlbear-rodeo/sdk";
 import {readRoomMetadata,writeRoomMetadata} from "../../../../core/obr/roomGateway";
 import type {CalendarProject} from "../domain/types";
@@ -103,7 +104,7 @@ export function subscribePublicCalendar(roomId:string,callback:(state:PublicCale
    if(alive()&&run===epoch&&!received){try{localStorage.removeItem(cacheKey(roomId));}catch{/* optional cache */}request();}
   })();
  };
- const stopRoom=OBR.room.onMetadataChange(metadata=>{metadataSeen=true;apply(metadata);});
+ const stopRoom=subscribeRoomMetadata(metadata=>{metadataSeen=true;apply(metadata);});
  const updateParty=(players:Awaited<ReturnType<typeof OBR.party.getPlayers>>)=>{
   if(!alive())return;
   const next=new Set(players.filter(p=>p.role==="GM").map(p=>p.connectionId));

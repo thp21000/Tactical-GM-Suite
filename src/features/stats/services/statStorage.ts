@@ -1,3 +1,4 @@
+import {subscribeRoomMetadata,subscribePlayerChange} from "../../../core/obr/sdkEvents";
 import {readRoomMetadata,writeRoomMetadata,updateRoomMetadata} from "../../../core/obr/roomGateway";
 import {initializeLocalPresets,saveLocalPresets,statsPresetSignal} from "./statPresetStorage";
 import {legacyPresetSignature,stripRoomPresets} from "./statPresetDocuments";
@@ -318,14 +319,17 @@ export function subscribeToStatTrackerState(onChange:(state:StatTrackerState)=>v
   if(!force&&signature===previous)return;
   previous=signature;const run=++generation;
   try{const state=await hydrateRoomState(metadata,roomId,false);if(active&&run===generation)onChange(state);}
-  catch(error){previous=undefined;if(active&&run===generation)onError?.(error);}
+  catch(error){if(active&&run===generation){previous=undefined;onError?.(error);}}
  };
- const off=OBR.room.onMetadataChange(metadata=>void accept(metadata));
- const refresh=()=>void readRoomMetadata().then(metadata=>accept(metadata,true)).catch(error=>onError?.(error));
+ const off=subscribeRoomMetadata(metadata=>void accept(metadata));
+ const refresh=()=>{
+  const run=++generation;
+  void readRoomMetadata().then(metadata=>{if(active&&run===generation)void accept(metadata,true);}).catch(error=>{if(active&&run===generation)onError?.(error);});
+ };
  const storage=(event:StorageEvent)=>{if(event.key===statsPresetSignal(roomId))refresh();};
  let role:string|undefined;
  void OBR.player.getRole().then(next=>{if(role===undefined)role=next;}).catch(()=>undefined);
- const roleOff=OBR.player.onChange(player=>{if(role!==player.role){role=player.role;refresh();}});
+ const roleOff=subscribePlayerChange(player=>{if(role!==player.role){role=player.role;refresh();}});
  window.addEventListener("storage",storage);
  return ()=>{active=false;generation++;off();roleOff();window.removeEventListener("storage",storage);};
 }

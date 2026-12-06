@@ -24,16 +24,17 @@ export function useStatRoomSettings(enabled: boolean) {
     }
 
     let mounted = true;
+    let observedSettings=false;
     setLoading(true);
 
     void getStatRoomSettings()
       .then((next) => {
-        if (!mounted) return;
+        if (!mounted||observedSettings) return;
         setSettings(next);
         setError(null);
       })
       .catch(() => {
-        if (mounted) setError("Unable to read Stats room settings.");
+        if (mounted&&!observedSettings) setError("Unable to read Stats room settings.");
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -41,7 +42,9 @@ export function useStatRoomSettings(enabled: boolean) {
 
     const unsubscribe = subscribeToStatRoomSettings((next) => {
       if (!mounted) return;
+      observedSettings=true;
       setSettings(next);
+      setError(null);
       setLoading(false);
     });
 

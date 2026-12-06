@@ -1,3 +1,4 @@
+import {subscribeRoomMetadata} from "../../../core/obr/sdkEvents";
 import {readRoomMetadata,updateRoomMetadata} from "../../../core/obr/roomGateway";
 import OBR from "@owlbear-rodeo/sdk";
 import { DEFAULT_TOKEN_NAME_SETTINGS, normalizeTokenNameSettings, tokenNameSettingsSignature, type TokenNameSettings } from "./statTokenNameSettings";
@@ -93,7 +94,7 @@ export function subscribeToStatRoomSettings(
   if (!OBR.isAvailable) return () => undefined;
 
   let previousSignature: string | undefined;
-  return OBR.room.onMetadataChange((metadata) => {
+  return subscribeRoomMetadata((metadata) => {
     const next = readStatRoomSettings(metadata);
     const signature = `${next.allowPlayerConditions ? 1 : 0}:${tokenNameSettingsSignature(next)}:${tokenSoundPolicySignature(next.soundByTokenType)}`;
     if (signature === previousSignature) return;

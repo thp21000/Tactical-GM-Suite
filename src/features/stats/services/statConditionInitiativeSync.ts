@@ -1,3 +1,4 @@
+import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
 import OBR from "@owlbear-rodeo/sdk";
 import {ROOM_METADATA_KEYS} from "../../../core/constants/ids";
 import {readRoomMetadata} from "../../../core/obr/roomGateway";
@@ -58,7 +59,7 @@ export function setupStatConditionInitiativeSync():()=>void{
  const off=subscribeToInitiativeState(enqueue);
  const offScene=OBR.scene.onReadyChange(()=>{sceneEpoch++;previousSignature=undefined;});
  let lastRole:string|undefined;
- const offRole=OBR.player.onChange(player=>{const before=lastRole;lastRole=player.role;if(before!==undefined&&before!==player.role){sceneEpoch++;previousSignature=undefined;}else if(before===undefined&&player.role!=="GM"){sceneEpoch++;previousSignature=undefined;}});
+ const offRole=subscribePlayerChange(player=>{const before=lastRole;lastRole=player.role;if(before!==undefined&&before!==player.role){sceneEpoch++;previousSignature=undefined;}else if(before===undefined&&player.role!=="GM"){sceneEpoch++;previousSignature=undefined;}});
  void OBR.player.getRole().then(role=>{if(lastRole===undefined)lastRole=role;}).catch(()=>undefined);
  void refresh();
  return ()=>{disposed=true;sceneEpoch++;off();offScene();offRole();};

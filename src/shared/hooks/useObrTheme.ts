@@ -20,10 +20,11 @@ export function useObrTheme(obr: ObrReadyState): TgmTheme {
     }
 
     let isMounted = true;
+    let observedTheme=false;
 
     OBR.theme.getTheme()
       .then((obrTheme) => {
-        if (!isMounted) {
+        if (!isMounted || observedTheme) {
           return;
         }
 
@@ -32,12 +33,15 @@ export function useObrTheme(obr: ObrReadyState): TgmTheme {
         setTheme(nextTheme);
       })
       .catch(() => {
+        if(!isMounted||observedTheme)return;
         // The installed SDK exposes OBR.theme, but local/offline contexts can still reject theme reads.
         applyThemeVariables(fallbackTgmTheme);
         setTheme(fallbackTgmTheme);
       });
 
     const unsubscribe = OBR.theme.onChange((obrTheme) => {
+      if(!isMounted)return;
+      observedTheme=true;
       const nextTheme = createTgmThemeFromObrTheme(obrTheme);
       applyThemeVariables(nextTheme);
       setTheme(nextTheme);

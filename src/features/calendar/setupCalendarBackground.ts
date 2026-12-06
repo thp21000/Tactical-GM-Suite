@@ -1,3 +1,4 @@
+import {subscribePlayerChange} from "../../core/obr/sdkEvents";
 import OBR from "@owlbear-rodeo/sdk";
 import {readPreferences} from "../../core/storage/preferences";
 import {STORAGE_KEYS} from "../../core/constants/ids";
@@ -85,8 +86,9 @@ export function setupCalendarBackground(){
    if(next==="GM"){stopResponder=setupGmPublicResponder();schedule(true,true);}
   };
   void register().catch(report);
-  void OBR.player.getRole().then(updateRole).catch(report);
-  OBR.player.onChange(player=>updateRole(player.role));
+  let observedRole=false;
+  subscribePlayerChange(player=>{observedRole=true;updateRole(player.role);});
+  void OBR.player.getRole().then(next=>{if(!observedRole)updateRole(next);}).catch(report);
   subscribeCalendarProjectUpdates(message=>{if(!scopeKey||message.storageKey===scopeKey)schedule();});
   subscribeToObrSceneChange(reason=>{if(reason==="ready")lastPrompt=undefined;schedule(true,reason==="ready");});
   window.addEventListener("storage",event=>{if(event.key===STORAGE_KEYS.PREFERENCES||event.key===null)schedule();});

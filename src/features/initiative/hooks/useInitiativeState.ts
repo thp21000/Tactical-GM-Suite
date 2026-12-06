@@ -1,3 +1,4 @@
+import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
 import {useCallback,useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import type {ObrReadyState} from "../../../core/obr/obrReady";
@@ -20,7 +21,7 @@ export function useInitiativeState(obr:ObrReadyState){
    if(obr.isAvailable&&!obr.isReady)return;
    const update=(state:InitiativeEncounterState)=>{revision.current++;if(alive){setEncounter(state);setLoaded(true);}};
    const off=subscribeToInitiativeState(update);
-   const offRole=obr.isAvailable?OBR.player.onChange(p=>{roleRevision++;if(alive)setRole(p.role);}):()=>undefined;
+   const offRole=obr.isAvailable?subscribePlayerChange(p=>{roleRevision++;if(alive)setRole(p.role);}):()=>undefined;
    const initialRevision=revision.current,initialRole=roleRevision;
    void Promise.all([readInitiativeState(),obr.isAvailable?OBR.player.getRole():Promise.resolve("GM" as const)]).then(([state,nextRole])=>{
      if(!alive||epoch!==generation.current)return;

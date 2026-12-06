@@ -1,3 +1,4 @@
+import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
 import {readPreferences} from "../../../core/storage/preferences";
 import {STORAGE_KEYS} from "../../../core/constants/ids";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
@@ -98,7 +99,7 @@ export function setupStatDockAutoSync(): () => void {
     if (next) void refresh();
   });
   let lastRole:string|undefined;
-  const unsubRole=OBR.player.onChange(player=>{if(lastRole===player.role)return;lastRole=player.role;reset();gm=player.role==="GM";if(gm)void refresh();});
+  const unsubRole=subscribePlayerChange(player=>{if(lastRole===player.role)return;lastRole=player.role;reset();gm=player.role==="GM";if(gm)void refresh();});
   const unsubSettings = subscribeToStatRoomSettings(settings => {
     const signature = tokenNameSettingsSignature(settings);
     if (!ready || !gm || settingsSignature === signature) return;

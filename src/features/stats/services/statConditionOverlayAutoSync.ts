@@ -1,3 +1,4 @@
+import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
 import {conditionVisualSignature} from "./statOverlayAudience";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import type { StatTrackedToken } from "../statTypes";
@@ -78,7 +79,7 @@ export function setupStatConditionOverlayAutoSync():()=>void {
   const unsubLocal=OBR.scene.local.onChange(items=>{local=items;inspect();});
   const unsubReady=OBR.scene.onReadyChange(next=>{reset();if(next)void refresh();});
   let lastRole:string|undefined;
-  const unsubRole=OBR.player.onChange(player=>{if(lastRole===player.role)return;lastRole=player.role;reset();if(player.role==="GM")void refresh();});
+  const unsubRole=subscribePlayerChange(player=>{if(lastRole===player.role)return;lastRole=player.role;reset();if(player.role==="GM")void refresh();});
   const unsubSettings=subscribeToStatRoomSettings(next=>{settings=next;inspect();});
   void refresh();
   return ()=>{disposed=true;reset();unsubScene();unsubLocal();unsubReady();unsubRole();unsubSettings();};

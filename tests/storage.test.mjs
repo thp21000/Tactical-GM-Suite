@@ -28,3 +28,34 @@ test("Storage diagnostics exclude independent addons and other application keys"
  const storage={length:data.size,key:i=>[...data.keys()][i],getItem:k=>data.get(k)??null};
  const measured=measureLocalStorage(storage);assert.equal(measured.keys,3);assert.ok(!isSuiteLocalKey("owlbear-loot-tables-pf2e"));assert.ok(measured.bytes>0);
 });
+
+import {createSharedSubscription,createScopedRead} from "../src/core/obr/sdkLifecycle.ts";
+test("SDK event hub shares listener, isolates errors and cleans up on last subscriber",()=>{
+ let installs=0,stops=0,emit,errors=0;
+ const sub=createSharedSubscription(fn=>{installs++;emit=fn;return()=>{stops++;};},()=>errors++);
+ const seen=[];
+ const a=sub(()=>{throw Error("listener");}),b=sub(v=>seen.push(v));
+ assert.equal(installs,1);emit(1);assert.deepEqual(seen,[1]);assert.equal(errors,1);
+ a();a();assert.equal(stops,0);emit(2);b();assert.equal(stops,1);
+ const old=emit,c=sub(v=>seen.push(v));assert.equal(installs,2);
+ old(3);emit(4);c();assert.deepEqual(seen,[1,2,4]);assert.equal(stops,2);
+});
+test("SDK event hub supports identical callbacks and removal during dispatch",()=>{
+ let emit;const sub=createSharedSubscription(fn=>{emit=fn;return()=>{};});
+ let count=0;const same=()=>count++;const a=sub(same),b=sub(same);
+ emit(0);assert.equal(count,2);a();emit(0);assert.equal(count,3);b();
+ let off;const first=sub(()=>off());off=sub(()=>count++);
+ emit(0);assert.equal(count,3);first();
+});
+test("room read coalesces only pending requests and rejects cross-room responses",async()=>{
+ let scope="a",calls=0;const resolvers=[];
+ const gateway=createScopedRead(()=>scope,()=>{calls++;return new Promise(resolve=>resolvers.push(resolve));});
+ const first=gateway.read();assert.equal(first,gateway.read());await Promise.resolve();assert.equal(calls,1);
+ scope="b";const second=gateway.read();await Promise.resolve();assert.equal(calls,2);
+ resolvers[0]("a");await assert.rejects(first,/roomMismatch/);
+ resolvers[1]("b");assert.equal(await second,"b");
+ const third=gateway.read();await Promise.resolve();assert.equal(calls,3);
+ gateway.invalidate();const fourth=gateway.read();await Promise.resolve();assert.equal(calls,4);
+ resolvers[2]("old");await third;assert.equal(gateway.read(),fourth);
+ resolvers[3]("new");assert.equal(await fourth,"new");
+});
