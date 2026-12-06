@@ -1086,3 +1086,16 @@ test("Calendar is an available module with independent route and locale labels",
  const en=JSON.parse(readFileSync(new URL("../src/i18n/locales/en.json",import.meta.url),"utf8"));
  assert.equal(fr["dashboard.nav.calendar"],"Calendrier");assert.equal(en["dashboard.nav.calendar"],"Calendar");const calendarKeys=Object.keys(fr).filter(k=>k.startsWith("calendarAddon.")).sort();assert.ok(calendarKeys.length>=1324);assert.deepEqual(calendarKeys,Object.keys(en).filter(k=>k.startsWith("calendarAddon.")).sort());for(const key of calendarKeys){assert.ok(typeof fr[key]==="string"&&fr[key].trim());assert.ok(typeof en[key]==="string"&&en[key].trim());}
 });
+
+test("local preset migration preserves both systems and rejects conflicting or invalid legacy data",async()=>{
+ const {createDefaultStatTrackerPresets,createDndStatTrackerPresets}=await import("../src/features/stats/services/statPresets.ts");
+ const {presetsFromLegacy,ensurePresetDocument,stripRoomPresets,statsPresetKey}=await import("../src/features/stats/services/statPresetDocuments.ts");
+ const legacy={id:"room",tokens:[{id:"t"}],groups:[],presets:createDefaultStatTrackerPresets(),dndPresets:createDndStatTrackerPresets(),selectedTokenId:"t"};
+ legacy.presets.enemy.trackers[0].name="Custom HP";legacy.dndPresets.pc.trackers[0].name="Custom DND";
+ const doc=presetsFromLegacy(legacy);assert.equal(doc.presets.enemy.trackers[0].name,"Custom HP");assert.equal(doc.dndPresets.pc.trackers[0].name,"Custom DND");
+ assert.deepEqual(ensurePresetDocument(doc,legacy),doc);assert.deepEqual(ensurePresetDocument(doc,stripRoomPresets(legacy)),doc);
+ assert.deepEqual(stripRoomPresets(legacy),{id:"room",tokens:[{id:"t"}],groups:[]});
+ assert.throws(()=>ensurePresetDocument(doc,{...legacy,presets:{}}),/statsPresetConflict/);
+ assert.throws(()=>presetsFromLegacy({presets:{}}),/statsPresetInvalid/);
+ assert.notEqual(statsPresetKey("room-a"),statsPresetKey("room-b"));
+});

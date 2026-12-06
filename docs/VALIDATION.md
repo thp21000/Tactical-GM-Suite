@@ -89,3 +89,7 @@ Sauvegardes automatiques MJ au maximum toutes les 15 min sur changement utile, r
 ## 0.4.36 — Synchronisation publique v2
 
 Index de révision, date autorisée et empreinte dans la room. Ancien snapshot public remplacé par null lors de publication GM valide. Détails compressés à la demande, cache local par salle, fragments bornés, contrôle de la connexion GM, contrôle d’intégrité et révisions. Sans MJ ni cache courant, affichage limité et possibilité de réessayer. Tous les clients doivent recharger l’extension. Le calendrier privé et l’addon autonome restent inchangés. Tester les arrivées tardives, le MJ panneau fermé, les changements de date/visibilité, l’absence du MJ, le cache périmé, les descriptions longues, les erreurs réseau et le quota de room avant/après. Le changement d’onglet GM est local et ne sauvegarde plus le projet.
+
+## 0.4.39 — Modèles Stats locaux
+
+Bibliothèque IndexedDB par salle (PF2e et D&D), migration vérifiée depuis les anciennes métadonnées room et prise en compte dans sauvegardes Stats/globales. Tester conservation des modèles personnalisés, menu contextuel, changement de système, modification des PV, export/import ancien, sauvegarde automatique, stockage indisponible et changement de navigateur. Les profils des tokens ne sont pas modifiés. Les autres MJ doivent disposer d’un export de la bibliothèque.

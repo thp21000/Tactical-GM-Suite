@@ -1,6 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import {AUTOMATIC_INTERVAL_MS,fingerprintBackup} from "./checkpointPolicy";
 import {listCheckpoints,saveCheckpoint} from "../storage/localDatabase";
+import {statsPresetSignal} from "../../features/stats/services/statPresetDocuments";
 import {localAllowed} from "./backupFormat";
 import {readPreferences} from "../storage/preferences";
 import {translate} from "../../i18n/translate";
@@ -19,7 +20,7 @@ export function setupAutomaticBackup(){
   OBR.scene.onReadyChange(changed);
   OBR.scene.onMetadataChange(changed);
   OBR.player.onChange(changed);
-  window.addEventListener("storage",event=>{const roomId=OBR.room.id;if(event.key===null||localAllowed("all",roomId,event.key)||event.key===key(roomId))changed();});
+  window.addEventListener("storage",event=>{const roomId=OBR.room.id;if(event.key===null||localAllowed("all",roomId,event.key)||event.key===key(roomId)||event.key===statsPresetSignal(roomId))changed();});
   async function tick(){
    if(running||!dirty)return;
    running=true;

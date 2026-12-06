@@ -1,7 +1,8 @@
 import {planRetention,MAX_CHECKPOINT_BYTES,protectedRecovery,type CheckpointKind,type RecoveryStatus} from "../backup/checkpointPolicy";
 // Local-only, versioned storage. No external service and no room metadata.
 const DB_NAME="tactical-gm-suite-local";
-const DB_VERSION=1;
+const DB_VERSION=2;
+const DOCUMENTS="documents";
 const STORE="checkpoints";
 export type Checkpoint={id:string;roomId:string;scope:string;createdAt:string;bytes:number;payload:string;kind?:CheckpointKind;recovery?:RecoveryStatus;fingerprint?:string};
 export type CheckpointInfo=Omit<Checkpoint,"payload">;
@@ -13,6 +14,7 @@ export function openLocalDatabase():Promise<IDBDatabase>{
   const request=indexedDB.open(DB_NAME,DB_VERSION);
   request.onupgradeneeded=()=>{
    const db=request.result;
+   if(!db.objectStoreNames.contains(DOCUMENTS))db.createObjectStore(DOCUMENTS);
    if(!db.objectStoreNames.contains(STORE)){
     const store=db.createObjectStore(STORE,{keyPath:"id"});
     store.createIndex("roomId","roomId",{unique:false});
@@ -88,4 +90,17 @@ export async function setRecoveryStatus(roomId:string,id:string,recovery:Recover
  const req=store.get(id);
  req.onsuccess=()=>{const row=req.result as Checkpoint|undefined;if(!row||row.roomId!==roomId||row.kind!=="pre-import"){tx.abort();return;}store.put({...row,recovery});};
  await done;
+}
+
+export async function readLocalDocument<T>(key:string):Promise<T|undefined>{
+ const db=await openLocalDatabase();
+ return requestResult(db.transaction(DOCUMENTS,"readonly").objectStore(DOCUMENTS).get(key)) as Promise<T|undefined>;
+}
+export async function modifyLocalDocument<T>(key:string,update:(value:T|undefined)=>T):Promise<T>{
+ const db=await openLocalDatabase(),tx=db.transaction(DOCUMENTS,"readwrite"),done=transactionDone(tx),store=tx.objectStore(DOCUMENTS);
+ let result:T;let problem:unknown;
+ const request=store.get(key);
+ request.onsuccess=()=>{try{result=update(request.result as T|undefined);if(new TextEncoder().encode(JSON.stringify(result)).byteLength>MAX_CHECKPOINT_BYTES)throw Error("documentStorage");if(JSON.stringify(result)!==JSON.stringify(request.result))store.put(result,key);}catch(error){problem=error;tx.abort();}};
+ try{await done;}catch(error){throw problem??error;}
+ return result!;
 }

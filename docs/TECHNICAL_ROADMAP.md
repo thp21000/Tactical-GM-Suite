@@ -7,7 +7,7 @@ Référence de l’audit : 0.4.33, commit 39e1319b25c039468ba28ef40663e4bbe32025
 | 1 | Infrastructure Local First, quotas et diagnostic | 0.4.34 : premier socle livré ; migrations de données par module à venir |
 | 2 | Sauvegardes automatiques, restauration et reprise après erreur | 0.4.35 : historique automatique et journal de récupération ; restauration transactionnelle, migrations et recette à poursuivre |
 | 3 | Calendrier : index public compact, échanges à la demande | 0.4.36 : transport v2 intégré ; validation réelle et migration IndexedDB du projet à poursuivre |
-| 4 | Stats : séparation public/privé, presets, overlays | À faire |
+| 4 | Stats : séparation public/privé, presets, overlays | 0.4.39 : modèles locaux ; profils privés et overlays à traiter |
 | 5 | Initiative : état compact, lectures et écritures minimales | À faire |
 | 6 | Distances : bibliothèques locales et cache géométrique | À faire |
 | 7 | Loot Tables : IndexedDB, sécurité Broadcast, pagination | À faire |
@@ -51,3 +51,7 @@ Le projet privé ne change pas de stockage. Le background MJ calcule la projecti
 ### 0.4.37 — Correctif CI
 
 Remplacement du nombre figé de clés de traduction Calendrier par une vérification de parité FR/EN, du minimum historique et des valeurs non vides. Protocole public v2 inchangé.
+
+## 0.4.39 — Modèles Stats locaux
+
+IndexedDB v2 ajoute documents sans supprimer checkpoints. Bibliothèque PF2e/D&D isolée par salle, accès logiciel GM. Migration à l’ouverture Stats ou lors de l’utilisation du menu de création de profil : valider l’ancienne bibliothèque, écrire dans IndexedDB, retirer les modèles de l’état room seulement si la signature héritée est inchangée dans une lecture fraîche. Conflit ou échec de stockage : conserver l’état partagé et signaler l’erreur. Modifications des modèles indépendantes des modifications des tokens ; un changement de PV ne réécrit pas la bibliothèque, et une modification de modèle seule n’écrit pas l’état de combat partagé (hors migration). Exports Stats/globaux comprennent le document local, imports anciens avec modèles dans la room migrés au format local, sauvegardes automatiques déclenchées par signal local. Les modèles sont spécifiques au navigateur, pas synchronisés entre MJ ; exporter avant changement de navigateur/MJ. Les profils sur tokens, groupes et paramètres partagés ne sont pas migrés, et restent lisibles aux clients concernés. La confidentialité des trackers/notes et la génération locale des overlays restent à traiter. Recette : sauvegarde avant migration, comparaison des modèles des deux systèmes, changement de navigateur, échec IndexedDB, conflit de migration, menu contextuel, import ancien et automatique, quota avant/après. Pas de transaction distribuée ni de coordination entre MJ distants.

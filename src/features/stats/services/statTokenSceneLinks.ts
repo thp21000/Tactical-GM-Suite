@@ -345,7 +345,7 @@ export async function ensureCurrentSceneStatTokenLinks(
 }
 
 export async function clearCurrentSceneStatTokenMetadata(): Promise<void> {
-  if (!isObrReady()) return;
+  if (!isObrReady()||await OBR.player.getRole()!=="GM") return;
 
   const items = await OBR.scene.items.getItems();
   const targets = items.filter((item) =>

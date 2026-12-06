@@ -143,8 +143,13 @@ function createTokenFromObrItemWithPreset(
 
 export function useStatTrackerState(isObrReady: boolean) {
   const {gameSystem:system}=useAppPreferences();
-  const [model,setModel]=useState(()=>({state:createEmptyStatTrackerState(),edit:0}));
-  const {state,edit}=model;
+  const [model,setModel]=useState(()=>({state:createEmptyStatTrackerState(),edit:0,pfEdit:0,dndEdit:0}));
+  const {state,edit,pfEdit,dndEdit}=model;
+  const [storageError,setStorageError]=useState(false);
+  const storageFailed=useRef(false);storageFailed.current=storageError;
+  const [storageReady,setStorageReady]=useState(false);
+  const [retryStorage,setRetryStorage]=useState(0);
+  const savedPresets=useRef({pf:0,dnd:0});
   const hasLoaded=useRef(false);
   const savedEdit=useRef(0);
   const setState=useCallback((update:StatTrackerState|((s:StatTrackerState)=>StatTrackerState))=>{
@@ -153,10 +158,11 @@ export function useStatTrackerState(isObrReady: boolean) {
       return next===current.state?current:{...current,state:next};
     });
   },[]);
-  const setEditedState=useCallback((update:(s:StatTrackerState)=>StatTrackerState)=>{
+  const setEditedState=useCallback((update:(s:StatTrackerState)=>StatTrackerState,presetSystem?:string)=>{
     setModel(current=>{
+      if(!hasLoaded.current||storageFailed.current)return current;
       const next=update(current.state);
-      return next===current.state?current:{state:next,edit:current.edit+1};
+      return next===current.state?current:{...current,state:next,edit:current.edit+(presetSystem?0:1),pfEdit:current.pfEdit+(presetSystem&&presetSystem!=="DND5E"?1:0),dndEdit:current.dndEdit+(presetSystem==="DND5E"?1:0)};
     });
   },[]);
 
@@ -167,36 +173,41 @@ export function useStatTrackerState(isObrReady: boolean) {
     }
 
     let mounted = true;
-    hasLoaded.current = false;
+    hasLoaded.current = false;setStorageReady(false);setStorageError(false);
 
     void readStatTrackerState()
       .then((next) => {
         if (!mounted) return;
-        hasLoaded.current = true;
+        hasLoaded.current = true;setStorageReady(true);setStorageError(false);
         setState((current) => mergeRoomState(current, next));
       })
       .catch(() => {
+        if(mounted){setStorageError(true);setStorageReady(false);}
         // Keep the in-memory state and never enable writes after a failed read.
       });
 
     const unsubscribe = subscribeToStatTrackerState((next) => {
       if (!mounted) return;
-      hasLoaded.current = true;
+      if(!hasLoaded.current)return;
       setState((current) => mergeRoomState(current, next));
-    });
+    },()=>{if(mounted)setStorageError(true);});
 
     return () => {
       mounted = false;
       unsubscribe();
     };
-  }, [isObrReady]);
+  }, [isObrReady,retryStorage]);
 
   useEffect(() => {
-    if (!hasLoaded.current||savedEdit.current===edit) return;
-    if (OBR.isAvailable && !isObrReady) return;
-    savedEdit.current=edit;
-    void writeStatTrackerState(state).catch(error=>console.warn("[Stats storage]",error));
-  }, [isObrReady,state,edit]);
+    if(!hasLoaded.current||storageError)return;
+    const shared=savedEdit.current!==edit,systems:string[]=[];
+    if(savedPresets.current.pf!==pfEdit)systems.push("PF2E");
+    if(savedPresets.current.dnd!==dndEdit)systems.push("DND5E");
+    if(!shared&&!systems.length)return;
+    if(OBR.isAvailable&&!isObrReady)return;
+    savedEdit.current=edit;savedPresets.current={pf:pfEdit,dnd:dndEdit};
+    void writeStatTrackerState(state,{shared,systems}).catch(error=>{console.warn("[Stats storage]",error);setStorageError(true);});
+  },[isObrReady,state,edit,pfEdit,dndEdit,storageError]);
 
   const tokens = state.tokens;
   const groups = state.groups;
@@ -494,30 +505,32 @@ export function useStatTrackerState(isObrReady: boolean) {
   );
 
   const addTrackerToPresetForType=useCallback((tokenType:StatTokenType,input:StatTrackerInput)=>{
-    setEditedState(current=>touch(withSystemPresets(current,system,addTrackerToPreset(presetsForSystem(current,system),tokenType,input))));
+    setEditedState(current=>touch(withSystemPresets(current,system,addTrackerToPreset(presetsForSystem(current,system),tokenType,input))),system);
   },[system]);
   const updateTrackerInPresetForType=useCallback((tokenType:StatTokenType,index:number,input:StatTrackerInput)=>{
-    setEditedState(current=>touch(withSystemPresets(current,system,updateTrackerInPreset(presetsForSystem(current,system),tokenType,index,input))));
+    setEditedState(current=>touch(withSystemPresets(current,system,updateTrackerInPreset(presetsForSystem(current,system),tokenType,index,input))),system);
   },[system]);
   const removeTrackerFromPresetForType=useCallback((tokenType:StatTokenType,index:number)=>{
-    setEditedState(current=>touch(withSystemPresets(current,system,removeTrackerInputFromPreset(presetsForSystem(current,system),tokenType,index))));
+    setEditedState(current=>touch(withSystemPresets(current,system,removeTrackerInputFromPreset(presetsForSystem(current,system),tokenType,index))),system);
   },[system]);
   const resetPreset=useCallback((tokenType:StatTokenType)=>{
-    setEditedState(current=>touch(withSystemPresets(current,system,system==="DND5E"?{...presetsForSystem(current,system),[tokenType]:createDndStatTrackerPresets()[tokenType]}:resetPresetForTokenType(current.presets,tokenType))));
+    setEditedState(current=>touch(withSystemPresets(current,system,system==="DND5E"?{...presetsForSystem(current,system),[tokenType]:createDndStatTrackerPresets()[tokenType]}:resetPresetForTokenType(current.presets,tokenType))),system);
   },[system]);
   const resetPresets=useCallback(()=>{
-    setEditedState(current=>touch(withSystemPresets(current,system,system==="DND5E"?createDndStatTrackerPresets():resetAllStatPresets())));
+    setEditedState(current=>touch(withSystemPresets(current,system,system==="DND5E"?createDndStatTrackerPresets():resetAllStatPresets())),system);
   },[system]);
 
   const resetTracker = useCallback(() => {
     void (async () => {
+      if(!hasLoaded.current)return;
       if (OBR.isAvailable && isObrReady) {
+        if(await OBR.player.getRole()!=="GM")return;
         await clearCurrentSceneStatTokenMetadata().catch(() => undefined);
       }
       const next = await resetStatTrackerState();
       hasLoaded.current = true;
       setState(next);
-    })();
+    })().catch(error=>{console.warn("[Stats reset]",error);setStorageError(true);});
   }, [isObrReady]);
 
   const displayGroups = useMemo(() => getDisplayGroups(state), [state]);
@@ -549,6 +562,7 @@ export function useStatTrackerState(isObrReady: boolean) {
   }, [groups, trackedTokens]);
 
   return {
+    storageError,storageReady,retryStorage:()=>setRetryStorage(n=>n+1),
     addItems,
     addToken,
     addTracker,

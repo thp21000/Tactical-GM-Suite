@@ -1,3 +1,5 @@
+import {statsPresetKey,legacyPresetSignature,presetsFromLegacy,normalizePresetDocument,stripRoomPresets} from "../../features/stats/services/statPresetDocuments";
+import {readStoredPresets,restoreLocalPresets} from "../../features/stats/services/statPresetStorage";
 import {saveCheckpoint,setRecoveryStatus} from "../storage/localDatabase";
 import {planRoomWrite} from "../storage/roomBudget";
 import {backupLockName} from "./automaticBackup";
@@ -39,7 +41,11 @@ export async function collectBackup(scope:BackupScope):Promise<Backup>{
  const local:Record<string,unknown>={};
  const allowed=new Set(localKeys(scope,ctx.roomId));
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&localAllowed(scope,ctx.roomId,k))allowed.add(k);}
- for(const key of allowed){const raw=localStorage.getItem(key);local[key]=raw===null?null:JSON.parse(raw);}
+ for(const key of allowed){if(key===statsPresetKey(ctx.roomId))continue;const raw=localStorage.getItem(key);local[key]=raw===null?null:JSON.parse(raw);}
+ if(OBR.isAvailable&&(scope==="stats"||scope==="all")){
+  const raw=room[ROOM_METADATA_KEYS.STAT_TRACKER_STATE],stored=await readStoredPresets(ctx.roomId);
+  local[statsPresetKey(ctx.roomId)]=stored??(legacyPresetSignature(raw)!==undefined?presetsFromLegacy(raw):null);
+ }
  if(!OBR.isAvailable){
   if(scope==="stats"||scope==="all")local[STORAGE_KEYS.STAT_TRACKER_STATE]=await readStatTrackerState();
   if(scope==="initiative"||scope==="all")local[STORAGE_KEYS.INITIATIVE_FALLBACK_STATE]=await readInitiativeState();
@@ -74,7 +80,11 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  if(backup.tokens.length&&(!ctx.sceneReady||backup.tokens.some(t=>!ctx.items.some(i=>i.id===t.id&&isSupportedTacticalTokenItem(i)))))throw Error("sceneMismatch");
  const room=backup.room;
  const statKey=ROOM_METADATA_KEYS.STAT_TRACKER_STATE,initKey=ROOM_METADATA_KEYS.INITIATIVE_STATE,rangeKey=ROOM_METADATA_KEYS.RANGE_STATE,coreKey=ROOM_METADATA_KEYS.CORE_STATE;
- if(room[statKey]!=null)room[statKey]=validateStats(room[statKey]);
+ if(room[statKey]!=null){
+  const raw=room[statKey],key=statsPresetKey(ctx.roomId);
+  if(legacyPresetSignature(raw)!==undefined&&backup.local[key]==null)backup.local[key]=presetsFromLegacy(raw);
+  room[statKey]=stripRoomPresets(validateStats(raw));
+ }
  if(room[initKey]!=null){
    const state=normalizeEncounter(room[initKey]);
    if(state.rulesSystem&&state.rulesSystem!==backup.gameSystem)throw Error("systemMismatch");
@@ -95,7 +105,8 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  }
  for(const [key,value] of Object.entries(backup.local)){
    if(value===null)continue;
-   if(key===STORAGE_KEYS.STAT_TRACKER_STATE){backup.local[key]=validateStats(value);}
+   if(key===statsPresetKey(ctx.roomId)){backup.local[key]=normalizePresetDocument(value);}
+   else if(key===STORAGE_KEYS.STAT_TRACKER_STATE){backup.local[key]=validateStats(value);}
    else if(key===STORAGE_KEYS.INITIATIVE_FALLBACK_STATE){backup.local[key]=normalizeEncounter(value);}
    else if(key===STORAGE_KEYS.PREFERENCES){if(!record(value)||!isLanguagePreference(value.language)||!isGameSystemPreference(value.gameSystem)||!record(value.moduleStates))throw Error("invalid");backup.local[key]={...value,moduleSchemaVersion:3};}
    else if(key.startsWith("tgm-calendar.project.")){const result=sanitizeCalendarProject(value);if(!result.ok)throw Error("invalid");backup.local[key]=result.project;}
@@ -128,6 +139,8 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  if(freshEncounter&&isCombatActive(normalizeEncounter(freshEncounter)))throw Error("activeCombat");
  if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  started=true;
+ const presetKey=statsPresetKey(fresh.roomId);
+ if(Object.prototype.hasOwnProperty.call(backup.local,presetKey))await restoreLocalPresets(fresh.roomId,backup.local[presetKey]);
  if(OBR.isAvailable){
    if(backup.tokens.length){
      const byId=new Map(backup.tokens.map(t=>[t.id,t]));
@@ -138,6 +151,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
    if(Object.keys(backup.room).length)await writeRoomMetadata(Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  }
  for(const [key,value] of Object.entries(backup.local)){
+   if(key===presetKey)continue;
    if(key.startsWith("tgm-calendar.project.")&&value!==null){const checked=sanitizeCalendarProject(value);if(!checked.ok)throw Error("invalid");const result=saveCalendarProject(checked.project,key);if(!result.ok)throw Error("storage");}
    else if(value===null)localStorage.removeItem(key);
    else localStorage.setItem(key,JSON.stringify(value));

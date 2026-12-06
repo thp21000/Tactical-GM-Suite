@@ -80,6 +80,7 @@ export function StatTrackerPage({ obr }: Props) {
   return (
     <StatScrollBoundary view={activeView}>
       <header className="stat-workspace__heading"><h1>{t("dashboard.nav.stats")}</h1></header>
+      {stats.storageError?<p role="alert">{t("stats.localModels.error")} <button type="button" onClick={()=>window.location.reload()}>{t("backup.reload")}</button></p>:null}
       {isGm ? (
         <nav className="stat-workspace__nav" aria-label={t("ui.sections.stats")}>
           {views.map(({id, label, Icon}) => (
@@ -129,9 +130,10 @@ export function StatTrackerPage({ obr }: Props) {
       </section>
       {isGm && activeView === "presets" ? (
         <section className="stat-workspace__view" aria-label={t("ui.presets.stats")}>
-          <StatPresetManager key={gameSystem} presets={stats.presets} onAddTracker={stats.addTrackerToPreset}
+          <p>{t("stats.localModels.help")}</p>
+          {stats.storageReady&&!stats.storageError?<StatPresetManager key={gameSystem} presets={stats.presets} onAddTracker={stats.addTrackerToPreset}
             onUpdateTracker={stats.updateTrackerInPreset} onRemoveTracker={stats.removeTrackerFromPreset} onResetPreset={stats.resetPreset}
-            onResetPresets={stats.resetPresets} />
+            onResetPresets={stats.resetPresets} />:null}
         </section>
       ) : null}
       {isGm && activeView === "settings" ? (

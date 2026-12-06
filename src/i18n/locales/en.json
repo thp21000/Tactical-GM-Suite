@@ -2511,5 +2511,7 @@
   "storageAudit.confirmResolve": "Confirm resolution",
   "calendarAddon.integration.syncWaiting": "Synchronizing public calendar…",
   "calendarAddon.integration.syncUnavailable": "Public details for this revision are unavailable. The GM must be connected to transmit them. Retry if needed.",
-  "calendarAddon.integration.syncTooLarge": "The public calendar exceeds the transfer capacity. The GM can reduce public sections or descriptions without deleting private data."
+  "calendarAddon.integration.syncTooLarge": "The public calendar exceeds the transfer capacity. The GM can reduce public sections or descriptions without deleting private data.",
+  "stats.localModels.help": "PF2e and D&D presets are saved in this browser for this room. Export Stats data before switching browsers or GMs.",
+  "stats.localModels.error": "Stats storage unavailable or conflicting presets. Changes may not be saved. Check browser storage and backups, then reload."
 }

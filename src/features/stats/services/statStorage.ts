@@ -1,4 +1,6 @@
-import {readRoomMetadata,writeRoomMetadata} from "../../../core/obr/roomGateway";
+import {readRoomMetadata,writeRoomMetadata,updateRoomMetadata} from "../../../core/obr/roomGateway";
+import {initializeLocalPresets,saveLocalPresets,statsPresetSignal} from "./statPresetStorage";
+import {legacyPresetSignature,stripRoomPresets} from "./statPresetDocuments";
 import {shouldPublishStats} from "./statSyncPolicy";
 import {normalizeTrackerRole} from "./statTrackerRoles";
 import OBR, { type Metadata } from "@owlbear-rodeo/sdk";
@@ -244,58 +246,83 @@ function readStateFromMetadata(metadata: Metadata): StatTrackerState | null {
   return state ? normalizeStatTrackerState(state) : null;
 }
 
-export async function readStatTrackerState(): Promise<StatTrackerState> {
-  if (isObrReady()) {
-    const metadata = await readRoomMetadata();
-    return readStateFromMetadata(metadata) ?? createEmptyStatTrackerState();
-  }
-
-  return normalizeStatTrackerState(
-    readJson<unknown>(STORAGE_KEYS.STAT_TRACKER_STATE, createEmptyStatTrackerState()),
-  );
-}
-
-let roomWrites:Promise<void>=Promise.resolve();
-export async function writeStatTrackerState(state: StatTrackerState): Promise<void> {
-  if (isObrReady()) {
-    const next=JSON.parse(JSON.stringify(prepareStateForRoomStorage(state)));
-    const work=async()=>{
-      if(!isObrReady()||await OBR.player.getRole()!=="GM")return;
-      const metadata=await readRoomMetadata();
-      if(!shouldPublishStats(metadata[ROOM_METADATA_KEYS.STAT_TRACKER_STATE],next))return;
-      await writeRoomMetadata({[ROOM_METADATA_KEYS.STAT_TRACKER_STATE]:next});
-    };
-    const result=roomWrites.catch(()=>undefined).then(work);
-    roomWrites=result;
-    return result;
-  }
-  writeJson(STORAGE_KEYS.STAT_TRACKER_STATE, state);
-}
-
-export async function resetStatTrackerState(): Promise<StatTrackerState> {
-  const state = createEmptyStatTrackerState();
-  if (isObrReady()) {
-    if(await OBR.player.getRole()!=="GM")throw Error("GM only");
-    await roomWrites.catch(()=>undefined);
-    await writeRoomMetadata({ [ROOM_METADATA_KEYS.STAT_TRACKER_STATE]: state });
-    return state;
-  }
-  removeItem(STORAGE_KEYS.STAT_TRACKER_STATE);
-  writeJson(STORAGE_KEYS.STAT_TRACKER_STATE, state);
-  return state;
-}
-
-export function subscribeToStatTrackerState(
-  onChange: (state: StatTrackerState) => void,
-): () => void {
-  if (!isObrReady()) return () => undefined;
-  let previous: string | undefined;
-  return OBR.room.onMetadataChange((metadata) => {
-    const raw = (metadata as StatMetadata)[ROOM_METADATA_KEYS.STAT_TRACKER_STATE];
-    const signature = JSON.stringify(raw);
-    if (signature === previous) return;
-    previous = signature;
-    const state = readStateFromMetadata(metadata);
-    if (state) onChange(state);
+// The room contains only live shared state. A legacy library is removed
+// only after a successful IndexedDB transaction and an unchanged fresh read.
+async function hydrateRoomState(metadata:Metadata,roomId:string,migrate:boolean):Promise<StatTrackerState>{
+ const raw=metadata[ROOM_METADATA_KEYS.STAT_TRACKER_STATE];
+ const state=readStateFromMetadata(metadata)??createEmptyStatTrackerState();
+ if(OBR.room.id!==roomId)throw Error("roomMismatch");
+ if(await OBR.player.getRole()!=="GM")return {...state,presets:normalizeStatTrackerPresets(undefined),dndPresets:undefined};
+ const doc=await initializeLocalPresets(roomId,raw);
+ const signature=legacyPresetSignature(raw);
+ if(migrate&&signature!==undefined){
+  await updateRoomMetadata(current=>{
+   const live=current[ROOM_METADATA_KEYS.STAT_TRACKER_STATE];
+   if(legacyPresetSignature(live)!==signature||!isRecord(live))return {};
+   return {[ROOM_METADATA_KEYS.STAT_TRACKER_STATE]:stripRoomPresets(live)};
   });
+ }
+ return {...state,presets:doc.presets,dndPresets:doc.dndPresets};
+}
+export async function readStatTrackerState(): Promise<StatTrackerState> {
+ if(isObrReady()){
+  const roomId=OBR.room.id,metadata=await readRoomMetadata();
+  return hydrateRoomState(metadata,roomId,true);
+ }
+ return normalizeStatTrackerState(readJson<unknown>(STORAGE_KEYS.STAT_TRACKER_STATE,createEmptyStatTrackerState()));
+}
+let roomWrites:Promise<void>=Promise.resolve();
+export async function writeStatTrackerState(state:StatTrackerState,options:{systems?:readonly string[];shared?:boolean}={}):Promise<void>{
+ if(isObrReady()){
+  const roomId=OBR.room.id;
+  const work=async()=>{
+   if(!isObrReady()||OBR.room.id!==roomId||await OBR.player.getRole()!=="GM")return;
+   const metadata=await readRoomMetadata(),raw=metadata[ROOM_METADATA_KEYS.STAT_TRACKER_STATE];
+   await initializeLocalPresets(roomId,raw);
+   if(options.systems?.length)await saveLocalPresets(roomId,state,options.systems,raw);
+   const signature=legacyPresetSignature(raw);
+   if(options.shared===false&&signature===undefined)return;
+   const next=JSON.parse(JSON.stringify(stripRoomPresets(prepareStateForRoomStorage(state))));
+   await updateRoomMetadata(current=>{
+    const live=current[ROOM_METADATA_KEYS.STAT_TRACKER_STATE];
+    if(legacyPresetSignature(live)!==signature&&legacyPresetSignature(live)!==undefined)throw Error("statsPresetConflict");
+    if(options.shared===false){
+     return legacyPresetSignature(live)!==undefined&&isRecord(live)?{[ROOM_METADATA_KEYS.STAT_TRACKER_STATE]:stripRoomPresets(live)}:{};
+    }
+    return shouldPublishStats(live,next)?{[ROOM_METADATA_KEYS.STAT_TRACKER_STATE]:next}:{};
+   });
+  };
+  const result=roomWrites.catch(()=>undefined).then(work);roomWrites=result;return result;
+ }
+ writeJson(STORAGE_KEYS.STAT_TRACKER_STATE,state);
+}
+export async function resetStatTrackerState():Promise<StatTrackerState>{
+ const state=createEmptyStatTrackerState();
+ if(isObrReady()){
+  if(await OBR.player.getRole()!=="GM")throw Error("gmOnly");
+  await writeStatTrackerState(state,{systems:["PF2E","DND5E"]});
+  return readStatTrackerState();
+ }
+ removeItem(STORAGE_KEYS.STAT_TRACKER_STATE);writeJson(STORAGE_KEYS.STAT_TRACKER_STATE,state);return state;
+}
+export function subscribeToStatTrackerState(onChange:(state:StatTrackerState)=>void,onError?:(error:unknown)=>void):()=>void{
+ if(!isObrReady())return ()=>undefined;
+ const roomId=OBR.room.id;
+ let active=true,previous:string|undefined,generation=0;
+ const accept=async(metadata:Metadata,force=false)=>{
+  if(!active||OBR.room.id!==roomId)return;
+  const signature=JSON.stringify(metadata[ROOM_METADATA_KEYS.STAT_TRACKER_STATE]);
+  if(!force&&signature===previous)return;
+  previous=signature;const run=++generation;
+  try{const state=await hydrateRoomState(metadata,roomId,false);if(active&&run===generation)onChange(state);}
+  catch(error){previous=undefined;if(active&&run===generation)onError?.(error);}
+ };
+ const off=OBR.room.onMetadataChange(metadata=>void accept(metadata));
+ const refresh=()=>void readRoomMetadata().then(metadata=>accept(metadata,true)).catch(error=>onError?.(error));
+ const storage=(event:StorageEvent)=>{if(event.key===statsPresetSignal(roomId))refresh();};
+ let role:string|undefined;
+ void OBR.player.getRole().then(next=>{if(role===undefined)role=next;}).catch(()=>undefined);
+ const roleOff=OBR.player.onChange(player=>{if(role!==player.role){role=player.role;refresh();}});
+ window.addEventListener("storage",storage);
+ return ()=>{active=false;generation++;off();roleOff();window.removeEventListener("storage",storage);};
 }

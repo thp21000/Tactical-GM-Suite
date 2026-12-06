@@ -2511,5 +2511,7 @@
   "storageAudit.confirmResolve": "Confirmer la résolution",
   "calendarAddon.integration.syncWaiting": "Synchronisation du calendrier public…",
   "calendarAddon.integration.syncUnavailable": "Les détails publics de cette révision ne sont pas disponibles. Le MJ doit être connecté pour les transmettre. Réessayez si nécessaire.",
-  "calendarAddon.integration.syncTooLarge": "Le calendrier public dépasse la capacité de transfert. Le MJ peut réduire les sections publiques ou les descriptions, sans supprimer les données privées."
+  "calendarAddon.integration.syncTooLarge": "Le calendrier public dépasse la capacité de transfert. Le MJ peut réduire les sections publiques ou les descriptions, sans supprimer les données privées.",
+  "stats.localModels.help": "Les modèles PF2e et D&D sont sauvegardés dans ce navigateur, pour cette salle. Exportez les données Stats avant de changer de navigateur ou de MJ.",
+  "stats.localModels.error": "Stockage Stats indisponible ou modèles en conflit. Les modifications peuvent ne pas être enregistrées. Vérifiez le stockage du navigateur et les sauvegardes, puis rechargez."
 }

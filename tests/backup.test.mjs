@@ -23,3 +23,9 @@ test("global includes both loot systems and only the active room calendar",()=>{
  assert.ok(!localAllowed("all","room-a","owlbear-loot-tables-pf2e"));
  assertBackupTarget(parseBackup(make("all"),"all"),"room-a","DND5E",["token-a"]);
 });
+
+test("local Stats presets are room scoped in backups",async()=>{
+ const {localAllowed}=await import("../src/core/backup/backupFormat.ts");
+ const key="fr.quentin.tactical-gm-suite/stats-presets/room-a";
+ assert.ok(localAllowed("stats","room-a",key));assert.ok(localAllowed("all","room-a",key));assert.ok(!localAllowed("range","room-a",key));assert.ok(!localAllowed("all","room-b",key));
+});
