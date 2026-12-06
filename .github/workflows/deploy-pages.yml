@@ -50,6 +50,9 @@ jobs:
       - name: Backup unit tests
         run: npm run test:backup
 
+      - name: Storage unit tests
+        run: npm run test:storage
+
       - name: Typecheck
         run: npm run typecheck
 

@@ -1,3 +1,4 @@
+import {readRoomMetadata,writeRoomMetadata} from "../obr/roomGateway";
 import {translate} from "../../i18n/translate";
 import OBR from "@owlbear-rodeo/sdk";
 import {ROOM_METADATA_KEYS} from "../constants/ids";
@@ -8,7 +9,7 @@ export function roomGameSystem(metadata:Record<string,unknown>):GameSystemPrefer
  return isGameSystemPreference(value?.gameSystem)?value.gameSystem:"PF2E";
 }
 export async function readGameSystem():Promise<GameSystemPreference>{
- return OBR.isAvailable&&OBR.isReady?roomGameSystem(await OBR.room.getMetadata()):readPreferences().gameSystem;
+ return OBR.isAvailable&&OBR.isReady?roomGameSystem(await readRoomMetadata()):readPreferences().gameSystem;
 }
 export function subscribeGameSystem(fn:(system:GameSystemPreference)=>void){
  let previous:GameSystemPreference|undefined;
@@ -18,12 +19,12 @@ let queue:Promise<unknown>=Promise.resolve();
 export async function setRoomGameSystem(gameSystem:GameSystemPreference){
  const work=async()=>{
   if(await OBR.player.getRole()!=="GM")throw Error(translate(readPreferences().language,"settings.system.gmOnlyError"));
-  const metadata=await OBR.room.getMetadata();
+  const metadata=await readRoomMetadata();
   const encounter=metadata[ROOM_METADATA_KEYS.INITIATIVE_STATE] as {combatActive?:boolean;participants?:unknown[]}|undefined;
   if(roomGameSystem(metadata)!==gameSystem&&(encounter?.combatActive??!!encounter?.participants?.length))throw Error(translate(readPreferences().language,"settings.system.activeCombat"));
   const old=metadata[ROOM_METADATA_KEYS.CORE_STATE];
   if(old&&typeof old==="object"&&(old as {gameSystem?:unknown}).gameSystem===gameSystem)return;
-  await OBR.room.setMetadata({[ROOM_METADATA_KEYS.CORE_STATE]:{...(old&&typeof old==="object"&&!Array.isArray(old)?old:{}),gameSystem}});
+  await writeRoomMetadata({[ROOM_METADATA_KEYS.CORE_STATE]:{...(old&&typeof old==="object"&&!Array.isArray(old)?old:{}),gameSystem}});
  };
  const next=queue.catch(()=>undefined).then(work);queue=next;await next;
 }

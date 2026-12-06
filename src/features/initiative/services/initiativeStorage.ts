@@ -1,3 +1,5 @@
+import {planRoomWrite} from "../../../core/storage/roomBudget";
+import {readRoomMetadata,writeRoomMetadata} from "../../../core/obr/roomGateway";
 import {roomGameSystem} from "../../../core/preferences/roomGameSystem";
 import {readPreferences} from "../../../core/storage/preferences";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
@@ -19,7 +21,7 @@ function fromMetadata(metadata:Metadata):InitiativeEncounterState|null{
 export async function readInitiativeState():Promise<InitiativeEncounterState>{
   if(OBR.isAvailable){
     if(!OBR.isReady)throw Error("Owlbear not ready");
-    return fromMetadata(await OBR.room.getMetadata())??(emptyRoom??=createEmptyEncounter());
+    return fromMetadata(await readRoomMetadata())??(emptyRoom??=createEmptyEncounter());
   }
   const state=readJson<unknown>(STORAGE_KEYS.INITIATIVE_FALLBACK_STATE,null);
   return state==null?(emptyLocal??=createEmptyEncounter()):normalizeEncounter(state);
@@ -43,17 +45,19 @@ let queue:Promise<unknown>=Promise.resolve();
 export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>InitiativeEncounterState):Promise<InitiativeEncounterState>{
   const work=async()=>{
     if(OBR.isAvailable&&(!OBR.isReady||await OBR.player.getRole()!=="GM"))throw Error("Initiative: GM permission required");
-    const metadata=OBR.isAvailable?await OBR.room.getMetadata():undefined;
+    const metadata=OBR.isAvailable?await readRoomMetadata():undefined;
     const current=metadata?(fromMetadata(metadata)??(emptyRoom??=createEmptyEncounter())):await readInitiativeState();
     const system=metadata?roomGameSystem(metadata):readPreferences().gameSystem;
     const refreshed=await refreshEncounterHealth(current,system);
     const next=clearChangedTurnRange(current,await refreshEncounterHealth(change(refreshed),system));
+    // Reject a known oversized encounter before altering token visibility.
+    if(metadata)planRoomWrite(metadata,{[key]:next});
     if(OBR.isAvailable)await syncInitiativeItems(current,next);
     if(next===current||JSON.stringify(next)===JSON.stringify(current))return current;
     if(OBR.isAvailable){
       if(await OBR.player.getRole()!=="GM")throw Error("Initiative: GM permission required");
       // JSON round-trip omits undefined optional properties before SDK validation.
-      await OBR.room.setMetadata({[key]:JSON.parse(JSON.stringify(next))});
+      await writeRoomMetadata({[key]:JSON.parse(JSON.stringify(next))});
     }else if(!writeJson(STORAGE_KEYS.INITIATIVE_FALLBACK_STATE,next))throw Error("Initiative storage unavailable");
     return next;
   };

@@ -1,3 +1,4 @@
+import {readRoomMetadata,writeRoomMetadata} from "../../../core/obr/roomGateway";
 import OBR from "@owlbear-rodeo/sdk";
 import { DEFAULT_TOKEN_NAME_SETTINGS, normalizeTokenNameSettings, tokenNameSettingsSignature, type TokenNameSettings } from "./statTokenNameSettings";
 import { DEFAULT_TOKEN_SOUND_POLICY, normalizeTokenSoundPolicy, mergeTokenSoundPolicy, tokenSoundPolicySignature, type TokenSoundPolicy } from "./statTokenSoundSettings";
@@ -52,7 +53,7 @@ export function readStatRoomSettings(
 
 export async function getStatRoomSettings(): Promise<StatRoomSettings> {
   if (!OBR.isAvailable) return DEFAULT_STAT_ROOM_SETTINGS;
-  const metadata = await OBR.room.getMetadata();
+  const metadata = await readRoomMetadata();
   return readStatRoomSettings(metadata);
 }
 
@@ -74,7 +75,7 @@ export async function setStatRoomSettings(
     version: STAT_ROOM_SETTINGS_VERSION,
   };
 
-  await OBR.room.setMetadata({
+  await writeRoomMetadata({
     [STAT_ROOM_SETTINGS_METADATA_KEY]: next,
   });
 

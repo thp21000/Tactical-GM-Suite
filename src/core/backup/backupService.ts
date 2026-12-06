@@ -1,3 +1,6 @@
+import {saveCheckpoint} from "../storage/localDatabase";
+import {planRoomWrite} from "../storage/roomBudget";
+import {readRoomMetadata,writeRoomMetadata} from "../obr/roomGateway";
 import OBR,{type Item,type Metadata} from "@owlbear-rodeo/sdk";
 import {APP_VERSION} from "../constants/version";
 import {ROOM_METADATA_KEYS,STORAGE_KEYS} from "../constants/ids";
@@ -28,7 +31,7 @@ async function context(){
  if(!OBR.isReady||await OBR.player.getRole()!=="GM")throw Error("gmOnly");
  const roomId=OBR.room.id;if(!roomId)throw Error("roomMismatch");
  const sceneReady=await OBR.scene.isReady();
- const room=await OBR.room.getMetadata();
+ const room=await readRoomMetadata();
  return {roomId,gameSystem:roomGameSystem(room),room,sceneReady,items:sceneReady?await OBR.scene.items.getItems():[]};
 }
 const pick=(data:Record<string,unknown>,keys:readonly string[])=>Object.fromEntries(keys.map(k=>[k,data[k]===undefined?null:clean(data[k])]));
@@ -109,11 +112,14 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
    else if(key.includes("/ui-v1/")){if(!["boolean","string","number"].includes(typeof value))throw Error("invalid");}
    else if(!record(value))throw Error("invalid");
  }
+ if(OBR.isAvailable)planRoomWrite(ctx.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  return {backup:clean(backup),ctx};
 }
 export async function restoreBackup(raw:unknown,scope:BackupScope){
  const {backup}=await prepareRestore(raw,scope);
  const previous=await collectBackup(scope);
+ // Commit a durable local checkpoint before any scene or room mutation.
+ await saveCheckpoint(previous);
  downloadBackup(previous,"-before-import");
  // Recheck identity/role just before any writes. Room/scene changes cancel import.
  const fresh=await context();
@@ -121,13 +127,14 @@ export async function restoreBackup(raw:unknown,scope:BackupScope){
  const freshEncounter=fresh.room[ROOM_METADATA_KEYS.INITIATIVE_STATE];
  if(freshEncounter&&isCombatActive(normalizeEncounter(freshEncounter)))throw Error("activeCombat");
  if(OBR.isAvailable){
+   planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
    if(backup.tokens.length){
      const byId=new Map(backup.tokens.map(t=>[t.id,t]));
      const dirty=fresh.items.filter(i=>byId.has(i.id)).filter(i=>{const t=byId.get(i.id)!;return Object.entries(t.metadata).some(([k,v])=>JSON.stringify(i.metadata[k]??null)!==JSON.stringify(v))||(t.visible!==undefined&&t.visible!==i.visible);});
      if(dirty.length)await OBR.scene.items.updateItems(dirty.map(i=>i.id),drafts=>{for(const item of drafts){const t=byId.get(item.id)!;for(const [k,v] of Object.entries(t.metadata)){if(v===null)delete item.metadata[k];else item.metadata[k]=v;}if(t.visible!==undefined)item.visible=t.visible;}});
    }
    if(Object.keys(backup.scene).length)await OBR.scene.setMetadata(Object.fromEntries(Object.entries(backup.scene).map(([k,v])=>[k,v===null?undefined:v])));
-   if(Object.keys(backup.room).length)await OBR.room.setMetadata(Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
+   if(Object.keys(backup.room).length)await writeRoomMetadata(Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  }
  for(const [key,value] of Object.entries(backup.local)){
    if(key.startsWith("tgm-calendar.project.")&&value!==null){const checked=sanitizeCalendarProject(value);if(!checked.ok)throw Error("invalid");const result=saveCalendarProject(checked.project,key);if(!result.ok)throw Error("storage");}

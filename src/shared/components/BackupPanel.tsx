@@ -17,7 +17,7 @@ export function BackupPanel({scope,compact=false}:{scope:BackupScope;compact?:bo
  useEffect(()=>{if(!OBR.isAvailable)return;let active=true,off:undefined|(()=>void);const ready=()=>{if(!active)return;void OBR.player.getRole().then(role=>{if(active)setAllowed(role==="GM");});off=OBR.player.onChange(p=>{if(active)setAllowed(p.role==="GM");});};if(OBR.isReady)ready();else OBR.onReady(ready);return()=>{active=false;off?.();};},[]);
  useEffect(()=>{const el=dialog.current;if(!el)return;if(compactOpen&&allowed&&!el.open)el.showModal();else if((!compactOpen||!allowed)&&el.open)el.close();},[compactOpen,allowed]);
  if(!allowed)return null;
- const error=(e:unknown)=>{const key=e instanceof Error?e.message:"";setStatus(tr(["format","keys","scene","token","room","gmOnly","roomMismatch","sceneMismatch","systemMismatch","activeCombat","invalid","storage","size"].includes(key)?key:"error"));};
+ const error=(e:unknown)=>{const key=e instanceof Error?e.message:"";setStatus(tr(["format","keys","scene","token","room","gmOnly","roomMismatch","sceneMismatch","systemMismatch","activeCombat","invalid","storage","size","roomQuota","checkpointStorage"].includes(key)?key:"error"));};
  const run=async(action:()=>Promise<void>)=>{setBusy(true);setStatus("");try{await action();}catch(e){console.error("[Backup]",e);error(e);}finally{setBusy(false);}};
  const body=<><p>{tr(scope==="all"?"allHelp":"moduleHelp")}</p>
  <div className="core-ws-actions"><button type="button" disabled={busy||done} onClick={()=>void run(async()=>{const {downloadBackup,collectBackup}=await service();downloadBackup(await collectBackup(scope));setStatus(tr("exported"));})}><Download size={15}/>{tr("export")}</button>

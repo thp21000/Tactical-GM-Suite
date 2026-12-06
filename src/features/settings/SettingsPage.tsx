@@ -1,3 +1,4 @@
+import {SettingsPerformanceSection} from "./components/SettingsPerformanceSection";
 import {BackupPanel} from "../../shared/components/BackupPanel";
 import {useRememberedChoice} from "../../shared/hooks/useRememberedUi";
 import {SlidersHorizontal, Layers, Wrench} from "lucide-react";
@@ -33,6 +34,7 @@ export function SettingsPage({obr,moduleStates,onToggleModule,onReset,theme}:Pro
     </>:null}
     {view==="modules"?<section className="core-ws-section"><h2>{t("settings.workspace.modules")}</h2><SettingsModulesSection moduleStates={moduleStates} onToggleModule={onToggleModule}/></section>:null}
     {view==="maintenance"?<>
+      <SettingsPerformanceSection/>
       <section className="core-ws-surface core-ws-section"><h2>{t("settings.workspace.about")}</h2><SettingsAboutSection obr={obr}/></section>
       <section className="core-ws-surface core-ws-section"><h2>{t("settings.workspace.diagnostics")}</h2><SettingsDebugSection obr={obr} moduleStates={moduleStates} theme={theme}/></section>
       <section className="core-ws-surface core-ws-section"><h2>{t("settings.workspace.storage")}</h2><SettingsStorageSection onReset={onReset}/></section>

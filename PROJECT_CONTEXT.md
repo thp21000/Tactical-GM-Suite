@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-État fonctionnel 0.4.33 ; documentation 0.4.33 — 6 décembre 2026.
+État fonctionnel 0.4.34 ; documentation 0.4.34 — 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
@@ -53,3 +53,7 @@ Les anciennes spécifications fusionnées au checkpoint documentaire restent dan
 - Sauvegardes : format JSON versionné `tactical-gm-suite.backup`, scopes stats/range/initiative/all. Données locales, salle et scène active uniquement ; import MJ avec confirmation, contrôle salle/système/identifiants de scène, hors combat, téléchargement de la sauvegarde préalable. Voir `docs/features/BACKUP.md`.
 
 - Initiative et Distances : import/export dans le pied de page, bouton icône accessible au MJ, dialogue natif défilable. Les cartes d’initiative utilisent un contour continu sur les quatre côtés (accent de tour actif intérieur).
+
+## Consolidation technique
+
+Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.34 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.

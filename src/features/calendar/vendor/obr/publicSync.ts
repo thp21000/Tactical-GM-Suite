@@ -1,3 +1,4 @@
+import {readRoomMetadata,writeRoomMetadata} from "../../../../core/obr/roomGateway";
 import OBR from "@owlbear-rodeo/sdk";
 import type { CalendarProject } from "../domain/types";
 import {
@@ -46,14 +47,14 @@ const onObrReady = async <T>(callback: () => Promise<T> | T, fallback: T): Promi
 
 export const readPublicIndex = async (): Promise<PublicCalendarIndex | null> =>
   onObrReady(async () => {
-    const metadata = await OBR.room.getMetadata();
+    const metadata = await readRoomMetadata();
     const value = metadata[PUBLIC_INDEX_KEY];
     return isPublicCalendarIndex(value) ? value : null;
   }, null);
 
 export const publishPublicIndex = async (index: PublicCalendarIndex): Promise<void> => {
   await onObrReady(async () => {
-    await OBR.room.setMetadata({ [PUBLIC_INDEX_KEY]: index });
+    await writeRoomMetadata({ [PUBLIC_INDEX_KEY]: index });
   }, undefined);
 };
 
@@ -133,14 +134,14 @@ export const publishPublicSnapshot = async (project: CalendarProject, revision: 
     }
 
     const response: SnapshotResponseMessage = { type: "today-snapshot", snapshot };
-    await OBR.room.setMetadata({ [PUBLIC_SNAPSHOT_KEY]: snapshot });
+    await writeRoomMetadata({ [PUBLIC_SNAPSHOT_KEY]: snapshot });
     await OBR.broadcast.sendMessage(SNAPSHOT_RESPONSE_CHANNEL, response, { destination: "REMOTE" });
   }, undefined);
 };
 
 export const readLatestPublicSnapshot = async (): Promise<PublicCalendarTodaySnapshot | null> =>
   onObrReady(async () => {
-    const metadata = await OBR.room.getMetadata();
+    const metadata = await readRoomMetadata();
     const value = metadata[PUBLIC_SNAPSHOT_KEY];
     return isPublicCalendarTodaySnapshot(value) ? value : null;
   }, null);
@@ -218,13 +219,13 @@ const comparable=(snapshot:PublicCalendarTodaySnapshot)=>{
 };
 export async function publishIntegratedCalendar(project:CalendarProject):Promise<boolean>{
  if(!OBR.isAvailable||await OBR.player.getRole()!=="GM")return false;
- const metadata=await OBR.room.getMetadata();
+ const metadata=await readRoomMetadata();
  const previous=metadata[PUBLIC_SNAPSHOT_KEY];
  const revision=Math.max(Date.now(),isPublicCalendarTodaySnapshot(previous)?previous.revision+1:0);
  const snapshot=createPublicCalendarTodaySnapshot(project,revision);
  if(isPublicCalendarTodaySnapshot(previous)&&comparable(previous)===comparable(snapshot))return false;
  const size=estimateJsonSize(snapshot);
  if(size>SNAPSHOT_WARN_SIZE)console.warn("[TGM Calendar] Public snapshot size",size);
- await OBR.room.setMetadata({[PUBLIC_INDEX_KEY]:buildPublicCalendarIndex(project,revision),[PUBLIC_SNAPSHOT_KEY]:snapshot});
+ await writeRoomMetadata({[PUBLIC_INDEX_KEY]:buildPublicCalendarIndex(project,revision),[PUBLIC_SNAPSHOT_KEY]:snapshot});
  return true;
 }
