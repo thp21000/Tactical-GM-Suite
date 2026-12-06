@@ -177,7 +177,7 @@ export const setupPopupNotificationListener=(viewerRole:ViewerRole,onNotificatio
   const roomId=OBR.room.id;
   const alive=()=>active&&OBR.room.id===roomId&&readPreferences().moduleStates.calendar===true;
   let partySeen=false,gmIds=new Set<string>();
-  const update=(players:Awaited<ReturnType<typeof OBR.party.getPlayers>>>)=>{
+  const update=(players:Awaited<ReturnType<typeof OBR.party.getPlayers>>)=>{
    if(alive())gmIds=new Set(players.filter(p=>p.role==="GM").map(p=>p.connectionId));
   };
   const offParty=OBR.party.onChange(players=>{partySeen=true;update(players);});
