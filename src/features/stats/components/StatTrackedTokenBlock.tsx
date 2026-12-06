@@ -1,3 +1,6 @@
+import OBR from "@owlbear-rodeo/sdk";
+import {StatPrivateNote} from "./StatPrivateNote";
+import type {PrivateNotesController} from "../hooks/usePrivateNotes";
 import {useI18n} from "../../../i18n";
 import type { TokenSoundPolicy } from "../services/statTokenSoundSettings";
 import { useState } from "react";
@@ -31,6 +34,7 @@ type Props = {
   group: StatDisplayGroup;
   assignmentLabels?: ReadonlyMap<string, string>;
   soundPolicy?: Readonly<TokenSoundPolicy> | null;
+  privateNotes?:PrivateNotesController;
   isGm: boolean;
   viewer: StatPermissionViewer;
   onAddTracker: (tokenId: string, input: StatTrackerInput) => void;
@@ -55,7 +59,7 @@ function getTokenInstanceKey(token: StatTrackedToken): string {
 type TokenCardProps = Omit<Props, "group"> & { token: StatTrackedToken };
 
 function TokenCard({
-  token, assignmentLabels, soundPolicy, isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
+  token, assignmentLabels, soundPolicy, privateNotes,isGm, viewer, onAddTracker, onApplyPreset, onChangeTrackerValue,
   onRemoveToken, onRemoveTracker, onMoveTracker, onToggleTracker, onUpdateToken, onUpdateTracker,
 }: TokenCardProps) {
   const {t,ui}=useI18n();
@@ -136,9 +140,9 @@ function TokenCard({
       </div> : null}
 
       <div hidden={!open} className="stat-ws-token__body">
-        {isGm && token.notes ? <p className="stat-ws-note">{token.notes}</p> : null}
+        {isGm&&OBR.isAvailable&&token.sourceItemId&&privateNotes&&open?<StatPrivateNote token={token} controller={privateNotes}/>:isGm&&(!OBR.isAvailable||!token.sourceItemId)&&token.notes?<p className="stat-ws-note">{token.notes}</p>:null}
         {isGm && editing ? (
-          <div className="stat-ws-form"><StatTokenForm token={token}
+          <div className="stat-ws-form"><StatTokenForm token={token} editNotes={!OBR.isAvailable||!token.sourceItemId}
             onCancel={() => setEditing(false)}
             onSubmit={input => {onUpdateToken(token.id, input); setEditing(false);}}/></div>
         ) : null}

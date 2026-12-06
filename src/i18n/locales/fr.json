@@ -2514,5 +2514,16 @@
   "calendarAddon.integration.syncTooLarge": "Le calendrier public dépasse la capacité de transfert. Le MJ peut réduire les sections publiques ou les descriptions, sans supprimer les données privées.",
   "stats.localModels.help": "Les modèles PF2e et D&D sont sauvegardés dans ce navigateur, pour cette salle. Exportez les données Stats avant de changer de navigateur ou de MJ.",
   "stats.localModels.error": "Stockage Stats indisponible ou modèles en conflit. Les modifications peuvent ne pas être enregistrées. Vérifiez le stockage du navigateur et les sauvegardes, puis rechargez.",
-  "stats.security.denied": "Modification refusée : permissions insuffisantes ou condition protégée."
+  "stats.security.denied": "Modification refusée : permissions insuffisantes ou condition protégée.",
+  "stats.privateNotes.title": "Note privée du MJ",
+  "stats.privateNotes.edit": "Modifier la note privée",
+  "stats.privateNotes.missing": "La note n’est pas présente dans ce navigateur. Importez une sauvegarde Stats ou globale contenant cette note.",
+  "stats.privateNotes.conflict": "Une ancienne note partagée est en conflit avec la note locale. Conservez un export avant toute intervention.",
+  "stats.privateNotes.legacy": "Ancienne note encore partagée : migration locale en cours ou à relancer en rechargeant la scène.",
+  "stats.privateNotes.storageError": "Stockage local des notes indisponible.",
+  "stats.privateNotes.saveError": "La note n’a pas pu être publiée ou a changé entre-temps. Le brouillon est conservé. Vérifiez le stockage et rechargez la fiche avant de réessayer.",
+  "stats.privateNotes.retry": "Réessayer",
+  "stats.privateNotes.migrationError": "Migration des notes privées interrompue. Les données non migrées restent en place. Vérifiez le stockage et rechargez la scène.",
+  "backup.privateNotesInvalid": "Une référence de note privée est invalide ou son contenu manque. Importez une sauvegarde complète contenant les notes.",
+  "backup.privateNotesConflict": "Conflit entre des notes privées locales et importées. Aucune note existante ne sera écrasée."
 }

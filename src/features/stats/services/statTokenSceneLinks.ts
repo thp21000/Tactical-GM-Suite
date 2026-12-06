@@ -1,3 +1,4 @@
+import {PRIVATE_NOTE_KEY,readPrivateNoteRef} from "./statPrivateNoteModel";
 import {normalizeTrackerNameKey} from "./statPresetNames";
 import {readTokenPlayerAssignment} from "../../../core/tokens/tokenPlayerAssignment";
 import {normalizeTrackerRole} from "./statTrackerRoles";
@@ -218,6 +219,7 @@ export function readEmbeddedStatToken(item: Item): StatTrackedToken | undefined 
     assignedPlayerId: assignment?assignment.playerId:link.profile.assignedPlayerId,
     assignedPlayerName: assignment?assignment.playerName:link.profile.assignedPlayerName,
     notes: link.profile.notes,
+    privateNoteRef:readPrivateNoteRef(item.metadata[PRIVATE_NOTE_KEY]),
     isHiddenFromPlayers: link.profile.isHiddenFromPlayers,
     showNameOnToken: link.profile.showNameOnToken === true,
     isTracked: link.tracked !== false,
@@ -275,7 +277,7 @@ export function getSceneStatTokenInstances(
       const item=itemById.get(sourceItemId);
       const embedded=item&&readEmbeddedStatToken(item);
       const effective=embedded&&(token.isItemMetadataSynced===true||Date.parse(embedded.updatedAt)>=Date.parse(token.updatedAt))?embedded:token;
-      if(effective.isTracked!==false)instances.push({...effective,sourceItemId,isHiddenFromPlayers:effective.isHiddenFromPlayers||item?.visible===false});
+      if(effective.isTracked!==false)instances.push({...effective,sourceItemId,privateNoteRef:embedded?.privateNoteRef,notes:embedded?embedded.notes:effective.notes,isHiddenFromPlayers:effective.isHiddenFromPlayers||item?.visible===false});
     }
   }
 
@@ -339,7 +341,7 @@ export async function ensureCurrentSceneStatTokenLinks(
         tracked: token.isTracked !== false,
         playerEditable: hasPlayerEditableTrackers(token),
         assignedPlayerId: token.assignedPlayerId,
-        profile: serializeProfile(token),
+        profile: serializeProfile({...token,notes:existing?.profile?.notes??(readPrivateNoteRef(draft.metadata[PRIVATE_NOTE_KEY])?undefined:token.notes)}),
       } satisfies StatTokenLinkMetadata;
     }
   });
@@ -357,6 +359,7 @@ export async function clearCurrentSceneStatTokenMetadata(): Promise<void> {
   await OBR.scene.items.updateItems(targets, (drafts) => {
     for (const draft of drafts) {
       delete draft.metadata[STAT_TOKEN_LINK_METADATA_KEY];
+      delete draft.metadata[PRIVATE_NOTE_KEY];
     }
   });
 }

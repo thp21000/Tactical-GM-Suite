@@ -5,11 +5,11 @@ export const scopes=["stats","range","initiative","all"] as const;
 export type BackupScope=typeof scopes[number];
 const prefix="fr.quentin.tactical-gm-suite/";
 export const roomKeys={stats:[prefix+"stat-tracker-state",prefix+"stats-room-settings"],range:[prefix+"range-state"],initiative:[prefix+"initiative-state"],all:[prefix+"core-state",prefix+"stat-tracker-state",prefix+"stats-room-settings",prefix+"range-state",prefix+"initiative-state"]} as const;
-export const tokenKeys={stats:[prefix+"stats-token-link",prefix+"token-player-assignment"],range:[prefix+"range-token-profile",prefix+"range-token-profile-dnd5e"],initiative:[prefix+"initiative-profile",prefix+"initiative-visibility"],all:[prefix+"stats-token-link",prefix+"token-player-assignment",prefix+"range-token-profile",prefix+"range-token-profile-dnd5e",prefix+"initiative-profile",prefix+"initiative-visibility"]} as const;
+export const tokenKeys={stats:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment"],range:[prefix+"range-token-profile",prefix+"range-token-profile-dnd5e"],initiative:[prefix+"initiative-profile",prefix+"initiative-visibility"],all:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment",prefix+"range-token-profile",prefix+"range-token-profile-dnd5e",prefix+"initiative-profile",prefix+"initiative-visibility"]} as const;
 export const sceneWeatherKey=prefix+"calendar/sceneWeather";
 export const uiPrefix=prefix+"ui-v1/";
 export function localKeys(scope:BackupScope,roomId:string){
- const stats=[prefix+"stat-tracker-state",prefix+"stats-presets/"+roomId],range=[prefix+"range-preferences"],initiative=[prefix+"initiative-fallback-state"];
+ const stats=[prefix+"stat-tracker-state",prefix+"stats-presets/"+roomId,prefix+"stats-private-notes/"+roomId],range=[prefix+"range-preferences"],initiative=[prefix+"initiative-fallback-state"];
  return scope==="stats"?stats:scope==="range"?range:scope==="initiative"?initiative:[...stats,...range,...initiative,prefix+"preferences",prefix+"module-states","tgm-calendar.project."+roomId,"tgm-loot-tables-pf2e","tgm-loot-tables-dnd5e","tgm-loot-tables-ui-state-PF2E","tgm-loot-tables-ui-state-DND5E","tgm-loot-room-state:"+roomId];
 }
 export function localAllowed(scope:BackupScope,roomId:string,key:string){

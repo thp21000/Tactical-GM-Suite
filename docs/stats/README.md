@@ -97,3 +97,7 @@ Voir [recette commune](../VALIDATION.md). Les tests du dépôt couvrent les calc
 ## Presets D&D 2014
 
 Le champ dndPresets conserve une famille de modèles indépendante. Inspiration, concentration, dés de vie et réussites/échecs contre la mort sont des trackers manuels. Les emplacements de sorts sont facultatifs, avec maximums à renseigner. Aucun changement de système ne supprime les trackers existants. Voir [D&D](../features/DND5E_2014.md).
+
+## 0.4.41 — Notes privées locales
+
+Notes des tokens liés migrées dans IndexedDB, référence opaque conservée sur le token, édition indépendante, conservation des copies lors de duplication, export/import Stats et global, contrôle des conflits. Les notes historiques des tokens non liés et conditions restent inchangées. Tester migration, modification, duplication, retrait/réajout, restauration, absence de stockage dans un autre navigateur et comportement joueur. Le stockage local est propre au navigateur ; conserver des exports externes. Pas de purge automatique des références historiques.

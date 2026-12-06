@@ -1,3 +1,4 @@
+import {PRIVATE_NOTE_KEY,readPrivateNoteRef} from "./statPrivateNoteModel";
 import {assertPlayerStatMutation,type StatMutationKind} from "./statMutationPolicy";
 import {getStatRoomSettings} from "./statRoomSettings";
 import {GM_VIEWER,type StatPermissionViewer} from "./statPermissions";
@@ -13,6 +14,7 @@ import {
   STAT_TOKEN_PROFILE_VERSION,
   hasPlayerEditableTrackers,
   readEmbeddedStatToken,
+  readStatTokenLinkMetadata,
   type StatTokenLinkMetadata,
   type StatTokenProfileMetadata,
 } from "./statTokenSceneLinks";
@@ -86,7 +88,7 @@ export async function writeEmbeddedStatToken(
   await OBR.scene.items.updateItems([item], (drafts) => {
     const [draft] = drafts;
     if (!draft) return;
-    draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = JSON.parse(JSON.stringify(createEmbeddedStatTokenMetadata(nextToken,tracked)));
+    draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = JSON.parse(JSON.stringify(createEmbeddedStatTokenMetadata({...nextToken,notes:readStatTokenLinkMetadata(draft)?.profile?.notes??(readPrivateNoteRef(draft.metadata[PRIVATE_NOTE_KEY])?undefined:nextToken.notes)},tracked)));
   });
 
   return nextToken;

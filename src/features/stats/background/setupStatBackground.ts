@@ -1,3 +1,4 @@
+import {setupPrivateNoteMigration} from "../services/statPrivateNoteBackground";
 import {readPreferences} from "../../../core/storage/preferences";
 import {STORAGE_KEYS} from "../../../core/constants/ids";
 import {translate} from "../../../i18n/translate";
@@ -178,6 +179,7 @@ async function syncConditionContextMenu(
 }
 
 export function setupStatBackground(): () => void {
+  let unsubscribePrivateNotes:(()=>void)|undefined;
   let unsubscribeSoundReceiver: (() => void) | undefined;
   let unsubscribeSceneReady: (() => void) | undefined;
   let unsubscribeInitiativeSync: (() => void) | undefined;
@@ -209,6 +211,7 @@ export function setupStatBackground(): () => void {
     };
 
     // Every client, including Cast, receives sounds without opening the panel.
+    unsubscribePrivateNotes?.();unsubscribePrivateNotes=setupPrivateNoteMigration();
     unsubscribeSoundReceiver?.();
     unsubscribeSoundReceiver = setupTrackerSoundReceiver();
 
@@ -256,6 +259,7 @@ export function setupStatBackground(): () => void {
   });
 
   return () => {
+    unsubscribePrivateNotes?.();
     unsubscribeSoundReceiver?.();
     offLanguage?.();
     unsubscribeStatsMenuPlayer?.();

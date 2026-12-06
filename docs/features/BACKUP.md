@@ -22,3 +22,7 @@ Sauvegardes automatiques MJ au maximum toutes les 15 min sur changement utile, r
 ## 0.4.39 — Modèles Stats locaux
 
 Bibliothèque IndexedDB par salle (PF2e et D&D), migration vérifiée depuis les anciennes métadonnées room et prise en compte dans sauvegardes Stats/globales. Tester conservation des modèles personnalisés, menu contextuel, changement de système, modification des PV, export/import ancien, sauvegarde automatique, stockage indisponible et changement de navigateur. Les profils des tokens ne sont pas modifiés. Les autres MJ doivent disposer d’un export de la bibliothèque.
+
+## 0.4.41 — Notes privées locales
+
+Notes des tokens liés migrées dans IndexedDB, référence opaque conservée sur le token, édition indépendante, conservation des copies lors de duplication, export/import Stats et global, contrôle des conflits. Les notes historiques des tokens non liés et conditions restent inchangées. Tester migration, modification, duplication, retrait/réajout, restauration, absence de stockage dans un autre navigateur et comportement joueur. Le stockage local est propre au navigateur ; conserver des exports externes. Pas de purge automatique des références historiques.

@@ -83,6 +83,8 @@ function prepareTokenForRoomStorage(token: StatTrackedToken): StatTrackedToken {
     trackers: token.trackers.map(removeLegacyTrackerSkin),
   };
   delete copy.isItemMetadataSynced;
+  if(copy.privateNoteRef)delete copy.notes;
+  delete copy.privateNoteRef;
   return copy;
 }
 

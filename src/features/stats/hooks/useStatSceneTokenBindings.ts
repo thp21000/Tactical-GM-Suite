@@ -1,3 +1,4 @@
+import {PRIVATE_NOTE_KEY} from "../services/statPrivateNoteModel";
 import { useEffect, useMemo, useState } from "react";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import type { StatTrackedToken } from "../statTypes";
@@ -47,7 +48,7 @@ export function useStatSceneTokenBindings({
       const relevant = preserveRecordOrder(previous, nextItems.filter(item =>
         isSupportedStatTokenItem(item) || Boolean(item.metadata?.[STAT_TOKEN_LINK_METADATA_KEY])));
       const signature = JSON.stringify(relevant.map(item => [
-        item.id, item.visible, item.metadata?.[STAT_TOKEN_LINK_METADATA_KEY], item.metadata?.[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY],
+        item.id, item.visible, item.metadata[PRIVATE_NOTE_KEY], item.metadata?.[STAT_TOKEN_LINK_METADATA_KEY], item.metadata?.[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY],
       ]));
       if (signature === previousSignature) return;
       previousSignature = signature;

@@ -29,3 +29,10 @@ test("local Stats presets are room scoped in backups",async()=>{
  const key="fr.quentin.tactical-gm-suite/stats-presets/room-a";
  assert.ok(localAllowed("stats","room-a",key));assert.ok(localAllowed("all","room-a",key));assert.ok(!localAllowed("range","room-a",key));assert.ok(!localAllowed("all","room-b",key));
 });
+
+test("private note documents and references are allowed only in Stats and global backups",async()=>{
+ const {localAllowed,tokenKeys}=await import("../src/core/backup/backupFormat.ts");
+ const key="fr.quentin.tactical-gm-suite/stats-private-notes/a",ref="fr.quentin.tactical-gm-suite/stats-private-note";
+ assert.ok(localAllowed("stats","a",key));assert.ok(localAllowed("all","a",key));assert.ok(!localAllowed("all","b",key));assert.ok(!localAllowed("initiative","a",key));
+ assert.ok(tokenKeys.stats.includes(ref));assert.ok(tokenKeys.all.includes(ref));assert.ok(!tokenKeys.range.includes(ref));
+});

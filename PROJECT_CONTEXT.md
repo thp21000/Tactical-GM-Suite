@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-État fonctionnel 0.4.40 ; documentation 0.4.40 — 6 décembre 2026.
+État fonctionnel 0.4.41 ; documentation 0.4.41 — 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
@@ -56,7 +56,7 @@ Les anciennes spécifications fusionnées au checkpoint documentaire restent dan
 
 ## Consolidation technique
 
-Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.40 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.
+Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.41 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.
 
 Sauvegardes automatiques locales : intervalle minimal 15 minutes, uniquement si les données ont changé, copies pré-import protégées en cas d'interruption. Voir [Sauvegardes](docs/features/BACKUP.md).
 
@@ -65,3 +65,5 @@ Calendrier public v2 : index compact dans la room et instantané détaillé en c
 Modèles Stats : bibliothèque PF2e/D&D locale IndexedDB par salle, migration de l’ancien état partagé après écriture locale validée, export/import Stats et global compatibles. Les profils de tokens et conditions restent inchangés.
 
 Stats : contrôle des mutations au service, identité SDK stable, filtrage des conditions et notes dans les vues joueur, sons non publics locaux. Les métadonnées des profils restent partagées : ce durcissement applicatif ne constitue pas encore une confidentialité des données brutes.
+
+Notes des tokens liés : stockage privé IndexedDB par salle, référence opaque sur le token, migration des notes héritées dans les scènes ouvertes. Les exports Stats et globaux transportent les notes locales. Les autres données des profils restent partagées.

@@ -10,11 +10,12 @@ import type {
 
 type Props = {
   token?: StatTrackedToken;
+  editNotes?:boolean;
   onCancel?: () => void;
   onSubmit: (input: StatTokenInput) => void;
 };
 
-export function StatTokenForm({ onCancel, onSubmit, token }: Props) {
+export function StatTokenForm({ onCancel, onSubmit, token,editNotes=true }: Props) {
   const {t,ui}=useI18n();
   const [name, setName] = useState(token?.name ?? "");
   const [tokenType, setTokenType] = useState<StatTokenType>(
@@ -33,7 +34,7 @@ export function StatTokenForm({ onCancel, onSubmit, token }: Props) {
       // Le formulaire Stats la préserve mais ne la modifie plus.
       assignedPlayerId: token?.assignedPlayerId,
       assignedPlayerName: token?.assignedPlayerName,
-      notes,
+      ...(editNotes?{notes}:{}),
       isHiddenFromPlayers: token?.isHiddenFromPlayers,
     });
 
@@ -71,14 +72,14 @@ export function StatTokenForm({ onCancel, onSubmit, token }: Props) {
         </select>
       </label>
 
-      <label className="stat-form__wide">
+      {editNotes?<label className="stat-form__wide">
         {t("ui.notes")}
         <textarea
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           rows={2}
         />
-      </label>
+      </label>:null}
 
       <div className="stat-form__actions">
         <Button type="submit">{token ? t("ui.enregistrer") : t("ui.ajouter")}</Button>

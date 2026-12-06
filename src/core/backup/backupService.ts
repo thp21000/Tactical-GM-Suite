@@ -1,3 +1,5 @@
+import {PRIVATE_NOTE_KEY,privateNotesKey,readPrivateNoteRef,normalizePrivateNotes,mergePrivateNotes} from "../../features/stats/services/statPrivateNoteModel";
+import {readStoredPrivateNotes,restorePrivateNotes} from "../../features/stats/services/statPrivateNoteStorage";
 import {statsPresetKey,legacyPresetSignature,presetsFromLegacy,normalizePresetDocument,stripRoomPresets} from "../../features/stats/services/statPresetDocuments";
 import {readStoredPresets,restoreLocalPresets} from "../../features/stats/services/statPresetStorage";
 import {saveCheckpoint,setRecoveryStatus} from "../storage/localDatabase";
@@ -41,10 +43,11 @@ export async function collectBackup(scope:BackupScope):Promise<Backup>{
  const local:Record<string,unknown>={};
  const allowed=new Set(localKeys(scope,ctx.roomId));
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&localAllowed(scope,ctx.roomId,k))allowed.add(k);}
- for(const key of allowed){if(key===statsPresetKey(ctx.roomId))continue;const raw=localStorage.getItem(key);local[key]=raw===null?null:JSON.parse(raw);}
+ for(const key of allowed){if(key===statsPresetKey(ctx.roomId)||key===privateNotesKey(ctx.roomId))continue;const raw=localStorage.getItem(key);local[key]=raw===null?null:JSON.parse(raw);}
  if(OBR.isAvailable&&(scope==="stats"||scope==="all")){
   const raw=room[ROOM_METADATA_KEYS.STAT_TRACKER_STATE],stored=await readStoredPresets(ctx.roomId);
   local[statsPresetKey(ctx.roomId)]=stored??(legacyPresetSignature(raw)!==undefined?presetsFromLegacy(raw):null);
+  local[privateNotesKey(ctx.roomId)]=await readStoredPrivateNotes(ctx.roomId)??null;
  }
  if(!OBR.isAvailable){
   if(scope==="stats"||scope==="all")local[STORAGE_KEYS.STAT_TRACKER_STATE]=await readStatTrackerState();
@@ -79,6 +82,10 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  if(!OBR.isAvailable&&isCombatActive(await readInitiativeState()))throw Error("activeCombat");
  if(backup.tokens.length&&(!ctx.sceneReady||backup.tokens.some(t=>!ctx.items.some(i=>i.id===t.id&&isSupportedTacticalTokenItem(i)))))throw Error("sceneMismatch");
  const room=backup.room;
+ const notesKey=privateNotesKey(ctx.roomId);
+ const notes=backup.local[notesKey]==null?undefined:normalizePrivateNotes(backup.local[notesKey]);
+ const existingNotes=OBR.isAvailable&&(scope==="stats"||scope==="all")?await readStoredPrivateNotes(ctx.roomId):undefined;
+ const combined=notes?mergePrivateNotes(existingNotes,notes):existingNotes;
  const statKey=ROOM_METADATA_KEYS.STAT_TRACKER_STATE,initKey=ROOM_METADATA_KEYS.INITIATIVE_STATE,rangeKey=ROOM_METADATA_KEYS.RANGE_STATE,coreKey=ROOM_METADATA_KEYS.CORE_STATE;
  if(room[statKey]!=null){
   const raw=room[statKey],key=statsPresetKey(ctx.roomId);
@@ -97,6 +104,8 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  if(core!=null&&(!record(core)||core.gameSystem!==backup.gameSystem||!isGameSystemPreference(core.gameSystem)))throw Error("invalid");
  for(const token of backup.tokens){
   const m=token.metadata;
+  if(Object.prototype.hasOwnProperty.call(m,STAT_TOKEN_LINK_METADATA_KEY)&&!Object.prototype.hasOwnProperty.call(m,PRIVATE_NOTE_KEY))m[PRIVATE_NOTE_KEY]=null;
+  if(m[PRIVATE_NOTE_KEY]!=null){const ref=readPrivateNoteRef(m[PRIVATE_NOTE_KEY]);if(!ref||combined?.notes[ref.id]===undefined||m[STAT_TOKEN_LINK_METADATA_KEY]==null)throw Error("privateNotesInvalid");m[PRIVATE_NOTE_KEY]=ref;}
   if(m[STAT_TOKEN_LINK_METADATA_KEY]!=null){const link=readStatTokenLinkMetadata({metadata:m});if(!link)throw Error("invalid");m[STAT_TOKEN_LINK_METADATA_KEY]=link;}
   if(m[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]!=null&&!readTokenPlayerAssignment({metadata:m}))throw Error("invalid");
   if(m[INITIATIVE_PROFILE_KEY]!=null&&!readInitiativeProfile(m))throw Error("invalid");
@@ -105,7 +114,8 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  }
  for(const [key,value] of Object.entries(backup.local)){
    if(value===null)continue;
-   if(key===statsPresetKey(ctx.roomId)){backup.local[key]=normalizePresetDocument(value);}
+   if(key===notesKey){backup.local[key]=normalizePrivateNotes(value);}
+   else if(key===statsPresetKey(ctx.roomId)){backup.local[key]=normalizePresetDocument(value);}
    else if(key===STORAGE_KEYS.STAT_TRACKER_STATE){backup.local[key]=validateStats(value);}
    else if(key===STORAGE_KEYS.INITIATIVE_FALLBACK_STATE){backup.local[key]=normalizeEncounter(value);}
    else if(key===STORAGE_KEYS.PREFERENCES){if(!record(value)||!isLanguagePreference(value.language)||!isGameSystemPreference(value.gameSystem)||!record(value.moduleStates))throw Error("invalid");backup.local[key]={...value,moduleSchemaVersion:3};}
@@ -139,7 +149,8 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  if(freshEncounter&&isCombatActive(normalizeEncounter(freshEncounter)))throw Error("activeCombat");
  if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  started=true;
- const presetKey=statsPresetKey(fresh.roomId);
+ const presetKey=statsPresetKey(fresh.roomId),notesKey=privateNotesKey(fresh.roomId);
+ if(Object.prototype.hasOwnProperty.call(backup.local,notesKey)&&OBR.isAvailable)await restorePrivateNotes(fresh.roomId,backup.local[notesKey]);
  if(Object.prototype.hasOwnProperty.call(backup.local,presetKey))await restoreLocalPresets(fresh.roomId,backup.local[presetKey]);
  if(OBR.isAvailable){
    if(backup.tokens.length){
@@ -151,7 +162,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
    if(Object.keys(backup.room).length)await writeRoomMetadata(Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  }
  for(const [key,value] of Object.entries(backup.local)){
-   if(key===presetKey)continue;
+   if(key===presetKey||key===notesKey)continue;
    if(key.startsWith("tgm-calendar.project.")&&value!==null){const checked=sanitizeCalendarProject(value);if(!checked.ok)throw Error("invalid");const result=saveCalendarProject(checked.project,key);if(!result.ok)throw Error("storage");}
    else if(value===null)localStorage.removeItem(key);
    else localStorage.setItem(key,JSON.stringify(value));

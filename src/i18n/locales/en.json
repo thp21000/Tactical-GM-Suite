@@ -2514,5 +2514,16 @@
   "calendarAddon.integration.syncTooLarge": "The public calendar exceeds the transfer capacity. The GM can reduce public sections or descriptions without deleting private data.",
   "stats.localModels.help": "PF2e and D&D presets are saved in this browser for this room. Export Stats data before switching browsers or GMs.",
   "stats.localModels.error": "Stats storage unavailable or conflicting presets. Changes may not be saved. Check browser storage and backups, then reload.",
-  "stats.security.denied": "Change denied: insufficient permissions or protected condition."
+  "stats.security.denied": "Change denied: insufficient permissions or protected condition.",
+  "stats.privateNotes.title": "Private GM note",
+  "stats.privateNotes.edit": "Edit private note",
+  "stats.privateNotes.missing": "The note is not stored in this browser. Import a Stats or global backup containing this note.",
+  "stats.privateNotes.conflict": "A legacy shared note conflicts with the local note. Keep an export before taking action.",
+  "stats.privateNotes.legacy": "Legacy note still shared: local migration pending or retry by reloading the scene.",
+  "stats.privateNotes.storageError": "Local note storage unavailable.",
+  "stats.privateNotes.saveError": "The note could not be published or changed meanwhile. Your draft is retained. Check storage and reload the token before retrying.",
+  "stats.privateNotes.retry": "Retry",
+  "stats.privateNotes.migrationError": "Private note migration interrupted. Unmigrated data remains in place. Check storage and reload the scene.",
+  "backup.privateNotesInvalid": "A private note reference is invalid or its content is missing. Import a complete backup containing the notes.",
+  "backup.privateNotesConflict": "Conflict between local and imported private notes. Existing notes will not be overwritten."
 }

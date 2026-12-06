@@ -180,6 +180,8 @@ export type StatTrackedToken = {
   assignedPlayerId?: string;
   assignedPlayerName?: string;
   notes?: string;
+  /** Runtime reference to the local GM note; text is not part of this reference. */
+  privateNoteRef?: {version:1;id:string};
   isHiddenFromPlayers: boolean;
   /** Display the profile name independently of the visible trackers. */
   showNameOnToken?: boolean;

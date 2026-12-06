@@ -1120,3 +1120,18 @@ test("player mutations enforce stable identity, preserve GM conditions and rejec
  assert.throws(()=>assertPlayerStatMutation(token,{...token,conditions:[{...secret,visibility:"public"},publicCondition]},player,"condition"),/statsPermission/);
  assert.throws(()=>assertPlayerStatMutation(token,{...token,conditions:[...token.conditions,{id:"new",conditionId:"new",visibility:"gm"}]},player,"condition"),/statsPermission/);
 });
+
+test("private notes preserve immutable references, empty notes, duplicates and missing data",async()=>{
+ const {resolvePrivateNote,mergePrivateNotes,readPrivateNoteRef,privateNotesKey,normalizePrivateNotes}=await import("../src/features/stats/services/statPrivateNoteModel.ts");
+ const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222";
+ const ref={version:1,id:a},token={privateNoteRef:ref};
+ const doc=normalizePrivateNotes({version:1,notes:{[a]:"Secret"}});
+ assert.deepEqual(resolvePrivateNote(token,doc),{text:"Secret",status:"ready"});
+ assert.equal(resolvePrivateNote(token,undefined).status,"missing");
+ assert.equal(resolvePrivateNote({...token,notes:"other"},doc).status,"conflict");
+ assert.equal(resolvePrivateNote({notes:"Legacy"},doc).status,"legacy");
+ const next=mergePrivateNotes(doc,{version:1,notes:{[b]:""}});
+ assert.equal(resolvePrivateNote(token,next).text,"Secret");assert.equal(resolvePrivateNote({privateNoteRef:{version:1,id:b}},next).text,"");
+ assert.throws(()=>mergePrivateNotes(doc,{version:1,notes:{[a]:"overwrite"}}),/privateNotesConflict/);
+ assert.equal(readPrivateNoteRef({version:1,id:"bad"}),undefined);assert.notEqual(privateNotesKey("a"),privateNotesKey("b"));
+});

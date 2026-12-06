@@ -1,3 +1,4 @@
+import {usePrivateNotes} from "./hooks/usePrivateNotes";
 import {BackupPanel} from "../../shared/components/BackupPanel";
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import { useStatRoomSettings } from "./hooks/useStatRoomSettings";
@@ -34,6 +35,7 @@ export function StatTrackerPage({ obr }: Props) {
   const soundSettings = useStatRoomSettings(obr.isReady);
   const soundPolicy = soundSettings.loading || soundSettings.error || !obr.isReady ? null : soundSettings.settings.soundByTokenType;
   const { isGm, viewer } = useStatPermissionViewer(obr.isReady);
+  const privateNotes=usePrivateNotes(isGm&&obr.isReady);
 
   const sceneBindings = useStatSceneTokenBindings({
     enabled: obr.isReady,
@@ -112,6 +114,7 @@ export function StatTrackerPage({ obr }: Props) {
                 group={group}
                 assignmentLabels={sceneBindings.assignmentLabels}
                 soundPolicy={soundPolicy}
+                privateNotes={privateNotes}
                 isGm={isGm}
                 viewer={viewer}
                 onAddTracker={stats.addTracker}
