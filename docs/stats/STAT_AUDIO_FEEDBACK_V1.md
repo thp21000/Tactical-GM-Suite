@@ -2,7 +2,7 @@
 
 ## Statut
 
-Implémenté, état 0.3.93 au 5 décembre 2026 ; CI verte, validation réelle multi-client/Cast à terminer.
+Implémenté, état fonctionnel 0.4.23 ; documentation 0.4.24, 6 décembre 2026. CI 0.4.23 verte, validation réelle multi-client/Cast à terminer.
 
 62 icônes PNG livrées, 63 fichiers WAV/MP3. Les 63 sujets historiques de prompts ne sont pas un inventaire des PNG. Les deux variantes du cœur brisé alternent. Le brief sonore historique ci-dessous reste une direction de production, pas une description des durées réellement mesurées.
 
@@ -117,21 +117,9 @@ Préécoute locale au clic sur icône, changements effectifs des valeurs/max des
 
 ## 10. Réglages actifs et futurs
 
-Le MJ seul modifie les réglages partagés (`statRoomSettings.ts`, schéma 2, normalisation rétrocompatible).
+La politique de salle est modifiable uniquement par le MJ. Les catégories PJ, monture et familier sont actives par défaut ; PNJ, ennemis, objets, pièges et autres sont silencieux. Le réglage individuel soundOnValueChange est indépendant. Voir [réglages Stats](README.md#réglages-de-salle) pour les autres réglages.
 
-| Champ | Défaut |
-|---|---|
-| `allowPlayerConditions` | false |
-| `tokenStatsPosition` | top |
-| `tokenNameFont` | Georgia |
-| `tokenNameSize` | 20 (10 à 48) |
-| `tokenNamePosition` | top |
-| `tokenNameBackground` | false |
-| `soundByTokenType` | PJ, monture, familier : true ; PNJ, ennemi, objet, piège, autre : false |
-
-Les noms et sons sont indépendants des permissions d'édition et de la visibilité des trackers. Les changements de paramètres audio sont fusionnés par catégorie et transmis aux interfaces ouvertes ; le dock ne nécessite pas de reconstruction lors d'un changement sonore.
-
-Le volume par utilisateur et un mute global d'écoute ne sont pas encore implémentés. Le paramètre de catégorie est un verrou global sur l'émission, pas une préférence de réception individuelle.
+Le volume par utilisateur et un mute global d'écoute ne sont pas implémentés. La catégorie constitue un verrou d'émission global, pas une préférence de réception individuelle. La préécoute n'est pas diffusée.
 
 ## 11. Fallback
 
@@ -207,21 +195,10 @@ Ne pas créer :
 - son basé sur le preset ;
 - son persistant.
 
-## 17. Documents liés
+## 17. Documents liés et validation
 
-Documentation courante :
+- [Stats](README.md)
+- [Index unifié des prompts](Prompt/README.md)
+- [Recette commune](../VALIDATION.md)
 
-- `docs/stats/README.md`
-- `docs/features/STATS_V2_SPEC.md`
-- `docs/stats/Prompt/INDEX_48_PROMPTS_ICONES.md`
-- `docs/stats/Prompt/INDEX_EXTRA_PROMPTS_ICONES_V2.md`
-
-Les anciennes références à `ICON_MASTER_PROMPT_V2.md` ou `ICON_RENDERING_IMPLEMENTATION_V1.md` ne correspondent plus à des fichiers présents dans le `main` courant ; ne pas les utiliser comme dépendances documentaires tant qu’ils ne sont pas recréés explicitement.
-
-## 18. Validation
-
-La CI de la version fonctionnelle 0.3.93 est verte (46 tests, typecheck, build, upload, déploiement ; [run 47548241982](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47548241982)). Le checkpoint documentaire 0.3.94 n'ajoute pas de fonctionnalité. Une CI verte ne constitue pas un test de salle.
-
-À valider en conditions réelles : refresh/scène/copies/retrait, absence de scintillement, zoom et tailles 0,5/1/2/3 cases, longues valeurs/noms, audiences (privé propriétaire à confirmer), overflow, persistance de l'ordre et du scroll, polices thématiques/accents/fond/positions, redistribution Conditions pendant l'apparition/disparition du dock, diffusion des sons MJ/joueurs/Cast et autoplay, respect des deux niveaux de mute. Les captures et retours utilisateur ont validé plusieurs ajustements de densité et d'interface, pas une matrice exhaustive.
-
-Dette : retirer les anciens renderers seulement après recette ; nettoyage dernière copie ; traduction FR/EN des nouveaux libellés actuellement codés en français ; ligatures complexes des noms thématiques non prises en charge ; marge des plaques calibrée empiriquement. Calendar et Loot Table restent reportés.
+Les noms et chemins des originaux sont conservés ; l'index runtime est la source de l'inventaire réellement intégré. Le brief sonore cible des durées courtes, mais celles des fichiers livrés n'ont pas été mesurées pendant cette remise à niveau documentaire. Vérifier les deux niveaux de mute, la diffusion MJ/joueurs/Cast, l'autoplay et l'absence de répétition lors de l'hydratation. Une CI verte ne suffit pas à démontrer ces comportements.

@@ -1,0 +1,63 @@
+# Initiative et outils tactiques — référence technique
+
+État fonctionnel 0.4.23, documentation 0.4.24. Guide d'utilisation : [README](../../README.md). Architecture générale : [ARCHITECTURE](../ARCHITECTURE.md).
+
+## Initiative
+
+Le contexte de rencontre est stocké dans initiative-state (salle). Le profil initiative-profile sur item conserve nom, initiative, notes, groupId/groupName, isActive et isHiddenFromPlayers. Le type vient du profil Stats ; isDefeated vient des PV, pas du profil d'initiative permanent. Les Conditions sont lues depuis Stats. Les joueurs ne gèrent ni les scores, ni les tours, ni l'appartenance.
+
+| Service | Rôle |
+|---|---|
+| initiativeEncounter.ts | Tri, blocs de groupe, navigation, début/fin, éligibilité |
+| initiativeStorage.ts | Normalisation, abonnement dédoublonné, mutation sur état frais et file/verrou |
+| initiativeSceneState.ts | Réconciliation des types/PV, retrait des tokens non suivis, synchronisation des profils/visibilité |
+| initiativeTokenProfile.ts | Persistance, sauvegarde/restauration de visibilité d'origine |
+| initiativeHealth.ts | Lecture des rôles et projection exacte/qualitative |
+| initiativeTurnPresentationModel.ts / initiativeTurnPresentation.ts | Clé de tour, filtrage, translation viewport, annonce |
+| InitiativePage.tsx / InitiativeParticipantCard.tsx | Présentation du tour, score inline, conditions et résultats de portée |
+| TokenToolsPopoverApp.tsx | Menu d'ajout/retrait, groupes et assignation |
+
+Les membres d'un groupe partagent un score et jouent successivement. Un ajout solo choisit explicitement l'absence de groupe même si un ancien profil en possédait un. Désactivation utilise initiative-visibility pour restaurer l'état natif préalable ; masquage Initiative n'est pas équivalent à visibilité native. La défaite provient d'une barre au rôle hp unique et max > 0 ; PVT ne compte pas. Fin du combat élimine les vaincus et conserve les autres, round 1. Le retrait du suivi Stats est réconcilié dans Initiative.
+
+La clé de tour combine rencontre, round et participant. L'hydratation initialise une référence sans rejouer l'annonce. Au changement : translation vers le centre des bounds, zoom conservé, annonce ~3 s ; joueur ne reçoit pas le nom ou la position d'un participant explicitement masqué. La recette de l'animation multi-client et Cast reste ouverte.
+
+## Source et profil Range
+
+RangePage et rangeOverlayBackground utilisent rangeParticipantMap et les filtres rangeParticipantVisible/rangeParticipantListed. Seuls les participants Initiative liés à un item compatible entrent dans les trois listes. Le MJ peut consulter des inactifs, mais seuls les actifs visibles participent aux mesures. Le joueur ne voit pas un participant masqué dans Initiative. Un participant vaincu mais encore actif et visible peut rester une cible mesurable ; le moteur de mesure ne filtre pas isDefeated.
+
+range-token-profile sur l'item :
+
+| Champs | Signification |
+|---|---|
+| speed, movementUnit, terrain | Budget par action (défaut 6 cases, terrain 1) |
+| circles | Activation permanente des trois contours |
+| ribbon, ribbonPoint | Activation et point absolu de carte |
+| distances, arrows, distanceUnit, mode | Liste, flèches, unité et centre/bord |
+| originAt, target | Anciennes sélections contextuelles conservées ; origine de secours hors combat |
+| reachObjects | Instantanés équipés et activation show |
+| reachValue, reachUnit | Anciens seuils conservés pour compatibilité, plus utilisés comme équipement |
+| turnControls | Surcharge temporaire du tour, liée à key et sourceItemId |
+
+La bibliothèque reachCategories est partagée par room via range-state, normalisée par reachModel et modifiée par reachLibraryStorage. Catégories et objets sont identifiés par ID. Un objet a id, name, meters (nombre positif ou contact), description ; équipé, il possède show. Le Poing builtin-fist est normalisé en première position, non supprimable. Les modifications bibliothèque ne remplacent pas les instantanés équipés. Les anciens presets locaux n'ont pas de migration automatique vers la bibliothèque.
+
+## Mesures
+
+rangeUnits lit le DPI et l'échelle (mètres/pieds) ; conversion 1 ft = 0,3048 m. Pour grille valide : cases = pixels / DPI. Échelle non reconnue : mètres/pieds indisponibles, jamais assimilés aux pixels. rangeGeometry mesure centre à centre (hypot) ou l'écart minimum entre rectangles englobants. Si un rectangle manque, centre indicatif, statut de comparaison de bord indéterminé. rangeItemSelection obtient les bounds des items. Les résultats utilisent les valeurs non arrondies.
+
+Ruban : outil Point de mesure Tactical GM, deux modes (source, point), métadonnées outil liées au tour. Un choix explicite valide prévaut, puis le token actif pendant combat ; hors combat sélection native, origine manuelle ou seul token autorisé. Le point fixe est enregistré dans le profil. rangeArrowGeometry calcule les segments et la position centrale du texte. Deux sources actives pour la même paire sont dédoublonnées par ID lexical ; si les unités diffèrent, celle de la source choisie prévaut. La ligne relie les centres même si la mesure utilise les bords.
+
+Mouvement : movementRadii = unitToPixels(speed/terrain) × 1/2/3, vert/orange/rouge. Aucun chemin, terrain mixte, déplacement automatisé ou règle diagonale.
+
+Portée : reachModel définit un facteur contact = DPI, sinon conversion du facteur métrique en pixels. Six facteurs numériques, pénalité -2 × (facteur - 1), limite inclusive, couleur fixe par facteur. Contact : une seule case, 0 de malus. reachTargetMeasurements / ReachTargetResults partagent la projection UI entre Initiative et Portée ; mesures centre à centre, pas de ligne de vue ni couverture. La logique PF2e de portée reste active quel que soit le système choisi. Pas de calcul d'allonge selon taille ou d'application des malus au jet.
+
+## Tour et permissions
+
+rangeTurnModel superpose les surcharges temporaires au profil permanent. Les commandes MJ et joueur lié écrivent turnControls via rangeTokenActions, sans publier un état Initiative côté joueur. Vérifier clé de tour, sourceItemId, participant et droits sur item. L'ancien turnRange de rencontre reste lisible pour compatibilité. Les surcharges sont nettoyées lors d'un changement de tour ; les données permanentes reprennent effet. Ne pas remettre les activations temporaires dans les presets. Le ruban reste persistant, mais son origine par défaut suit le tour.
+
+rangeControlPolicy / rangeControlPermissions : MJ ou joueur d'ID Core correspondant, participant actif visible et non masqué pour le joueur. Bibliothèque, ajout/retrait d'objets, origine/cible contextuelles et administration Initiative restent MJ. Les mutations joueur sont limitées aux champs autorisés ; contrôle natif SDK requis.
+
+rangeOverlayBackground reconstruit des objets locaux non interactifs (paths et textes) pour chaque client. Les sources PJ visibles sont publiques, les autres sources ne sont affichées qu'au MJ et au joueur assigné. Le filtrage de cibles joueur exclut masquage explicite et inactivité, pas le brouillard dynamique. Le dédoublonnage ne doit pas laisser une source non autorisée supprimer une flèche publique.
+
+## Validation
+
+Tests de normalisation, géométrie, conversions, facteurs, groupes, visibilité, changement de tour, profils et permissions dans tests/stat-dock.test.mjs. Voir [recette](../VALIDATION.md) pour les cas Owlbear réels. Ne pas assimiler un test de modèle à une preuve d'affichage sur tous les clients.

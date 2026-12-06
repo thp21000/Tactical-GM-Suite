@@ -1,19 +1,19 @@
 # CONDITIONS_MASTER_CATALOG_V1
 
 > **Source de vérité de production — Tactical GM Suite / Conditions**  
-> Version documentaire : **V1 — 3 septembre 2026**  
+> Catalogue de production V1 (3 septembre 2026) — état runtime actualisé le **6 décembre 2026, 0.4.24**  
 > Portée règles : **D&D 5e 2014** + **Pathfinder 2e Remaster (Player Core)**
 
 Ce document est le **catalogue maître** destiné à servir de base commune pour :
 
-- le futur catalogue runtime des Conditions ;
+- le catalogue runtime des Conditions ;
 - la localisation FR / EN ;
 - les IDs stables ;
 - la génération et le nommage des icônes ;
 - les prompts mono-icône ;
 - les filtres par système ;
 - le modèle de valeur/intensité ;
-- les futures migrations depuis le catalogue actuellement embarqué dans `statConditions.ts`.
+- l'évolution du catalogue canonique, sans réintroduire l'ancien catalogue legacy.
 
 Il ne doit pas être remplacé par les fichiers PNG ni par le code runtime : **les assets et le code doivent être dérivés de ce catalogue**, pas l'inverse.
 
@@ -71,7 +71,7 @@ Chaque système conserve son propre résumé mécanique.
 
 ## 2. Ce qui n'est volontairement pas une condition canonique
 
-Le catalogue actuel du code contient quelques entrées utiles en jeu mais qui ne font pas partie des listes officielles de conditions des deux systèmes ciblés.
+L'ancien catalogue (avant migration) contenait des entrées utiles en jeu qui ne font pas partie des listes officielles des deux systèmes ciblés. Ces exemples ne sont pas proposés comme conditions canoniques dans le runtime actuel.
 
 Exemples :
 
@@ -1329,60 +1329,15 @@ Les pictogrammes doivent rester distincts même lorsqu'ils partagent une famille
 
 ---
 
-# 11. Migration depuis le catalogue runtime actuel
+# 11. Intégration runtime actuelle
 
-Le fichier runtime actuel :
+Le catalogue actif est `src/features/stats/services/statConditionCatalog.ts`. Les descriptions et résumés localisés sont dans `src/features/stats/i18n/conditions.fr.ts` et `conditions.en.ts` ; les PNG canoniques sont sous `src/features/stats/assets/condition/Icon/`.
 
-```text
-src/features/stats/services/statConditions.ts
-```
+La migration de l'ancien catalogue a été réalisée ; les anciens alias ne sont plus acceptés par la normalisation actuelle. Une condition inconnue est écartée. La proposition initiale de migration est conservée dans l'historique Git, pas dans les instructions de maintenance actives. Les IDs canoniques, les valeurs par système et les règles distinctes doivent être préservés.
 
-ne correspond pas encore à ce catalogue maître.
+Voir [runtime](CONDITIONS_RUNTIME_SYNC.md) et [dérivations](CONDITION_DERIVATIONS.md).
 
-Il contient une sélection historique d'environ vingt conditions visibles ainsi que plusieurs définitions legacy.
-
-La migration devra être une étape séparée et testée.
-
-Principes :
-
-1. ne pas supprimer brutalement les anciens IDs ;
-2. fournir des alias vers les nouveaux IDs canoniques ;
-3. conserver la lecture des métadonnées de tokens déjà sauvegardées ;
-4. migrer les noms de fichiers vers des IDs indépendants de la langue ;
-5. ajouter la locale EN sans dupliquer les PNG ;
-6. filtrer le picker en fonction du système choisi ;
-7. ne pas transformer automatiquement les résumés mécaniques en automatisation de règles ;
-8. conserver les conditions custom comme extension future séparée.
-
-Exemples d'alias évidents :
-
-```text
-aveugle        -> blinded
-effraye        -> frightened
-empoigne       -> grappled
-agrippe        -> grappled
-inconscient    -> unconscious
-paralyse       -> paralyzed
-petrifie       -> petrified
-etourdi        -> stunned
-a-terre        -> prone
-assourdi       -> deafened
-sourd          -> deafened
-confus         -> confused
-ebloui         -> dazzled
-fascine        -> fascinated
-ralenti        -> slowed
-stupefie       -> stupefied
-accelere       -> quickened
-blesse         -> wounded
-draine         -> drained
-malade         -> sickened
-immobilise     -> immobilized
-```
-
-Les entrées historiques `mort`, `marque-du-chasseur`, `ensorcele`, etc. ne doivent pas être détruites pendant la migration : elles doivent être reclassées ou gardées comme legacy/custom tant qu'une stratégie de compatibilité n'est pas validée.
-
----
+--- 
 
 # 12. Décisions à conserver
 
@@ -1403,11 +1358,9 @@ Les entrées historiques `mort`, `marque-du-chasseur`, `ensorcele`, etc. ne doiv
 
 # 13. Statut
 
-```text
-Catalogue conceptuel : VALIDÉ COMME BASE DE PRODUCTION
-Icônes V2 : À PRODUIRE
-Prompts mono-icône : À DÉRIVER
-Migration runtime : À FAIRE
-Localisation EN runtime : À FAIRE
-D&D 2024 : HORS PÉRIMÈTRE V1
-```
+- Catalogue de production : 46 concepts canoniques.
+- Runtime : 15 conditions D&D 2014, 42 PF2e Remaster, aucun catalogue générique.
+- Localisation FR/EN et icônes canoniques intégrées.
+- Les briefs de production des 46 entrées sont conservés intégralement ; ils ne sont pas une liste de tâches restantes.
+- D&D 2024, conditions personnalisées, afflictions nommées et automatisations circonstancielles : hors périmètre actuel.
+- Recette réelle : voir [validation](../VALIDATION.md).

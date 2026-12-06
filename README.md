@@ -1,198 +1,332 @@
 # Tactical GM Suite
 
-Tactical GM Suite est une extension modulaire pour MJ sur Owlbear Rodeo. Elle rassemble plusieurs outils tactiques dans une seule extension tout en gardant des frontières nettes entre les modules et en laissant le MJ maître de ses règles.
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.24 (6 décembre 2026).**
 
-Stack : React, TypeScript, Vite, SDK Owlbear Rodeo, GitHub Pages.
+Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
-## État actuel
+[Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-> 5 décembre 2026 — état fonctionnel 0.3.93 ; remise à niveau documentaire 0.3.94.
+Ce guide décrit le code livré en 0.4.23, avec remise à niveau documentaire 0.4.24. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
-Modules actifs :
+## Sommaire
 
-- **Core / Dashboard** : shell, navigation, préférences globales, thème Owlbear, assignation token→joueur et synthèses.
-- **Initiative Tracker** : participants, ordre, rounds, tours, états simples et import Owlbear.
-- **Distance / Déplacement / Portée** : mesures, lecture de grille, presets et préférences.
-- **Stat Tracker / Conditions** : profils token, trackers libres, presets, permissions, conditions, menus contextuels et overlays de scène.
+- [Installation et première partie](#installation-et-première-partie)
+- [Dashboard et paramètres](#dashboard-et-paramètres)
+- [Menu contextuel Tactical GM Suite](#menu-contextuel-tactical-gm-suite)
+- [Stats](#stats)
+- [Conditions](#conditions)
+- [Initiative](#initiative)
+- [Distance](#distance)
+- [Déplacement](#déplacement)
+- [Portée](#portée)
+- [Exemple de combat complet](#exemple-de-combat-complet)
+- [Permissions et visibilité](#permissions-et-visibilité)
+- [Sauvegarde et duplication](#sauvegarde-et-duplication)
+- [Dépannage et limites](#dépannage-et-limites)
+- [Développement et documentation](#développement-et-documentation)
 
-Modules volontairement reportés : Calendar et Loot Table.
+## Installation et première partie
 
-## Langue et système de jeu
+1. Dans Owlbear Rodeo, ouvrir la gestion des extensions et ajouter une extension personnalisée via l'URL suivante :
 
-Préférences globales :
+   ```text
+   https://thp21000.github.io/Tactical-GM-Suite/manifest.json
+   ```
 
-```text
-language   = fr | en
-gameSystem = DND5E | PF2E | GENERIC
-```
+2. Activer Tactical GM Suite dans la salle, puis ouvrir une scène contenant des tokens.
+3. Ouvrir le panneau de l'extension et vérifier sur le Dashboard le numéro de version, le rôle et la connexion à la scène.
+4. Dans Paramètres, choisir la langue et le système de jeu. Français et Pathfinder 2e sont les valeurs par défaut.
+5. Pour chaque personnage, faire clic droit sur son token → **Tactical GM Suite** → **Ajouter au Stat Tracker**. Pour un PJ, utiliser également **Lié à personne** pour choisir son joueur.
+6. Dans Stats, vérifier le type, les valeurs, les rôles PV/CA/PVT et les permissions.
+7. Pour préparer un combat, faire clic droit → Tactical GM Suite → **Ajouter à l'initiative** ou **Ajouter à l'initiative groupée**. Les trois onglets Distance / Déplacement / Portée sont alors alimentés automatiquement.
 
-La langue possède un drapeau dans le sélecteur. Le système actif possède un état visuel explicite.
+L'URL de l'application seule est utile pour le développement et l'aperçu ; elle ne fournit pas une connexion à une salle Owlbear. Les menus et synchronisations de scène nécessitent une extension active dans Owlbear.
 
-Toute nouvelle chaîne ou chaîne modifiée doit être fournie en FR et EN.
+## Dashboard et paramètres
 
-Conditions utilise déjà `gameSystem`. Le futur Loot Table devra réutiliser la même préférence.
+| Espace | Usage |
+|---|---|
+| Dashboard | Connexion, rôle, système actif, version et commit compilé ; accès aux outils activés. |
+| Paramètres → Général | Langue FR/EN, système PF2e Remaster, D&D 5e 2014 ou générique, apparence intégrée au thème Owlbear. |
+| Paramètres → Modules | Afficher ou masquer l'accès aux modules disponibles. Ce réglage de navigation ne garantit pas l'arrêt de tous les services de fond. |
+| Paramètres → Maintenance | Informations de version, diagnostics et réinitialisation des préférences locales. |
+| Stats → Réglages | Paramètres partagés de salle : Stat Dock, nom du token, Conditions joueur, sons par type de token et maintenance Stats. |
 
-Voir `docs/LOCALIZATION_AND_SYSTEMS.md`.
+La navigation, les onglets, les recherches, les cartes repliables et les positions de défilement sont mémorisés localement selon les surfaces. Un joueur peut donc avoir une interface différente du MJ sans modifier la salle.
 
-## Assignation token → joueur
+**Exemple :** choisir PF2e dans Général pour obtenir les conditions de Pathfinder ; désactiver le module Distance dans Modules si la table ne l'utilise pas ; consulter Maintenance si une version publiée ne semble pas chargée. Calendar et Loot Table sont réservés pour de futurs développements et ne sont pas disponibles.
 
-L’assignation d’un token à un joueur est une donnée Core et ne dépend plus du Stat Tracker.
+## Menu contextuel Tactical GM Suite
 
-Un token peut donc être lié à un joueur sans être suivi par Stats.
+Le clic droit sur un token compatible expose trois menus distincts. Les entrées dépendent du rôle, du suivi et de l'état courant.
 
-Dans le clic droit, le sous-menu **Tactical GM Suite** propose actuellement :
+| Menu | Fonction |
+|---|---|
+| Tactical GM Suite (MJ) | Ajouter/retirer du Stat Tracker ; ajouter/retirer de l'initiative solo ou groupée ; définir/retirer une origine ou une cible ; lier/délier un joueur. |
+| Stats | Modifier rapidement les valeurs d'un token. Le joueur lié à un token suivi n'a accès qu'aux trackers dont l'édition lui est autorisée. |
+| Conditions | Appliquer, modifier ou retirer des conditions. Accès joueur soumis à l'autorisation de salle et aux permissions natives Owlbear. |
 
-```text
-Ajouter au Stat Tracker / Retirer du Stat Tracker
-Lié à personne / Lié à <nom du joueur>
-```
+L'assignation est indépendante du suivi Stats. Elle identifie le joueur par son ID, même si son nom change. Le MJ peut délier un token explicitement ou le réassigner. Cette liaison ne remplace pas les droits natifs Owlbear sur les objets.
 
-Référence : `docs/TOKEN_PLAYER_ASSIGNMENT.md`.
+**Exemple :** lier Archis à son joueur, ajouter Archis à Stats, puis à Initiative. Le joueur peut gérer ses PV si le tracker l'autorise et utiliser les outils Distance de ce token ; il ne devient pas administrateur de l'initiative.
 
-## Stat Tracker
+## Stats
 
-Stats suit des données libres attachées aux tokens, sans moteur de fiche de personnage.
+### Onglet Tokens
 
-La vue Stats est organisée en trois espaces MJ : Tokens, Presets, Réglages. Le joueur conserve la vue Tokens filtrée par permissions.
+Le MJ voit les tokens suivis, classés selon les groupes et types de Stats. Il peut rechercher par nom, groupe ou assignation, déplier une fiche, changer son type, ajouter un tracker, réordonner les trackers et appliquer les éléments manquants d'un preset. Le bouton T contrôle l'affichage du nom sur la carte.
 
-- Ajout de token uniquement via clic droit Owlbear ; pas d'ajout manuel ni compteur global.
-- Recherche par nom, groupe ou assignation ; insensible aux accents. Résumé compact : type et joueur Core, ou MJ si non assigné (fallback profil ancien si métadonnée Core absente).
-- En-tête repliable, bouton T pour le nom, + pour ajouter un tracker, indicateur de visibilité et menu d'actions. Diagnostics avancés uniquement à la demande ; anciennes prévisualisations non garanties fidèles au moteur actif.
-- Les flèches haut/bas sont réservées au panneau MJ ; ordre persistant dans le profil, repris dans le menu rapide et par audience dans le dock.
-- Grille : bar/counter/icon pleine largeur (3 cases), readonly/toggle une case. Conservation de la position de défilement lors des interactions.
-- Presets : création, modification avec formulaire partagé, suppression rouge confirmée, réinitialisation confirmée. Ne pas écraser les trackers déjà instanciés.
-- Maintenance et retrait du suivi confirmés. Retirer du suivi n'efface pas le profil ni les Conditions.
+Un tracker possède un nom, une icône, un type visuel, des données numériques ou booléennes, une visibilité, une permission de modification joueur, une option d'affichage sur le token, une option de titre et une option sonore. Ces choix sont indépendants : une icône cœur n'est pas nécessairement une statistique de PV.
 
-Les cinq types restent bar, counter, readonly, toggle et icon (1–6 unités). Calculs inline : +3, -2, *2, x2, ×2, /2, ÷2. Visibilité, permission, affichage, titre et son restent indépendants.
+| Type | Exemple de valeur | Usage et interaction |
+|---|---|---|
+| Barre (`bar`) | PV 27/32 | Valeur courante et maximum ; saisie, déplacement de la jauge ou calcul, bornés entre 0 et max. |
+| Compteur (`counter`) | Munitions 12 | Nombre modifiable avec boutons +/- et saisie ; peut être négatif. |
+| Valeur fixe (`readonly`) | CA 18 | Affichage compact sans boutons +/- ; la valeur peut être éditée si autorisée. |
+| Interrupteur (`toggle`) | Bouclier actif | Clic pour activer/désactiver, icône colorée ou grisée. |
+| Icônes cumulatives (`icon`) | 2/3 charges | De 1 à 6 icônes ; cliquer sur une unité pour ajuster les unités actives. |
+
+Les champs numériques compatibles acceptent une valeur absolue ou une opération courte : `+3`, `-2`, `*2`, `x2`, `/2`. Une division par zéro est refusée. Le rôle sémantique explicite, et non le nom ou l'icône, détermine quelles valeurs sont reprises dans Initiative : PV pour une barre ; CA ou PVT pour un compteur ou une valeur fixe. Il faut un seul tracker compatible pour chaque rôle ; un doublon est ambigu et n'est pas choisi arbitrairement.
+
+### Exemple : configurer un PJ
+
+| Nom | Type | Rôle | Valeur initiale | Modification joueur | Carte |
+|---|---|---|---|---|---|
+| PV | Barre | PV | 27/32 | Oui | Oui |
+| CA | Valeur fixe | CA | 18 | Selon décision MJ | Oui |
+| PVT | Compteur | PVT | 3 | Oui | Oui |
+| Flèches | Compteur | Aucun | 12 | Oui | Au choix |
+| Bouclier levé | Interrupteur | Aucun | Non | Oui | Au choix |
+| Charges | Icônes cumulatives | Aucun | 2/3 | Oui | Au choix |
+
+Pour simuler 5 dégâts, le joueur ouvre Stats ou le clic droit Stats de son token, saisit `-5` dans les PV et valide : 27 devient 22. Le profil embarqué est mis à jour ; le MJ, le Stat Dock et Initiative relisent cette valeur. Le joueur doit appliquer manuellement les règles d'absorption, les dégâts et les soins (aucun automatisme général ne consomme les PVT à sa place).
+
+### Onglet Presets
+
+Les modèles de trackers sont définis par type de token : PJ, monture, familier, PNJ, ennemi, objet, piège ou autre. Créer, modifier, retirer ou réinitialiser leurs trackers depuis Presets. Les nouveaux profils utilisent le preset de leur type ; le bouton d'application à un profil existant ajoute les trackers manquants sans écraser automatiquement les valeurs déjà configurées.
+
+**Exemple :** créer dans le preset Ennemi une barre PV, une CA et un compteur de munitions. Ajouter un bandit à Stats, puis vérifier/appliquer les trackers manquants si nécessaire. Modifier son maximum de PV à 24. Changer ensuite le modèle n'écrase pas ses 24 PV.
+
+### Onglet Réglages et Stat Dock
+
+Le Stat Dock est l'affichage graphique compact au-dessus ou au-dessous du token : plaques, icônes, valeurs, jauges et unités actives. Les trackers dont l'affichage est désactivé restent disponibles dans le panneau. Le titre peut être masqué sans retirer la valeur. Le nom est indépendant du dock ; le MJ peut choisir sa position, sa police, sa taille et son fond.
+
+Les réglages partagés permettent aussi d'autoriser Conditions côté joueur et de choisir les catégories de tokens dont les sons sont actifs. Par défaut : PJ, monture, familier actifs ; autres types silencieux. Un son de modification effective est joué seulement si la catégorie et le tracker l'autorisent. Les 62 icônes PNG disponibles ont un son associé (63 fichiers WAV/MP3, dont deux variantes pour le cœur brisé). La préécoute est locale ; les événements sonores autorisés sont diffusés à la salle, y compris au Cast si pris en charge. Un son peut donc révéler qu'une statistique privée a changé : le désactiver si nécessaire.
+
+Le rendu public est partagé ; les rendus privés/MJ du dock restent locaux au MJ dans l'implémentation actuelle. La visibilité des données dans les panneaux est distincte.
+
+**Attention :** Réinitialiser Stats dans la maintenance Stats est une opération destructive pour les profils de la scène active et les données Stats de salle. Ce n'est pas équivalent à retirer un token du suivi ni à réinitialiser les préférences locales.
 
 ## Conditions
 
-Conditions est un sous-système distinct des trackers.
+Conditions fonctionne séparément de Stats. Un token n'a pas besoin d'être suivi dans le Stat Tracker pour recevoir des conditions.
 
-Un token peut recevoir des Conditions sans être ajouté au Stat Tracker.
-
-Catalogues :
-
-```text
-D&D 5e 2014        15 conditions
-PF2e Remaster      42 conditions
-Générique           0 actuellement
-```
-
-La liste est triée selon la langue active et supporte plusieurs conditions simultanées.
-
-Au hover :
-
-- Description ;
-- Résumé règles du système actif.
-
-Durées : Manuelle, Rounds, Rencontre, Repos.
-
-Le MJ peut autoriser l’accès des joueurs au menu Conditions via un réglage de room ; ce réglage est désactivé par défaut.
-
-## Conditions dérivées
-
-Certaines relations explicites entre conditions peuvent être automatisées.
-
-Deux modes :
-
-```text
-while-active
-on-apply
-```
-
-Une condition `on-apply` peut ensuite être retirée indépendamment de sa condition maître.
-
-Les relations circonstancielles restent manuelles.
-
-Voir `docs/stats/CONDITION_DERIVATIONS.md`.
-
-## Affichage Conditions sur token
-
-Les Conditions conservent leur propre overlay de médaillons PNG, sans chiffre de niveau sur la scène. Leur moteur ne crée jamais le Stat Dock.
-
-Depuis 0.3.87, `statConditionBadgeLayout.ts` calcule le placement ; `statDockOccupancy.ts` observe les objets Stats/nom réellement présents dans les scènes publique et locale. Le champ `dockSide` indique leur côté ; pour les éléments anciens, repli sur les réglages de salle.
-
-| Occupation | Placement |
+| Système | Catalogue |
 |---|---|
-| Aucune | Couronne historique |
-| Haut | Demi-cercle inférieur |
-| Bas | Demi-cercle supérieur |
-| Haut et bas | Colonnes latérales équilibrées |
+| Pathfinder 2e Remaster | 42 conditions |
+| D&D 5e 2014 | 15 conditions |
+| Générique | Aucun catalogue actuellement |
 
-Les couronnes/colonnes supplémentaires maintiennent les carrés d'icône séparés. Taille nominale : 0,2574 × diamètre du token / DPI ; exception pour un token très aplati avec deux côtés occupés, taille limitée à 80 % de sa hauteur physique. La couronne historique conserve ses 12 badges par anneau et offsets. L'auto-sync observe les changements de conditions, de géométrie et d'occupation, avec debounce de 120 ms et écritures sérialisées. Il ignore les modifications sans changement d'occupation.
+Le catalogue contient 46 IDs canoniques, car 11 concepts sont communs. Les règles et valeurs de chaque système restent distinctes. Dans le menu clic droit Conditions, survoler une entrée pour consulter sa description et son résumé de règles ; activer une condition et préciser sa valeur si elle en possède une, sa durée et sa visibilité. Plusieurs conditions peuvent coexister.
 
-Voir `docs/stats/CONDITIONS_RUNTIME_SYNC.md`.
+| Durée | Comportement |
+|---|---|
+| Manuelle | Le MJ ou le joueur autorisé la retire. |
+| Rounds | Décompte selon les rounds de l'initiative, lorsque la condition est rattachée à une rencontre. |
+| Rencontre | Retrait en fin de rencontre pour les conditions rattachées à celle-ci. |
+| Repos | Marqueur de durée à gérer manuellement ; aucun moteur de repos automatique documenté. |
 
-## Stat Dock — affichage Stats sur token
+Les dépendances directes sont prises en compte : une condition automatique peut dépendre de la présence d'une autre (`while-active`), ou être appliquée une seule fois (`on-apply`). Les médaillons PNG de scène sont distincts du Stat Dock, sans chiffre de niveau, et leur placement évite les côtés occupés par les plaques et le nom.
 
-- Valeurs fixes/modifiables : plaque dorée, icône et ligne native unique (Georgia 18, poids 700), titre facultatif, espace insécable avant valeur.
-- Toggle : couleur d'accent actif, cadre neutre et PNG gris inactif ; titre masqué = carré icône seule.
-- Barre : hauteur 50,4 unités (56 −10 %), jauge capsule, titre et valeur rapprochés de la jauge ; icône désaturée par paliers de 5 % selon current/max (21 variantes, 0 gris, 100 couleur). Titre facultatif, valeur et jauge conservées.
-- Unités cumulatives : 1–6, écart logique 2 (anciennement 4), PNG gris inactifs ; aucun titre ou compteur dessiné.
-- Espaces icône/contenu réduits de moitié ; ROW_GAP 1,25, AUDIENCE_GAP 0,5, correction des insets SVG ; marge cible 7,5 unités au bord visible, sécurité du trait intérieur et correction de surlargeur 73/270 au-delà de la référence CA 125 pour plaques simples. Ces dimensions sont des unités du moteur, pas des pixels écran fixes.
-- Nom du token : bouton T, défaut masqué ; marge spécifique 1,125 × scale (−75 %), fond gris #40434a à 65 % facultatif. Sept polices classiques et huit thématiques : Almendra (Fantasy), Pirata One (Médiéval), Kaushan Script, Sacramento, Audiowide (SF), Creepster (Horreur), Black Ops One (Army), Rubik Dirt (Grunge). Tracés vectoriels latins, fallback Georgia si glyphe indisponible/complexité excessive/échec de chargement.
+**Exemple PF2e :** donner Agrippé à un bandit ; les conditions Garde basse et Immobilisé sont dérivées. Si le bandit est également À terre, retirer Agrippé ne retire pas Garde basse tant qu'À terre la maintient. Les malus de CA et d'attaque ne sont pas calculés automatiquement. Pour une condition de deux rounds appliquée au round 3, l'expiration prévue est au round 5. Le choix de durée ne remplace pas les règles individuelles de chaque condition.
 
-Entrée publique : `statTokenOverlayObrSync.ts` → `statDockSync.ts` (depuis 0.3.67). Les anciens renderers V12–V23 sont historiques, non actifs.
+**Exemple joueur :** le MJ active l'autorisation Conditions dans Stats → Réglages ; le joueur ouvre le menu Conditions sur un token qu'Owlbear lui permet de modifier. Le profil embarqué est enregistré et le MJ réconcilie les badges. L'autorisation Conditions est un réglage de salle distinct du droit `canPlayerEdit` des trackers.
 
-- `statDockLayout.ts` : géométrie pure, lignes et audiences, échelle proportionnelle, limite de six trackers par payload d'audience, overflow +N.
-- `statDockRender.ts` : objets Image hébergés, Text natifs et PATH pour les noms thématiques.
-- `statDockTextMeasure.ts` : mesure de texte Canvas et tentative de mesure native via objets locaux transparents temporaires, cache borné ; fallback en cas d'échec.
-- `statDockReconcile.ts` : signatures, diff, diagnostic des erreurs SDK ; IDs physiques de 57 caractères sous la limite 128, identité logique en métadonnées.
-- `statDockSync.ts` et `statDockAutoSync.ts` : création de plans finaux, validation avant écriture, réconciliation des éléments existants, surveillance permanente côté MJ. Web Locks si disponibles et file locale en secours.
+## Initiative
 
-Les éléments sont attachés et verrouillés. Ne pas revenir à Label (screen-space), aux SVG data URL dynamiques ou aux mutations post-création de Text qui avaient provoqué des disparitions. Les cadres et jauges sont des images statiques ; les états inactifs emploient des PNG réellement désaturés. Les textes des valeurs simples utilisent une ligne AUTO et une espace insécable. La marge de plaque est calibrée empiriquement sur les captures, pas une mesure garantie au pixel.
+### Préparer la rencontre
 
-Le nom du profil (`showNameOnToken`, défaut false) peut être affiché indépendamment, via T dans l'en-tête. S'il est du même côté que le dock, il est placé au-delà de toutes ses lignes ; sinon au bord du token. Un nom de token masqué reste local MJ. Voir la spécification visuelle et la consolidation.
+1. Ajouter les tokens compatibles à Stats, renseigner leur type et éventuellement leurs rôles PV/CA/PVT.
+2. Clic droit → Tactical GM Suite → Ajouter à l'initiative. Modifier le score directement dans la case d'initiative.
+3. Pour un groupe, choisir Ajouter à l'initiative groupée, sélectionner un groupe existant ou en créer un avec son nom et son état initial désactivé/actif. Le groupe possède un score commun, mais ses membres jouent successivement.
+4. Déplier les fiches pour accéder à la désactivation, au masquage de l'initiative et aux notes ; le crayon ouvre la modification. Les actions solo et groupe sont exclusives. Retirer un membre ne supprime pas les autres.
+5. Cliquer sur Démarrer le combat.
 
-## Audio Stats
+### Pendant et après le combat
 
-Audio livré depuis 0.3.89 ; diffusion de salle depuis 0.3.91, réglages par type depuis 0.3.93. 62 PNG effectifs, 63 WAV/MP3 originaux (deux variantes du cœur brisé, alternées). Le catalogue `statTrackerSoundCatalog.json` est exhaustif.
+Le MJ avance ou recule dans les tours et rounds. Les participants désactivés et vaincus ne prennent pas de tour. Le changement de participant déclenche le recentrage de caméra avec zoom conservé et une annonce « À toi de jouer » d'environ trois secondes sur les clients disposant de l'extension. Un tour masqué affiche une annonce neutre aux joueurs, sans recentrage révélant son token.
 
-Préécoute du sélecteur d'icônes : locale, toujours disponible. Pour un changement effectif de valeur/état (bar, counter, readonly, toggle, icon), le son n'est joué que si `soundOnValueChange !== false` ET si `soundByTokenType[token.tokenType] === true`. La préférence individuelle est conservée dans les profils et presets. Les anciens trackers ont cette préférence active ; les catégories silencieuses restent silencieuses. Politique indisponible : silence dans les surfaces principales. Pas de lecture à l'hydratation, à la synchronisation ou lors d'un changement sans effet numérique.
+Le résumé affiche CA, PV puis PVT, ainsi que les Conditions autorisées. Les joueurs voient les valeurs exactes des PJ et PNJ ; pour les autres types, Initiative présente un état de santé qualitatif plutôt que les chiffres. Ce choix n'est pas la politique de visibilité du Stat Dock.
 
-Lecture locale immédiate puis `OBR.broadcast` destination REMOTE ; réception dans le background de chaque client, joueurs et Cast inclus, sans ouverture du panneau. Un ID d'événement + identifiant de connexion évitent les doublons ; aucun URL distant, nom ou valeur transmis. La variante est identique chez les destinataires. Le manifest demande autoplay. Les restrictions navigateur et Cast restent à tester en salle. Attention : une stat privée/MJ dont les deux autorisations sonores sont actives est audible dans toute la salle ; désactiver son option si elle doit rester secrète.
+| Ratio de PV (si maximum valide) | État qualitatif |
+|---|---|
+| ≥ 75 % | En bonne santé |
+| ≥ 50 % et < 75 % | Légèrement blessé |
+| ≥ 25 % et < 50 % | Blessé |
+| > 0 % et < 25 % | Critique |
+| 0 % | Vaincu |
 
-## Séparation Stats / Conditions
+La défaite est dérivée d'une barre PV unique, explicite et de maximum positif. Les soins peuvent restaurer l'éligibilité du participant. Les PVT ne déterminent pas la défaite.
 
-Invariant :
+Désactiver un participant masque son token sur la carte ; sa visibilité précédente est mémorisée et restaurée à la réactivation. Le Stat Dock et les badges d'un token invisible doivent également être retirés. Masquer un participant de l'initiative est une autre commande : elle retire ses informations de la vue joueur sans être une garantie de masquage natif du token.
 
-```text
-Stats      -> token.trackers   -> Stat Dock
-Conditions -> token.conditions -> badges Conditions
-```
+Fin du combat retire les participants marqués vaincus, conserve les survivants et revient au round 1. Retirer un token de Stats retire aussi sa participation à Initiative. Les profils sauvegardés sont conservés.
 
-Les deux systèmes utilisent des services de synchronisation, métadonnées et triggers distincts.
+### Exemple : une rencontre avec des renforts
 
-Une modification Conditions ne doit pas réveiller Stats.
+| Participant | Initiative | État initial |
+|---|---:|---|
+| Archis | 22 | Actif |
+| Groupe Bandits (2 membres) | 18 | Actif |
+| Erys | 15 | Actif |
+| Groupe Renforts (2 membres) | 10 | Désactivé |
 
-## Préchargement des assets
+Archis joue, puis les deux bandits successivement, puis Erys. Les renforts sont ignorés jusqu'à leur réactivation. Si un bandit possède un tracker PV explicite à 0, il ne prend plus de tour ; à la fin du combat il est retiré de la liste, contrairement aux survivants.
 
-Le background permanent précharge les PNG dès que Owlbear est prêt :
+### Raccourcis tactiques du tour
 
-1. Conditions ;
-2. Trackers ;
-3. concurrence limitée.
+Sous l'encadré du tour, le MJ et le joueur lié au participant actif ont accès aux trois boutons :
 
-Le background peut ensuite resynchroniser les overlays à partir des profils embarqués.
+| Bouton | Effet |
+|---|---|
+| Flèches | Bascule les mesures vers les autres participants actifs visibles. |
+| Déplacement | Bascule les trois cercles de mouvement du token actif. |
+| Portée | Ouvre les objets équipés, Poing inclus. Sélectionner un objet affiche ses cercles et ses résultats ; recliquer pour changer d'objet ou masquer la portée. |
 
-## Installation Owlbear
+Les résultats de portée sont directement intégrés à la fiche du participant actif, même repliée. Les raccourcis et les onglets Distance partagent le même état effectif du tour. Les surcharges temporaires sont nettoyées au changement de tour ; les activations permanentes reprennent alors effet. Le ruban vers un point, ses paramètres et les vitesses restent des réglages de token, et ne sont pas automatiquement effacés à chaque tour.
 
-Manifest :
+## Distance
 
-```text
-https://thp21000.github.io/Tactical-GM-Suite/manifest.json
-```
+Les trois onglets de ce module ne listent pas tous les tokens Stats : ils listent les participants d'Initiative associés à un token présent dans la scène. Côté MJ, un participant désactivé reste consultable mais n'est pas mesuré. Les joueurs ne voient que les participants autorisés. Pendant le combat, le participant actif visible est placé en tête et déplié automatiquement ; il devient l'origine par défaut du ruban.
 
-Application :
+Chaque fiche Distance offre trois affichages indépendants :
 
-```text
-https://thp21000.github.io/Tactical-GM-Suite/
-```
+| Bouton | Résultat |
+|---|---|
+| Ruban | Flèche dorée du token vers un point fixe de la carte, distance au milieu. |
+| Distances visibles | Liste triée des autres participants actifs et visibles et de leurs distances. |
+| Flèches sur la carte | Flèches bleues et distances centrales vers ces mêmes participants. |
 
-## Développement
+Pour placer un ruban, cliquer sur Ruban ou Choisir le point de la fiche, puis sélectionner l'outil **Point de mesure Tactical GM** dans la barre Owlbear, mode Placer le point, et cliquer sur la carte. Le mode Choisir le token permet aussi de sélectionner une source contrôlable directement sur la carte. Revenir ensuite à l'outil normal. Le ruban suit le déplacement du token ; son extrémité reste fixe jusqu'à modification. Hors combat, le MJ peut définir une origine via le clic droit. Les anciennes marques origine/cible ne limitent pas les distances automatiques ni la portée par objet.
 
-Développement : Node 22, Python et fonttools 4.55.3 (installation préalable).
+Dans les paramètres de la fiche, choisir centre à centre ou bord à bord, ainsi que cases, pieds, mètres ou pixels. Le mode bord à bord mesure les rectangles englobants ; en l'absence de bords, le centre sert d'estimation. Les flèches relient visuellement les centres même si le libellé utilise les bords. Deux flèches réciproques sont dédoublonnées ; en cas de paramètres différents, une source déterministe fournit la mesure.
+
+**Exemple :** sur une grille de 150 pixels par case et 1,5 m par case, un écart de 450 pixels en ligne droite correspond à 3 cases ou 4,5 m. Activer Flèches depuis Initiative pour afficher cet écart sans ouvrir Distance. Un token décoratif ou un personnage seulement dans Stats n'est pas inclus.
+
+## Déplacement
+
+Déplier un participant pour configurer sa vitesse par action, son unité et le terrain. Chaque profil est indépendant ; les nouveaux profils ont par défaut 6 cases/action, terrain normal. Le bouton Cercles de déplacement affiche trois rayons cumulés, qui suivent le token et restent actifs lorsque la fiche est repliée.
+
+| Action | Couleur | Rayon (vitesse 7,5 m/action, terrain normal) | Terrain difficile |
+|---|---|---:|---:|
+| 1 | Vert | 7,5 m | 3,75 m |
+| 2 | Orange | 15 m | 7,5 m |
+| 3 | Rouge | 22,5 m | 11,25 m |
+
+Formule : rayon = vitesse × nombre d'actions / multiplicateur du terrain (normal ×1, difficile ×2, très difficile ×3). Le terrain est supposé uniforme. Ce sont des cercles géométriques, pas un calcul de chemin réellement praticable.
+
+**Exemple :** Archis se déplace de 7,5 m par action ; Erys de 9 m. Régler chacun séparément. Pendant le tour d'Archis, activer Déplacement dans Initiative : les trois contours de son budget s'affichent. Si une cible est derrière un mur ou si le trajet traverse plusieurs terrains, le MJ doit corriger l'estimation.
+
+## Portée
+
+### Créer la bibliothèque d'objets
+
+Le MJ ouvre Portée → **Gérer les presets de portée**. Une fenêtre permet de créer, renommer et supprimer des catégories, puis de créer, modifier et supprimer leurs objets. Chaque objet contient un nom, un facteur de portée positif en mètres ou Contact, et une description facultative.
+
+**Exemple de bibliothèque personnalisée (non préinstallée) :**
+
+| Catégorie | Nom | Portée | Description |
+|---|---|---|---|
+| Mêlée | Épée | Contact | Attaque de proximité |
+| Armes à distance | Arc d'exemple | 18 m | Facteur de portée de l'exemple |
+| Armes de jet | Javeline d'exemple | 9 m | Attaque de jet |
+
+Dans la fiche du participant, cliquer sur Ajouter un objet et choisir dans la bibliothèque. Le Poing est toujours présent par défaut, Contact, description vide ; il n'est pas supprimable. Les autres objets peuvent être retirés du token. L'objet équipé est une copie de la configuration du preset : modifier ou supprimer celui-ci ne modifie pas les objets déjà équipés.
+
+### Afficher et interpréter les facteurs
+
+Activer Cercles de portée sur un objet, ou utiliser le raccourci Portée d'Initiative. Les cercles indiquent le nom de l'objet, leur limite et le malus. Sous l'objet et dans Initiative pendant le tour, les autres participants visibles sont classés par distance avec facteur et malus, ou Hors portée. Les couleurs correspondent aux zones.
+
+Le calcul numérique suit le modèle des six facteurs de PF2e, actuellement indépendamment du système sélectionné dans Paramètres. Exemple pour un facteur de 18 m :
+
+| Facteur | Distance maximale | Malus d'attaque | Couleur |
+|---|---:|---:|---|
+| 1 | 18 m | 0 | Vert |
+| 2 | 36 m | −2 | Vert clair |
+| 3 | 54 m | −4 | Jaune |
+| 4 | 72 m | −6 | Orange |
+| 5 | 90 m | −8 | Rouge |
+| 6 | 108 m | −10 | Violet |
+| Hors portée | > 108 m | — | Indication hors portée |
+
+Une cible exactement sur une limite appartient au facteur qui se termine à cette limite. Contact représente **une case** (convention de jeu : 1,5 m ou 5 ft), sans malus de portée et sans six cercles. Sur une grille de 5 ft, 1,5 m reste la convention de contact ; les autres portées numériques en mètres utilisent la conversion réelle (1 ft = 0,3048 m). Les valeurs affichées en mètres sont arrondies pour la lecture, mais le classement utilise les distances non arrondies.
+
+**Exemple :** un arc d'exemple de 18 m vise Fumbus à 12 m (facteur 1, 0), Erys à 24 m (facteur 2, −2), Jamir à 45 m (facteur 3, −4) et un archer à 110 m (hors portée). Le malus est informatif : il n'est pas automatiquement soustrait d'un jet. Sélectionner Poing pour voir les cibles au contact. La mesure est centre à centre, sans calcul de ligne de vue, d'allonge selon la taille ou de couverture.
+
+## Exemple de combat complet
+
+Préparation : ajouter Archis et Erys (PJ liés à leurs joueurs), deux bandits (Ennemis) et un PNJ à Stats. Donner à chacun une barre PV explicite et les autres trackers souhaités. Équiper Archis d'un arc d'exemple de 18 m et régler sa vitesse à 7,5 m par action. Ajouter les PJ et le PNJ en solo, les bandits dans un groupe commun. Fixer les scores d'initiative et démarrer.
+
+Pendant le tour d'Archis :
+
+1. Tous les clients concernés reçoivent le focus de tour ; le module Distance sélectionne Archis.
+2. Archis ou le MJ active Déplacement pour visualiser le budget, puis Flèches pour connaître les distances.
+3. Sélectionner Portée → Arc d'exemple. Consulter sous Archis le facteur et le malus de chaque cible ; les joueurs voient aussi ses affichages tactiques autorisés.
+4. Appliquer le jet et les dégâts selon les règles de la table. Le joueur d'Archis peut réduire son compteur de flèches depuis le clic droit Stats de son token.
+5. Le MJ applique une condition si nécessaire et passe au participant suivant. Les affichages temporaires de ce tour disparaissent, sauf affichages permanents sous-jacents.
+
+À la fin, les bandits vaincus sortent d'Initiative. Les survivants, leurs valeurs, leur équipement et leurs vitesses sont conservés.
+
+## Permissions et visibilité
+
+| Fonction | MJ | Joueur lié au token | Autres joueurs |
+|---|---|---|---|
+| Assigner un joueur, suivre un token, gérer les groupes et tours | Oui | Non | Non |
+| Modifier une valeur Stats | Oui | Si `canPlayerEdit` | Non |
+| Modifier les presets, configurations et réglages Stats | Oui | Non | Non |
+| Conditions | Oui | Selon autorisation de salle et droits Owlbear | Selon autorisation de salle et droits Owlbear |
+| Contrôler Distance, vitesse, terrain, cercles et ruban d'un participant visible actif | Oui | Oui, pour son token | Non |
+| Raccourcis du tour | Oui | Pour son token actif | Non |
+| Créer les presets de portée / équiper ou retirer des objets | Oui | Non | Non |
+| Consulter les outils et résultats des PJ visibles | Oui | Oui | Oui |
+| Consulter les outils et résultats non-PJ | Oui | Pour son token lié | Non |
+
+Pour les trackers et conditions, Public, Privé et MJ sont des audiences d'affichage distinctes du droit d'édition. La vue de contrôle Stats du joueur ne montre que ses trackers modifiables ; un tracker autorisé peut y apparaître même s'il n'est pas public sur la carte.
+
+Les outils tactiques de carte sont reconstruits localement pour chaque client. Les sources PJ visibles sont publiques ; les autres sources ne sont visibles que par le MJ et éventuellement le joueur lié. Les cibles joueur sont limitées aux participants actifs, explicitement visibles et non masqués dans Initiative. Le brouillard dynamique n'est pas analysé : ne pas se fier à ce filtre pour cacher une position connue uniquement du MJ. Les métadonnées Owlbear ne constituent pas un coffre confidentiel. Le contrôle natif des tokens et la visibilité propre à Owlbear restent applicables.
+
+## Sauvegarde et duplication
+
+| Données | Stockage |
+|---|---|
+| Assignation, Stats, Conditions, paramètres d'initiative, vitesse, ruban, objets équipés | Métadonnées de chaque token |
+| Participants, groupes, round et tour courant | Métadonnées de salle Initiative |
+| Bibliothèque de portées, presets et réglages Stats | Métadonnées de salle |
+| Préférences personnelles, navigation, onglets, recherche et défilement | Stockage local du navigateur |
+| Affichages temporaires du tour | Profil token, associé à l'ID du token et à la clé du tour ; ancien format de salle encore lu |
+
+Retirer du suivi n'efface pas un profil : le token peut être ajouté de nouveau. La duplication native d'un token copie ses métadonnées si Owlbear les conserve ; les objets équipés et les réglages permanents sont ainsi repris. L'initiative d'une copie doit être ajoutée explicitement ; le choix solo/groupe reste une décision du MJ. Les surcharges de tour ne sont pas valides pour un autre ID de token. Le point fixe du ruban est une coordonnée absolue de la carte : une copie peut donc conserver la même destination.
+
+Ne pas confondre duplication de token, suppression physique de l'objet, retrait du suivi et réinitialisation destructive. Tester les copies dans une salle de test, notamment le partage d'un identifiant de profil Stats historique, avant une duplication en masse. Les anciens presets numériques de portée ne sont pas automatiquement convertis en objets de la nouvelle bibliothèque.
+
+## Dépannage et limites
+
+| Symptôme | Vérification |
+|---|---|
+| Module vide | Vérifier le chargement de la scène ; Stats nécessite le suivi, Distance nécessite Initiative. Côté joueur vérifier le rôle, l'assignation, l'état actif et la visibilité. |
+| Menu Stats absent chez un joueur | Vérifier token suivi et liaison Core à son ID ; vérifier ensuite les trackers autorisés et les permissions natives. |
+| Ruban sans résultat | Choisir le token autorisé, sélectionner l'outil et le mode Placer le point, cliquer sur la carte ; lire la notification de succès/erreur. |
+| Pas de CA/PV/PVT dans Initiative | Vérifier les rôles sémantiques uniques et les types visuels compatibles ; maximum PV positif. |
+| Distance ou portée indéterminée | Vérifier le DPI et l'échelle de la scène (m ou ft). Le logiciel ne fabrique pas une conversion si l'échelle manque. |
+| Son absent | Vérifier le réglage de catégorie, l'option du tracker et les permissions autoplay du navigateur. |
+| Erreur 4003 Rate limited | Limitation de trafic temps réel Owlbear. La 0.4.23 réduit les écritures en écho et les reconstructions redondantes. Sauvegarder si possible les modifications en cours, puis recharger après rétablissement de la connexion ; noter version, rôle, action et moment de l'incident. Si nécessaire isoler l'extension dans une salle de test. |
+| Version ancienne | Consulter le Dashboard et le déploiement GitHub Pages ; après publication, recharger les clients. |
+
+Les limites restantes comprennent la validation multiclient réelle des modifications joueur, du Cast, du masquage/restauration et du trafic prolongé ; l'absence de calcul de brouillard, d'obstacles, de chemins, de couverture, d'allonge ou des diagonales propres aux règles ; l'absence d'automatisation générale des dégâts, jets ou repos ; la traduction partielle de certaines interfaces historiques ; les rendus Stats privés/MJ locaux au MJ ; et des anciens renderers conservés dans le code pour diagnostic. La correction 4003 n'est pas une garantie de disparition de toute déconnexion serveur.
+
+## Développement et documentation
+
+Stack : React, TypeScript, Vite, SDK Owlbear Rodeo, GitHub Pages. Node 22 et Python avec fonttools 4.55.3 (pipeline actuel).
 
 ```bash
 npm ci
@@ -200,54 +334,26 @@ python -m pip install fonttools==4.55.3
 npm run test:stats
 npm run typecheck
 npm run build
-# ou npm run dev
+# Pour développement local :
+npm run dev
 ```
 
-Les hooks predev/prebuild génèrent les PNG/SVG du dock (`dock-v1`), les contours de polices (`name-fonts-v1`, sources Google Fonts épinglées et licences OFL), et les copies audio ASCII (`sounds-v1`). Les fichiers d'origine restent intacts. Le workflow Pages teste, typecheck, compile, envoie puis publie. Le Dashboard affiche la version du manifest et le SHA réel de compilation.
+Les hooks predev/prebuild génèrent les assets du dock, les contours des polices et les copies audio ASCII sans écraser les originaux. Chaque modification de main incrémente le manifest au format major.mineur.correctif, avec mineur et correctif de 00 à 99 (ex. 0.3.99 → 0.4.00). La version d'application est celle du manifest, pas celle de package.json. Le workflow Pages teste, vérifie TypeScript, compile puis déploie.
 
-## Documentation de référence
+### Documentation de référence
 
-- `PROJECT_CONTEXT.md` — état opérationnel + journal de session.
-- `docs/ARCHITECTURE.md` — frontières d’architecture.
-- `docs/LOCALIZATION_AND_SYSTEMS.md` — langue/système/i18n.
-- `docs/TOKEN_PLAYER_ASSIGNMENT.md` — assignation transverse token→joueur.
-- `docs/features/STATS_V2_SPEC.md` — cahier des charges Stats.
-- `docs/stats/README.md` — index technique Stats/Conditions.
-- `docs/stats/STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1.md` — Stat Dock.
-- `docs/stats/CONDITIONS_MASTER_CATALOG_V1.md` — catalogue canonique.
-- `docs/stats/CONDITIONS_RUNTIME_SYNC.md` — overlay Conditions.
-- `docs/stats/CONDITION_DERIVATIONS.md` — moteur de dérivation.
-- `docs/stats/STAT_AUDIO_FEEDBACK_V1.md` — audio livré.
-- `docs/stats/STAT_DOCK_CONSOLIDATION.md` — historique technique.
-- `docs/journal/2026-12-05.md` — journal détaillé du jour.
+| Document | Rôle |
+|---|---|
+| [Contexte projet](PROJECT_CONTEXT.md) | Règles de travail, décisions, dette, reprise du développement |
+| [Architecture](docs/ARCHITECTURE.md) | Entrypoints, données, permissions, synchronisations et frontières |
+| [Initiative et outils tactiques](docs/features/INITIATIVE_AND_RANGE.md) | Contrats métier, mesures, état du tour et persistance |
+| [Stats et Conditions](docs/stats/README.md) | Référence technique et fonctionnelle consolidée |
+| [Stat Dock visuel](docs/stats/STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1.md) | Spécification du rendu |
+| [Catalogue Conditions](docs/stats/CONDITIONS_MASTER_CATALOG_V1.md) | 46 concepts, règles et production d'icônes |
+| [Runtime Conditions](docs/stats/CONDITIONS_RUNTIME_SYNC.md) · [Dérivations](docs/stats/CONDITION_DERIVATIONS.md) | Synchronisation des badges et implications |
+| [Audio Stats](docs/stats/STAT_AUDIO_FEEDBACK_V1.md) · [Prompts d'icônes](docs/stats/Prompt/README.md) | Production et intégration des assets |
+| [Localisation](docs/LOCALIZATION_AND_SYSTEMS.md) · [Assignation](docs/TOKEN_PLAYER_ASSIGNMENT.md) | Contrats transversaux |
+| [Recette](docs/VALIDATION.md) | Scénarios de validation technique et multijoueur |
+| [Journal du 5 décembre](docs/journal/2026-12-05.md) · [Journal du 6 décembre](docs/journal/2026-12-06.md) | Historique, distinct de l'état courant |
 
-## Principes du projet
-
-- garder les modules séparés ;
-- garder `App.tsx` léger ;
-- ne pas créer de `utils` fourre-tout ;
-- ne pas déduire le sens d’un tracker depuis son icône ;
-- garder `canPlayerEdit`, `visibility` et `showOnToken` distincts ;
-- toute nouvelle chaîne visible doit exister en FR et EN ;
-- ne jamais mélanger Stat Dock et Conditions ;
-- exécuter typecheck + build après toute modification de code.
-
-
-## Dashboard et Paramètres — 0.3.95–0.3.96
-
-Refonte du Dashboard en lanceur d’outils réellement navigables, état de session Owlbear (SDK lecture seule), système et version/commit. Suppression des métriques redondantes et de l’ancien aperçu Stats monté sur l’accueil, sans modifier le background permanent. Paramètres : Général (langue, système, thème automatique), Modules, Maintenance (version, liens, rapport technique copiable, reset local confirmé). Les interrupteurs agissent sur les routes et la navigation locale uniquement ; Core reste accessible, Calendar et Loot reportés ne peuvent plus être activés. Les anciens états incohérents sont normalisés. Les services permanents de salle, menus contextuels et données partagées restent actifs. Enregistrement des préférences surveillé, échec visible ; aucun reset des données de jeu. Nouvelles chaînes FR/EN. Tests de politique de navigation et parité des dictionnaires ; recette visuelle/interactions Owlbear restante.
-
-
-## Mémoire de navigation — 0.3.98–0.3.99
-
-La dernière route autorisée, les sous-onglets Stats/Paramètres, le scroll par page et sous-onglet, la recherche Stats, les groupes/fiches/actions intégrées/diagnostics Stats (clé par instance), le type de preset et les sections de réinitialisation/diagnostic, ainsi que l’ouverture du formulaire d’ajout Initiative sont mémorisés dans le navigateur. Les brouillons et confirmations ne sont pas restaurés. Les sélections Distances enregistrent uniquement les IDs de l’origine et des cibles, puis relisent les objets présents et leurs coordonnées dans la scène active ; les IDs absents sont ignorés. Le stockage UI est séparé des données de jeu, et ne restaure aucun droit ni action. Le scroll attend la hauteur du contenu dynamique, et les écritures sont vidées à la sortie/masquage. Une route désactivée revient au Dashboard. Le stockage bloqué utilise une mémoire de document. Pas de synchronisation entre appareils ; recette Owlbear nécessaire. Versions 0.3.98 (mémoire commune) et 0.3.99 (sélection Distances et stabilité des callbacks).
-
-
-## Initiative — 0.3.100–0.3.101
-
-Moteur de combat refactorisé (initiativeEncounter.ts), écritures explicites MJ, file locale et Web Locks inter-frames lorsque disponibles, lecture fraîche des métadonnées ; aucune écriture à l'hydratation. Tri avant premier changement de tour, puis conservation du participant actif par ID. Retrait et changement d'état conservent le tour si possible, saut des inactifs/vaincus, round uniquement modifié par avance/recul explicites ; aucun changement sans participant éligible. Retour borné au round 1. Ajout clic droit Initiative + depuis le background, filtre GM et tokens pris en charge, déduplication par source ; type/nom Stats repris si disponibles. Interface compacte : round et tour, commandes précédent/suivant, ajouter, trier, nouveau combat confirmé, recherche, cartes repliables avec actions et retrait confirmé, formulaires validés, état de chargement/erreur, traduction FR/EN. Vue joueur lecture seule, participants masqués et notes MJ non rendus ; les métadonnées de salle restent partagées (pas de garantie de confidentialité technique). Mémoire UI de recherche, formulaire d'ajout et cartes par ID ; pas de restauration de brouillons/confirmations. Conditions manuelles de la fiche Initiative distinctes du catalogue Stats ; le lien existant entre rounds/rencontre et durée des Conditions est conservé. Pas de modification du Stat Dock. Tests de transitions, déduplication, visibilité, parité linguistique ; recette Owlbear multi-client restante.
-
-
-## Initiative — 0.3.102–0.3.104
-
-Cycle combat ON/OFF. Fin confirmée vide la liste, expire les Conditions liées ; préparation par clic droit avant démarrage (nouvel ID, round 1). Joueurs hors combat : uniquement message. Ajout/retrait uniquement dans Tactical GM Suite, suppression du menu autonome, tri automatique à l’ajout et modification, conservation du tour après progression. Lecture directe des Conditions du profil Stats (permissions et assignation Core), plus d’édition manuelle. Vaincu dérivé d’une barre PV/HP/Points de vie/Hit Points unique, max positif, valeur <=0 ; pas de PVT ou bouclier. Réconciliation permanente et avant mutations, récupération automatique après soins. Interface compacte, navigation des tours empilée à droite, deux actions par ligne. Les anciennes Conditions manuelles Initiative ne sont plus affichées. Recette réelle restante.
+Les anciennes spécifications fusionnées restent consultables dans l'historique Git. Le README est le guide utilisateur canonique ; les documents spécialisés évitent de recopier la totalité de ce guide.

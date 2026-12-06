@@ -1,6 +1,6 @@
 # Automatic condition derivations
 
-Status: runtime design for Tactical GM Suite 0.3.22.
+Status: implemented derivation design; documentation refreshed 6 December 2026 (0.4.24, runtime 0.4.23). Runtime authority: statConditionCatalog.ts and statConditionDerivations.ts.
 
 Scope: D&D 5e 2014 / SRD 5.1 and Pathfinder 2e Remaster / Player Core.
 
@@ -47,7 +47,7 @@ Reference: D&D Basic Rules 2014, Appendix A: Conditions / SRD 5.1.
 | Unconscious | Prone | `on-apply` | Gaining Unconscious makes the creature fall prone. |
 | Dying | Unconscious | `on-apply` | Dying applies Unconscious, but losing Dying at 0 HP can leave the creature Unconscious; it must not be blindly removed with Dying. |
 
-`Dying -> Unconscious` is deliberately modeled conservatively as `on-apply`. Tactical GM Suite does not currently know the token's PF2e HP/death state well enough to decide whether Unconscious must remain or end when Dying changes. The user therefore retains manual control after the automatic application.
+`Dying -> Unconscious` is deliberately modeled conservatively as `on-apply`. Initiative reads explicit HP roles, but Tactical GM Suite does not implement PF2e's full dying/death/recovery rules; it cannot safely decide whether Unconscious must remain or end when Dying changes. The user therefore retains manual control after the automatic application.
 
 Not automated:
 

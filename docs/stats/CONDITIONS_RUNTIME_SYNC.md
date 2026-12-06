@@ -1,6 +1,6 @@
 # Conditions — runtime, cache et overlays
 
-> Mise à jour : **5 décembre 2026**.
+> Mise à jour : **6 décembre 2026 — documentation 0.4.24, code 0.4.23**.
 
 Ce document décrit le runtime actuel des Conditions après la migration vers le catalogue canonique, la séparation stricte avec l’overlay Stats et les dernières passes de géométrie sur token.
 
@@ -84,17 +84,16 @@ L’overlay Stats et l’overlay Conditions sont deux systèmes indépendants.
 
 Une modification de Condition ne doit jamais déclencher une création ou une mise à jour de l’overlay Stats.
 
-`hooks/useStatTokenOverlayAutoSync.ts` ne synchronise que les trackers Stats. Il ignore les changements qui ne concernent que `token.conditions`.
-
-Conditions possède son propre chemin :
+`services/statDockAutoSync.ts` observe les trackers Stats, sans reconstruire le dock pour un changement qui concerne seulement les Conditions. Conditions possède sa propre chaîne :
 
 ```text
-menu Conditions
-→ profil embarqué
+menu Conditions ou réconciliation Initiative
+→ profil embarqué courant
+→ statConditionOverlayAutoSync (background MJ)
 → statConditionOverlayObrSync
 ```
 
-Les changements de durée liés à Initiative passent également directement par le service d’overlay Conditions.
+Le menu et le service de durée n'effectuent plus une seconde reconstruction immédiate. Les changements de rencontre, de round et de composition déclenchent la réconciliation des durées ; les conditions rattachées à la rencontre expirent selon le round ou la fin du combat. Repos est un marqueur à gérer manuellement.
 
 ## 6. Auto-sync géométrique Conditions
 
@@ -109,9 +108,9 @@ Depuis 0.3.87, `statConditionBadgeLayout.ts` calcule le placement ; `statDockOcc
 | Bas | Demi-cercle supérieur |
 | Haut et bas | Colonnes latérales équilibrées |
 
-Les couronnes/colonnes supplémentaires maintiennent les carrés d'icône séparés. Taille nominale : 0,2574 × diamètre du token / DPI ; exception pour un token très aplati avec deux côtés occupés, taille limitée à 80 % de sa hauteur physique. La couronne historique conserve ses 12 badges par anneau et offsets. L'auto-sync observe les changements de conditions, de géométrie et d'occupation, avec debounce de 120 ms et écritures sérialisées. Il ignore les modifications sans changement d'occupation.
+Les couronnes/colonnes supplémentaires maintiennent les carrés d'icône séparés. Taille nominale : 0,2574 × diamètre du token / DPI ; exception pour un token très aplati avec deux côtés occupés, taille limitée à 80 % de sa hauteur physique. La couronne historique conserve ses 12 badges par anneau et offsets. L'auto-sync observe les changements de conditions, de géométrie et d'occupation, avec debounce de 250 ms, écritures groupées et sérialisées, espacement de 200 ms entre sources en attente. Il ignore les modifications sans changement d'occupation.
 
-Services : `statConditionOverlayAutoSync.ts`, `statConditionOverlayObrSync.ts`. File par source, Web Locks si disponibles. Les badges identiques ne sont pas réécrits.
+Services : `statConditionOverlayAutoSync.ts`, `statConditionOverlayObrSync.ts`. File par source, Web Locks si disponibles. Les badges identiques ne sont pas réécrits. Les opérations ajout, modification et suppression sont regroupées par audience. Un token invisible entraîne le retrait des badges sans effacer les conditions, puis reconstruction lors du retour de visibilité.
 
 ## 7. Géométrie actuelle
 
@@ -141,7 +140,7 @@ gm
 
 Les badges `public` sont écrits dans les items de scène partagés. Les badges non publics passent par la surface locale appropriée au MJ.
 
-Cette audience est indépendante des permissions d’édition des trackers Stats.
+Cette audience est indépendante des permissions d’édition des trackers Stats. Les badges privés et MJ restent locaux au MJ ; leur rendu propriétaire côté joueur n'est pas garanti. Le menu Conditions joueur est gouverné par allowPlayerConditions (false par défaut) et les permissions natives Owlbear, et non par une restriction générale canPlayerEdit.
 
 ## 11. Invariants
 
@@ -155,22 +154,6 @@ Cette audience est indépendante des permissions d’édition des trackers Stats
 - les badges suivent proportionnellement les changements de taille du token ;
 - le niveau reste consultable dans le menu mais n’est pas imprimé sur le token.
 
-## 12. Tests terrain recommandés
+## 12. Validation
 
-Avant une nouvelle grosse évolution Conditions :
-
-1. token 0,5 / 1 / 2 / 3 cases avec mêmes conditions ;
-2. resize répété dans les deux sens ;
-3. 1, 2, 4, 8, 12 et plus de 12 conditions ;
-4. audiences `public/private/gm` ;
-5. changement de scène ;
-6. refresh complet sans ouvrir le popover ;
-7. conditions sur token non suivi ;
-8. Rounds/Rencontre avec Initiative ;
-9. vérifier qu’une modification Conditions ne crée jamais l’overlay Stats.
-
-## 13. Recette complémentaire depuis 0.3.88
-
-- Afficher/retirer Stats en haut et bas ; nom seul, nom + dock même côté, côtés opposés.
-- Vérifier les badges publics et locaux, resize atypique, changements de scène et copies, absence de boucle de synchronisation.
-- Les tests géométriques passent ; la recette Owlbear reste à documenter.
+Les tests de géométrie, dérivation et normalisation sont automatisés. La [recette commune](../VALIDATION.md) regroupe les scénarios réels : tailles, audiences, copies, changement de scène, durées, masquage, modifications joueur, coordination dock/nom et trafic. La CI seule ne démontre pas la stabilité en salle.

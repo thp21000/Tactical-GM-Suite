@@ -1,7 +1,7 @@
 # STAT_TOKEN_OVERLAY_VISUAL_SPEC_V1
 
 > Statut : **direction visuelle validée / implémentation active, stabilisation technique en cours**  
-> Date de remise à niveau : **5 décembre 2026**  
+> Date de remise à niveau : **6 décembre 2026 — documentation 0.4.24, code 0.4.23**  
 > Portée : affichage des **trackers Stats sur les tokens Owlbear Rodeo uniquement**.  
 > Hors périmètre : Conditions, édition directe depuis le token, automatisation de règles.
 
@@ -280,33 +280,19 @@ Ne pas réintroduire un renderer `Label` global pour résoudre un problème d’
 
 # 18. État de validation
 
-La CI de la version fonctionnelle 0.3.93 est verte (46 tests, typecheck, build, upload, déploiement ; [run 47548241982](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47548241982)). Le checkpoint documentaire 0.3.94 n'ajoute pas de fonctionnalité. Une CI verte ne constitue pas un test de salle.
+La CI du correctif 0.4.23 est verte ([run 47585838861](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47585838861)). Le rendu réel, les audiences, les copies et le trafic prolongé nécessitent la [recette commune](../VALIDATION.md). Les résultats de CI ne constituent pas une validation de salle.
 
-À valider en conditions réelles : refresh/scène/copies/retrait, absence de scintillement, zoom et tailles 0,5/1/2/3 cases, longues valeurs/noms, audiences (privé propriétaire à confirmer), overflow, persistance de l'ordre et du scroll, polices thématiques/accents/fond/positions, redistribution Conditions pendant l'apparition/disparition du dock, diffusion des sons MJ/joueurs/Cast et autoplay, respect des deux niveaux de mute. Les captures et retours utilisateur ont validé plusieurs ajustements de densité et d'interface, pas une matrice exhaustive.
-
-Dette : retirer les anciens renderers seulement après recette ; nettoyage dernière copie ; traduction FR/EN des nouveaux libellés actuellement codés en français ; ligatures complexes des noms thématiques non prises en charge ; marge des plaques calibrée empiriquement. Calendar et Loot Table restent reportés.
+Depuis 0.4.22, les overlays d'un token invisible doivent être retirés puis reconstruits à sa réactivation. Depuis 0.4.23, le background est l'unique auto-renderer actif ; les reconstructions sont regroupées (250 ms) et espacées (200 ms entre sources en attente). Voir [Stats](README.md) et [Architecture](../ARCHITECTURE.md).
 
 # 19. Séparation avec Conditions
 
-Les Conditions conservent leur propre overlay de médaillons PNG, sans chiffre de niveau sur la scène. Leur moteur ne crée jamais le Stat Dock.
-
-Depuis 0.3.87, `statConditionBadgeLayout.ts` calcule le placement ; `statDockOccupancy.ts` observe les objets Stats/nom réellement présents dans les scènes publique et locale. Le champ `dockSide` indique leur côté ; pour les éléments anciens, repli sur les réglages de salle.
-
-| Occupation | Placement |
-|---|---|
-| Aucune | Couronne historique |
-| Haut | Demi-cercle inférieur |
-| Bas | Demi-cercle supérieur |
-| Haut et bas | Colonnes latérales équilibrées |
-
-Les couronnes/colonnes supplémentaires maintiennent les carrés d'icône séparés. Taille nominale : 0,2574 × diamètre du token / DPI ; exception pour un token très aplati avec deux côtés occupés, taille limitée à 80 % de sa hauteur physique. La couronne historique conserve ses 12 badges par anneau et offsets. L'auto-sync observe les changements de conditions, de géométrie et d'occupation, avec debounce de 120 ms et écritures sérialisées. Il ignore les modifications sans changement d'occupation.
+Les médaillons Conditions sont distincts du Stat Dock et ne déclenchent pas son rendu. Le layout Conditions observe l'occupation réelle des côtés par le dock et le nom. Les règles de placement et de synchronisation sont maintenues dans [Runtime Conditions](CONDITIONS_RUNTIME_SYNC.md).
 
 # 20. Références
 
 - `PROJECT_CONTEXT.md`
 - `docs/ARCHITECTURE.md`
 - `docs/stats/README.md`
-- `docs/features/STATS_V2_SPEC.md`
 - `src/features/stats/services/statTokenOverlayObrSync.ts`
 - `src/features/stats/services/statTokenOverlayObrSyncV12.ts`
 - `src/features/stats/services/statTokenOverlayObrSyncV17.ts`

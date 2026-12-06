@@ -1,0 +1,47 @@
+# Recette et validation
+
+Documentation 0.4.24. Cette liste décrit les scénarios à vérifier, pas des résultats acquis. La CI de 0.4.23 (correctif trafic) est verte : [run 47585838861](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47585838861).
+
+## Validation automatisée
+
+Node 22, Python et fonttools 4.55.3. Exécuter npm ci, npm run test:stats, npm run typecheck, npm run build. Le workflow Pages réalise les tests, le typecheck, le build et le déploiement. Vérifier que le Dashboard expose version et SHA correspondant au déploiement. Ne pas confondre tests de modèle, rendu SDK réel et validation réseau.
+
+## Recette réelle
+
+Utiliser une salle de test, une scène métrique et une en pieds, un MJ et au moins deux clients joueurs distincts ; Cast si disponible. Préparer un PJ lié à chaque joueur, un PNJ, un ennemi et un groupe désactivé. Noter version, navigateur, rôle, scène, scénario, résultat attendu/réel. Aucun test destructif sur la salle de campagne principale.
+
+| Domaine | Scénario | Résultat attendu à vérifier |
+|---|---|---|
+| Dashboard | Changer langue/système, route, onglet, recherche, scroll ; recharger | Préférences locales restaurées, contexte de salle intact |
+| Core | Lier/délier, joueur hors ligne, homonymes, copie | ID prioritaire ; assignation vide persistante ; permissions correctes |
+| Stats | Cinq types, valeurs négatives, max, drag/calcul, ordre, titre | Rendu et normalisation corrects, ordre repris dans menu/dock |
+| Presets | Ajouter/modifier/réinitialiser modèle puis appliquer sur token | Aucun écrasement rétroactif des valeurs existantes |
+| Stats joueur | Modifier PV/PVT/compteur/toggle depuis panneau et clic droit | Valeurs répercutées MJ, token et Initiative ; trackers interdits non modifiables |
+| Concurrence | Deux clients modifient rapidement le même token | Pas d'écrasement silencieux ni retour à une ancienne valeur ; consigner les écarts |
+| Dock | Zoom, 0,5/1/2/3 cases, token aplati, noms longs, accents et polices | Alignement, lisibilité, absence de scintillement et objets résiduels |
+| Dock | Plus de six trackers par audience, nom haut/bas, fond et titre | Overflow et occupation corrects ; aucun texte disparu |
+| Audiences | Public/private/gm, permission d'édition distincte | Projection UI cohérente ; distinguer privé local MJ et rendu propriétaire non acquis |
+| Conditions | Token suivi/non suivi, plusieurs badges et valeurs, dérivations | Indépendance des trackers ; badge sans niveau imprimé ; sources multiples correctes |
+| Conditions | Rounds, Rencontre, Repos ; changement de tour/round, fin | Expiration attendue ; repos manuel |
+| Conditions | Activer autorisation joueur, modifier depuis client joueur | Profil et badges synchronisés ; respecter les droits natifs |
+| Conditions | 1/2/4/8/12/>12 badges, haut/bas et nom/dock opposés | Placement sans chevauchement excessif ; aucune création de dock par Conditions |
+| Initiative | Score inline, groupes, ajout/retrait, désactivation et réactivation | Ordre cohérent ; un score par groupe ; état et visibilité d'origine restaurés |
+| Initiative | PV explicites à 0, soins, fin de combat, rôle ambigu | Vaincu ignoré, soins restaurent ; fin retire les vaincus seuls ; ambiguïté non inférée |
+| Initiative | Changement de tour, retour, round, membre de groupe, refresh | Annonce et caméra sur tous les clients autorisés ; zoom conservé ; pas de replay au refresh |
+| Masquage | Désactiver solo/groupe avec dock et badges | Plus aucun affichage résiduel ; restauration correcte, y compris token auparavant masqué |
+| Distance | Stats seul puis Initiative ; participants masqués ; ruban via ses deux modes | Seuls participants concernés, ruban mesuré et actualisé, point fixe conservé |
+| Distance | Flèches simultanées, mouvements, unités et grille inconnue | Dédoublonnage, unités cohérentes, aucun affichage joueur d'un participant masqué |
+| Déplacement | 7,5 m/action, terrain ×1/2/3, différents tokens | Trois rayons corrects ; indépendance des profils et suivi du token |
+| Portée | CRUD catégorie/objet ; équiper, modifier preset, retirer | Instantanés équipés préservés ; Poing permanent |
+| Portée | Contact et limites des six facteurs, au-delà, échelle absente | 0/-2/-4/-6/-8/-10, hors portée ou indéterminé selon cas |
+| Tour tactique | Raccourcis MJ/joueur lié, changer objet, changer tour | Focus, résultats sous participant, surcharges temporaires nettoyées |
+| Partage | PJ/ennemi/PNJ liés/non liés, deux clients et Cast | Overlays PJ visibles aux joueurs ; non-PJ limités ; pas de fuite par masquage explicite |
+| Persistance | Retrait/réajout Stats et Initiative, copie, changement de scène | Données permanentes préservées, états temporaires non transférés, absence d'orphelins |
+| Audio | Préécoute, modification, mute catégorie/individuel, refresh, Cast | Son autorisé une fois, même variante, aucun son de sync, autoplay à vérifier |
+| Maintenance | Réinitialiser préférences locales, puis Stats dans salle jetable | Effets distincts et confirmations, aucun reset accidentel |
+
+## Stabilité temps réel — priorité 4003
+
+La 0.4.23 supprime plusieurs écritures inutiles ; la cause exacte et la limite serveur du 4003 ne sont pas mesurées. Faire une session prolongée représentative avec déplacements, modifications rapides Stats/Conditions, groupes, changements de tour, overlays activés et panneau fermé/ouvert. Observer également une période sans action. Noter toute répétition de requêtes/écritures, erreurs console et déconnexion avec version, heure et action. Comparer, si nécessaire, une salle isolée avec extension désactivée. Ne pas attribuer automatiquement un incident serveur à l'extension. Ne pas générer une charge agressive pour provoquer artificiellement une limitation.
+
+Les limites actuelles restent listées dans le [README](../README.md#dépannage-et-limites) et le [contexte](../PROJECT_CONTEXT.md).
