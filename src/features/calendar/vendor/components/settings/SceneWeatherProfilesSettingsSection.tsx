@@ -1,3 +1,4 @@
+import {uiMemory} from "../../../../../core/storage/uiMemory";
 import { useState, type CSSProperties } from "react";
 import type { CalendarProject, SceneWeatherProfile, WeatherState, WeatherTrendKind, WindDirection } from "../../domain/types";
 import { isSceneWeatherProfileEmpty, createDefaultSceneWeatherProfile } from "../../calendar/sceneWeather";
@@ -41,8 +42,10 @@ export const SceneWeatherProfilesSettingsSection = ({ project, onProjectUpdate, 
   const profiles = project.sceneWeatherProfiles ?? [];
   const [defaultProfilesMessage, setDefaultProfilesMessage] = useState<string | null>(null);
   const [expandedProfileIds, setExpandedProfileIds] = useState<Record<string, boolean>>({});
-  const setProfileOpen = (profileId: string, open: boolean) => setExpandedProfileIds((current) => ({ ...current, [profileId]: open }));
-  const toggleProfile = (profileId: string) => setExpandedProfileIds((current) => ({ ...current, [profileId]: !current[profileId] }));
+  const profileKey=(id:string)=>"calendar/sceneProfile/"+id;
+  const profileOpen=(id:string)=>expandedProfileIds[id]??(uiMemory.read(profileKey(id))===true);
+  const setProfileOpen = (profileId: string, open: boolean) => {uiMemory.write(profileKey(profileId),open);setExpandedProfileIds(current=>({...current,[profileId]:open}));};
+  const toggleProfile = (profileId: string) => setProfileOpen(profileId,!profileOpen(profileId));
   const addProfile = () => {
     const nextProfile = createDefaultSceneWeatherProfile(project);
     onProjectUpdate({ ...project, sceneWeatherProfiles: [...profiles, nextProfile] });
@@ -74,7 +77,7 @@ export const SceneWeatherProfilesSettingsSection = ({ project, onProjectUpdate, 
     {defaultProfilesMessage ? <div style={{ fontSize: 12, color: "#a7f3d0" }}>{defaultProfilesMessage}</div> : null}
     {profiles.length === 0 ? <div style={{ fontSize: 12, color: "#9ca3af" }}>{t(project.locale, "common.empty")}</div> : null}
     {profiles.map((profile) => {
-      const isProfileOpen = expandedProfileIds[profile.id] === true;
+      const isProfileOpen = profileOpen(profile.id);
       return <div key={profile.id} style={profileCardStyle}>
         <div style={profileHeaderStyle}>
           <button type="button" onClick={() => toggleProfile(profile.id)} style={profileHeaderButtonStyle}>
@@ -91,12 +94,12 @@ export const SceneWeatherProfilesSettingsSection = ({ project, onProjectUpdate, 
         </div>
         {isProfileOpen ? <div style={profileContentStyle}>
       {isSceneWeatherProfileEmpty(profile) ? <div style={{ color: "#fbbf24", fontSize: 12, marginBottom: 6 }}>{t(project.locale, "sceneWeather.emptyProfileWarning")}</div> : null}
-      <CollapsibleSection title={t(project.locale, "sceneWeather.generalSection")}>
+      <CollapsibleSection title={t(project.locale, "sceneWeather.generalSection")} storageKey={`sceneWeather.generalSection.${profile.id}`}>
         <label style={{ display: "block" }}><FieldLabel label={t(project.locale, "seasons.name")} help={t(project.locale, "sceneWeather.help.name")} /><input value={profile.name} onChange={(event) => onProjectUpdate(patchProfile(project, profile.id, { name: event.target.value }))} style={inputStyle} /></label>
         <label style={{ display: "block" }}><FieldLabel label={t(project.locale, "seasons.icon")} help={t(project.locale, "sceneWeather.help.icon")} /><input value={profile.icon ?? ""} onChange={(event) => onProjectUpdate(patchProfile(project, profile.id, { icon: event.target.value || undefined }))} style={inputStyle} /></label>
         <NumericInput label={t(project.locale, "sceneWeather.transitionMinutes")} help={t(project.locale, "sceneWeather.help.transitionMinutes")} value={profile.transitionMinutes} onChange={(value) => onProjectUpdate(patchProfile(project, profile.id, { transitionMinutes: value }))} inputStyle={inputStyle} />
       </CollapsibleSection>
-      <CollapsibleSection title={t(project.locale, "sceneWeather.biomeSection")}>
+      <CollapsibleSection title={t(project.locale, "sceneWeather.biomeSection")} storageKey={`sceneWeather.biomeSection.${profile.id}`}>
         <label style={{ display: "block" }}><FieldLabel label={t(project.locale, "sceneWeather.forceBiome")} help={t(project.locale, "sceneWeather.help.forceBiome")} />
           <select value={profile.forceBiomeId ?? ""} onChange={(event) => onProjectUpdate(patchProfile(project, profile.id, { forceBiomeId: (event.target.value || undefined) as SceneWeatherProfile["forceBiomeId"] }))} style={inputStyle}>
             <option value="">{t(project.locale, "sceneWeather.noBiomeOverride")}</option>
@@ -104,25 +107,25 @@ export const SceneWeatherProfilesSettingsSection = ({ project, onProjectUpdate, 
           </select>
         </label>
       </CollapsibleSection>
-      <CollapsibleSection title={t(project.locale, "sceneWeather.skySection")}>
+      <CollapsibleSection title={t(project.locale, "sceneWeather.skySection")} storageKey={`sceneWeather.skySection.${profile.id}`}>
         <label style={{ display: "block" }}><FieldLabel label={t(project.locale, "weatherOverride.state")} help={t(project.locale, "sceneWeather.help.state")} /><select value={profile.override.state ?? ""} onChange={(event) => onProjectUpdate(patchOverride(project, profile, { state: (event.target.value || undefined) as WeatherState | undefined }))} style={inputStyle}><option value="" />{weatherStates.map((state) => <option key={state} value={state}>{getWeatherStateLabel(project, state)}</option>)}</select></label>
         <label style={{ display: "block" }}><FieldLabel label={t(project.locale, "weatherOverride.dominantState")} help={t(project.locale, "sceneWeather.help.dominantState")} /><select value={profile.override.dominantState ?? ""} onChange={(event) => onProjectUpdate(patchOverride(project, profile, { dominantState: (event.target.value || undefined) as WeatherState | undefined }))} style={inputStyle}><option value="" />{weatherStates.map((state) => <option key={state} value={state}>{getWeatherStateLabel(project, state)}</option>)}</select></label>
         <label style={{ display: "block" }}><FieldLabel label={t(project.locale, "weather.trend")} help={t(project.locale, "sceneWeather.help.trend")} /><select value={profile.override.trendKind ?? ""} onChange={(event) => onProjectUpdate(patchOverride(project, profile, { trendKind: (event.target.value || undefined) as WeatherTrendKind | undefined }))} style={inputStyle}><option value="" />{trendKinds.map((trend) => <option key={trend} value={trend}>{getWeatherTrendLabel(project, trend)}</option>)}</select></label>
       </CollapsibleSection>
-      <CollapsibleSection title={t(project.locale, "sceneWeather.temperatureSection")}>
+      <CollapsibleSection title={t(project.locale, "sceneWeather.temperatureSection")} storageKey={`sceneWeather.temperatureSection.${profile.id}`}>
         <NumericInput label={t(project.locale, "weatherOverride.temperature")} help={t(project.locale, "sceneWeather.help.temperature")} value={profile.override.temperature} onChange={(value) => onProjectUpdate(patchOverride(project, profile, { temperature: value }))} inputStyle={inputStyle} />
         <NumericInput label={t(project.locale, "sceneWeather.dailyMinTemperature")} help={t(project.locale, "sceneWeather.help.dailyMinTemperature")} value={profile.override.dailyMinTemperature} onChange={(value) => onProjectUpdate(patchOverride(project, profile, { dailyMinTemperature: value }))} inputStyle={inputStyle} />
         <NumericInput label={t(project.locale, "sceneWeather.dailyMaxTemperature")} help={t(project.locale, "sceneWeather.help.dailyMaxTemperature")} value={profile.override.dailyMaxTemperature} onChange={(value) => onProjectUpdate(patchOverride(project, profile, { dailyMaxTemperature: value }))} inputStyle={inputStyle} />
       </CollapsibleSection>
-      <CollapsibleSection title={t(project.locale, "sceneWeather.rainSection")}>
+      <CollapsibleSection title={t(project.locale, "sceneWeather.rainSection")} storageKey={`sceneWeather.rainSection.${profile.id}`}>
         <NumericInput label={t(project.locale, "weatherOverride.rain")} help={t(project.locale, "sceneWeather.help.rain")} value={profile.override.rain} onChange={(value) => onProjectUpdate(patchOverride(project, profile, { rain: value }))} inputStyle={inputStyle} />
         <NumericInput label={t(project.locale, "sceneWeather.dailyRainTotal")} help={t(project.locale, "sceneWeather.help.dailyRainTotal")} value={profile.override.dailyRainTotal} onChange={(value) => onProjectUpdate(patchOverride(project, profile, { dailyRainTotal: value }))} inputStyle={inputStyle} />
       </CollapsibleSection>
-      <CollapsibleSection title={t(project.locale, "sceneWeather.windSection")}>
+      <CollapsibleSection title={t(project.locale, "sceneWeather.windSection")} storageKey={`sceneWeather.windSection.${profile.id}`}>
         <NumericInput label={t(project.locale, "weatherOverride.wind")} help={t(project.locale, "sceneWeather.help.windSpeed")} value={profile.override.windSpeed} onChange={(value) => onProjectUpdate(patchOverride(project, profile, { windSpeed: value }))} inputStyle={inputStyle} />
         <label style={{ display: "block" }}><FieldLabel label={t(project.locale, "weatherOverride.windDirection")} help={t(project.locale, "sceneWeather.help.windDirection")} /><select value={profile.override.windDirection ?? ""} onChange={(event) => onProjectUpdate(patchOverride(project, profile, { windDirection: (event.target.value || undefined) as WindDirection | undefined }))} style={inputStyle}><option value="" />{windDirections.map((direction) => <option key={direction} value={direction}>{direction}</option>)}</select></label>
       </CollapsibleSection>
-      <CollapsibleSection title={t(project.locale, "sceneWeather.noteSection")}>
+      <CollapsibleSection title={t(project.locale, "sceneWeather.noteSection")} storageKey={`sceneWeather.noteSection.${profile.id}`}>
         <label style={{ display: "block" }}><FieldLabel label={t(project.locale, "weatherOverride.gmNote")} help={t(project.locale, "sceneWeather.help.gmNote")} /><textarea value={profile.override.gmNote ?? ""} onChange={(event) => onProjectUpdate(patchOverride(project, profile, { gmNote: event.target.value || undefined }))} style={{ ...inputStyle, minHeight: 56 }} /></label>
       </CollapsibleSection>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>

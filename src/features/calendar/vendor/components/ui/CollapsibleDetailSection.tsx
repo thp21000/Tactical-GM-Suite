@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import {type ReactNode} from "react";
+import {useRememberedFlag} from "../../../../../shared/hooks/useRememberedUi";
 
 type CollapsibleTone = "default" | "gm" | "warning" | "success";
 
@@ -11,6 +12,7 @@ const toneStyles: Record<CollapsibleTone, { background: string; borderColor: str
 
 export const CollapsibleDetailSection = ({
   title,
+  memoryKey,
   children,
   defaultOpen = false,
   empty = false,
@@ -18,13 +20,14 @@ export const CollapsibleDetailSection = ({
   tone = "default"
 }: {
   title: string;
+  memoryKey?: string;
   children: ReactNode;
   defaultOpen?: boolean;
   empty?: boolean;
   meta?: string;
   tone?: CollapsibleTone;
 }) => {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const [isOpen, setIsOpen] = useRememberedFlag("calendar/detail/"+(memoryKey??title),defaultOpen);
   const sectionTone = toneStyles[tone];
 
   return (

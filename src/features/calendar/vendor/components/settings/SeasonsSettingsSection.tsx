@@ -37,7 +37,7 @@ export const SeasonsSettingsSection = ({ project, onProjectUpdate, inputStyle }:
             </Field>
             <Field label={t(project.locale, "seasons.endDay")}><input type="number" min={1} value={season.end.dayOfMonth} onChange={(e) => patchSeason(season, { end: { ...season.end, dayOfMonth: Number(e.target.value) } })} style={inputStyle} /></Field>
           </div>
-          <CollapsibleSection title={t(project.locale, "seasons.weatherModifier")}>
+          <CollapsibleSection title={t(project.locale, "seasons.weatherModifier")} storageKey="seasons.weatherModifier">
             <SeasonWeatherModifierEditor
               locale={project.locale}
               units={units}

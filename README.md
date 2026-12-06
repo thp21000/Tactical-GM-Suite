@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.31 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.32 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.31. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.32. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -391,3 +391,7 @@ Les anciennes spécifications fusionnées restent consultables dans l'historique
 ### Traductions
 
 Les fichiers `src/i18n/locales/fr.json` et `en.json` centralisent les chaînes de l'interface. Voir [ajouter une langue](docs/LOCALIZATION_AND_SYSTEMS.md#ajouter-une-langue). Les données saisies par le MJ restent inchangées.
+
+## Sauvegardes JSON
+
+Dans Statistiques → Réglages, Distances et Initiative, ouvrir Importer / Exporter pour sauvegarder ou restaurer le module. Dans Paramètres → Général, la même section sauvegarde l’ensemble des modules, y compris les bibliothèques de butin et le calendrier privé de la salle. Les sauvegardes incluent les métadonnées de la salle et des tokens de la scène ouverte ainsi que les préférences locales prises en charge. Restaurer dans la salle d’origine avec les tokens et la carte d’origine présents, hors combat actif. Le fichier ne contient ni cartes ni images Owlbear ni les autres scènes non chargées. Voir [Sauvegardes](docs/features/BACKUP.md).

@@ -1,3 +1,4 @@
+import {BackupPanel} from "../../shared/components/BackupPanel";
 import {useRememberedChoice} from "../../shared/hooks/useRememberedUi";
 import {SlidersHorizontal, Layers, Wrench} from "lucide-react";
 import type {ModuleStateMap} from "../../core/modules/moduleState";
@@ -27,6 +28,7 @@ export function SettingsPage({obr,moduleStates,onToggleModule,onReset,theme}:Pro
     {storageStatus==="error"?<p className="core-ws-error" role="alert">{t("settings.workspace.storageError")}</p>:null}
     {view==="general"?<>
       <section className="core-ws-surface core-ws-section"><h2>{t("settings.general.sectionTitle")}</h2><SettingsGeneralSection/></section>
+      <BackupPanel scope="all"/>
       <section className="core-ws-surface core-ws-section"><h2>{t("settings.workspace.appearance")}</h2><SettingsAppearanceSection theme={theme}/></section>
     </>:null}
     {view==="modules"?<section className="core-ws-section"><h2>{t("settings.workspace.modules")}</h2><SettingsModulesSection moduleStates={moduleStates} onToggleModule={onToggleModule}/></section>:null}

@@ -127,35 +127,35 @@ export const BiomeProfileEditor = ({
 
   return (
     <>
-      <CollapsibleSection title={t(locale, "weatherProfile.temperatureGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.temperatureGroup")} storageKey="weatherProfile.temperatureGroup">
         <div style={gridStyle}>
           <NumericField label={t(locale, "weatherProfile.temperatureMin")} help={t(locale, "weatherProfile.help.temperatureMin")} value={profile.temperature.min} onChange={(value) => patchRange("temperature", "min", value)} inputStyle={inputStyle} allowNegative toDisplay={displayTemperature} fromDisplay={storeTemperature} suffix={units.temperature} />
           <NumericField label={t(locale, "weatherProfile.temperatureAverage")} help={t(locale, "weatherProfile.help.temperatureAverage")} value={profile.temperature.average} onChange={(value) => patchRange("temperature", "average", value)} inputStyle={inputStyle} allowNegative toDisplay={displayTemperature} fromDisplay={storeTemperature} suffix={units.temperature} />
           <NumericField label={t(locale, "weatherProfile.temperatureMax")} help={t(locale, "weatherProfile.help.temperatureMax")} value={profile.temperature.max} onChange={(value) => patchRange("temperature", "max", value)} inputStyle={inputStyle} allowNegative toDisplay={displayTemperature} fromDisplay={storeTemperature} suffix={units.temperature} />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.rainGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.rainGroup")} storageKey="weatherProfile.rainGroup">
         <div style={gridStyle}>
           <NumericField label={t(locale, "weatherProfile.rainMin")} help={t(locale, "weatherProfile.help.rainMin")} value={profile.rain.min} onChange={(value) => patchRange("rain", "min", value)} inputStyle={inputStyle} toDisplay={displayRain} fromDisplay={storeRain} suffix={units.rain} />
           <NumericField label={t(locale, "weatherProfile.rainAverage")} help={t(locale, "weatherProfile.help.rainAverage")} value={profile.rain.average} onChange={(value) => patchRange("rain", "average", value)} inputStyle={inputStyle} toDisplay={displayRain} fromDisplay={storeRain} suffix={units.rain} />
           <NumericField label={t(locale, "weatherProfile.rainMax")} help={t(locale, "weatherProfile.help.rainMax")} value={profile.rain.max} onChange={(value) => patchRange("rain", "max", value)} inputStyle={inputStyle} toDisplay={displayRain} fromDisplay={storeRain} suffix={units.rain} />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.dailyRainGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.dailyRainGroup")} storageKey="weatherProfile.dailyRainGroup">
         <div style={gridStyle}>
           <NumericField label={t(locale, "weatherProfile.dailyRainMin")} help={t(locale, "weatherProfile.help.dailyRainMin")} value={profile.dailyRain.min} onChange={(value) => patchRange("dailyRain", "min", value)} inputStyle={inputStyle} toDisplay={displayRain} fromDisplay={storeRain} suffix={units.rain} />
           <NumericField label={t(locale, "weatherProfile.dailyRainAverage")} help={t(locale, "weatherProfile.help.dailyRainAverage")} value={profile.dailyRain.average} onChange={(value) => patchRange("dailyRain", "average", value)} inputStyle={inputStyle} toDisplay={displayRain} fromDisplay={storeRain} suffix={units.rain} />
           <NumericField label={t(locale, "weatherProfile.dailyRainMax")} help={t(locale, "weatherProfile.help.dailyRainMax")} value={profile.dailyRain.max} onChange={(value) => patchRange("dailyRain", "max", value)} inputStyle={inputStyle} toDisplay={displayRain} fromDisplay={storeRain} suffix={units.rain} />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.windGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.windGroup")} storageKey="weatherProfile.windGroup">
         <div style={gridStyle}>
           <NumericField label={t(locale, "weatherProfile.windMin")} help={t(locale, "weatherProfile.help.windMin")} value={profile.windSpeed.min} onChange={(value) => patchRange("windSpeed", "min", value)} inputStyle={inputStyle} toDisplay={displayWind} fromDisplay={storeWind} suffix={units.windSpeed} />
           <NumericField label={t(locale, "weatherProfile.windAverage")} help={t(locale, "weatherProfile.help.windAverage")} value={profile.windSpeed.average} onChange={(value) => patchRange("windSpeed", "average", value)} inputStyle={inputStyle} toDisplay={displayWind} fromDisplay={storeWind} suffix={units.windSpeed} />
           <NumericField label={t(locale, "weatherProfile.windMax")} help={t(locale, "weatherProfile.help.windMax")} value={profile.windSpeed.max} onChange={(value) => patchRange("windSpeed", "max", value)} inputStyle={inputStyle} toDisplay={displayWind} fromDisplay={storeWind} suffix={units.windSpeed} />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.traitsGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.traitsGroup")} storageKey="weatherProfile.traitsGroup">
         <div style={twoColGridStyle}>
           <NumericField label={t(locale, "weatherProfile.stability")} help={t(locale, "weatherProfile.help.stability")} value={profile.traits.stability} onChange={(value) => patchTrait("stability", value)} inputStyle={inputStyle} min={0} max={1} displayMultiplier={100} storeDivisor={100} suffix="%" />
           <NumericField label={t(locale, "weatherProfile.precipitationChance")} help={t(locale, "weatherProfile.help.precipitationChance")} value={profile.traits.precipitationChance} onChange={(value) => patchTrait("precipitationChance", value)} inputStyle={inputStyle} min={0} max={1} displayMultiplier={100} storeDivisor={100} suffix="%" />
@@ -165,7 +165,7 @@ export const BiomeProfileEditor = ({
           <NumericField label={t(locale, "weatherProfile.windVariability")} help={t(locale, "weatherProfile.help.windVariability")} value={profile.traits.windVariability} onChange={(value) => patchTrait("windVariability", value)} inputStyle={inputStyle} min={0} max={1} displayMultiplier={100} storeDivisor={100} suffix="%" />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.stateWeightsGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.stateWeightsGroup")} storageKey="weatherProfile.stateWeightsGroup">
         <div style={twoColGridStyle}>
           {WEATHER_STATES.map((state) => {
             const stateLabel = project ? getWeatherStateLabel(project, state) : t(locale, `weather.state.${state}`);
@@ -207,35 +207,35 @@ export const SeasonWeatherModifierEditor = ({
   return (
     <>
       <div style={{ fontSize: 12, color: "#9ca3af", marginBottom: 8 }}>{t(locale, "seasons.weatherModifierHelp")}</div>
-      <CollapsibleSection title={t(locale, "weatherProfile.temperatureGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.temperatureGroup")} storageKey="weatherProfile.temperatureGroup">
         <div style={gridStyle}>
           <NumericField label={t(locale, "weatherProfile.modifierTemperatureMin")} help={t(locale, "weatherProfile.help.seasonTemperatureMin")} value={neutralModifierValue(modifier?.temperature?.minOffset, 0)} onChange={(value) => patchNested("temperature", "minOffset", value)} inputStyle={inputStyle} allowNegative toDisplay={displayTemperatureDelta} fromDisplay={storeTemperatureDelta} suffix={units.temperature} />
           <NumericField label={t(locale, "weatherProfile.modifierTemperatureAverage")} help={t(locale, "weatherProfile.help.seasonTemperatureAverage")} value={neutralModifierValue(modifier?.temperature?.averageOffset, 0)} onChange={(value) => patchNested("temperature", "averageOffset", value)} inputStyle={inputStyle} allowNegative toDisplay={displayTemperatureDelta} fromDisplay={storeTemperatureDelta} suffix={units.temperature} />
           <NumericField label={t(locale, "weatherProfile.modifierTemperatureMax")} help={t(locale, "weatherProfile.help.seasonTemperatureMax")} value={neutralModifierValue(modifier?.temperature?.maxOffset, 0)} onChange={(value) => patchNested("temperature", "maxOffset", value)} inputStyle={inputStyle} allowNegative toDisplay={displayTemperatureDelta} fromDisplay={storeTemperatureDelta} suffix={units.temperature} />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.rainGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.rainGroup")} storageKey="weatherProfile.rainGroup">
         <div style={gridStyle}>
           <NumericField label={t(locale, "weatherProfile.multiplierRainMin")} help={t(locale, "weatherProfile.help.seasonRainMin")} value={neutralModifierValue(modifier?.rain?.minMultiplier, 1)} onChange={(value) => patchNested("rain", "minMultiplier", value)} inputStyle={inputStyle} />
           <NumericField label={t(locale, "weatherProfile.multiplierRainAverage")} help={t(locale, "weatherProfile.help.seasonRainAverage")} value={neutralModifierValue(modifier?.rain?.averageMultiplier, 1)} onChange={(value) => patchNested("rain", "averageMultiplier", value)} inputStyle={inputStyle} />
           <NumericField label={t(locale, "weatherProfile.multiplierRainMax")} help={t(locale, "weatherProfile.help.seasonRainMax")} value={neutralModifierValue(modifier?.rain?.maxMultiplier, 1)} onChange={(value) => patchNested("rain", "maxMultiplier", value)} inputStyle={inputStyle} />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.dailyRainGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.dailyRainGroup")} storageKey="weatherProfile.dailyRainGroup">
         <div style={gridStyle}>
           <NumericField label={t(locale, "weatherProfile.multiplierDailyRainMin")} help={t(locale, "weatherProfile.help.seasonDailyRainMin")} value={neutralModifierValue(modifier?.dailyRain?.minMultiplier, 1)} onChange={(value) => patchNested("dailyRain", "minMultiplier", value)} inputStyle={inputStyle} />
           <NumericField label={t(locale, "weatherProfile.multiplierDailyRainAverage")} help={t(locale, "weatherProfile.help.seasonDailyRainAverage")} value={neutralModifierValue(modifier?.dailyRain?.averageMultiplier, 1)} onChange={(value) => patchNested("dailyRain", "averageMultiplier", value)} inputStyle={inputStyle} />
           <NumericField label={t(locale, "weatherProfile.multiplierDailyRainMax")} help={t(locale, "weatherProfile.help.seasonDailyRainMax")} value={neutralModifierValue(modifier?.dailyRain?.maxMultiplier, 1)} onChange={(value) => patchNested("dailyRain", "maxMultiplier", value)} inputStyle={inputStyle} />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.windGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.windGroup")} storageKey="weatherProfile.windGroup">
         <div style={gridStyle}>
           <NumericField label={t(locale, "weatherProfile.multiplierWindMin")} help={t(locale, "weatherProfile.help.seasonWindMin")} value={neutralModifierValue(modifier?.windSpeed?.minMultiplier, 1)} onChange={(value) => patchNested("windSpeed", "minMultiplier", value)} inputStyle={inputStyle} />
           <NumericField label={t(locale, "weatherProfile.multiplierWindAverage")} help={t(locale, "weatherProfile.help.seasonWindAverage")} value={neutralModifierValue(modifier?.windSpeed?.averageMultiplier, 1)} onChange={(value) => patchNested("windSpeed", "averageMultiplier", value)} inputStyle={inputStyle} />
           <NumericField label={t(locale, "weatherProfile.multiplierWindMax")} help={t(locale, "weatherProfile.help.seasonWindMax")} value={neutralModifierValue(modifier?.windSpeed?.maxMultiplier, 1)} onChange={(value) => patchNested("windSpeed", "maxMultiplier", value)} inputStyle={inputStyle} />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.traitsGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.traitsGroup")} storageKey="weatherProfile.traitsGroup">
         <div style={twoColGridStyle}>
           <NumericField label={t(locale, "weatherProfile.modifierStability")} help={t(locale, "weatherProfile.help.seasonStability")} value={neutralModifierValue(modifier?.traits?.stabilityOffset, 0)} onChange={(value) => patchNested("traits", "stabilityOffset", value)} inputStyle={inputStyle} allowNegative displayMultiplier={100} storeDivisor={100} suffix="%" />
           <NumericField label={t(locale, "weatherProfile.modifierPrecipitationChance")} help={t(locale, "weatherProfile.help.seasonPrecipitationChance")} value={neutralModifierValue(modifier?.traits?.precipitationChanceOffset, 0)} onChange={(value) => patchNested("traits", "precipitationChanceOffset", value)} inputStyle={inputStyle} allowNegative displayMultiplier={100} storeDivisor={100} suffix="%" />
@@ -245,7 +245,7 @@ export const SeasonWeatherModifierEditor = ({
           <NumericField label={t(locale, "weatherProfile.multiplierWindVariability")} help={t(locale, "weatherProfile.help.seasonWindVariability")} value={neutralModifierValue(modifier?.traits?.windVariabilityMultiplier, 1)} onChange={(value) => patchNested("traits", "windVariabilityMultiplier", value)} inputStyle={inputStyle} />
         </div>
       </CollapsibleSection>
-      <CollapsibleSection title={t(locale, "weatherProfile.stateWeightsGroup")}>
+      <CollapsibleSection title={t(locale, "weatherProfile.stateWeightsGroup")} storageKey="weatherProfile.stateWeightsGroup">
         <div style={twoColGridStyle}>
           {WEATHER_STATES.map((state) => (
             <NumericField key={state} label={t(locale, "weatherProfile.stateWeight") + ` · ${t(locale, `weather.state.${state}`)}`} help={t(locale, "weatherProfile.help.seasonStateWeight")} value={modifier?.stateWeights?.[state] ?? 1} onChange={(value) => patchWeight(state, value)} inputStyle={inputStyle} />

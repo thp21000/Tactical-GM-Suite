@@ -1,0 +1,25 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {parseBackup,assertBackupTarget,BACKUP_FORMAT,localAllowed,roomKeys,tokenKeys} from "../src/core/backup/backupFormat.ts";
+const make=(scope="stats")=>({format:BACKUP_FORMAT,version:1,scope,createdAt:"2026-12-06",roomId:"room-a",gameSystem:"PF2E",sceneAnchors:["token-a"],room:{[roomKeys[scope][0]]:{}},scene:{},tokens:[{id:"token-a",metadata:{[tokenKeys[scope][0]]:null}}],local:{}});
+test("backup accepts exact version/scope and original room/scene",()=>{
+ const file=parseBackup(make(),"stats");assertBackupTarget(file,"room-a","PF2E",["token-a","token-b"]);
+ assert.throws(()=>assertBackupTarget(file,"room-b","PF2E",["token-a"]),/roomMismatch/);
+ assert.throws(()=>assertBackupTarget(file,"room-a","DND5E",["token-a"]),/systemMismatch/);
+ assert.throws(()=>assertBackupTarget(file,"room-a","PF2E",[]),/sceneMismatch/);
+ assert.throws(()=>parseBackup(make(),"range"),/format/);
+});
+test("backup rejects arbitrary keys and duplicate/missing tokens",()=>{
+ let x=make();x.room["another.extension"]=1;assert.throws(()=>parseBackup(x,"stats"),/keys/);
+ x=make();x.local["owlbear-loot-tables-pf2e"]=[];assert.throws(()=>parseBackup(x,"stats"),/keys/);
+ x=make();x.tokens.push(x.tokens[0]);assert.throws(()=>parseBackup(x,"stats"),/token/);
+ x=make();x.tokens[0].id="unknown";assert.throws(()=>parseBackup(x,"stats"),/token/);
+});
+test("global includes both loot systems and only the active room calendar",()=>{
+ assert.ok(localAllowed("all","room-a","tgm-calendar.project.room-a"));
+ assert.ok(localAllowed("all","room-a","tgm-loot-tables-pf2e"));
+ assert.ok(localAllowed("all","room-a","tgm-loot-tables-dnd5e"));
+ assert.ok(!localAllowed("all","room-a","tgm-calendar.project.room-b"));
+ assert.ok(!localAllowed("all","room-a","owlbear-loot-tables-pf2e"));
+ assertBackupTarget(parseBackup(make("all"),"all"),"room-a","DND5E",["token-a"]);
+});

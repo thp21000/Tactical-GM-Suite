@@ -1,3 +1,4 @@
+import {useRememberedFlag} from "../../../../../shared/hooks/useRememberedUi";
 import { useState } from "react";
 import type { DailyWeatherForecastEntry } from "../../calendar/dayDetails";
 import { getConfiguredWeatherStateIcon, getConfiguredWeatherTrendIcon, getWeatherStateLabel, getWeatherTrendLabel } from "../../calendar/weatherAdvancedSettings";
@@ -20,7 +21,7 @@ const getForecastDateLabel = (project: CalendarProject, entry: DailyWeatherForec
 };
 
 export const MonthWeatherForecastCard = ({ project, locale, forecast, mode = "gm", detailLevel = "precise", publicMonth }: { project?: CalendarProject; locale?: LocaleCode; forecast: DailyWeatherForecastEntry[]; mode?: "gm" | "player"; detailLevel?: PlayerForecastDetailLevel; readonly?: boolean; publicMonth?: PublicMonthSnapshot }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useRememberedFlag("calendar/month/forecast",false);
   const displayLocale = project?.locale ?? locale ?? "en";
   const forecastCards = mode === "player"
     ? (publicMonth?.dailyForecast ?? []).map((entry) => ({

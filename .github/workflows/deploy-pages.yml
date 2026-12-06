@@ -47,6 +47,9 @@ jobs:
       - name: Loot unit tests
         run: npm run test:loot
 
+      - name: Backup unit tests
+        run: npm run test:backup
+
       - name: Typecheck
         run: npm run typecheck
 

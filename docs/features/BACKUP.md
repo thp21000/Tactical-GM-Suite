@@ -1,0 +1,14 @@
+# Sauvegarde et restauration JSON
+
+Les panneaux Importer / Exporter se trouvent dans Stats → Réglages, Distances, Initiative et Paramètres → Général. L'accès aux données d'une salle est réservé au MJ. Les fichiers contiennent des données privées : ne pas les distribuer aux joueurs.
+
+| Portée | Contenu |
+|---|---|
+| Stats | Presets et état de salle, réglages d'affichage/son, profils intégrés et assignations de la scène, stockage local Stats |
+| Distances | Bibliothèques de portée PF2e/D&D, réglages locaux, profils de déplacement et portée des tokens de la scène |
+| Initiative | Rencontre, participants, groupes, état des tours, profils et visibilité de la scène |
+| Global | Les trois précédents, paramètres et système, calendrier local de la salle, profil météo de scène lorsqu'identifiable, bibliothèques Loot PF2e/D&D, préférences UI locales prises en charge |
+
+Export : télécharger un JSON versionné. Import : choisir un fichier du même type, lire le résumé, confirmer. Une copie de l'état courant est proposée au téléchargement avant restauration. Recharger l'extension après succès. La restauration remplace les valeurs incluses dans le fichier, sans supprimer les objets Owlbear ni les tokens ajoutés après l'export. Elle est bloquée pendant un combat actif. La salle doit correspondre ; les imports par module exigent le même système et les identifiants de la carte/tokens sauvegardés doivent toujours exister dans la scène ouverte. Le global peut restaurer le système sauvegardé.
+
+Le SDK ne fournit pas un inventaire de toutes les scènes non chargées. Les sauvegardes ne sont pas des exports complets Owlbear : pas de cartes, images, fichiers, autres extensions, scènes non chargées ni données privées des navigateurs d'autres joueurs/MJ. Les instantanés publics du calendrier et overlays sont reconstruits par les services existants. Un export sans scène identifiable ne contient pas son profil météo. Le navigateur doit autoriser les téléchargements. Un échec intermédiaire SDK peut avoir appliqué une partie des modifications ; conserver les exports préalables et vérifier l'état avant de réessayer. Réaliser les imports sans autre MJ en train de modifier les données.

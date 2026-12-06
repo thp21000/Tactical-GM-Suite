@@ -1,0 +1,138 @@
+import OBR,{type Item,type Metadata} from "@owlbear-rodeo/sdk";
+import {APP_VERSION} from "../constants/version";
+import {ROOM_METADATA_KEYS,STORAGE_KEYS} from "../constants/ids";
+import {readPreferences} from "../storage/preferences";
+import {isGameSystemPreference,isLanguagePreference} from "../config/appOptions";
+import {roomGameSystem} from "../preferences/roomGameSystem";
+import {isSupportedTacticalTokenItem} from "../tokens/tokenEligibility";
+import {readStatTrackerState,normalizeStatTrackerState} from "../../features/stats/services/statStorage";
+import {readStatRoomSettings,STAT_ROOM_SETTINGS_METADATA_KEY} from "../../features/stats/services/statRoomSettings";
+import {readStatTokenLinkMetadata,STAT_TOKEN_LINK_METADATA_KEY} from "../../features/stats/services/statTokenSceneLinks";
+import {readTokenPlayerAssignment,TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY} from "../tokens/tokenPlayerAssignment";
+import {readInitiativeState} from "../../features/initiative/services/initiativeStorage";
+import {normalizeEncounter,isCombatActive} from "../../features/initiative/services/initiativeEncounter";
+import {INITIATIVE_PROFILE_KEY,INITIATIVE_VISIBILITY_KEY,readInitiativeProfile} from "../../features/initiative/services/initiativeTokenProfile";
+import {RANGE_TOKEN_PROFILE_KEY,DND_RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfile} from "../../features/range/services/rangeTokenProfile";
+import {normalizeReachLibrary} from "../../features/range/services/reachModel";
+import {readRangePreferences} from "../../features/range/services/rangeStorage";
+import {sanitizeCalendarProject} from "../../features/calendar/vendor/importExport/calendarImportExport";
+import {loadCalendarProject,saveCalendarProject} from "../../features/calendar/vendor/storage/calendarStorage";
+import {loadTables,loadUIState} from "../../features/loot/vendor/utils/storage";
+import {BACKUP_FORMAT,BACKUP_VERSION,roomKeys,tokenKeys,sceneWeatherKey,localKeys,localAllowed,parseBackup,assertBackupTarget,record,type Backup,type BackupScope} from "./backupFormat";
+export const MAX_BACKUP_BYTES=25*1024*1024;
+const clean=<T>(v:T):T=>JSON.parse(JSON.stringify(v));
+const has=(o:object,k:string)=>Object.prototype.hasOwnProperty.call(o,k);
+const anchor=(i:Item)=>i.layer==="MAP"||isSupportedTacticalTokenItem(i);
+async function context(){
+ if(!OBR.isAvailable)return {roomId:"local-dev",gameSystem:readPreferences().gameSystem,room:{} as Metadata,items:[] as Item[],sceneReady:false};
+ if(!OBR.isReady||await OBR.player.getRole()!=="GM")throw Error("gmOnly");
+ const roomId=OBR.room.id;if(!roomId)throw Error("roomMismatch");
+ const sceneReady=await OBR.scene.isReady();
+ const room=await OBR.room.getMetadata();
+ return {roomId,gameSystem:roomGameSystem(room),room,sceneReady,items:sceneReady?await OBR.scene.items.getItems():[]};
+}
+const pick=(data:Record<string,unknown>,keys:readonly string[])=>Object.fromEntries(keys.map(k=>[k,data[k]===undefined?null:clean(data[k])]));
+export async function collectBackup(scope:BackupScope):Promise<Backup>{
+ const ctx=await context(),room=OBR.isAvailable?pick(ctx.room,roomKeys[scope]):{};
+ if(OBR.isAvailable){
+  if(has(room,ROOM_METADATA_KEYS.STAT_TRACKER_STATE))room[ROOM_METADATA_KEYS.STAT_TRACKER_STATE]=await readStatTrackerState();
+  if(has(room,STAT_ROOM_SETTINGS_METADATA_KEY))room[STAT_ROOM_SETTINGS_METADATA_KEY]=readStatRoomSettings(ctx.room);
+  if(has(room,ROOM_METADATA_KEYS.INITIATIVE_STATE))room[ROOM_METADATA_KEYS.INITIATIVE_STATE]=await readInitiativeState();
+  if(has(room,ROOM_METADATA_KEYS.RANGE_STATE)&&room[ROOM_METADATA_KEYS.RANGE_STATE]===null)room[ROOM_METADATA_KEYS.RANGE_STATE]={};
+  if(has(room,ROOM_METADATA_KEYS.CORE_STATE))room[ROOM_METADATA_KEYS.CORE_STATE]={...(record(room[ROOM_METADATA_KEYS.CORE_STATE])?room[ROOM_METADATA_KEYS.CORE_STATE] as Record<string,unknown>:{}),gameSystem:ctx.gameSystem};
+ }
+ const local:Record<string,unknown>={};
+ const allowed=new Set(localKeys(scope,ctx.roomId));
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&localAllowed(scope,ctx.roomId,k))allowed.add(k);}
+ for(const key of allowed){const raw=localStorage.getItem(key);local[key]=raw===null?null:JSON.parse(raw);}
+ if(!OBR.isAvailable){
+  if(scope==="stats"||scope==="all")local[STORAGE_KEYS.STAT_TRACKER_STATE]=await readStatTrackerState();
+  if(scope==="initiative"||scope==="all")local[STORAGE_KEYS.INITIATIVE_FALLBACK_STATE]=await readInitiativeState();
+ }
+ if(scope==="range"||scope==="all")local[STORAGE_KEYS.RANGE_PREFERENCES]=readRangePreferences();
+ if(scope==="all"){
+   local[STORAGE_KEYS.PREFERENCES]=readPreferences();
+   local["tgm-calendar.project."+ctx.roomId]=loadCalendarProject("tgm-calendar.project."+ctx.roomId);
+   for(const system of ["PF2E","DND5E"] as const){local["tgm-loot-tables-"+system.toLowerCase()]=loadTables(system);local["tgm-loot-tables-ui-state-"+system]=loadUIState(system);}
+ }
+ const tokens=ctx.items.filter(isSupportedTacticalTokenItem).map(item=>({id:item.id,metadata:pick(item.metadata,tokenKeys[scope]),...(scope==="initiative"||scope==="all"?{visible:item.visible}:{})}));
+ const scene=scope==="all"&&ctx.sceneReady&&ctx.items.some(anchor)?pick(await OBR.scene.getMetadata(),[sceneWeatherKey]):{};
+ return clean({format:BACKUP_FORMAT,version:BACKUP_VERSION,scope,createdAt:new Date().toISOString(),roomId:ctx.roomId,gameSystem:ctx.gameSystem,sceneAnchors:ctx.items.filter(anchor).map(i=>i.id).sort(),room,scene,tokens,local});
+}
+export function downloadBackup(backup:Backup,label=""){
+ const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="tactical-gm-suite-"+backup.scope+"-"+APP_VERSION+"-"+backup.createdAt.slice(0,10)+label+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function validateStats(value:unknown){
+ if(!record(value)||!Array.isArray(value.tokens)||!Array.isArray(value.groups)||value.tokens.some(t=>!record(t)||typeof t.id!=="string"||!Array.isArray(t.trackers)||t.trackers.some(x=>!record(x)||typeof x.id!=="string"||typeof x.name!=="string"))||value.groups.some(g=>!record(g)||!Array.isArray(g.tokenIds)))throw Error("invalid");
+ return normalizeStatTrackerState(value);
+}
+function validateLoot(value:unknown,system:string){
+ if(!Array.isArray(value)||value.some(t=>!record(t)||typeof t.id!=="string"||typeof t.name!=="string"||t.system!==system||!Array.isArray(t.items)||t.items.some(i=>!record(i)||typeof i.id!=="string"||typeof i.name!=="string"||typeof i.category!=="string"||typeof i.rarity!=="string"||typeof i.type!=="string"||typeof i.valueCurrency!=="string")))throw Error("invalid");
+}
+export async function prepareRestore(raw:unknown,scope:BackupScope){
+ const backup=clean(parseBackup(raw,scope)),ctx=await context();
+ assertBackupTarget(backup,ctx.roomId,ctx.gameSystem,ctx.items.filter(anchor).map(i=>i.id));
+ const existing=ctx.room[ROOM_METADATA_KEYS.INITIATIVE_STATE];
+ if(OBR.isAvailable&&existing&&isCombatActive(normalizeEncounter(existing)))throw Error("activeCombat");
+ if(!OBR.isAvailable&&isCombatActive(await readInitiativeState()))throw Error("activeCombat");
+ if(backup.tokens.length&&(!ctx.sceneReady||backup.tokens.some(t=>!ctx.items.some(i=>i.id===t.id&&isSupportedTacticalTokenItem(i)))))throw Error("sceneMismatch");
+ const room=backup.room;
+ const statKey=ROOM_METADATA_KEYS.STAT_TRACKER_STATE,initKey=ROOM_METADATA_KEYS.INITIATIVE_STATE,rangeKey=ROOM_METADATA_KEYS.RANGE_STATE,coreKey=ROOM_METADATA_KEYS.CORE_STATE;
+ if(room[statKey]!=null)room[statKey]=validateStats(room[statKey]);
+ if(room[initKey]!=null){
+   const state=normalizeEncounter(room[initKey]);
+   if(state.rulesSystem&&state.rulesSystem!==backup.gameSystem)throw Error("systemMismatch");
+   if(state.participants.some(p=>p.sourceItemId&&!ctx.items.some(i=>i.id===p.sourceItemId)))throw Error("sceneMismatch");
+   room[initKey]=state;
+ }
+ if(room[rangeKey]!=null){const v=room[rangeKey] as Record<string,unknown>;room[rangeKey]={...v,reachCategories:normalizeReachLibrary(v.reachCategories),dndReachCategories:normalizeReachLibrary(v.dndReachCategories)};}
+ if(room[STAT_ROOM_SETTINGS_METADATA_KEY]!=null)room[STAT_ROOM_SETTINGS_METADATA_KEY]=readStatRoomSettings(room);
+ const core=room[coreKey];
+ if(core!=null&&(!record(core)||core.gameSystem!==backup.gameSystem||!isGameSystemPreference(core.gameSystem)))throw Error("invalid");
+ for(const token of backup.tokens){
+  const m=token.metadata;
+  if(m[STAT_TOKEN_LINK_METADATA_KEY]!=null){const link=readStatTokenLinkMetadata({metadata:m});if(!link)throw Error("invalid");m[STAT_TOKEN_LINK_METADATA_KEY]=link;}
+  if(m[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]!=null&&!readTokenPlayerAssignment({metadata:m}))throw Error("invalid");
+  if(m[INITIATIVE_PROFILE_KEY]!=null&&!readInitiativeProfile(m))throw Error("invalid");
+  if(m[INITIATIVE_VISIBILITY_KEY]!=null&&typeof m[INITIATIVE_VISIBILITY_KEY]!=="boolean")throw Error("invalid");
+  for(const [key,system] of [[RANGE_TOKEN_PROFILE_KEY,"PF2E"],[DND_RANGE_TOKEN_PROFILE_KEY,"DND5E"]] as const){if(m[key]!=null){if(!record(m[key]))throw Error("invalid");m[key]=readRangeTokenProfile(m,system);}}
+ }
+ for(const [key,value] of Object.entries(backup.local)){
+   if(value===null)continue;
+   if(key===STORAGE_KEYS.STAT_TRACKER_STATE){backup.local[key]=validateStats(value);}
+   else if(key===STORAGE_KEYS.INITIATIVE_FALLBACK_STATE){backup.local[key]=normalizeEncounter(value);}
+   else if(key===STORAGE_KEYS.PREFERENCES){if(!record(value)||!isLanguagePreference(value.language)||!isGameSystemPreference(value.gameSystem)||!record(value.moduleStates))throw Error("invalid");backup.local[key]={...value,moduleSchemaVersion:3};}
+   else if(key.startsWith("tgm-calendar.project.")){const result=sanitizeCalendarProject(value);if(!result.ok)throw Error("invalid");backup.local[key]=result.project;}
+   else if(key==="tgm-loot-tables-pf2e"||key==="tgm-loot-tables-dnd5e")validateLoot(value,key.endsWith("pf2e")?"PF2E":"DND5E");
+   else if(key.includes("/ui-v1/")){if(!["boolean","string","number"].includes(typeof value))throw Error("invalid");}
+   else if(!record(value))throw Error("invalid");
+ }
+ return {backup:clean(backup),ctx};
+}
+export async function restoreBackup(raw:unknown,scope:BackupScope){
+ const {backup}=await prepareRestore(raw,scope);
+ const previous=await collectBackup(scope);
+ downloadBackup(previous,"-before-import");
+ // Recheck identity/role just before any writes. Room/scene changes cancel import.
+ const fresh=await context();
+ assertBackupTarget(backup,fresh.roomId,fresh.gameSystem,fresh.items.filter(anchor).map(i=>i.id));
+ const freshEncounter=fresh.room[ROOM_METADATA_KEYS.INITIATIVE_STATE];
+ if(freshEncounter&&isCombatActive(normalizeEncounter(freshEncounter)))throw Error("activeCombat");
+ if(OBR.isAvailable){
+   if(backup.tokens.length){
+     const byId=new Map(backup.tokens.map(t=>[t.id,t]));
+     const dirty=fresh.items.filter(i=>byId.has(i.id)).filter(i=>{const t=byId.get(i.id)!;return Object.entries(t.metadata).some(([k,v])=>JSON.stringify(i.metadata[k]??null)!==JSON.stringify(v))||(t.visible!==undefined&&t.visible!==i.visible);});
+     if(dirty.length)await OBR.scene.items.updateItems(dirty.map(i=>i.id),drafts=>{for(const item of drafts){const t=byId.get(item.id)!;for(const [k,v] of Object.entries(t.metadata)){if(v===null)delete item.metadata[k];else item.metadata[k]=v;}if(t.visible!==undefined)item.visible=t.visible;}});
+   }
+   if(Object.keys(backup.scene).length)await OBR.scene.setMetadata(Object.fromEntries(Object.entries(backup.scene).map(([k,v])=>[k,v===null?undefined:v])));
+   if(Object.keys(backup.room).length)await OBR.room.setMetadata(Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
+ }
+ for(const [key,value] of Object.entries(backup.local)){
+   if(key.startsWith("tgm-calendar.project.")&&value!==null){const checked=sanitizeCalendarProject(value);if(!checked.ok)throw Error("invalid");const result=saveCalendarProject(checked.project,key);if(!result.ok)throw Error("storage");}
+   else if(value===null)localStorage.removeItem(key);
+   else localStorage.setItem(key,JSON.stringify(value));
+ }
+ return backup;
+}

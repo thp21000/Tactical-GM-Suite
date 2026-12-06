@@ -68,3 +68,7 @@ Les limites actuelles restent listées dans le [README](../README.md#dépannage-
 
 - Vérifier navigation et activation, migration des préférences, PF2e et D&D 5e, retour vers la bibliothèque précédente sans perte, mode générique, FR/EN, import/export JSON et CSV, refus des JSON d’un autre système, création/édition et filtres de tirage.
 - Valider un gain dans une salle MJ + joueur, panneau fermé, vérifier une seule fenêtre par client, les valeurs visibles uniquement côté MJ dans l’interface, module désactivé et coexistence avec l’addon autonome. Vérifier le passage automatique à 1150 × 950 px sur Loot, le retour à 560 × 720 px ailleurs, les changements rapides de route, la barre latérale et les colonnes de droite accessibles par défilement horizontal même sur un petit écran. Tester les changements de langue et de système depuis les réglages globaux.
+
+## Sauvegardes JSON
+
+- Vérifier export de chaque module et global, FR/EN, accès MJ uniquement, confirmation/annulation, contrôle d’un JSON malformé, mauvais module, salle/système/scène incorrects et combat actif. Vérifier la sauvegarde préalable et le rechargement ; comparer profils, conditions, affectations, initiative, portée, préférences, calendrier et bibliothèques de butin avant/après. Vérifier que les métadonnées des autres extensions restent inchangées. Tester la navigation française et anglaise, le repli calendrier après réouverture et les cartes Initiative groupées à faible largeur.

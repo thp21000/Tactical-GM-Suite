@@ -60,3 +60,15 @@
 .init-range-tools{display:grid;gap:5px}.app-shell .init-range-tools .init-toolbar button[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active);color:var(--tgm-obr-text);font-weight:650}.init-range-picker{gap:4px;padding:7px}.app-shell .init-range-picker button{justify-content:flex-start;text-align:left}.init-range-picker button>span{flex:1;min-width:0;overflow-wrap:anywhere}.init-range-picker small{color:var(--tgm-obr-text-muted)}
 
 .init-reach-results{display:grid;gap:5px;padding:0 6px 6px;min-width:0}.init-reach-object{display:grid;gap:4px;padding:5px 7px;background:var(--tgm-ui-glass-soft,var(--tgm-surface-glass));border:1px solid var(--tgm-obr-border);border-radius:5px;min-width:0}.init-reach-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:11px}.init-reach-heading>strong{min-width:0;overflow-wrap:anywhere}.init-reach-heading>span{font-size:10px;color:var(--tgm-obr-text-muted);white-space:nowrap}
+
+/* Prevent intrinsic grid sizes from pushing grouped cards outside the panel. */
+.init-ws,.init-ws .core-ws-section,.init-list,.init-group,.init-participant{min-width:0;max-width:100%;box-sizing:border-box;}
+.init-list,.init-group{grid-template-columns:minmax(0,1fr);}
+.init-list{padding:2px;}
+.init-group>.init-participant{margin-left:8px;max-width:calc(100% - 8px);}
+.init-row{min-width:0;max-width:100%;}
+.init-group-header{flex-wrap:wrap;}
+.init-identity>.init-vitals{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end;}
+.init-identity>.init-name{min-width:36px;}
+.init-participant{container-type:inline-size;}
+@container (max-width:390px){.app-shell .init-ws button.init-identity{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;}.init-identity>.init-name{grid-column:1;grid-row:1;}.init-identity>.init-chevron{grid-column:2;grid-row:1;}.init-identity>.init-vitals{grid-column:1/-1;grid-row:2;justify-content:flex-start;}}

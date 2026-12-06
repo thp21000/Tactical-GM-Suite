@@ -1,3 +1,4 @@
+import {BackupPanel} from "../../shared/components/BackupPanel";
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import { useStatRoomSettings } from "./hooks/useStatRoomSettings";
 import { useMemo } from "react";
@@ -135,6 +136,7 @@ export function StatTrackerPage({ obr }: Props) {
       ) : null}
       {isGm && activeView === "settings" ? (
         <section className="stat-workspace__view" aria-label={t("ui.reglages.stats")}>
+          <BackupPanel scope="stats"/>
           <Panel title={t("stats.settings.title")}>
             <StatRoomSettingsPanel enabled={obr.isReady} />
           </Panel>
