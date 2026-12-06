@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.32 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.33 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.32. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.33. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -349,7 +349,7 @@ Voir [le guide du Calendrier](docs/features/CALENDAR.md).
 
 ## Tables de butin
 
-Le module reprend le code de [Loot Tables for OBR](https://github.com/thp21000/loot-tables-for-OBR/tree/f49e4d03fd585ba9cea2eb77c722348317f17c1e) dans la suite. Ouvrir Tables de butin depuis la barre latérale ou le tableau de bord : le popover passe automatiquement à 1150 × 950 px, puis revient à 560 × 720 px sur les autres modules. Les tableaux larges défilent horizontalement. Créer des tables, modifier les objets, importer/exporter JSON et CSV, lancer des tirages avec filtres, relancer et partager les résultats validés avec les joueurs. Le MJ contrôle les modifications et les tirages.
+Le module reprend le code de [Loot Tables for OBR](https://github.com/thp21000/loot-tables-for-OBR/tree/f49e4d03fd585ba9cea2eb77c722348317f17c1e) dans la suite. Ouvrir Tables de butin depuis la barre latérale ou le tableau de bord : le popover passe automatiquement à 1150 px de large, avec une hauteur ajustée au contenu (950 px maximum), puis revient à 560 px de large et 720 px maximum ailleurs. Les tableaux larges défilent horizontalement. Créer des tables, modifier les objets, importer/exporter JSON et CSV, lancer des tirages avec filtres, relancer et partager les résultats validés avec les joueurs. Le MJ contrôle les modifications et les tirages.
 
 La langue et le système de jeu proviennent exclusivement de Paramètres → Général. Les bibliothèques PF2e et D&D 5e sont séparées ; le mode générique ne prend pas en charge les tables. Les données restent locales au navigateur et indépendantes de l’addon autonome. Pour migrer, exporter le JSON depuis l’addon autonome, sélectionner le même système dans la suite et l’importer. Voir [le guide des Tables de butin](docs/features/LOOT_TABLES.md).
 
@@ -394,4 +394,6 @@ Les fichiers `src/i18n/locales/fr.json` et `en.json` centralisent les chaînes d
 
 ## Sauvegardes JSON
 
-Dans Statistiques → Réglages, Distances et Initiative, ouvrir Importer / Exporter pour sauvegarder ou restaurer le module. Dans Paramètres → Général, la même section sauvegarde l’ensemble des modules, y compris les bibliothèques de butin et le calendrier privé de la salle. Les sauvegardes incluent les métadonnées de la salle et des tokens de la scène ouverte ainsi que les préférences locales prises en charge. Restaurer dans la salle d’origine avec les tokens et la carte d’origine présents, hors combat actif. Le fichier ne contient ni cartes ni images Owlbear ni les autres scènes non chargées. Voir [Sauvegardes](docs/features/BACKUP.md).
+Dans Statistiques → Réglages, ouvrir Importer / Exporter ; dans Distances et Initiative, utiliser l’icône de base de données en bas à droite pour sauvegarder ou restaurer le module. Dans Paramètres → Général, la même section sauvegarde l’ensemble des modules, y compris les bibliothèques de butin et le calendrier privé de la salle. Les sauvegardes incluent les métadonnées de la salle et des tokens de la scène ouverte ainsi que les préférences locales prises en charge. Restaurer dans la salle d’origine avec les tokens et la carte d’origine présents, hors combat actif. Le fichier ne contient ni cartes ni images Owlbear ni les autres scènes non chargées. Voir [Sauvegardes](docs/features/BACKUP.md).
+
+La hauteur de la fenêtre principale s’ajuste au contenu de la page, aux sections dépliées et au menu disponible. Les pages longues restent défilables dans les limites de 720 px (950 px pour Loot Tables). Les fenêtres indépendantes de contexte et les dialogues de gains conservent leurs dimensions dédiées.

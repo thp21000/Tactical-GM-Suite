@@ -65,3 +65,7 @@ Tests de normalisation, géométrie, conversions, facteurs, groupes, visibilité
 ## Variante D&D 2014
 
 Les profils Range D&D sont stockés sur le token sous une clé distincte ; la bibliothèque D&D est séparée. Le système partagé est utilisé par le panneau, le background et les contrôles d'initiative. Mesures en pieds par défaut, grille carrée avec diagonale = une case, géométrie disponible. Mouvement normal/Dash, terrain ×1/2. Les portées D&D ont un type mêlée, distance ou unique ; seuls les objets à distance possèdent une portée longue avec désavantage. Le départage numérique D&D est manuel ; les PJ à 0 PV restent dans les tours sauf défaite déclarée. Voir [guide et limites](DND5E_2014.md).
+
+### Interface et sauvegardes
+
+Les cartes de participants possèdent un contour intégral et un accent intérieur pour le tour actif. Les modules Initiative et Distances utilisent une icône Importer / Exporter en bas à droite, accessible au MJ, qui ouvre un dialogue. La hauteur du panneau principal suit le contenu et conserve un défilement pour les listes longues.

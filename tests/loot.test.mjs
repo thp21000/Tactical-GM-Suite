@@ -31,7 +31,7 @@ test("Loot translations present in both suite dictionaries",()=>{
 });
 
 
-import {getActionPopoverSize,createActionPopoverSizer} from "../src/core/obr/popoverSize.ts";
+import {getActionPopoverSize,createActionPopoverSizer,measurePopoverHeight,MIN_POPOVER_HEIGHT} from "../src/core/obr/popoverSize.ts";
 test("Loot action uses standalone dimensions; other routes use manifest dimensions",()=>{
  const manifest=JSON.parse(readFileSync(new URL("../public/manifest.json",import.meta.url),"utf8"));
  assert.deepEqual(getActionPopoverSize("loot"),{width:1150,height:950});
@@ -46,4 +46,26 @@ test("Action resize serializes navigation and skips redundant dimensions",async(
  await Promise.all([wide,compact]);await resize("settings");
  assert.deepEqual(calls,[["width",1150],["height",950],["width",560],["height",720]]);
  await resize("loot");assert.deepEqual(calls.slice(-2),[["width",1150],["height",950]]);
+});
+
+test("Popover height follows content, footer and complete sidebar, capped per route",()=>{
+ assert.equal(measurePopoverHeight(300,44,312),346);
+ assert.equal(measurePopoverHeight(30,44,312),314);
+ assert.deepEqual(getActionPopoverSize("initiative",346),{width:560,height:346});
+ assert.equal(getActionPopoverSize("stats",0).height,MIN_POPOVER_HEIGHT);
+ assert.equal(getActionPopoverSize("calendar",1800).height,720);
+ assert.equal(getActionPopoverSize("loot",1800).height,950);
+ assert.equal(getActionPopoverSize("loot",401.2).height,402);
+ assert.equal(getActionPopoverSize("range",NaN).height,720);
+});
+test("Content-only resizes update height without redundant width calls",async()=>{
+ const calls=[];const resize=createActionPopoverSizer({setWidth:async n=>{calls.push(["width",n]);},setHeight:async n=>{calls.push(["height",n]);}});
+ await resize("initiative",480);await resize("initiative",320);await resize("range",320);await resize("range",410);
+ assert.deepEqual(calls,[["width",560],["height",480],["height",320],["height",410]]);
+});
+test("Initiative borders stay continuous and compact backup controls live in shared footer",()=>{
+ const css=readFileSync(new URL("../src/features/initiative/initiativeWorkspace.css",import.meta.url),"utf8");
+ assert.ok(!css.includes("border-left:3px solid transparent"));
+ const shell=readFileSync(new URL("../src/shared/components/AppShell.tsx",import.meta.url),"utf8");
+ assert.ok(shell.includes('<footer className="app-footer">'));assert.ok(shell.includes('scope={route} compact'));
 });

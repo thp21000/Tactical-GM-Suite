@@ -1,4 +1,3 @@
-import {BackupPanel} from "../../shared/components/BackupPanel";
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import {useState,useMemo,Fragment} from "react";
 import type {InitiativeParticipant} from "./initiativeTypes";
@@ -58,7 +57,6 @@ export function InitiativePage({obr}:{obr:ObrReadyState}){
  if(ready&&!isGm&&!combat)return <div className="core-ws init-ws"><p className="init-no-combat" role="status">{tr("noCombat")}</p></div>;
  return <div className="core-ws init-ws">
    <header className="core-ws-heading"><h1>{tr("title")}</h1><div className="init-heading-actions">{ready&&isGm?<button type="button" className={combat?"init-danger":"init-primary"} disabled={busy} onClick={()=>combat?setConfirmEnd(v=>!v):void state.startCombat()}>{combat?<Square size={13}/>:<Play size={13}/>} {tr(combat?"endCombat":"startCombat")}</button>:null}<ListOrdered size={20} aria-hidden="true"/></div></header>
-   {ready&&isGm?<BackupPanel scope="initiative"/>:null}
    {error?<div className="core-ws-surface init-error" role="alert"><strong>{tr("error")}</strong><p>{error}</p><button type="button" disabled={busy} onClick={state.retry}>{tr("retry")}</button></div>:null}
    {!ready?<p role="status">{tr("loading")}</p>:<>
      {isGm&&combat&&confirmEnd?<section className="core-ws-surface init-confirm"><p>{tr("confirmEnd")}</p><div><button type="button" className="init-danger" disabled={busy} onClick={()=>void state.endCombat().then(ok=>{if(ok)setConfirmEnd(false);})}>{tr("confirm")}</button><button type="button" onClick={()=>setConfirmEnd(false)}>{tr("cancel")}</button></div></section>:null}

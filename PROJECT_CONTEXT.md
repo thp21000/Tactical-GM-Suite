@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-État fonctionnel 0.4.32 ; documentation 0.4.32 — 6 décembre 2026.
+État fonctionnel 0.4.33 ; documentation 0.4.33 — 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
@@ -48,6 +48,8 @@ Les anciennes spécifications fusionnées au checkpoint documentaire restent dan
 
 - Tables de butin : port local sous `src/features/loot/vendor/`, langue et système uniquement via les préférences globales, bibliothèques et état UI séparés par système, import JSON compatible sans conversion inter-systèmes, partage éphémère via background et fenêtre de gain interne. Mode générique non pris en charge. Voir `docs/features/LOOT_TABLES.md`.
 
-- Dimensions de l’action : 560 × 720 px par défaut ; route Loot 1150 × 950 px comme l’addon autonome. `core/obr/popoverSize.ts` centralise les tailles et sérialise les demandes SDK. Le conteneur s’adapte à la fenêtre et les grilles Loot larges restent défilables.
+- Dimensions de l’action : 560 px de large par défaut (720 px de hauteur maximum) ; route Loot 1150 px de large (950 px de hauteur maximum). `core/obr/popoverSize.ts` centralise les tailles et sérialise les demandes SDK. La hauteur de l’action suit la mesure intrinsèque du contenu, de la barre latérale et du pied de page avec ResizeObserver. Les redimensionnements sont temporisés et les dimensions inchangées ne sont pas renvoyées au SDK. Les grilles Loot larges restent défilables.
 
 - Sauvegardes : format JSON versionné `tactical-gm-suite.backup`, scopes stats/range/initiative/all. Données locales, salle et scène active uniquement ; import MJ avec confirmation, contrôle salle/système/identifiants de scène, hors combat, téléchargement de la sauvegarde préalable. Voir `docs/features/BACKUP.md`.
+
+- Initiative et Distances : import/export dans le pied de page, bouton icône accessible au MJ, dialogue natif défilable. Les cartes d’initiative utilisent un contour continu sur les quatre côtés (accent de tour actif intérieur).

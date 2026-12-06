@@ -72,3 +72,8 @@ Les limites actuelles restent listées dans le [README](../README.md#dépannage-
 ## Sauvegardes JSON
 
 - Vérifier export de chaque module et global, FR/EN, accès MJ uniquement, confirmation/annulation, contrôle d’un JSON malformé, mauvais module, salle/système/scène incorrects et combat actif. Vérifier la sauvegarde préalable et le rechargement ; comparer profils, conditions, affectations, initiative, portée, préférences, calendrier et bibliothèques de butin avant/après. Vérifier que les métadonnées des autres extensions restent inchangées. Tester la navigation française et anglaise, le repli calendrier après réouverture et les cartes Initiative groupées à faible largeur.
+
+## Hauteur automatique et interface 0.4.33
+
+- Ouvrir chaque module dans la fenêtre principale, vérifier la hauteur au chargement, après ajout/suppression, ouverture/fermeture de sections, changement de langue, navigation rapide et changement de largeur Loot ↔ autres. Vérifier que les listes longues défilent, le menu reste accessible et les boutons de sauvegarde restent en bas à droite dans Initiative/Distances (MJ seulement).
+- Vérifier les contours gauches des cartes groupées et individuelles, avant et pendant le tour actif. Ouvrir les dialogues import/export sur une page courte et longue, importer un fichier valide et annuler une confirmation. Vérifier le retour du focus au bouton et les fenêtres indépendantes inchangées.

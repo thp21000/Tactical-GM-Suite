@@ -1,6 +1,6 @@
 # Sauvegarde et restauration JSON
 
-Les panneaux Importer / Exporter se trouvent dans Stats → Réglages, Distances, Initiative et Paramètres → Général. L'accès aux données d'une salle est réservé au MJ. Les fichiers contiennent des données privées : ne pas les distribuer aux joueurs.
+Les panneaux Importer / Exporter se trouvent dans Stats → Réglages et Paramètres → Général. Dans Distances et Initiative, le bouton icône de base de données en bas à droite ouvre un dialogue défilable. L'accès aux données d'une salle est réservé au MJ. Les fichiers contiennent des données privées : ne pas les distribuer aux joueurs.
 
 | Portée | Contenu |
 |---|---|

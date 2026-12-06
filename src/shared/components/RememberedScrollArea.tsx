@@ -65,5 +65,5 @@ export function RememberedScrollArea({route,children}:{route:AppRoute;children:R
       document.removeEventListener("visibilitychange",flush);
     };
   },[route]);
-  return <main ref={ref} className="content">{children}</main>;
+  return <main ref={ref} className="content"><div className="content-measure">{children}</div></main>;
 }
