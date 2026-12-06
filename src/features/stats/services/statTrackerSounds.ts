@@ -50,7 +50,7 @@ export function playTrackerIconSound(iconId:string):void {
   if(chosen)playVariant(chosen.iconId,chosen.variant);
 }
 
-export function playTrackerChangeSound(tokenType:StatTokenType,before:StatTracker,after:StatTracker,policy:Readonly<TokenSoundPolicy>|null):void {
+export function playTrackerChangeSound(tokenType:StatTokenType,before:StatTracker,after:StatTracker,policy:Readonly<TokenSoundPolicy>|null,hiddenToken=false):void {
   // Gate BOTH immediate local playback and remote broadcast before choosing a variant.
   if(!shouldPlayTokenTrackerSound(tokenType,before,after,policy))return;
   const chosen=chooseVariant(after.iconId);
@@ -58,7 +58,7 @@ export function playTrackerChangeSound(tokenType:StatTokenType,before:StatTracke
   // Preserve immediate playback within the initiating user gesture.
   // REMOTE excludes this connection, so the background cannot echo it.
   playVariant(chosen.iconId,chosen.variant);
-  if(!OBR.isAvailable||!OBR.isReady)return;
+  if(!OBR.isAvailable||!OBR.isReady||before.visibility!=="public"||after.visibility!=="public"||hiddenToken)return;
   const id=typeof crypto!=="undefined"&&typeof crypto.randomUUID==="function"?
     crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
   const event:TrackerSoundEvent={version:1,id,...chosen};

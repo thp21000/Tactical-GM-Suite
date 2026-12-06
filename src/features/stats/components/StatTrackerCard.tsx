@@ -671,17 +671,17 @@ export function StatTrackerCard({
   // outside React state updaters and scene listeners: no replay on hydration.
   const changeWithSound = (delta: number) => {
     if (!canEdit) return;
-    playTrackerChangeSound(token.tokenType, tracker, changeTrackerValue(tracker, delta), soundPolicy);
+    playTrackerChangeSound(token.tokenType, tracker, changeTrackerValue(tracker, delta), soundPolicy,token.isHiddenFromPlayers);
     onChangeValue(delta);
   };
   const toggleWithSound = () => {
     if (!canEdit) return;
-    playTrackerChangeSound(token.tokenType, tracker, toggleTracker(tracker), soundPolicy);
+    playTrackerChangeSound(token.tokenType, tracker, toggleTracker(tracker), soundPolicy,token.isHiddenFromPlayers);
     onToggle();
   };
   const updateWithSound = (input: StatTrackerInput) => {
     if (!canEdit && !isGm) return;
-    playTrackerChangeSound(token.tokenType, tracker, updateTracker(tracker, input), soundPolicy);
+    playTrackerChangeSound(token.tokenType, tracker, updateTracker(tracker, input), soundPolicy,token.isHiddenFromPlayers);
     onUpdate(input);
   };
 

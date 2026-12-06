@@ -342,7 +342,7 @@
   "stats.settings.permissions.title": "Player permissions and token display",
   "stats.settings.permissions.summary": "Settings shared across the whole room.",
   "stats.settings.playerConditions.label": "Allow players to use the Conditions menu",
-  "stats.settings.playerConditions.help": "When enabled, players can open Conditions from the token context menu and add, edit or remove conditions on eligible tokens.",
+  "stats.settings.playerConditions.help": "Allows players to edit public conditions and private conditions on their assigned token. GM-only conditions remain protected.",
   "stats.settings.tokenDock.label": "Stats position on tokens",
   "stats.settings.tokenDock.help": "All Stats indicators are grouped in one area centered on the token.",
   "stats.settings.tokenDock.top": "Above the token",
@@ -605,7 +605,7 @@
   "ui.fond.gris.semi.transparent": "Semi-transparent gray background",
   "ui.ameliore.la.lisibilite.sur.la.carte": "Improves readability on the map.",
   "ui.sons.par.type.de.token": "Sounds by token type",
-  "ui.diffusion.dans.toute.la.salle.cast.inclus.un.tracker.doit.egalement.avoir.son.option.sonore.activee": "Broadcast to the entire room, including Cast. Each tracker must also have sound enabled.",
+  "ui.diffusion.dans.toute.la.salle.cast.inclus.un.tracker.doit.egalement.avoir.son.option.sonore.activee": "Public tracker sounds are broadcast to the room (including Cast). Private or GM-only sounds stay local. The tracker sound option must also be enabled.",
   "ui.retablir.les.reglages.sonores.par.defaut": "Restore default sound settings",
   "ui.aucun.token.suivi": "No tracked tokens",
   "ui.aucun.tracker.disponible": "No trackers available",
@@ -2513,5 +2513,6 @@
   "calendarAddon.integration.syncUnavailable": "Public details for this revision are unavailable. The GM must be connected to transmit them. Retry if needed.",
   "calendarAddon.integration.syncTooLarge": "The public calendar exceeds the transfer capacity. The GM can reduce public sections or descriptions without deleting private data.",
   "stats.localModels.help": "PF2e and D&D presets are saved in this browser for this room. Export Stats data before switching browsers or GMs.",
-  "stats.localModels.error": "Stats storage unavailable or conflicting presets. Changes may not be saved. Check browser storage and backups, then reload."
+  "stats.localModels.error": "Stats storage unavailable or conflicting presets. Changes may not be saved. Check browser storage and backups, then reload.",
+  "stats.security.denied": "Change denied: insufficient permissions or protected condition."
 }

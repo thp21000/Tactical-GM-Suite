@@ -1,3 +1,7 @@
+import {assertPlayerStatMutation,type StatMutationKind} from "./statMutationPolicy";
+import {getStatRoomSettings} from "./statRoomSettings";
+import {GM_VIEWER,type StatPermissionViewer} from "./statPermissions";
+import {isSupportedStatTokenItem} from "./statTokenEligibility";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import { EXTENSION_ID } from "../../../core/constants/ids";
 import { readTokenPlayerAssignment } from "../../../core/tokens/tokenPlayerAssignment";
@@ -58,6 +62,7 @@ export function isConditionOnlyStatHost(item: Pick<Item, "metadata">): boolean {
 }
 
 export async function clearConditionOnlyStatHostMarker(itemId: string): Promise<void> {
+  if(await OBR.player.getRole()!=="GM")throw Error("statsPermission");
   await OBR.scene.items.updateItems([itemId], (drafts) => {
     const [draft] = drafts;
     if (!draft) return;
@@ -70,6 +75,7 @@ export async function writeEmbeddedStatToken(
   token: StatTrackedToken,
   tracked = token.isTracked !== false,
 ): Promise<StatTrackedToken> {
+  if(await OBR.player.getRole()!=="GM"||!isSupportedStatTokenItem(item))throw Error("statsPermission");
   const nextToken: StatTrackedToken = {
     ...token,
     sourceItemId: item.id,
@@ -86,16 +92,30 @@ export async function writeEmbeddedStatToken(
   return nextToken;
 }
 
+async function mutationViewer(kind?:StatMutationKind):Promise<StatPermissionViewer>{
+ const [role,id]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
+ if(role==="GM")return GM_VIEWER;
+ if(role!=="PLAYER"||!id||!kind||kind==="condition"&&!(await getStatRoomSettings()).allowPlayerConditions)throw Error("statsPermission");
+ return {role:"player",playerId:id};
+}
+function permittedUpdate(item:Item,token:StatTrackedToken,update:(token:StatTrackedToken)=>StatTrackedToken,viewer:StatPermissionViewer,kind?:StatMutationKind){
+ if(!isSupportedStatTokenItem(item)||viewer.role!=="gm"&&(item.visible===false||token.isHiddenFromPlayers))throw Error("statsPermission");
+ const next=update(token);
+ if(viewer.role!=="gm"){if(!kind)throw Error("statsPermission");assertPlayerStatMutation(token,next,viewer,kind);}
+ return next;
+}
 export async function updateEmbeddedStatToken(
   itemId: string,
   update: (token: StatTrackedToken) => StatTrackedToken,
+  kind?:StatMutationKind,
 ): Promise<StatTrackedToken | undefined> {
+  const viewer=await mutationViewer(kind);
   let updated:StatTrackedToken|undefined;
   await OBR.scene.items.updateItems([itemId],drafts=>{
     const item=drafts[0];
     const current=item&&readEmbeddedStatToken(item);
     if(!current)return;
-    const next=update(current);
+    const next=permittedUpdate(item,current,update,viewer,kind);
     if(next===current){updated=current;return;}
     updated={...next,sourceItemId:item.id,isItemMetadataSynced:true,updatedAt:new Date(Math.max(Date.now(),Date.parse(current.updatedAt)+1||0)).toISOString()};
     item.metadata[STAT_TOKEN_LINK_METADATA_KEY]=JSON.parse(JSON.stringify(createEmbeddedStatTokenMetadata(updated)));
@@ -116,12 +136,14 @@ export async function updateOrCreateEmbeddedConditionToken(
   itemId: string,
   update: (token: StatTrackedToken) => StatTrackedToken,
 ): Promise<StatTrackedToken | undefined> {
+  const viewer=await mutationViewer("condition");
   const [item] = await OBR.scene.items.getItems([itemId]);
   if (!item) return undefined;
+  if(!isSupportedStatTokenItem(item)||viewer.role!=="gm"&&item.visible===false)throw Error("statsPermission");
 
   const current = readEmbeddedStatToken(item);
   if (current) {
-    return updateEmbeddedStatToken(itemId,update);
+    return updateEmbeddedStatToken(itemId,update,"condition");
   }
 
   const assignment = readTokenPlayerAssignment(item);
@@ -138,7 +160,7 @@ export async function updateOrCreateEmbeddedConditionToken(
     isTracked: false,
   };
   const updated: StatTrackedToken = {
-    ...update(host),
+    ...permittedUpdate(item,host,update,viewer,"condition"),
     sourceItemId: item.id,
     isTracked: false,
     isItemMetadataSynced: true,
@@ -147,6 +169,8 @@ export async function updateOrCreateEmbeddedConditionToken(
   await OBR.scene.items.updateItems([item], (drafts) => {
     const [draft] = drafts;
     if (!draft) return;
+    if(readEmbeddedStatToken(draft))throw Error("statsPermission");
+    if(viewer.role!=="gm"&&draft.visible===false)throw Error("statsPermission");
     draft.metadata[STAT_TOKEN_LINK_METADATA_KEY] = JSON.parse(JSON.stringify(createEmbeddedStatTokenMetadata(updated,false)));
     draft.metadata[STAT_CONDITION_ONLY_HOST_METADATA_KEY] = true;
   });

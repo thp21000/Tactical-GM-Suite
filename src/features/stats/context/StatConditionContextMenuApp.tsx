@@ -1,6 +1,9 @@
-import {getStatRoomSettings} from "../services/statRoomSettings";
+import {TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY} from "../../../core/tokens/tokenPlayerAssignment";
+import {GM_VIEWER,type StatPermissionViewer} from "../services/statPermissions";
+import {playerConditionView} from "../services/statMutationPolicy";
+import {useStatRoomSettings} from "../hooks/useStatRoomSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import OBR from "@owlbear-rodeo/sdk";
+import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {
   applyThemeVariables,
   createTgmThemeFromObrTheme,
@@ -35,7 +38,7 @@ import {
 } from "../services/statConditionCatalog";
 import { updateOrCreateEmbeddedConditionToken } from "../services/statEmbeddedProfileActions";
 import { isSupportedStatTokenItem } from "../services/statTokenEligibility";
-import { readEmbeddedStatToken } from "../services/statTokenSceneLinks";
+import { readEmbeddedStatToken,STAT_TOKEN_LINK_METADATA_KEY } from "../services/statTokenSceneLinks";
 import { getTrackerIcon } from "../services/statTrackerIcons";
 import "./statConditionContextMenu.css";
 
@@ -137,6 +140,8 @@ type QuickEditorProps = {
   definition: SystemStatConditionDefinition;
   condition?: StatTokenCondition;
   busy: boolean;
+  viewer:StatPermissionViewer;
+  assigned:boolean;
   isInInitiative: boolean;
   initiativeEncounterId?: string;
   initiativeRound?: number;
@@ -148,6 +153,7 @@ function QuickEditor({
   definition,
   condition,
   busy,
+  viewer,assigned,
   isInInitiative,
   initiativeEncounterId,
   initiativeRound,
@@ -190,8 +196,8 @@ function QuickEditor({
       { value: "public", label: t("stats.conditions.visibility.public") },
       { value: "private", label: t("stats.conditions.visibility.private") },
       { value: "gm", label: t("stats.conditions.visibility.gm") },
-    ],
-    [t],
+    ].filter(option=>viewer.role==="gm"||option.value==="public"||option.value==="private"&&assigned),
+    [t,viewer.role,assigned],
   );
 
   return (
@@ -324,7 +330,13 @@ export function StatConditionContextMenuApp() {
     () => getSystemStatConditionDefinitions(gameSystem, t),
     [gameSystem, t],
   );
-  const [token, setToken] = useState<StatTrackedToken | null>(null);
+  const [rawToken, setToken] = useState<StatTrackedToken | null>(null);
+  const [viewer,setViewer]=useState<StatPermissionViewer>({role:"player"});
+  const [roleReady,setRoleReady]=useState(false);
+  const roomSettings=useStatRoomSettings(roleReady);
+  const canMutate=roleReady&&(viewer.role==="gm"||!rawToken?.isHiddenFromPlayers)&&(viewer.role==="gm"||!roomSettings.loading&&!roomSettings.error&&roomSettings.settings.allowPlayerConditions);
+  const token=useMemo(()=>rawToken?playerConditionView(rawToken,viewer):null,[rawToken,viewer]);
+  const assigned=!!rawToken?.assignedPlayerId&&viewer.role==="player"&&rawToken.assignedPlayerId===viewer.playerId;
   const [itemId, setItemId] = useState<string | null>(null);
   const [initiative, setInitiative] = useState<InitiativeEncounterState | null>(null);
   const [query, setQuery] = useState("");
@@ -333,28 +345,33 @@ export function StatConditionContextMenuApp() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const selectedRef=useRef<string|null>(null);
+  const profileSignature=useRef<string|null>(null);
+  const refreshEpoch=useRef(0);
+  const applyItem=useCallback((item:Item|undefined)=>{
+    const eligible=item&&isSupportedStatTokenItem(item)?item:undefined;
+    const signature=JSON.stringify(eligible?[eligible.id,eligible.visible,eligible.metadata[STAT_TOKEN_LINK_METADATA_KEY],eligible.metadata[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]]:null);
+    if(signature===profileSignature.current)return;
+    profileSignature.current=signature;
+    const embedded=eligible?readEmbeddedStatToken(eligible):undefined;
+    setItemId(eligible?.id??null);
+    setToken(embedded?{...embedded,isHiddenFromPlayers:embedded.isHiddenFromPlayers||eligible?.visible===false}:null);
+  },[]);
   const refresh = useCallback(async () => {
+    const epoch=++refreshEpoch.current;
     try {
       const selection = await OBR.player.getSelection();
-      const selectedItemId = selection?.length === 1 ? selection[0] : undefined;
-      if (!selectedItemId) {
-        setItemId(null);
-        setToken(null);
-        return;
-      }
-      const [item] = await OBR.scene.items.getItems([selectedItemId]);
-      if (!item || !isSupportedStatTokenItem(item)) {
-        setItemId(null);
-        setToken(null);
-        return;
-      }
-      setItemId(selectedItemId);
-      setToken(readEmbeddedStatToken(item) ?? null);
-      setError(null);
+      if(epoch!==refreshEpoch.current)return;
+      const selectedItemId=selection?.length===1?selection[0]:undefined;
+      selectedRef.current=selectedItemId??null;
+      if(!selectedItemId){applyItem(undefined);return;}
+      const [item]=await OBR.scene.items.getItems([selectedItemId]);
+      if(epoch!==refreshEpoch.current)return;
+      applyItem(item);
     } catch {
       setError(t("stats.conditions.error.readToken"));
     }
-  }, [t]);
+  }, [t,applyItem]);
 
   useEffect(() => {
     setEditor(null);
@@ -389,20 +406,26 @@ export function StatConditionContextMenuApp() {
       unsubscribeInitiative = subscribeToInitiativeState((state) => {
         if (mounted) setInitiative(state);
       });
+      let observedRole=false;
+      void Promise.all([OBR.player.getRole(),OBR.player.getId()]).then(([role,id])=>{if(mounted&&!observedRole){setViewer(role==="GM"?GM_VIEWER:{role:"player",playerId:id});setRoleReady(true);}}).catch(()=>undefined);
       void refresh();
-      unsubscribePlayer = OBR.player.onChange(() => void refresh());
-      unsubscribeItems = OBR.scene.items.onChange(() => void refresh());
+      unsubscribePlayer = OBR.player.onChange(player=>{observedRole=true;setViewer(previous=>previous.role==="gm"&&player.role==="GM"?previous:player.role==="GM"?GM_VIEWER:{role:"player",playerId:player.id});setRoleReady(true);void refresh();});
+      unsubscribeItems = OBR.scene.items.onChange(items=>{
+        const id=selectedRef.current;if(!mounted||!id)return;
+        refreshEpoch.current++;
+        applyItem(items.find(item=>item.id===id));
+      });
     });
 
     return () => {
-      mounted = false;
+      mounted = false;refreshEpoch.current++;
       document.body.classList.remove("stat-condition-context-host");
       unsubscribePlayer?.();
       unsubscribeItems?.();
       unsubscribeTheme?.();
       unsubscribeInitiative?.();
     };
-  }, [refresh]);
+  }, [refresh,applyItem]);
 
   const filteredDefinitions = useMemo(() => {
     const needle = normalizeSearch(query.trim());
@@ -419,25 +442,26 @@ export function StatConditionContextMenuApp() {
 
   const mutate = useCallback(
     async (update: (current: StatTrackedToken) => StatTrackedToken) => {
-      if (!itemId) return;
+      if (!itemId||!canMutate) return false;
       setBusy(true);
       setError(null);
       try {
-        if(await OBR.player.getRole()!=="GM"&&!(await getStatRoomSettings()).allowPlayerConditions)throw Error("Conditions: permission required");
         const updated = await updateOrCreateEmbeddedConditionToken(itemId, update);
         if (!updated) {
           setError(t("stats.conditions.error.tokenMissing"));
-          return;
+          return false;
         }
         setToken(updated);
         // The background observes the persisted condition profile.
+        return true;
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : t("stats.conditions.error.update"));
+        setError(cause instanceof Error&&cause.message==="statsPermission"?t("stats.security.denied"):t("stats.conditions.error.update"));
+        return false;
       } finally {
         setBusy(false);
       }
     },
-    [itemId, t],
+    [itemId, t,canMutate],
   );
 
   if (!itemId) {
@@ -461,11 +485,13 @@ export function StatConditionContextMenuApp() {
   if (editorDefinition) {
     return (
       <main className="stat-condition-context stat-condition-context--editor">
+        {error?<p role="alert" className="stat-condition-context__error">{error}</p>:null}
         <QuickEditor
           key={`${editorDefinition.id}:${editorCondition?.updatedAt ?? "new"}`}
           definition={editorDefinition}
           condition={editorCondition}
-          busy={busy}
+          busy={busy||!canMutate}
+          viewer={viewer} assigned={assigned}
           isInInitiative={isInInitiative}
           initiativeEncounterId={initiative?.id}
           initiativeRound={initiative?.round}
@@ -473,7 +499,7 @@ export function StatConditionContextMenuApp() {
           onSubmit={(config) => {
             void mutate((current) =>
               upsertQuickCondition(current, editorDefinition, config),
-            ).then(() => setEditor(null));
+            ).then(ok => {if(ok)setEditor(null);});
           }}
         />
       </main>
@@ -556,7 +582,7 @@ export function StatConditionContextMenuApp() {
             >
               <button
                 className="stat-condition-context__condition-main"
-                disabled={busy}
+                disabled={busy||!canMutate}
                 type="button"
                 onClick={() => {
                   if (active) {
@@ -594,7 +620,7 @@ export function StatConditionContextMenuApp() {
                 <button
                   aria-label={t("stats.conditions.action.editNamed", { name: definition.label })}
                   className="stat-condition-context__edit"
-                  disabled={busy}
+                  disabled={busy||!canMutate}
                   type="button"
                   title={t("stats.conditions.action.editNamed", { name: definition.label })}
                   onClick={() => setEditor({ conditionId: definition.id })}

@@ -1099,3 +1099,24 @@ test("local preset migration preserves both systems and rejects conflicting or i
  assert.throws(()=>presetsFromLegacy({presets:{}}),/statsPresetInvalid/);
  assert.notEqual(statsPresetKey("room-a"),statsPresetKey("room-b"));
 });
+
+test("player mutations enforce stable identity, preserve GM conditions and reject privilege changes",async()=>{
+ const {assertPlayerStatMutation,playerConditionView}=await import("../src/features/stats/services/statMutationPolicy.ts");
+ const {canViewerEditTracker,filterTokensForControlViewer}=await import("../src/features/stats/services/statPermissions.ts");
+ const player={role:"player",playerId:"a",playerName:"Alex"};
+ const tracker={id:"hp",name:"HP",visibility:"gm",canPlayerEdit:true,current:5,max:10};
+ const secret={id:"c",conditionId:"secret",visibility:"gm",note:"hidden"};
+ const publicCondition={id:"p",conditionId:"public",visibility:"public"};
+ const token={id:"t",assignedPlayerId:"a",assignedPlayerName:"Alex",trackers:[tracker],conditions:[secret,publicCondition],notes:"secret"};
+ assert.doesNotThrow(()=>assertPlayerStatMutation(token,{...token,trackers:[{...tracker,current:4}]},player,"tracker"));
+ assert.throws(()=>assertPlayerStatMutation(token,{...token,trackers:[{...tracker,visibility:"public"}]},player,"tracker"),/statsPermission/);
+ assert.throws(()=>assertPlayerStatMutation(token,{...token,notes:"other"},player,"tracker"),/statsPermission/);
+ assert.equal(canViewerEditTracker({...token,assignedPlayerId:undefined},tracker,player),false);
+ assert.equal(canViewerEditTracker({...token,isHiddenFromPlayers:true},tracker,player),false);
+ assert.deepEqual(playerConditionView(token,player).conditions.map(c=>c.id),["p"]);
+ assert.equal(filterTokensForControlViewer([token],player)[0].notes,undefined);
+ assert.doesNotThrow(()=>assertPlayerStatMutation(token,{...token,conditions:[secret]},player,"condition"));
+ assert.throws(()=>assertPlayerStatMutation(token,{...token,conditions:[publicCondition]},player,"condition"),/statsPermission/);
+ assert.throws(()=>assertPlayerStatMutation(token,{...token,conditions:[{...secret,visibility:"public"},publicCondition]},player,"condition"),/statsPermission/);
+ assert.throws(()=>assertPlayerStatMutation(token,{...token,conditions:[...token.conditions,{id:"new",conditionId:"new",visibility:"gm"}]},player,"condition"),/statsPermission/);
+});

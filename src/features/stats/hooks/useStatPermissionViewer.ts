@@ -4,7 +4,7 @@ import { isObrReady } from "../../../core/obr/obrReady";
 import { GM_VIEWER, type StatPermissionViewer } from "../services/statPermissions";
 
 function viewerFromPlayer(player: Player): StatPermissionViewer {
-  if (player.role === "PLAYER") {
+  if (player.role !== "GM") {
     return { role: "player", playerId: player.id, playerName: player.name };
   }
 
@@ -26,12 +26,13 @@ export function useStatPermissionViewer(isReady: boolean) {
     }
 
     let mounted = true;
+    let observedPlayer=false;
 
     async function loadViewer() {
       try {
         const role = await OBR.player.getRole();
         if (role === "GM") {
-          if (mounted) setViewer(GM_VIEWER);
+          if (mounted&&!observedPlayer) setViewer(GM_VIEWER);
           return;
         }
 
@@ -40,16 +41,16 @@ export function useStatPermissionViewer(isReady: boolean) {
           OBR.player.getName().catch(() => undefined),
         ]);
 
-        if (mounted) setViewer({ role: "player", playerId, playerName });
+        if (mounted&&!observedPlayer) setViewer({ role: "player", playerId, playerName });
       } catch {
-        // Fallback volontaire : si l'API joueur n'est pas disponible ou pas prête,
-        // l'interface reste en mode MJ pour ne pas masquer de données au MJ.
-        if (mounted) setViewer({role:"player"});
+        // Fail closed until the SDK confirms the GM role.
+        if (mounted&&!observedPlayer) setViewer({role:"player"});
       }
     }
 
     void loadViewer();
     const unsubscribe = OBR.player.onChange((player) => {
+      observedPlayer=true;
       setViewer(viewerFromPlayer(player));
     });
 

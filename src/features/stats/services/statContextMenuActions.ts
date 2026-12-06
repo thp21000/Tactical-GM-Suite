@@ -1,3 +1,4 @@
+import OBR from "@owlbear-rodeo/sdk";
 import {readGameSystem} from "../../../core/preferences/roomGameSystem";
 import {presetsForSystem} from "./statPresets";
 import type { Item } from "@owlbear-rodeo/sdk";
@@ -46,6 +47,7 @@ async function createTokenForItem(item: Item): Promise<StatTrackedToken> {
 }
 
 export async function addSceneItemsToStatTracker(items: Item[]): Promise<void> {
+  if(await OBR.player.getRole()!=="GM")throw Error("statsPermission");
   for (const item of items) {
     const embedded = readEmbeddedStatToken(item);
     const conditionOnly = isConditionOnlyStatHost(item);
@@ -86,6 +88,7 @@ export async function addSceneItemsToStatTracker(items: Item[]): Promise<void> {
 }
 
 export async function removeSceneItemsFromStatTracker(items: Item[]): Promise<void> {
+  if(await OBR.player.getRole()!=="GM")throw Error("statsPermission");
   for (const item of items) {
     const embedded = readEmbeddedStatToken(item);
     if (!embedded) continue;

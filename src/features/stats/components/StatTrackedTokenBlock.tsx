@@ -136,7 +136,7 @@ function TokenCard({
       </div> : null}
 
       <div hidden={!open} className="stat-ws-token__body">
-        {token.notes ? <p className="stat-ws-note">{token.notes}</p> : null}
+        {isGm && token.notes ? <p className="stat-ws-note">{token.notes}</p> : null}
         {isGm && editing ? (
           <div className="stat-ws-form"><StatTokenForm token={token}
             onCancel={() => setEditing(false)}

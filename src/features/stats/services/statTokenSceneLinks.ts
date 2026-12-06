@@ -238,7 +238,8 @@ export function getSceneStatTokenInstances(
   items: Item[],
 ): StatTrackedToken[] {
   const tokenById = new Map(tokens.map((token) => [token.id, token]));
-  const currentItemIds = new Set(items.map((item) => item.id));
+  const itemById = new Map(items.map(item=>[item.id,item]));
+  const currentItemIds = new Set(itemById.keys());
   const itemIdsByTokenId = new Map<string, string[]>();
 
   for (const item of items) {
@@ -271,10 +272,10 @@ export function getSceneStatTokenInstances(
     }
 
     for (const sourceItemId of linkedItemIds) {
-      const item=items.find(i=>i.id===sourceItemId);
+      const item=itemById.get(sourceItemId);
       const embedded=item&&readEmbeddedStatToken(item);
       const effective=embedded&&(token.isItemMetadataSynced===true||Date.parse(embedded.updatedAt)>=Date.parse(token.updatedAt))?embedded:token;
-      if(effective.isTracked!==false)instances.push({...effective,sourceItemId});
+      if(effective.isTracked!==false)instances.push({...effective,sourceItemId,isHiddenFromPlayers:effective.isHiddenFromPlayers||item?.visible===false});
     }
   }
 

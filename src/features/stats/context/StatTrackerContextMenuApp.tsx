@@ -1,6 +1,7 @@
+import {TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY} from "../../../core/tokens/tokenPlayerAssignment";
 import {useI18n} from "../../../i18n";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import OBR, { type Player } from "@owlbear-rodeo/sdk";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import OBR, { type Player,type Item } from "@owlbear-rodeo/sdk";
 import {
   applyThemeVariables,
   createTgmThemeFromObrTheme,
@@ -21,7 +22,7 @@ import {
   type StatPermissionViewer,
 } from "../services/statPermissions";
 import { isSupportedStatTokenItem } from "../services/statTokenEligibility";
-import { readEmbeddedStatToken } from "../services/statTokenSceneLinks";
+import { readEmbeddedStatToken,STAT_TOKEN_LINK_METADATA_KEY } from "../services/statTokenSceneLinks";
 import { updateTokenTracker } from "../services/statTokens";
 import {
   changeTrackerValue,
@@ -31,7 +32,7 @@ import {
 import "./statTrackerContextMenu.css";
 
 function viewerFromPlayer(player: Player): StatPermissionViewer {
-  if (player.role === "PLAYER") {
+  if (player.role !== "GM") {
     return { role: "player", playerId: player.id, playerName: player.name };
   }
   return GM_VIEWER;
@@ -47,30 +48,33 @@ export function StatTrackerContextMenuApp() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const selectedRef=useRef<string|null>(null);
+  const profileSignature=useRef<string|null>(null);
+  const refreshEpoch=useRef(0);
+  const applyItem=useCallback((item:Item|undefined)=>{
+    const eligible=item&&isSupportedStatTokenItem(item)?item:undefined;
+    const signature=JSON.stringify(eligible?[eligible.id,eligible.visible,eligible.metadata[STAT_TOKEN_LINK_METADATA_KEY],eligible.metadata[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]]:null);
+    if(signature===profileSignature.current)return;
+    profileSignature.current=signature;
+    const embedded=eligible?readEmbeddedStatToken(eligible):undefined;
+    setItemId(eligible?.id??null);
+    setToken(embedded?{...embedded,isHiddenFromPlayers:embedded.isHiddenFromPlayers||eligible?.visible===false}:null);
+  },[]);
   const refresh = useCallback(async () => {
+    const epoch=++refreshEpoch.current;
     try {
       const selection = await OBR.player.getSelection();
-      const selectedItemId = selection?.length === 1 ? selection[0] : undefined;
-      if (!selectedItemId) {
-        setItemId(null);
-        setToken(null);
-        return;
-      }
-
-      const [item] = await OBR.scene.items.getItems([selectedItemId]);
-      if (!item || !isSupportedStatTokenItem(item)) {
-        setItemId(null);
-        setToken(null);
-        return;
-      }
-
-      setItemId(selectedItemId);
-      setToken(readEmbeddedStatToken(item) ?? null);
-      setError(null);
+      if(epoch!==refreshEpoch.current)return;
+      const selectedItemId=selection?.length===1?selection[0]:undefined;
+      selectedRef.current=selectedItemId??null;
+      if(!selectedItemId){applyItem(undefined);return;}
+      const [item]=await OBR.scene.items.getItems([selectedItemId]);
+      if(epoch!==refreshEpoch.current)return;
+      applyItem(item);
     } catch {
       setError(t("ui.impossible.de.lire.les.stats.du.token.selectionne"));
     }
-  }, [t]);
+  }, [t,applyItem]);
 
   useEffect(() => {
     let unsubscribePlayer: (() => void) | undefined;
@@ -116,17 +120,21 @@ export function StatTrackerContextMenuApp() {
         setViewer(viewerFromPlayer(player));
         void refresh();
       });
-      unsubscribeItems = OBR.scene.items.onChange(() => void refresh());
+      unsubscribeItems = OBR.scene.items.onChange(items=>{
+        const id=selectedRef.current;if(!mounted||!id)return;
+        refreshEpoch.current++;
+        applyItem(items.find(item=>item.id===id));
+      });
     });
 
     return () => {
-      mounted = false;
+      mounted = false;refreshEpoch.current++;
       document.body.classList.remove("stat-tracker-context-host");
       unsubscribePlayer?.();
       unsubscribeItems?.();
       unsubscribeTheme?.();
     };
-  }, [refresh]);
+  }, [refresh,applyItem]);
 
   const visibleTrackers = useMemo(() => {
     if (!token || !viewer) return [];
@@ -143,12 +151,9 @@ export function StatTrackerContextMenuApp() {
       setBusy(true);
       setError(null);
       try {
-        const [role,playerId]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
-        const actual=role==="GM"?GM_VIEWER:{role:"player" as const,playerId};
         const updated = await updateEmbeddedStatToken(itemId,current=>{
-          if(actual.role==="player"&&(current.isTracked===false||!current.trackers.some(t=>canViewerEditTracker(current,t,actual))))throw Error("Stats: permission required");
           return update(current);
-        });
+        },"tracker");
         if (!updated) {
           setError(t("ui.aucune.configuration.de.stats.n.est.liee.a.ce.token"));
           return;
@@ -158,7 +163,8 @@ export function StatTrackerContextMenuApp() {
         // The background observes the persisted profile.
       } catch (cause) {
         setError(
-          cause instanceof Error
+          cause instanceof Error && cause.message==="statsPermission"
+            ? t("stats.security.denied") : cause instanceof Error
             ? cause.message
             : t("ui.impossible.de.modifier.les.stats.du.token"),
         );

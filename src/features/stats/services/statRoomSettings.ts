@@ -1,4 +1,4 @@
-import {readRoomMetadata,writeRoomMetadata} from "../../../core/obr/roomGateway";
+import {readRoomMetadata,updateRoomMetadata} from "../../../core/obr/roomGateway";
 import OBR from "@owlbear-rodeo/sdk";
 import { DEFAULT_TOKEN_NAME_SETTINGS, normalizeTokenNameSettings, tokenNameSettingsSignature, type TokenNameSettings } from "./statTokenNameSettings";
 import { DEFAULT_TOKEN_SOUND_POLICY, normalizeTokenSoundPolicy, mergeTokenSoundPolicy, tokenSoundPolicySignature, type TokenSoundPolicy } from "./statTokenSoundSettings";
@@ -66,8 +66,10 @@ export async function setStatRoomSettings(
     throw new Error("Only the GM can update Stats room settings.");
   }
 
-  const current = await getStatRoomSettings();
-  const next: StatRoomSettings = {
+  let next:StatRoomSettings=DEFAULT_STAT_ROOM_SETTINGS;
+  await updateRoomMetadata(metadata=>{
+  const current=readStatRoomSettings(metadata);
+  next = {
     ...current,
     ...patch,
     ...normalizeTokenNameSettings({...current,...patch}),
@@ -75,8 +77,7 @@ export async function setStatRoomSettings(
     version: STAT_ROOM_SETTINGS_VERSION,
   };
 
-  await writeRoomMetadata({
-    [STAT_ROOM_SETTINGS_METADATA_KEY]: next,
+  return {[STAT_ROOM_SETTINGS_METADATA_KEY]:next};
   });
 
   return next;

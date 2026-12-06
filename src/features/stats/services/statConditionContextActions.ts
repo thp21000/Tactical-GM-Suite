@@ -57,6 +57,7 @@ function createConfiguredCondition(
   const timestamp = now();
 
   return {
+    ...existing,
     id: existing?.id ?? createId("stat-condition"),
     conditionId: definition.id,
     label: definition.label,

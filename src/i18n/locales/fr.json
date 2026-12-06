@@ -342,7 +342,7 @@
   "stats.settings.permissions.title": "Permissions et affichage token",
   "stats.settings.permissions.summary": "Réglages partagés pour toute la room.",
   "stats.settings.playerConditions.label": "Autoriser le menu Conditions aux joueurs",
-  "stats.settings.playerConditions.help": "Quand cette option est active, les joueurs peuvent ouvrir Conditions au clic droit et ajouter, modifier ou retirer des conditions sur les tokens éligibles.",
+  "stats.settings.playerConditions.help": "Autorise les joueurs à modifier les conditions publiques et celles privées de leur token assigné. Les conditions réservées au MJ restent protégées.",
   "stats.settings.tokenDock.label": "Position des Stats sur le token",
   "stats.settings.tokenDock.help": "Tous les indicateurs Stats sont regroupés dans une seule zone centrée par rapport au token.",
   "stats.settings.tokenDock.top": "Au-dessus du token",
@@ -605,7 +605,7 @@
   "ui.fond.gris.semi.transparent": "Fond gris semi-transparent",
   "ui.ameliore.la.lisibilite.sur.la.carte": "Améliore la lisibilité sur la carte.",
   "ui.sons.par.type.de.token": "Sons par type de token",
-  "ui.diffusion.dans.toute.la.salle.cast.inclus.un.tracker.doit.egalement.avoir.son.option.sonore.activee": "Diffusion dans toute la salle, Cast inclus. Un tracker doit également avoir son option sonore activée.",
+  "ui.diffusion.dans.toute.la.salle.cast.inclus.un.tracker.doit.egalement.avoir.son.option.sonore.activee": "Les sons des trackers publics sont diffusés dans la salle (Cast inclus). Les sons privés ou MJ restent locaux. L’option sonore du tracker doit aussi être activée.",
   "ui.retablir.les.reglages.sonores.par.defaut": "Rétablir les réglages sonores par défaut",
   "ui.aucun.token.suivi": "Aucun token suivi",
   "ui.aucun.tracker.disponible": "Aucun tracker disponible",
@@ -2513,5 +2513,6 @@
   "calendarAddon.integration.syncUnavailable": "Les détails publics de cette révision ne sont pas disponibles. Le MJ doit être connecté pour les transmettre. Réessayez si nécessaire.",
   "calendarAddon.integration.syncTooLarge": "Le calendrier public dépasse la capacité de transfert. Le MJ peut réduire les sections publiques ou les descriptions, sans supprimer les données privées.",
   "stats.localModels.help": "Les modèles PF2e et D&D sont sauvegardés dans ce navigateur, pour cette salle. Exportez les données Stats avant de changer de navigateur ou de MJ.",
-  "stats.localModels.error": "Stockage Stats indisponible ou modèles en conflit. Les modifications peuvent ne pas être enregistrées. Vérifiez le stockage du navigateur et les sauvegardes, puis rechargez."
+  "stats.localModels.error": "Stockage Stats indisponible ou modèles en conflit. Les modifications peuvent ne pas être enregistrées. Vérifiez le stockage du navigateur et les sauvegardes, puis rechargez.",
+  "stats.security.denied": "Modification refusée : permissions insuffisantes ou condition protégée."
 }

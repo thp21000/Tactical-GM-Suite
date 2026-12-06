@@ -43,9 +43,9 @@ export function canViewerSeeTracker(
   viewer: StatPermissionViewer,
 ): boolean {
   if (viewer.role === "gm") return true;
-  if (tracker.visibility === "gm") return false;
+  if (token.isHiddenFromPlayers || tracker.visibility === "gm") return false;
   if (tracker.visibility === "public") return true;
-  return isTokenAssignedToViewer(token, viewer);
+  return !!token.assignedPlayerId && !!viewer.playerId && token.assignedPlayerId===viewer.playerId;
 }
 
 export function canViewerSeeCondition(
@@ -54,10 +54,11 @@ export function canViewerSeeCondition(
   viewer: StatPermissionViewer,
 ): boolean {
   if (viewer.role === "gm") return true;
+  if(token.isHiddenFromPlayers)return false;
   const visibility = condition.visibility ?? "gm";
   if (visibility === "gm") return false;
   if (visibility === "public") return true;
-  return isTokenAssignedToViewer(token, viewer);
+  return !!token.assignedPlayerId && !!viewer.playerId && token.assignedPlayerId===viewer.playerId;
 }
 
 export function canViewerEditTracker(
@@ -66,8 +67,8 @@ export function canViewerEditTracker(
   viewer: StatPermissionViewer,
 ): boolean {
   if (viewer.role === "gm") return true;
-  if (!tracker.canPlayerEdit) return false;
-  return isTokenAssignedToViewer(token, viewer);
+  if (!tracker.canPlayerEdit || token.isHiddenFromPlayers || token.isTracked===false) return false;
+  return !!token.assignedPlayerId && !!viewer.playerId && token.assignedPlayerId===viewer.playerId;
 }
 
 export function filterTrackersForViewer(
@@ -99,8 +100,10 @@ export function filterTokensForViewer(
   if (viewer.role === "gm") return tokens;
 
   return tokens
+    .filter(token=>!token.isHiddenFromPlayers)
     .map((token) => ({
       ...token,
+      notes:undefined,
       trackers: filterTrackersForViewer(token, viewer),
       conditions: token.conditions.filter((condition) =>
         canViewerSeeCondition(token, condition, viewer),
@@ -116,8 +119,10 @@ export function filterTokensForControlViewer(
   if (viewer.role === "gm") return tokens;
 
   return tokens
+    .filter(token=>!token.isHiddenFromPlayers)
     .map((token) => ({
       ...token,
+      notes:undefined,
       trackers: filterTrackersForControlViewer(token, viewer),
       conditions: [],
     }))

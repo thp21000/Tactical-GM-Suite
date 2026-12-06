@@ -66,6 +66,7 @@ export async function writeTokenPlayerAssignment(
   itemId: string,
   player?: Pick<Player, "id" | "name">,
 ): Promise<TokenPlayerAssignment | undefined> {
+  if(await OBR.player.getRole()!=="GM")throw Error("GM only");
   const assignment = createTokenPlayerAssignment(player);
   let updated = false;
 

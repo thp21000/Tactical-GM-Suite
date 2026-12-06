@@ -18,5 +18,5 @@ export async function changeSceneTracker(itemId:string,trackerId:string,change:Q
   const tracker=token.trackers.find(t=>t.id===trackerId);
   if(!tracker||token.isTracked===false||!canViewerEditTracker(token,tracker,viewer))throw Error("Tracker modification not permitted");
   return updateTokenTracker(token,trackerId,t=>applyQuickStatChange(t,change));
- });
+ },"tracker");
 }
