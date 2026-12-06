@@ -1,0 +1,21 @@
+# Tables de butin — Tactical GM Suite
+
+Port local de [Loot Tables for OBR](https://github.com/thp21000/loot-tables-for-OBR/tree/f49e4d03fd585ba9cea2eb77c722348317f17c1e), sans modification du dépôt source ni dépendance d’exécution envers celui-ci.
+
+## Utilisation
+
+- Module activé par défaut (y compris lors de la migration des anciennes préférences), désactivable dans Paramètres → Modules. Navigation dans la barre latérale et le tableau de bord.
+- Système de jeu partagé de la salle : PF2e ou D&D 5e. Le mode générique affiche une indication et ne charge aucune bibliothèque. Aucun sélecteur de système ou de langue dans le module. Le changement de système recharge l’interface et la bibliothèque correspondante ; les formulaires non enregistrés et les tirages non validés sont abandonnés.
+- Langue locale de la suite : français/anglais, dictionnaires communs sous le préfixe lootAddon. Les noms et les contenus personnalisés restent inchangés.
+- Conserver les fonctions de création, édition, aperçu, tri, recherche, duplication, suppression, filtres de tirage, historique de session, relance, import/export CSV/JSON et validation des gains. Les contrôles de gestion et de tirage restent réservés au MJ.
+- Les gains validés sont partagés sur un canal Broadcast propre à la suite. Le background reçoit les résultats même lorsque le panneau est fermé ; les clients dont le module est désactivé ignorent ces messages. La fenêtre de gain utilise l’URL interne de Tactical GM Suite. L’affichage de la valeur des objets reste réservé au MJ dans cette fenêtre, mais le payload de partage ne doit pas être considéré comme confidentiel.
+
+## Sauvegarde et migration
+
+Les tables sont locales au navigateur, indépendantes de l’addon autonome, et séparées par système (clés tgm-loot-tables-pf2e et tgm-loot-tables-dnd5e). Les préférences de liste sont également séparées. Pas de synchronisation cloud des bibliothèques ni de partage automatique des tables privées.
+
+Dans l’addon autonome, exporter les tables du système courant en JSON. Dans Tactical GM Suite, choisir ce système dans Paramètres → Général, puis importer le fichier depuis Tables de butin. Répéter pour l’autre système si nécessaire. Les fichiers JSON déclarés pour un autre système sont refusés afin d’éviter la conversion silencieuse. Les CSV restent interprétés selon le système actif. Sauvegarder régulièrement les bibliothèques.
+
+## Technique et limites
+
+Sources copiées sous src/features/loot/vendor, chargement différé, thème global pour la palette principale, aucune modification de la taille de l’action Owlbear, stockage et canal isolés. Les anciennes fenêtres de réglages et d’actualités de l’addon autonome ne sont pas reprises. Certaines couleurs et dispositions héritées sont conservées ; les tableaux larges nécessitent un défilement horizontal. La recette multijoueur et l’ergonomie dans la taille réelle du popover restent à vérifier. Les tests de la suite ne remplacent pas cette recette.

@@ -8,7 +8,7 @@ import { useAppPreferences } from "../../core/preferences/AppPreferencesProvider
 import { useI18n } from "../../i18n";
 import {useDashboardSession} from "./useDashboardSession";
 import "../../shared/styles/coreWorkspace.css";
-const icons={initiative:ListOrdered,range:Ruler,stats:Activity,calendar:CalendarDays} as const;
+const icons={initiative:ListOrdered,range:Ruler,stats:Activity,calendar:CalendarDays,loot:Package} as const;
 type ToolRoute=keyof typeof icons;
 type Props={obr:ObrReadyState;moduleStates:ModuleStateMap;onNavigate:(route:AppRoute)=>void};
 export function DashboardPage({obr,moduleStates,onNavigate}:Props){
@@ -36,12 +36,6 @@ export function DashboardPage({obr,moduleStates,onNavigate}:Props){
           <span className="core-ws-tool-icon" data-tool={route}><Icon size={22}/></span><span className="core-ws-tool-copy"><strong>{t("dashboard.nav."+route)}</strong><small>{t("dashboard.tool."+route)}</small></span><ChevronRight size={17} className="core-ws-arrow"/>
         </button>;})}
         {!tools.length?<div className="core-ws-surface"><p>{t("dashboard.noTools")}</p><button type="button" onClick={()=>onNavigate("settings")}>{t("dashboard.nav.settings")}</button></div>:null}
-      </div>
-    </section>
-    <section className="core-ws-section">
-      <h2>{t("dashboard.future")}</h2>
-      <div className="core-ws-surface core-ws-future">
-        <div><Package size={17}/><span>{t("dashboard.future.loot-table")}</span><small>{t("dashboard.deferred")}</small></div>
       </div>
     </section>
     <footer className="core-ws-footer"><a href="https://github.com/thp21000/Tactical-GM-Suite" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={12}/></a></footer>

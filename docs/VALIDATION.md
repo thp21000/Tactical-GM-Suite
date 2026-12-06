@@ -63,3 +63,8 @@ Les limites actuelles restent listées dans le [README](../README.md#dépannage-
 - Deux clients MJ/joueur : avancer le temps, vérifier publication et exclusions des événements/notes privés, réception des notifications avec panneau fermé, réouverture et changement de rôle.
 - Tester changement de scène, profils actifs et inactifs, retour automatique, démarrage sans calendrier et coexistence avec Calendar-OBR. Surveiller les écritures réseau.
 - Tests automatisés : `npm run test:calendar` (date, JSON, snapshot public et simulation météo) et `npm run test:stats` (navigation et parité des dictionnaires). La recette réelle Owlbear reste nécessaire.
+
+## Tables de butin
+
+- Vérifier navigation et activation, migration des préférences, PF2e et D&D 5e, retour vers la bibliothèque précédente sans perte, mode générique, FR/EN, import/export JSON et CSV, refus des JSON d’un autre système, création/édition et filtres de tirage.
+- Valider un gain dans une salle MJ + joueur, panneau fermé, vérifier une seule fenêtre par client, les valeurs visibles uniquement côté MJ dans l’interface, module désactivé et coexistence avec l’addon autonome. Vérifier la lisibilité et le défilement à 560 px. Tester les changements de langue et de système depuis les réglages globaux.

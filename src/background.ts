@@ -1,3 +1,4 @@
+import {setupLootBackground} from "./features/loot/setupLootBackground";
 import {setupCalendarBackground} from "./features/calendar/setupCalendarBackground";
 import {setupRangeOverlayBackground} from "./features/range/services/rangeOverlayBackground";
 import {setupInitiativeTurnPresentation} from "./features/initiative/services/initiativeTurnPresentation";
@@ -19,3 +20,5 @@ setupInitiativeTurnPresentation();
 setupRangeOverlayBackground();
 
 setupCalendarBackground();
+
+setupLootBackground();

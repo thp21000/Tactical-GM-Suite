@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.29 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.30 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.29. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.30. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -54,7 +54,7 @@ L'URL de l'application seule est utile pour le développement et l'aperçu ; ell
 
 La navigation, les onglets, les recherches, les cartes repliables et les positions de défilement sont mémorisés localement selon les surfaces. Un joueur peut donc avoir une interface différente du MJ sans modifier la salle.
 
-**Exemple :** choisir PF2e dans Général pour obtenir les conditions de Pathfinder ; désactiver le module Distance dans Modules si la table ne l'utilise pas ; consulter Maintenance si une version publiée ne semble pas chargée. Le Calendrier est disponible ; seules les Tables de butin restent reportées.
+**Exemple :** choisir PF2e dans Général pour obtenir les conditions de Pathfinder ; désactiver le module Distance dans Modules si la table ne l'utilise pas ; consulter Maintenance si une version publiée ne semble pas chargée. Le Calendrier et les Tables de butin sont disponibles.
 
 ## Menu contextuel Tactical GM Suite
 
@@ -346,6 +346,13 @@ Le module Calendrier reprend le code de [Calendar-OBR](https://github.com/thp210
 **Migration :** depuis Calendar-OBR, exporter le projet complet en JSON, puis l'importer dans Calendrier → Paramètres → Données. Le format d'origine est conservé. Les deux extensions gardent des données indépendantes. Le projet privé est enregistré dans le navigateur du MJ par salle ; seuls les instantanés publics sont partagés via Owlbear. Conserver des sauvegardes JSON. Le calendrier fonctionne pour PF2e, D&D et le mode générique, sans progression automatique liée aux tours de combat.
 
 Voir [le guide du Calendrier](docs/features/CALENDAR.md).
+
+## Tables de butin
+
+Le module reprend le code de [Loot Tables for OBR](https://github.com/thp21000/loot-tables-for-OBR/tree/f49e4d03fd585ba9cea2eb77c722348317f17c1e) dans la suite. Ouvrir Tables de butin depuis la barre latérale ou le tableau de bord. Créer des tables, modifier les objets, importer/exporter JSON et CSV, lancer des tirages avec filtres, relancer et partager les résultats validés avec les joueurs. Le MJ contrôle les modifications et les tirages.
+
+La langue et le système de jeu proviennent exclusivement de Paramètres → Général. Les bibliothèques PF2e et D&D 5e sont séparées ; le mode générique ne prend pas en charge les tables. Les données restent locales au navigateur et indépendantes de l’addon autonome. Pour migrer, exporter le JSON depuis l’addon autonome, sélectionner le même système dans la suite et l’importer. Voir [le guide des Tables de butin](docs/features/LOOT_TABLES.md).
+
 
 ## Développement et documentation
 

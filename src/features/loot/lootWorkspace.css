@@ -1,0 +1,7 @@
+.loot-workspace{width:100%;min-width:0;color:var(--tgm-obr-text,#eee);font-size:13px;}
+.loot-workspace *{box-sizing:border-box;}
+.loot-workspace input,.loot-workspace select,.loot-workspace textarea{max-width:100%;min-width:0;}
+.loot-workspace button{white-space:normal;}
+.loot-workspace>div>div:first-child>div{max-width:100%;}
+.loot-workspace div[style*="overflow-x: auto"]{max-width:100%;overflow-x:auto!important;}
+.loot-workspace div[style*="padding-bottom: 112px"]{max-width:100%;overflow-x:auto;}

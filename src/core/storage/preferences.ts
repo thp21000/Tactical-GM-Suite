@@ -38,14 +38,14 @@ export function readPreferences(): Preferences {
     gameSystem: isGameSystemPreference(stored.gameSystem)
       ? stored.gameSystem
       : "PF2E",
-    moduleStates: normalizeModuleStates(stored.moduleSchemaVersion===2?stored.moduleStates:{...stored.moduleStates,calendar:true}),
+    moduleStates: normalizeModuleStates(stored.moduleSchemaVersion===3?stored.moduleStates:stored.moduleSchemaVersion===2?{...stored.moduleStates,"loot-table":true}:{...stored.moduleStates,calendar:true,"loot-table":true}),
   };
 }
 
 export function savePreferences(preferences: Preferences): boolean {
   return writeJson(STORAGE_KEYS.PREFERENCES, {
     ...preferences,
-    moduleSchemaVersion:2,
+    moduleSchemaVersion:3,
     moduleStates: normalizeModuleStates(preferences.moduleStates),
   });
 }

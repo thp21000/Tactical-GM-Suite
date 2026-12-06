@@ -44,6 +44,9 @@ jobs:
       - name: Calendar unit tests
         run: npm run test:calendar
 
+      - name: Loot unit tests
+        run: npm run test:loot
+
       - name: Typecheck
         run: npm run typecheck
 

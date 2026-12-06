@@ -1,4 +1,5 @@
 import React,{lazy,Suspense} from "react";
+const LootPage=lazy(()=>import("./features/loot/LootPage"));
 const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
 import ReactDOM from "react-dom/client";
 import App from "./App";
@@ -29,7 +30,9 @@ if (view === "background") {
   setupTokenToolsBackground();
 } else {
   const page =
-    view?.startsWith("calendar-") ? (
+    view === "loot-gain" ? (
+      <Suspense fallback={null}><LootPage gain/></Suspense>
+    ) : view?.startsWith("calendar-") ? (
       <Suspense fallback={null}><CalendarPage modalView={view.slice("calendar-".length)}/></Suspense>
     ) : view === "reach-library" ? (
       <ReachLibraryApp />

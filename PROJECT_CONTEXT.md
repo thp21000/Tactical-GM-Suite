@@ -1,14 +1,14 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-État fonctionnel 0.4.26 ; documentation 0.4.26 — 6 décembre 2026.
+État fonctionnel 0.4.30 ; documentation 0.4.30 — 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
 - Manifest : https://thp21000.github.io/Tactical-GM-Suite/manifest.json
 - Application : https://thp21000.github.io/Tactical-GM-Suite/
 - Guide utilisateur : [README](README.md)
-- Contrats techniques : [Architecture](docs/ARCHITECTURE.md), [Stats](docs/stats/README.md), [Initiative et Range](docs/features/INITIATIVE_AND_RANGE.md)
+- Contrats techniques : [Architecture](docs/ARCHITECTURE.md), [Stats](docs/stats/README.md), [Initiative et Range](docs/features/INITIATIVE_AND_RANGE.md), [Calendrier](docs/features/CALENDAR.md), [Tables de butin](docs/features/LOOT_TABLES.md)
 - Recette : [VALIDATION](docs/VALIDATION.md)
 - Historique : [5 décembre](docs/journal/2026-12-05.md), [6 décembre](docs/journal/2026-12-06.md), historique Git.
 
@@ -23,7 +23,7 @@ Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. Rea
 
 ## Décisions stables
 
-- Modules actifs : Dashboard/Paramètres, Stats/Conditions, Initiative, Distance/Déplacement/Portée. Calendrier actif (port de Calendar-OBR) ; seules les Tables de butin restent reportées.
+- Modules actifs : Dashboard/Paramètres, Stats/Conditions, Initiative, Distance/Déplacement/Portée. Calendrier et Tables de butin actifs (ports des addons autonomes).
 - Assignation joueur Core par ID sur le token, indépendante du suivi. Permissions par tracker, audiences et affichage sur token distincts.
 - Stats : cinq types visuels libres. L'icône et le nom ne déterminent jamais le rôle métier. Les rôles PV/CA/PVT sont explicites, uniques et compatibles avec le type. Presets sans écrasement rétroactif.
 - Profils embarqués persistants au retrait/réajout et à la copie native des métadonnées. Distinguer identité logique et sourceItemId. Le profil propre de l'item prime sur les instantanés de salle.
@@ -45,3 +45,5 @@ Les anciennes spécifications fusionnées au checkpoint documentaire restent dan
 - i18n : un JSON par langue dans `src/i18n/locales/`, français référence ; vérifier les clés et paramètres avec la CI. Ne pas ajouter de libellés d'interface en dur.
 
 - Calendrier : moteur et interfaces sous `src/features/calendar/vendor/`, intégration native lazy-loaded, préférences de langue globales, stockage privé local par salle et snapshot public via le seul background. Voir `docs/features/CALENDAR.md`.
+
+- Tables de butin : port local sous `src/features/loot/vendor/`, langue et système uniquement via les préférences globales, bibliothèques et état UI séparés par système, import JSON compatible sans conversion inter-systèmes, partage éphémère via background et fenêtre de gain interne. Mode générique non pris en charge. Voir `docs/features/LOOT_TABLES.md`.
