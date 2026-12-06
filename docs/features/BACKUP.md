@@ -30,3 +30,7 @@ Notes des tokens liés migrées dans IndexedDB, référence opaque conservée su
 ## 0.4.43 — Textes privés des conditions
 
 Migration des champs historiques note/source des conditions canoniques liées dans IndexedDB, référence opaque par condition et lecture MJ dans le menu contextuel. Les exports utilisent la bibliothèque privée existante et les imports valident les références. Valeurs, durées, identités des conditions et règles inchangées. Vérifier les anciennes conditions, la duplication, le changement de navigateur et les imports ; les valeurs numériques et conditions MJ complètes restent à migrer.
+
+## 0.4.46 — Bibliothèques de portée locales
+
+Catalogues PF2e/D&D dans IndexedDB par salle, migration GM après validation et copie locale, petit marqueur dans la room. Équipements déjà copiés sur les tokens inchangés. Les modifications du catalogue ne publient plus ses objets dans la room. Exports Distances/globaux et sauvegardes automatiques compatibles ; anciens fichiers convertis à l’import. Tester changement de navigateur, migration, conflit, équipement, quota et passage PF2e/D&D. Le catalogue est propre au navigateur ; conserver des exports externes et recharger les clients anciens.

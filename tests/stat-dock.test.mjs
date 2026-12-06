@@ -1238,3 +1238,24 @@ test("overlay synchronization reuses physical collection snapshots",()=>{
  assert.ok(cond.includes("syncApiItems(getAudienceApi(\"public\"),token,publicItems,publicExisting,valid)"));
  assert.ok(cond.includes("token=embedded;"));
 });
+
+test("reach library migration preserves both systems, rejects loss and protects missing browser data",async()=>{
+ const {reachDocumentFromLegacy,ensureReachLibraryDocument,compactReachRoom,prepareReachLibraryRestore,reachLibraryField,reachLibraryKey}=await import("../src/features/range/services/reachLibraryDocument.ts");
+ const pf={id:"pf",name:"Arc",objects:[{id:"a",name:"Arc long",meters:30,description:"Équipement"}]};
+ const dnd={id:"dnd",name:"Bow",objects:[{id:"b",name:"Longbow",meters:45.72,description:"",dnd:{kind:"ranged",normalFeet:150,longFeet:600}}]};
+ const legacy={reachCategories:[pf],dndReachCategories:[dnd],future:{keep:true}};
+ const doc=reachDocumentFromLegacy(legacy);
+ assert.deepEqual(doc.reachCategories,[pf]);assert.deepEqual(doc.dndReachCategories,[dnd]);
+ const compact=compactReachRoom(legacy,doc);assert.deepEqual(compact,{future:{keep:true},reachLibraryLocalVersion:1});
+ assert.deepEqual(ensureReachLibraryDocument(doc,compact),doc);
+ assert.throws(()=>ensureReachLibraryDocument(undefined,compact),/reachLibraryMissing/);
+ assert.throws(()=>compactReachRoom({...legacy,reachCategories:[]},doc),/reachLibraryConflict/);
+ assert.throws(()=>reachDocumentFromLegacy({reachCategories:[pf,pf]}),/reachLibraryInvalid/);
+ assert.deepEqual(prepareReachLibraryRestore(legacy,undefined,compact),{document:doc,room:compact});
+ assert.deepEqual(prepareReachLibraryRestore(compact,doc,compact),{document:doc,room:compact});
+ assert.throws(()=>prepareReachLibraryRestore(compact,null,compact),/reachLibraryMissing/);
+ assert.deepEqual(prepareReachLibraryRestore(null,null,compact).room,{reachLibraryLocalVersion:1});
+ assert.deepEqual(prepareReachLibraryRestore(null,null,legacy).room,{reachCategories:[pf],dndReachCategories:[dnd]});
+ assert.equal(reachLibraryField("PF2E"),"reachCategories");assert.equal(reachLibraryField("DND5E"),"dndReachCategories");
+ assert.notEqual(reachLibraryKey("a"),reachLibraryKey("b"));
+});

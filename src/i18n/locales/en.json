@@ -2527,5 +2527,10 @@
   "backup.privateNotesInvalid": "A private note reference is invalid or its content is missing. Import a complete backup containing the notes.",
   "backup.privateNotesConflict": "Conflict between local and imported private notes. Existing notes will not be overwritten.",
   "stats.privateNotes.conditionTitle": "Private condition information (GM)",
-  "stats.privateNotes.conditionSource": "Source"
+  "stats.privateNotes.conditionSource": "Source",
+  "range.libraryLocalHelp": "PF2e and D&D catalogs are stored in this browser for this room. Export Range data before switching browsers or GMs.",
+  "range.libraryError": "Local library unavailable. Check storage or import a Range backup.",
+  "backup.reachLibraryMissing": "This room's reach catalog is missing from this backup or browser.",
+  "backup.reachLibraryInvalid": "The reach catalog is invalid. Existing data is preserved.",
+  "backup.reachLibraryConflict": "The local catalog conflicts with the legacy shared data."
 }

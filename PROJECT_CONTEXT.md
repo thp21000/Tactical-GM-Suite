@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-État fonctionnel 0.4.45 ; documentation 0.4.45 — 6 décembre 2026.
+État fonctionnel 0.4.46 ; documentation 0.4.46 — 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
@@ -56,7 +56,7 @@ Les anciennes spécifications fusionnées au checkpoint documentaire restent dan
 
 ## Consolidation technique
 
-Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.45 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.
+Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.46 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.
 
 Sauvegardes automatiques locales : intervalle minimal 15 minutes, uniquement si les données ont changé, copies pré-import protégées en cas d'interruption. Voir [Sauvegardes](docs/features/BACKUP.md).
 
@@ -73,3 +73,5 @@ Stats/Initiative : calcul centralisé des valeurs vitales, instantané de scène
 Les champs historiques note/source des conditions liées sont migrés dans la bibliothèque de notes privées IndexedDB. Une référence opaque est conservée sur la condition. Les valeurs, durées et identités des conditions restent partagées.
 
 Rendu Stats/Conditions : lectures mutualisées par collection physique, calcul des audiences en une passe, changements de durée sans effet visuel ignorés, profils masqués rendus uniquement localement au MJ. Aucun changement de format de stockage.
+
+Portée : catalogues PF2e et D&D locaux dans IndexedDB, isolés par salle, avec migration sauvegardée et exports Distances/globaux. Les équipements déjà associés aux tokens restent partagés et utilisables par les joueurs.

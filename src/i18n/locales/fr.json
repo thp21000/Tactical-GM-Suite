@@ -2527,5 +2527,10 @@
   "backup.privateNotesInvalid": "Une référence de note privée est invalide ou son contenu manque. Importez une sauvegarde complète contenant les notes.",
   "backup.privateNotesConflict": "Conflit entre des notes privées locales et importées. Aucune note existante ne sera écrasée.",
   "stats.privateNotes.conditionTitle": "Informations privées de la condition (MJ)",
-  "stats.privateNotes.conditionSource": "Source"
+  "stats.privateNotes.conditionSource": "Source",
+  "range.libraryLocalHelp": "Les catalogues PF2e et D&D sont conservés dans ce navigateur pour cette salle. Exportez les données Distances avant de changer de navigateur ou de MJ.",
+  "range.libraryError": "Bibliothèque locale indisponible. Vérifiez le stockage ou importez une sauvegarde Distances.",
+  "backup.reachLibraryMissing": "Le catalogue de portée de cette salle n’est pas présent dans cette sauvegarde ou ce navigateur.",
+  "backup.reachLibraryInvalid": "Le catalogue de portée est invalide. Les données existantes sont conservées.",
+  "backup.reachLibraryConflict": "Le catalogue local et les anciennes données partagées sont en conflit."
 }

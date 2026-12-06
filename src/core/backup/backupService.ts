@@ -22,7 +22,8 @@ import {readInitiativeState} from "../../features/initiative/services/initiative
 import {normalizeEncounter,isCombatActive} from "../../features/initiative/services/initiativeEncounter";
 import {INITIATIVE_PROFILE_KEY,INITIATIVE_VISIBILITY_KEY,readInitiativeProfile} from "../../features/initiative/services/initiativeTokenProfile";
 import {RANGE_TOKEN_PROFILE_KEY,DND_RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfile} from "../../features/range/services/rangeTokenProfile";
-import {normalizeReachLibrary} from "../../features/range/services/reachModel";
+import {reachLibraryKey,hasLegacyReachLibrary,reachDocumentFromLegacy,prepareReachLibraryRestore,normalizeReachLibraryDocument} from "../../features/range/services/reachLibraryDocument";
+import {readStoredReachLibrary,restoreLocalReachLibrary} from "../../features/range/services/reachLibraryStorage";
 import {readRangePreferences} from "../../features/range/services/rangeStorage";
 import {sanitizeCalendarProject} from "../../features/calendar/vendor/importExport/calendarImportExport";
 import {saveCalendarProject} from "../../features/calendar/vendor/storage/calendarStorage";
@@ -44,7 +45,7 @@ export async function collectBackup(scope:BackupScope):Promise<Backup>{
  const local:Record<string,unknown>={};
  const allowed=new Set(localKeys(scope,ctx.roomId));
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&localAllowed(scope,ctx.roomId,k))allowed.add(k);}
- for(const key of allowed){if(key===statsPresetKey(ctx.roomId)||key===privateNotesKey(ctx.roomId))continue;const raw=localStorage.getItem(key);local[key]=raw===null?null:JSON.parse(raw);}
+ for(const key of allowed){if(key===statsPresetKey(ctx.roomId)||key===privateNotesKey(ctx.roomId)||key===reachLibraryKey(ctx.roomId))continue;const raw=localStorage.getItem(key);local[key]=raw===null?null:JSON.parse(raw);}
  if(OBR.isAvailable&&(scope==="stats"||scope==="all")){
   const raw=room[ROOM_METADATA_KEYS.STAT_TRACKER_STATE],stored=await readStoredPresets(ctx.roomId);
   local[statsPresetKey(ctx.roomId)]=stored??(legacyPresetSignature(raw)!==undefined?presetsFromLegacy(raw):null);
@@ -54,7 +55,13 @@ export async function collectBackup(scope:BackupScope):Promise<Backup>{
   if(scope==="stats"||scope==="all")local[STORAGE_KEYS.STAT_TRACKER_STATE]=await readStatTrackerState();
   if(scope==="initiative"||scope==="all")local[STORAGE_KEYS.INITIATIVE_FALLBACK_STATE]=await readInitiativeState();
  }
- if(scope==="range"||scope==="all")local[STORAGE_KEYS.RANGE_PREFERENCES]=readRangePreferences();
+ if(scope==="range"||scope==="all"){
+  local[STORAGE_KEYS.RANGE_PREFERENCES]=readRangePreferences();
+  if(OBR.isAvailable){
+   const legacy=room[ROOM_METADATA_KEYS.RANGE_STATE],stored=await readStoredReachLibrary(ctx.roomId);
+   local[reachLibraryKey(ctx.roomId)]=stored??(hasLegacyReachLibrary(legacy)?reachDocumentFromLegacy(legacy):null);
+  }
+ }
  if(scope==="all"){
    local[STORAGE_KEYS.PREFERENCES]=readPreferences();
  }
@@ -100,7 +107,11 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
    if(state.participants.some(p=>p.sourceItemId&&!ctx.items.some(i=>i.id===p.sourceItemId)))throw Error("sceneMismatch");
    room[initKey]=state;
  }
- if(room[rangeKey]!=null){const v=room[rangeKey] as Record<string,unknown>;room[rangeKey]={...v,reachCategories:normalizeReachLibrary(v.reachCategories),dndReachCategories:normalizeReachLibrary(v.dndReachCategories)};}
+ if(OBR.isAvailable&&(scope==="range"||scope==="all")){
+  const key=reachLibraryKey(ctx.roomId),prepared=prepareReachLibraryRestore(room[rangeKey],backup.local[key],ctx.room[rangeKey]);
+  if(prepared.document)backup.local[key]=prepared.document;
+  if(prepared.room!==undefined)room[rangeKey]=prepared.room;
+ }
  if(room[STAT_ROOM_SETTINGS_METADATA_KEY]!=null)room[STAT_ROOM_SETTINGS_METADATA_KEY]=readStatRoomSettings(room);
  const core=room[coreKey];
  if(core!=null&&(!record(core)||core.gameSystem!==backup.gameSystem||!isGameSystemPreference(core.gameSystem)))throw Error("invalid");
@@ -116,7 +127,8 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  }
  for(const [key,value] of Object.entries(backup.local)){
    if(value===null)continue;
-   if(key===notesKey){backup.local[key]=normalizePrivateNotes(value);}
+   if(key===reachLibraryKey(ctx.roomId)){backup.local[key]=normalizeReachLibraryDocument(value);}
+   else if(key===notesKey){backup.local[key]=normalizePrivateNotes(value);}
    else if(key===statsPresetKey(ctx.roomId)){backup.local[key]=normalizePresetDocument(value);}
    else if(key===STORAGE_KEYS.STAT_TRACKER_STATE){if(record(value)&&Array.isArray(value.tokens))for(const token of value.tokens)if(record(token))assertConditionTextReferences(token.conditions,combined);backup.local[key]=validateStats(value);}
    else if(key===STORAGE_KEYS.INITIATIVE_FALLBACK_STATE){backup.local[key]=normalizeEncounter(value);}
@@ -151,7 +163,8 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  if(freshEncounter&&isCombatActive(normalizeEncounter(freshEncounter)))throw Error("activeCombat");
  if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  started=true;
- const presetKey=statsPresetKey(fresh.roomId),notesKey=privateNotesKey(fresh.roomId);
+ const presetKey=statsPresetKey(fresh.roomId),notesKey=privateNotesKey(fresh.roomId),reachKey=reachLibraryKey(fresh.roomId);
+ if(OBR.isAvailable&&Object.prototype.hasOwnProperty.call(backup.local,reachKey))await restoreLocalReachLibrary(fresh.roomId,backup.local[reachKey]);
  if(Object.prototype.hasOwnProperty.call(backup.local,notesKey)&&OBR.isAvailable)await restorePrivateNotes(fresh.roomId,backup.local[notesKey]);
  if(Object.prototype.hasOwnProperty.call(backup.local,presetKey))await restoreLocalPresets(fresh.roomId,backup.local[presetKey]);
  if(OBR.isAvailable){
@@ -164,7 +177,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
    if(Object.keys(backup.room).length)await writeRoomMetadata(Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  }
  for(const [key,value] of Object.entries(backup.local)){
-   if(key===presetKey||key===notesKey)continue;
+   if(key===presetKey||key===notesKey||key===reachKey)continue;
    if(key.startsWith("tgm-calendar.project.")&&value!==null){const checked=sanitizeCalendarProject(value);if(!checked.ok)throw Error("invalid");const result=saveCalendarProject(checked.project,key);if(!result.ok)throw Error("storage");}
    else if(value===null)localStorage.removeItem(key);
    else localStorage.setItem(key,JSON.stringify(value));

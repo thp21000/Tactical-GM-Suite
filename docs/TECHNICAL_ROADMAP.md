@@ -9,7 +9,7 @@ Référence de l’audit : 0.4.33, commit 39e1319b25c039468ba28ef40663e4bbe32025
 | 3 | Calendrier : index public compact, échanges à la demande | 0.4.36 : transport v2 intégré ; validation réelle et migration IndexedDB du projet à poursuivre |
 | 4 | Stats : séparation public/privé, presets, overlays | 0.4.44 : modèles, permissions, textes privés locaux, valeurs vitales centralisées et première optimisation overlays ; stockage privé des valeurs et conditions à traiter |
 | 5 | Initiative : état compact, lectures et écritures minimales | 0.4.42 : première réduction des lectures ; état compact à faire |
-| 6 | Distances : bibliothèques locales et cache géométrique | À faire |
+| 6 | Distances : bibliothèques locales et cache géométrique | 0.4.46 : catalogues locaux et migration sauvegardée ; cache géométrique à poursuivre |
 | 7 | Loot Tables : IndexedDB, sécurité Broadcast, pagination | À faire |
 | 8 | Cycle de vie des modules et passerelle SDK | Passerelle room amorcée en 0.4.34 |
 | 9 | Ressources graphiques et sonores, nettoyage du code | À faire |
@@ -79,3 +79,7 @@ Stat Dock : une lecture des overlays partagés et une lecture des overlays locau
 ### 0.4.45 — Correctif CI
 
 Abonnement au changement de rôle manquant dans la suppression des badges. Même périmètre d’optimisation que 0.4.44.
+
+## 0.4.46 — Catalogues de portée locaux
+
+Les bibliothèques PF2e et D&D sont stockées dans un document IndexedDB v1 par salle. La première ouverture GM de Portée ou du gestionnaire déclenche la lecture/migration. Les anciens catalogues doivent être valides et conserver intégralement leurs données après normalisation ; sinon aucune suppression. Transaction locale, copie de sécurité Distances dans l’archive locale, puis comparaison des anciennes bibliothèques sur la lecture fraîche de la passerelle room. Seules les deux clés des catalogues sont retirées, remplacées par reachLibraryLocalVersion:1, en préservant les champs inconnus de range-state. Aucun envoi room pour les modifications ultérieures du catalogue. Le verrou de sauvegarde coordonne import, édition et migration entre iframes du même navigateur ; pas de verrou entre MJ distants. Un marqueur sans document local bloque l’édition et invite à importer les données ; il n’indique pas si un autre navigateur possède une version plus récente. Les catalogues ne sont plus lus par les joueurs et les vues hors Portée n’en ont pas besoin. Les objets équipés restent des copies indépendantes sur les tokens (y compris les descriptions existantes), sans changement de règles, de profils ni de géométrie. Les sauvegardes Distances/globales comprennent les deux catalogues et les imports anciens les convertissent vers IndexedDB. Un ancien import ne contenant aucune bibliothèque n’efface pas le catalogue courant. Le changement de navigateur/MJ requiert un export/import. Recette réelle : comparer métadonnées avant/après, préserver les deux systèmes, équiper un objet, jouer avec un compte joueur, changer de navigateur, simuler un quota local saturé, restaurer un export ancien et vérifier le comportement multifenêtre. Ne pas utiliser simultanément une ancienne version de l’extension. Le stockage privé des valeurs/conditions Stats et l’état compact Initiative restent à traiter ; l’optimisation Distances a été avancée car indépendante de ces migrations.

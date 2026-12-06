@@ -39,13 +39,14 @@ export function RangePage({obr}:{obr:ObrReadyState}){
  const [error,setError]=useState<string|null>(null),[armed,setArmed]=useState<string|null>(null);
  const [library,setLibrary]=useState<ReachCategory[]>([]);
  useEffect(()=>{
-  if(!obr.isReady)return;
-  let active=true,changed=false;
   setLibrary([]);
-  const off=subscribeReachLibrary(next=>{changed=true;if(active)setLibrary(next);},system);
-  void readReachLibrary(system).then(next=>{if(active&&!changed)setLibrary(next);}).catch(e=>{if(active)setError(String(e));});
+  if(!obr.isReady||role!=="GM"||view!=="reach")return;
+  let active=true,changed=false;
+  const failed=(e:unknown)=>{if(active){setLibrary([]);setError(t("range.libraryError")+" "+String(e));}};
+  const off=subscribeReachLibrary(next=>{changed=true;if(active)setLibrary(next);},system,failed);
+  void readReachLibrary(system).then(next=>{if(active&&!changed)setLibrary(next);}).catch(failed);
   return()=>{active=false;off();};
- },[obr.isReady,system]);
+ },[obr.isReady,system,role,view,t]);
  useEffect(()=>{
    setRole(null);
    if(!obr.isReady)return;
@@ -129,7 +130,7 @@ export function RangePage({obr}:{obr:ObrReadyState}){
     profile={effectiveRangeProfile(readRangeTokenProfile(item.metadata,system),encounter,item.id)} view={view} isGm={isGm} canControl={canControlRange(isGm,playerId,item,members.get(item.id))} grid={grid} geometry={resolved.get(item.id)}
     others={visible.filter(i=>i.id!==item.id).flatMap(i=>{const g=resolved.get(i.id);return g?[{...g,name:tokenName(i)}]:[];})}
     isOrigin={origin?.id===item.id} isTarget={targets.some(i=>i.id===item.id)} geometryPending={needsGeometry&&geometry.signature!==signature}
-    armed={armed===item.id} library={library} onReachChange={fn=>void changeReach(item.id,fn)} onToggleReach={(objectId,show)=>void toggleReach(item.id,objectId,show)} onPatch={patch=>void change(item.id,patch)} onPoint={()=>void point(item.id)}/>)}
+    armed={armed===item.id} library={isGm?library:[]} onReachChange={fn=>void changeReach(item.id,fn)} onToggleReach={(objectId,show)=>void toggleReach(item.id,objectId,show)} onPatch={patch=>void change(item.id,patch)} onPoint={()=>void point(item.id)}/>)}
 
  </div>;
 }

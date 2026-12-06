@@ -113,3 +113,7 @@ Migration des champs historiques note/source des conditions canoniques liées da
 ## 0.4.44 — Optimisation overlays
 
 Regroupement des lectures SDK par collection physique et projection unique des trackers. Les durées sans effet visuel ne déclenchent plus de reconstruction des badges. Profils masqués : aucune nouvelle publication de graphismes publics ; retrait des anciens graphismes lors de la synchronisation. Tester le masquage/démasquage, token natif invisible, suppression de profil, changement de rôle/scène, passage public/privé, mouvement, durée et valeur des conditions. Les statistiques brutes restent dans leur stockage actuel, les anciennes données reçues ne sont pas effacées. Les chiffres de réduction des requêtes sont issus du code, pas de mesures en partie.
+
+## 0.4.46 — Bibliothèques de portée locales
+
+Catalogues PF2e/D&D dans IndexedDB par salle, migration GM après validation et copie locale, petit marqueur dans la room. Équipements déjà copiés sur les tokens inchangés. Les modifications du catalogue ne publient plus ses objets dans la room. Exports Distances/globaux et sauvegardes automatiques compatibles ; anciens fichiers convertis à l’import. Tester changement de navigateur, migration, conflit, équipement, quota et passage PF2e/D&D. Le catalogue est propre au navigateur ; conserver des exports externes et recharger les clients anciens.

@@ -24,10 +24,11 @@ export function ReachLibraryApp(){
   void OBR.player.getRole().then(async role=>{
    if(!active)return;
    if(role!=="GM"){setError(tr("readOnly"));return;}
-   off=subscribeReachLibrary(next=>{changed=true;if(active)setCategories(next);},system);
+   off=subscribeReachLibrary(next=>{changed=true;if(active){setCategories(next);setReady(true);setError("");}},system,e=>{if(active){setReady(false);setCategories([]);setError(tr("libraryError")+" "+String(e));}});
    const list=await readReachLibrary(system);if(active){if(!changed)setCategories(list);setReady(true);}
-  }).catch(e=>{if(active)setError(String(e));});
-  return()=>{active=false;off?.();};
+  }).catch(e=>{if(active){setReady(false);setError(tr("libraryError")+" "+String(e));}});
+  const offRole=OBR.player.onChange(player=>{if(player.role!=="GM"){active=false;off?.();setCategories([]);setReady(false);setError(tr("readOnly"));}});
+  return()=>{active=false;off?.();offRole();};
  },[obr.isReady,system]);
  async function save(fn:(old:ReachCategory[])=>ReachCategory[],done?:()=>void){
   if(busy||!ready)return;setBusy(true);setError("");
@@ -45,7 +46,7 @@ export function ReachLibraryApp(){
   void save(old=>old.map(c=>c.id!==edit.categoryId?c:{...c,objects:c.objects.some(o=>o.id===item.id)?c.objects.map(o=>o.id===item.id?item:o):[...c.objects,item]}),()=>setEdit(null));
  }
  return <div className="app-shell reach-library-shell"><main className="core-ws range-ws reach-library">
-  <header className="core-ws-heading"><div><h1>{tr("reachLibrary")}</h1><p>{tr("libraryHelp")}</p></div><button className="range-icon" type="button" aria-label={tr("closeLibrary")} onClick={()=>void OBR.modal.close(REACH_LIBRARY_MODAL)}><X size={18}/></button></header>
+  <header className="core-ws-heading"><div><h1>{tr("reachLibrary")}</h1><p>{tr("libraryHelp")}</p><p>{tr("libraryLocalHelp")}</p></div><button className="range-icon" type="button" aria-label={tr("closeLibrary")} onClick={()=>void OBR.modal.close(REACH_LIBRARY_MODAL)}><X size={18}/></button></header>
   {error?<p role="alert" className="core-ws-error">{error}</p>:null}
   {!ready?<p>{tr("loading")}</p>:<>
    <form className="core-ws-surface" onSubmit={addCategory}><label className="range-field">{tr("categoryName")}<input value={catName} maxLength={100} onChange={e=>setCatName(e.target.value)} required/></label><button className="range-primary" type="submit" disabled={busy||!catName.trim()}><Plus size={14}/>{tr("addCategory")}</button></form>

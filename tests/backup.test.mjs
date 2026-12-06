@@ -36,3 +36,10 @@ test("private note documents and references are allowed only in Stats and global
  assert.ok(localAllowed("stats","a",key));assert.ok(localAllowed("all","a",key));assert.ok(!localAllowed("all","b",key));assert.ok(!localAllowed("initiative","a",key));
  assert.ok(tokenKeys.stats.includes(ref));assert.ok(tokenKeys.all.includes(ref));assert.ok(!tokenKeys.range.includes(ref));
 });
+
+test("reach catalogs in backups are restricted to the current room and Range or all",async()=>{
+ const {localAllowed}=await import("../src/core/backup/backupFormat.ts");
+ const key="fr.quentin.tactical-gm-suite/reach-library/a";
+ assert.ok(localAllowed("range","a",key));assert.ok(localAllowed("all","a",key));
+ assert.ok(!localAllowed("stats","a",key));assert.ok(!localAllowed("initiative","a",key));assert.ok(!localAllowed("all","b",key));
+});
