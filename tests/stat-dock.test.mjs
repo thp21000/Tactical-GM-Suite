@@ -1084,5 +1084,5 @@ test("Calendar is an available module with independent route and locale labels",
  const defaults=createDefaultModuleStates();assert.equal(defaults.calendar,true);assert.equal(resolveAppRoute("calendar",defaults),"calendar");assert.equal(resolveAppRoute("calendar",{...defaults,calendar:false}),"dashboard");
  const fr=JSON.parse(readFileSync(new URL("../src/i18n/locales/fr.json",import.meta.url),"utf8"));
  const en=JSON.parse(readFileSync(new URL("../src/i18n/locales/en.json",import.meta.url),"utf8"));
- assert.equal(fr["dashboard.nav.calendar"],"Calendrier");assert.equal(en["dashboard.nav.calendar"],"Calendar");assert.equal(Object.keys(fr).filter(k=>k.startsWith("calendarAddon.")).length,1324);
+ assert.equal(fr["dashboard.nav.calendar"],"Calendrier");assert.equal(en["dashboard.nav.calendar"],"Calendar");const calendarKeys=Object.keys(fr).filter(k=>k.startsWith("calendarAddon.")).sort();assert.ok(calendarKeys.length>=1324);assert.deepEqual(calendarKeys,Object.keys(en).filter(k=>k.startsWith("calendarAddon.")).sort());for(const key of calendarKeys){assert.ok(typeof fr[key]==="string"&&fr[key].trim());assert.ok(typeof en[key]==="string"&&en[key].trim());}
 });
