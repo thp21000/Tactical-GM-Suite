@@ -101,3 +101,7 @@ Identité stable, validation des changements de joueurs au service, protection d
 ## 0.4.41 — Notes privées locales
 
 Notes des tokens liés migrées dans IndexedDB, référence opaque conservée sur le token, édition indépendante, conservation des copies lors de duplication, export/import Stats et global, contrôle des conflits. Les notes historiques des tokens non liés et conditions restent inchangées. Tester migration, modification, duplication, retrait/réajout, restauration, absence de stockage dans un autre navigateur et comportement joueur. Le stockage local est propre au navigateur ; conserver des exports externes. Pas de purge automatique des références historiques.
+
+## 0.4.42 — Valeurs vitales et synchronisation
+
+Service de calcul Stats pur, projection Initiative distincte, réutilisation d'un instantané de scène par mutation et durées de conditions mises à jour par lots de 40 maximum sur les drafts. Règles PF2e/D&D, profils et stockage inchangés. Tester les tours, groupe, fin de combat, retrait de suivi, 0 PV D&D, durées et implications, concurrence joueur/MJ, changement de scène et le quota de requêtes. Les métadonnées numériques ne sont pas encore privées.

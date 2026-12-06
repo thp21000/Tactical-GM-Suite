@@ -69,3 +69,7 @@ Les profils Range D&D sont stockés sur le token sous une clé distincte ; la bi
 ### Interface et sauvegardes
 
 Les cartes de participants possèdent un contour intégral et un accent intérieur pour le tour actif. Les modules Initiative et Distances utilisent une icône Importer / Exporter en bas à droite, accessible au MJ, qui ouvre un dialogue. La hauteur du panneau principal suit le contenu et conserve un défilement pour les listes longues.
+
+## 0.4.42 — Valeurs vitales et synchronisation
+
+Service de calcul Stats pur, projection Initiative distincte, réutilisation d'un instantané de scène par mutation et durées de conditions mises à jour par lots de 40 maximum sur les drafts. Règles PF2e/D&D, profils et stockage inchangés. Tester les tours, groupe, fin de combat, retrait de suivi, 0 PV D&D, durées et implications, concurrence joueur/MJ, changement de scène et le quota de requêtes. Les métadonnées numériques ne sont pas encore privées.

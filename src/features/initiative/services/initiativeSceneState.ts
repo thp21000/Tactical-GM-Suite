@@ -3,28 +3,32 @@ import {readEmbeddedStatToken,isStatTokenTrackedItem} from "../../stats/services
 import {isSupportedTacticalTokenItem} from "../../../core/tokens/tokenEligibility";
 import type {GameSystemPreference} from "../../../core/config/appOptions";
 import {readGameSystem} from "../../../core/preferences/roomGameSystem";
-import {isZeroHitPoints,defeatedForRules} from "./initiativeHealth";
-import {normalizeParticipantType,reconcileDefeated,reconcileParticipantTypes,removeUntrackedParticipants,sortEncounter} from "./initiativeEncounter";
+import {readStatVitals} from "../../stats/services/statVitals";
+import {reconcileEncounterWithProfiles,type InitiativeHealthProfile} from "./initiativeHealthReconcile";
+import {normalizeParticipantType} from "./initiativeEncounter";
 import {INITIATIVE_PROFILE_KEY,INITIATIVE_VISIBILITY_KEY,readInitiativeProfile,profileForParticipant,initiativeVisibility} from "./initiativeTokenProfile";
 import {initiativeTurnKey} from "./initiativeTurnPresentationModel";
 import {RANGE_TOKEN_PROFILE_KEY,DND_RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfile} from "../../range/services/rangeTokenProfile";
 import type {InitiativeEncounterState,InitiativeParticipantInput} from "../initiativeTypes";
 
+export type InitiativeSceneSnapshot={items:Item[];profiles:ReadonlyMap<string,InitiativeHealthProfile>};
+export async function readInitiativeSceneSnapshot():Promise<InitiativeSceneSnapshot|undefined>{
+ if(!OBR.isAvailable||!OBR.isReady||!await OBR.scene.isReady())return undefined;
+ const items=(await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem);
+ const profiles=new Map<string,InitiativeHealthProfile>();
+ for(const item of items){
+  const token=readEmbeddedStatToken(item);
+  profiles.set(item.id,{tracked:isStatTokenTrackedItem(item),type:token?.tokenType,vitals:readStatVitals(token?.trackers??[])});
+ }
+ return {items,profiles};
+}
+export function refreshEncounterFromSnapshot(state:InitiativeEncounterState,system:GameSystemPreference,snapshot:InitiativeSceneSnapshot|undefined){
+ return snapshot?reconcileEncounterWithProfiles(state,system,snapshot.profiles):state;
+}
 export async function refreshEncounterHealth(state:InitiativeEncounterState,selectedSystem?:GameSystemPreference):Promise<InitiativeEncounterState>{
-  if(!OBR.isAvailable||!OBR.isReady||!await OBR.scene.isReady())return state;
-  const system=selectedSystem??await readGameSystem();
-  if(state.rulesSystem!==system)state=sortEncounter({...state,rulesSystem:system});
-  if(!state.participants.length)return state;
-  const ids=state.participants.flatMap(p=>p.sourceItemId?[p.sourceItemId]:[]);
-  if(!ids.length)return state;
-  const items=(await OBR.scene.items.getItems(ids)).filter(isSupportedTacticalTokenItem);
-  const tracked=removeUntrackedParticipants(state,new Set(items.filter(item=>!isStatTokenTrackedItem(item)).map(item=>item.id)));
-  const profiles=items.map(item=>({id:item.id,token:readEmbeddedStatToken(item)}));
-  const typed=reconcileParticipantTypes(tracked,new Map(profiles.map(({id,token})=>[id,normalizeParticipantType(token?.tokenType)])));
-  return reconcileDefeated(typed,new Map(profiles.map(({id,token})=>{
-    const p=typed.participants.find(p=>p.sourceItemId===id);
-    return [id,defeatedForRules(isZeroHitPoints(token?.trackers??[]),p?.type??"other",system,p?.dndZeroPolicy)];
-  })));
+ if(!OBR.isAvailable||!OBR.isReady)return state;
+ const system=selectedSystem??await readGameSystem();
+ return refreshEncounterFromSnapshot(state,system,await readInitiativeSceneSnapshot());
 }
 
 export function initiativeInputForItem(item:Item):InitiativeParticipantInput{
@@ -33,11 +37,12 @@ export function initiativeInputForItem(item:Item):InitiativeParticipantInput{
   return {...saved,sourceItemId:item.id,name:saved?.name||token?.name||item.name||"Token",type:normalizeParticipantType(token?.tokenType),initiative:saved?.initiative??0,conditions:[]};
 }
 
-export async function syncInitiativeItems(previous:InitiativeEncounterState,next:InitiativeEncounterState):Promise<void>{
-  if(!OBR.isAvailable||!OBR.isReady||!await OBR.scene.isReady())return;
+export async function syncInitiativeItems(previous:InitiativeEncounterState,next:InitiativeEncounterState,snapshot?:InitiativeSceneSnapshot,valid:()=>boolean=()=>true):Promise<void>{
+  if(!valid())throw Error("Initiative: scene changed");
+  if(!OBR.isAvailable||!OBR.isReady||!await OBR.scene.isReady()){if(snapshot)throw Error("Initiative: scene changed");return;}
   const previousById=new Map(previous.participants.flatMap(p=>p.sourceItemId?[[p.sourceItemId,p] as const]:[]));
   const nextById=new Map(next.participants.flatMap(p=>p.sourceItemId?[[p.sourceItemId,p] as const]:[]));
-  const sceneItems=(await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem);
+  const sceneItems=snapshot?.items??(await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem);
   const turnChanged=initiativeTurnKey(previous)!==initiativeTurnKey(next);
   const dirty=sceneItems.filter(item=>{
     if(turnChanged&&(readRangeTokenProfile(item.metadata).turnControls||readRangeTokenProfile(item.metadata,"DND5E").turnControls))return true;
@@ -47,7 +52,10 @@ export async function syncInitiativeItems(previous:InitiativeEncounterState,next
     return (p&&JSON.stringify(profileForParticipant(p))!==JSON.stringify(readInitiativeProfile(item.metadata)))||v.visible!==item.visible||v.marker!==item.metadata[INITIATIVE_VISIBILITY_KEY];
   });
   if(!dirty.length)return;
+  if(await OBR.player.getRole()!=="GM")throw Error("Initiative: GM permission required");
+  if(!valid())throw Error("Initiative: scene changed");
   await OBR.scene.items.updateItems(dirty.map(item=>item.id),drafts=>{
+    if(!valid())throw Error("Initiative: scene changed");
     for(const item of drafts){
       if(turnChanged)for(const [system,key] of [["PF2E",RANGE_TOKEN_PROFILE_KEY],["DND5E",DND_RANGE_TOKEN_PROFILE_KEY]] as const){
         const range=readRangeTokenProfile(item.metadata,system);

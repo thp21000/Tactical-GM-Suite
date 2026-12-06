@@ -1135,3 +1135,56 @@ test("private notes preserve immutable references, empty notes, duplicates and m
  assert.throws(()=>mergePrivateNotes(doc,{version:1,notes:{[a]:"overwrite"}}),/privateNotesConflict/);
  assert.equal(readPrivateNoteRef({version:1,id:"bad"}),undefined);assert.notEqual(privateNotesKey("a"),privateNotesKey("b"));
 });
+
+test("canonical stat vitals reject ambiguous roles and clamp values without exposing exact enemy health",async()=>{
+ const {readStatVitals,qualitativeHealth}=await import("../src/features/stats/services/statVitals.ts");
+ const {projectParticipantVitals}=await import("../src/features/initiative/services/initiativeHealth.ts");
+ const hp={semanticRole:"hp",visualType:"bar",current:150,max:100},ac={semanticRole:"ac",visualType:"counter",value:17},temp={semanticRole:"tempHp",visualType:"readonly",value:0};
+ assert.deepEqual(readStatVitals([hp,ac,temp]),{hp:{current:100,max:100},ac:17,tempHp:0});
+ assert.equal(readStatVitals([hp,hp,hp]).hp,undefined);
+ assert.equal(readStatVitals([{...hp,max:0}]).hp,undefined);
+ assert.equal(readStatVitals([{...hp,current:NaN}]).hp,undefined);
+ assert.equal(readStatVitals([{...hp,current:-10}]).hp.current,0);
+ assert.equal(qualitativeHealth(readStatVitals([hp])),"healthy");
+ assert.deepEqual(projectParticipantVitals(readStatVitals([hp,ac,temp]),"enemy",false),{kind:"qualitative",health:"healthy"});
+});
+test("encounter health snapshot preserves unavailable items, applies type changes and DND zero-HP rules",async()=>{
+ const {reconcileEncounterWithProfiles}=await import("../src/features/initiative/services/initiativeHealthReconcile.ts");
+ const {createEmptyEncounter}=await import("../src/features/initiative/services/initiativeParticipants.ts");
+ const {addParticipants}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ let s=addParticipants(createEmptyEncounter(),["pc","enemy","missing","removed"].map((id,i)=>({name:id,type:"enemy",sourceItemId:id,initiative:20-i,conditions:[]})));
+ const profiles=new Map([["pc",{tracked:true,type:"pc",vitals:{hp:{current:0,max:10}}}],["enemy",{tracked:true,type:"enemy",vitals:{hp:{current:0,max:10}}}],["removed",{tracked:false,vitals:{}}]]);
+ const dnd=reconcileEncounterWithProfiles(s,"DND5E",profiles);
+ assert.equal(dnd.participants.find(p=>p.sourceItemId==="pc").type,"pc");
+ assert.equal(dnd.participants.find(p=>p.sourceItemId==="pc").isDefeated,false);
+ assert.equal(dnd.participants.find(p=>p.sourceItemId==="enemy").isDefeated,true);
+ assert.ok(dnd.participants.some(p=>p.sourceItemId==="missing"));
+ assert.ok(!dnd.participants.some(p=>p.sourceItemId==="removed"));
+ assert.equal(reconcileEncounterWithProfiles(dnd,"DND5E",profiles),dnd);
+ assert.equal(reconcileEncounterWithProfiles(s,"PF2E",profiles).participants.find(p=>p.sourceItemId==="pc").isDefeated,true);
+});
+test("condition duration reconciliation leaves unrelated fields intact and is a no-op on unchanged round",async()=>{
+ const {reconcileTokenConditionsForEncounter}=await import("../src/features/stats/services/statConditionDurationModel.ts");
+ const encounter={id:"fight",round:3,combatActive:true,participants:[]};
+ const permanent={id:"p",conditionId:"prone",durationType:"manual",visibility:"gm"};
+ const timed={id:"t",conditionId:"frightened",durationType:"rounds",durationValue:2,remainingRounds:2};
+ const token={id:"t",notes:"GM",privateNoteRef:{version:1,id:"note"},trackers:[{id:"hp",current:15}],conditions:[permanent,timed]};
+ assert.equal(reconcileTokenConditionsForEncounter(token,encounter,false),null);
+ const bound=reconcileTokenConditionsForEncounter(token,encounter,true);
+ assert.equal(bound.conditions[1].initiativeExpiresAtRound,5);
+ assert.equal(bound.trackers,token.trackers);assert.equal(bound.privateNoteRef,token.privateNoteRef);
+ assert.equal(reconcileTokenConditionsForEncounter(bound,encounter,true),null);
+ const round4=reconcileTokenConditionsForEncounter(bound,{...encounter,round:4},true);
+ assert.equal(round4.conditions[1].remainingRounds,1);
+ const expired=reconcileTokenConditionsForEncounter(round4,{...encounter,round:5},true);
+ assert.deepEqual(expired.conditions,[permanent]);
+});
+test("initiative mutations reuse a scene snapshot and durations write bounded condition-only patches",()=>{
+ const scene=readFileSync(new URL("../src/features/initiative/services/initiativeStorage.ts",import.meta.url),"utf8");
+ assert.equal((scene.match(/await readInitiativeSceneSnapshot\(\)/g)||[]).length,1);
+ assert.ok(scene.includes("syncInitiativeItems(current,next,snapshot,valid)"));
+ const durations=readFileSync(new URL("../src/features/stats/services/statConditionInitiativeSync.ts",import.meta.url),"utf8");
+ assert.ok(durations.includes("const BATCH_SIZE=40"));
+ assert.ok(durations.includes("raw.profile.conditions="));
+ assert.ok(!durations.includes("updateEmbeddedStatToken("));
+});
