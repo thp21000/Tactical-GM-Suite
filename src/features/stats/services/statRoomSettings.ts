@@ -1,3 +1,4 @@
+import {compactStatRoomSettings} from "./statRoomCompaction";
 import {subscribeRoomMetadata} from "../../../core/obr/sdkEvents";
 import {readRoomMetadata,updateRoomMetadata} from "../../../core/obr/roomGateway";
 import OBR from "@owlbear-rodeo/sdk";
@@ -78,7 +79,7 @@ export async function setStatRoomSettings(
     version: STAT_ROOM_SETTINGS_VERSION,
   };
 
-  return {[STAT_ROOM_SETTINGS_METADATA_KEY]:next};
+  return {[STAT_ROOM_SETTINGS_METADATA_KEY]:compactStatRoomSettings(next)};
   });
 
   return next;

@@ -1,3 +1,4 @@
+import {compactRoomStatsState} from "./statRoomCompaction";
 import {subscribeRoomMetadata,subscribePlayerChange} from "../../../core/obr/sdkEvents";
 import {readRoomMetadata,writeRoomMetadata,updateRoomMetadata} from "../../../core/obr/roomGateway";
 import {initializeLocalPresets,saveLocalPresets,statsPresetSignal} from "./statPresetStorage";
@@ -286,7 +287,7 @@ export async function writeStatTrackerState(state:StatTrackerState,options:{syst
    if(options.systems?.length)await saveLocalPresets(roomId,state,options.systems,raw);
    const signature=legacyPresetSignature(raw);
    if(options.shared===false&&signature===undefined)return;
-   const next=JSON.parse(JSON.stringify(stripRoomPresets(prepareStateForRoomStorage(state))));
+   const next=JSON.parse(JSON.stringify(compactRoomStatsState(stripRoomPresets(prepareStateForRoomStorage(state)))));
    await updateRoomMetadata(current=>{
     const live=current[ROOM_METADATA_KEYS.STAT_TRACKER_STATE];
     if(legacyPresetSignature(live)!==signature&&legacyPresetSignature(live)!==undefined)throw Error("statsPresetConflict");

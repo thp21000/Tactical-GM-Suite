@@ -289,3 +289,79 @@ test("loot shortcuts and expanded table controls are outside horizontal scroll",
  assert.ok(minWidth(previews[0],6)<=660);
  assert.ok(minWidth(previews[1],6)<=690);
 });
+
+import {compactRoomStatsState,compactStatRoomSettings,roomStatsSourceIds} from "../src/features/stats/services/statRoomCompaction.ts";
+import {DEFAULT_TOKEN_NAME_SETTINGS,normalizeTokenNameSettings} from "../src/features/stats/services/statTokenNameSettings.ts";
+import {DEFAULT_TOKEN_SOUND_POLICY,normalizeTokenSoundPolicy} from "../src/features/stats/services/statTokenSoundSettings.ts";
+const stamp="2026-12-06T17:00:00.000Z";
+const statFixture=(id,linked=true)=>({
+ id,sourceItemId:linked?"item-"+id:undefined,name:"Éclaireur "+id,tokenType:"npc",isHiddenFromPlayers:false,isTracked:true,
+ trackers:[
+  {id:id+"-hp",name:"PV",visualType:"bar",semanticRole:"hp",iconId:"heart",current:17,max:23,visibility:"gm",canPlayerEdit:false,showOnToken:true,showTitleOnToken:true,soundOnValueChange:true,createdAt:stamp,updatedAt:stamp},
+  {id:id+"-ac",name:"CA",visualType:"readonly",semanticRole:"ac",iconId:"armor",value:18,visibility:"private",canPlayerEdit:false,showOnToken:false,showTitleOnToken:false,soundOnValueChange:false,createdAt:stamp,updatedAt:stamp},
+  {id:id+"-counter",name:"Charges",visualType:"counter",semanticRole:"none",iconId:"counter",value:0,visibility:"public",canPlayerEdit:true,showOnToken:true,showTitleOnToken:true,soundOnValueChange:true,createdAt:stamp,updatedAt:stamp}
+ ],conditions:[{id:id+"-condition",conditionId:"frightened",label:"Effrayé",shortLabel:"Effrayé",iconId:"fear",value:1,showOnToken:true,tokenDisplayMode:"icon",tokenDisplayPriority:50,visibility:"public",isExplicit:true,createdAt:stamp,updatedAt:stamp}],createdAt:stamp,updatedAt:stamp
+});
+function statProof(token){
+ const {id,sourceItemId,isTracked,...profile}=token;
+ return {itemId:sourceItemId,link:{kind:"stats-token-link",tokenId:id,tracked:isTracked,profile:{version:1,showNameOnToken:false,...profile}}};
+}
+test("room stats remove only verified complete duplicate profiles",()=>{
+ const a=statFixture("a"),b=statFixture("b"),manual=statFixture("m",false),offScene=statFixture("off");
+ const changed=statProof(b);changed.link.profile.trackers=changed.link.profile.trackers.map((tracker,i)=>i===0?{...tracker,current:5}:tracker);
+ const state={id:"room",tokens:[a,b,manual,offScene],groups:[{id:"g",tokenIds:["a","b","off"]}],createdAt:stamp,updatedAt:stamp,presets:{legacy:true},selectedTokenId:"a"};
+ const before=JSON.stringify(state);
+ assert.deepEqual(roomStatsSourceIds(state),["item-a","item-b","item-off"]);
+ const next=compactRoomStatsState(state,[statProof(a),changed]);
+ assert.deepEqual(next.tokens.map(t=>t.id),["b","m","off"]);
+ assert.deepEqual(next.groups,state.groups);assert.deepEqual(next.presets,state.presets);
+ assert.equal(JSON.stringify(state),before);assert.equal(next.selectedTokenId,undefined);
+ assert.equal(compactRoomStatsState(next,[statProof(a),changed]),next);
+ assert.equal(next.tokens[0].trackers[0].current,17);
+ assert.equal(next.tokens[0].trackers[0].semanticRole,"hp");
+ assert.equal(next.tokens[0].trackers[1].showTitleOnToken,false);
+ assert.equal(next.tokens[0].trackers[1].soundOnValueChange,false);
+ assert.equal(next.tokens[0].trackers[2].semanticRole,undefined);
+ assert.equal(next.tokens[0].trackers[2].value,0);
+ assert.equal(next.tokens[0].conditions[0].value,1);
+});
+test("room stats retain stale, mismatched and private fallback data",()=>{
+ const token=statFixture("private");
+ token.notes="GM private note";
+ token.conditions[0].privateTextRef={version:1,id:"note-id"};
+ const state={tokens:[token],groups:[]};
+ const stale=statProof(token);stale.link.profile.updatedAt="2026-12-05T00:00:00.000Z";
+ const wrongId=statProof(token);wrongId.link.tokenId="other";
+ const wrongItem=statProof(token);wrongItem.itemId="other";
+ const partial=statProof(token);partial.link.profile.trackers=[];
+ const noteDiff=statProof(token);delete noteDiff.link.profile.notes;
+ const refDiff=statProof(token);refDiff.link.profile.conditions=refDiff.link.profile.conditions.map(c=>({...c,privateTextRef:undefined}));
+ for(const proof of [stale,wrongId,wrongItem,partial,noteDiff,refDiff]){
+  const result=compactRoomStatsState(state,[proof]);
+  assert.equal(result.tokens.length,1);assert.equal(result.tokens[0].notes,token.notes);
+  assert.deepEqual(result.tokens[0].conditions[0].privateTextRef,token.conditions[0].privateTextRef);
+ }
+ assert.equal(compactRoomStatsState(state,[statProof(token)]).tokens.length,0);
+ const unknown={...token,extensionData:{keep:true}};
+ assert.equal(compactRoomStatsState({tokens:[unknown],groups:[]},[statProof(token)]).tokens[0].extensionData.keep,true);
+});
+test("sparse stats settings preserve effective values and future settings",()=>{
+ const settings={version:2,allowPlayerConditions:true,tokenStatsPosition:"bottom",...DEFAULT_TOKEN_NAME_SETTINGS,tokenNameSize:26,soundByTokenType:{...DEFAULT_TOKEN_SOUND_POLICY,npc:true,pc:false},custom:"keep"};
+ const compact=compactStatRoomSettings(settings);
+ assert.deepEqual(compact,{version:2,allowPlayerConditions:true,tokenStatsPosition:"bottom",tokenNameSize:26,soundByTokenType:{pc:false,npc:true},custom:"keep"});
+ assert.deepEqual(normalizeTokenNameSettings(compact),normalizeTokenNameSettings(settings));
+ assert.deepEqual(normalizeTokenSoundPolicy(compact.soundByTokenType),normalizeTokenSoundPolicy(settings.soundByTokenType));
+ assert.equal(compactStatRoomSettings(compact),compact);
+ const future={version:3,tokenStatsPosition:"top"};assert.equal(compactStatRoomSettings(future),future);
+ assert.deepEqual(compactStatRoomSettings({version:2,allowPlayerConditions:false,tokenStatsPosition:"top",...DEFAULT_TOKEN_NAME_SETTINGS,soundByTokenType:DEFAULT_TOKEN_SOUND_POLICY}),{version:2});
+});
+test("verified copies reduce the measured room budget without touching other modules",()=>{
+ const tokens=[statFixture("a"),statFixture("b")],statKey=SUITE_PREFIX+"stat-tracker-state",settingsKey=SUITE_PREFIX+"stats-room-settings";
+ const old={[statKey]:{id:"r",tokens,groups:[],createdAt:stamp,updatedAt:stamp},[settingsKey]:{version:2,allowPlayerConditions:false,tokenStatsPosition:"top",...DEFAULT_TOKEN_NAME_SETTINGS,soundByTokenType:DEFAULT_TOKEN_SOUND_POLICY},[SUITE_PREFIX+"initiative-state"]:{round:2,participants:[]}};
+ const patch={[statKey]:compactRoomStatsState(old[statKey],tokens.map(statProof)),[settingsKey]:compactStatRoomSettings(old[settingsKey])};
+ const planned=planRoomWrite(old,patch);
+ assert.equal(planned.usage.groups.initiative,roomUsage(old).groups.initiative);
+ assert.ok(roomUsage(old).suite-planned.usage.suite>2000);
+ assert.ok(planned.usage.groups.stats<300);
+ console.log("Stats synthetic room bytes:",roomUsage(old).groups.stats,"->",planned.usage.groups.stats);
+});

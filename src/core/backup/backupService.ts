@@ -1,3 +1,4 @@
+import {compactRoomStatsState,compactStatRoomSettings} from "../../features/stats/services/statRoomCompaction";
 import {LOOT_SYSTEMS,lootLegacyKey,validateLootTables} from "../../features/loot/lootLibraryModel";
 import {collectLootLibrary,restoreLootLibrary} from "../../features/loot/lootLibraryStorage";
 import {assertConditionTextReferences} from "../../features/stats/services/statConditionPrivateText";
@@ -99,7 +100,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
   const raw=room[statKey],key=statsPresetKey(ctx.roomId);
   if(record(raw)&&Array.isArray(raw.tokens))for(const token of raw.tokens)if(record(token))assertConditionTextReferences(token.conditions,combined);
   if(legacyPresetSignature(raw)!==undefined&&backup.local[key]==null)backup.local[key]=presetsFromLegacy(raw);
-  room[statKey]=stripRoomPresets(validateStats(raw));
+  room[statKey]=compactRoomStatsState(stripRoomPresets(validateStats(raw)));
  }
  if(room[initKey]!=null){
    const state=normalizeEncounter(room[initKey]);
@@ -112,7 +113,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
   if(prepared.document)backup.local[key]=prepared.document;
   if(prepared.room!==undefined)room[rangeKey]=prepared.room;
  }
- if(room[STAT_ROOM_SETTINGS_METADATA_KEY]!=null)room[STAT_ROOM_SETTINGS_METADATA_KEY]=readStatRoomSettings(room);
+ if(room[STAT_ROOM_SETTINGS_METADATA_KEY]!=null)room[STAT_ROOM_SETTINGS_METADATA_KEY]=compactStatRoomSettings(readStatRoomSettings(room));
  const core=room[coreKey];
  if(core!=null&&(!record(core)||core.gameSystem!==backup.gameSystem||!isGameSystemPreference(core.gameSystem)))throw Error("invalid");
  for(const token of backup.tokens){

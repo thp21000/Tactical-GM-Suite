@@ -1,3 +1,4 @@
+import {setupRoomStatsCompaction} from "../services/statRoomCompactionBackground";
 import {subscribePlayerChange,subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {setupPrivateNoteMigration} from "../services/statPrivateNoteBackground";
 import {readPreferences} from "../../../core/storage/preferences";
@@ -185,6 +186,7 @@ async function syncConditionContextMenu(
 
 export function setupStatBackground(): () => void {
   let unsubscribePrivateNotes:(()=>void)|undefined;
+  let unsubscribeRoomCompaction:(()=>void)|undefined;
   let unsubscribeSoundReceiver: (() => void) | undefined;
   let unsubscribeSceneReady: (() => void) | undefined;
   let unsubscribeInitiativeSync: (() => void) | undefined;
@@ -217,6 +219,7 @@ export function setupStatBackground(): () => void {
 
     // Every client, including Cast, receives sounds without opening the panel.
     unsubscribePrivateNotes?.();unsubscribePrivateNotes=setupPrivateNoteMigration();
+    unsubscribeRoomCompaction?.();unsubscribeRoomCompaction=setupRoomStatsCompaction();
     unsubscribeSoundReceiver?.();
     unsubscribeSoundReceiver = watchLocalModule(MODULE_IDS.STATS,setupTrackerSoundReceiver);
 
@@ -283,6 +286,7 @@ export function setupStatBackground(): () => void {
 
   return () => {
     unsubscribePrivateNotes?.();
+    unsubscribeRoomCompaction?.();
     unsubscribeSoundReceiver?.();
     offLanguage?.();
     unsubscribeStatsMenuPlayer?.();
