@@ -120,14 +120,11 @@ export default function ResultDialog({
 
   return (
     <ModalDialog label={playerRole === "GM" ? t("result.title.gm") : t("result.title.player")} onClose={onClose} maxWidth={920}>
-      <div className="tgm-dialog__body">
-        <h2 style={typography.cardTitle}>
-        {playerRole === "GM" ? t("result.title.gm") : t("result.title.player")}
-        </h2>
-
-        <p style={{ ...typography.pageSubtitle, marginBottom: "6px" }}>
-          {result.tableName}
-        </p>
+      <header className="tgm-dialog__header"><div className="loot-dialog-summary">
+        <h2>{playerRole === "GM" ? t("result.title.gm") : t("result.title.player")}</h2>
+        <p style={typography.pageSubtitle}>{result.tableName}</p>
+      </div></header>
+      <div className="tgm-dialog__body loot-dialog-body">
 
         <p style={{ ...typography.pageSubtitle, marginBottom: "4px" }}>
         {t("result.optionsSummary", {
@@ -144,25 +141,25 @@ export default function ResultDialog({
           })}
         </p>
 
-        <p style={{ ...typography.pageSubtitle, marginBottom: "18px" }}>
+        <p style={{ ...typography.pageSubtitle, marginBottom: "4px" }}>
         {t("result.modeSummary", {
             mode: getModeLabel(result.options.probabilityMode, result.system, t),
           })}
         </p>
 
         {result.items.length === 0 ? (
-          <p style={{ textAlign: "center", marginTop: "24px", color: colors.textSoft }}>
+          <p style={{ textAlign: "center", marginTop: "8px", color: colors.textSoft }}>
             {t("result.noItem")}
           </p>
         ) : (
-          <div style={{ display: "grid", gap: "12px", marginTop: "20px" }}>
+          <div style={{ display: "grid", gap: "12px", marginTop: "8px" }}>
             {result.items.map((item, index) => (
               <div
                 key={`${item.id}-${index}-${item.effectiveWeight}`}
                 style={{
                   border: `1px solid ${colors.borderSoft}`,
                   borderRadius: radius.md,
-                  padding: "14px",
+                  padding: "10px",
                   background: colors.cardBgAlt,
                 }}
               >
@@ -170,7 +167,7 @@ export default function ResultDialog({
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
-                    gap: "16px",
+                    gap: "8px",
                     flexWrap: "wrap",
                     alignItems: "center",
                   }}
@@ -230,7 +227,7 @@ export default function ResultDialog({
         <div
           style={{
             ...layout.centerRow,
-            marginTop: "24px",
+            marginTop: "8px",
           }}
         >
           {playerRole === "GM" ? (
@@ -257,7 +254,7 @@ export default function ResultDialog({
           </button>
         </div>
 
-        <div style={{ marginTop: "28px" }}>
+        <div style={{ marginTop: "8px" }}>
           <button
             onClick={() => setIsHistoryOpen((prev) => !prev)}
             style={buttons.secondary}

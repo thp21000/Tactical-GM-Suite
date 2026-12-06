@@ -1,3 +1,4 @@
+import {Package,Plus,ArrowDownUp} from "lucide-react";
 import OBR from "@owlbear-rodeo/sdk";
 import {readLootLibrary,commitLootLibrary} from "../lootLibraryStorage";
 import {lootLibrarySignal,type LootLibraryDocument} from "../lootLibraryModel";
@@ -767,47 +768,26 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
   const canManageTables = playerRole === "GM"&&libraryReady&&!libraryBusy&&!libraryError;
 
   return (
-    <div
-      style={{
-        ...layout.page,
-        width: "100%",
-        minWidth: "100%",
-        maxWidth: "100%",
-        minHeight: "0",
-        padding: "8px",
-        boxSizing: "border-box",
-        background: colors.pageBg,
-      }}
-    >
-      <div
-        
-        style={{
-          width: "100%",
-           minWidth: 0,
-           maxWidth: "100%",
-          paddingBottom: "8px",
-          boxSizing: "border-box",
-          background: colors.pageBg,
-        }}
-      >
-
-          <h1 style={{ ...typography.pageTitle, marginBottom: "4px" }}>{t("app.title")}</h1>
-
-          <p style={{ ...typography.pageSubtitle, marginBottom: "14px" }}>
-            {t("app.subtitle")} ({playerRole==="GM"?tables.length:0})
-          </p>
-
-          {playerRole==="GM"?<p style={typography.pageSubtitle}>{t("integration.localLibrary")}</p>:null}
+    <div className="core-ws loot-app">
+      <div className="loot-main">
+          <header className="core-ws-heading loot-heading">
+            <div className="loot-heading-copy">
+              <h1>{t("app.title")}</h1>
+              <p>{t("app.subtitle")} ({playerRole==="GM"?tables.length:0})</p>
+            </div>
+            <Package size={22} aria-hidden="true"/>
+          </header>
+          {playerRole==="GM"?<p className="core-ws-meta">{t("integration.localLibrary")}</p>:null}
           {playerRole==="GM"&&libraryError?<p role="alert">{t("integration.storageLoadError")} <button type="button" disabled={libraryBusy} style={buttons.secondary} onClick={()=>{if(editingTableId&&!window.confirm(t("integration.discardEditor")))return;setLibraryReload(n=>n+1);}}>{t("integration.reloadLibrary")}</button></p>:null}
           {playerRole==="GM"&&!libraryReady&&!libraryError?<p role="status">{t("integration.libraryLoading")}</p>:null}
           {libraryBusy?<p role="status">{t("integration.librarySaving")}</p>:null}
           {canManageTables ? (
-            <div style={{ ...layout.topBar, marginBottom: "14px" }}>
-              <button onClick={handleCreateTable} style={buttons.primary}>
-                {t("app.createTable")}
+            <div className="core-ws-actions loot-top-actions">
+              <button type="button" className="loot-primary" onClick={handleCreateTable} style={buttons.primary}>
+                <Plus size={15} aria-hidden="true"/> {t("app.createTable")}
               </button>
-              <button onClick={openTransferModal} style={buttons.secondary}>
-                {t("app.transfer")}
+              <button type="button" onClick={openTransferModal} style={buttons.secondary}>
+                <ArrowDownUp size={15} aria-hidden="true"/> {t("app.transfer")}
               </button>
             </div>
           ) : null}
@@ -854,7 +834,7 @@ export default function App({currentSystem}:{currentSystem:GameSystem}) {
                 display: "grid",
                 gap: "6px",
                 color: colors.textMuted,
-                fontSize: "0.82rem",
+                fontSize: "11px",
                 lineHeight: 1.2,
                 boxSizing: "border-box",
               }}

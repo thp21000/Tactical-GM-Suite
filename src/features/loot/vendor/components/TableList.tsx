@@ -1,3 +1,4 @@
+import {Package,ChevronDown,ChevronRight,Pencil,Copy,Trash2,Zap,Dices} from "lucide-react";
 import {safeLootUrl} from "../../lootBroadcastPolicy";
 import type { GameSystem, ItemSortMode, LootTable, TableSortMode } from "../types";
 import { useEffect, useMemo, useState } from "react";
@@ -209,9 +210,9 @@ function ExpandedLootItems({table,currentSystem,sortMode,onSortModeChange}:Previ
       <LootPagination kind="items" total={sortedItems.length} page={range.page} size={LOOT_ITEMS_PER_PAGE} onChange={setPage} />
       <div className="loot-grid-scroll" tabIndex={0} aria-label={table.name}
                           style={{
-                            marginTop: "16px",
+                            marginTop: "4px",
                             borderTop: `1px solid ${colors.borderSoft}`,
-                            paddingTop: "12px",
+                            paddingTop: "8px",
                             overflowX: "auto",
                           }}
                         >
@@ -417,7 +418,7 @@ export default function TableList({
   // Editing stays mounted regardless of search, sorting or list pagination.
   const editingTable=canManageTables&&editingTableId?tables.find(table=>table.id===editingTableId):undefined;
   if(editingTable){
-    return <div className="loot-table-card" style={{...layout.card,width:"100%",maxWidth:"100%"}}>
+    return <div className="core-ws-surface loot-table-card">
       <TableEditor key={editingTable.id} table={editingTable} currentSystem={currentSystem}
         onSave={onSaveTable} onCancel={onCancelEdit} onShowAlert={onShowAlert} />
     </div>;
@@ -428,7 +429,7 @@ export default function TableList({
   }
 
   return (
-    <div className="loot-table-list" style={{ marginTop: "16px" }}>
+    <section className="loot-table-list core-ws-section">
       <div
         style={{
           ...layout.toolbarCard,
@@ -436,10 +437,11 @@ export default function TableList({
           maxWidth: "100%",
         }}
       >
-        <div style={{ width: "420px", maxWidth: "100%" }}>
+        <div className="loot-filter-field" style={{flex:"2 1 180px",minWidth:0}}>
           <label style={typography.label}>{t("table.search")}</label>
           <input
-            type="text"
+            type="search"
+            aria-label={t("table.search")}
             value={searchTerm}
             onChange={(event) => {setPage(0);onSearchTermChange(event.target.value);}}
             placeholder={t("table.searchPlaceholder")}
@@ -447,9 +449,10 @@ export default function TableList({
           />
         </div>
 
-        <div style={{ width: "280px", maxWidth: "100%" }}>
+        <div className="loot-filter-field" style={{flex:"1 1 140px",minWidth:0}}>
           <label style={typography.label}>{t("table.sort")}</label>
           <select
+            aria-label={t("table.sort")}
             value={tableSortMode}
             onChange={(event) =>
               {setPage(0);onTableSortModeChange(event.target.value as TableSortMode);}
@@ -470,114 +473,34 @@ export default function TableList({
       {filteredAndSortedTables.length === 0 ? (
         <p style={typography.pageSubtitle}>{t("table.searchNoMatch")}</p>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns:"minmax(0,1fr)", gap: "16px", width: "100%" }}>
+        <div style={{ display: "grid", gridTemplateColumns:"minmax(0,1fr)", gap: "8px", width: "100%" }}>
           {visibleTables.map((table) => {
             const isExpanded = expandedTableIds.includes(table.id);
             return (
-              <div
-                key={table.id}
-                className="loot-table-card"
-                style={{
-                  ...layout.card,
-                  width: "100%",
-                  maxWidth: "100%",
-                }}
-              >
-                  <div>
-                    <div>
-                      <h3 style={typography.cardTitle}>{table.name}</h3>
-
-                      <p style={{ margin: "0 0 12px 0", textAlign: "center" }}>
-                        <button
-                          onClick={() => toggleExpanded(table.id)}
-                          style={{
-                            ...buttons.ghost,
-                            border: "none",
-                            padding: "0",
-                            background: "transparent",
-                            textDecoration: "underline",
-                            color: colors.primary,
-                          }}
-                          title={
-                            isExpanded
-                            ? t("table.toggleItemsHide")
-                            : t("table.toggleItemsShow")
-                          }
-                        >
-                          {isExpanded ? "▼" : "▶"}{" "}
-                          {t("table.itemCount", { count: table.items.length })}
-                        </button>
-                      </p>
-
-                      {canManageTables ? (
-                      <div
-                        style={{
-                          ...layout.centerRow,
-                          justifyContent: "center",
-                          alignItems: "center",
-                        }}
-                      >
-                          <button
-                            onClick={() => onEdit(table.id)}
-                            aria-label={t("table.action.edit")}
-                            style={buttons.secondary}
-                          >
-                            {t("table.action.edit")}
-                          </button>
-                          <button
-                            onClick={() => onDelete(table.id)}
-                            aria-label={t("table.action.delete")}
-                            style={buttons.danger}
-                          >
-                            {t("table.action.delete")}
-                          </button>
-                          <button
-                            onClick={() => onDuplicate(table.id)}
-                            aria-label={t("table.action.duplicate")}
-                            style={buttons.secondary}
-                          >
-                            {t("table.action.duplicate")}
-                          </button>
-                          <button
-                            onClick={() => onQuickRoll(table.id)}
-                            title={t("table.action.quickRollTitle")}
-                            aria-label={t("table.action.quickRollTitle")}
-                            style={{
-                              ...buttons.icon,
-                              width: "52px",
-                              height: "52px",
-                              borderRadius: "999px",
-                              background: "#f59e0b",
-                              border: "none",
-                              fontSize: "1.25rem",
-                            }}
-                          >
-                            ⚡
-                          </button>
-                          <button
-                            onClick={() => onRoll(table.id)}
-                            title={t("table.action.rollTitle")}
-                            aria-label={t("table.action.rollTitle")}
-                            style={buttons.launch}
-                          >
-                            ▶
-                          </button>
-                        </div>
-                      ) : null}
-
-                      {isExpanded && (
-                        <ExpandedLootItems table={table} currentSystem={currentSystem}
-                          sortMode={getItemSortMode(table.id)} onSortModeChange={mode=>setItemSortMode(table.id,mode)} />
-                      )}
-                    </div>
-                  </div>
-
-              </div>
+              <article key={table.id} className="core-ws-surface loot-table-card">
+                <div className="loot-card-header">
+                  <span className="loot-card-icon"><Package size={20} aria-hidden="true"/></span>
+                  <button type="button" className="loot-card-disclosure" aria-expanded={isExpanded} onClick={()=>toggleExpanded(table.id)} title={isExpanded?t("table.toggleItemsHide"):t("table.toggleItemsShow")}>
+                    <span><strong>{table.name}</strong><small>{t("table.itemCount",{count:table.items.length})}</small></span>
+                    {isExpanded?<ChevronDown size={16} aria-hidden="true"/>:<ChevronRight size={16} aria-hidden="true"/>}
+                  </button>
+                  {canManageTables?<div className="loot-card-rolls">
+                    <button type="button" className="loot-quick-roll" onClick={()=>onQuickRoll(table.id)} title={t("table.action.quickRollTitle")} aria-label={t("table.action.quickRollTitle")} style={buttons.icon}><Zap size={17} aria-hidden="true"/></button>
+                    <button type="button" className="loot-primary" onClick={()=>onRoll(table.id)} title={t("table.action.rollTitle")} aria-label={t("table.action.rollTitle")} style={buttons.launch}><Dices size={17} aria-hidden="true"/><span>{t("table.action.rollTitle")}</span></button>
+                  </div>:null}
+                </div>
+                {canManageTables?<div className="loot-card-actions">
+                  <button type="button" style={buttons.secondary} onClick={()=>onEdit(table.id)}><Pencil size={14} aria-hidden="true"/>{t("table.action.edit")}</button>
+                  <button type="button" style={buttons.secondary} onClick={()=>onDuplicate(table.id)}><Copy size={14} aria-hidden="true"/>{t("table.action.duplicate")}</button>
+                  <button type="button" style={buttons.danger} onClick={()=>onDelete(table.id)}><Trash2 size={14} aria-hidden="true"/>{t("table.action.delete")}</button>
+                </div>:null}
+                {isExpanded?<ExpandedLootItems table={table} currentSystem={currentSystem} sortMode={getItemSortMode(table.id)} onSortModeChange={mode=>setItemSortMode(table.id,mode)}/>:null}
+              </article>
             );
           })}
         </div>
       )}
       <LootPagination kind="tables" total={filteredAndSortedTables.length} page={range.page} size={LOOT_TABLES_PER_PAGE} onChange={setPage} />
-    </div>
+    </section>
   );
 }

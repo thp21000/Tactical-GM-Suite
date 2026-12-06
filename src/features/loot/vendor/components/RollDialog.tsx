@@ -334,14 +334,9 @@ export default function RollDialog({
 
   return (
     <ModalDialog label={t("roll.title")} onClose={onClose} maxWidth={640}>
-      <div className="tgm-dialog__body">
-        <h2 style={typography.cardTitle}>{t("roll.title")}</h2>
-
-        <p style={{ ...typography.pageSubtitle, marginBottom: "18px" }}>
-          {tableName}
-        </p>
-
-        <div style={{ display: "grid", gap: "16px" }}>
+      <header className="tgm-dialog__header"><div className="loot-dialog-summary"><h2>{t("roll.title")}</h2><p style={typography.pageSubtitle}>{tableName}</p></div></header>
+      <div className="tgm-dialog__body loot-dialog-body">
+        <div className="loot-dialog-section">
           {currentSystem === "PF2E" ? (
             <div>
               <label style={typography.label}>{t("roll.levelRange")}</label>
@@ -619,23 +614,15 @@ export default function RollDialog({
           ) : null}
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            gap: "8px",
-            justifyContent: "center",
-            marginTop: "24px",
-            flexWrap: "wrap",
-          }}
-        >
-          <button onClick={handleSubmit} style={buttons.primary}>
+      </div>
+      <footer className="tgm-dialog__footer">
+          <button type="button" className="loot-primary" onClick={handleSubmit} style={buttons.primary}>
           {t("roll.submit")}
           </button>
-          <button onClick={onClose} style={buttons.secondary}>
+          <button type="button" onClick={onClose} style={buttons.secondary}>
           {t("common.cancel")}
           </button>
-        </div>
-      </div>
+      </footer>
     </ModalDialog>
   );
 }

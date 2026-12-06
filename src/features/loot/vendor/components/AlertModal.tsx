@@ -44,7 +44,7 @@ export default function AlertModal({
         </button>
       }
     >
-      <p style={{ margin: 0, textAlign: "center", lineHeight: 1.6 }}>
+      <p style={{ margin: 0, textAlign: "left", lineHeight: 1.45, overflowWrap:"anywhere" }}>
         {message}
       </p>
     </Modal>

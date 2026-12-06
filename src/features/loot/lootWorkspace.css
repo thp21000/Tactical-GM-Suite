@@ -11,3 +11,42 @@
 .loot-workspace .loot-editor-grid .loot-editor-row>div:last-child>button{flex:0 0 auto;}
 .loot-workspace .loot-grid-scroll::-webkit-scrollbar{height:10px;}
 .loot-workspace .loot-grid-scroll:focus-visible{outline:2px solid var(--tgm-obr-accent,#8b7cf6);outline-offset:-2px;}
+
+/* Same compact workspace vocabulary as Stats, Initiative and Range. */
+.loot-main{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;}
+.loot-heading-copy{flex:1;min-width:0;}
+.loot-heading>svg{flex:none;color:var(--tgm-obr-text-muted);}
+.loot-top-actions{align-items:center;}
+.loot-workspace .loot-table-card{gap:8px;}
+.loot-card-header{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;}
+.loot-card-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:var(--tgm-ui-radius-md);background:var(--tgm-obr-overlay-active);color:var(--tgm-obr-accent);}
+#root .loot-workspace .loot-card-disclosure{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 160px;
+ min-width:0;padding:2px 0;border:0;background:transparent;box-shadow:none;
+ color:var(--tgm-obr-text);text-align:left;
+}
+.loot-card-disclosure>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;}
+.loot-card-disclosure strong{font-size:14px;line-height:1.25;}
+.loot-card-disclosure small{font-size:11px;color:var(--tgm-obr-text-muted);}
+.loot-card-disclosure>svg{flex:none;color:var(--tgm-obr-text-muted);}
+#root .loot-workspace .loot-card-disclosure:hover{color:var(--tgm-obr-accent);}
+.loot-card-rolls,.loot-card-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;}
+.loot-card-rolls{justify-content:flex-end;max-width:100%;}
+.loot-card-actions{padding-top:7px;border-top:1px solid var(--tgm-obr-border);}
+.loot-card-actions button,.loot-top-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;}
+.loot-card-actions button svg,.loot-top-actions button svg,.loot-card-rolls button svg{flex:none;}
+#root .loot-workspace button.loot-quick-roll{color:var(--tgm-warning);background:var(--tgm-ui-warning-soft);border-color:color-mix(in srgb,var(--tgm-warning) 42%,transparent);}
+#root .loot-workspace button.loot-primary:hover:not(:disabled){background:color-mix(in srgb,var(--tgm-obr-accent) 88%,var(--tgm-obr-text) 12%)!important;}
+.loot-workspace button{font:600 12px/1.3 Inter,system-ui,sans-serif;overflow-wrap:anywhere;max-width:100%;}
+.loot-workspace button:hover:not(:disabled){filter:brightness(1.08);}
+.loot-workspace button:disabled{opacity:.5;cursor:not-allowed;}
+.loot-workspace .loot-filter-field{max-width:100%;}
+.loot-editor-heading h2{flex:1;min-width:0;overflow-wrap:anywhere;}
+.loot-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin:6px 0;min-width:0;}
+.loot-pagination span{color:var(--tgm-obr-text-muted);font-size:11px;text-align:center;min-width:0;overflow-wrap:anywhere;}
+.loot-pagination button{flex:none;}
+.loot-dialog-summary{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;}
+.loot-dialog-body{display:grid;gap:8px;min-width:0;}
+.loot-dialog-body p{overflow-wrap:anywhere;}
+.loot-dialog-body>.loot-dialog-section{display:grid;gap:8px;padding:8px;border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-md);background:var(--tgm-ui-glass-soft);}
+@media(max-width:520px){.loot-card-rolls{flex:1 1 100%;justify-content:flex-start;}}

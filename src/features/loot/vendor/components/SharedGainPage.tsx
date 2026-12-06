@@ -43,7 +43,7 @@ function ItemName({
   url: string;
 }) {
   if (!safeLootUrl(url)) {
-    return <div style={{ fontWeight: 700, fontSize: "1.06rem" }}>{name}</div>;
+    return <div style={{ fontWeight: 700, fontSize: "14px" }}>{name}</div>;
   }
 
   return (
@@ -53,7 +53,7 @@ function ItemName({
       rel="noopener noreferrer"
       style={{
         fontWeight: 700,
-        fontSize: "1.06rem",
+        fontSize: "14px",
         color: colors.primary,
         textDecoration: "none",
       }}
@@ -149,7 +149,7 @@ export default function SharedGainPage() {
       style={{
         height: "100vh",
         overflow: "hidden",
-        padding: "16px",
+        padding: "8px",
         background: colors.pageBg,
         color: colors.text,
         boxSizing: "border-box",
@@ -163,13 +163,13 @@ export default function SharedGainPage() {
           border: `1px solid ${colors.border}`,
           borderRadius: radius.lg,
           background: colors.cardBg,
-          padding: "18px",
+          padding: "10px",
           boxSizing: "border-box",
           display: "flex",
           flexDirection: "column",
         }}
       >
-        <h1 style={{ ...typography.pageTitle, marginBottom: "16px" }}>
+        <h1 style={{ ...typography.pageTitle, marginBottom: "8px" }}>
           {summary ? getRoleTitle(playerRole, t) : t("gain.title")}
         </h1>
 
@@ -222,7 +222,7 @@ export default function SharedGainPage() {
                     style={{
                       border: `1px solid ${colors.borderSoft}`,
                       borderRadius: radius.md,
-                      padding: "12px",
+                      padding: "10px",
                       background: colors.cardBgAlt,
                     }}
                   >
@@ -272,7 +272,7 @@ export default function SharedGainPage() {
               </div>
             )}
 
-            <div style={{ ...layout.centerRow, marginTop: "18px", flex: "0 0 auto" }}>
+            <div style={{ ...layout.centerRow, marginTop: "8px", flex: "0 0 auto" }}>
               <button
                 onClick={() => {
                   void closeValidatedRollModal();

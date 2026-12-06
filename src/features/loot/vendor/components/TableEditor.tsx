@@ -1,3 +1,4 @@
+import {Pencil,Check,Trash2,Copy,ArrowUp,Plus} from "lucide-react";
 import {safeLootUrl} from "../../lootBroadcastPolicy";
 import { useEffect, useState } from "react";
 import LootPagination from "./LootPagination";
@@ -428,16 +429,16 @@ export default function TableEditor({
 
   return (
     <div style={{ width: "100%", minWidth:0, overflow: "visible" }}>
-      <div style={{ marginBottom: "16px", textAlign: "center" }}>
+      <div className="loot-editor-heading" style={{marginBottom:"8px"}}>
         {!isEditingName ? (
-          <div style={{ ...layout.centerRow }}>
+          <div style={{ ...layout.rowWrap }}>
             <h2 style={{ ...typography.cardTitle, margin: 0 }}>{name}</h2>
             <button
               onClick={() => setIsEditingName(true)}
-              title={t("editor.alt.edit")}
+              title={t("editor.alt.edit")} aria-label={t("editor.alt.edit")}
               style={buttons.icon}
             >
-              ✏️
+              <Pencil size={15} aria-hidden="true"/>
             </button>
           </div>
         ) : (
@@ -447,20 +448,20 @@ export default function TableEditor({
               onChange={(event) => setName(event.target.value)}
               style={{ ...controls.input, minWidth: 0, maxWidth: "min(420px,100%)" }}
             />
-            <button onClick={() => setIsEditingName(false)} style={buttons.primary}>
-              ✅
+            <button type="button" aria-label={t("editor.saveTable")} onClick={() => setIsEditingName(false)} style={buttons.primary}>
+              <Check size={16} aria-hidden="true"/>
             </button>
           </div>
         )}
       </div>
 
-      <div style={{ ...layout.centerRow, marginBottom: "16px" }}>
-        <button onClick={handleAddItem} style={buttons.primary}>
-        {t("editor.addRow")}
+      <div className="core-ws-actions" style={{marginBottom:"8px"}}>
+        <button type="button" className="loot-primary" onClick={handleAddItem} style={buttons.primary}>
+        <Plus size={15} aria-hidden="true"/>{t("editor.addRow")}
         </button>
       </div>
 
-      <div style={{ ...layout.sectionCard, marginBottom: "16px" }}>
+      <div style={{ ...layout.sectionCard, marginBottom: "8px" }}>
         <div style={{ display: "flex", justifyContent: "center" }}>
           <button
             onClick={() => setIsPasteAreaOpen((prev) => !prev)}
@@ -685,7 +686,7 @@ export default function TableEditor({
                     onClick={() => handleValidateItem(item.id)}
                     style={buttons.primary}
                   >
-                    ✅
+                    <Check size={16} aria-hidden="true"/>
                   </button>
                   <button
                     title={t("editor.alt.delete")}
@@ -693,7 +694,7 @@ export default function TableEditor({
                     onClick={() => handleDeleteItem(item.id)}
                     style={buttons.danger}
                   >
-                    🗑️
+                    <Trash2 size={15} aria-hidden="true"/>
                   </button>
                 </div>
               </div>
@@ -749,13 +750,13 @@ export default function TableEditor({
 
               <div style={layout.centerRow}>
                 <button title={t("editor.alt.edit")} aria-label={t("editor.alt.edit")} onClick={() => handleEditItem(item.id)} style={buttons.icon}>
-                  ✏️
+                  <Pencil size={15} aria-hidden="true"/>
                 </button>
                 <button title={t("editor.alt.duplicate")} aria-label={t("editor.alt.duplicate")} onClick={() => handleDuplicateItem(item.id)} style={buttons.icon}>
-                  📄
+                  <Copy size={15} aria-hidden="true"/>
                 </button>
                 <button title={t("editor.alt.delete")} aria-label={t("editor.alt.delete")} onClick={() => handleDeleteItem(item.id)} style={buttons.icon}>
-                  🗑️
+                  <Trash2 size={15} aria-hidden="true"/>
                 </button>
               </div>
             </div>
@@ -786,7 +787,7 @@ export default function TableEditor({
           backdropFilter: "blur(3px)",
         }}
       >
-        <button onClick={handleSaveTable} style={buttons.primary}>
+        <button type="button" className="loot-primary" onClick={handleSaveTable} style={buttons.primary}>
         {t("editor.saveTable")}
         </button>
         <button onClick={onCancel} style={buttons.secondary}>
@@ -795,11 +796,11 @@ export default function TableEditor({
         <button
           type="button"
           onClick={handleScrollToTop}
-          style={{ ...buttons.icon, minWidth: "44px", height: "44px", fontSize: "1.15rem" }}
+          style={buttons.icon}
           title={t("editor.scrollTop")}
           aria-label={t("editor.scrollTop")}
         >
-          ⬆️
+          <ArrowUp size={16} aria-hidden="true"/>
         </button>
       </div>
     </div>

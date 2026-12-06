@@ -234,3 +234,27 @@ test("action height is bounded while standalone and internal scrolling remain re
  assert.ok(read("src/features/loot/vendor/components/TableEditor.tsx").includes('className="loot-grid-scroll"'));
  assert.ok(read("src/shared/components/RememberedScrollArea.tsx").includes("dialog,.loot-grid-scroll,.calendar-month-scroll"));
 });
+
+test("loot uses the common workspace and retains its dedicated editor and roll actions",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ const app=read("src/features/loot/vendor/App.tsx");
+ assert.ok(app.includes('className="core-ws loot-app"'));
+ assert.ok(!app.includes("...layout.page"));
+ const list=read("src/features/loot/vendor/components/TableList.tsx");
+ assert.ok(list.includes('className="core-ws-surface loot-table-card"'));
+ assert.ok(list.includes("aria-expanded={isExpanded}"));
+ for(const action of ["onEdit","onDelete","onDuplicate","onRoll","onQuickRoll"])assert.ok(list.includes(action+"(table.id)"),action);
+ assert.ok(list.includes('className="loot-grid-scroll"'));
+ const editor=read("src/features/loot/vendor/components/TableEditor.tsx");
+ assert.ok(editor.includes('position: "sticky"'));
+ assert.ok(editor.includes('className="loot-grid-scroll"'));
+ const roll=read("src/features/loot/vendor/components/RollDialog.tsx");
+ assert.ok(roll.includes('className="tgm-dialog__header"'));
+ assert.ok(roll.includes('className="tgm-dialog__footer"'));
+ assert.ok(roll.includes("onClick={handleSubmit}"));
+ const style=read("src/features/loot/vendor/styles/ui.ts");
+ assert.ok(!style.includes('minHeight: "100vh"'));
+ assert.ok(!style.includes('width: "76px"'));
+ assert.ok(style.includes("var(--tgm-ui-danger-soft)"));
+});
