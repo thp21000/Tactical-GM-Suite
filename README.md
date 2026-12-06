@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.43 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.44 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.43. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.44. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -400,7 +400,7 @@ La hauteur de la fenêtre principale s’ajuste au contenu de la page, aux secti
 
 ## Consolidation technique
 
-Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.43 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.
+Voir [le plan de développement validé](docs/TECHNICAL_ROADMAP.md). La version 0.4.44 introduit le premier socle de quota, diagnostic et copies locales IndexedDB. Aucun déplacement destructif des données existantes.
 
 Sauvegardes automatiques locales : intervalle minimal 15 minutes, uniquement si les données ont changé, copies pré-import protégées en cas d'interruption. Voir [Sauvegardes](docs/features/BACKUP.md).
 
@@ -415,3 +415,5 @@ Notes des tokens liés : stockage privé IndexedDB par salle, référence opaque
 Stats/Initiative : calcul centralisé des valeurs vitales, instantané de scène unique par mutation Initiative et réconciliation des durées de conditions par lots. Format des profils et règles de combat inchangés.
 
 Les champs historiques note/source des conditions liées sont migrés dans la bibliothèque de notes privées IndexedDB. Une référence opaque est conservée sur la condition. Les valeurs, durées et identités des conditions restent partagées.
+
+Rendu Stats/Conditions : lectures mutualisées par collection physique, calcul des audiences en une passe, changements de durée sans effet visuel ignorés, profils masqués rendus uniquement localement au MJ. Aucun changement de format de stockage.

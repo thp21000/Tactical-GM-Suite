@@ -1,3 +1,4 @@
+import {conditionVisualSignature} from "./statOverlayAudience";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import type { StatTrackedToken } from "../statTypes";
 import { createOrUpdateTokenConditionOverlay } from "./statConditionOverlayObrSync";
@@ -14,7 +15,7 @@ export function setupStatConditionOverlayAutoSync():()=>void {
   let timer:ReturnType<typeof setTimeout>|undefined;
   let settings:StatRoomSettings|undefined;
   let scene:Item[]=[],local:Item[]=[];
-  const signatures=new Map<string,string>();
+  const signatures=new Map<string,{signature:string;token:StatTrackedToken}>();
   const pending=new Map<string,StatTrackedToken>();
 
   function schedule(){
@@ -45,16 +46,15 @@ export function setupStatConditionOverlayAutoSync():()=>void {
       const token=readEmbeddedStatToken(item);
       if(!token)continue;
       present.add(item.id);
-      const previous=signatures.get(item.id);
+      const previous=signatures.get(item.id)?.signature;
       if(!token.conditions.length&&previous===undefined&&item.visible!==false)continue;
       const sides=occupancy.get(item.id)??{top:false,bottom:false};
-      const signature=JSON.stringify([token.id,item.scale,item.rotation,item.visible,sides.top,sides.bottom,
-        token.conditions.map(c=>[c.id,c.conditionId,c.updatedAt,c.visibility])]);
+      const signature=JSON.stringify([conditionVisualSignature(token),item.scale,item.rotation,item.visible,sides.top,sides.bottom]);
       if(previous===signature)continue;
-      signatures.set(item.id,signature);
+      signatures.set(item.id,{signature,token});
       pending.set(item.id,token);
     }
-    for(const id of signatures.keys())if(!present.has(id)){signatures.delete(id);pending.delete(id);}
+    for(const [id,previous] of signatures)if(!present.has(id)){signatures.delete(id);pending.set(id,previous.token);}
     schedule();
   }
   function reset(){
@@ -66,7 +66,9 @@ export function setupStatConditionOverlayAutoSync():()=>void {
     const epoch=generation;
     try{
       const [role,sceneReady,nextSettings]=await Promise.all([OBR.player.getRole(),OBR.scene.isReady(),getStatRoomSettings()]);
-      if(disposed||epoch!==generation||role!=="GM"||!sceneReady)return;
+      if(disposed||epoch!==generation)return;
+      lastRole=role;
+      if(role!=="GM"||!sceneReady)return;
       const [nextScene,nextLocal]=await Promise.all([OBR.scene.items.getItems(),OBR.scene.local.getItems()]);
       if(disposed||epoch!==generation)return;
       scene=nextScene;local=nextLocal;settings=nextSettings;ready=true;inspect();
@@ -75,7 +77,9 @@ export function setupStatConditionOverlayAutoSync():()=>void {
   const unsubScene=OBR.scene.items.onChange(items=>{scene=items;inspect();});
   const unsubLocal=OBR.scene.local.onChange(items=>{local=items;inspect();});
   const unsubReady=OBR.scene.onReadyChange(next=>{reset();if(next)void refresh();});
+  let lastRole:string|undefined;
+  const unsubRole=OBR.player.onChange(player=>{if(lastRole===player.role)return;lastRole=player.role;reset();if(player.role==="GM")void refresh();});
   const unsubSettings=subscribeToStatRoomSettings(next=>{settings=next;inspect();});
   void refresh();
-  return ()=>{disposed=true;reset();unsubScene();unsubLocal();unsubReady();unsubSettings();};
+  return ()=>{disposed=true;reset();unsubScene();unsubLocal();unsubReady();unsubRole();unsubSettings();};
 }

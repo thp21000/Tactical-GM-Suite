@@ -1,3 +1,4 @@
+import {effectiveOverlayAudience} from "./statOverlayAudience";
 import OBR, {
   buildImage,
   isImage,
@@ -161,7 +162,7 @@ function createPlacements(token:StatTrackedToken,bounds:BoundingBox,sceneDpi:num
   const scale=conditionBadgeScale(bounds,sceneDpi,sides);
   const positions=conditionBadgePositions(conditions.length,bounds,sceneDpi*scale,sides);
   return conditions.flatMap((condition,index)=>positions[index]?[{
-    condition,position:positions[index],scale,visibility:condition.visibility??"public",
+    condition,position:positions[index],scale,visibility:effectiveOverlayAudience(token,condition.visibility??"public"),
   }]:[]);
 }
 
@@ -176,6 +177,7 @@ function createBadgeId(
 function createBadgeMetadata(
   token: StatTrackedToken,
   condition: StatTokenCondition,
+  visibility:StatTrackerVisibility,
 ): ConditionBadgeMetadata {
   if (!token.sourceItemId) throw new Error("Token Owlbear non lié.");
   return {
@@ -183,7 +185,7 @@ function createBadgeMetadata(
     tokenId: token.id,
     sourceItemId: token.sourceItemId,
     conditionId: condition.conditionId,
-    visibility: condition.visibility ?? "public",
+    visibility,
     role: "icon",
     updatedAt: condition.updatedAt,
   };
@@ -227,7 +229,7 @@ function buildConditionBadgeImage(
     .disableAutoZIndex(true)
     .disableAttachmentBehavior(["COPY", "ROTATION"])
     .metadata({
-      [STAT_CONDITION_OVERLAY_METADATA_KEY]: createBadgeMetadata(token, condition),
+      [STAT_CONDITION_OVERLAY_METADATA_KEY]: createBadgeMetadata(token, condition,placement.visibility),
     })
     .build();
 }
@@ -259,11 +261,9 @@ function sameBadge(existing:Item,desired:DesiredBadgeItem,token:StatTrackedToken
         existing.rotation===desired.rotation && existing.name===desired.name &&
         existing.image.url===desired.image.url &&
         readMetadata(existing)?.tokenId===token.id &&
-        readMetadata(existing)?.updatedAt===readMetadata(desired)?.updatedAt &&
         readMetadata(existing)?.visibility===readMetadata(desired)?.visibility;
 }
-async function syncApiItems(api:OverlayItemsApi,token:StatTrackedToken,desiredItems:DesiredBadgeItem[]):Promise<{created:number;updated:number;deleted:number}>{
- const existing=await getExistingItems(api,token);
+async function syncApiItems(api:OverlayItemsApi,token:StatTrackedToken,desiredItems:DesiredBadgeItem[],existing:Item[],valid:()=>boolean):Promise<{created:number;updated:number;deleted:number}>{
  const byId=new Map(existing.map(i=>[i.id,i]));
  const desiredIds=new Set(desiredItems.map(i=>i.id));
  const remove=existing.filter(i=>!desiredIds.has(i.id)).map(i=>i.id);
@@ -275,7 +275,9 @@ async function syncApiItems(api:OverlayItemsApi,token:StatTrackedToken,desiredIt
   if(!isImage(old)){remove.push(old.id);add.push(item);continue;}
   updates.set(item.id,item);
  }
+ if(!valid())throw Error("Conditions: scene changed");
  if(remove.length)await api.deleteItems(remove);
+ if(!valid())throw Error("Conditions: scene changed");
  if(updates.size)await api.updateItems([...updates.keys()],drafts=>{
   for(const draft of drafts){
    const desired=updates.get(draft.id);
@@ -287,6 +289,7 @@ async function syncApiItems(api:OverlayItemsApi,token:StatTrackedToken,desiredIt
    draft.metadata=desired.metadata;
   }
  });
+ if(!valid())throw Error("Conditions: scene changed");
  if(add.length)await api.addItems(add);
  return {created:add.length,updated:updates.size,deleted:remove.length};
 }
@@ -304,18 +307,32 @@ async function syncConditionOverlay(
     return createResult("create-or-update", "unavailable", "Action réservée au MJ.", token);
   }
 
+  const roomId=OBR.room.id;let changed=false;
+  const off=OBR.scene.onReadyChange(()=>{changed=true;});
+  const offRole=OBR.player.onChange(player=>{if(player.role!=="GM")changed=true;});
+  const valid=()=>!changed&&OBR.room.id===roomId;
   try {
     const sourceId=token.sourceItemId;
-    const [source]=await OBR.scene.items.getItems([sourceId]);
-    if(!source||source.visible===false)return removeConditionOverlay(token);
-    const embedded=readEmbeddedStatToken(source);
-    if(embedded&&(embedded.id!==token.id||Date.parse(embedded.updatedAt)>=Date.parse(token.updatedAt)))token=embedded;
-    const [bounds, sceneDpi, settings, publicDock, localDock] = await Promise.all([
-      OBR.scene.items.getItemBounds([sourceId]),
-      OBR.scene.grid.getDpi(), getStatRoomSettings(),
-      OBR.scene.items.getItems(item=>dockOverlaySource(item)===sourceId),
-      OBR.scene.local.getItems(item=>dockOverlaySource(item)===sourceId),
+    // One read per physical collection supplies the canonical source,
+    // occupancy and existing condition badges.
+    const [shared,local]=await Promise.all([
+      OBR.scene.items.getItems(item=>item.id===sourceId||dockOverlaySource(item)===sourceId||matchesTokenOverlay(item,token)),
+      OBR.scene.local.getItems(item=>dockOverlaySource(item)===sourceId||matchesTokenOverlay(item,token)),
     ]);
+    const source=shared.find(item=>item.id===sourceId),embedded=source&&readEmbeddedStatToken(source);
+    const publicExisting=shared.filter(item=>matchesTokenOverlay(item,token)),localExisting=local.filter(item=>matchesTokenOverlay(item,token));
+    if(!valid()||!await canCurrentPlayerManageOverlays())throw Error("Conditions: scene or role changed");
+    if(!source||!embedded||source.visible===false){
+      if(publicExisting.length)await OBR.scene.items.deleteItems(publicExisting.map(i=>i.id));
+      if(!valid())throw Error("Conditions: scene changed");
+      if(localExisting.length)await OBR.scene.local.deleteItems(localExisting.map(i=>i.id));
+      return createResult("create-or-update","updated","Badges de conditions retirés.",token);
+    }
+    token=embedded;
+    const [bounds, sceneDpi, settings] = await Promise.all([
+      OBR.scene.items.getItemBounds([sourceId]), OBR.scene.grid.getDpi(), getStatRoomSettings(),
+    ]);
+    const publicDock=shared.filter(item=>dockOverlaySource(item)===sourceId),localDock=local.filter(item=>dockOverlaySource(item)===sourceId);
     if(!(sceneDpi>0)||!Number.isFinite(sceneDpi))throw new Error("DPI de scène invalide");
     const sides=occupiedDockSides([...publicDock,...localDock],settings).get(sourceId)??{top:false,bottom:false};
     const desired = buildDesiredItems(
@@ -328,10 +345,10 @@ async function syncConditionOverlay(
     const localItems = desired.filter(
       (item) => readMetadata(item)?.visibility !== "public",
     );
-    const [publicResult, localResult] = await Promise.all([
-      syncApiItems(getAudienceApi("public"), token, publicItems),
-      syncApiItems(getAudienceApi("gm"), token, localItems),
-    ]);
+    if(!valid()||!await canCurrentPlayerManageOverlays())throw Error("Conditions: scene or role changed");
+    // Remove public graphics before creating their local replacements.
+    const publicResult=await syncApiItems(getAudienceApi("public"),token,publicItems,publicExisting,valid);
+    const localResult=await syncApiItems(getAudienceApi("gm"),token,localItems,localExisting,valid);
 
     const created = publicResult.created + localResult.created;
     const deleted = publicResult.deleted + localResult.deleted;
@@ -359,7 +376,7 @@ async function syncConditionOverlay(
       error instanceof Error ? error.message : "Erreur pendant l’affichage des conditions.",
       token,
     );
-  }
+  }finally{off();offRole();}
 }
 
 async function removeConditionOverlay(
@@ -372,14 +389,19 @@ async function removeConditionOverlay(
     return createResult("delete", "unavailable", "Affichage des conditions indisponible.", token);
   }
 
+  if(!await canCurrentPlayerManageOverlays())return createResult("delete","unavailable","Action réservée au MJ.",token);
+  const roomId=OBR.room.id;let changed=false;const off=OBR.scene.onReadyChange(()=>{changed=true;});
+  const valid=()=>!changed&&OBR.room.id===roomId;
   try {
     const [publicItems, localItems] = await Promise.all([
       getExistingItems(OBR.scene.items, token),
       getExistingItems(OBR.scene.local, token),
     ]);
+    if(!valid()||!await canCurrentPlayerManageOverlays())throw Error("Conditions: scene or role changed");
     if (publicItems.length > 0) {
       await OBR.scene.items.deleteItems(publicItems.map((item) => item.id));
     }
+    if(!valid())throw Error("Conditions: scene changed");
     if (localItems.length > 0) {
       await OBR.scene.local.deleteItems(localItems.map((item) => item.id));
     }
@@ -398,7 +420,7 @@ async function removeConditionOverlay(
       error instanceof Error ? error.message : "Erreur pendant la suppression des conditions.",
       token,
     );
-  }
+  }finally{off();offRole();}
 }
 
 // All entry points (context menu, initiative and background) share one

@@ -1,3 +1,4 @@
+import {effectiveOverlayAudience} from "./statOverlayAudience.ts";
 import type { StatTrackedToken, StatTrackerVisibility, StatTrackerVisualType } from "../statTypes";
 import {
   getTokenDisplayItems,
@@ -92,11 +93,27 @@ export function createTokenSyncPayload(token: StatTrackedToken): StatTokenSyncPa
   };
 }
 
+function createAudienceSyncItems(token:StatTrackedToken){
+ const groups:Record<StatTrackerVisibility,StatTokenSyncItem[]>={public:[],private:[],gm:[]};
+ for(const item of getTokenDisplayItems(token)){
+  const visibility=effectiveOverlayAudience(token,item.visibility);
+  groups[visibility].push({...toSyncItem(item),visibility});
+ }
+ return groups;
+}
+export function createTokenSyncPayloadsByVisibility(token:StatTrackedToken):Record<StatTrackerVisibility,StatTokenSyncPayload>{
+ const groups=createAudienceSyncItems(token);
+ const make=(visibility:StatTrackerVisibility):StatTokenSyncPayload=>{
+  const items=groups[visibility];
+  return {tokenId:token.id,sourceItemId:token.sourceItemId,tokenName:token.name,status:!token.sourceItemId?"not-linked":items.length?"ready":"empty",itemCount:items.length,items,updatedAt:token.updatedAt,visibility};
+ };
+ return {public:make("public"),private:make("private"),gm:make("gm")};
+}
 export function createTokenSyncPayloadForVisibility(
   token: StatTrackedToken,
   visibility: StatTrackerVisibility,
 ): StatTokenSyncPayload {
-  const items = getTokenDisplayItemsByVisibility(token)[visibility].map(toSyncItem);
+  const items = createAudienceSyncItems(token)[visibility];
   const status: StatTokenSyncStatus = !token.sourceItemId
     ? "not-linked"
     : items.length > 0

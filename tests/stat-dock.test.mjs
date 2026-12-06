@@ -1215,3 +1215,26 @@ test("condition private text migration is lossless, rejects stale writes and pre
  assert.throws(()=>assertPlayerStatMutation(token,{...token,conditions:[{...token.conditions[0],privateTextRef:undefined}]},player,"condition"),/statsPermission/);
  assert.equal(playerConditionView(token,player).conditions[0].privateTextRef,undefined);
 });
+
+test("overlay audience hides all graphics of hidden profiles and groups reads by physical collection",async()=>{
+ const {effectiveOverlayAudience,partitionOverlayItems,conditionVisualSignature}=await import("../src/features/stats/services/statOverlayAudience.ts");
+ for(const visibility of ["public","private","gm"]){
+  assert.equal(effectiveOverlayAudience({isHiddenFromPlayers:true},visibility),"gm");
+  assert.equal(effectiveOverlayAudience({isHiddenFromPlayers:false},visibility),visibility);
+ }
+ const shared=[{id:"old",visibility:"public"},{id:"bad",visibility:"gm"}],local=[{id:"p",visibility:"private"},{id:"g",visibility:"gm"},{id:"legacy",visibility:"public"}];
+ assert.deepEqual(partitionOverlayItems(shared,local,x=>x.visibility),{public:shared,private:[local[0]],gm:[local[1],local[2]]});
+ const token={id:"t",isHiddenFromPlayers:false,conditions:[{id:"c",conditionId:"frightened",label:"Frightened",value:2,createdAt:"a",updatedAt:"a",visibility:"public",remainingRounds:3}]};
+ const signature=conditionVisualSignature(token);
+ assert.equal(conditionVisualSignature({...token,conditions:[{...token.conditions[0],updatedAt:"b",remainingRounds:2,note:"secret"}]}),signature);
+ assert.notEqual(conditionVisualSignature({...token,isHiddenFromPlayers:true}),signature);
+ assert.notEqual(conditionVisualSignature({...token,conditions:[{...token.conditions[0],value:1}]}),signature);
+ assert.notEqual(conditionVisualSignature({...token,conditions:[]}),signature);
+});
+test("overlay synchronization reuses physical collection snapshots",()=>{
+ const dock=readFileSync(new URL("../src/features/stats/services/statDockSync.ts",import.meta.url),"utf8");
+ const cond=readFileSync(new URL("../src/features/stats/services/statConditionOverlayObrSync.ts",import.meta.url),"utf8");
+ assert.ok(dock.includes("replaceAudienceItems(plan.visibility, plan.items,existing[plan.visibility],valid)"));
+ assert.ok(cond.includes("syncApiItems(getAudienceApi(\"public\"),token,publicItems,publicExisting,valid)"));
+ assert.ok(cond.includes("token=embedded;"));
+});

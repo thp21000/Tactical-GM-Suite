@@ -7,7 +7,8 @@ import type { StatTrackedToken, StatTrackerVisibility } from "../statTypes";
 import { STAT_OVERLAY_KIND, STAT_OVERLAY_METADATA_KEY, type StatOverlayObrMetadata } from "./statTokenOverlayObrAdapter";
 import { createOverlayId } from "./statTokenOverlayPlan";
 import { getStatRoomSettings } from "./statRoomSettings";
-import { createTokenSyncPayloadForVisibility } from "./statTokenSync";
+import { createTokenSyncPayloadsByVisibility,type StatTokenSyncPayload } from "./statTokenSync";
+import {partitionOverlayItems} from "./statOverlayAudience";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
 import { dockLayout, audienceOrigins, tokenScale, tokenNamePosition, type PreparedAudience, type DockTextMeasure } from "./statDockLayout";
 import { createDockTextMeasure, resolveDockTextMeasure, type DockTextRequest } from "./statDockTextMeasure";
@@ -136,8 +137,8 @@ function prepareAudience(
   visibility: StatTrackerVisibility,
   scale: number,
   measure: DockTextMeasure,
+  payload:StatTokenSyncPayload,
 ): PreparedAudience {
-  const payload = createTokenSyncPayloadForVisibility(token, visibility);
   if (!payload.sourceItemId || payload.status !== "ready") {
     return { visibility, payload };
   }
@@ -213,36 +214,49 @@ function stamp(item: Item, center: { x: number; y: number }, dockSide: "top" | "
   return { ...item, id, metadata:{...item.metadata,[STAT_OVERLAY_METADATA_KEY]:{...data,dockSide}} };
 }
 
-async function replaceAudienceItems(token: StatTrackedToken, visibility: StatTrackerVisibility, desired: Item[]): Promise<{ created: number; deleted: number }> {
+async function readDockItems(token:StatTrackedToken){
+  const [shared,local]=await Promise.all([
+    OBR.scene.items.getItems(item=>matchesTokenOverlay(item,token)),
+    OBR.scene.local.getItems(item=>matchesTokenOverlay(item,token)),
+  ]);
+  return partitionOverlayItems(shared,local,item=>readOverlayMetadata(item)?.visibility);
+}
+async function replaceAudienceItems(visibility: StatTrackerVisibility, desired: Item[],existing:Item[],valid:()=>boolean): Promise<{ created: number; deleted: number }> {
   const api = getAudienceApi(visibility);
-  const existing = (await findOverlays(token, visibility)).map(x => x.item);
   const changes = planDockChanges(existing, desired, getElement);
   // Remove trackers that are no longer public before any other operation.
   // For changed values keep the previous rendering until the new one is accepted.
   const early = visibility === "public" ? changes.removed : [];
+  if (!valid())throw Error("Stat Dock: scene changed");
   if (early.length) await api.deleteItems(early);
+  if (!valid())throw Error("Stat Dock: scene changed");
   if (changes.add.length) await api.addItems(changes.add);
   const late = [...changes.replaced, ...(visibility === "public" ? [] : changes.removed)];
+  if (!valid())throw Error("Stat Dock: scene changed");
   if (late.length) await api.deleteItems(late);
   return { created: changes.add.length, deleted: early.length + late.length };
 }
 
-async function clearDock(token: StatTrackedToken): Promise<number> {
-  let deleted = 0;
-  for (const visibility of AUDIENCES) {
-    const existing = await findOverlays(token, visibility);
-    if (!existing.length) continue;
-    await getAudienceApi(visibility).deleteItems(existing.map(x => x.item.id));
-    deleted += existing.length;
-  }
-  return deleted;
+async function clearDock(token:StatTrackedToken,valid:()=>boolean=()=>true):Promise<number>{
+ const existing=await readDockItems(token);
+ const local=[...existing.private,...existing.gm];
+ if(!valid())throw Error("Stat Dock: scene changed");
+ if(existing.public.length)await OBR.scene.items.deleteItems(existing.public.map(item=>item.id));
+ if(!valid())throw Error("Stat Dock: scene changed");
+ if(local.length)await OBR.scene.local.deleteItems(local.map(item=>item.id));
+ return existing.public.length+local.length;
 }
-
 async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResult> {
   const action = "create-or-update";
   const sourceItemId = input.sourceItemId!;
   let stage = "lecture du token";
+  const roomId=OBR.room.id;
+  let changed=false;
+  const offScene=OBR.scene.onReadyChange(()=>{changed=true;});
+  const offRole=OBR.player.onChange(player=>{if(player.role!=="GM")changed=true;});
+  const valid=()=>!changed&&OBR.room.id===roomId;
   try {
+    if(!await canCurrentPlayerManageOverlays())return createResult(action,"unavailable",tr("stats.dock.gmOnly"),{sourceItemId});
     if (!(await OBR.scene.isReady())) return createResult(action, "not-ready", tr("stats.dock.sceneNotReady"), {sourceItemId});
     const [source] = await OBR.scene.items.getItems([sourceItemId]);
     const embedded = source && readEmbeddedStatToken(source);
@@ -250,9 +264,9 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     const canonical=embedded??input;
     const language=readPreferences().language;
     const token={...canonical,trackers:canonical.trackers.map(tracker=>({...tracker,name:trackerDisplayName(tracker,(key,params)=>translate(language,key,params))}))};
-    if (!source || token.isTracked === false || source.visible===false) {
+    if (!source || !embedded || token.isTracked === false || source.visible===false) {
       stage = "retrait";
-      const deleted = await clearDock(token);
+      const deleted = await clearDock(token,valid);
       return createResult(action, deleted ? "updated" : "not-ready", tr("stats.dock.removed"), {sourceItemId});
     }
     stage = "géométrie";
@@ -264,10 +278,11 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     const fallback = createDockTextMeasure(scale);
     const requests: DockTextRequest[] = [];
     // Collect only the text actually displayed in the capped layouts.
+    const payloads=createTokenSyncPayloadsByVisibility(token);
     const audiences = AUDIENCES.map(visibility => prepareAudience(token, visibility, scale, (text, fontSize, weight) => {
       requests.push({text, fontSize, weight});
       return fallback(text, fontSize, weight);
-    }));
+    },payloads[visibility]));
     const measure = await resolveDockTextMeasure(requests, scale, fallback);
     for (const audience of audiences) {
       if (audience.layout) audience.layout = dockLayout(audience.payload, scale, measure);
@@ -302,10 +317,13 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
       if (ids.has(item.id)) throw new Error("Identifiant Stat Dock dupliqué : " + item.id);
       ids.add(item.id);
     }
+    // Re-read both physical collections once, after preparing the graphics.
+    const existing=await readDockItems(token);
+    if(!valid()||!await canCurrentPlayerManageOverlays())throw Error("Stat Dock: scene or role changed");
     let created = 0, deleted = 0, total = 0;
     for (const plan of plans) {
       stage = "synchronisation " + plan.visibility;
-      const result = await replaceAudienceItems(token, plan.visibility, plan.items);
+      const result = await replaceAudienceItems(plan.visibility, plan.items,existing[plan.visibility],valid);
       created += result.created; deleted += result.deleted; total += plan.items.length;
     }
     return createResult(action, total ? (created && !deleted ? "created" : "updated") : deleted ? "updated" : "not-ready",
@@ -313,7 +331,7 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
   } catch (error) {
     console.error("[Tactical GM Suite / Stat Dock]", stage, sourceItemId, error);
     return createResult(action, "error", "Stat Dock (" + stage + ") : " + describeDockError(error), {sourceItemId});
-  }
+  }finally{offScene();offRole();}
 }
 
 export async function createOrUpdateTokenOverlay(token: StatTrackedToken): Promise<StatOverlayObrSyncResult> {
@@ -333,8 +351,14 @@ export async function deleteTokenOverlay(token: StatTrackedToken): Promise<StatO
   if (!canUseDockOverlaySync()) return createResult(action, "unavailable", tr("stats.dock.unavailable"), {sourceItemId});
   if (!(await canCurrentPlayerManageOverlays())) return createResult(action, "unavailable", tr("stats.dock.gmOnly"), {sourceItemId});
   try {
+    const roomId=OBR.room.id;
     return await serialized(sourceItemId, async () => {
-      const deleted = await clearDock(token);
+      if(OBR.room.id!==roomId||!await canCurrentPlayerManageOverlays())return createResult(action,"unavailable",tr("stats.dock.gmOnly"),{sourceItemId});
+      let changed=false;
+      const offScene=OBR.scene.onReadyChange(()=>{changed=true;});
+      const offRole=OBR.player.onChange(player=>{if(player.role!=="GM")changed=true;});
+      let deleted:number;
+      try{deleted=await clearDock(token,()=>!changed&&OBR.room.id===roomId);}finally{offScene();offRole();}
       return createResult(action, deleted ? "deleted" : "not-found", deleted ? tr("stats.dock.deleted") : tr("stats.dock.none"), {sourceItemId});
     });
   } catch (error) {

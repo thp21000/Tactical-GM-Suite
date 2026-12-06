@@ -85,7 +85,7 @@ export function setupStatDockAutoSync(): () => void {
     try {
       const [role, sceneReady, settings] = await Promise.all([OBR.player.getRole(), OBR.scene.isReady(), getStatRoomSettings()]);
       if (disposed || generation !== epoch) return;
-      gm = role === "GM"; ready = sceneReady; settingsSignature = tokenNameSettingsSignature(settings);
+      lastRole=role;gm = role === "GM"; ready = sceneReady; settingsSignature = tokenNameSettingsSignature(settings);
       if (!gm || !ready) return;
       const items = await OBR.scene.items.getItems();
       if (!disposed && generation === epoch) inspect(items);
@@ -97,6 +97,8 @@ export function setupStatDockAutoSync(): () => void {
     reset();
     if (next) void refresh();
   });
+  let lastRole:string|undefined;
+  const unsubRole=OBR.player.onChange(player=>{if(lastRole===player.role)return;lastRole=player.role;reset();gm=player.role==="GM";if(gm)void refresh();});
   const unsubSettings = subscribeToStatRoomSettings(settings => {
     const signature = tokenNameSettingsSignature(settings);
     if (!ready || !gm || settingsSignature === signature) return;
@@ -113,5 +115,5 @@ export function setupStatDockAutoSync(): () => void {
   };
   window.addEventListener("storage",languageChanged);
   void refresh();
-  return () => { disposed = true; reset(); unsubItems(); unsubReady(); unsubSettings();window.removeEventListener("storage",languageChanged); };
+  return () => { disposed = true; reset(); unsubItems(); unsubReady(); unsubRole(); unsubSettings();window.removeEventListener("storage",languageChanged); };
 }
