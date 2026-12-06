@@ -12,7 +12,7 @@ const SettingsPage=lazy(()=>import("./features/settings/SettingsPage").then(m=>(
 const StatTrackerPage=lazy(()=>import("./features/stats/StatTrackerPage").then(m=>({default:m.StatTrackerPage})));
 import { AppShell } from "./shared/components/AppShell";
 import { useObrReady } from "./shared/hooks/useObrReady";
-import { useObrTheme } from "./shared/hooks/useObrTheme";
+import {useTgmTheme} from "./shared/components/ThemeProvider";
 import {useI18n} from "./i18n";
 const LootPage=lazy(()=>import("./features/loot/LootPage"));
 const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
@@ -21,7 +21,7 @@ export default function App() {
   const [route,setRoute]=useRememberedChoice<AppRoute>("route","dashboard",["dashboard","initiative","range","stats","calendar","loot","modules","settings","debug"]);
   const {t}=useI18n();
   const obr = useObrReady();
-  const theme = useObrTheme(obr);
+  const theme = useTgmTheme();
   const { moduleStates, setModuleEnabled, resetLocalPreferences } =
     useAppPreferences();
 

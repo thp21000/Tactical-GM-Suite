@@ -132,3 +132,27 @@ test("runtime and tooling graph has no unexplained orphan sources",()=>{
  assert.deepEqual(report.missing,[]);
  assert.deepEqual(report.candidates,["src/features/calendar/vendor/calendar/globalSearch.ts","src/features/calendar/vendor/components/search/GlobalSearchPanel.tsx"], "Review new orphan source files; document an intentional exception instead of silently accumulating dead code");
 });
+
+import {contrastRatio,contrastForeground,readableColor} from "../src/core/theme/colorUtils.ts";
+test("theme foreground selection calculates opaque sRGB contrast",()=>{
+ assert.equal(contrastRatio("#000","#fff"),21);
+ assert.equal(contrastRatio("#fff","#fff"),1);
+ assert.equal(contrastRatio("invalid","#fff"),undefined);
+ assert.equal(contrastForeground("#b995ff"),"#000000");
+ assert.equal(contrastForeground("#202230"),"#ffffff");
+ assert.equal(contrastForeground("invalid","#123456"),"#123456");
+ for(const bg of ["#ffffff","#202230","#888888","#ffffbb","#131713"]){
+  const fg=contrastForeground(bg);assert.ok(contrastRatio(bg,fg)>=4.5);
+  for(const color of ["#86efac","#f87171","#fbbf24","#b91c1c","#166534","#92400e"])
+   assert.ok(contrastRatio(readableColor(color,bg),bg)>=4.5);
+ }
+});
+test("theme application is centralized and keyboard focus reaches standalone views",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+ assert.ok(read("src/main.tsx").includes("<ThemeProvider>"));
+ assert.ok(read("src/shared/components/ThemeProvider.tsx").includes("useObrTheme(obr)"));
+ for(const path of ["src/features/token-tools/TokenToolsPopoverApp.tsx","src/features/stats/context/StatConditionContextMenuApp.tsx","src/features/stats/context/StatTrackerContextMenuApp.tsx","src/features/loot/LootPage.tsx","src/features/calendar/CalendarPage.tsx","src/features/range/components/ReachLibraryApp.tsx"])
+  assert.ok(!/OBR\.theme\.onChange|useObrTheme\(/.test(read(path)),path);
+ assert.ok(read("src/shared/styles/obrIntegratedUi.css").includes("outline: 2px solid var(--tgm-focus)"));
+});

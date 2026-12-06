@@ -2,11 +2,6 @@ import {TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY} from "../../../core/tokens/tokenPl
 import {useI18n} from "../../../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import OBR, { type Player,type Item } from "@owlbear-rodeo/sdk";
-import {
-  applyThemeVariables,
-  createTgmThemeFromObrTheme,
-  fallbackTgmTheme,
-} from "../../../core/theme/obrTheme";
 import type {
   StatTrackedToken,
   StatTracker,
@@ -79,26 +74,13 @@ export function StatTrackerContextMenuApp() {
   useEffect(() => {
     let unsubscribePlayer: (() => void) | undefined;
     let unsubscribeItems: (() => void) | undefined;
-    let unsubscribeTheme: (() => void) | undefined;
     let mounted = true;
 
     document.body.classList.add("stat-tracker-context-host");
-    applyThemeVariables(fallbackTgmTheme);
 
     OBR.onReady(() => {
       if (!mounted) return;
 
-      void OBR.theme
-        .getTheme()
-        .then((obrTheme) => {
-          if (mounted) applyThemeVariables(createTgmThemeFromObrTheme(obrTheme));
-        })
-        .catch(() => applyThemeVariables(fallbackTgmTheme));
-
-      unsubscribeTheme?.();
-      unsubscribeTheme = OBR.theme.onChange((obrTheme) => {
-        applyThemeVariables(createTgmThemeFromObrTheme(obrTheme));
-      });
 
       void Promise.all([
         OBR.player.getRole(),
@@ -132,7 +114,6 @@ export function StatTrackerContextMenuApp() {
       document.body.classList.remove("stat-tracker-context-host");
       unsubscribePlayer?.();
       unsubscribeItems?.();
-      unsubscribeTheme?.();
     };
   }, [refresh,applyItem]);
 

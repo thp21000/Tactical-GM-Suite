@@ -7,7 +7,7 @@
  * Overlay Effect surfaces, restrained glass, compact controls and soft borders.
  */
 
-.app-shell {
+:root {
   --tgm-ui-radius-xs: 5px;
   --tgm-ui-radius-sm: 6px;
   --tgm-ui-radius-md: 8px;
@@ -17,7 +17,21 @@
   --tgm-ui-glass-strong: color-mix(in srgb, var(--tgm-obr-surface) 94%, transparent);
   --tgm-ui-shadow: 0 8px 24px rgb(0 0 0 / 18%);
   --tgm-ui-shadow-soft: 0 3px 10px rgb(0 0 0 / 10%);
-
+  --tgm-ui-gap-xs: 4px;
+  --tgm-ui-gap-sm: 6px;
+  --tgm-ui-gap-md: 8px;
+  --tgm-ui-gap-lg: 10px;
+  --tgm-ui-gap-xl: 12px;
+  --tgm-ui-control-height: 32px;
+  --tgm-ui-icon-size: 34px;
+  --tgm-obr-accent-contrast: #000;
+  --tgm-focus: var(--tgm-obr-accent);
+  --tgm-ui-danger-soft: color-mix(in srgb,var(--tgm-danger) 12%,var(--tgm-obr-surface));
+  --tgm-ui-warning-soft: color-mix(in srgb,var(--tgm-warning) 12%,var(--tgm-obr-surface));
+  --tgm-ui-success-soft: color-mix(in srgb,var(--tgm-success) 12%,var(--tgm-obr-surface));
+  color-scheme: dark;
+}
+.app-shell {
   color: var(--tgm-obr-text);
   background: var(--tgm-ui-glass);
   border: 1px solid var(--tgm-obr-border);
@@ -182,13 +196,17 @@
   box-shadow: none;
 }
 
-.app-shell .button:focus-visible,
-.app-shell button:focus-visible,
-.app-shell input:focus-visible,
-.app-shell select:focus-visible,
-.app-shell textarea:focus-visible {
-  outline: 0;
-  box-shadow: 0 0 0 1px var(--tgm-obr-accent);
+/* Keyboard focus is independent of hover and is inset so scroll containers
+   do not clip it. Include embedded/standalone views and inline vendor styles. */
+#root :is(button,input,select,textarea,a[href],summary,[tabindex],[role="button"],[role="tab"],[role="option"]):focus-visible {
+  outline: 2px solid var(--tgm-focus) !important;
+  outline-offset: -2px !important;
+}
+#root :is(input[type="checkbox"],input[type="radio"]) {
+  accent-color: var(--tgm-obr-accent);
+}
+#root :is(button,input,select,textarea):disabled {
+  cursor: not-allowed;
 }
 
 .app-shell button:active:not(:disabled) {
@@ -206,7 +224,7 @@
 .app-shell .stat-tracker-modal__primary,
 .app-shell button[class*="primary"] {
   background: var(--tgm-obr-accent);
-  color: var(--tgm-obr-bg);
+  color: var(--tgm-obr-accent-contrast);
   font-weight: 650;
 }
 
@@ -252,7 +270,7 @@
 }
 
 .app-shell select {
-  color-scheme: dark;
+  color-scheme: inherit;
 }
 
 .app-shell select option,
@@ -541,9 +559,9 @@
 /* Reduced motion -------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .app-shell *,
-  .app-shell *::before,
-  .app-shell *::after {
+  #root *,
+  #root *::before,
+  #root *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;

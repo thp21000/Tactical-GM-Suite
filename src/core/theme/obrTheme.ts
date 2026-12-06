@@ -1,5 +1,5 @@
 import type { Theme as ObrTheme } from "@owlbear-rodeo/sdk";
-import { deriveBorder, deriveMutedText, lighten, withAlpha } from "./colorUtils";
+import { deriveBorder, deriveMutedText, lighten, darken, withAlpha, contrastForeground, readableColor } from "./colorUtils";
 
 type ObrThemeWithOptionalDivider = ObrTheme & { divider?: string };
 
@@ -41,6 +41,8 @@ export const fallbackTgmTheme: TgmTheme = {
     "--tgm-obr-text": "#f5f5f7",
     "--tgm-obr-text-muted": "#b8bac7",
     "--tgm-obr-accent": "#b995ff",
+    "--tgm-obr-accent-contrast": "#000000",
+    "--tgm-focus": "#b995ff",
     "--tgm-obr-overlay": "rgba(255, 255, 255, 0.08)",
     "--tgm-obr-overlay-hover": "rgba(255, 255, 255, 0.12)",
     "--tgm-obr-overlay-active": "rgba(185, 149, 255, 0.18)",
@@ -79,7 +81,8 @@ export function createTgmThemeFromObrTheme(theme: ObrTheme): TgmTheme {
   const paperBackground = theme.background.paper;
   const primary = theme.primary.main;
   const divider = typedTheme.divider;
-  const hoverSurface = lighten(paperBackground, theme.mode === "LIGHT" ? 0.08 : 0.12);
+  const hoverSurface = theme.mode==="LIGHT"?darken(paperBackground,.06):lighten(paperBackground,.12);
+  const light=theme.mode==="LIGHT";
   const overlayBase = theme.text.primary;
   const overlay = withAlpha(overlayBase, theme.mode === "DARK" ? 0.08 : 0.04);
   const overlayHover = withAlpha(overlayBase, theme.mode === "DARK" ? 0.12 : 0.08);
@@ -107,6 +110,8 @@ export function createTgmThemeFromObrTheme(theme: ObrTheme): TgmTheme {
       "--tgm-obr-text": theme.text.primary,
       "--tgm-obr-text-muted": theme.text.secondary,
       "--tgm-obr-accent": primary,
+      "--tgm-obr-accent-contrast": contrastForeground(primary, theme.primary.contrastText),
+      "--tgm-focus": readableColor(primary,paperBackground,3),
       "--tgm-obr-overlay": overlay,
       "--tgm-obr-overlay-hover": overlayHover,
       "--tgm-obr-overlay-active": overlayActive,
@@ -124,14 +129,15 @@ export function createTgmThemeFromObrTheme(theme: ObrTheme): TgmTheme {
       "--tgm-text": theme.text.primary,
       "--tgm-text-muted": deriveMutedText(theme.text.secondary, fallbackTgmTheme.variables["--tgm-text-muted"]),
       "--tgm-accent": primary,
-      "--tgm-danger": theme.secondary.dark || fallbackTgmTheme.variables["--tgm-danger"],
-      "--tgm-warning": theme.secondary.main || fallbackTgmTheme.variables["--tgm-warning"],
-      "--tgm-success": theme.primary.light || fallbackTgmTheme.variables["--tgm-success"],
+      "--tgm-danger": readableColor(light?"#b91c1c":"#f87171",paperBackground),
+      "--tgm-warning": readableColor(light?"#92400e":"#fbbf24",paperBackground),
+      "--tgm-success": readableColor(light?"#166534":"#86efac",paperBackground),
     },
   };
 }
 
 export function applyThemeVariables(theme: TgmTheme, target: HTMLElement = document.documentElement) {
+  target.style.colorScheme=theme.mode==="LIGHT"?"light":"dark";
   Object.entries(theme.variables).forEach(([key, value]) => {
     target.style.setProperty(key, value);
   });

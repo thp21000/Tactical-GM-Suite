@@ -3,11 +3,6 @@ import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import OBR, { type Item, type Player } from "@owlbear-rodeo/sdk";
 import { ArrowLeft, Check, ChevronRight, Minus, Plus, UserRound } from "lucide-react";
-import {
-  applyThemeVariables,
-  createTgmThemeFromObrTheme,
-  fallbackTgmTheme,
-} from "../../core/theme/obrTheme";
 import { readTokenPlayerAssignment } from "../../core/tokens/tokenPlayerAssignment";
 import { useI18n } from "../../i18n";
 import {
@@ -101,23 +96,12 @@ export function TokenToolsPopoverApp() {
     let mounted = true;
     let unsubscribeParty: (() => void) | undefined;
     let unsubscribePlayer: (() => void) | undefined;
-    let unsubscribeTheme: (() => void) | undefined;
     let unsubscribeInitiative: (()=>void)|undefined;
 
     document.body.classList.add("token-tools-host");
-    applyThemeVariables(fallbackTgmTheme);
 
     OBR.onReady(() => {
       if (!mounted) return;
-      void OBR.theme
-        .getTheme()
-        .then((theme) => {
-          if (mounted) applyThemeVariables(createTgmThemeFromObrTheme(theme));
-        })
-        .catch(() => applyThemeVariables(fallbackTgmTheme));
-      unsubscribeTheme = OBR.theme.onChange((theme) => {
-        applyThemeVariables(createTgmThemeFromObrTheme(theme));
-      });
 
       let initiativeChanged=false;
       unsubscribeInitiative=subscribeToInitiativeState(state=>{initiativeChanged=true;if(mounted)setInitiative(state);});
@@ -150,7 +134,6 @@ export function TokenToolsPopoverApp() {
       document.body.classList.remove("token-tools-host");
       unsubscribeParty?.();
       unsubscribePlayer?.();
-      unsubscribeTheme?.();
       unsubscribeInitiative?.();
     };
   }, [language, queryItemId, refreshItem]);

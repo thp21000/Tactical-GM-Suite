@@ -12,6 +12,7 @@ const StatConditionContextAccessGate=lazy(()=>import("./features/stats/context/S
 const StatTrackerContextMenuApp=lazy(()=>import("./features/stats/context/StatTrackerContextMenuApp").then(m=>({default:m.StatTrackerContextMenuApp})));
 const TokenToolsPopoverApp=lazy(()=>import("./features/token-tools/TokenToolsPopoverApp").then(m=>({default:m.TokenToolsPopoverApp})));
 import { I18nProvider } from "./i18n";
+import {ThemeProvider} from "./shared/components/ThemeProvider";
 import "./shared/styles/globals.css";
 import "./shared/styles/scrollbars.css";
 import "./features/stats/statTrackerUi.css";
@@ -56,7 +57,7 @@ if (view === "background") {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
       <AppPreferencesProvider>
-        <I18nProvider><Suspense fallback={<ViewLoading/>}>{page}</Suspense></I18nProvider>
+        <I18nProvider><ThemeProvider><Suspense fallback={<ViewLoading/>}>{page}</Suspense></ThemeProvider></I18nProvider>
       </AppPreferencesProvider>
     </React.StrictMode>,
   );

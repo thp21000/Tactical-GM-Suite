@@ -31,15 +31,15 @@ export const Badge = ({ children, tone = "default" }: PropsWithChildren<{ tone?:
     default: { bg: ui.colors.surfaceSoft, text: ui.colors.textSecondary },
     success: { bg: ui.colors.success, text: ui.colors.successText },
     warning: { bg: ui.colors.warning, text: ui.colors.warningText },
-    danger: { bg: ui.colors.dangerSoft, text: "#fecaca" }
+    danger: { bg: ui.colors.dangerSoft, text: ui.colors.danger }
   } as const;
   return <span style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontSize: 11, background: map[tone].bg, color: map[tone].text }}>{children}</span>;
 };
 
 const buttonBase: CSSProperties = { borderRadius: ui.radius.sm, padding: "7px 10px", fontSize: 12, border: `1px solid ${ui.colors.border}`, cursor: "pointer" };
-export const PrimaryButton = (props: ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} style={{ ...buttonBase, background: ui.colors.accent, borderColor: ui.colors.accent, color: "white", ...(props.style ?? {}) }} />;
+export const PrimaryButton = (props: ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} style={{ ...buttonBase, background: ui.colors.accent, borderColor: ui.colors.accent, color: ui.colors.accentContrast, ...(props.style ?? {}) }} />;
 export const SecondaryButton = (props: ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} style={{ ...buttonBase, background: ui.colors.surfaceSoft, color: ui.colors.textPrimary, ...(props.style ?? {}) }} />;
-export const DangerButton = (props: ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} style={{ ...buttonBase, background: ui.colors.dangerSoft, borderColor: ui.colors.danger, color: "#fee2e2", ...(props.style ?? {}) }} />;
+export const DangerButton = (props: ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} style={{ ...buttonBase, background: ui.colors.dangerSoft, borderColor: ui.colors.danger, color: ui.colors.danger, ...(props.style ?? {}) }} />;
 export const IconButton = (props: ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props} style={{ ...buttonBase, padding: "6px 8px", minWidth: 30, ...(props.style ?? {}) }} />;
 
 const fieldBase: CSSProperties = { width: "100%", boxSizing: "border-box", borderRadius: ui.radius.sm, border: `1px solid ${ui.colors.border}`, background: ui.colors.surfaceSoft, color: ui.colors.textPrimary, padding: "7px 8px", fontSize: 12 };

@@ -4,7 +4,6 @@ import OBR from "@owlbear-rodeo/sdk";
 import {Plus,Trash2,Pencil,X} from "lucide-react";
 import {useI18n} from "../../../i18n";
 import {useObrReady} from "../../../shared/hooks/useObrReady";
-import {useObrTheme} from "../../../shared/hooks/useObrTheme";
 import {readReachLibrary,subscribeReachLibrary,mutateReachLibrary,REACH_LIBRARY_MODAL} from "../services/reachLibraryStorage";
 import {reachObjectLabel,normalizeDndReach,type DndReach,type ReachCategory,type ReachObject} from "../services/reachModel";
 import "../../../shared/styles/coreWorkspace.css";
@@ -12,7 +11,7 @@ import "../rangeWorkspace.css";
 type Edit={categoryId:string;id:string;name:string;contact:boolean;meters:string;description:string;kind:DndReach["kind"];normalFeet:string;longFeet:string};
 export function ReachLibraryApp(){
  const {gameSystem:system}=useAppPreferences();const dnd=system==="DND5E";
- const obr=useObrReady();useObrTheme(obr);
+ const obr=useObrReady();
  const {t,language}=useI18n(),tr=(key:string)=>t("range."+key);
  const [categories,setCategories]=useState<ReachCategory[]>([]),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [catName,setCatName]=useState(""),[catEdit,setCatEdit]=useState<string|null>(null),[rename,setRename]=useState("");

@@ -6,11 +6,6 @@ import {playerConditionView} from "../services/statMutationPolicy";
 import {useStatRoomSettings} from "../hooks/useStatRoomSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
-import {
-  applyThemeVariables,
-  createTgmThemeFromObrTheme,
-  fallbackTgmTheme,
-} from "../../../core/theme/obrTheme";
 import { useAppPreferences } from "../../../core/preferences/AppPreferencesProvider";
 import { useI18n } from "../../../i18n";
 import type { InitiativeEncounterState } from "../../initiative/initiativeTypes";
@@ -385,24 +380,13 @@ export function StatConditionContextMenuApp() {
   useEffect(() => {
     let unsubscribePlayer: (() => void) | undefined;
     let unsubscribeItems: (() => void) | undefined;
-    let unsubscribeTheme: (() => void) | undefined;
     let unsubscribeInitiative: (() => void) | undefined;
     let mounted = true;
 
     document.body.classList.add("stat-condition-context-host");
-    applyThemeVariables(fallbackTgmTheme);
 
     OBR.onReady(() => {
       if (!mounted) return;
-      void OBR.theme
-        .getTheme()
-        .then((obrTheme) => {
-          if (mounted) applyThemeVariables(createTgmThemeFromObrTheme(obrTheme));
-        })
-        .catch(() => applyThemeVariables(fallbackTgmTheme));
-      unsubscribeTheme = OBR.theme.onChange((obrTheme) => {
-        applyThemeVariables(createTgmThemeFromObrTheme(obrTheme));
-      });
       void readInitiativeState().then((state) => {
         if (mounted) setInitiative(state);
       });
@@ -425,7 +409,6 @@ export function StatConditionContextMenuApp() {
       document.body.classList.remove("stat-condition-context-host");
       unsubscribePlayer?.();
       unsubscribeItems?.();
-      unsubscribeTheme?.();
       unsubscribeInitiative?.();
     };
   }, [refresh,applyItem]);

@@ -4,10 +4,10 @@
  --obr-surface-elevated:var(--tgm-obr-surface,#343850);
  --obr-surface-soft:var(--tgm-obr-overlay,#3a3e58);
  --obr-text-primary:var(--tgm-obr-text,#fff);
- --obr-text-secondary:var(--tgm-obr-text,#d6d8e8);
+ --obr-text-secondary:var(--tgm-obr-text-muted,#d6d8e8);
  --obr-text-muted:var(--tgm-obr-text-muted,#aeb2c8);
  --obr-primary-main:var(--tgm-obr-accent,#8b7cf6);
- --obr-primary-contrast:var(--tgm-obr-bg,#111827);
+ --obr-primary-contrast:var(--tgm-obr-accent-contrast,#000);
  --obr-border:var(--tgm-obr-border,rgba(255,255,255,.14));
  --obr-border-soft:var(--tgm-obr-border,rgba(255,255,255,.09));
  min-width:0;width:100%;color:var(--obr-text-primary);font-size:13px;
