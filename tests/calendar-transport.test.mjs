@@ -25,3 +25,30 @@ test("chunk validation, revision, room and sender boundaries",()=>{
  assert.equal(assembly.add("gm",part),null);assert.equal(assembly.add("other",{...part,part:1}),null);
  assert.deepEqual(assembly.add("gm",{...part,part:1,data:"Yg=="}),["YQ==","Yg=="]);
 });
+
+import {createPopupMessage,parsePopupMessage,normalizePopupPayload,rememberPopup,pruneSeen,POPUP_TTL,POPUP_SEEN_LIMIT,POPUP_MAX_BYTES} from "../src/features/calendar/vendor/obr/popupNotificationPolicy.ts";
+const popup={type:"event",audience:"players",title:"Événement",body:"Texte public",date:"12 Neth",gmDescription:"secret",link:"javascript:alert(1)"};
+test("popup transport validates room, time, size and strips private fields and unsafe links",()=>{
+ const now=100000;
+ const msg=createPopupMessage(popup,"room-a","id-1",now);
+ assert.equal(msg.payload.gmDescription,undefined);assert.equal(msg.payload.link,undefined);
+ assert.ok(parsePopupMessage(msg,"room-a",now));
+ assert.equal(parsePopupMessage(msg,"room-b",now),undefined);
+ assert.equal(parsePopupMessage(msg,"room-a",now+POPUP_TTL),undefined);
+ assert.equal(parsePopupMessage({...msg,createdAt:now+6000},"room-a",now),undefined);
+ assert.equal(parsePopupMessage({...msg,extra:"x".repeat(POPUP_MAX_BYTES)},"room-a",now),undefined);
+ assert.equal(parsePopupMessage({...msg,payload:{...msg.payload,audience:"gm"}},"room-a",now),undefined);
+ assert.throws(()=>createPopupMessage({...popup,body:"🌙".repeat(4000)},"room-a","id-2",now),/calendarPopupInvalidOrTooLarge/);
+ assert.equal(normalizePopupPayload({...popup,link:"https://example.com/a"}).link,"https://example.com/a");
+ assert.equal(normalizePopupPayload({...popup,link:"https://user:pass@example.com/"}).link,undefined);
+});
+test("popup seen IDs are time limited, bounded and reject duplicate and invalid IDs",()=>{
+ const now=100000;
+ const first=rememberPopup({},"id-1",now);assert.equal(first.accepted,true);
+ assert.equal(rememberPopup(first.seen,"id-1",now+1).accepted,false);
+ assert.equal(rememberPopup(first.seen,"id-1",now+POPUP_TTL).accepted,true);
+ assert.equal(rememberPopup(first.seen,"bad/id",now).accepted,false);
+ const many=Object.fromEntries(Array.from({length:300},(_,i)=>["id-"+i,now-i]));
+ assert.equal(Object.keys(pruneSeen(many,now)).length,POPUP_SEEN_LIMIT);
+ assert.deepEqual(pruneSeen(many,now+POPUP_TTL),{});
+});

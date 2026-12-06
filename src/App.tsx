@@ -4,12 +4,12 @@ import { useAppPreferences } from "./core/preferences/AppPreferencesProvider";
 import { resolveAppRoute } from "./core/modules/moduleState";
 import type { AppRoute } from "./core/types/coreTypes";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
-import { DebugPage } from "./features/debug/DebugPage";
-import { InitiativePage } from "./features/initiative/InitiativePage";
+const DebugPage=lazy(()=>import("./features/debug/DebugPage").then(m=>({default:m.DebugPage})));
+const InitiativePage=lazy(()=>import("./features/initiative/InitiativePage").then(m=>({default:m.InitiativePage})));
 import { ModulesPage } from "./features/modules/ModulesPage";
-import { RangePage } from "./features/range/RangePage";
-import { SettingsPage } from "./features/settings/SettingsPage";
-import { StatTrackerPage } from "./features/stats/StatTrackerPage";
+const RangePage=lazy(()=>import("./features/range/RangePage").then(m=>({default:m.RangePage})));
+const SettingsPage=lazy(()=>import("./features/settings/SettingsPage").then(m=>({default:m.SettingsPage})));
+const StatTrackerPage=lazy(()=>import("./features/stats/StatTrackerPage").then(m=>({default:m.StatTrackerPage})));
 import { AppShell } from "./shared/components/AppShell";
 import { useObrReady } from "./shared/hooks/useObrReady";
 import { useObrTheme } from "./shared/hooks/useObrTheme";
@@ -67,7 +67,7 @@ export default function App() {
 
   return (
     <AppShell route={activeRoute} onRouteChange={navigate} obr={obr}>
-      {page}
+      <Suspense fallback={<p role="status">{t("modules.loading")}</p>}>{page}</Suspense>
     </AppShell>
   );
 }

@@ -5,14 +5,12 @@ import React,{lazy,Suspense} from "react";
 const LootPage=lazy(()=>import("./features/loot/LootPage"));
 const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
 import ReactDOM from "react-dom/client";
-import App from "./App";
-import {ReachLibraryApp} from "./features/range/components/ReachLibraryApp";
+const App=lazy(()=>import("./App"));
+const ReachLibraryApp=lazy(()=>import("./features/range/components/ReachLibraryApp").then(m=>({default:m.ReachLibraryApp})));
 import { AppPreferencesProvider } from "./core/preferences/AppPreferencesProvider";
-import { setupStatBackground } from "./features/stats/background/setupStatBackground";
-import { StatConditionContextAccessGate } from "./features/stats/context/StatConditionContextAccessGate";
-import { StatTrackerContextMenuApp } from "./features/stats/context/StatTrackerContextMenuApp";
-import { setupTokenToolsBackground } from "./features/token-tools/setupTokenToolsBackground";
-import { TokenToolsPopoverApp } from "./features/token-tools/TokenToolsPopoverApp";
+const StatConditionContextAccessGate=lazy(()=>import("./features/stats/context/StatConditionContextAccessGate").then(m=>({default:m.StatConditionContextAccessGate})));
+const StatTrackerContextMenuApp=lazy(()=>import("./features/stats/context/StatTrackerContextMenuApp").then(m=>({default:m.StatTrackerContextMenuApp})));
+const TokenToolsPopoverApp=lazy(()=>import("./features/token-tools/TokenToolsPopoverApp").then(m=>({default:m.TokenToolsPopoverApp})));
 import { I18nProvider } from "./i18n";
 import "./shared/styles/globals.css";
 import "./shared/styles/scrollbars.css";
@@ -31,11 +29,12 @@ function LocalModuleView({id,children}:{id:string;children:React.ReactNode}){
  const {t}=useI18n();
  return moduleStates[id]?children:<main style={{padding:16}}><p role="status">{t("modules.localDisabled")}</p></main>;
 }
+function ViewLoading(){const {t}=useI18n();return <p role="status" style={{padding:12}}>{t("modules.loading")}</p>;}
 const view = new URLSearchParams(window.location.search).get("view");
 
 if (view === "background") {
-  setupStatBackground();
-  setupTokenToolsBackground();
+  // Legacy background URL: do not load these services in every action/modal.
+  void Promise.all([import("./features/stats/background/setupStatBackground"),import("./features/token-tools/setupTokenToolsBackground")]).then(([stats,tokens])=>{stats.setupStatBackground();tokens.setupTokenToolsBackground();}).catch(error=>console.warn("[TGM legacy background]",error));
 } else {
   const page =
     view === "loot-gain" ? (
@@ -57,7 +56,7 @@ if (view === "background") {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
       <AppPreferencesProvider>
-        <I18nProvider>{page}</I18nProvider>
+        <I18nProvider><Suspense fallback={<ViewLoading/>}>{page}</Suspense></I18nProvider>
       </AppPreferencesProvider>
     </React.StrictMode>,
   );

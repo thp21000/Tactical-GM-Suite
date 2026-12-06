@@ -2551,5 +2551,7 @@
   "lootAddon.pagination.next": "Page suivante",
   "lootAddon.pagination.last": "Dernière page",
   "lootAddon.pagination.pending": "Aller au premier objet non validé",
-  "modules.localDisabled": "Ce module est désactivé sur ce navigateur."
+  "modules.localDisabled": "Ce module est désactivé sur ce navigateur.",
+  "calendarAddon.integration.popupTooLarge": "Notification Calendrier invalide ou supérieure à 12 Ko. Réduisez le texte avant de la partager.",
+  "modules.loading": "Chargement du module…"
 }

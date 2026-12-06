@@ -2551,5 +2551,7 @@
   "lootAddon.pagination.next": "Next page",
   "lootAddon.pagination.last": "Last page",
   "lootAddon.pagination.pending": "Go to first unconfirmed item",
-  "modules.localDisabled": "This module is disabled in this browser."
+  "modules.localDisabled": "This module is disabled in this browser.",
+  "calendarAddon.integration.popupTooLarge": "Calendar notification is invalid or exceeds 12 KB. Shorten it before sharing.",
+  "modules.loading": "Loading module…"
 }

@@ -8,7 +8,7 @@ import {getViewerRole} from "./vendor/obr/playerRole";
 import {loadCalendarProject,saveCalendarProject} from "./vendor/storage/calendarStorage";
 import {subscribeCalendarProjectUpdates} from "./vendor/storage/projectSync";
 import {publishIntegratedCalendar,setupGmPublicResponder} from "./vendor/obr/publicSync";
-import {setupPopupNotificationListener} from "./vendor/obr/popupNotifications";
+import {setupPopupNotificationListener,clearLegacyPlayerPopup} from "./vendor/obr/popupNotifications";
 import {subscribeToObrSceneChange} from "./vendor/obr/sceneInfo";
 import {getSceneWeatherState,setSceneWeatherState} from "./vendor/obr/sceneWeatherMetadata";
 import {applySceneWeatherProfile,disableSceneWeatherForScene,hasActiveSceneWeatherOverride} from "./vendor/calendar/sceneWeather";
@@ -95,7 +95,7 @@ export function setupCalendarBackground(){
    if(next===role)return;role=next;lastPublishedRaw=undefined;
    refreshPopup();
    stopResponder?.();stopResponder=undefined;
-   if(next==="GM"){stopResponder=setupGmPublicResponder();schedule(true,true);}
+   if(next==="GM"){stopResponder=setupGmPublicResponder();void clearLegacyPlayerPopup().catch(report);schedule(true,true);}
   };
   const refreshTool=()=>{
    toolQueue=toolQueue.catch(()=>undefined).then(async()=>{

@@ -1,5 +1,8 @@
-import {subscribeRoomMetadata} from "../../../../core/obr/sdkEvents";
-import {readRoomMetadata} from "../../../../core/obr/roomGateway";
+import {normalizePopupPayload,parsePopupMessage,createPopupMessage,rememberPopup,popupIdValid,POPUP_LOCAL_TTL,POPUP_LOCAL_LIMIT,type PopupNotificationPayload,type PopupNotificationMessage} from "./popupNotificationPolicy";
+export type {PopupNotificationPayload,PopupNotificationMessage,PopupNotificationType} from "./popupNotificationPolicy";
+import {updateRoomMetadata} from "../../../../core/obr/roomGateway";
+import {readPreferences} from "../../../../core/storage/preferences";
+import {translate} from "../../../../i18n/translate";
 import OBR from "@owlbear-rodeo/sdk";
 import { absoluteDayToCalendarDate } from "../calendar/dateEngine";
 import type { CalendarNotification } from "../calendar/notifications";
@@ -7,26 +10,10 @@ import type { CalendarProject, InternalTime } from "../domain/types";
 import type { ViewerRole } from "./playerRole";
 import { t } from "../i18n/messages";
 
-export type PopupNotificationType = "event" | "eventReminder" | "dayNote" | "weather" | "moon";
-
-export type PopupNotificationPayload = {
-  type: PopupNotificationType;
-  audience: "gm" | "players";
-  title: string;
-  body: string;
-  date: string;
-  icon?: string;
-  summary?: string;
-  playerDescription?: string;
-  gmDescription?: string;
-  timeLabel?: string;
-  link?: string;
-};
-
-export const POPUP_NOTIFICATION_CHANNEL = "fr.quentin.tactical-gm-suite/calendar/popupNotification";
 export const POPUP_NOTIFICATION_STORAGE_PREFIX = "tgm-calendar.popupNotification.";
 export const POPUP_NOTIFICATION_MODAL_ID_PREFIX = "tgm-calendar-notification-modal";
 export const POPUP_NOTIFICATION_DEBUG_STORAGE_KEY = "tgm-calendar.popupNotification.debug";
+export const POPUP_NOTIFICATION_CHANNEL="fr.quentin.tactical-gm-suite/calendar/popupNotification-v2";
 export const PUBLIC_PLAYER_NOTIFICATION_KEY = "fr.quentin.tactical-gm-suite/calendar/publicPlayerNotificationLatest";
 const SEEN_REMOTE_NOTIFICATION_STORAGE_PREFIX = "tgm-calendar.popupNotification.remoteSeen.";
 const NOTIFICATION_MODAL_WIDTH = 460;
@@ -34,8 +21,10 @@ const MIN_NOTIFICATION_MODAL_HEIGHT = 220;
 const SHORT_NOTIFICATION_MODAL_HEIGHT = 280;
 const MEDIUM_NOTIFICATION_MODAL_HEIGHT = 340;
 const MAX_NOTIFICATION_MODAL_HEIGHT = 460;
-const REMOTE_NOTIFICATION_DEDUP_MS = 5_000;
-const recentRemoteNotificationKeys = new Map<string, number>();
+const seenByRoom=new Map<string,Record<string,number>>();
+const scope=()=>OBR.isAvailable?OBR.room.id:"local-dev";
+const localPrefix=()=>POPUP_NOTIFICATION_STORAGE_PREFIX+"v2."+encodeURIComponent(scope())+".";
+const seenPrefix=SEEN_REMOTE_NOTIFICATION_STORAGE_PREFIX+"v2.";
 
 const getStorage = (): Storage | undefined => {
   try {
@@ -61,39 +50,47 @@ const debugPopupNotification = (message: string, details?: unknown): void => {
   else console.debug(`[Calendar OBR popup] ${message}`, details);
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+export const isPopupNotificationPayload = (value:unknown):value is PopupNotificationPayload=>!!normalizePopupPayload(value);
 
-const isPopupNotificationType = (value: unknown): value is PopupNotificationType =>
-  value === "event" || value === "eventReminder" || value === "dayNote" || value === "weather" || value === "moon";
-
-export const isPopupNotificationPayload = (value: unknown): value is PopupNotificationPayload =>
-  isRecord(value)
-  && isPopupNotificationType(value.type)
-  && (value.audience === "gm" || value.audience === "players")
-  && typeof value.title === "string"
-  && typeof value.body === "string"
-  && typeof value.date === "string";
-
-export const savePopupNotificationPayload = (payload: PopupNotificationPayload): string => {
-  const id = `notification-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  getStorage()?.setItem(`${POPUP_NOTIFICATION_STORAGE_PREFIX}${id}`, JSON.stringify(payload));
-  return id;
+// The old markers were written once per notification and never expired.
+// Only delete this module's obsolete marker namespace and expired modal entries.
+function pruneLocal(storage:Storage,now:number){
+ const entries:{key:string;time:number}[]=[];
+ const expired:string[]=[];
+ for(let i=0;i<storage.length;i++){
+  const key=storage.key(i);if(!key)continue;
+  if(key.startsWith(SEEN_REMOTE_NOTIFICATION_STORAGE_PREFIX)&&!key.startsWith(seenPrefix)){expired.push(key);continue;}
+  if(!key.startsWith(POPUP_NOTIFICATION_STORAGE_PREFIX)||key===POPUP_NOTIFICATION_DEBUG_STORAGE_KEY||key.startsWith(SEEN_REMOTE_NOTIFICATION_STORAGE_PREFIX))continue;
+  const match=key.match(/notification-(\d+)-[a-zA-Z0-9_-]+$/);
+  if(!match)continue;
+  const time=Number(match[1]);
+  if(!Number.isFinite(time)||time>now+5000||now-time>=POPUP_LOCAL_TTL)expired.push(key);
+  else entries.push({key,time});
+ }
+ entries.sort((a,b)=>b.time-a.time);
+ expired.push(...entries.slice(POPUP_LOCAL_LIMIT-1).map(e=>e.key));
+ for(const key of expired)storage.removeItem(key);
+}
+export const savePopupNotificationPayload=(payload:PopupNotificationPayload):string=>{
+ const clean=normalizePopupPayload(payload),storage=getStorage();
+ if(!clean||!storage)throw Error("calendarPopupStorage");
+ const now=Date.now(),id="notification-"+now+"-"+crypto.randomUUID();
+ pruneLocal(storage,now);
+ storage.setItem(localPrefix()+id,JSON.stringify(clean));
+ return id;
 };
-
-export const readPopupNotificationPayload = (id: string): PopupNotificationPayload | undefined => {
-  const raw = getStorage()?.getItem(`${POPUP_NOTIFICATION_STORAGE_PREFIX}${id}`);
-  if (!raw) return undefined;
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return isPopupNotificationPayload(parsed) ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
+export const readPopupNotificationPayload=(id:string):PopupNotificationPayload|undefined=>{
+ if(!popupIdValid(id))return;
+ try{
+  const time=Number(id.match(/^notification-(\d+)-/)?.[1]);
+  if(!Number.isFinite(time)||Date.now()-time>=POPUP_LOCAL_TTL||time>Date.now()+5000)return;
+  const raw=getStorage()?.getItem(localPrefix()+id);
+  return raw?normalizePopupPayload(JSON.parse(raw)):undefined;
+ }catch{return;}
 };
-
-export const clearPopupNotificationPayload = (id: string): void => {
-  getStorage()?.removeItem(`${POPUP_NOTIFICATION_STORAGE_PREFIX}${id}`);
+export const clearPopupNotificationPayload=(id:string):void=>{
+ if(!popupIdValid(id))return;
+ try{getStorage()?.removeItem(localPrefix()+id);}catch{/* optional cleanup */}
 };
 
 const getNotificationModalUrl = (notificationId: string, modalId: string): string => {
@@ -125,173 +122,76 @@ export const openLocalPopupNotification = async (payload: PopupNotificationPaylo
   const notificationId = savePopupNotificationPayload(payload);
   const modalId = `${POPUP_NOTIFICATION_MODAL_ID_PREFIX}-${notificationId}`;
 
-  if (!OBR.isAvailable) {
-    console.info("[PopupNotification]", payload);
-    return;
-  }
+  if (!OBR.isAvailable) return;
 
-  await OBR.modal.open({
+  try{await OBR.modal.open({
     id: modalId,
     url: getNotificationModalUrl(notificationId, modalId),
     width: NOTIFICATION_MODAL_WIDTH,
     height: estimateNotificationModalHeight(payload)
-  });
+  });}catch(error){clearPopupNotificationPayload(notificationId);throw error;}
 };
 
 
 export const sendPopupNotification = openLocalPopupNotification;
 
-export type PopupNotificationMessage = {
-  type: "popup-notification";
-  id: string;
-  createdAt: number;
-  payload: PopupNotificationPayload;
+function acceptOnce(roomId:string,id:string){
+ const key=seenPrefix+encodeURIComponent(roomId),now=Date.now();
+ let previous:unknown=seenByRoom.get(roomId)??{};
+ try{
+  const storage=getStorage(),raw=storage?.getItem(key);
+  if(raw)previous={...previous as object,...JSON.parse(raw)};
+ }catch{/* use bounded memory fallback */}
+ const result=rememberPopup(previous,id,now);
+ seenByRoom.set(roomId,result.seen);
+ while(seenByRoom.size>8){const first=seenByRoom.keys().next().value;if(first===undefined)break;seenByRoom.delete(first);}
+ if(result.accepted)try{getStorage()?.setItem(key,JSON.stringify(result.seen));}catch{/* optional cache */}
+ return result.accepted;
+}
+export const sendPopupNotificationToPlayers=async(payload:PopupNotificationPayload):Promise<void>=>{
+ if(payload.audience!=="players")throw Error("Player audience required");
+ if(!OBR.isAvailable)return;
+ const roomId=OBR.room.id;
+ if(await OBR.player.getRole()!=="GM"||OBR.room.id!==roomId)return;
+ try{
+  const message=createPopupMessage(payload,roomId,crypto.randomUUID(),Date.now());
+  if(OBR.room.id!==roomId||await OBR.player.getRole()!=="GM"||OBR.room.id!==roomId)return;
+  await OBR.broadcast.sendMessage(POPUP_NOTIFICATION_CHANNEL,message,{destination:"REMOTE"});
+ }catch(error){
+  if(error instanceof Error&&error.message==="calendarPopupInvalidOrTooLarge"){
+   void OBR.notification.show(translate(readPreferences().language,"calendarAddon.integration.popupTooLarge"),"ERROR").catch(()=>undefined);
+  }
+  throw error;
+ }
 };
-
-const isPopupNotificationMessage = (value: unknown): value is PopupNotificationMessage =>
-  isRecord(value)
-  && value.type === "popup-notification"
-  && typeof value.id === "string"
-  && value.id.trim().length > 0
-  && typeof value.createdAt === "number"
-  && Number.isFinite(value.createdAt)
-  && isPopupNotificationPayload(value.payload);
-
-const createPopupNotificationMessage = (payload: PopupNotificationPayload): PopupNotificationMessage => ({
-  type: "popup-notification",
-  id: `popup-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-  createdAt: Date.now(),
-  payload
-});
-
-const hasSeenRemoteNotification = (id: string): boolean =>
-  getStorage()?.getItem(`${SEEN_REMOTE_NOTIFICATION_STORAGE_PREFIX}${id}`) === "1";
-
-const markRemoteNotificationSeen = (id: string): void => {
-  getStorage()?.setItem(`${SEEN_REMOTE_NOTIFICATION_STORAGE_PREFIX}${id}`, "1");
-};
-
-const getRemoteNotificationKey = (message: PopupNotificationMessage): string =>
-  message.id || [message.payload.type, message.payload.audience, message.payload.title, message.payload.date, message.payload.timeLabel ?? "", message.payload.body, message.payload.playerDescription ?? ""].join("|");
-
-const isDuplicateRemoteNotification = (message: PopupNotificationMessage, now = Date.now()): boolean => {
-  for (const [key, timestamp] of recentRemoteNotificationKeys.entries()) {
-    if (now - timestamp > REMOTE_NOTIFICATION_DEDUP_MS) recentRemoteNotificationKeys.delete(key);
-  }
-
-  const key = getRemoteNotificationKey(message);
-  const previous = recentRemoteNotificationKeys.get(key);
-  if (previous !== undefined && now - previous <= REMOTE_NOTIFICATION_DEDUP_MS) return true;
-  recentRemoteNotificationKeys.set(key, now);
-  return false;
-};
-
-const handleRemotePlayerNotification = async (message: PopupNotificationMessage, onNotification?: (payload: PopupNotificationPayload) => void): Promise<void> => {
-  if (message.payload.audience !== "players") {
-    debugPopupNotification("remote popup notification rejected: non-player audience", message.payload.audience);
-    return;
-  }
-  if (hasSeenRemoteNotification(message.id) || isDuplicateRemoteNotification(message)) {
-    debugPopupNotification("remote popup notification rejected: duplicate", message.payload.title);
-    return;
-  }
-
-  markRemoteNotificationSeen(message.id);
-  debugPopupNotification("remote popup notification accepted", { id: message.id, title: message.payload.title });
-  onNotification?.(message.payload);
-  try {
-    debugPopupNotification("opening remote popup notification modal", message.id);
-    await openLocalPopupNotification(message.payload);
-  } catch (error) {
-    debugPopupNotification("remote popup notification modal failed; integrated alert remains available", error);
-  }
-};
-
-export const sendPopupNotificationToPlayers = async (payload: PopupNotificationPayload): Promise<void> => {
-  if (payload.audience !== "players") {
-    throw new Error("sendPopupNotificationToPlayers requires a players audience payload.");
-  }
-
-  const {gmDescription:_,...publicPayload}=payload;
-  const message = createPopupNotificationMessage(publicPayload);
-
-  if (!OBR.isAvailable) {
-    console.info("[PopupNotification:players]", payload);
-    return;
-  }
-
-  if(await OBR.player.getRole()!=="GM")return;
-  // One metadata write; persistent listeners already observe this key.
-  await OBR.room.setMetadata({ [PUBLIC_PLAYER_NOTIFICATION_KEY]: message });
-};
-
-export const readLatestPlayerPopupNotification = async (): Promise<PopupNotificationMessage | null> => {
-  if (!OBR.isAvailable) return null;
-
-  return new Promise((resolve) => {
-    OBR.onReady(async () => {
-      try {
-        const metadata = await readRoomMetadata();
-        const value = metadata[PUBLIC_PLAYER_NOTIFICATION_KEY];
-        resolve(isPopupNotificationMessage(value) ? value : null);
-      } catch (error) {
-        debugPopupNotification("failed to read latest player popup notification", error);
-        resolve(null);
-      }
-    });
+// Clear only the retired transient notification key, never calendar project data.
+export async function clearLegacyPlayerPopup():Promise<void>{
+ if(!OBR.isAvailable||!OBR.isReady||await OBR.player.getRole()!=="GM")return;
+ await updateRoomMetadata(current=>current[PUBLIC_PLAYER_NOTIFICATION_KEY]!=null?{[PUBLIC_PLAYER_NOTIFICATION_KEY]:null}:{});
+}
+export const setupPopupNotificationListener=(viewerRole:ViewerRole,onNotification?:(payload:PopupNotificationPayload)=>void):(()=>void)=>{
+ if(viewerRole==="gm"||!OBR.isAvailable)return()=>undefined;
+ let active=true,off:(()=>void)|undefined;
+ OBR.onReady(()=>{
+  if(!active)return;
+  const roomId=OBR.room.id;
+  const alive=()=>active&&OBR.room.id===roomId&&readPreferences().moduleStates.calendar===true;
+  let partySeen=false,gmIds=new Set<string>();
+  const update=(players:Awaited<ReturnType<typeof OBR.party.getPlayers>>>)=>{
+   if(alive())gmIds=new Set(players.filter(p=>p.role==="GM").map(p=>p.connectionId));
+  };
+  const offParty=OBR.party.onChange(players=>{partySeen=true;update(players);});
+  void OBR.party.getPlayers().then(players=>{if(!partySeen)update(players);}).catch(()=>undefined);
+  const offMessage=OBR.broadcast.onMessage(POPUP_NOTIFICATION_CHANNEL,event=>{
+   if(!alive()||!gmIds.has(event.connectionId))return;
+   const message=parsePopupMessage(event.data,roomId,Date.now());
+   if(!message||!acceptOnce(roomId,message.id))return;
+   onNotification?.(message.payload);
+   void openLocalPopupNotification(message.payload).catch(error=>debugPopupNotification("remote modal failed",error));
   });
-};
-
-export const setupPopupNotificationListener = (viewerRole: ViewerRole, onNotification?: (payload: PopupNotificationPayload) => void): (() => void) => {
-  debugPopupNotification("setupPopupNotificationListener", { viewerRole, obrAvailable: OBR.isAvailable });
-
-  if (viewerRole === "gm") {
-    debugPopupNotification("remote player notifications ignored on GM client");
-    return () => undefined;
-  }
-
-  // Owlbear broadcasts are received only by clients that have loaded this addon code.
-  // Cast/player clients count as non-GM listeners, but a Cast Receiver that never loads
-  // the addon cannot open this modal from localStorage or a broadcast message.
-  if (!OBR.isAvailable) {
-    debugPopupNotification("remote player notification listener disabled outside OBR");
-    return () => undefined;
-  }
-
-  let unsubscribe: () => void = () => undefined;
-  let active=true;
-  OBR.onReady(() => {
-    if(!active)return;
-    debugPopupNotification("subscribing to remote player popup notification channel", POPUP_NOTIFICATION_CHANNEL);
-    const unsubscribeBroadcast = OBR.broadcast.onMessage(POPUP_NOTIFICATION_CHANNEL, (event) => {
-      if(!active)return;
-      debugPopupNotification("remote popup notification message received", event.data);
-      if (!isPopupNotificationMessage(event.data)) {
-        debugPopupNotification("remote popup notification rejected: invalid message shape", event.data);
-        return;
-      }
-      void handleRemotePlayerNotification(event.data, onNotification);
-    });
-    const unsubscribeMetadata = subscribeRoomMetadata((metadata) => {
-      if(!active)return;
-      const message = metadata[PUBLIC_PLAYER_NOTIFICATION_KEY];
-      debugPopupNotification("remote popup notification metadata received", message);
-      if (!isPopupNotificationMessage(message)) {
-        debugPopupNotification("remote popup notification metadata rejected: invalid message shape", message);
-        return;
-      }
-      void handleRemotePlayerNotification(message, onNotification);
-    });
-    void readLatestPlayerPopupNotification().then((message) => {
-      if (active&&message&&Date.now()-message.createdAt<60_000) void handleRemotePlayerNotification(message, onNotification);
-    });
-    unsubscribe = () => {
-      unsubscribeBroadcast();
-      unsubscribeMetadata();
-    };
-  });
-
-  return () => {active=false;unsubscribe();};
+  off=()=>{offParty();offMessage();};
+ });
+ return()=>{active=false;off?.();};
 };
 
 const getCurrentDateLabel = (project: CalendarProject, time: InternalTime): string => {
