@@ -1,3 +1,4 @@
+import {subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {useEffect,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {isObrReady} from "../../../core/obr/obrReady";
@@ -20,7 +21,7 @@ export function useObrGridScale(isReady:boolean):RangeGridInfo{
    }catch{if(active&&gen===revision)setInfo({});}
   }
   const offGrid=OBR.scene.grid.onChange(grid=>{if(active&&sceneReady){revision++;setInfo({dpi:grid.dpi,rawScale:grid.scale,gridType:grid.type});}});
-  const offReady=OBR.scene.onReadyChange(ready=>{if(active){revision++;sceneReady=ready;setInfo({});if(ready)void load();}});
+  const offReady=subscribeSceneReady(ready=>{if(active){revision++;sceneReady=ready;setInfo({});if(ready)void load();}});
   void load();
   return()=>{active=false;revision++;offGrid();offReady();};
  },[isReady]);

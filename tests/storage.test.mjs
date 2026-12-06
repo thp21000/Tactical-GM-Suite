@@ -59,3 +59,22 @@ test("room read coalesces only pending requests and rejects cross-room responses
  resolvers[2]("old");await third;assert.equal(gateway.read(),fourth);
  resolvers[3]("new");assert.equal(await fourth,"new");
 });
+
+import {createModuleLifecycle} from "../src/core/modules/moduleLifecycle.ts";
+test("local module lifecycle starts and stops only on changes, and disposes once",()=>{
+ let starts=0,stops=0;
+ const module=createModuleLifecycle(()=>{starts++;return()=>{stops++;};});
+ module.update(false);assert.equal(starts,0);
+ module.update(true);module.update(true);assert.equal(starts,1);
+ module.update(false);module.update(false);assert.equal(stops,1);
+ module.update(true);assert.equal(starts,2);
+ module.dispose();module.dispose();module.update(true);
+ assert.equal(stops,2);assert.equal(starts,2);
+});
+test("local module can retry a failed start without phantom active state",()=>{
+ let attempts=0,stops=0;
+ const module=createModuleLifecycle(()=>{if(++attempts===1)throw Error("setup");return()=>{stops++;};});
+ assert.throws(()=>module.update(true),/setup/);
+ module.update(true);module.update(true);module.dispose();
+ assert.equal(attempts,2);assert.equal(stops,1);
+});

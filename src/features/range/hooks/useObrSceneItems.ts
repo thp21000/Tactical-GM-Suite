@@ -1,3 +1,4 @@
+import {subscribeSceneReady,subscribeSceneItems} from "../../../core/obr/sdkEvents";
 import { useCallback, useEffect, useRef, useState } from "react";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import { isObrReady } from "../../../core/obr/obrReady";
@@ -24,11 +25,11 @@ export function useObrSceneItems(isReady:boolean){
       }catch{if(active&&generation===revision)setSnapshot(empty);}
     };
     refreshRef.current=()=>void refresh();
-    const offItems=OBR.scene.items.onChange(items=>{
+    const offItems=subscribeSceneItems(items=>{
       if(!active||sceneReady===false)return;
       revision++;setSnapshot({items,itemsReady:true});
     });
-    const offReady=OBR.scene.onReadyChange(ready=>{
+    const offReady=subscribeSceneReady(ready=>{
       if(!active)return;
       revision++;sceneReady=ready;setSnapshot(empty);setSceneEpoch(n=>n+1);
       if(ready)void refresh();

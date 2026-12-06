@@ -1,4 +1,4 @@
-import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
+import {subscribePlayerChange,subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {setupPrivateNoteMigration} from "../services/statPrivateNoteBackground";
 import {readPreferences} from "../../../core/storage/preferences";
 import {STORAGE_KEYS} from "../../../core/constants/ids";
@@ -253,7 +253,7 @@ export function setupStatBackground(): () => void {
     unsubscribeConditionOverlaySync = setupStatConditionOverlayAutoSync();
 
     unsubscribeSceneReady?.();
-    unsubscribeSceneReady = OBR.scene.onReadyChange((ready) => {
+    unsubscribeSceneReady = subscribeSceneReady((ready) => {
       if (!ready) return;
       void syncCurrentScenePlayerEditMetadata();
     });

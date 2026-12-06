@@ -196,13 +196,13 @@ export async function publishValidatedRoll(summary:ValidatedRollSummary):Promise
  return {localOpened};
 }
 
-export function subscribeToValidatedRolls(callback:(summary:ValidatedRollSummary)=>void):()=>void{
- const roomId=OBR.room.id,guard=createLootReceiveGuard();
+export function subscribeToValidatedRolls(callback:(summary:ValidatedRollSummary)=>void,guard=createLootReceiveGuard()):()=>void{
+ const roomId=OBR.room.id;
  let active=true,partySeen=false,gmIds=new Set<string>();
  const update=(players:Awaited<ReturnType<typeof OBR.party.getPlayers>>)=>{
   gmIds=new Set(players.filter(p=>p.role==="GM").map(p=>p.connectionId));
  };
- const offParty=OBR.party.onChange(players=>{partySeen=true;update(players);});
+ const offParty=OBR.party.onChange(players=>{if(active){partySeen=true;update(players);}});
  void OBR.party.getPlayers().then(players=>{if(active&&!partySeen)update(players);}).catch(()=>undefined);
  const offMessage=OBR.broadcast.onMessage(VALIDATED_ROLL_CHANNEL,event=>{
   if(!active||OBR.room.id!==roomId||!gmIds.has(event.connectionId))return;
@@ -213,19 +213,20 @@ export function subscribeToValidatedRolls(callback:(summary:ValidatedRollSummary
  return ()=>{active=false;offParty();offMessage();};
 }
 
-export async function openValidatedRollModal(summary:ValidatedRollSummary,roomId=OBR.room.id):Promise<void>{
- if(!OBR.isReady||OBR.room.id!==roomId)throw Error("roomMismatch");
+export async function openValidatedRollModal(summary:ValidatedRollSummary,roomId=OBR.room.id,active=()=>true):Promise<void>{
+ const check=()=>{if(!active()||!OBR.isReady||OBR.room.id!==roomId)throw Error("roomMismatch");};
+ check();
  const role=await OBR.player.getRole();
- if(OBR.room.id!==roomId)throw Error("roomMismatch");
+ check();
  // Local state for non-GM viewers must also contain the public projection.
  const value=role==="GM"?summary:publicLootSummary(summary);
  const key=getLocalRoomStateKey(),current=await getRoomState();
- if(OBR.room.id!==roomId)throw Error("roomMismatch");
+ check();
  const next={...current,lastValidatedRoll:value};
  localStorage.setItem(key,JSON.stringify(next));
  window.dispatchEvent(new CustomEvent<OwlbearRoomState>(LOCAL_ROOM_STATE_EVENT,{detail:next}));
  try{await OBR.modal.close(VALIDATED_ROLL_MODAL_ID);}catch{/* already closed */}
- if(OBR.room.id!==roomId)throw Error("roomMismatch");
+ check();
  const modalUrl=new URL(`${import.meta.env.BASE_URL}?view=loot-gain`,window.location.origin).href;
  await OBR.modal.open({id:VALIDATED_ROLL_MODAL_ID,url:modalUrl,width:GAIN_MODAL_WIDTH,height:GAIN_MODAL_HEIGHT});
 }

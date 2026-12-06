@@ -1,4 +1,4 @@
-import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
+import {subscribePlayerChange,subscribeSceneReady,subscribeSceneItems} from "../../../core/obr/sdkEvents";
 import {readPreferences} from "../../../core/storage/preferences";
 import {STORAGE_KEYS} from "../../../core/constants/ids";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
@@ -93,8 +93,8 @@ export function setupStatDockAutoSync(): () => void {
     } catch (error) { console.warn("[Tactical GM Suite / Stat Dock initial sync]", error); }
   }
 
-  const unsubItems = OBR.scene.items.onChange(inspect);
-  const unsubReady = OBR.scene.onReadyChange(next => {
+  const unsubItems = subscribeSceneItems(inspect);
+  const unsubReady = subscribeSceneReady(next => {
     reset();
     if (next) void refresh();
   });

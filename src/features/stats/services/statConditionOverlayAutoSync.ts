@@ -1,4 +1,4 @@
-import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
+import {subscribePlayerChange,subscribeSceneReady,subscribeSceneItems} from "../../../core/obr/sdkEvents";
 import {conditionVisualSignature} from "./statOverlayAudience";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import type { StatTrackedToken } from "../statTypes";
@@ -75,9 +75,9 @@ export function setupStatConditionOverlayAutoSync():()=>void {
       scene=nextScene;local=nextLocal;settings=nextSettings;ready=true;inspect();
     }catch(error){console.warn("[Tactical GM Suite / Conditions initial sync]",error);}
   }
-  const unsubScene=OBR.scene.items.onChange(items=>{scene=items;inspect();});
+  const unsubScene=subscribeSceneItems(items=>{scene=items;inspect();});
   const unsubLocal=OBR.scene.local.onChange(items=>{local=items;inspect();});
-  const unsubReady=OBR.scene.onReadyChange(next=>{reset();if(next)void refresh();});
+  const unsubReady=subscribeSceneReady(next=>{reset();if(next)void refresh();});
   let lastRole:string|undefined;
   const unsubRole=subscribePlayerChange(player=>{if(lastRole===player.role)return;lastRole=player.role;reset();if(player.role==="GM")void refresh();});
   const unsubSettings=subscribeToStatRoomSettings(next=>{settings=next;inspect();});

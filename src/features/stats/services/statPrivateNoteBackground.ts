@@ -1,3 +1,4 @@
+import {subscribeSceneReady,subscribeSceneItems} from "../../../core/obr/sdkEvents";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {needsNoteMigration,migrateScenePrivateNotes} from "./statPrivateNoteStorage";
 import {readPreferences} from "../../../core/storage/preferences";
@@ -25,8 +26,8 @@ export function setupPrivateNoteMigration(){
    if(gm&&ready){dirty=true;schedule();}
   }catch(error){console.warn("[Stats private notes readiness]",error);}
  }
- const offItems=OBR.scene.items.onChange(inspect);
- const offScene=OBR.scene.onReadyChange(value=>{ready=false;dirty=false;epoch++;if(timer!==undefined)clearTimeout(timer);timer=undefined;if(value)void refresh();});
+ const offItems=subscribeSceneItems(inspect);
+ const offScene=subscribeSceneReady(value=>{ready=false;dirty=false;epoch++;if(timer!==undefined)clearTimeout(timer);timer=undefined;if(value)void refresh();});
  let lastRole:string|undefined;
  const offRole=OBR.player.onChange(player=>{if(lastRole!==player.role){lastRole=player.role;gm=false;void refresh();}});
  void refresh();

@@ -1,3 +1,4 @@
+import {subscribeSceneReady,subscribeSceneMetadata} from "../../../../core/obr/sdkEvents";
 import OBR from "@owlbear-rodeo/sdk";
 import {SCENE_WEATHER_METADATA_KEY} from "./sceneWeatherMetadata";
 
@@ -44,10 +45,10 @@ export const subscribeToObrSceneChange = (callback: (reason: ObrSceneChangeReaso
   let previous:string|undefined;
   OBR.onReady(() => {
     if(!active)return;
-    cleanupReady = OBR.scene.onReadyChange((ready) => {
+    cleanupReady = subscribeSceneReady((ready) => {
       previous=undefined;if (ready) callback("ready");
     });
-    cleanupMetadata=OBR.scene.onMetadataChange(metadata=>{
+    cleanupMetadata=subscribeSceneMetadata(metadata=>{
       const signature=JSON.stringify(metadata[SCENE_WEATHER_METADATA_KEY]??null);
       if(signature!==previous){previous=signature;callback("metadata");}
     });

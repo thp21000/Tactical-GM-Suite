@@ -1,4 +1,4 @@
-import {subscribeRoomMetadata} from "../../../core/obr/sdkEvents";
+import {subscribeRoomMetadata,subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {planRoomWrite} from "../../../core/storage/roomBudget";
 import {readRoomMetadata,writeRoomMetadata} from "../../../core/obr/roomGateway";
 import {roomGameSystem} from "../../../core/preferences/roomGameSystem";
@@ -51,7 +51,7 @@ export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>I
     const current=metadata?(fromMetadata(metadata)??(emptyRoom??=createEmptyEncounter())):await readInitiativeState();
     const system=metadata?roomGameSystem(metadata):readPreferences().gameSystem;
     let sceneChanged=false;
-    const offScene=OBR.isAvailable?OBR.scene.onReadyChange(()=>{sceneChanged=true;}):()=>undefined;
+    const offScene=OBR.isAvailable?subscribeSceneReady(()=>{sceneChanged=true;}):()=>undefined;
     const valid=()=>!sceneChanged&&(!OBR.isAvailable||OBR.room.id===roomId);
     try{
     // Reuse a single fresh scene snapshot within this mutation only.

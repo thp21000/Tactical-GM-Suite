@@ -1,3 +1,4 @@
+import {subscribeSceneReady} from "../../core/obr/sdkEvents";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import {
   getTacticalTokenContextKeyFilters,
@@ -68,7 +69,7 @@ export function setupTokenToolsBackground(): () => void {
     void syncCurrentSceneAssignments();
 
     unsubscribeSceneReady?.();
-    unsubscribeSceneReady = OBR.scene.onReadyChange((ready) => {
+    unsubscribeSceneReady = subscribeSceneReady((ready) => {
       if (ready) void syncCurrentSceneAssignments();
     });
   });

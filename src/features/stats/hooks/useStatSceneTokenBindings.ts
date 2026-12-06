@@ -1,3 +1,4 @@
+import {subscribeSceneReady,subscribeSceneItems} from "../../../core/obr/sdkEvents";
 import {PRIVATE_NOTE_KEY} from "../services/statPrivateNoteModel";
 import { useEffect, useMemo, useState } from "react";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
@@ -77,13 +78,13 @@ export function useStatSceneTokenBindings({
 
     void refresh();
 
-    const unsubscribeItems = OBR.scene.items.onChange((nextItems) => {
+    const unsubscribeItems = subscribeSceneItems((nextItems) => {
       if (!mounted) return;
       applyItems(nextItems);
       setSceneReady(true);
     });
 
-    const unsubscribeReady = OBR.scene.onReadyChange((ready) => {
+    const unsubscribeReady = subscribeSceneReady((ready) => {
       if (!mounted) return;
       setSceneReady(ready);
       if (!ready) {

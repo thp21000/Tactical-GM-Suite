@@ -1,4 +1,4 @@
-import {subscribePlayerChange} from "../../../core/obr/sdkEvents";
+import {subscribePlayerChange,subscribeSceneReady,subscribeSceneItems} from "../../../core/obr/sdkEvents";
 import {translate} from "../../../i18n/translate";
 import OBR,{buildPath,buildText,Command,type Item} from "@owlbear-rodeo/sdk";
 import {readGameSystem,subscribeGameSystem} from "../../../core/preferences/roomGameSystem";
@@ -192,7 +192,7 @@ export function setupRangeOverlayBackground(){
    const signature=JSON.stringify([initiativeTurnKey(state),readTurnRange(state),[...rangeParticipantMap(state)].map(([id,p])=>[id,p.type,p.isActive,p.isHiddenFromPlayers]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
    if(signature!==memberSignature){memberSignature=signature;schedule();}
   });
-  OBR.scene.items.onChange(items=>{
+  subscribeSceneItems(items=>{
    const tokens=items.filter(isSupportedTacticalTokenItem);
    const signature=JSON.stringify([geometryInputsSignature(geometryInputs(tokens,items)),tokens.map(i=>[i.id,i.metadata[RANGE_TOKEN_PROFILE_KEY],i.metadata[DND_RANGE_TOKEN_PROFILE_KEY],i.metadata[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
    if(signature!==sceneSignature){sceneSignature=signature;schedule();}
@@ -200,7 +200,7 @@ export function setupRangeOverlayBackground(){
   subscribeGameSystem(schedule);
   window.addEventListener("storage",event=>{if(event.key===null||event.key.endsWith("preferences"))schedule();});
   OBR.scene.grid.onChange(()=>{geometryCache.clear();geometryScope="";schedule();});
-  OBR.scene.onReadyChange(ready=>{geometryCache.clear();geometryScope="";sceneSignature="";if(ready)schedule();else revision++;});
+  subscribeSceneReady(ready=>{geometryCache.clear();geometryScope="";sceneSignature="";if(ready)schedule();else revision++;});
   subscribePlayerChange(player=>{const signature=JSON.stringify([player.id,player.role]);if(signature===playerSignature)return;playerSignature=signature;geometryCache.clear();geometryScope="";schedule();});
   schedule();
  });
