@@ -391,6 +391,7 @@ async function removeConditionOverlay(
 
   if(!await canCurrentPlayerManageOverlays())return createResult("delete","unavailable","Action réservée au MJ.",token);
   const roomId=OBR.room.id;let changed=false;const off=OBR.scene.onReadyChange(()=>{changed=true;});
+  const offRole=OBR.player.onChange(player=>{if(player.role!=="GM")changed=true;});
   const valid=()=>!changed&&OBR.room.id===roomId;
   try {
     const [publicItems, localItems] = await Promise.all([
