@@ -102,12 +102,7 @@
 .compact-card,
 .collapsible-section,
 .empty-state,
-.initiative-participant-card,
-.range-origin-panel,
-.range-target-card,
-.range-preset-list > div,
 .stat-card,
-.stat-summary > div,
 .debug-summary div,
 .debug-module-list div,
 .theme-preview-card {
@@ -121,9 +116,6 @@
 .collapsible-section,
 .module-card,
 .compact-card,
-.initiative-participant-card,
-.range-origin-panel,
-.range-target-card,
 .stat-card {
   backdrop-filter: blur(10px) saturate(1.02);
   -webkit-backdrop-filter: blur(10px) saturate(1.02);
@@ -136,7 +128,6 @@
 
 .panel h2,
 .module-card h3,
-.range-target-card h3,
 .stat-card h3 {
   color: var(--tgm-obr-text);
 }
@@ -144,17 +135,11 @@
 .hero p,
 .module-card p,
 .compact-card p,
-.range-origin-panel p,
-.range-target-card p,
-.stat-header p,
 .stat-card span,
 .stat-notes,
-.initiative-participant-card__header span,
-.initiative-participant-card__notes,
 .muted,
 .brand span,
 .initiative-label,
-.range-label,
 .settings-list dt,
 .debug-summary dt,
 .debug-module-list span {
@@ -335,8 +320,6 @@
 
 /* Lists and editable cards --------------------------------------------- */
 
-.initiative-participant-card:hover,
-.range-target-card:hover,
 .module-card:hover,
 .compact-card:hover,
 .stat-card:hover {
@@ -344,9 +327,6 @@
   background: color-mix(in srgb, var(--tgm-obr-overlay) 70%, var(--tgm-ui-glass-soft));
 }
 
-.initiative-participant-card--current,
-[class*="--active"].initiative-participant-card,
-.range-target-card--selected,
 .stat-card--selected {
   border-color: transparent;
   background: var(--tgm-obr-overlay-active);
@@ -503,19 +483,9 @@
 
 /* Range / Initiative / Stats utility bars ------------------------------- */
 
-.initiative-toolbar,
-.stat-toolbar,
-.range-toolbar,
-.initiative-round-controls,
 .stat-card__actions,
 .stat-form__actions {
   gap: 6px;
-}
-
-.initiative-round-controls,
-.range-toolbar,
-.stat-toolbar {
-  border-radius: var(--tgm-ui-radius-md);
 }
 
 /* Empty states ---------------------------------------------------------- */

@@ -194,12 +194,7 @@ body {
 .compact-card,
 .collapsible-section,
 .empty-state,
-.initiative-participant-card,
-.range-origin-panel,
-.range-target-card,
-.range-preset-list > div,
 .stat-card,
-.stat-summary > div,
 .debug-summary div,
 .debug-module-list div,
 .theme-preview-card {
@@ -323,11 +318,7 @@ body {
 
 .hero,
 .range-header,
-.range-origin-panel,
-.range-target-card,
-.stat-header,
 .stat-card__header,
-.stat-health__meta,
 .stat-resource-list > div,
 .module-card__header,
 .module-card__footer,
@@ -348,20 +339,14 @@ body {
 .hero p,
 .module-card p,
 .compact-card p,
-.range-origin-panel p,
-.range-target-card p,
-.stat-header p,
 .stat-card span,
-.stat-notes,
-.initiative-participant-card__header span,
-.initiative-participant-card__notes {
+.stat-notes {
   color: var(--tgm-text-muted);
   font-size: var(--tgm-font-sm);
   line-height: 1.4;
 }
 
-.metrics,
-.stat-summary {
+.metrics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
@@ -371,16 +356,13 @@ body {
   margin: 0;
 }
 
-.metrics strong,
-.stat-summary strong {
+.metrics strong {
   display: block;
   font-size: 18px;
 }
 
 .module-grid,
 .initiative-list,
-.range-target-list,
-.range-preset-list,
 .stat-list,
 .debug-compact-grid {
   display: grid;
@@ -389,15 +371,11 @@ body {
 
 .module-card,
 .compact-card,
-.initiative-participant-card,
-.range-origin-panel,
-.range-target-card,
 .stat-card {
   padding: 12px;
 }
 
 .module-card h3,
-.range-target-card h3,
 .stat-card h3 {
   font-size: 15px;
   margin: 0;
@@ -501,8 +479,6 @@ pre {
 }
 
 .initiative-header,
-.initiative-toolbar,
-.stat-toolbar,
 .stat-card__actions,
 .stat-form__actions,
 .stat-badges {
@@ -511,16 +487,12 @@ pre {
   gap: 8px;
 }
 
-.initiative-label,
-.range-label {
+.initiative-label {
   color: var(--tgm-text-muted);
   font-size: var(--tgm-font-sm);
 }
 
 .initiative-form,
-.initiative-round-controls,
-.range-toolbar,
-.range-preset-form,
 .stat-form,
 .stat-editor form {
   display: grid;
@@ -529,8 +501,6 @@ pre {
 }
 
 .initiative-form label,
-.range-toolbar label,
-.range-preset-form label,
 .stat-form label,
 .stat-editor label {
   display: flex;
@@ -543,9 +513,6 @@ pre {
 .initiative-form input,
 .initiative-form select,
 .initiative-form textarea,
-.range-toolbar select,
-.range-preset-form input,
-.range-preset-form select,
 .stat-form input,
 .stat-form select,
 .stat-form textarea,
@@ -560,9 +527,6 @@ pre {
 .initiative-form input:focus,
 .initiative-form select:focus,
 .initiative-form textarea:focus,
-.range-toolbar select:focus,
-.range-preset-form input:focus,
-.range-preset-form select:focus,
 .stat-form input:focus,
 .stat-form select:focus,
 .stat-form textarea:focus,
@@ -578,13 +542,6 @@ pre {
   grid-column: 1 / -1;
 }
 
-.initiative-round-controls__buttons,
-.initiative-participant-card__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .initiative-badges {
   display: flex;
   flex-wrap: wrap;
@@ -592,44 +549,16 @@ pre {
   margin-top: 8px;
 }
 
-.range-grid-info,
-.range-presets,
 .stat-resource-list,
 .settings-appearance {
   display: grid;
   gap: 8px;
 }
 
-.range-preset-list > div,
 .stat-resource-list > div,
 .debug-summary div,
-.debug-module-list div,
-.stat-summary > div {
+.debug-module-list div {
   padding: 8px;
-}
-
-.stat-health__track {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--tgm-bg-soft);
-  margin-top: 6px;
-}
-
-.stat-health__track span {
-  display: block;
-  height: 100%;
-  background: var(--tgm-success);
-}
-
-.stat-health--bloodied .stat-health__track span,
-.stat-health--hurt .stat-health__track span {
-  background: var(--tgm-warning);
-}
-
-.stat-health--critical .stat-health__track span,
-.stat-health--defeated .stat-health__track span {
-  background: var(--tgm-danger);
 }
 
 .stat-editor {
@@ -683,11 +612,7 @@ pre {
 @media (max-width: 520px) {
   .metrics,
   .compact-cards,
-  .stat-summary,
   .initiative-form,
-  .initiative-round-controls,
-  .range-toolbar,
-  .range-preset-form,
   .stat-form,
   .stat-editor form {
     grid-template-columns: 1fr;
@@ -797,13 +722,6 @@ pre {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
-}
-
-.stat-header__badges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
 }
 
 .stat-condition-list {
@@ -1054,39 +972,6 @@ pre {
   border: 1px solid var(--tgm-border);
   border-radius: var(--tgm-radius-sm);
   background: color-mix(in srgb, var(--tgm-bg) 70%, transparent);
-}
-
-.stat-token-obr-prepare-preview {
-  display: grid;
-  gap: 4px;
-  margin: 6px 0 8px;
-}
-
-.stat-token-obr-prepare-preview__badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.stat-token-obr-prepare-preview__meta {
-  margin: 0;
-  color: var(--tgm-text-muted);
-  font-size: var(--tgm-font-xs);
-}
-
-.stat-token-obr-prepare-preview__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.stat-token-obr-prepare-preview__result {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: var(--tgm-text-muted);
-  font-size: var(--tgm-font-xs);
 }
 
 /* Only Loot Tables uses the expanded action and can scroll wide content. */

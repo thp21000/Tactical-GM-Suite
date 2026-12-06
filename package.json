@@ -17,9 +17,10 @@
     "test:calendar": "node --test tests/calendar.test.mjs && node --experimental-strip-types --test tests/calendar-transport.test.mjs",
     "test:loot": "node --experimental-strip-types --test tests/loot.test.mjs",
     "test:backup": "node --experimental-strip-types --test tests/backup.test.mjs",
-    "test:storage": "node --experimental-strip-types --test tests/storage.test.mjs && npm run audit:code",
+    "test:storage": "node --experimental-strip-types --test tests/storage.test.mjs && npm run audit:code && npm run audit:css",
     "test:checkpoint": "node --experimental-strip-types --test tests/checkpoint.test.mjs",
-    "audit:code": "node scripts/audit-source-graph.mjs"
+    "audit:code": "node scripts/audit-source-graph.mjs",
+    "audit:css": "node scripts/audit-css.mjs"
   },
   "dependencies": {
     "@owlbear-rodeo/sdk": "latest",
@@ -36,6 +37,7 @@
     "@types/node": "^26.0.0",
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "pngjs": "7.0.0"
+    "pngjs": "7.0.0",
+    "postcss": "8.5.15"
   }
 }

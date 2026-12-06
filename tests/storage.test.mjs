@@ -198,3 +198,21 @@ test("loot roll modal retains option initialization and validation",async()=>{
  assert.ok(source.includes("<ModalDialog"));
  assert.ok(!source.includes("previousHtmlOverflow"));
 });
+
+import {auditCss} from "../scripts/audit-css.mjs";
+test("CSS inventory handles shared selectors, media queries and dynamic prefixes",async()=>{
+ const fs=await import("node:fs"),os=await import("node:os"),path=await import("node:path");
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"tgm-css-audit-"));
+ try{
+  fs.mkdirSync(path.join(root,"src"));
+  fs.writeFileSync(path.join(root,"src","index.tsx"),'const view=<div className="active"/>; const dynamic="skin-"+name;');
+  fs.writeFileSync(path.join(root,"src","style.css"),'.active.orphan,.active{color:red}@media(max-width:400px){.skin-dark{color:white}.range-origin-panel{padding:1px}}');
+  const report=auditCss(root);
+  assert.equal(report.stylesheets,1);assert.equal(report.rules,3);
+  assert.deepEqual(report.candidates,["orphan","range-origin-panel"]);
+  assert.equal(report.retiredSelectors[0].name,"range-origin-panel");
+  assert.deepEqual(report.retiredReferences,[]);
+  fs.appendFileSync(path.join(root,"src","index.tsx"),'const legacy="range-origin-panel";');
+  assert.equal(auditCss(root).retiredReferences[0].name,"range-origin-panel");
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
