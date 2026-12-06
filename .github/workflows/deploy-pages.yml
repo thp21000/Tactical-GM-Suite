@@ -41,6 +41,9 @@ jobs:
       - name: Stats unit tests
         run: npm run test:stats
 
+      - name: Calendar unit tests
+        run: npm run test:calendar
+
       - name: Typecheck
         run: npm run typecheck
 

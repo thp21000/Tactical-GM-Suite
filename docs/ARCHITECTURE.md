@@ -83,3 +83,7 @@ Références : [Stats](stats/README.md), [Initiative et Range](features/INITIATI
 ### Séparation D&D (0.4.25)
 
 Le système en salle est stocké dans CORE_STATE et lu via roomGameSystem. Les règles d'initiative sont projetées à partir de ce choix ; dndTieOrder et dndZeroPolicy sont distincts des champs PF2e. Les presets Stats D&D et les catégories de portée D&D utilisent des champs dédiés ; range-token-profile-dnd5e isole les profils de déplacement/mesure/portée. Les trackers existants restent communs et ne sont pas convertis. Voir [D&D 2014](features/DND5E_2014.md).
+
+## Calendrier intégré (0.4.28)
+
+Le port est épinglé à Calendar-OBR `2e2a0b21f68888d3d62400811b15389fca63e5b8`. `CalendarPage` monte la vue du module et les fenêtres `calendar-*`. `setupCalendarBackground` gère les outils, changements météo par scène et publication du snapshot filtré. Une publication regroupée, dédupliquée et temporisée remplace les écritures concurrentes des vues. Les espaces de noms `tgm-calendar.*` et `fr.quentin.tactical-gm-suite/calendar/*` séparent les deux extensions. Les formats d'échange JSON ne sont pas renommés. [Guide](features/CALENDAR.md).

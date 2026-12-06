@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import {lazy,Suspense,useEffect} from "react";
 import {useRememberedChoice} from "./shared/hooks/useRememberedUi";
 import { useAppPreferences } from "./core/preferences/AppPreferencesProvider";
 import { resolveAppRoute } from "./core/modules/moduleState";
@@ -13,9 +13,12 @@ import { StatTrackerPage } from "./features/stats/StatTrackerPage";
 import { AppShell } from "./shared/components/AppShell";
 import { useObrReady } from "./shared/hooks/useObrReady";
 import { useObrTheme } from "./shared/hooks/useObrTheme";
+import {useI18n} from "./i18n";
+const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
 
 export default function App() {
-  const [route,setRoute]=useRememberedChoice<AppRoute>("route","dashboard",["dashboard","initiative","range","stats","modules","settings","debug"]);
+  const [route,setRoute]=useRememberedChoice<AppRoute>("route","dashboard",["dashboard","initiative","range","stats","calendar","modules","settings","debug"]);
+  const {t}=useI18n();
   const obr = useObrReady();
   const theme = useObrTheme(obr);
   const { moduleStates, setModuleEnabled, resetLocalPreferences } =
@@ -32,6 +35,8 @@ export default function App() {
         return <RangePage obr={obr} />;
       case "stats":
         return <StatTrackerPage obr={obr} />;
+      case "calendar":
+        return <Suspense fallback={<p role="status">{t("calendarAddon.integration.loading")}</p>}><CalendarPage/></Suspense>;
       case "modules":
         return (
           <ModulesPage

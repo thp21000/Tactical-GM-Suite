@@ -6,7 +6,7 @@ const modules = [
   { id: MODULE_IDS.INITIATIVE, name: "Initiative Tracker", shortName: "Initiative", status: "available", route: "initiative", enabledByDefault: true, canDisable: true, order: 2, description: "Suivi avancé des tours, rounds, états et groupes de combat." },
   { id: MODULE_IDS.RANGE, name: "Distance / Déplacement / Portée", shortName: "Distances", status: "available", route: "range", enabledByDefault: true, canDisable: true, order: 3, description: "Affichage tactique des déplacements, portées d’attaque et zones d’effet." },
   { id: MODULE_IDS.STATS, name: "Stat Tracker", shortName: "Stats", status: "available", route: "stats", enabledByDefault: true, canDisable: true, order: 4, description: "Suivi graphique des PV, CA, états, ressources et dangers." },
-  { id: MODULE_IDS.CALENDAR, name: "Calendar", shortName: "Calendar", status: "future", enabledByDefault: false, canDisable: false, order: 5, description: "Calendrier, temps, événements, météo et suivi d’aventure." },
+  { id: MODULE_IDS.CALENDAR, name: "Calendar", shortName: "Calendar", status: "available", route: "calendar", enabledByDefault: true, canDisable: true, order: 5, description: "Calendrier, temps, événements, météo et suivi d’aventure." },
   { id: MODULE_IDS.LOOT_TABLE, name: "Loot Table", shortName: "Loot", status: "future", enabledByDefault: false, canDisable: false, order: 6, description: "Tables de butin, tirages, imports, exports et partage." },
 ] satisfies GmSuiteModule[];
 

@@ -1,4 +1,5 @@
-import React from "react";
+import React,{lazy,Suspense} from "react";
+const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import {ReachLibraryApp} from "./features/range/components/ReachLibraryApp";
@@ -28,7 +29,9 @@ if (view === "background") {
   setupTokenToolsBackground();
 } else {
   const page =
-    view === "reach-library" ? (
+    view?.startsWith("calendar-") ? (
+      <Suspense fallback={null}><CalendarPage modalView={view.slice("calendar-".length)}/></Suspense>
+    ) : view === "reach-library" ? (
       <ReachLibraryApp />
     ) : view === "stats-conditions" ? (
       <StatConditionContextAccessGate />

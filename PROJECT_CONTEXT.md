@@ -23,7 +23,7 @@ Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. Rea
 
 ## Décisions stables
 
-- Modules actifs : Dashboard/Paramètres, Stats/Conditions, Initiative, Distance/Déplacement/Portée. Calendar et Loot Table restent reportés.
+- Modules actifs : Dashboard/Paramètres, Stats/Conditions, Initiative, Distance/Déplacement/Portée. Calendrier actif (port de Calendar-OBR) ; seules les Tables de butin restent reportées.
 - Assignation joueur Core par ID sur le token, indépendante du suivi. Permissions par tracker, audiences et affichage sur token distincts.
 - Stats : cinq types visuels libres. L'icône et le nom ne déterminent jamais le rôle métier. Les rôles PV/CA/PVT sont explicites, uniques et compatibles avec le type. Presets sans écrasement rétroactif.
 - Profils embarqués persistants au retrait/réajout et à la copie native des métadonnées. Distinguer identité logique et sourceItemId. Le profil propre de l'item prime sur les instantanés de salle.
@@ -43,3 +43,5 @@ La CI du correctif 0.4.23 est verte ([run](https://github.com/thp21000/Tactical-
 Les anciennes spécifications fusionnées au checkpoint documentaire restent dans le [commit source 0.4.23](https://github.com/thp21000/Tactical-GM-Suite/tree/fb624d73cb46c169735778c4abb8957bac81dc57). Ce document remplace l'accumulation historique dans le contexte ; le journal et Git conservent les étapes.
 
 - i18n : un JSON par langue dans `src/i18n/locales/`, français référence ; vérifier les clés et paramètres avec la CI. Ne pas ajouter de libellés d'interface en dur.
+
+- Calendrier : moteur et interfaces sous `src/features/calendar/vendor/`, intégration native lazy-loaded, préférences de langue globales, stockage privé local par salle et snapshot public via le seul background. Voir `docs/features/CALENDAR.md`.

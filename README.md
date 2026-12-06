@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.27 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.28 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.27. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.28. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -54,7 +54,7 @@ L'URL de l'application seule est utile pour le développement et l'aperçu ; ell
 
 La navigation, les onglets, les recherches, les cartes repliables et les positions de défilement sont mémorisés localement selon les surfaces. Un joueur peut donc avoir une interface différente du MJ sans modifier la salle.
 
-**Exemple :** choisir PF2e dans Général pour obtenir les conditions de Pathfinder ; désactiver le module Distance dans Modules si la table ne l'utilise pas ; consulter Maintenance si une version publiée ne semble pas chargée. Calendar et Loot Table sont réservés pour de futurs développements et ne sont pas disponibles.
+**Exemple :** choisir PF2e dans Général pour obtenir les conditions de Pathfinder ; désactiver le module Distance dans Modules si la table ne l'utilise pas ; consulter Maintenance si une version publiée ne semble pas chargée. Le Calendrier est disponible ; seules les Tables de butin restent reportées.
 
 ## Menu contextuel Tactical GM Suite
 
@@ -336,6 +336,16 @@ Le système de jeu est partagé par la salle et modifiable par le MJ hors combat
 - **Conditions** : catalogue D&D 2014 de 15 conditions, épuisement niveaux 1–6. Les rounds sont globaux ; utiliser la durée manuelle pour les effets qui expirent au début/à la fin d'un tour précis. La surprise n'est pas une condition officielle et se gère manuellement.
 
 [Guide D&D 5e 2014 et références officielles](docs/features/DND5E_2014.md).
+
+## Calendrier vivant
+
+Le module Calendrier reprend le code de [Calendar-OBR](https://github.com/thp21000/Calendar-OBR/tree/2e2a0b21f68888d3d62400811b15389fca63e5b8) dans la suite. Ouvrir Calendrier depuis la barre latérale. Le MJ dispose des onglets Aujourd'hui, Mois, Événements, Paramètres et Joueur (aperçu). Les joueurs disposent des vues publiques en lecture seule.
+
+**Exemple de campagne :** dans Paramètres du calendrier, définir les mois, jours et année de départ ou importer le pack fantasy. Dans Aujourd'hui, avancer le temps, choisir le biome et le contexte d'aventure, consulter météo, phases lunaires et événements. Dans Mois, sélectionner une date pour consulter notes et prévisions ; dans Événements, créer une fête annuelle ou un événement de campagne avec visibilité choisie. Dans Paramètres, régler les informations publiques et exporter le projet complet. Le MJ peut également ouvrir l'outil Météo de scène sur la carte.
+
+**Migration :** depuis Calendar-OBR, exporter le projet complet en JSON, puis l'importer dans Calendrier → Paramètres → Données. Le format d'origine est conservé. Les deux extensions gardent des données indépendantes. Le projet privé est enregistré dans le navigateur du MJ par salle ; seuls les instantanés publics sont partagés via Owlbear. Conserver des sauvegardes JSON. Le calendrier fonctionne pour PF2e, D&D et le mode générique, sans progression automatique liée aux tours de combat.
+
+Voir [le guide du Calendrier](docs/features/CALENDAR.md).
 
 ## Développement et documentation
 

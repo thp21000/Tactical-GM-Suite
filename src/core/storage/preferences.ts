@@ -30,7 +30,7 @@ export const defaultPreferences: Preferences = {
 };
 
 export function readPreferences(): Preferences {
-  const stored = readJson<Partial<Preferences>>(STORAGE_KEYS.PREFERENCES, {});
+  const stored = readJson<Partial<Preferences> & {moduleSchemaVersion?:number}>(STORAGE_KEYS.PREFERENCES, {});
 
   return {
     theme: "dark",
@@ -38,13 +38,14 @@ export function readPreferences(): Preferences {
     gameSystem: isGameSystemPreference(stored.gameSystem)
       ? stored.gameSystem
       : "PF2E",
-    moduleStates: normalizeModuleStates(stored.moduleStates),
+    moduleStates: normalizeModuleStates(stored.moduleSchemaVersion===2?stored.moduleStates:{...stored.moduleStates,calendar:true}),
   };
 }
 
 export function savePreferences(preferences: Preferences): boolean {
   return writeJson(STORAGE_KEYS.PREFERENCES, {
     ...preferences,
+    moduleSchemaVersion:2,
     moduleStates: normalizeModuleStates(preferences.moduleStates),
   });
 }

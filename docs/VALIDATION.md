@@ -54,3 +54,12 @@ Les limites actuelles restent listées dans le [README](../README.md#dépannage-
 - Grille carrée 5 ft : diagonale, token de grande taille, déplacement 30/60 ft et terrain difficile 15/30 ft ; comparer les affichages sur les clients.
 - Arc long 150/600 ft : limites inclusives, désavantage, hors portée ; mêlée et sort à portée unique.
 - Ajouter les emplacements de sorts facultatifs ; vérifier les sauvegardes contre la mort et absence de conversion destructive.
+
+## Recette Calendrier 0.4.28
+
+- Activer/désactiver Calendrier dans Modules, rouvrir la suite, vérifier route et préférence.
+- Importer un export complet Calendar-OBR, comparer date, événements, notes, biomes, saisons, lunes et profils de météo ; réexporter et tester dans une sauvegarde indépendante.
+- Vérifier les vues Aujourd'hui/Mois/Événements/Paramètres/Joueur, FR/EN, panneau étroit, thèmes et fenêtres.
+- Deux clients MJ/joueur : avancer le temps, vérifier publication et exclusions des événements/notes privés, réception des notifications avec panneau fermé, réouverture et changement de rôle.
+- Tester changement de scène, profils actifs et inactifs, retour automatique, démarrage sans calendrier et coexistence avec Calendar-OBR. Surveiller les écritures réseau.
+- Tests automatisés : `npm run test:calendar` (date, JSON, snapshot public et simulation météo) et `npm run test:stats` (navigation et parité des dictionnaires). La recette réelle Owlbear reste nécessaire.

@@ -1,3 +1,4 @@
+import {setupCalendarBackground} from "./features/calendar/setupCalendarBackground";
 import {setupRangeOverlayBackground} from "./features/range/services/rangeOverlayBackground";
 import {setupInitiativeTurnPresentation} from "./features/initiative/services/initiativeTurnPresentation";
 import {setupInitiativeContextMenu} from "./features/initiative/hooks/useInitiativeContextMenu";
@@ -16,3 +17,5 @@ setupInitiativeContextMenu();
 setupInitiativeTurnPresentation();
 
 setupRangeOverlayBackground();
+
+setupCalendarBackground();

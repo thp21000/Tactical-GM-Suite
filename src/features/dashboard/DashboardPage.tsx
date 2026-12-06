@@ -8,7 +8,7 @@ import { useAppPreferences } from "../../core/preferences/AppPreferencesProvider
 import { useI18n } from "../../i18n";
 import {useDashboardSession} from "./useDashboardSession";
 import "../../shared/styles/coreWorkspace.css";
-const icons={initiative:ListOrdered,range:Ruler,stats:Activity} as const;
+const icons={initiative:ListOrdered,range:Ruler,stats:Activity,calendar:CalendarDays} as const;
 type ToolRoute=keyof typeof icons;
 type Props={obr:ObrReadyState;moduleStates:ModuleStateMap;onNavigate:(route:AppRoute)=>void};
 export function DashboardPage({obr,moduleStates,onNavigate}:Props){
@@ -41,7 +41,6 @@ export function DashboardPage({obr,moduleStates,onNavigate}:Props){
     <section className="core-ws-section">
       <h2>{t("dashboard.future")}</h2>
       <div className="core-ws-surface core-ws-future">
-        <div><CalendarDays size={17}/><span>{t("dashboard.future.calendar")}</span><small>{t("dashboard.deferred")}</small></div>
         <div><Package size={17}/><span>{t("dashboard.future.loot-table")}</span><small>{t("dashboard.deferred")}</small></div>
       </div>
     </section>
