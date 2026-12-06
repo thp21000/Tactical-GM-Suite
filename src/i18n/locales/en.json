@@ -2477,7 +2477,7 @@
   "storageAudit.no": "No",
   "storageAudit.requestPersistence": "Request persistent storage",
   "storageAudit.checkpoints": "Local recovery checkpoints",
-  "storageAudit.checkpointHelp": "Manual global checkpoint and automatic pre-import checkpoint. Up to 8 per room, 50 MiB total budget. Download external copies regularly: clearing browser data also deletes these backups.",
+  "storageAudit.checkpointHelp": "Manual, pre-import and automatic checkpoints when data changes (minimum interval 15 min). Retention: 12 recent, 7 distinct days and 4 distinct weeks, subject to the 50 MiB total budget. Unresolved recovery checkpoints are protected. Download external copies regularly.",
   "storageAudit.create": "Create recovery checkpoint",
   "storageAudit.empty": "No checkpoints for this room.",
   "storageAudit.saved": "Checkpoint saved to IndexedDB.",
@@ -2498,5 +2498,15 @@
   "storageAudit.scope.range": "Range",
   "storageAudit.scope.initiative": "Initiative",
   "backup.roomQuota": "Owlbear quota: write rejected to avoid exceeding 16 kB of room metadata.",
-  "backup.checkpointStorage": "Could not store a local recovery checkpoint. Restore has not started. Free storage or export and delete older checkpoints."
+  "backup.checkpointStorage": "Could not store a local recovery checkpoint. Restore has not started. Free storage or export and delete older checkpoints.",
+  "storageAudit.autoEnabled": "Automatic backups in this room",
+  "storageAudit.autoError": "Local automatic backup failed. Check Maintenance → Performance and storage.",
+  "storageAudit.recoveryWarning": "A restore was interrupted or failed. Download the protected checkpoint, check the room and re-import it if needed. Mark recovery resolved only after verification.",
+  "storageAudit.kind.manual": "Manual",
+  "storageAudit.kind.automatic": "Automatic",
+  "storageAudit.kind.pre-import": "Pre-import",
+  "storageAudit.protected": "Protected recovery",
+  "storageAudit.resolve": "Mark resolved",
+  "storageAudit.resolveHelp": "This action does not restore any data. It only makes the checkpoint eligible for automatic deletion. Check the room and keep an external export first.",
+  "storageAudit.confirmResolve": "Confirm resolution"
 }

@@ -2477,7 +2477,7 @@
   "storageAudit.no": "Non",
   "storageAudit.requestPersistence": "Demander le stockage persistant",
   "storageAudit.checkpoints": "Copies de sécurité locales",
-  "storageAudit.checkpointHelp": "Copie globale manuelle et copie automatique avant import. Maximum 8 copies par salle, budget total 50 Mio. Téléchargez régulièrement une copie externe : effacer les données du navigateur supprime aussi ces sauvegardes.",
+  "storageAudit.checkpointHelp": "Copies manuelles, avant import et automatiques si les données changent (intervalle minimal 15 min). Conservation : 12 récentes, 7 jours distincts et 4 semaines distinctes, sous réserve du budget total de 50 Mio. Les copies de récupération non résolues sont protégées. Téléchargez régulièrement une copie externe.",
   "storageAudit.create": "Créer une copie de sécurité",
   "storageAudit.empty": "Aucune copie dans cette salle.",
   "storageAudit.saved": "Copie enregistrée dans IndexedDB.",
@@ -2498,5 +2498,15 @@
   "storageAudit.scope.range": "Distances",
   "storageAudit.scope.initiative": "Initiative",
   "backup.roomQuota": "Quota Owlbear : écriture refusée pour éviter de dépasser 16 kB de métadonnées de salle.",
-  "backup.checkpointStorage": "Impossible de conserver une copie de sécurité locale. La restauration n’a pas commencé. Libérez de l’espace ou exportez et supprimez d’anciennes copies."
+  "backup.checkpointStorage": "Impossible de conserver une copie de sécurité locale. La restauration n’a pas commencé. Libérez de l’espace ou exportez et supprimez d’anciennes copies.",
+  "storageAudit.autoEnabled": "Sauvegardes automatiques dans cette salle",
+  "storageAudit.autoError": "La sauvegarde automatique locale a échoué. Vérifiez Maintenance → Performances et stockage.",
+  "storageAudit.recoveryWarning": "Une restauration a été interrompue ou a échoué. Téléchargez la copie de sécurité protégée, vérifiez l’état de la salle et réimportez-la si nécessaire. Ne marquez la récupération comme résolue qu’après vérification.",
+  "storageAudit.kind.manual": "Manuelle",
+  "storageAudit.kind.automatic": "Automatique",
+  "storageAudit.kind.pre-import": "Avant import",
+  "storageAudit.protected": "Récupération protégée",
+  "storageAudit.resolve": "Marquer comme résolue",
+  "storageAudit.resolveHelp": "Cette action ne restaure aucune donnée. Elle rend uniquement la copie éligible à la suppression automatique. Vérifiez d’abord la salle et conservez un export externe.",
+  "storageAudit.confirmResolve": "Confirmer la résolution"
 }

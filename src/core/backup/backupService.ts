@@ -1,5 +1,6 @@
-import {saveCheckpoint} from "../storage/localDatabase";
+import {saveCheckpoint,setRecoveryStatus} from "../storage/localDatabase";
 import {planRoomWrite} from "../storage/roomBudget";
+import {backupLockName} from "./automaticBackup";
 import {readRoomMetadata,writeRoomMetadata} from "../obr/roomGateway";
 import OBR,{type Item,type Metadata} from "@owlbear-rodeo/sdk";
 import {APP_VERSION} from "../constants/version";
@@ -19,12 +20,10 @@ import {RANGE_TOKEN_PROFILE_KEY,DND_RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfil
 import {normalizeReachLibrary} from "../../features/range/services/reachModel";
 import {readRangePreferences} from "../../features/range/services/rangeStorage";
 import {sanitizeCalendarProject} from "../../features/calendar/vendor/importExport/calendarImportExport";
-import {loadCalendarProject,saveCalendarProject} from "../../features/calendar/vendor/storage/calendarStorage";
-import {loadTables,loadUIState} from "../../features/loot/vendor/utils/storage";
+import {saveCalendarProject} from "../../features/calendar/vendor/storage/calendarStorage";
 import {BACKUP_FORMAT,BACKUP_VERSION,roomKeys,tokenKeys,sceneWeatherKey,localKeys,localAllowed,parseBackup,assertBackupTarget,record,type Backup,type BackupScope} from "./backupFormat";
 export const MAX_BACKUP_BYTES=25*1024*1024;
 const clean=<T>(v:T):T=>JSON.parse(JSON.stringify(v));
-const has=(o:object,k:string)=>Object.prototype.hasOwnProperty.call(o,k);
 const anchor=(i:Item)=>i.layer==="MAP"||isSupportedTacticalTokenItem(i);
 async function context(){
  if(!OBR.isAvailable)return {roomId:"local-dev",gameSystem:readPreferences().gameSystem,room:{} as Metadata,items:[] as Item[],sceneReady:false};
@@ -37,13 +36,6 @@ async function context(){
 const pick=(data:Record<string,unknown>,keys:readonly string[])=>Object.fromEntries(keys.map(k=>[k,data[k]===undefined?null:clean(data[k])]));
 export async function collectBackup(scope:BackupScope):Promise<Backup>{
  const ctx=await context(),room=OBR.isAvailable?pick(ctx.room,roomKeys[scope]):{};
- if(OBR.isAvailable){
-  if(has(room,ROOM_METADATA_KEYS.STAT_TRACKER_STATE))room[ROOM_METADATA_KEYS.STAT_TRACKER_STATE]=await readStatTrackerState();
-  if(has(room,STAT_ROOM_SETTINGS_METADATA_KEY))room[STAT_ROOM_SETTINGS_METADATA_KEY]=readStatRoomSettings(ctx.room);
-  if(has(room,ROOM_METADATA_KEYS.INITIATIVE_STATE))room[ROOM_METADATA_KEYS.INITIATIVE_STATE]=await readInitiativeState();
-  if(has(room,ROOM_METADATA_KEYS.RANGE_STATE)&&room[ROOM_METADATA_KEYS.RANGE_STATE]===null)room[ROOM_METADATA_KEYS.RANGE_STATE]={};
-  if(has(room,ROOM_METADATA_KEYS.CORE_STATE))room[ROOM_METADATA_KEYS.CORE_STATE]={...(record(room[ROOM_METADATA_KEYS.CORE_STATE])?room[ROOM_METADATA_KEYS.CORE_STATE] as Record<string,unknown>:{}),gameSystem:ctx.gameSystem};
- }
  const local:Record<string,unknown>={};
  const allowed=new Set(localKeys(scope,ctx.roomId));
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&localAllowed(scope,ctx.roomId,k))allowed.add(k);}
@@ -55,11 +47,10 @@ export async function collectBackup(scope:BackupScope):Promise<Backup>{
  if(scope==="range"||scope==="all")local[STORAGE_KEYS.RANGE_PREFERENCES]=readRangePreferences();
  if(scope==="all"){
    local[STORAGE_KEYS.PREFERENCES]=readPreferences();
-   local["tgm-calendar.project."+ctx.roomId]=loadCalendarProject("tgm-calendar.project."+ctx.roomId);
-   for(const system of ["PF2E","DND5E"] as const){local["tgm-loot-tables-"+system.toLowerCase()]=loadTables(system);local["tgm-loot-tables-ui-state-"+system]=loadUIState(system);}
  }
  const tokens=ctx.items.filter(isSupportedTacticalTokenItem).map(item=>({id:item.id,metadata:pick(item.metadata,tokenKeys[scope]),...(scope==="initiative"||scope==="all"?{visible:item.visible}:{})}));
  const scene=scope==="all"&&ctx.sceneReady&&ctx.items.some(anchor)?pick(await OBR.scene.getMetadata(),[sceneWeatherKey]):{};
+ if(OBR.isAvailable&&(OBR.room.id!==ctx.roomId||await OBR.player.getRole()!=="GM"))throw Error("roomMismatch");
  return clean({format:BACKUP_FORMAT,version:BACKUP_VERSION,scope,createdAt:new Date().toISOString(),roomId:ctx.roomId,gameSystem:ctx.gameSystem,sceneAnchors:ctx.items.filter(anchor).map(i=>i.id).sort(),room,scene,tokens,local});
 }
 export function downloadBackup(backup:Backup,label=""){
@@ -115,19 +106,29 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  if(OBR.isAvailable)planRoomWrite(ctx.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  return {backup:clean(backup),ctx};
 }
-export async function restoreBackup(raw:unknown,scope:BackupScope){
+let restoreQueue:Promise<unknown>=Promise.resolve();
+export function restoreBackup(raw:unknown,scope:BackupScope):Promise<Backup>{
+ const roomId=OBR.isAvailable?OBR.room.id:"local-dev";
+ const work=()=>restoreInternal(raw,scope);
+ const run=()=>typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request(backupLockName(roomId),work):work();
+ const next=restoreQueue.catch(()=>undefined).then(run);restoreQueue=next;return next;
+}
+async function restoreInternal(raw:unknown,scope:BackupScope){
  const {backup}=await prepareRestore(raw,scope);
  const previous=await collectBackup(scope);
  // Commit a durable local checkpoint before any scene or room mutation.
- await saveCheckpoint(previous);
+ const recovery=await saveCheckpoint(previous,{kind:"pre-import",recovery:"pending"});
+ let started=false;
+ try{
  downloadBackup(previous,"-before-import");
  // Recheck identity/role just before any writes. Room/scene changes cancel import.
  const fresh=await context();
  assertBackupTarget(backup,fresh.roomId,fresh.gameSystem,fresh.items.filter(anchor).map(i=>i.id));
  const freshEncounter=fresh.room[ROOM_METADATA_KEYS.INITIATIVE_STATE];
  if(freshEncounter&&isCombatActive(normalizeEncounter(freshEncounter)))throw Error("activeCombat");
+ if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
+ started=true;
  if(OBR.isAvailable){
-   planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
    if(backup.tokens.length){
      const byId=new Map(backup.tokens.map(t=>[t.id,t]));
      const dirty=fresh.items.filter(i=>byId.has(i.id)).filter(i=>{const t=byId.get(i.id)!;return Object.entries(t.metadata).some(([k,v])=>JSON.stringify(i.metadata[k]??null)!==JSON.stringify(v))||(t.visible!==undefined&&t.visible!==i.visible);});
@@ -141,5 +142,12 @@ export async function restoreBackup(raw:unknown,scope:BackupScope){
    else if(value===null)localStorage.removeItem(key);
    else localStorage.setItem(key,JSON.stringify(value));
  }
+ await setRecoveryStatus(previous.roomId,recovery.id,"complete");
  return backup;
+ }catch(error){
+  // The checkpoint is durable and pinned even if recording failure fails.
+  // Never perform an unattended rollback across room/scene changes.
+  await setRecoveryStatus(previous.roomId,recovery.id,started?"failed":"complete").catch(()=>undefined);
+  throw error;
+ }
 }

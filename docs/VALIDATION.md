@@ -81,3 +81,7 @@ Les limites actuelles restent listées dans le [README](../README.md#dépannage-
 ## Socle Local First 0.4.34
 
 Voir les critères de recette dans [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md). Tests unitaires de budget UTF-8 et diagnostic, test réel IndexedDB et SDK à effectuer dans Owlbear.
+
+## 0.4.35 — Historique local et récupération
+
+Sauvegardes automatiques MJ au maximum toutes les 15 min sur changement utile, rétention 12 récentes / 7 jours / 4 semaines (chevauchements et budget 50 Mio), interrupteur par salle dans Maintenance. Copies pré-import protégées si restauration interrompue ; télécharger et réimporter après vérification, puis marquer résolue. Aucun rollback automatique. Vérifier les changements de scène, rôle, copies v1, quota, interruption de restauration et absence d’écriture room par les sauvegardes automatiques. Les sauvegardes ne couvrent que les scènes ouvertes au moment de la capture.

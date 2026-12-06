@@ -1,3 +1,4 @@
+import {setupAutomaticBackup} from "./core/backup/automaticBackup";
 import {setupLootBackground} from "./features/loot/setupLootBackground";
 import {setupCalendarBackground} from "./features/calendar/setupCalendarBackground";
 import {setupRangeOverlayBackground} from "./features/range/services/rangeOverlayBackground";
@@ -22,3 +23,5 @@ setupRangeOverlayBackground();
 setupCalendarBackground();
 
 setupLootBackground();
+
+setupAutomaticBackup();

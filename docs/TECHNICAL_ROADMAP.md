@@ -5,7 +5,7 @@ Référence de l’audit : 0.4.33, commit 39e1319b25c039468ba28ef40663e4bbe32025
 | Étape | Objectif | État |
 |---|---|---|
 | 1 | Infrastructure Local First, quotas et diagnostic | 0.4.34 : premier socle livré ; migrations de données par module à venir |
-| 2 | Sauvegardes automatiques, restauration et reprise après erreur | Copie préalable IndexedDB amorcée en 0.4.34 ; reste à traiter |
+| 2 | Sauvegardes automatiques, restauration et reprise après erreur | 0.4.35 : historique automatique et journal de récupération ; restauration transactionnelle, migrations et recette à poursuivre |
 | 3 | Calendrier : index public compact, échanges à la demande | À faire |
 | 4 | Stats : séparation public/privé, presets, overlays | À faire |
 | 5 | Initiative : état compact, lectures et écritures minimales | À faire |
@@ -39,3 +39,7 @@ IndexedDB v1 : checkpoints au format des exports existants, 8 copies maximum par
 - Vérifier les copies dans deux salles distinctes, la purge transactionnelle, l'export et la suppression confirmée.
 - Vérifier les caractères multioctets, les écritures identiques, les clés d’autres extensions et le dépassement du budget. Vérifier le comportement réel du SDK pour les suppressions.
 - Recette multijoueur et tests navigateur encore nécessaires.
+
+## 0.4.35 — Historique automatique et reprise contrôlée
+
+Le background MJ marque les données modifiées via événements SDK/stockage. Toutes les 15 minutes au plus, si la scène est prête, collecte et empreinte SHA-256 du contenu utile (hors navigation/scroll/horodatage). Copie IndexedDB seulement si différente de la précédente. La rétention combine 12 récentes, 7 jours UTC distincts, 4 semaines UTC distinctes (avec chevauchements) et jusqu’à 8 manuelles/pré-import ordinaires par salle. Sous pression, les automatiques de la salle sont purgées d’abord ; les récupérations non résolues et autres salles ne sont pas purgées. Budget global 50 Mio et copie 25 Mio. Les anciennes copies v1 restent lisibles. Un verrou local coordonne sauvegardes et imports lorsque disponible. Les exports de la room utilisent les valeurs persistées, sans initialisation du calendrier ou des bibliothèques. Le checkpoint pré-import est marqué pending avant les mutations, complete après succès ou failed après erreur ; pending/failed sont protégés jusqu’à résolution explicite. Une restauration interrompue reste manuelle (télécharger puis réimporter après vérification) : aucun rollback automatique ni suspension globale des services, pas de transaction distribuée. Les lectures ne sont pas atomiques entre room, scène et navigateur. Les sauvegardes ne tournent que lorsque le background Owlbear est actif. Tester en navigateur réel avant migration destructive.

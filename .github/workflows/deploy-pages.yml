@@ -53,6 +53,9 @@ jobs:
       - name: Storage unit tests
         run: npm run test:storage
 
+      - name: Checkpoint unit tests
+        run: npm run test:checkpoint
+
       - name: Typecheck
         run: npm run typecheck
 
