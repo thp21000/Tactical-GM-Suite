@@ -1,8 +1,8 @@
 # Localisation et systèmes de jeu
 
-Documentation 0.4.26 — code 0.4.26. Les préférences Core sont indépendantes : language = fr/en (défaut fr), gameSystem = DND5E/PF2E/GENERIC (défaut PF2E). La langue reste locale. En salle, gameSystem est partagé via CORE_STATE et contrôlé par le MJ hors combat. Hors salle, le choix local reste disponible. Sans valeur de salle, PF2E est utilisé.
+Documentation 0.4.27 — code 0.4.27. Les préférences Core sont indépendantes : language = fr/en (défaut fr), gameSystem = DND5E/PF2E/GENERIC (défaut PF2E). La langue reste locale. En salle, gameSystem est partagé via CORE_STATE et contrôlé par le MJ hors combat. Hors salle, le choix local reste disponible. Sans valeur de salle, PF2E est utilisé.
 
-## Contrat i18n — version 0.4.26
+## Contrat i18n — version 0.4.27
 
 Les fichiers `src/i18n/locales/fr.json` (référence) et `src/i18n/locales/en.json` rassemblent les traductions par clés : Core, Dashboard, Stats, Conditions, Initiative, Range, menus et notifications. Chaque langue possède un seul dictionnaire. `src/i18n/translate.ts` charge ces fichiers automatiquement ; `useI18n().t(key, params)` est utilisé dans React et `translate(language, key, params)` dans les services. Le français est le repli pour une clé manquante. Les clés et paramètres doivent correspondre entre toutes les langues ; la CI vérifie leur parité.
 
@@ -28,3 +28,5 @@ Les 11 concepts communs partagent les mêmes IDs et PNG, mais les résumés et m
 Les trackers restent libres ; les presets D&D sont distincts. Initiative, déplacements, distances et portées adaptent leurs règles au système partagé. Le mode générique conserve les règles tactiques historiques ; D&D 2024 reste hors périmètre. Voir [D&D 2014](features/DND5E_2014.md). Calendar et Loot Table ne sont pas implémentés.
 
 Voir [guide principal](../README.md), [catalogue](stats/CONDITIONS_MASTER_CATALOG_V1.md) et [Initiative/Range](features/INITIATIVE_AND_RANGE.md).
+
+Les titres des outils sont communs au tableau de bord, à la barre latérale et aux cartes des modules. Certains termes corrects sont identiques en français et en anglais (Initiative, Modules, Maintenance). Les titres futurs et onglets des statistiques sont également issus du dictionnaire.

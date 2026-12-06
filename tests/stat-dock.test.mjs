@@ -1069,3 +1069,12 @@ test("built-in tracker names can be translated without changing custom data",asy
  assert.equal(trackerDisplayName({name:"Ma réserve",nameKey},t),"Ma réserve");
  assert.equal(normalizeTrackerNameKey("Ma réserve",nameKey),undefined);
 });
+
+// Parity is not enough: verify the actual visible navigation labels.
+test("navigation and settings use the intended French and English vocabulary",()=>{
+ const fr=JSON.parse(readFileSync(new URL("../src/i18n/locales/fr.json",import.meta.url),"utf8"));
+ const en=JSON.parse(readFileSync(new URL("../src/i18n/locales/en.json",import.meta.url),"utf8"));
+ const keys=["dashboard.nav.dashboard","dashboard.nav.initiative","dashboard.nav.range","dashboard.nav.stats","dashboard.nav.settings","settings.workspace.general","settings.workspace.modules","settings.workspace.maintenance","dashboard.future.calendar","dashboard.future.loot-table","stats.tabs.presets"];
+ assert.deepEqual(keys.map(k=>fr[k]),["Tableau de bord","Initiative","Distances","Statistiques","Paramètres","Général","Modules","Maintenance","Calendrier","Tables de butin","Modèles"]);
+ assert.deepEqual(keys.map(k=>en[k]),["Dashboard","Initiative","Distance & range","Statistics","Settings","General","Modules","Maintenance","Calendar","Loot tables","Presets"]);
+});

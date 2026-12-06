@@ -26,7 +26,7 @@
   --tgm-success: #86efac;
 
   --tgm-sidebar-collapsed: 48px;
-  --tgm-sidebar-expanded: 132px;
+  --tgm-sidebar-expanded: 170px;
   --tgm-radius-sm: 8px;
   --tgm-radius-md: 12px;
   --tgm-radius-lg: 16px;
@@ -163,6 +163,8 @@ body {
   opacity: 0;
   transform: translateX(-4px);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--tgm-font-sm);
   pointer-events: none;
   transition: opacity 120ms ease, transform 120ms ease;

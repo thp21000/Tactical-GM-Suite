@@ -71,14 +71,14 @@ export function StatTrackerPage({ obr }: Props) {
   const activeView = isGm ? view : "tokens";
   const searchedGroups = useMemo(() => searchStatGroups(visibleDisplayGroups, query, sceneBindings.assignmentLabels), [visibleDisplayGroups, query, sceneBindings.assignmentLabels]);
   const views = [
-    {id: "tokens", label: "Tokens", Icon: List},
-    {id: "presets", label: "Presets", Icon: Layers},
-    {id: "settings", label: t("ui.reglages"), Icon: Settings},
+    {id: "tokens", label: t("stats.tabs.tokens"), Icon: List},
+    {id: "presets", label: t("stats.tabs.presets"), Icon: Layers},
+    {id: "settings", label: t("stats.tabs.settings"), Icon: Settings},
   ] as const;
 
   return (
     <StatScrollBoundary view={activeView}>
-      <header className="stat-workspace__heading"><h1>Stats</h1></header>
+      <header className="stat-workspace__heading"><h1>{t("dashboard.nav.stats")}</h1></header>
       {isGm ? (
         <nav className="stat-workspace__nav" aria-label={t("ui.sections.stats")}>
           {views.map(({id, label, Icon}) => (

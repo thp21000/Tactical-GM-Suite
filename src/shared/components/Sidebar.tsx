@@ -7,11 +7,11 @@ import { useI18n } from "../../i18n";
 import type { AppRoute } from "../../core/types/coreTypes";
 
 const items = [
-  { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard },
-  { id: "initiative", label: "Initiative", Icon: ListOrdered },
-  { id: "range", label: "Distances", Icon: Ruler },
-  { id: "stats", label: "Stats", Icon: Activity },
-  { id: "settings", label: "Paramètres", Icon: Settings },
+  { id: "dashboard", Icon: LayoutDashboard },
+  { id: "initiative", Icon: ListOrdered },
+  { id: "range", Icon: Ruler },
+  { id: "stats", Icon: Activity },
+  { id: "settings", Icon: Settings },
 ] as const;
 
 type SidebarProps = {
@@ -65,7 +65,7 @@ export function Sidebar({ route, onRouteChange }: SidebarProps) {
               setIsOpen(false);
             }}
             type="button"
-            title={!isOpen ? label : undefined}
+            title={label}
             aria-label={label}
             aria-current={route===id?'page':undefined}
           >

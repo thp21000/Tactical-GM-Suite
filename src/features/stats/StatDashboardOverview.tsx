@@ -89,7 +89,7 @@ export function StatDashboardOverview({ obr }: Props) {
 
           <div className="stat-header__badges">
             <Badge tone={obr.isReady ? "success" : "warning"}>
-              {obr.modeLabel}
+              {ui(obr.modeLabel)}
             </Badge>
             <Badge>{ui(viewerLabel)}</Badge>
             {obr.isReady ? (

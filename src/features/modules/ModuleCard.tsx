@@ -8,7 +8,7 @@ const icons:Record<string,typeof Activity>={[MODULE_IDS.CORE]:LayoutDashboard,[M
 export function ModuleCard({module,enabled,onToggle}:{module:GmSuiteModule;enabled:boolean;onToggle?:(enabled:boolean)=>void}){
  const {t}=useI18n();
  const Icon=icons[module.id]??Package;
- const title=module.route?t("dashboard.nav."+module.route):module.name;
+ const title=module.route?t("dashboard.nav."+module.route):t("dashboard.future."+module.id);
  return <article className="core-ws-module">
    <span className="core-ws-tool-icon" data-tool={module.route}><Icon size={19}/></span>
    <div className="core-ws-tool-copy"><strong>{title}</strong><small>{module.route&&module.canDisable?t("dashboard.tool."+module.route):module.route?t("settings.workspace.coreHelp"):t("dashboard.deferred")}</small></div>

@@ -47,8 +47,8 @@ export function StatPresetManager({
   return (
     <div className="stat-ws-surface stat-ws-presets">
       <header className="stat-ws-presets__head">
-        <div><h2>Presets</h2><p>{t("ui.trackers.par.defaut.selon.le.type.de.token")}</p></div>
-        <button type="button" className="stat-ws-primary" onClick={() => {setEditingIndex(null); setRemovingIndex(null); setIsAddingTracker(true);}}><Plus size={15}/> Tracker</button>
+        <div><h2>{t("stats.tabs.presets")}</h2><p>{t("ui.trackers.par.defaut.selon.le.type.de.token")}</p></div>
+        <button type="button" className="stat-ws-primary" onClick={() => {setEditingIndex(null); setRemovingIndex(null); setIsAddingTracker(true);}}><Plus size={15}/> {t("ui.ajouter.un.tracker")}</button>
       </header>
       <label className="stat-ws-field">{t("ui.type.de.token")}
         <select value={selectedType} onChange={event => {setSelectedType(event.target.value as StatTokenType); setEditingIndex(null); setRemovingIndex(null); setIsAddingTracker(false);}}>

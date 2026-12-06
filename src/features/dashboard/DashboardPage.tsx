@@ -41,8 +41,8 @@ export function DashboardPage({obr,moduleStates,onNavigate}:Props){
     <section className="core-ws-section">
       <h2>{t("dashboard.future")}</h2>
       <div className="core-ws-surface core-ws-future">
-        <div><CalendarDays size={17}/><span>Calendar</span><small>{t("dashboard.deferred")}</small></div>
-        <div><Package size={17}/><span>Loot Table</span><small>{t("dashboard.deferred")}</small></div>
+        <div><CalendarDays size={17}/><span>{t("dashboard.future.calendar")}</span><small>{t("dashboard.deferred")}</small></div>
+        <div><Package size={17}/><span>{t("dashboard.future.loot-table")}</span><small>{t("dashboard.deferred")}</small></div>
       </div>
     </section>
     <footer className="core-ws-footer"><a href="https://github.com/thp21000/Tactical-GM-Suite" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={12}/></a></footer>
