@@ -45,7 +45,8 @@ export function createBooking(reg:BookingRegister,tavern:Tavern,item:TavernItem,
  const start=int(input.start,clock.day,clock.day+MAX_ARRIVAL_OFFSET),nights=int(input.nights,1,MAX_STAY_NIGHTS),units=int(input.units,1,99),end=start+nights;
  if(units>availableUnits(reg.bookings,tavern.id,item,clock.signature,start,end))throw Error("bookingConflict");
  const booking:Booking={id,tavernId:tavern.id,itemId:item.id,itemName:item.name,guest:input.guest.trim(),signature:clock.signature,start,end,units,price:item.price,currency:tavern.currency,total:item.price*units*nights,arrivalLabel,departureLabel,cancelled:false};
- return normalizeBookingRegister({version:1,bookings:[...reg.bookings,booking]}).bookings.at(-1)!;
+ const normalized=normalizeBookingRegister({version:1,bookings:[...reg.bookings,booking]});
+ return normalized.bookings[normalized.bookings.length-1];
 }
 export function assertCatalogBookings(library:TavernLibrary,reg:BookingRegister,clock?:BookingClock|null){
  // Keep historical entries accessible until explicitly removed in the register.
