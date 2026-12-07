@@ -496,7 +496,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.82")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.83")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -591,4 +591,35 @@ test("boss victory text and turn delay share a bounded local gate",async()=>{
  assert.ok(visual.includes("profile.subtitle"));assert.ok(visual.includes("boss.victoryLead"));assert.ok(!visual.includes("BossPortrait"));
  const turn=read("src/features/initiative/services/initiativeTurnPresentation.ts");
  assert.ok(turn.indexOf("await waitForBossVictoryGate(current)")<turn.indexOf("OBR.viewport.animateTo"));
+});
+
+
+test("boss one-shot audio releases media and ignores stale rejected play promises",async()=>{
+ const {createBossCueAudio}=await import("../src/features/boss/bossCueAudio.ts");
+ const instances=[];
+ const cue=createBossCueAudio("/Tactical-GM-Suite/boss-victory.mp3",()=>{
+  const listeners=new Map();let reject;
+  const audio={src:"",preload:"",paused:false,loads:0,listeners,
+   addEventListener(type,fn){listeners.set(type,fn);},removeEventListener(type){listeners.delete(type);},
+   pause(){this.paused=true;},removeAttribute(name){if(name==="src")this.src="";},load(){this.loads++;},
+   play(){return new Promise((_,fail)=>{reject=fail;});},fail(){reject(new Error("blocked"));},
+  };
+  instances.push(audio);return audio;
+ },()=>{});
+ cue.play();assert.equal(instances[0].src,"/Tactical-GM-Suite/boss-victory.mp3");
+ cue.play();assert.equal(instances[0].paused,true);assert.equal(instances[0].src,"");
+ instances[0].fail();await Promise.resolve();assert.equal(instances[1].paused,false);
+ instances[1].listeners.get("ended")();assert.equal(instances[1].paused,true);assert.equal(instances[1].listeners.size,0);
+ cue.play();instances[2].fail();await Promise.resolve();assert.equal(instances[2].paused,true);
+ cue.play();cue.stop();cue.stop();assert.equal(instances[3].loads,1);
+});
+test("boss victory sound is tied to modal queue and stopped on scene or module cancellation",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const bg=read("src/features/boss/bossBackground.ts");
+ assert.ok(bg.includes('createBossCueAudio(import.meta.env.BASE_URL+"boss-victory.mp3")'));
+ assert.ok(bg.indexOf('await OBR.modal.open({id:BOSS_VICTORY_MODAL_ID')<bg.indexOf("introAudio.stop();victoryAudio.play()"));
+ assert.ok(bg.indexOf("introAudio.stop();victoryAudio.play()")<bg.indexOf("victoryTimer=setTimeout"));
+ assert.ok(bg.includes("victoryPlaying=false;victoryAudio.stop();resetBossVictoryGate()"));
+ assert.ok(bg.includes("if(remaining>0&&scene.encounter&&!victoryPlaying&&!pending.length)introAudio.play"));
 });

@@ -4,6 +4,7 @@ import {watchLocalModule} from "../../core/modules/localModuleBackground";
 import {BOSS_MODAL_ID,bossIntroRemaining,visibleEncounterBosses} from "./bossModel";
 import {observeBossScene,type BossScene} from "./bossScene";
 import {createBossIntroAudio} from "./bossIntroAudio";
+import {createBossCueAudio} from "./bossCueAudio";
 import {beginBossVictoryGate,finishBossVictoryGate,resetBossVictoryGate} from "./bossTurnGate";
 import {createBossVictoryObserver,BOSS_VICTORY_MODAL_ID,BOSS_VICTORY_DURATION,encodeBossVictory,type BossVictory} from "./bossVictory";
 export function setupBossBackground(){
@@ -16,12 +17,13 @@ export function setupBossBackground(){
   watchLocalModule(MODULE_IDS.BOSS,()=>{
    let active=true,opened=false,desired=false,revision=0,timer:ReturnType<typeof setTimeout>|undefined;
    const introAudio=createBossIntroAudio();
+   const victoryAudio=createBossCueAudio(import.meta.env.BASE_URL+"boss-victory.mp3");
    const observeVictory=createBossVictoryObserver();
    let victoryEpoch=0,victoryPlaying=false,victoryTimer:ReturnType<typeof setTimeout>|undefined;
    let victoryEncounter:string|undefined;
    const pending:BossVictory[]=[];
    const cancelVictory=()=>{
-    victoryEpoch++;pending.length=0;victoryPlaying=false;resetBossVictoryGate();
+    victoryEpoch++;pending.length=0;victoryPlaying=false;victoryAudio.stop();resetBossVictoryGate();
     if(victoryTimer!==undefined){clearTimeout(victoryTimer);victoryTimer=undefined;}
     enqueue(async()=>{await OBR.modal.close(BOSS_VICTORY_MODAL_ID).catch(()=>undefined);});
    };
@@ -32,21 +34,24 @@ export function setupBossBackground(){
     enqueue(async()=>{
      if(!active||epoch!==victoryEpoch)return;
      const url=new URL(import.meta.env.BASE_URL,window.location.origin);
-     url.searchParams.set("view","boss-presentation");url.searchParams.set("v","0.4.82");
+     url.searchParams.set("view","boss-presentation");url.searchParams.set("v","0.4.83");
      url.hash=encodeBossVictory(event,Date.now());
      try{
       await OBR.modal.open({id:BOSS_VICTORY_MODAL_ID,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true,disablePointerEvents:true});
       if(!active||epoch!==victoryEpoch){await OBR.modal.close(BOSS_VICTORY_MODAL_ID).catch(()=>undefined);return;}
+      // The sound is a local side effect of the accepted presentation, not an HP subscription.
+      introAudio.stop();victoryAudio.play();
       victoryTimer=setTimeout(()=>{
        victoryTimer=undefined;
        enqueue(async()=>{
         if(!active||epoch!==victoryEpoch)return;
+        victoryAudio.stop();
         await OBR.modal.close(BOSS_VICTORY_MODAL_ID).catch(()=>undefined);
         if(!active||epoch!==victoryEpoch)return;
         victoryPlaying=false;if(pending.length)nextVictory();else finishBossVictoryGate();
        });
       },BOSS_VICTORY_DURATION+250);
-     }catch(error){if(epoch===victoryEpoch){victoryPlaying=false;if(pending.length)nextVictory();else finishBossVictoryGate();}throw error;}
+     }catch(error){if(epoch===victoryEpoch){victoryAudio.stop();victoryPlaying=false;if(pending.length)nextVictory();else finishBossVictoryGate();}throw error;}
     });
    };
    const close=async()=>{if(opened){await OBR.modal.close(BOSS_MODAL_ID).catch(()=>undefined);opened=false;}};
@@ -59,7 +64,7 @@ export function setupBossBackground(){
     if(timer!==undefined){clearTimeout(timer);timer=undefined;}
     const bosses=scene.ready&&scene.encounter?visibleEncounterBosses(scene.encounter,scene.bosses.filter(b=>b.tracked)):[];
     const remaining=scene.encounter?Math.max(0,...bosses.map(b=>bossIntroRemaining(scene.encounter!,b.profile.duration))):0;
-    if(remaining>0&&scene.encounter)introAudio.play(OBR.room.id,scene.encounter.id,scene.encounter.createdAt);
+    if(remaining>0&&scene.encounter&&!victoryPlaying&&!pending.length)introAudio.play(OBR.room.id,scene.encounter.id,scene.encounter.createdAt);
     else introAudio.stop();
     const show=bosses.some(b=>b.profile.healthBar&&b.ratio!==undefined&&Number.isFinite(b.ratio))||remaining>0;
     if(remaining>0)timer=setTimeout(()=>reconcile(scene),remaining+30);
@@ -69,7 +74,7 @@ export function setupBossBackground(){
      if(!active||generation!==revision)return;
      if(!desired){await close();return;}
      if(opened)return;
-     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","boss-presentation");url.searchParams.set("v","0.4.82");
+     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","boss-presentation");url.searchParams.set("v","0.4.83");
      try{
       await OBR.modal.open({id:BOSS_MODAL_ID,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true,disablePointerEvents:true});opened=true;
       if(!active||!desired)await close();
