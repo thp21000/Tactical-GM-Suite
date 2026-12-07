@@ -527,13 +527,17 @@ test("module switches only allow implemented routes and keep Core available", as
  const {moduleRegistry}=await import("../src/core/modules/moduleRegistry.ts");
  const {createDefaultModuleStates,normalizeModuleStates,canOpenAppRoute,resolveAppRoute,countEnabledModules}=await import("../src/core/modules/moduleState.ts");
  const defaults=createDefaultModuleStates();
- assert.equal(countEnabledModules(defaults),6);
+ assert.equal(countEnabledModules(defaults),7);
+ assert.equal(defaults.boss,true);
+ assert.equal(moduleRegistry.find(m=>m.id==="boss")?.route,"boss");
  const requested=Object.fromEntries(moduleRegistry.map(m=>[m.id,m.route?false:true]));
  const normalized=normalizeModuleStates(requested);
  assert.equal(normalized["core-dashboard"],true);
  assert.equal(normalized.calendar,false);
  assert.equal(normalized["loot-table"],false);
- for(const route of ["initiative","range","stats","calendar","loot"]){
+ assert.equal(normalized.boss,false);
+ assert.equal(countEnabledModules(normalized),1);
+ for(const route of ["initiative","range","stats","calendar","loot","boss"]){
    assert.equal(canOpenAppRoute(route,defaults),true);
    assert.equal(canOpenAppRoute(route,normalized),false);
    assert.equal(resolveAppRoute(route,normalized),"dashboard");
