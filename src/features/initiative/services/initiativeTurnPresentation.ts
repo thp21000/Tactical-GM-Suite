@@ -92,7 +92,7 @@ export function setupInitiativeTurnPresentation():void{
    // encounter must not replay a turn. A subscription received first wins.
    void readInitiativeState().then(state=>{if(!initialized)update(state);}).catch(error=>console.warn("[Initiative presentation initial state]",error));
    const offScene=subscribeSceneReady(ready=>{
-     if(!ready){generation++;enqueue(close);}
+     if(!ready){initialized=false;previous=null;generation++;enqueue(close);}
    });
    return ()=>{active=false;generation++;if(timer!==undefined){clearTimeout(timer);timer=undefined;}offState();offScene();enqueue(close);};
    });

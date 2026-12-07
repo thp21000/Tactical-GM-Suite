@@ -24,3 +24,9 @@ export const ROOM_METADATA_KEYS = {
   RANGE_STATE: `${EXTENSION_ID}/range-state`,
   STAT_TRACKER_STATE: `${EXTENSION_ID}/stat-tracker-state`,
 } as const;
+
+// Encounter state belongs to the loaded scene, not the room. Keep the old
+// room key above for backwards-compatible migration of legacy saves.
+export const SCENE_METADATA_KEYS = {
+  INITIATIVE_STATE: `${EXTENSION_ID}/initiative-state`,
+} as const;

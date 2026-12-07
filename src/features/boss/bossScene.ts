@@ -1,12 +1,9 @@
 import OBR,{type Item,type Image} from "@owlbear-rodeo/sdk";
-import {subscribeSceneItems,subscribeSceneReady,subscribeRoomMetadata} from "../../core/obr/sdkEvents";
-import {ROOM_METADATA_KEYS} from "../../core/constants/ids";
-import {normalizeEncounter} from "../initiative/services/initiativeEncounter";
-import {createEmptyEncounter} from "../initiative/services/initiativeParticipants";
+import {subscribeSceneItems,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {readStatVitals} from "../stats/services/statVitals";
-import {readInitiativeState} from "../initiative/services/initiativeStorage";
+import {readInitiativeState,subscribeToInitiativeState} from "../initiative/services/initiativeStorage";
 import type {InitiativeEncounterState} from "../initiative/initiativeTypes";
 import {readBossProfile,safeBossImage,type BossCandidate} from "./bossModel";
 export type SceneBoss=BossCandidate&{sourceName:string;tokenImage:string;tracked:boolean;hp?:{current:number;max:number}};
@@ -36,25 +33,20 @@ export function observeBossScene(emit:(value:BossScene)=>void,onError:(error:unk
  };
  const itemsChanged=(items:Item[])=>{if(!valid()||!sceneReady)return;itemRevision++;loadedItems=true;bosses=sceneBosses(items);publish();};
  const offItems=subscribeSceneItems(itemsChanged);
- const empty=createEmptyEncounter();
- const offState=subscribeRoomMetadata(metadata=>{if(valid()){
-  roomRevision++;
-  try{const raw=metadata[ROOM_METADATA_KEYS.INITIATIVE_STATE];encounter=raw==null?empty:normalizeEncounter(raw);publish();}
-  catch(error){encounter=null;publish();onError(error);}
- }});
+ const offState=subscribeToInitiativeState(state=>{if(valid()&&sceneReady){roomRevision++;encounter=state;publish();}});
  async function loadScene(ready:boolean){
   if(!valid())return;
-  const epoch=++sceneEpoch;sceneReady=ready;loadedItems=false;bosses=[];publish();
+  const epoch=++sceneEpoch;sceneReady=ready;loadedItems=false;encounter=null;bosses=[];publish();
   if(!ready)return;
-  const revision=itemRevision;
+  const revision=itemRevision,initialState=roomRevision;
+  void readInitiativeState().then(state=>{if(valid()&&epoch===sceneEpoch&&initialState===roomRevision){encounter=state;publish();}}).catch(error=>{if(valid()&&epoch===sceneEpoch)onError(error);});
   try{
    const items=await OBR.scene.items.getItems();
    if(valid()&&epoch===sceneEpoch&&revision===itemRevision)itemsChanged(items);
   }catch(error){if(valid()&&epoch===sceneEpoch)onError(error);}
  }
  const offScene=subscribeSceneReady(ready=>void loadScene(ready));
- const initialScene=sceneEpoch,initialState=roomRevision;
+ const initialScene=sceneEpoch;
  void OBR.scene.isReady().then(ready=>{if(valid()&&initialScene===sceneEpoch)void loadScene(ready);}).catch(onError);
- void readInitiativeState().then(state=>{if(valid()&&initialState===roomRevision){encounter=state;publish();}}).catch(onError);
  return ()=>{active=false;sceneEpoch++;offItems();offScene();offState();};
 }

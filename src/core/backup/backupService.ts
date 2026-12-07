@@ -27,6 +27,7 @@ import {readStatRoomSettings,STAT_ROOM_SETTINGS_METADATA_KEY} from "../../featur
 import {readStatTokenLinkMetadata,STAT_TOKEN_LINK_METADATA_KEY} from "../../features/stats/services/statTokenSceneLinks";
 import {readTokenPlayerAssignment,TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY} from "../tokens/tokenPlayerAssignment";
 import {readInitiativeState} from "../../features/initiative/services/initiativeStorage";
+import {createEmptyEncounter} from "../../features/initiative/services/initiativeParticipants";
 import {normalizeEncounter,isCombatActive} from "../../features/initiative/services/initiativeEncounter";
 import {INITIATIVE_PROFILE_KEY,INITIATIVE_VISIBILITY_KEY,readInitiativeProfile} from "../../features/initiative/services/initiativeTokenProfile";
 import {RANGE_TOKEN_PROFILE_KEY,DND_RANGE_TOKEN_PROFILE_KEY,readRangeTokenProfile} from "../../features/range/services/rangeTokenProfile";
@@ -35,7 +36,7 @@ import {readStoredReachLibrary,restoreLocalReachLibrary} from "../../features/ra
 import {readRangePreferences} from "../../features/range/services/rangeStorage";
 import {sanitizeCalendarProject} from "../../features/calendar/vendor/importExport/calendarImportExport";
 import {saveCalendarProject} from "../../features/calendar/vendor/storage/calendarStorage";
-import {BACKUP_FORMAT,BACKUP_VERSION,roomKeys,tokenKeys,sceneWeatherKey,localKeys,localAllowed,parseBackup,assertBackupTarget,record,type Backup,type BackupScope} from "./backupFormat";
+import {BACKUP_FORMAT,BACKUP_VERSION,roomKeys,tokenKeys,sceneKeys,sceneInitiativeKey,localKeys,localAllowed,parseBackup,assertBackupTarget,record,type Backup,type BackupScope} from "./backupFormat";
 export const MAX_BACKUP_BYTES=25*1024*1024;
 const clean=<T>(v:T):T=>JSON.parse(JSON.stringify(v));
 const anchor=(i:Item)=>i.layer==="MAP"||isSupportedTacticalTokenItem(i);
@@ -71,6 +72,8 @@ export async function collectBackup(scope:BackupScope):Promise<Backup>{
  const ctx=await context();
  guard.assertCurrent();
  const room=OBR.isAvailable?pick(ctx.room,roomKeys[scope]):{};
+ // The old room key is accepted for import only, never exported as current initiative.
+ delete room[ROOM_METADATA_KEYS.INITIATIVE_STATE];
  const local:Record<string,unknown>={};
  const allowed=new Set(localKeys(scope,ctx.roomId));
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&localAllowed(scope,ctx.roomId,k))allowed.add(k);}
@@ -97,7 +100,11 @@ export async function collectBackup(scope:BackupScope):Promise<Backup>{
  }
  const tokens=ctx.items.filter(isSupportedTacticalTokenItem).map(item=>({id:item.id,metadata:pick(item.metadata,tokenKeys[scope]),...(scope==="initiative"||scope==="all"?{visible:item.visible}:{})}));
  await guard.check();
- const scene=scope==="all"&&ctx.sceneReady&&ctx.items.some(anchor)?pick(await OBR.scene.getMetadata(),[sceneWeatherKey]):{};
+ const scene=ctx.sceneReady&&ctx.items.some(anchor)?pick(await OBR.scene.getMetadata(),sceneKeys[scope]):{};
+ if(Object.prototype.hasOwnProperty.call(scene,sceneInitiativeKey)){
+  const state=await readInitiativeState();
+  scene[sceneInitiativeKey]=state.participants.length||isCombatActive(state)||scene[sceneInitiativeKey]!=null?compactInitiativeState(state):null;
+ }
  await guard.check();
  return clean({format:BACKUP_FORMAT,version:BACKUP_VERSION,scope,createdAt:new Date().toISOString(),roomId:ctx.roomId,gameSystem:ctx.gameSystem,sceneAnchors:ctx.items.filter(anchor).map(i=>i.id).sort(),room,scene,tokens,local});
  }finally{guard.dispose();}
@@ -114,9 +121,7 @@ function validateStats(value:unknown){
 export async function prepareRestore(raw:unknown,scope:BackupScope){
  const backup=clean(parseBackup(raw,scope)),ctx=await context();
  assertBackupTarget(backup,ctx.roomId,ctx.gameSystem,ctx.items.filter(anchor).map(i=>i.id));
- const existing=ctx.room[ROOM_METADATA_KEYS.INITIATIVE_STATE];
- if(OBR.isAvailable&&existing&&isCombatActive(normalizeEncounter(existing)))throw Error("activeCombat");
- if(!OBR.isAvailable&&isCombatActive(await readInitiativeState()))throw Error("activeCombat");
+ if(isCombatActive(await readInitiativeState()))throw Error("activeCombat");
  if(backup.tokens.length&&(!ctx.sceneReady||backup.tokens.some(t=>!ctx.items.some(i=>i.id===t.id&&isSupportedTacticalTokenItem(i)))))throw Error("sceneMismatch");
  const room=backup.room;
  const notesKey=privateNotesKey(ctx.roomId);
@@ -130,11 +135,18 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
   if(legacyPresetSignature(raw)!==undefined&&backup.local[key]==null)backup.local[key]=presetsFromLegacy(raw);
   room[statKey]=compactRoomStatsState(stripRoomPresets(validateStats(raw)));
  }
- if(room[initKey]!=null){
-   const state=normalizeEncounter(room[initKey]);
+ // Convert old room-scoped exports to a scene-scoped restore, never write the legacy room key.
+ if(Object.prototype.hasOwnProperty.call(room,initKey)){
+   if(!Object.prototype.hasOwnProperty.call(backup.scene,sceneInitiativeKey))backup.scene[sceneInitiativeKey]=room[initKey];
+   delete room[initKey];
+ }
+ if(Object.prototype.hasOwnProperty.call(backup.scene,sceneInitiativeKey)){
+   if(!ctx.sceneReady||!backup.sceneAnchors.length)throw Error("sceneMismatch");
+   const rawState=backup.scene[sceneInitiativeKey];
+   const state=rawState==null?createEmptyEncounter():normalizeEncounter(rawState);
    if(state.rulesSystem&&state.rulesSystem!==backup.gameSystem)throw Error("systemMismatch");
    if(state.participants.some(p=>p.sourceItemId&&!ctx.items.some(i=>i.id===p.sourceItemId)))throw Error("sceneMismatch");
-   room[initKey]=compactInitiativeState(state);
+   backup.scene[sceneInitiativeKey]=compactInitiativeState(state);
  }
  if(OBR.isAvailable&&(scope==="range"||scope==="all")){
   const key=reachLibraryKey(ctx.roomId),prepared=prepareReachLibraryRestore(room[rangeKey],backup.local[key],ctx.room[rangeKey]);
@@ -199,8 +211,8 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  const freshAnchors=fresh.items.filter(anchor).map(i=>i.id);
  assertBackupTarget(backup,fresh.roomId,fresh.gameSystem,freshAnchors);
  assertBackupTarget(previous,fresh.roomId,fresh.gameSystem,freshAnchors);
- const freshEncounter=fresh.room[ROOM_METADATA_KEYS.INITIATIVE_STATE];
- if(freshEncounter&&isCombatActive(normalizeEncounter(freshEncounter)))throw Error("activeCombat");
+ if(isCombatActive(await readInitiativeState()))throw Error("activeCombat");
+ await guard.check();
  if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  started=true;
  const presetKey=statsPresetKey(fresh.roomId),notesKey=privateNotesKey(fresh.roomId),reachKey=reachLibraryKey(fresh.roomId);
@@ -217,9 +229,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
    if(Object.keys(backup.scene).length){await guard.check();await OBR.scene.setMetadata(Object.fromEntries(Object.entries(backup.scene).map(([k,v])=>[k,v===null?undefined:v])));guard.assertCurrent();}
    if(Object.keys(backup.room).length){
     await guard.check();
-    await updateRoomMetadata(latest=>{
-     const encounter=latest[ROOM_METADATA_KEYS.INITIATIVE_STATE];
-     if(encounter&&isCombatActive(normalizeEncounter(encounter)))throw Error("activeCombat");
+    await updateRoomMetadata(()=>{
      return Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v]));
     },guard.assertCurrent);
    }

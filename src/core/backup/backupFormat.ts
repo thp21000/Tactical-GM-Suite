@@ -7,6 +7,8 @@ const prefix="fr.quentin.tactical-gm-suite/";
 export const roomKeys={stats:[prefix+"stat-tracker-state",prefix+"stats-room-settings"],range:[prefix+"range-state"],initiative:[prefix+"initiative-state"],all:[prefix+"core-state",prefix+"stat-tracker-state",prefix+"stats-room-settings",prefix+"range-state",prefix+"initiative-state"]} as const;
 export const tokenKeys={stats:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment"],range:[prefix+"range-token-profile",prefix+"range-token-profile-dnd5e"],initiative:[prefix+"initiative-profile",prefix+"initiative-visibility"],all:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment",prefix+"range-token-profile",prefix+"range-token-profile-dnd5e",prefix+"initiative-profile",prefix+"initiative-visibility",prefix+"boss-profile"]} as const;
 export const sceneWeatherKey=prefix+"calendar/sceneWeather";
+export const sceneInitiativeKey=prefix+"initiative-state";
+export const sceneKeys={stats:[],range:[],initiative:[sceneInitiativeKey],all:[sceneWeatherKey,sceneInitiativeKey]} as const;
 export const uiPrefix=prefix+"ui-v1/";
 export function localKeys(scope:BackupScope,roomId:string){
  const stats=[prefix+"stat-tracker-state",prefix+"stats-presets/"+roomId,prefix+"stats-private-notes/"+roomId],range=[prefix+"range-preferences",prefix+"reach-library/"+roomId],initiative=[prefix+"initiative-fallback-state"];
@@ -21,7 +23,7 @@ export const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="ob
 const keysAllowed=(v:unknown,keys:readonly string[])=>record(v)&&Object.keys(v).every(k=>keys.includes(k));
 export function parseBackup(value:unknown,scope:BackupScope):Backup{
  if(!record(value)||value.format!==BACKUP_FORMAT||value.version!==BACKUP_VERSION||value.scope!==scope||typeof value.roomId!=="string"||!value.roomId||typeof value.createdAt!=="string"||!["PF2E","DND5E","GENERIC"].includes(String(value.gameSystem)))throw Error("format");
- if(!keysAllowed(value.room,roomKeys[scope])||!keysAllowed(value.scene,scope==="all"?[sceneWeatherKey]:[])||!record(value.local)||!Object.keys(value.local).every(k=>localAllowed(scope,value.roomId as string,k)))throw Error("keys");
+ if(!keysAllowed(value.room,roomKeys[scope])||!keysAllowed(value.scene,sceneKeys[scope])||!record(value.local)||!Object.keys(value.local).every(k=>localAllowed(scope,value.roomId as string,k)))throw Error("keys");
  if(!Array.isArray(value.sceneAnchors)||!value.sceneAnchors.every(k=>typeof k==="string"&&k)||new Set(value.sceneAnchors).size!==value.sceneAnchors.length||!Array.isArray(value.tokens))throw Error("scene");
  const ids=new Set<string>();
  for(const t of value.tokens){

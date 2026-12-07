@@ -43,3 +43,9 @@ test("reach catalogs in backups are restricted to the current room and Range or 
  assert.ok(localAllowed("range","a",key));assert.ok(localAllowed("all","a",key));
  assert.ok(!localAllowed("stats","a",key));assert.ok(!localAllowed("initiative","a",key));assert.ok(!localAllowed("all","b",key));
 });
+
+test("scene initiative backup is accepted only in Initiative and global scopes",async()=>{
+ const {sceneInitiativeKey}=await import("../src/core/backup/backupFormat.ts");
+ for(const scope of ["initiative","all"]){const x=make(scope);x.scene[sceneInitiativeKey]={};assert.equal(parseBackup(x,scope).scene[sceneInitiativeKey],x.scene[sceneInitiativeKey]);assert.throws(()=>assertBackupTarget(x,"room-a","PF2E",["different"]),/sceneMismatch/);}
+ const x=make("stats");x.scene[sceneInitiativeKey]={};assert.throws(()=>parseBackup(x,"stats"),/keys/);
+});

@@ -1,10 +1,8 @@
 import {subscribePlayerChange,subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import OBR from "@owlbear-rodeo/sdk";
-import {ROOM_METADATA_KEYS} from "../../../core/constants/ids";
-import {readRoomMetadata} from "../../../core/obr/roomGateway";
-import {isCombatActive,normalizeEncounter} from "../../initiative/services/initiativeEncounter";
+import {isCombatActive} from "../../initiative/services/initiativeEncounter";
 import type {InitiativeEncounterState} from "../../initiative/initiativeTypes";
-import {subscribeToInitiativeState} from "../../initiative/services/initiativeStorage";
+import {readInitiativeState,subscribeToInitiativeState} from "../../initiative/services/initiativeStorage";
 import {readEmbeddedStatToken,STAT_TOKEN_LINK_METADATA_KEY} from "./statTokenSceneLinks";
 import {isSupportedStatTokenItem} from "./statTokenEligibility";
 import {reconcileTokenConditionsForEncounter} from "./statConditionDurationModel";
@@ -50,10 +48,10 @@ export function setupStatConditionInitiativeSync():()=>void{
  const refresh=async()=>{
   const epoch=sceneEpoch,run=revision;
   try{
-   const metadata=await readRoomMetadata();
+   if(!await OBR.scene.isReady())return;
+   const state=await readInitiativeState();
    if(disposed||sceneEpoch!==epoch||revision!==run||OBR.room.id!==roomId)return;
-   const state=metadata[ROOM_METADATA_KEYS.INITIATIVE_STATE];
-   if(state!=null)enqueue(normalizeEncounter(state));
+   enqueue(state);
   }catch(error){console.warn("[Stats condition duration initialization]",error);}
  };
  const off=subscribeToInitiativeState(enqueue);

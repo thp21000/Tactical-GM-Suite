@@ -426,7 +426,9 @@ test("backup and encounter mutations recheck their scope at the final room write
  assert.equal((backup.match(/finally\{guard.dispose\(\);\}/g)||[]).length,2);
  const init=read("src/features/initiative/services/initiativeStorage.ts");
  assert.ok(init.includes('throw Error("Initiative: concurrent encounter change")'));
- assert.ok(init.includes("},assertScope)"));
+ assert.ok(init.includes("const valid=available?captureScene():()=>true"));
+ assert.ok(init.includes("await OBR.scene.setMetadata("));
+ assert.ok(!init.includes("updateRoomMetadata("));
  const durations=read("src/features/stats/services/statConditionInitiativeSync.ts");
  assert.ok(durations.includes("if(ready&&!disposed)void refresh()"));
  assert.ok(durations.includes('if(player.role==="GM"&&!disposed)void refresh()'));
@@ -496,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.83")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.84")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -622,4 +624,34 @@ test("boss victory sound is tied to modal queue and stopped on scene or module c
  assert.ok(bg.indexOf("introAudio.stop();victoryAudio.play()")<bg.indexOf("victoryTimer=setTimeout"));
  assert.ok(bg.includes("victoryPlaying=false;victoryAudio.stop();resetBossVictoryGate()"));
  assert.ok(bg.includes("if(remaining>0&&scene.encounter&&!victoryPlaying&&!pending.length)introAudio.play"));
+});
+
+
+test("legacy initiative is restored only in a scene with matching linked tokens",async()=>{
+ const {legacyEncounterForScene}=await import("../src/features/initiative/services/initiativeSceneMigration.ts");
+ const state=startCombat(addParticipants(createEmptyEncounter(),[
+  {name:"A",type:"pc",sourceItemId:"a",initiative:20,conditions:[]},
+  {name:"B",type:"enemy",sourceItemId:"b",initiative:10,conditions:[]},
+  {name:"Manual",type:"npc",initiative:5,conditions:[]}
+ ]));
+ assert.equal(legacyEncounterForScene(state,new Set(["unrelated"])),undefined);
+ assert.equal(legacyEncounterForScene(state,new Set(["a","b"])),state);
+ const a=legacyEncounterForScene(state,new Set(["a"])),b=legacyEncounterForScene(state,new Set(["b"]));
+ assert.deepEqual(a.participants.map(p=>p.sourceItemId),["a"]);
+ assert.deepEqual(b.participants.map(p=>p.sourceItemId),["b"]);
+ assert.equal(a.combatActive,false);assert.equal(b.combatActive,false);assert.notEqual(a.id,b.id);
+ assert.equal(state.participants.length,3);assert.equal(state.combatActive,true);
+ const manual=addParticipants(createEmptyEncounter(),[{name:"Manual",type:"npc",initiative:5,conditions:[]}]);
+ assert.equal(legacyEncounterForScene(manual,new Set(["a"])),undefined);
+});
+test("initiative subscribers and boss conditions follow scene metadata",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const store=read("src/features/initiative/services/initiativeStorage.ts");
+ assert.ok(store.includes("subscribeSceneMetadata(metadata=>"));
+ assert.ok(store.includes("if(value)void refresh();else publish(sceneEmpty())"));
+ assert.ok(store.includes("await OBR.scene.getMetadata()"));
+ assert.ok(store.includes("await OBR.scene.setMetadata("));
+ for(const path of ["src/features/boss/bossScene.ts","src/features/stats/services/statConditionInitiativeSync.ts"]){const code=read(path);assert.ok(code.includes("subscribeToInitiativeState("));assert.ok(!code.includes("ROOM_METADATA_KEYS.INITIATIVE_STATE"));}
+ assert.ok(read("src/features/initiative/services/initiativeTurnPresentation.ts").includes("initialized=false;previous=null;generation++"));
 });

@@ -1,6 +1,6 @@
 # Mode Boss
 
-Documentation de référence — version 0.4.83.
+Documentation de référence — version 0.4.84.
 
 ## Préparer une rencontre
 
@@ -28,3 +28,7 @@ Le service de fond joue une seule fois par rencontre et par client le fichier st
 Chaque client détecte localement les transitions réelles après hydratation. Une seconde modale transparente, indépendante du HUD, utilise un instantané public borné dans le fragment de son URL, sans écriture de salle. Les victoires simultanées sont mises en file (12 maximum). Aucun rejeu après F5, aucun déclenchement lors du masquage, de la suppression ou de la fin de combat seule. Le changement de scène annule la file. Le mouvement réduit du système est respecté. Le son de victoire `public/boss-victory.mp3` est joué une fois localement au lancement de chaque annonce acceptée, pour chaque client dont le module Boss est actif. La musique d'introduction est arrêtée avant ce son. La fin de l'annonce, le changement de scène ou la désactivation du module libèrent le lecteur. Un chargement audio indisponible ou un blocage autoplay n'empêche ni l'annonce ni le prochain tour. Le fichier doit être déposé dans `public` avant utilisation ; aucun nouveau payload de salle.
 
 La défaite réelle du dernier participant de type Ennemi clôt le combat dans la même mutation Initiative, sans annoncer un tour suivant. Les ennemis vivants cachés ou inactifs comptent comme renforts ; les combats sans ennemis et les simples retraits ne déclenchent pas cette clôture. Les participants vaincus sont retirés selon la logique existante de fin de combat. La victoire du boss reste affichable même si la clôture arrive avant la notification de PV.
+
+## Initiative par scène
+
+Depuis 0.4.84, l'Initiative est sauvegardée dans les métadonnées de la scène, et non de la salle. Le HUD Boss, les annonces de tour, les conditions et les sauvegardes utilisent cet état. Les anciennes données globales restent disponibles en lecture seule pour une migration par correspondance des tokens. Les rencontres mixtes sont séparées sans reprendre automatiquement leur combat ; les participants manuels ambigus restent dans la sauvegarde ancienne. Les nouvelles scènes vides n'entraînent aucune écriture tant qu'elles ne sont pas modifiées.
