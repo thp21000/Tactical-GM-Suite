@@ -1,3 +1,4 @@
+import {BOSS_KEY,normalizeBossProfile} from "../../features/boss/bossModel";
 import {createOperationScope} from "../obr/operationScope";
 import {subscribeSceneReady} from "../obr/sdkEvents";
 import {updateRoomMetadata} from "../obr/roomGateway";
@@ -149,6 +150,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
   if(m[PRIVATE_NOTE_KEY]!=null){const ref=readPrivateNoteRef(m[PRIVATE_NOTE_KEY]);if(!ref||combined?.notes[ref.id]===undefined||m[STAT_TOKEN_LINK_METADATA_KEY]==null)throw Error("privateNotesInvalid");m[PRIVATE_NOTE_KEY]=ref;}
   if(m[STAT_TOKEN_LINK_METADATA_KEY]!=null){const link=readStatTokenLinkMetadata({metadata:m});if(!link)throw Error("invalid");const rawLink=m[STAT_TOKEN_LINK_METADATA_KEY];if(record(rawLink)&&record(rawLink.profile))assertConditionTextReferences(rawLink.profile.conditions,combined);m[STAT_TOKEN_LINK_METADATA_KEY]=link;}
   if(m[TOKEN_PLAYER_ASSIGNMENT_METADATA_KEY]!=null&&!readTokenPlayerAssignment({metadata:m}))throw Error("invalid");
+  if(m[BOSS_KEY]!=null){const boss=normalizeBossProfile(m[BOSS_KEY]);if(!boss)throw Error("invalid");m[BOSS_KEY]=boss;}
   if(m[INITIATIVE_PROFILE_KEY]!=null&&!readInitiativeProfile(m))throw Error("invalid");
   if(m[INITIATIVE_VISIBILITY_KEY]!=null&&typeof m[INITIATIVE_VISIBILITY_KEY]!=="boolean")throw Error("invalid");
   for(const [key,system] of [[RANGE_TOKEN_PROFILE_KEY,"PF2E"],[DND_RANGE_TOKEN_PROFILE_KEY,"DND5E"]] as const){if(m[key]!=null){if(!record(m[key]))throw Error("invalid");m[key]=readRangeTokenProfile(m,system);}}

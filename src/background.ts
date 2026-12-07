@@ -1,3 +1,4 @@
+import {setupBossBackground} from "./features/boss/bossBackground";
 import {setupAutomaticBackup} from "./core/backup/automaticBackup";
 import {setupLootBackground} from "./features/loot/setupLootBackground";
 import {setupCalendarBackground} from "./features/calendar/setupCalendarBackground";
@@ -25,3 +26,5 @@ setupCalendarBackground();
 setupLootBackground();
 
 setupAutomaticBackup();
+
+setupBossBackground();

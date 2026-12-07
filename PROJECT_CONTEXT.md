@@ -1,7 +1,7 @@
 # PROJECT_CONTEXT — contexte opérationnel
 
 **Tactical GM Suite** · dépôt `thp21000/Tactical-GM-Suite` · branche main.
-Documentation de référence — version 0.4.73, 6 décembre 2026.
+Documentation de référence — version 0.4.74, 6 décembre 2026.
 
 Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. React, TypeScript, Vite, SDK Owlbear, GitHub Pages. Le MJ conserve la maîtrise des règles.
 
@@ -49,3 +49,5 @@ Extension Owlbear Rodeo modulaire destinée au MJ et aux joueurs autorisés. Rea
 La CI 0.4.71 est verte : [déploiement](https://github.com/thp21000/Tactical-GM-Suite/actions/runs/47689395018). La consolidation est livrée, le budget mesuré est inférieur à 4 kB. Poursuivre la recette réelle selon [VALIDATION](docs/VALIDATION.md) : multi-MJ/joueurs/Cast, trafic 4003, changements de scène, restauration interrompue, visibilité, petites fenêtres et traductions. Pas de certification de confidentialité des métadonnées ni de garantie de latence. Ne pas introduire de nouvelles fonctionnalités sans demande.
 
 Les actions de remplacement par preset et de suppression intégrale des trackers sont confirmées et ciblent l'objet physique. Le choix du type est obligatoire à la première inscription Stats ; la reprise d'un profil dormant conserve ses valeurs. Hide natif désactive uniquement le participant correspondant. Réactivation explicite dans Initiative : visibilité rétablie ; le retrait conserve la visibilité initiale.
+
+Module Boss : configuration compacte sur objet, préparation MJ hors combat, activation lors de la transition combat inactif → actif, HUD sans duplication des PV. Voir [Boss](docs/features/BOSS.md). Ne pas réintroduire de données d'image dans la room.

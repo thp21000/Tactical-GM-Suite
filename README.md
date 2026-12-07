@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.73 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.74 (6 décembre 2026).**
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.73. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide décrit le code et la documentation de la version 0.4.74. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -414,3 +414,7 @@ Dans Statistiques → Réglages, ouvrir Importer / Exporter ; dans Distances et 
 La hauteur de la fenêtre principale s’ajuste au contenu de la page, aux sections dépliées et au menu disponible. Les pages longues restent défilables dans les limites de 720 px (950 px pour Loot Tables). Les fenêtres indépendantes de contexte et les dialogues de gains conservent leurs dimensions dédiées.
 
 Les copies automatiques sont conservées dans IndexedDB, au maximum toutes les 15 minutes en cas de changement utile. Dans Maintenance, consulter le budget de métadonnées (cible interne 4 kB, quota partagé Owlbear inférieur à 16 kB) et les points de récupération. Exporter aussi les copies importantes hors du navigateur. Les profils Stats liés aux tokens, l'initiative partagée et les réglages compacts restent synchronisés ; les bibliothèques et préférences privées restent locales. Les détails et limites figurent dans [Architecture](docs/ARCHITECTURE.md) et [Sauvegardes](docs/features/BACKUP.md).
+
+## Mode Boss
+
+[Cliquez ici pour le guide du module Boss](docs/features/BOSS.md). Préparez un token masqué comme Ennemi et participant Initiative, personnalisez son apparition de 10 à 15 secondes et sa barre de vie synchronisée. Les réglages sont enregistrés sur le token et inclus dans la sauvegarde globale.

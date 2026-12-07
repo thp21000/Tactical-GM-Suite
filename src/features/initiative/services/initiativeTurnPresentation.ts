@@ -1,3 +1,5 @@
+import {BOSS_KEY,bossIntroRemaining,visibleEncounterBosses} from "../../boss/bossModel";
+import {sceneBosses} from "../../boss/bossScene";
 import {watchLocalModule} from "../../../core/modules/localModuleBackground";
 import {subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {translate} from "../../../i18n/translate";
@@ -39,6 +41,11 @@ export function setupInitiativeTurnPresentation():void{
      enqueue(async()=>{
        await close();
        if(!participant||!current()||!await OBR.scene.isReady())return;
+       // The cinematic owns the screen during the opening seconds; normal turn banners resume afterwards.
+       if(readPreferences().moduleStates[MODULE_IDS.BOSS]&&bossIntroRemaining(state,15)>0){
+         const bosses=visibleEncounterBosses(state,sceneBosses(await OBR.scene.items.getItems(item=>item.metadata[BOSS_KEY]!==undefined)).filter(b=>b.tracked));
+         if(!current()||bosses.some(b=>bossIntroRemaining(state,b.profile.duration)>0))return;
+       }
        const isGm=await OBR.player.getRole()==="GM";
        let item:Item|undefined;
        if(participant.sourceItemId){

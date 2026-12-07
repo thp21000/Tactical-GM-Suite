@@ -1,3 +1,4 @@
+import {activateBossesAtStart,readBossProfile} from "../../boss/bossModel";
 import {compactInitiativeState,initiativeStateSignature,planInitiativeCompaction} from "./initiativeRoomCompaction";
 import {subscribeRoomMetadata,subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {planRoomWrite} from "../../../core/storage/roomBudget";
@@ -59,7 +60,9 @@ export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>I
     // Reuse a single fresh scene snapshot within this mutation only.
     const snapshot=await readInitiativeSceneSnapshot();
     const refreshed=refreshEncounterFromSnapshot(current,system,snapshot);
-    const next=clearChangedTurnRange(current,refreshEncounterFromSnapshot(change(refreshed),system,snapshot));
+    const reconciled=refreshEncounterFromSnapshot(change(refreshed),system,snapshot);
+    const bossIds=new Set(snapshot?.items.filter(item=>snapshot.profiles.get(item.id)?.tracked&&readBossProfile(item.metadata)).map(item=>item.id)??[]);
+    const next=clearChangedTurnRange(current,activateBossesAtStart(current,reconciled,bossIds));
     const changed=next!==current&&initiativeStateSignature(next)!==initiativeStateSignature(current);
     const raw=metadata?.[key];
     const compacted=metadata?(changed?compactInitiativeState(next):planInitiativeCompaction(raw)):undefined;

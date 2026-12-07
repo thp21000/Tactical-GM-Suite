@@ -1,3 +1,5 @@
+import {readBossProfile} from "../../boss/bossModel";
+import {isCombatActive} from "./initiativeEncounter";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {readEmbeddedStatToken,isStatTokenTrackedItem} from "../../stats/services/statTokenSceneLinks";
 import {isSupportedTacticalTokenItem} from "../../../core/tokens/tokenEligibility";
@@ -44,7 +46,8 @@ export async function syncInitiativeItems(previous:InitiativeEncounterState,next
   const nextById=new Map(next.participants.flatMap(p=>p.sourceItemId?[[p.sourceItemId,p] as const]:[]));
   const sceneItems=snapshot?.items??(await OBR.scene.items.getItems()).filter(isSupportedTacticalTokenItem);
   const turnChanged=initiativeTurnKey(previous)!==initiativeTurnKey(next);
-  const visibilityFor=(item:Item)=>initiativeVisibility(item.visible,item.metadata[INITIATIVE_VISIBILITY_KEY],nextById.get(item.id)?.isActive===false,previousById.get(item.id)?.isActive===false&&nextById.get(item.id)?.isActive===true);
+  const starting=!isCombatActive(previous)&&isCombatActive(next);
+  const visibilityFor=(item:Item)=>starting&&nextById.get(item.id)?.isActive===true&&!nextById.get(item.id)?.isDefeated&&readBossProfile(item.metadata)?{visible:true,marker:undefined}:initiativeVisibility(item.visible,item.metadata[INITIATIVE_VISIBILITY_KEY],nextById.get(item.id)?.isActive===false,previousById.get(item.id)?.isActive===false&&nextById.get(item.id)?.isActive===true);
   const dirty=sceneItems.filter(item=>{
     if(turnChanged&&(readRangeTokenProfile(item.metadata).turnControls||readRangeTokenProfile(item.metadata,"DND5E").turnControls))return true;
     if(!previousById.has(item.id)&&!nextById.has(item.id)&&typeof item.metadata[INITIATIVE_VISIBILITY_KEY]!=="boolean")return false;

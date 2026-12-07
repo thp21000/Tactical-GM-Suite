@@ -5,7 +5,7 @@ export const scopes=["stats","range","initiative","all"] as const;
 export type BackupScope=typeof scopes[number];
 const prefix="fr.quentin.tactical-gm-suite/";
 export const roomKeys={stats:[prefix+"stat-tracker-state",prefix+"stats-room-settings"],range:[prefix+"range-state"],initiative:[prefix+"initiative-state"],all:[prefix+"core-state",prefix+"stat-tracker-state",prefix+"stats-room-settings",prefix+"range-state",prefix+"initiative-state"]} as const;
-export const tokenKeys={stats:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment"],range:[prefix+"range-token-profile",prefix+"range-token-profile-dnd5e"],initiative:[prefix+"initiative-profile",prefix+"initiative-visibility"],all:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment",prefix+"range-token-profile",prefix+"range-token-profile-dnd5e",prefix+"initiative-profile",prefix+"initiative-visibility"]} as const;
+export const tokenKeys={stats:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment"],range:[prefix+"range-token-profile",prefix+"range-token-profile-dnd5e"],initiative:[prefix+"initiative-profile",prefix+"initiative-visibility"],all:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment",prefix+"range-token-profile",prefix+"range-token-profile-dnd5e",prefix+"initiative-profile",prefix+"initiative-visibility",prefix+"boss-profile"]} as const;
 export const sceneWeatherKey=prefix+"calendar/sceneWeather";
 export const uiPrefix=prefix+"ui-v1/";
 export function localKeys(scope:BackupScope,roomId:string){

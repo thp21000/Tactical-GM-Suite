@@ -89,3 +89,7 @@ Les limites actuelles restent listées dans le [README](../README.md#dépannage-
 - Design : thème clair/sombre, focus clavier, textes FR/EN longs, onglets et modales imbriquées, Échap, annulation non destructive, hauteurs 180–720/950 px, réduction automatique après fermeture, scroll indépendant et pied de page accessible. Aucun rendu visuel n'est prouvé par les tests de source.
 
 Tester le choix de type initial, l'annulation, le réajout d'un profil conservé, le remplacement et la suppression de tous les trackers (annulation/confirmation, conditions conservées, dock et Initiative actualisés, deux copies du token). Masquer un participant actif sur la carte, vérifier le tour suivant et les autres membres du groupe ; réactiver explicitement et vérifier la visibilité. Tester aussi le retrait d'un participant masqué, les profils non liés et PF2e/D&D.
+
+## Mode Boss
+
+Voir [guide et recette Boss](features/BOSS.md). Tester l'inscription initiale et existante, révélation au lancement du combat, conservation des participants masqués ordinaires, expiration 10–15 secondes, barre persistante et retrait à la fin, changement de PV, image inaccessible, réouverture client et changement de scène, interactions avec annonces de tour, modales et Cast.

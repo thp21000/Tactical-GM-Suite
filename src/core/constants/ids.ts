@@ -7,6 +7,7 @@ export const MODULE_IDS = {
   STATS: "stat-tracker",
   CALENDAR: "calendar",
   LOOT_TABLE: "loot-table",
+  BOSS: "boss",
 } as const;
 
 export const STORAGE_KEYS = {

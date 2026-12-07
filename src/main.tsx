@@ -2,6 +2,7 @@ import {MODULE_IDS} from "./core/constants/ids";
 import {useAppPreferences} from "./core/preferences/AppPreferencesProvider";
 import {useI18n} from "./i18n";
 import React,{lazy,Suspense} from "react";
+const BossPresentation=lazy(()=>import("./features/boss/BossPresentation"));
 const LootPage=lazy(()=>import("./features/loot/LootPage"));
 const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
 import ReactDOM from "react-dom/client";
@@ -33,15 +34,18 @@ function LocalModuleView({id,children}:{id:string;children:React.ReactNode}){
 function ViewLoading(){const {t}=useI18n();return <p role="status" style={{padding:12}}>{t("modules.loading")}</p>;}
 const view = new URLSearchParams(window.location.search).get("view");
 // Only the action has a permanently constrained, internally scrolling shell.
-const standalone=view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
+const standalone=view==="boss-presentation"||view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
 if(view!=="background"&&!standalone)document.body.classList.add("tgm-action-host");
+if(view==="boss-presentation"){document.body.style.background="transparent";document.documentElement.style.background="transparent";}
 
 if (view === "background") {
   // Legacy background URL: do not load these services in every action/modal.
   void Promise.all([import("./features/stats/background/setupStatBackground"),import("./features/token-tools/setupTokenToolsBackground")]).then(([stats,tokens])=>{stats.setupStatBackground();tokens.setupTokenToolsBackground();}).catch(error=>console.warn("[TGM legacy background]",error));
 } else {
   const page =
-    view === "loot-gain" ? (
+    view === "boss-presentation" ? (
+      <BossPresentation/>
+    ) : view === "loot-gain" ? (
       <Suspense fallback={null}><LootPage gain/></Suspense>
     ) : view?.startsWith("calendar-") ? (
       <Suspense fallback={null}><CalendarPage modalView={view.slice("calendar-".length)}/></Suspense>
@@ -60,7 +64,7 @@ if (view === "background") {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
       <AppPreferencesProvider>
-        <I18nProvider><ThemeProvider><Suspense fallback={<ViewLoading/>}>{page}</Suspense></ThemeProvider></I18nProvider>
+        <I18nProvider><ThemeProvider><Suspense fallback={view==="boss-presentation"?null:<ViewLoading/>}>{page}</Suspense></ThemeProvider></I18nProvider>
       </AppPreferencesProvider>
     </React.StrictMode>,
   );

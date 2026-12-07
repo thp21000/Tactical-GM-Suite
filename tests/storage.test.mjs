@@ -431,3 +431,46 @@ test("backup and encounter mutations recheck their scope at the final room write
  assert.ok(durations.includes("if(ready&&!disposed)void refresh()"));
  assert.ok(durations.includes('if(player.role==="GM"&&!disposed)void refresh()'));
 });
+
+import {defaultBossProfile,normalizeBossProfile,safeBossImage,activateBossesAtStart,bossIntroRemaining,visibleEncounterBosses,BOSS_KEY} from "../src/features/boss/bossModel.ts";
+test("boss profile bounds presentation settings and accepts only safe HTTPS images",()=>{
+ const profile=defaultBossProfile("  Dragon  ");
+ assert.equal(profile.name,"Dragon");assert.equal(profile.duration,12);assert.equal(profile.position,"bottom");
+ assert.deepEqual(normalizeBossProfile(profile),profile);
+ for(const imageUrl of ["javascript:alert(1)","data:image/png;base64,abc","http://example.org/a.png","https://u:p@example.org/a.png","https://example.org/a\n.png"])assert.equal(normalizeBossProfile({...profile,imageUrl}),undefined);
+ assert.equal(safeBossImage("https://example.org/dragon.webp"),"https://example.org/dragon.webp");
+ for(const bad of [{duration:9},{duration:16},{duration:10.2},{style:"unknown"},{accent:"red"},{position:"center"},{healthBar:"true"},{version:2}])assert.equal(normalizeBossProfile({...profile,...bad}),undefined);
+});
+test("boss activation is limited to combat start and leaves other hidden participants inactive",()=>{
+ const base=addParticipants(createEmptyEncounter(),[
+  {name:"Dragon",type:"enemy",sourceItemId:"dragon",initiative:25,isActive:false,isHiddenFromPlayers:true,conditions:[]},
+  {name:"Hidden guard",type:"enemy",sourceItemId:"guard",initiative:20,isActive:false,isHiddenFromPlayers:true,conditions:[]},
+  {name:"Hero",type:"pc",sourceItemId:"hero",initiative:15,conditions:[]}
+ ]);
+ const started=startCombat(base),next=activateBossesAtStart(base,started,new Set(["dragon"]));
+ assert.equal(activeParticipant(next).sourceItemId,"dragon");
+ assert.equal(next.participants.find(p=>p.sourceItemId==="dragon").isHiddenFromPlayers,false);
+ assert.equal(next.participants.find(p=>p.sourceItemId==="guard").isActive,false);
+ assert.equal(activateBossesAtStart(next,next,new Set(["guard"])),next);
+ const candidates=["dragon","guard","unrelated"].map(id=>({id,visible:true,profile:defaultBossProfile(id),image:"",ratio:.5}));
+ assert.deepEqual(visibleEncounterBosses(next,candidates).map(b=>b.id),["dragon"]);
+ assert.deepEqual(visibleEncounterBosses(next,candidates.map(b=>({...b,visible:false}))),[]);
+ assert.deepEqual(visibleEncounterBosses(endCombat(next),candidates),[]);
+ const time=Date.parse(next.createdAt);
+ assert.equal(bossIntroRemaining(next,12,time+4000),8000);
+ assert.equal(bossIntroRemaining(next,12,time+13000),0);
+ assert.equal(bossIntroRemaining(endCombat(next),12,time),0);
+});
+test("boss settings reside on tokens, not in room metadata, and are included in global backups",async()=>{
+ const {tokenKeys,roomKeys}=await import("../src/core/backup/backupFormat.ts");
+ assert.ok(tokenKeys.all.includes(BOSS_KEY));assert.ok(!roomKeys.all.includes(BOSS_KEY));
+ const {readFileSync}=await import("node:fs");
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const actions=read("src/features/boss/bossActions.ts");
+ assert.ok(actions.includes('tokenType:"enemy" as const'));
+ assert.ok(actions.includes("item.visible=false"));
+ assert.ok(actions.includes("isActive:false,isHiddenFromPlayers:true"));
+ assert.ok(read("src/features/boss/bossBackground.ts").includes("disablePointerEvents:true"));
+ assert.ok(read("src/features/boss/bossScene.ts").includes("readStatVitals"));
+ assert.ok(read("src/features/initiative/services/initiativeStorage.ts").includes("activateBossesAtStart(current,reconciled,bossIds)"));
+});

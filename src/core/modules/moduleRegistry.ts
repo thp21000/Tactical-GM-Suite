@@ -8,6 +8,7 @@ const modules = [
   { id: MODULE_IDS.STATS, name: "Stat Tracker", shortName: "Stats", status: "available", route: "stats", enabledByDefault: true, canDisable: true, order: 4, description: "Suivi graphique des PV, CA, états, ressources et dangers." },
   { id: MODULE_IDS.CALENDAR, name: "Calendar", shortName: "Calendar", status: "available", route: "calendar", enabledByDefault: true, canDisable: true, order: 5, description: "Calendrier, temps, événements, météo et suivi d’aventure." },
   { id: MODULE_IDS.LOOT_TABLE, name: "Loot Table", shortName: "Loot", status: "available", route: "loot", enabledByDefault: true, canDisable: true, order: 6, description: "Tables de butin, tirages, imports, exports et partage." },
+  { id: MODULE_IDS.BOSS, name: "Boss", shortName: "Boss", status: "available", route: "boss", enabledByDefault: true, canDisable: true, order: 7, description: "Présentation cinématique et barre de vie des boss." },
 ] satisfies GmSuiteModule[];
 
 export const moduleRegistry: GmSuiteModule[] = [...modules].sort((a, b) => a.order - b.order);
