@@ -32,12 +32,22 @@
 .boss-preview .boss-title p{font-size:11px}
 .boss-preview .boss-title-copy{padding:8px 12px}
 .boss-preview .boss-health-name{font-size:14px}
-body.boss-presentation-host,body.boss-presentation-host #root{background:transparent!important;overflow:hidden!important;margin:0;padding:0;width:100%;height:100%}
-.boss-presentation{position:fixed;inset:0;pointer-events:none;overflow:hidden;color:white}
-.boss-intro{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,#07070aba,#000e);animation:boss-fade-in .65s ease-out both}
-.boss-intro-cards{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,32px);width:min(94vw,1500px);max-height:78vh}
+html.boss-presentation-host,html.boss-presentation-host body,html.boss-presentation-host #root{background:transparent!important;overflow:hidden!important;margin:0;padding:0;width:100%;height:100%;pointer-events:none!important}
+.boss-presentation{position:fixed;inset:0;pointer-events:none;overflow:hidden;color:white;background:transparent}
+.boss-intro{position:absolute;inset:0;display:grid;place-items:center;background:transparent;animation:boss-fade-in .65s ease-out both}
+/* Like the Initiative announcement: a central horizontal band fading to
+   transparent edges. Nothing covers the map above or below the band. */
+.boss-intro-cards{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,32px);width:100%;max-height:80vh;padding:clamp(10px,2vh,24px) max(4vw,calc((100vw - 1500px)/2));background:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.52) 23%,rgba(0,0,0,.68) 50%,rgba(0,0,0,.52) 77%,transparent 100%)}
+.boss-intro-cards .boss-title-copy{background:linear-gradient(90deg,transparent,rgba(0,0,0,.48) 22% 78%,transparent)}
+.boss-intro-cards .boss-title[data-style=dark] .boss-title-copy{background:rgba(0,0,0,.38)}
+.boss-intro-cards .boss-title[data-style=arcane] .boss-title-copy{background:rgba(16,19,33,.48)}
 .boss-intro-cards>.boss-title{flex:1 1 0;animation:boss-reveal .9s cubic-bezier(.16,1,.3,1) both}
-.boss-hud{position:absolute;left:50%;width:min(92vw,1500px);transform:translateX(-50%);display:grid;gap:6px;max-height:42vh;overflow:hidden}
+.boss-hud{position:absolute;left:50%;width:min(92vw,1500px);transform:translateX(-50%);display:grid;gap:6px;max-height:42vh;overflow:hidden;background:transparent;pointer-events:none}
+/* The persistent HUD has no panel, backdrop, or shadow over the scene.
+   Only the labelled health track itself paints a surface. */
+.boss-hud .boss-health{background:transparent;border:0;box-shadow:none;padding:0;gap:4px}
+.boss-hud .boss-health-name{text-shadow:0 1px 3px #000,0 2px 6px #000,0 0 12px #000}
+.boss-hud .boss-health-track{box-shadow:inset 0 2px 6px #000,0 2px 6px #0008}
 .boss-hud--top{top:12px}
 .boss-hud--bottom{bottom:16px}
 @keyframes boss-fade-in{from{opacity:0}to{opacity:1}}

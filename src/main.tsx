@@ -36,7 +36,14 @@ const view = new URLSearchParams(window.location.search).get("view");
 // Only the action has a permanently constrained, internally scrolling shell.
 const standalone=view==="boss-presentation"||view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
 if(view!=="background"&&!standalone)document.body.classList.add("tgm-action-host");
-if(view==="boss-presentation"){document.body.style.background="transparent";document.documentElement.style.background="transparent";}
+if(view==="boss-presentation"){
+  // Apply before the lazy presentation loads; avoid a themed iframe flash.
+  document.documentElement.classList.add("boss-presentation-host");
+  for(const node of [document.documentElement,document.body,document.getElementById("root")]){
+    node?.style.setProperty("background","transparent","important");
+    node?.style.setProperty("pointer-events","none","important");
+  }
+}
 
 if (view === "background") {
   // Legacy background URL: do not load these services in every action/modal.
@@ -64,7 +71,7 @@ if (view === "background") {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
       <AppPreferencesProvider>
-        <I18nProvider><ThemeProvider><Suspense fallback={view==="boss-presentation"?null:<ViewLoading/>}>{page}</Suspense></ThemeProvider></I18nProvider>
+        <I18nProvider>{view==="boss-presentation"?<Suspense fallback={null}>{page}</Suspense>:<ThemeProvider><Suspense fallback={<ViewLoading/>}>{page}</Suspense></ThemeProvider>}</I18nProvider>
       </AppPreferencesProvider>
     </React.StrictMode>,
   );

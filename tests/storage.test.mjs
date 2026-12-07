@@ -474,3 +474,24 @@ test("boss settings reside on tokens, not in room metadata, and are included in 
  assert.ok(read("src/features/boss/bossScene.ts").includes("readStatVitals"));
  assert.ok(read("src/features/initiative/services/initiativeStorage.ts").includes("activateBossesAtStart(current,reconciled,bossIds)"));
 });
+
+test("boss cinematic uses a transparent horizontal band and HUD has no scene backdrop",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const css=read("src/features/boss/boss.css");
+ assert.match(css,/\.boss-intro\{[^}]*background:transparent/);
+ assert.match(css,/\.boss-intro-cards\{[^}]*background:linear-gradient\(90deg,transparent 0%,rgba\(0,0,0,\.52\) 23%,rgba\(0,0,0,\.68\) 50%,rgba\(0,0,0,\.52\) 77%,transparent 100%\)/);
+ assert.match(css,/\.boss-hud\{[^}]*background:transparent;pointer-events:none/);
+ assert.match(css,/\.boss-hud \.boss-health\{background:transparent;border:0;box-shadow:none/);
+ assert.match(css,/\.boss-health-fill\{[^}]*transition:width/);
+ const main=read("src/main.tsx");
+ assert.ok(main.includes('document.documentElement.classList.add("boss-presentation-host")'));
+ assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
+ const presentation=read("src/features/boss/BossPresentation.tsx");
+ assert.ok(presentation.includes("intros.length>0?"));
+ assert.ok(presentation.includes("return bars.length?"));
+ assert.ok(read("src/features/boss/bossBackground.ts").includes("hideBackdrop:true,hidePaper:true,disablePointerEvents:true"));
+ const visual=read("src/features/boss/BossVisual.tsx");
+ assert.ok(visual.includes("BossTitle=memo("));
+ assert.ok(visual.includes("BossHealthBar=memo("));
+});
