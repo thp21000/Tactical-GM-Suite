@@ -27,3 +27,9 @@
 .tavern-cart-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;font-size:12px;overflow-wrap:anywhere}
 .tavern-cart-line strong{color:#e5c28c}
 @media(max-width:350px){.tavern-fields{grid-template-columns:minmax(0,1fr)}.tavern-item-icon{width:30px;height:30px}}
+
+.tavern-booking-room,.tavern-stay{display:grid;gap:6px;border:1px solid var(--tgm-obr-border);border-radius:8px;padding:9px;min-width:0;overflow-wrap:anywhere}
+.tavern-booking-room progress{width:100%;height:8px;accent-color:var(--tgm-obr-accent)}
+.tavern-stay[data-status=cancelled],.tavern-stay[data-status=ended]{opacity:.75}
+.tavern-booking-summary{display:grid;gap:5px;border-top:1px solid var(--tgm-obr-border);padding-top:8px}
+.tavern-booking-list{display:grid;gap:6px;max-height:360px;overflow:auto;scrollbar-width:thin}

@@ -10,11 +10,12 @@ import {categories,kinds,standings,MAX_ESTABLISHMENTS,MAX_ITEMS,emptyTavernLibra
 import {readTaverns,modifyTaverns} from "./tavernStorage";
 import {useTavernLive,TavernSharing,TavernOrders,PlayerTavern} from "./TavernLive";
 import {TavernPreview} from "./TavernPreview";
+import {TavernReservations} from "./TavernReservations";
 import "../../shared/styles/coreWorkspace.css";
 import "./tavern.css";
 
 const categoryIcons={meal:Utensils,drink:Coffee,room:BedDouble,service:ConciergeBell};
-type View="info"|"menu"|"preview"|"orders";
+type View="info"|"menu"|"preview"|"orders"|"stays";
 export default function TavernPage({obr}:{obr:ObrReadyState}){
  const {t}=useI18n();
  const [scope,setScope]=useState<{roomId:string;gm:boolean}|null>(null);
@@ -50,7 +51,7 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
   if(pending.current||!loaded)return false;
   pending.current=true;setBusy(true);setError("");setNotice("");
   try{const next=await modifyTaverns(roomId,valid,fn);if(live.current){setLib(next);setNotice("saved");}return true;}
-  catch{if(live.current)setError("error");return false;}
+  catch(error){if(live.current)setError(error instanceof Error&&error.message==="bookingCatalogConflict"?"bookingCatalogConflict":"error");return false;}
   finally{pending.current=false;if(live.current)setBusy(false);}
  };
  const tavern=lib.establishments.find(x=>x.id===selected)??lib.establishments[0];
@@ -70,11 +71,12 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
    <div className="core-ws-actions"><button type="button" disabled={busy||lib.establishments.length>=MAX_ESTABLISHMENTS} onClick={()=>void add(false)}><Plus size={14}/>{tr("new")}</button><button type="button" disabled={busy||lib.establishments.length>=MAX_ESTABLISHMENTS} onClick={()=>void add(true)}><Beer size={14}/>{tr("example")}</button></div>
   </section>
   {available?<TavernSharing roomId={roomId} tavern={tavern} active={liveSession.host}/>:null}
-  {tavern||available?<><SectionTabs<View> label={tr("title")} value={view} onChange={setView} items={[{id:"info",label:tr("tab.info"),icon:<House size={16}/>},{id:"menu",label:tr("tab.menu"),icon:<BookOpen size={16}/>},{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>},{id:"orders",label:tr("orders"),icon:<Receipt size={16}/>} ]}/>
+  {tavern||available?<><SectionTabs<View> label={tr("title")} value={view} onChange={setView} items={[{id:"info",label:tr("tab.info"),icon:<House size={16}/>},{id:"menu",label:tr("tab.menu"),icon:<BookOpen size={16}/>},{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>},{id:"stays",label:tr("stays"),icon:<BedDouble size={16}/>},{id:"orders",label:tr("orders"),icon:<Receipt size={16}/>} ]}/>
    {view==="info"&&tavern?<TavernEditor key={tavern.id+JSON.stringify({...tavern,items:undefined})} tavern={tavern} busy={busy} onSave={draft=>update(tavern.id,current=>({...draft,items:current.items}))} onRemove={()=>change(l=>({...l,establishments:l.establishments.filter(x=>x.id!==tavern.id)}))}/>:null}
    {(view==="menu"||view==="preview")&&tavern?<SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} items={catTabs} onChange={setCategory}/>:null}
    {view==="menu"&&tavern?<MenuEditor key={tavern.id+category} tavern={tavern} category={category} busy={busy} price={price} onSave={item=>update(tavern.id,x=>({...x,items:x.items.some(i=>i.id===item.id)?x.items.map(i=>i.id===item.id?item:i):[...x.items,item]}))} onRemove={id=>update(tavern.id,x=>({...x,items:x.items.filter(i=>i.id!==id)}))}/>:null}
    {view==="preview"&&tavern?<TavernPreview key={tavern.id} tavern={tavern} category={category} price={price}/>:null}
+   {view==="stays"&&tavern?<TavernReservations key={tavern.id} roomId={roomId} available={available} tavern={tavern}/>:null}
    {view==="orders"?<TavernOrders roomId={roomId} orders={liveSession.orders} available={available}/>:null}
   </>:null}</>:null}
  </>;
@@ -101,12 +103,13 @@ function MenuEditor({tavern,category,busy,price,onSave,onRemove}:{tavern:Tavern;
  const items=tavern.items.filter(i=>i.category===category),Icon=categoryIcons[category];
  const patch=(p:Partial<TavernItem>)=>setDraft(x=>x?{...x,...p}:x);
  return <section className="core-ws-surface"><div className="core-ws-line"><strong>{tr("category."+category)}</strong><button type="button" disabled={busy||tavern.items.length>=MAX_ITEMS} onClick={()=>setDraft(createTavernItem(tr("newItem"),category))}><Plus size={14}/>{tr("addItem")}</button></div>
- {items.length?items.map(item=><div className="tavern-item" key={item.id}><span className="tavern-item-icon"><Icon size={20}/></span><div className="tavern-item-copy"><strong>{item.name}</strong><p>{item.description}</p><small>{price(item.price)} · {tr(item.available?"available":"unavailable")}</small></div><button type="button" disabled={busy} aria-label={tr("edit")+" "+item.name} title={tr("edit")} onClick={()=>setDraft({...item})}><Edit3 size={15}/></button><button type="button" disabled={busy} aria-label={tr("delete")+" "+item.name} title={tr("delete")} onClick={()=>setConfirm(item.id)}><Trash2 size={15}/></button></div>):<p>{tr("noItems")}</p>}
+ {items.length?items.map(item=><div className="tavern-item" key={item.id}><span className="tavern-item-icon"><Icon size={20}/></span><div className="tavern-item-copy"><strong>{item.name}</strong><p>{item.description}</p><small>{price(item.price)} · {tr(item.available?"available":"unavailable")}{item.category==="room"?" · "+tr("roomCapacity")+": "+(item.roomCapacity??1):""}</small></div><button type="button" disabled={busy} aria-label={tr("edit")+" "+item.name} title={tr("edit")} onClick={()=>setDraft({...item})}><Edit3 size={15}/></button><button type="button" disabled={busy} aria-label={tr("delete")+" "+item.name} title={tr("delete")} onClick={()=>setConfirm(item.id)}><Trash2 size={15}/></button></div>):<p>{tr("noItems")}</p>}
  {draft?<ModalDialog label={tr("edit")} onClose={()=>{if(!busy)setDraft(null);}}><form className="tavern-edit-form" onSubmit={e=>{e.preventDefault();void onSave(draft).then(ok=>{if(ok)setDraft(null);});}}><div className="tgm-dialog__body tavern-form">
   <label>{tr("name")}<input data-dialog-initial-focus required maxLength={100} value={draft.name} onChange={e=>patch({name:e.target.value})}/></label>
   <label>{tr("itemDescription")}<textarea rows={3} maxLength={500} value={draft.description} onChange={e=>patch({description:e.target.value})}/></label>
-  <label>{tr("price")} ({tavern.currency})<input type="number" min={0} max={1000000} step=".01" required value={Number.isFinite(draft.price)?draft.price/100:""} onChange={e=>patch({price:e.target.value===""?NaN:Math.round(Number(e.target.value)*100)})}/></label>
+  <label>{tr(draft.category==="room"?"nightPrice":"price")} ({tavern.currency})<input type="number" min={0} max={1000000} step=".01" required value={Number.isFinite(draft.price)?draft.price/100:""} onChange={e=>patch({price:e.target.value===""?NaN:Math.round(Number(e.target.value)*100)})}/></label>
   <label>{tr("tab.menu")}<select value={draft.category} onChange={e=>patch({category:e.target.value as TavernCategory})}>{categories.map(c=><option key={c} value={c}>{tr("category."+c)}</option>)}</select></label>
+  {draft.category==="room"?<label>{tr("roomCapacity")}<input type="number" min={1} max={99} step={1} required value={draft.roomCapacity??1} onChange={e=>patch({roomCapacity:e.target.value===""?NaN:Number(e.target.value)})}/></label>:null}
   <label className="tavern-check"><input type="checkbox" checked={draft.available} onChange={e=>patch({available:e.target.checked})}/>{tr("available")}</label>
  </div><footer className="tgm-dialog__footer"><button type="button" disabled={busy} onClick={()=>setDraft(null)}>{tr("cancel")}</button><button type="submit" disabled={busy||!draft.name.trim()||!Number.isSafeInteger(draft.price)}>{tr("save")}</button></footer></form></ModalDialog>:null}
  {confirm?<ModalDialog label={tr("delete")} onClose={()=>{if(!busy)setConfirm("");}}><div className="tgm-dialog__body"><p>{tr("confirmItem")}</p></div><footer className="tgm-dialog__footer"><button type="button" disabled={busy} onClick={()=>setConfirm("")}>{tr("cancel")}</button><button type="button" disabled={busy} onClick={()=>void onRemove(confirm).then(ok=>{if(ok)setConfirm("");})}>{tr("delete")}</button></footer></ModalDialog>:null}

@@ -1,3 +1,4 @@
+import {normalizeBookingRegister,bookingStorageKey} from "../../features/tavern/tavernBookingModel";
 import {normalizeTavernLibrary,tavernStorageKey} from "../../features/tavern/tavernModel";
 import {BOSS_KEY,normalizeBossProfile} from "../../features/boss/bossModel";
 import {createOperationScope} from "../obr/operationScope";
@@ -174,6 +175,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
    else if(key===notesKey){backup.local[key]=normalizePrivateNotes(value);}
    else if(key===statsPresetKey(ctx.roomId)){backup.local[key]=normalizePresetDocument(value);}
    else if(key===STORAGE_KEYS.STAT_TRACKER_STATE){if(record(value)&&Array.isArray(value.tokens))for(const token of value.tokens)if(record(token))assertConditionTextReferences(token.conditions,combined);backup.local[key]=validateStats(value);}
+   else if(key===bookingStorageKey(ctx.roomId)){backup.local[key]=normalizeBookingRegister(value);}
    else if(key===tavernStorageKey(ctx.roomId)){backup.local[key]=normalizeTavernLibrary(value);}
    else if(key===STORAGE_KEYS.INITIATIVE_FALLBACK_STATE){backup.local[key]=normalizeEncounter(value);}
    else if(key===STORAGE_KEYS.PREFERENCES){if(!record(value)||!isLanguagePreference(value.language)||!isGameSystemPreference(value.gameSystem)||!record(value.moduleStates))throw Error("invalid");backup.local[key]={...value,moduleSchemaVersion:3};}

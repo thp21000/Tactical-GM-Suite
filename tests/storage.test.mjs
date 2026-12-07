@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.87")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.88")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -687,4 +687,27 @@ test("tavern orders are bounded, priced by the published menu and deduplicated",
  assert.equal(priceOrder(menu,{...request,session:"wrong"},"player","Hero",now),undefined);
  assert.equal(priceOrder(menu,{...request,lines:[{id:"unknown",quantity:1}]},"player","Hero",now),undefined);
  const rows=insertOrder([],order);assert.equal(rows.length,1);assert.equal(insertOrder(rows,order),rows);
+});
+
+
+test("tavern stays use exclusive departure, peak nightly occupancy and frozen price",async()=>{
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {emptyBookingRegister,normalizeBookingRegister,availableUnits,createBooking,bookingStatus,bookingStorageKey,assertCatalogBookings}=await import("../src/features/tavern/tavernBookingModel.ts");
+ const inn=createTavern("Inn","SP","inn"),room={...createTavernItem("Room","room","room"),roomCapacity:3,price:1500};inn.items=[room];
+ const clock={signature:"calendar",day:100},reg=emptyBookingRegister();
+ const a=createBooking(reg,inn,room,{guest:"A",start:100,nights:2,units:2},clock,"a","Day 100","Day 102");
+ const b=createBooking({...reg,bookings:[a]},inn,room,{guest:"B",start:102,nights:2,units:2},clock,"b","Day 102","Day 104");
+ const rows=[a,b];assert.equal(a.total,6000);assert.equal(availableUnits(rows,inn.id,room,clock.signature,100,104),1);
+ assert.equal(availableUnits(rows,inn.id,room,clock.signature,104,105),3);
+ assert.equal(availableUnits([{...a,cancelled:true}],inn.id,room,clock.signature,100,102),3);
+ assert.equal(bookingStatus(a,clock),"occupied");assert.equal(bookingStatus(a,{...clock,day:102}),"ended");assert.equal(bookingStatus(b,clock),"upcoming");assert.equal(bookingStatus(a,{...clock,signature:"other"}),"unknown");
+ assert.throws(()=>createBooking({...reg,bookings:rows},inn,room,{guest:"C",start:101,nights:3,units:2},clock,"c","D101","D104"),/bookingConflict/);
+ assert.deepEqual(normalizeBookingRegister({version:1,bookings:rows}),{version:1,bookings:rows});
+ assert.throws(()=>normalizeBookingRegister({version:1,bookings:[a,a]}));
+ assert.throws(()=>normalizeBookingRegister({version:1,bookings:[{...a,total:5}]}));
+ assert.throws(()=>assertCatalogBookings({version:1,establishments:[{...inn,items:[{...room,roomCapacity:1}]}]}, {version:1,bookings:rows},clock),/bookingCatalogConflict/);
+ assert.throws(()=>assertCatalogBookings({version:1,establishments:[]},{version:1,bookings:rows},clock),/bookingCatalogConflict/);
+ assert.doesNotThrow(()=>assertCatalogBookings({version:1,establishments:[{...inn,items:[]}]},{version:1,bookings:rows},{...clock,day:104}));
+ assert.throws(()=>assertCatalogBookings({version:1,establishments:[]},{version:1,bookings:rows},{...clock,day:104}),/bookingCatalogConflict/);
+ const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","a",bookingStorageKey("a")));assert.ok(!localAllowed("all","b",bookingStorageKey("a")));
 });

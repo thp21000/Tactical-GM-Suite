@@ -1,0 +1,59 @@
+import {useEffect,useRef,useState} from "react";
+import OBR from "@owlbear-rodeo/sdk";
+import {BedDouble,CalendarDays,Plus} from "lucide-react";
+import {useI18n} from "../../i18n";
+import {ModalDialog} from "../../shared/components/ModalDialog";
+import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
+import {formatTavernPrice,type Tavern} from "./tavernModel";
+import {availableUnits,bookingStatus,bookingStorageKey,emptyBookingRegister,MAX_BOOKINGS,MAX_STAY_NIGHTS,MAX_ARRIVAL_OFFSET,type BookingRegister} from "./tavernBookingModel";
+import {readCampaignClock,readBookings,campaignDayLabel,reserveRoom,changeBooking,calendarStorageKey,type CampaignClock} from "./tavernBookingStorage";
+export function TavernReservations({roomId,available,tavern}:{roomId:string;available:boolean;tavern:Tavern}){
+ const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k);
+ const [clock,setClock]=useState<CampaignClock|null>(null),[register,setRegister]=useState<BookingRegister>(emptyBookingRegister),[loaded,setLoaded]=useState(false);
+ const [guest,setGuest]=useState(""),[selected,setSelected]=useState(""),[offset,setOffset]=useState(0),[nights,setNights]=useState(1),[units,setUnits]=useState(1);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState(false),[confirm,setConfirm]=useState<{id:string;action:"cancel"|"remove"}|null>(null);
+ const live=useRef(true),lock=useRef(false);
+ useEffect(()=>{
+  live.current=true;
+  const updateClock=()=>setClock(readCampaignClock(roomId));
+  const refresh=()=>{try{setRegister(readBookings(roomId));setLoaded(true);}catch{setLoaded(false);setError("invalid");}};
+  refresh();updateClock();
+  const off=subscribeCalendarProjectUpdates(m=>{if(m.storageKey===calendarStorageKey(roomId))updateClock();});
+  const storage=(e:StorageEvent)=>{if(e.key===null||e.key===bookingStorageKey(roomId))refresh();if(e.key===null||e.key===calendarStorageKey(roomId))updateClock();};
+  window.addEventListener("storage",storage);
+  return()=>{live.current=false;off();window.removeEventListener("storage",storage);};
+ },[roomId]);
+ const rooms=tavern.items.filter(i=>i.category==="room"),item=rooms.find(i=>i.id===selected)??rooms[0];
+ const rows=register.bookings.filter(b=>b.tavernId===tavern.id),start=(clock?.day??0)+offset,end=start+nights;
+ const validInput=Number.isInteger(offset)&&offset>=0&&offset<=MAX_ARRIVAL_OFFSET&&Number.isInteger(nights)&&nights>=1&&nights<=MAX_STAY_NIGHTS&&Number.isInteger(units)&&units>=1&&units<=99;
+ const free=clock&&item&&validInput?availableUnits(rows,tavern.id,item,clock.signature,start,end):0;
+ const valid=async()=>live.current&&(!available||OBR.isReady&&OBR.room.id===roomId&&await OBR.player.getRole()==="GM"&&OBR.room.id===roomId);
+ const run=async(fn:()=>Promise<BookingRegister>)=>{
+  if(lock.current||!loaded)return false;
+  lock.current=true;setBusy(true);setError("");setSaved(false);
+  try{const next=await fn();if(live.current){setRegister(next);setSaved(true);}return true;}
+  catch(e){if(live.current){const key=e instanceof Error?e.message:"";setError(key==="bookingLimit"||key==="bookingConflict"?key:"error");}return false;}
+  finally{lock.current=false;if(live.current)setBusy(false);}
+ };
+ const price=(n:number,currency=tavern.currency)=>formatTavernPrice(n,currency,language);
+ return <>
+  <section className="core-ws-surface"><h2><CalendarDays size={15}/> {tr("today")}</h2><strong>{clock?campaignDayLabel(clock,clock.day):tr("calendarMissing")}</strong><p>{tr("bookingHistory")}</p></section>
+  {error?<p role="alert" className="core-ws-error">{tr(error)}</p>:null}{saved?<p role="status">{tr("bookingSaved")}</p>:null}
+  {loaded?<><section className="core-ws-surface"><h2><BedDouble size={15}/> {tr("category.room")}</h2>
+   {rooms.length?rooms.map(room=>{const capacity=room.roomCapacity??1,count=clock?availableUnits(rows,tavern.id,room,clock.signature,clock.day,clock.day+1):null;return <article className="tavern-booking-room" key={room.id}><div className="core-ws-line"><strong>{room.name}</strong><strong>{price(room.price)}</strong></div><p>{room.description}</p><p>{tr("nightPrice")}</p>{!room.available?<p>{tr("bookingUnavailable")}</p>:count!==null?<><progress max={capacity} value={count} aria-label={t("tavern.capacityNow",{free:count,total:capacity})}/><p>{t("tavern.capacityNow",{free:count,total:capacity})}</p></>:null}</article>;}):<p>{tr("roomMissing")}</p>}
+   <p>{tr("bookingHelp")}</p>
+  </section>
+  {clock&&item?<form className="core-ws-surface" onSubmit={e=>{e.preventDefault();if(!validInput||!guest.trim()||units>free)return;void run(()=>reserveRoom(roomId,tavern.id,item.id,{guest,start,nights,units},clock,valid)).then(ok=>{if(ok)setGuest("");});}}>
+   <h2><Plus size={15}/> {tr("bookingCreate")}</h2><label>{tr("guest")}<input required maxLength={100} value={guest} onChange={e=>setGuest(e.target.value)}/></label>
+   <label>{tr("roomType")}<select value={item.id} onChange={e=>setSelected(e.target.value)}>{rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+   <div className="tavern-fields"><label>{tr("arrivalOffset")}<input type="number" min={0} max={MAX_ARRIVAL_OFFSET} step={1} required value={Number.isFinite(offset)?offset:""} onChange={e=>setOffset(e.target.value===""?NaN:Number(e.target.value))}/></label><label>{tr("nights")}<input type="number" min={1} max={MAX_STAY_NIGHTS} step={1} required value={Number.isFinite(nights)?nights:""} onChange={e=>setNights(e.target.value===""?NaN:Number(e.target.value))}/></label></div>
+   <label>{tr("units")}<input type="number" min={1} max={99} step={1} required value={Number.isFinite(units)?units:""} onChange={e=>setUnits(e.target.value===""?NaN:Number(e.target.value))}/></label>
+   {validInput?<div className="tavern-booking-summary"><div className="core-ws-line"><span>{tr("arrival")}</span><strong>{campaignDayLabel(clock,start)}</strong></div><div className="core-ws-line"><span>{tr("departure")}</span><strong>{campaignDayLabel(clock,end)}</strong></div><div className="core-ws-line"><span>{tr("stayTotal")}</span><strong>{price(item.price*units*nights)}</strong></div><p className={units>free?"core-ws-error":undefined}>{t("tavern.availableForStay",{count:free})}</p></div>:null}
+   {register.bookings.length>=MAX_BOOKINGS?<p className="core-ws-error">{tr("bookingLimit")}</p>:null}
+   <button type="submit" disabled={busy||!guest.trim()||!validInput||units>free||register.bookings.length>=MAX_BOOKINGS}>{tr("confirmBooking")}</button>
+  </form>:null}
+  <section className="core-ws-surface"><h2>{tr("bookingList")}</h2><div className="tavern-booking-list">{rows.length?[...rows].sort((a,b)=>b.start-a.start).map(b=>{const status=bookingStatus(b,clock),historical=status==="cancelled"||status==="ended";return <article className="tavern-stay" key={b.id} data-status={status}><div className="core-ws-line"><strong>{b.guest}</strong><span>{tr("booking."+status)}</span></div><p>{b.units} × {b.itemName} · {b.end-b.start} {tr("nights").toLowerCase()}</p><div className="core-ws-line"><span>{tr("arrival")}</span><strong>{clock&&b.signature===clock.signature?campaignDayLabel(clock,b.start):b.arrivalLabel}</strong></div><div className="core-ws-line"><span>{tr("departure")}</span><strong>{clock&&b.signature===clock.signature?campaignDayLabel(clock,b.end):b.departureLabel}</strong></div><div className="core-ws-line"><span>{tr("stayTotal")}</span><strong>{price(b.total,b.currency)}</strong></div><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>setConfirm({id:b.id,action:historical?"remove":"cancel"})}>{tr(historical?"removeBooking":"cancelBooking")}</button></article>;}):<p>{tr("noBookings")}</p>}</div></section>
+  </>:null}
+  {confirm?<ModalDialog label={tr(confirm.action==="cancel"?"cancelBooking":"removeBooking")} onClose={()=>{if(!busy)setConfirm(null);}}><div className="tgm-dialog__body"><p>{tr(confirm.action==="cancel"?"confirmCancelBooking":"confirmRemoveBooking")}</p></div><footer className="tgm-dialog__footer"><button type="button" disabled={busy} onClick={()=>setConfirm(null)}>{tr("cancel")}</button><button type="button" disabled={busy} onClick={()=>void run(()=>changeBooking(roomId,confirm.id,confirm.action,valid)).then(ok=>{if(ok)setConfirm(null);})}>{tr(confirm.action==="cancel"?"cancelBooking":"removeBooking")}</button></footer></ModalDialog>:null}
+ </>;
+}

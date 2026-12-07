@@ -1,3 +1,4 @@
+import {assertCatalogBookings,readBookings,readCampaignClock} from "./tavernBookingStorage";
 import {emptyTavernLibrary,normalizeTavernLibrary,tavernStorageKey,type TavernLibrary} from "./tavernModel";
 export function readTaverns(roomId:string):TavernLibrary{
  const raw=localStorage.getItem(tavernStorageKey(roomId));
@@ -7,6 +8,8 @@ export async function modifyTaverns(roomId:string,valid:()=>Promise<boolean>,cha
  const work=async()=>{
   if(!await valid())throw Error("scope");
   const next=normalizeTavernLibrary(change(readTaverns(roomId)));
+  const bookings=readBookings(roomId);
+  if(bookings.bookings.length)assertCatalogBookings(next,bookings,readCampaignClock(roomId));
   localStorage.setItem(tavernStorageKey(roomId),JSON.stringify(next));return next;
  };
  return typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work();
