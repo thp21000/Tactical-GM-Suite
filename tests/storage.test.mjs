@@ -496,7 +496,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.78")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.79")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -507,9 +507,9 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  assert.ok(visual.includes("BossHealthBar=memo("));
  assert.ok(visual.includes('healthState(boss.ratio,1)'));
  assert.ok(visual.includes('t("initiative.health."+health)'));
- assert.doesNotMatch(css,/\\.boss-health\\[data-style=[^\\]]+\\] \\.boss-health-fill/);
- assert.match(css,/\\.boss-hud--top\\{top:clamp\\(56px/);
- assert.match(css,/\\.boss-hud--bottom\\{bottom:clamp\\(100px/);
+ assert.ok(!css.includes(".boss-health[data-style=arcane] .boss-health-fill"));
+ assert.ok(css.includes(".boss-hud--top{top:clamp(56px"));
+ assert.ok(css.includes(".boss-hud--bottom{bottom:clamp(100px"));
  assert.ok(background.includes("introAudio.play(OBR.room.id,scene.encounter.id,scene.encounter.createdAt)"));
  for(const style of bossStyles)assert.ok(css.includes(`data-style=${style}`)||style==="ornate");
 });

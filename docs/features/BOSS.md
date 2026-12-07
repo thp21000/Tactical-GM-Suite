@@ -1,6 +1,6 @@
 # Mode Boss
 
-Documentation de référence — version 0.4.78.
+Documentation de référence — version 0.4.79.
 
 ## Préparer une rencontre
 

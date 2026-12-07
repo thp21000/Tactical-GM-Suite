@@ -29,7 +29,7 @@ export function setupBossBackground(){
      if(!active||generation!==revision)return;
      if(!desired){await close();return;}
      if(opened)return;
-     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","boss-presentation");url.searchParams.set("v","0.4.78");
+     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","boss-presentation");url.searchParams.set("v","0.4.79");
      try{
       await OBR.modal.open({id:BOSS_MODAL_ID,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true,disablePointerEvents:true});opened=true;
       if(!active||!desired)await close();
