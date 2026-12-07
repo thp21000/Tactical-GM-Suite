@@ -39,6 +39,8 @@ if(view!=="background"&&!standalone)document.body.classList.add("tgm-action-host
 if(view==="boss-presentation"){
   // Apply before the lazy presentation loads; avoid a themed iframe flash.
   document.documentElement.classList.add("boss-presentation-host");
+  // Match the standalone Initiative iframe: forcing dark can make the browser paint an opaque canvas.
+  document.documentElement.style.setProperty("color-scheme","normal","important");
   for(const node of [document.documentElement,document.body,document.getElementById("root")]){
     node?.style.setProperty("background","transparent","important");
     node?.style.setProperty("pointer-events","none","important");

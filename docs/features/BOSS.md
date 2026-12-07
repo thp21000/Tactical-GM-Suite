@@ -1,6 +1,6 @@
 # Mode Boss
 
-Documentation de référence — version 0.4.76.
+Documentation de référence — version 0.4.77.
 
 ## Préparer une rencontre
 
@@ -15,6 +15,6 @@ Documentation de référence — version 0.4.76.
 
 La configuration version 1 est portée par la métadonnée objet `fr.quentin.tactical-gm-suite/boss-profile`, incluse dans les sauvegardes globales. Pas de nouveau payload de salle, ni duplication des PV, ni upload d'image, ni service externe. Les références HTTPS sont limitées et validées ; l'hôte de l'image doit autoriser son chargement par les clients. Les métadonnées d'objets ne sont pas un coffre secret. Les images ne sont affichées qu'après la visibilité et l'activation effectives.
 
-Le service local utilise les événements de scène et d'Initiative mutualisés et une modale Owlbear transparente à pointeur désactivé. L'iframe de présentation n'applique pas le thème des panneaux ; les couches sont transparentes dès le chargement. Les composants visuels mémorisés évitent de recalculer la cinématique lors d'une variation de PV ; la largeur de remplissage est animée sans rouvrir le HUD. L'introduction utilise l'heure de création de la rencontre ; un client en retard ne rejoue pas une introduction expirée. Les annonces de tour ordinaires sont suspendues pendant l'introduction. Les mutations d'inscription sont réservées au MJ, gardées par la salle et la scène ; les écritures objet et salle ne sont pas transactionnelles. En cas d'échec partiel, vérifier l'inscription et la réparer avant le combat.
+Le service local utilise les événements de scène et d'Initiative mutualisés et une modale Owlbear transparente à pointeur désactivé. L'iframe de présentation n'applique pas le thème des panneaux ; les couches sont transparentes dès le chargement, et le document n'impose pas de color-scheme sombre (qui peut rendre le canvas de l'iframe opaque). Au démarrage, le service ferme une éventuelle ancienne modale avant de restaurer uniquement le HUD ou la cinématique encore valide. Les composants visuels mémorisés évitent de recalculer la cinématique lors d'une variation de PV ; la largeur de remplissage est animée sans rouvrir le HUD. L'introduction utilise l'heure de création de la rencontre ; un client en retard ne rejoue pas une introduction expirée. Les annonces de tour ordinaires sont suspendues pendant l'introduction. Les mutations d'inscription sont réservées au MJ, gardées par la salle et la scène ; les écritures objet et salle ne sont pas transactionnelles. En cas d'échec partiel, vérifier l'inscription et la réparer avant le combat.
 
 Recette réelle nécessaire : apparition, HUD, interaction avec la carte et autres fenêtres, client distant/Cast, changements de scène, plusieurs boss, PV et conditions, désactivation locale, images indisponibles, sauvegarde globale.

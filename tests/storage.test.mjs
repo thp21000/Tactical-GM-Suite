@@ -486,6 +486,12 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  assert.match(css,/\.boss-health-fill\{[^}]*transition:width/);
  const main=read("src/main.tsx");
  assert.ok(main.includes('document.documentElement.classList.add("boss-presentation-host")'));
+ assert.ok(main.includes('style.setProperty("color-scheme","normal","important")'));
+ assert.match(css,/html\.boss-presentation-host\{color-scheme:normal!important\}/);
+ const background=read("src/features/boss/bossBackground.ts");
+ assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
+ assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.77")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
