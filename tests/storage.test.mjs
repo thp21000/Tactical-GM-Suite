@@ -496,7 +496,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.79")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.80")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -512,4 +512,35 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  assert.ok(css.includes(".boss-hud--bottom{bottom:clamp(100px"));
  assert.ok(background.includes("introAudio.play(OBR.room.id,scene.encounter.id,scene.encounter.createdAt)"));
  for(const style of bossStyles)assert.ok(css.includes(`data-style=${style}`)||style==="ornate");
+});
+
+test("boss victory observes only live visible transitions, never hydration, hiding or removal",async()=>{
+ const {createBossVictoryObserver,encodeBossVictory,decodeBossVictory,BOSS_VICTORY_DURATION}=await import("../src/features/boss/bossVictory.ts");
+ const base=addParticipants(createEmptyEncounter(),[{name:"Dragon",type:"enemy",sourceItemId:"dragon",initiative:25,conditions:[]}]);
+ const encounter=startCombat(base);
+ const dragon={id:"dragon",visible:true,tracked:true,profile:defaultBossProfile("Dragon"),image:"",ratio:.3};
+ const scene={ready:true,encounter,bosses:[dragon]};
+ const dead={...dragon,ratio:0};
+ const observe=createBossVictoryObserver();
+ assert.deepEqual(observe({...scene,bosses:[dead]}),[]);
+ assert.deepEqual(observe(scene),[]);
+ const [event]=observe({...scene,bosses:[dead]});
+ assert.equal(event.boss.id,"dragon");assert.equal(event.boss.ratio,0);assert.equal(event.previousRatio,.3);
+ assert.deepEqual(observe({...scene,bosses:[dead]}),[]);
+ const now=Date.now(),hash="#"+encodeBossVictory(event,now);
+ assert.deepEqual(decodeBossVictory(hash,now),{event,startedAt:now});
+ assert.equal(decodeBossVictory(hash,now+BOSS_VICTORY_DURATION),undefined);
+ assert.equal(decodeBossVictory("#victory=bad",now),undefined);
+ const hidden=createBossVictoryObserver();hidden(scene);
+ assert.deepEqual(hidden({...scene,bosses:[{...dead,visible:false}]}),[]);
+ const removed=createBossVictoryObserver();removed(scene);
+ assert.deepEqual(removed({...scene,bosses:[]}),[]);
+ const ended=createBossVictoryObserver();ended(scene);
+ assert.deepEqual(ended({...scene,encounter:endCombat(encounter)}),[]);
+ const switched=createBossVictoryObserver();switched(scene);switched({...scene,ready:false});
+ assert.deepEqual(switched({...scene,bosses:[dead]}),[]);
+ const kept=createBossVictoryObserver();
+ const dnd={...encounter,rulesSystem:"DND5E",participants:encounter.participants.map(p=>({...p,dndZeroPolicy:"keep"}))};
+ kept({...scene,encounter:dnd});
+ assert.deepEqual(kept({...scene,encounter:dnd,bosses:[dead]}),[]);
 });
