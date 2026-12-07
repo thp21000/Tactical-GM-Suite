@@ -8,7 +8,7 @@ import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import {MODULE_IDS} from "../../core/constants/ids";
 import {ModalDialog} from "../../shared/components/ModalDialog";
 import {observeBossScene,type BossScene,type SceneBoss} from "./bossScene";
-import {bossStyles,normalizeBossProfile,safeBossImage,type BossProfile} from "./bossModel";
+import {bossStyles,bossStyleAccents,normalizeBossProfile,safeBossImage,type BossProfile} from "./bossModel";
 import {saveBossProfile,removeBossMode,enrollBoss} from "./bossActions";
 import {isCombatActive} from "../initiative/services/initiativeEncounter";
 import {BossTitle,BossHealthBar} from "./BossVisual";
@@ -41,12 +41,12 @@ function BossEditor({boss,encounter,onRemove}:{boss:SceneBoss;encounter:BossScen
   <label>{t("boss.subtitle")}<input value={draft.subtitle} maxLength={160} onChange={e=>patch({subtitle:e.target.value})}/></label>
   <label>{t("boss.image")}<input type="url" maxLength={1500} placeholder="https://…" value={draft.imageUrl} onChange={e=>patch({imageUrl:e.target.value})}/><small>{t("boss.imageHelp")}</small></label>
   <div className="boss-fields">
-   <label>{t("boss.style")}<select value={draft.style} onChange={e=>patch({style:e.target.value as BossProfile["style"]})}>{bossStyles.map(s=><option key={s} value={s}>{t("boss.style."+s)}</option>)}</select></label>
+   <label>{t("boss.style")}<select value={draft.style} onChange={e=>{const style=e.target.value as BossProfile["style"];patch({style,accent:bossStyleAccents[style]});}}>{bossStyles.map(s=><option key={s} value={s}>{t("boss.style."+s)}</option>)}</select></label>
    <label>{t("boss.color")}<input type="color" value={draft.accent} onChange={e=>patch({accent:e.target.value})}/></label>
    <label>{t("boss.duration")}<select value={draft.duration} onChange={e=>patch({duration:Number(e.target.value)})}>{[10,11,12,13,14,15].map(n=><option key={n} value={n}>{n} s</option>)}</select></label>
    <label>{t("boss.position")}<select value={draft.position} onChange={e=>patch({position:e.target.value as BossProfile["position"]})}><option value="top">{t("boss.top")}</option><option value="bottom">{t("boss.bottom")}</option></select></label>
   </div>
-  <label className="boss-check"><input type="checkbox" checked={draft.healthBar} onChange={e=>patch({healthBar:e.target.checked})}/>{t("boss.healthBar")}</label>
+  <label>{t("boss.healthDisplay")}<select value={draft.healthBar?draft.healthMode:"off"} onChange={e=>{const mode=e.target.value;patch({healthBar:mode!=="off",healthMode:mode==="text"?"text":"bar"});}}><option value="bar">{t("boss.healthBar")}</option><option value="text">{t("boss.healthText")}</option><option value="off">{t("boss.healthOff")}</option></select></label>
   <p>{boss.hp?t("boss.hp",{current:boss.hp.current,max:boss.hp.max}):t("boss.noHp")}</p>
   <div className="boss-preview">{draft.position==="top"?<BossHealthBar boss={example} label={t("boss.healthBar")}/>:null}<BossTitle boss={example}/>{draft.position==="bottom"?<BossHealthBar boss={example} label={t("boss.healthBar")}/>:null}</div>
   <div className="core-ws-actions">

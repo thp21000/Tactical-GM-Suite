@@ -22,10 +22,9 @@
 .boss-health{display:grid;gap:5px;min-width:0;color:white;background:linear-gradient(90deg,#0e0e12b0,#101016f2,#0e0e12b0);padding:8px 14px 12px;border:1px solid color-mix(in srgb,var(--boss-accent) 65%,#16161c);box-shadow:0 4px 20px #0009;border-radius:5px}
 .boss-health-name{display:flex;justify-content:center;align-items:center;gap:8px;font-family:Georgia,serif;text-shadow:0 2px 6px black;font-size:clamp(14px,1.8vw,22px);overflow-wrap:anywhere}
 .boss-health-name svg{color:var(--boss-accent);flex:none}
-.boss-health-track{height:clamp(12px,2.1vh,23px);border:1px solid var(--boss-accent);background:#231517;box-shadow:inset 0 2px 6px #000;overflow:hidden;border-radius:2px}
+.boss-health-track{height:clamp(12px,2.1vh,23px);border:1px solid #d65b60;background:#231517;box-shadow:inset 0 2px 6px #000;overflow:hidden;border-radius:2px}
 .boss-health-fill{height:100%;background:linear-gradient(180deg,#ff8080,#a41c2b 40%,#5f101b);transition:width .65s cubic-bezier(.16,1,.3,1)}
 .boss-health[data-style=dark]{border-radius:0;border-inline:0}
-.boss-health[data-style=arcane] .boss-health-fill{background:linear-gradient(180deg,#fff8,var(--boss-accent) 45%,color-mix(in srgb,var(--boss-accent) 55%,#000))}
 .boss-preview .boss-title{padding:10px;gap:5px}
 .boss-preview .boss-portrait{max-height:180px;width:auto;max-width:100%}
 .boss-preview .boss-title h1{font-size:22px}
@@ -43,14 +42,24 @@ html.boss-presentation-host,html.boss-presentation-host body,html.boss-presentat
 .boss-intro-cards .boss-title[data-style=dark] .boss-title-copy{background:rgba(0,0,0,.38)}
 .boss-intro-cards .boss-title[data-style=arcane] .boss-title-copy{background:rgba(16,19,33,.48)}
 .boss-intro-cards>.boss-title{flex:1 1 0;animation:boss-reveal .9s cubic-bezier(.16,1,.3,1) both}
-.boss-hud{position:absolute;left:50%;width:min(92vw,1500px);transform:translateX(-50%);display:grid;gap:6px;max-height:42vh;overflow:hidden;background:transparent;pointer-events:none}
+.boss-hud{position:absolute;left:50%;width:min(82vw,1500px);transform:translateX(-50%);display:grid;gap:6px;max-height:42vh;overflow:hidden;background:transparent;pointer-events:none}
 /* The persistent HUD has no panel, backdrop, or shadow over the scene.
    Only the labelled health track itself paints a surface. */
 .boss-hud .boss-health{background:transparent;border:0;box-shadow:none;padding:0;gap:4px}
 .boss-hud .boss-health-name{text-shadow:0 1px 3px #000,0 2px 6px #000,0 0 12px #000}
 .boss-hud .boss-health-track{box-shadow:inset 0 2px 6px #000,0 2px 6px #0008}
-.boss-hud--top{top:12px}
-.boss-hud--bottom{bottom:16px}
+/* Reserve space for Owlbear's toolbars and the bottom player tray. */
+.boss-hud--top{top:clamp(56px,8vh,92px)}
+.boss-hud--bottom{bottom:clamp(100px,14vh,164px)}
+.boss-health-status{justify-self:center;max-width:100%;padding:4px 14px;border:1px solid currentColor;border-radius:5px;font-weight:700;font-size:clamp(13px,1.7vw,20px);text-align:center;line-height:1.3}
+.boss-health-status[data-health=healthy]{background:#253c30;color:#65cf86}
+.boss-health-status[data-health=light]{background:#383d26;color:#c8db6b}
+.boss-health-status[data-health=wounded]{background:#493626;color:#ffab5d}
+.boss-health-status[data-health=critical]{background:#492c35;color:#ff7979}
+.boss-health-status[data-health=defeated]{background:#dddfe3;color:#101010}
+.boss-preview .boss-health-status{font-size:13px}
+@media(max-height:500px){.boss-hud--top{top:48px}.boss-hud--bottom{bottom:75px}.boss-hud{max-height:30vh}}
+
 @keyframes boss-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes boss-reveal{from{opacity:0;transform:translateY(25px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:350px){.boss-fields{grid-template-columns:minmax(0,1fr)}}
@@ -59,3 +68,28 @@ html.boss-presentation-host,html.boss-presentation-host body,html.boss-presentat
 .boss-intro-cards>.boss-title{min-width:0;max-height:76vh;overflow:hidden}
 .boss-intro-cards>.boss-title .boss-portrait{max-height:40vh;max-width:100%}
 .boss-preview .boss-health{border-radius:4px}
+
+/* Themes change the portrait, ornament, type and title frame, never HP fill. */
+.boss-title[data-style=scifi] .boss-title-copy{border:1px solid var(--boss-accent);clip-path:polygon(4% 0,96% 0,100% 20%,100% 80%,96% 100%,4% 100%,0 80%,0 20%);background:repeating-linear-gradient(0deg,#071824b8 0 2px,#0b263ab8 2px 4px);box-shadow:inset 0 0 22px #18b8ef55}
+.boss-title[data-style=scifi] h1{font-family:system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase;text-shadow:0 0 16px var(--boss-accent)}
+.boss-title[data-style=scifi] .boss-portrait{filter:drop-shadow(0 0 16px var(--boss-accent))}
+.boss-title[data-style=robot] .boss-title-copy{border:3px double var(--boss-accent);border-inline-width:7px;background:linear-gradient(120deg,#1a2028e0,#313743c0,#171c23e0);box-shadow:inset 0 0 0 3px #0008}
+.boss-title[data-style=robot] h1{font-family:monospace;letter-spacing:.08em;text-transform:uppercase}
+.boss-title[data-style=stone] .boss-title-copy{border:4px ridge var(--boss-accent);border-radius:3px;background:linear-gradient(145deg,#45484ad9,#202124d9 48%,#37393ad9);box-shadow:inset 0 0 12px #0008}
+.boss-title[data-style=stone] h1{font-weight:800;letter-spacing:.06em;text-shadow:2px 3px #111,0 -1px #fff5}
+.boss-title[data-style=plant] .boss-title-copy{border:2px solid var(--boss-accent);border-radius:40px 8px 40px 8px;background:radial-gradient(ellipse at 50% 0,#294f31c9,#102419c9 70%);box-shadow:inset 0 0 20px #719f4055}
+.boss-title[data-style=plant] h1{font-style:italic;letter-spacing:.06em}
+.boss-title[data-style=plant] .boss-portrait{filter:drop-shadow(0 0 18px var(--boss-accent))}
+.boss-title[data-style=earth] .boss-title-copy{border-block:3px solid var(--boss-accent);border-inline:0;background:repeating-linear-gradient(170deg,#48301dc9 0 12px,#302417c9 12px 24px,#60442ac9 24px 28px);box-shadow:0 4px 14px #0008}
+.boss-title[data-style=earth] h1{font-weight:800;letter-spacing:.015em;text-shadow:2px 3px #21170d}
+.boss-title[data-style=dragon] .boss-title-copy{border:3px double var(--boss-accent);border-radius:12px 12px 28px 28px;background:radial-gradient(ellipse at 50% 100%,#6e240fc9,#1f1114d9 75%);box-shadow:0 0 20px #f27b2755}
+.boss-title[data-style=dragon] h1{font-variant:small-caps;letter-spacing:.09em;text-shadow:0 0 18px var(--boss-accent),0 3px 7px #000}
+.boss-title[data-style=demon] .boss-title-copy{border:2px solid var(--boss-accent);clip-path:polygon(0 0,12% 9%,88% 9%,100% 0,100% 86%,50% 100%,0 86%);padding-block:20px;background:radial-gradient(ellipse,#581019cf,#17070be0 75%)}
+.boss-title[data-style=demon] h1{text-transform:uppercase;letter-spacing:.075em;text-shadow:0 0 16px #f33030,0 3px 8px #000}
+.boss-title[data-style=demon] .boss-portrait{filter:drop-shadow(0 0 20px var(--boss-accent))}
+.boss-title[data-style=ghost] .boss-title-copy{border-block:1px solid var(--boss-accent);background:linear-gradient(90deg,transparent,#153b4ab3 30% 70%,transparent);box-shadow:0 0 22px #a5e9f122}
+.boss-title[data-style=ghost] h1{font-style:italic;letter-spacing:.13em;text-shadow:0 0 18px var(--boss-accent),0 0 6px #fff}
+.boss-title[data-style=ghost] .boss-portrait{filter:drop-shadow(0 0 26px var(--boss-accent)) opacity(.88)}
+.boss-title[data-style=horror] .boss-title-copy{border:1px dashed var(--boss-accent);border-radius:2px 18px 4px 12px;background:radial-gradient(ellipse,#2c122ec9,#09070ce6 75%);box-shadow:inset 0 0 24px #000a}
+.boss-title[data-style=horror] h1{letter-spacing:.09em;text-shadow:2px 1px #671a37,-2px -1px #362c69,0 0 12px #000}
+.boss-title[data-style=horror] .boss-portrait{filter:drop-shadow(0 0 22px #160918)}

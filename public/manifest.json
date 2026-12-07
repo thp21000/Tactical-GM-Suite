@@ -1,6 +1,6 @@
 {
   "name": "Tactical GM Suite",
-  "version": "0.4.77",
+  "version": "0.4.78",
   "manifest_version": 1,
   "description": "A modular tactical GM suite for Owlbear Rodeo.",
   "author": "Quentin",
@@ -16,7 +16,7 @@
   "permissions": [
     {
       "name": "autoplay",
-      "reason": "Play synchronized tracker sound effects for players and Cast without opening the Stats panel."
+      "reason": "Play synchronized tracker sound effects and boss introductions for players and Cast without opening the action panel."
     }
   ]
 }

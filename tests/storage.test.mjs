@@ -432,11 +432,16 @@ test("backup and encounter mutations recheck their scope at the final room write
  assert.ok(durations.includes('if(player.role==="GM"&&!disposed)void refresh()'));
 });
 
-import {defaultBossProfile,normalizeBossProfile,safeBossImage,activateBossesAtStart,bossIntroRemaining,visibleEncounterBosses,BOSS_KEY} from "../src/features/boss/bossModel.ts";
+import {defaultBossProfile,normalizeBossProfile,safeBossImage,activateBossesAtStart,bossIntroRemaining,visibleEncounterBosses,BOSS_KEY,bossStyles,bossStyleAccents} from "../src/features/boss/bossModel.ts";
 test("boss profile bounds presentation settings and accepts only safe HTTPS images",()=>{
  const profile=defaultBossProfile("  Dragon  ");
  assert.equal(profile.name,"Dragon");assert.equal(profile.duration,12);assert.equal(profile.position,"bottom");
  assert.deepEqual(normalizeBossProfile(profile),profile);
+ const {healthMode,...legacy}=profile;
+ assert.deepEqual(normalizeBossProfile(legacy),profile);
+ assert.equal(normalizeBossProfile({...profile,healthMode:"text"}).healthMode,"text");
+ assert.equal(normalizeBossProfile({...profile,healthMode:"invalid"}),undefined);
+ for(const style of bossStyles)assert.equal(normalizeBossProfile({...profile,style,accent:bossStyleAccents[style]}).style,style);
  for(const imageUrl of ["javascript:alert(1)","data:image/png;base64,abc","http://example.org/a.png","https://u:p@example.org/a.png","https://example.org/a\n.png"])assert.equal(normalizeBossProfile({...profile,imageUrl}),undefined);
  assert.equal(safeBossImage("https://example.org/dragon.webp"),"https://example.org/dragon.webp");
  for(const bad of [{duration:9},{duration:16},{duration:10.2},{style:"unknown"},{accent:"red"},{position:"center"},{healthBar:"true"},{version:2}])assert.equal(normalizeBossProfile({...profile,...bad}),undefined);
@@ -491,7 +496,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.77")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.78")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -500,4 +505,11 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const visual=read("src/features/boss/BossVisual.tsx");
  assert.ok(visual.includes("BossTitle=memo("));
  assert.ok(visual.includes("BossHealthBar=memo("));
+ assert.ok(visual.includes('healthState(boss.ratio,1)'));
+ assert.ok(visual.includes('t("initiative.health."+health)'));
+ assert.doesNotMatch(css,/\\.boss-health\\[data-style=[^\\]]+\\] \\.boss-health-fill/);
+ assert.match(css,/\\.boss-hud--top\\{top:clamp\\(56px/);
+ assert.match(css,/\\.boss-hud--bottom\\{bottom:clamp\\(100px/);
+ assert.ok(background.includes("introAudio.play(OBR.room.id,scene.encounter.id,scene.encounter.createdAt)"));
+ for(const style of bossStyles)assert.ok(css.includes(`data-style=${style}`)||style==="ornate");
 });
