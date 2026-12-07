@@ -96,22 +96,31 @@ html.boss-presentation-host,html.boss-presentation-host body,html.boss-presentat
 
 /* Victory is a short, transparent layer; the map and native controls stay visible. */
 .boss-victory{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;background:transparent;overflow:hidden;color:#fff;--victory-delay:0ms}
-.boss-victory-band{position:relative;width:100%;display:grid;justify-items:center;gap:8px;max-height:88vh;overflow:hidden;padding:clamp(12px,3vh,28px) 5vw;background:linear-gradient(90deg,transparent,rgba(8,7,10,.56) 24%,rgba(8,7,10,.76) 50%,rgba(8,7,10,.56) 76%,transparent);animation:boss-victory-band 5s ease both;animation-delay:var(--victory-delay)}
-.boss-victory-portrait{position:relative;display:grid;place-items:center;max-width:min(65vw,480px);width:100%;height:min(33vh,300px);isolation:isolate}
-.boss-victory-portrait>.boss-portrait{width:auto;max-width:100%;height:auto;max-height:100%;animation:boss-victory-dissolve 5s ease both;animation-delay:var(--victory-delay)}
-.boss-victory-ring{position:absolute;width:min(35vh,250px);aspect-ratio:1;border:2px solid var(--boss-accent);border-radius:50%;box-shadow:0 0 24px var(--boss-accent);animation:boss-victory-ring 5s ease-out both;animation-delay:var(--victory-delay)}
-.boss-victory-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#ffe5a7;box-shadow:0 0 9px var(--boss-accent);animation:boss-victory-spark 5s ease-out both;animation-delay:var(--victory-delay)}
-.boss-victory-copy{display:grid;justify-items:center;gap:4px;width:min(78vw,850px);text-align:center;animation:boss-victory-copy 5s ease both;animation-delay:var(--victory-delay)}
+.boss-victory-band{position:relative;width:100%;display:grid;justify-items:center;gap:8px;max-height:88vh;overflow:hidden;padding:clamp(12px,3vh,28px) 5vw;background:linear-gradient(90deg,transparent,rgba(8,7,10,.56) 24%,rgba(8,7,10,.76) 50%,rgba(8,7,10,.56) 76%,transparent);}
+.boss-victory-portrait{position:relative;display:grid;place-items:center;max-width:min(65vw,480px);width:100%;height:auto;min-height:0;isolation:isolate}
+.boss-victory-portrait>.boss-portrait{grid-area:1/1;width:auto;max-width:100%;height:auto;max-height:min(38vh,320px);}
+.boss-victory-ring{position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(35vh,250px);aspect-ratio:1;border:2px solid var(--boss-accent);border-radius:50%;box-shadow:0 0 24px var(--boss-accent);}
+.boss-victory-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#ffe5a7;box-shadow:0 0 9px var(--boss-accent);animation:boss-victory-spark 2.8s ease-out both;}
+.boss-victory-copy{display:grid;justify-items:center;gap:4px;width:min(78vw,850px);text-align:center;animation:boss-victory-copy 4s ease both;}
 .boss-victory-name{font-family:Georgia,serif;font-weight:600;font-size:clamp(19px,3vw,40px);overflow-wrap:anywhere;max-width:100%;text-shadow:0 2px 8px #000}
 .boss-victory-label{font-family:Georgia,serif;font-size:clamp(30px,5.6vw,78px);font-weight:700;letter-spacing:.12em;text-transform:uppercase;line-height:1.1;color:#ffe5a7;text-shadow:0 0 20px #c28d3c,0 3px 12px #000;overflow-wrap:anywhere;max-width:100%}
 .boss-victory-line{width:min(65vw,520px);height:1px;background:linear-gradient(90deg,transparent,#ffe5a7,transparent)}
 .boss-victory-meter{width:min(60vw,680px);margin-top:5px}
-.boss-victory-meter .boss-health-fill{width:var(--victory-health);animation:boss-victory-drain 5s ease both;animation-delay:var(--victory-delay)}
+.boss-victory-meter .boss-health-fill{width:var(--victory-health);animation:boss-victory-drain 1.2s ease both;}
 .boss-victory[data-style=scifi] .boss-victory-label,.boss-victory[data-style=robot] .boss-victory-label{font-family:monospace;letter-spacing:.08em}
 @keyframes boss-victory-band{0%{opacity:0}10%,78%{opacity:1}100%{opacity:0}}
 @keyframes boss-victory-dissolve{0%{opacity:1;transform:scale(1)}15%{opacity:1;transform:scale(1.035)}35%{opacity:.9;filter:grayscale(.85) drop-shadow(0 0 15px var(--boss-accent));transform:scale(1)}65%,100%{opacity:0;filter:grayscale(1);transform:translateY(12px) scale(.93)}}
 @keyframes boss-victory-ring{0%,12%{opacity:0;transform:scale(.7)}25%{opacity:.7}65%,100%{opacity:0;transform:scale(1.8)}}
 @keyframes boss-victory-spark{0%,20%{opacity:0;transform:translate(-50%,-50%)}30%{opacity:.9}68%,100%{opacity:0;transform:translate(var(--spark-x),var(--spark-y)) scale(.2)}}
-@keyframes boss-victory-copy{0%,18%{opacity:0;transform:translateY(8px)}35%,80%{opacity:1;transform:none}100%{opacity:0}}
-@keyframes boss-victory-drain{0%,8%{width:var(--victory-health)}24%,100%{width:0}}
+@keyframes boss-victory-copy{0%{opacity:0;transform:translateY(8px)}15%,75%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes boss-victory-drain{0%{width:var(--victory-health)}80%,100%{width:0}}
 @media(prefers-reduced-motion:reduce){.boss-victory-band,.boss-victory-copy,.boss-victory-portrait>.boss-portrait{animation:none!important}.boss-victory-ring,.boss-victory-spark{display:none}.boss-victory-meter .boss-health-fill{animation:none;width:0}}
+
+/* Explicit phases, not overlapping timelines. JS unmounts the portrait before the announcement. */
+.boss-victory[data-phase=impact] .boss-victory-portrait{animation:boss-victory-impact 1.2s ease-out both}
+.boss-victory[data-phase=dissolve] .boss-victory-portrait>.boss-portrait{animation:boss-victory-dissolve 2.8s ease both!important}
+.boss-victory[data-phase=dissolve] .boss-victory-ring{animation:boss-victory-ring 2.8s ease-out both}
+.boss-victory[data-phase=announce] .boss-victory-band{animation:boss-victory-band 4s ease both}
+.boss-victory[data-phase=announce] .boss-victory-meter .boss-health-fill,.boss-victory[data-phase=dissolve] .boss-victory-meter .boss-health-fill{width:0;animation:none}
+@keyframes boss-victory-impact{0%{opacity:0;transform:scale(.94)}25%{opacity:1;transform:scale(1.035)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.boss-victory[data-phase] .boss-victory-portrait,.boss-victory[data-phase] .boss-victory-portrait>.boss-portrait,.boss-victory[data-phase] .boss-victory-band,.boss-victory[data-phase] .boss-victory-copy{animation:none!important}.boss-victory[data-phase=dissolve] .boss-victory-portrait{opacity:.45}}

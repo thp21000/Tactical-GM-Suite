@@ -1,6 +1,6 @@
 # Mode Boss
 
-Documentation de référence — version 0.4.80.
+Documentation de référence — version 0.4.81.
 
 ## Préparer une rencontre
 
@@ -9,7 +9,7 @@ Documentation de référence — version 0.4.80.
 3. Le token est masqué, suivi comme Ennemi et ajouté à l'Initiative désactivé et masqué. Un nouveau profil reçoit le preset Ennemi du système actif ; un profil déjà configuré conserve ses trackers.
 4. Dans Boss, choisir le token, régler le nom d'affichage, le sous-titre, l'image (URL HTTPS ou image native), le style (sombre, épique, arcanique, SF, robot, pierre, plante, terre, dragon, démon, fantôme, horreur), la couleur d'accent, la durée de 10 à 15 secondes et le mode de vie (barre rouge, état qualitatif ou masqué), en haut ou en bas. Enregistrer et vérifier l'aperçu local. Un tracker PV unique avec max positif est nécessaire pour la barre.
 5. Au lancement du combat, les boss inscrits et non vaincus de la scène active deviennent visibles et actifs. Les autres participants masqués restent inactifs. Chaque client équipé avec Boss actif ouvre une présentation non interactive : apparition limitée à la fenêtre temporelle du combat, sur un bandeau noir semi-transparent dégradé (bords transparents, centre assombri), comme l'annonce Initiative. La carte reste visible. Ensuite, seuls le nom et la barre de vie en haut/bas restent en surimpression : aucun fond plein écran ni panneau opaque. La carte et ses interactions restent accessibles. La barre est toujours rouge, indépendamment du style. En mode texte, le libellé et les seuils sont ceux de l'Initiative côté joueur ; aucun chiffre de PV n'est affiché. Les marges du HUD sont adaptées à la hauteur du viewport pour dégager les menus Owlbear. Si plusieurs boss sont présents, les cartes et barres sont affichées ensemble.
-6. Une cinématique de victoire de cinq secondes se déclenche sur la transition d'un boss visible et vivant vers un boss vaincu (règles d'Initiative et PV). La portrait se dissipe, les étincelles se dispersent, le bandeau « Boss vaincu » apparaît, et la barre finale se vide si ce mode est actif. Les autres boss restent suivis ; aucune modification du token. La barre disparaît si le boss est vaincu, masqué, désactivé, retiré de Stats/Initiative ou du mode Boss, ou si le combat se termine. La suppression du mode Boss ne retire pas les statistiques ou l'inscription Initiative. Le boss n'est pas automatiquement remasqué après le combat.
+6. Une cinématique de victoire de huit secondes se déclenche sur la transition d'un boss visible et vivant vers un boss vaincu (règles d'Initiative et PV). Le portrait apparaît pendant 1,2 s, se dissipe pendant 2,8 s, puis est retiré du DOM avant que le bandeau « Boss vaincu » apparaisse pendant 4 s, et la barre finale se vide si ce mode est actif. Les autres boss restent suivis ; aucune modification du token. La barre disparaît si le boss est vaincu, masqué, désactivé, retiré de Stats/Initiative ou du mode Boss, ou si le combat se termine. La suppression du mode Boss ne retire pas les statistiques ou l'inscription Initiative. Le boss n'est pas automatiquement remasqué après le combat.
 
 ## Architecture et contraintes
 

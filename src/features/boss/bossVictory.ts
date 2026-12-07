@@ -3,7 +3,12 @@ import {defeatedForRules} from "../initiative/services/initiativeHealth.ts";
 import {normalizeBossProfile,safeBossImage,type BossCandidate} from "./bossModel.ts";
 import type {BossScene} from "./bossScene";
 export const BOSS_VICTORY_MODAL_ID="fr.quentin.tactical-gm-suite/boss-victory";
-export const BOSS_VICTORY_DURATION=5000;
+export const BOSS_VICTORY_DURATION=8000;
+export const BOSS_VICTORY_REVEAL=1200;
+export const BOSS_VICTORY_ANNOUNCE=4000;
+export function bossVictoryPhase(elapsed:number):"impact"|"dissolve"|"announce"|"done"{
+ return elapsed<BOSS_VICTORY_REVEAL?"impact":elapsed<BOSS_VICTORY_ANNOUNCE?"dissolve":elapsed<BOSS_VICTORY_DURATION?"announce":"done";
+}
 export type BossVictory={boss:BossCandidate;previousRatio?:number};
 const finiteRatio=(value:unknown):value is number=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1;
 // Baseline first snapshot; only a previously public, living boss can win a victory.

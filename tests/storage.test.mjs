@@ -496,7 +496,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.80")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.81")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -543,4 +543,9 @@ test("boss victory observes only live visible transitions, never hydration, hidi
  const dnd={...encounter,rulesSystem:"DND5E",participants:encounter.participants.map(p=>({...p,dndZeroPolicy:"keep"}))};
  kept({...scene,encounter:dnd});
  assert.deepEqual(kept({...scene,encounter:dnd,bosses:[dead]}),[]);
+});
+
+test("boss victory phases never overlap",async()=>{
+ const {bossVictoryPhase,BOSS_VICTORY_DURATION}=await import("../src/features/boss/bossVictory.ts");
+ assert.equal(bossVictoryPhase(0),"impact");assert.equal(bossVictoryPhase(1199),"impact");assert.equal(bossVictoryPhase(1200),"dissolve");assert.equal(bossVictoryPhase(3999),"dissolve");assert.equal(bossVictoryPhase(4000),"announce");assert.equal(bossVictoryPhase(7999),"announce");assert.equal(bossVictoryPhase(BOSS_VICTORY_DURATION),"done");
 });
