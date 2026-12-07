@@ -1,18 +1,20 @@
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
-import {Beer,BedDouble,Utensils,Coffee,House,Eye,BookOpen,Plus,Minus,Trash2,Save,Receipt,Edit3,ConciergeBell} from "lucide-react";
+import {Beer,BedDouble,Utensils,Coffee,House,Eye,BookOpen,Plus,Trash2,Save,Receipt,Edit3,ConciergeBell} from "lucide-react";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {useI18n} from "../../i18n";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {ModalDialog} from "../../shared/components/ModalDialog";
-import {categories,kinds,standings,MAX_ESTABLISHMENTS,MAX_ITEMS,emptyTavernLibrary,createTavern,createTavernItem,sampleTavern,formatTavernPrice,billTotal,tavernStorageKey,type TavernLibrary,type Tavern,type TavernItem,type TavernCategory} from "./tavernModel";
+import {categories,kinds,standings,MAX_ESTABLISHMENTS,MAX_ITEMS,emptyTavernLibrary,createTavern,createTavernItem,sampleTavern,formatTavernPrice,tavernStorageKey,type TavernLibrary,type Tavern,type TavernItem,type TavernCategory} from "./tavernModel";
 import {readTaverns,modifyTaverns} from "./tavernStorage";
+import {useTavernLive,TavernSharing,TavernOrders,PlayerTavern} from "./TavernLive";
+import {TavernPreview} from "./TavernPreview";
 import "../../shared/styles/coreWorkspace.css";
 import "./tavern.css";
 
 const categoryIcons={meal:Utensils,drink:Coffee,room:BedDouble,service:ConciergeBell};
-type View="info"|"menu"|"preview";
+type View="info"|"menu"|"preview"|"orders";
 export default function TavernPage({obr}:{obr:ObrReadyState}){
  const {t}=useI18n();
  const [scope,setScope]=useState<{roomId:string;gm:boolean}|null>(null);
@@ -28,10 +30,11 @@ export default function TavernPage({obr}:{obr:ObrReadyState}){
   return()=>{alive=false;off();};
  },[obr.isAvailable,obr.isReady]);
  return <div className="core-ws tavern-ws"><header className="core-ws-heading"><div><h1>{t("tavern.title")}</h1><p>{t("tavern.description")}</p></div><Beer size={23}/></header>
- {!scope?<p role="status">{t("tavern.loading")}</p>:!scope.gm?<p>{t("tavern.gmOnly")}</p>:<TavernWorkspace key={scope.roomId} roomId={scope.roomId} available={obr.isAvailable}/>}</div>;
+ {!scope?<p role="status">{t("tavern.loading")}</p>:!scope.gm?<PlayerTavern key={scope.roomId} roomId={scope.roomId}/>:<TavernWorkspace key={scope.roomId} roomId={scope.roomId} available={obr.isAvailable}/>}</div>;
 }
 function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
  const {t,language}=useI18n(),tr=(key:string)=>t("tavern."+key);
+ const liveSession=useTavernLive(roomId);
  const [lib,setLib]=useState<TavernLibrary>(emptyTavernLibrary),[loaded,setLoaded]=useState(false),[selected,setSelected]=useState(""),[view,setView]=useState<View>("info"),[category,setCategory]=useState<TavernCategory>("meal"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const live=useRef(true),pending=useRef(false);
  useEffect(()=>{
@@ -66,11 +69,13 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
    {tavern?<label>{tr("select")}<select value={tavern.id} disabled={busy} onChange={e=>setSelected(e.target.value)}>{lib.establishments.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>:<p>{tr("empty")}</p>}
    <div className="core-ws-actions"><button type="button" disabled={busy||lib.establishments.length>=MAX_ESTABLISHMENTS} onClick={()=>void add(false)}><Plus size={14}/>{tr("new")}</button><button type="button" disabled={busy||lib.establishments.length>=MAX_ESTABLISHMENTS} onClick={()=>void add(true)}><Beer size={14}/>{tr("example")}</button></div>
   </section>
-  {tavern?<><SectionTabs<View> label={tr("title")} value={view} onChange={setView} items={[{id:"info",label:tr("tab.info"),icon:<House size={16}/>},{id:"menu",label:tr("tab.menu"),icon:<BookOpen size={16}/>},{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>}]}/>
-   {view==="info"?<TavernEditor key={tavern.id+JSON.stringify({...tavern,items:undefined})} tavern={tavern} busy={busy} onSave={draft=>update(tavern.id,current=>({...draft,items:current.items}))} onRemove={()=>change(l=>({...l,establishments:l.establishments.filter(x=>x.id!==tavern.id)}))}/>:null}
-   {view!=="info"?<SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} items={catTabs} onChange={setCategory}/>:null}
-   {view==="menu"?<MenuEditor key={tavern.id+category} tavern={tavern} category={category} busy={busy} price={price} onSave={item=>update(tavern.id,x=>({...x,items:x.items.some(i=>i.id===item.id)?x.items.map(i=>i.id===item.id?item:i):[...x.items,item]}))} onRemove={id=>update(tavern.id,x=>({...x,items:x.items.filter(i=>i.id!==id)}))}/>:null}
-   {view==="preview"?<TavernPreview key={tavern.id} tavern={tavern} category={category} price={price}/>:null}
+  {available?<TavernSharing roomId={roomId} tavern={tavern} active={liveSession.host}/>:null}
+  {tavern||available?<><SectionTabs<View> label={tr("title")} value={view} onChange={setView} items={[{id:"info",label:tr("tab.info"),icon:<House size={16}/>},{id:"menu",label:tr("tab.menu"),icon:<BookOpen size={16}/>},{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>},{id:"orders",label:tr("orders"),icon:<Receipt size={16}/>} ]}/>
+   {view==="info"&&tavern?<TavernEditor key={tavern.id+JSON.stringify({...tavern,items:undefined})} tavern={tavern} busy={busy} onSave={draft=>update(tavern.id,current=>({...draft,items:current.items}))} onRemove={()=>change(l=>({...l,establishments:l.establishments.filter(x=>x.id!==tavern.id)}))}/>:null}
+   {(view==="menu"||view==="preview")&&tavern?<SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} items={catTabs} onChange={setCategory}/>:null}
+   {view==="menu"&&tavern?<MenuEditor key={tavern.id+category} tavern={tavern} category={category} busy={busy} price={price} onSave={item=>update(tavern.id,x=>({...x,items:x.items.some(i=>i.id===item.id)?x.items.map(i=>i.id===item.id?item:i):[...x.items,item]}))} onRemove={id=>update(tavern.id,x=>({...x,items:x.items.filter(i=>i.id!==id)}))}/>:null}
+   {view==="preview"&&tavern?<TavernPreview key={tavern.id} tavern={tavern} category={category} price={price}/>:null}
+   {view==="orders"?<TavernOrders roomId={roomId} orders={liveSession.orders} available={available}/>:null}
   </>:null}</>:null}
  </>;
 }
@@ -105,19 +110,5 @@ function MenuEditor({tavern,category,busy,price,onSave,onRemove}:{tavern:Tavern;
   <label className="tavern-check"><input type="checkbox" checked={draft.available} onChange={e=>patch({available:e.target.checked})}/>{tr("available")}</label>
  </div><footer className="tgm-dialog__footer"><button type="button" disabled={busy} onClick={()=>setDraft(null)}>{tr("cancel")}</button><button type="submit" disabled={busy||!draft.name.trim()||!Number.isSafeInteger(draft.price)}>{tr("save")}</button></footer></form></ModalDialog>:null}
  {confirm?<ModalDialog label={tr("delete")} onClose={()=>{if(!busy)setConfirm("");}}><div className="tgm-dialog__body"><p>{tr("confirmItem")}</p></div><footer className="tgm-dialog__footer"><button type="button" disabled={busy} onClick={()=>setConfirm("")}>{tr("cancel")}</button><button type="button" disabled={busy} onClick={()=>void onRemove(confirm).then(ok=>{if(ok)setConfirm("");})}>{tr("delete")}</button></footer></ModalDialog>:null}
- </section>;
-}
-function TavernPreview({tavern,category,price}:{tavern:Tavern;category:TavernCategory;price:(n:number)=>string}){
- const {t}=useI18n(),tr=(k:string)=>t("tavern."+k),[cart,setCart]=useState<Record<string,number>>({});
- const Icon=categoryIcons[category],items=tavern.items.filter(i=>i.category===category),lines=tavern.items.filter(i=>i.available&&(cart[i.id]??0)>0);
- const adjust=(id:string,n:number)=>setCart(c=>({...c,[id]:Math.max(0,Math.min(99,(c[id]??0)+n))}));
- return <section className="tavern-preview">
-  <header className="tavern-hero"><Beer size={32}/><small>{tr("kind."+tavern.kind)} · {tr("standing."+tavern.standing)}</small><h2>{tavern.name}</h2>{tavern.subtitle?<p>{tavern.subtitle}</p>:null}{tavern.owner?<small>{tavern.owner}</small>:null}</header>
-  {tavern.description?<p className="tavern-description">{tavern.description}</p>:null}
-  <div className="tavern-menu"><h3>{tr("category."+category)}</h3>{items.length?items.map(i=><div className="tavern-item" key={i.id}><span className="tavern-item-icon"><Icon size={20}/></span><div className="tavern-item-copy"><strong>{i.name}</strong><p>{i.description}</p><small>{i.available?price(i.price):tr("unavailable")}</small></div><button type="button" disabled={!i.available||(cart[i.id]??0)>=99} aria-label={tr("add")+" "+i.name} onClick={()=>adjust(i.id,1)}><Plus size={17}/></button></div>):<p>{tr("noItems")}</p>}</div>
-  <div className="tavern-bill"><div className="core-ws-line"><strong><Receipt size={16}/> {tr("cart")}</strong><strong>{price(billTotal(tavern.items,cart))}</strong></div>
-   {lines.length?lines.map(i=><div className="tavern-cart-line" key={i.id}><span>{cart[i.id]} × {i.name}</span><strong>{price(i.price*cart[i.id])}</strong><button type="button" aria-label={tr("remove")+" "+i.name} onClick={()=>adjust(i.id,-1)}><Minus size={14}/></button></div>):<p>{tr("cartEmpty")}</p>}
-   <button type="button" disabled={!lines.length} onClick={()=>setCart({})}>{tr("clear")}</button><p>{tr("demo")}</p>
-  </div>
  </section>;
 }

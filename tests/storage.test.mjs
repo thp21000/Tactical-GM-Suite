@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.86")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.87")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -668,4 +668,23 @@ test("tavern library validates limits, preserves currency and computes integer t
  assert.throws(()=>normalizeTavernLibrary({...lib,establishments:[{...tavern,items:[{...meal,price:-1}]}]}));
  assert.throws(()=>normalizeTavernLibrary({...lib,establishments:[{...tavern,items:[meal,meal]}]}));
  const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","a",tavernStorageKey("a")));assert.ok(!localAllowed("all","b",tavernStorageKey("a")));assert.ok(!localAllowed("stats","a",tavernStorageKey("a")));
+});
+
+
+test("tavern orders are bounded, priced by the published menu and deduplicated",async()=>{
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu,parseTavernMessage,priceOrder,insertOrder,MAX_TAVERN_BYTES}=await import("../src/features/tavern/tavernTransport.ts");
+ const now=1000000,tavern=createTavern("Inn","SP","inn"),item=createTavernItem("Stew","meal","meal");item.price=125;tavern.items=[item];
+ const menu=makeMenu("room","gm","session",tavern,now);
+ assert.deepEqual(parseTavernMessage(menu,"room",now),menu);
+ assert.equal(parseTavernMessage(menu,"other",now),undefined);
+ assert.equal(parseTavernMessage(menu,"room",menu.expiresAt),undefined);
+ assert.equal(parseTavernMessage({...menu,extra:"x".repeat(MAX_TAVERN_BYTES)},"room",now),undefined);
+ const request={v:1,type:"order",room:"room",session:"session",host:"gm",id:"order",at:now,lines:[{id:"meal",quantity:3}]};
+ assert.ok(parseTavernMessage(request,"room",now));
+ assert.equal(parseTavernMessage({...request,lines:[...request.lines,...request.lines]},"room",now),undefined);
+ const order=priceOrder(menu,request,"player","Hero",now);assert.equal(order.total,375);assert.equal(order.lines[0].price,125);
+ assert.equal(priceOrder(menu,{...request,session:"wrong"},"player","Hero",now),undefined);
+ assert.equal(priceOrder(menu,{...request,lines:[{id:"unknown",quantity:1}]},"player","Hero",now),undefined);
+ const rows=insertOrder([],order);assert.equal(rows.length,1);assert.equal(insertOrder(rows,order),rows);
 });

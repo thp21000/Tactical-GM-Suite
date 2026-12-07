@@ -1,3 +1,4 @@
+import {setupTavernBackground} from "./features/tavern/tavernBackground";
 import {setupBossBackground} from "./features/boss/bossBackground";
 import {setupAutomaticBackup} from "./core/backup/automaticBackup";
 import {setupLootBackground} from "./features/loot/setupLootBackground";
@@ -28,3 +29,5 @@ setupLootBackground();
 setupAutomaticBackup();
 
 setupBossBackground();
+
+setupTavernBackground();
