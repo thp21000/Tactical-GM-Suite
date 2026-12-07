@@ -2569,6 +2569,7 @@
   "dashboard.tool.boss": "Préparer les boss, leurs apparitions et barres de vie.",
   "boss.title": "Mode Boss",
   "boss.victory": "Boss vaincu",
+  "boss.victoryLead": "Vous avez vaincu",
   "boss.description": "Configurez la présentation et la barre de vie des boss de la scène.",
   "boss.add": "Ajouter en mode Boss",
   "boss.remove": "Retirer le mode Boss",

@@ -156,6 +156,15 @@ export function endCombat(s:Encounter):Encounter{
   const participants=sortParticipantsByInitiative(s.participants.filter(p=>!p.isDefeated),s.rulesSystem);
   return touchEncounter({...s,combatActive:false,hasStarted:false,participants,currentTurnIndex:first(participants),round:1});
 }
+// End only on an actual enemy defeat. Living reserves (even hidden or
+// inactive) keep the encounter open. Encounters without enemies are unchanged.
+export function finishIfLastEnemyDefeated(previous:Encounter,next:Encounter):Encounter{
+ if(!isCombatActive(previous)||!isCombatActive(next)||previous.id!==next.id)return next;
+ const enemies=next.participants.filter(p=>normalizeParticipantType(p.type)==="enemy");
+ if(!enemies.length||enemies.some(p=>!p.isDefeated))return next;
+ const alive=new Set(previous.participants.filter(p=>normalizeParticipantType(p.type)==="enemy"&&!p.isDefeated).map(p=>p.id));
+ return enemies.some(p=>alive.has(p.id))?endCombat(next):next;
+}
 // Native Hide disables only the hidden member, never its entire group.
 export function reconcileNativeHidden(s:Encounter,hidden:ReadonlySet<string>):Encounter{
   const participants=s.participants.map(p=>p.isActive&&p.sourceItemId&&hidden.has(p.sourceItemId)?{...p,isActive:false,updatedAt:new Date().toISOString()}:p);

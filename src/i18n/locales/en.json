@@ -2569,6 +2569,7 @@
   "dashboard.tool.boss": "Prepare bosses, cinematic introductions and health bars.",
   "boss.title": "Boss Mode",
   "boss.victory": "Boss defeated",
+  "boss.victoryLead": "You have defeated",
   "boss.description": "Configure cinematic introductions and health bars for scene bosses.",
   "boss.add": "Add as boss",
   "boss.remove": "Remove boss mode",

@@ -4,7 +4,7 @@ import {useI18n} from "../../i18n";
 import {observeBossScene,type BossScene} from "./bossScene";
 import {bossIntroRemaining,visibleEncounterBosses} from "./bossModel";
 import {BossTitle,BossHealthBar} from "./BossVisual";
-import {decodeBossVictory,BOSS_VICTORY_DURATION,BOSS_VICTORY_REVEAL,BOSS_VICTORY_ANNOUNCE} from "./bossVictory";
+import {decodeBossVictory,BOSS_VICTORY_DURATION} from "./bossVictory";
 import {BossVictoryVisual} from "./BossVictoryVisual";
 function LiveBossPresentation(){
  const {t}=useI18n();
@@ -30,12 +30,10 @@ function LiveBossPresentation(){
 
 // The dedicated victory iframe renders a bounded, already-public snapshot.
 function VictoryPresentation({event,startedAt}:{event:NonNullable<ReturnType<typeof decodeBossVictory>>["event"];startedAt:number}){
- const [elapsed,setElapsed]=useState(()=>Math.max(0,Date.now()-startedAt));
- useEffect(()=>{
-  const timers=[BOSS_VICTORY_REVEAL,BOSS_VICTORY_ANNOUNCE,BOSS_VICTORY_DURATION].map(boundary=>setTimeout(()=>setElapsed(Math.max(boundary,Date.now()-startedAt)),Math.max(0,startedAt+boundary-Date.now())));
-  return()=>timers.forEach(clearTimeout);
- },[startedAt]);
- return elapsed>=BOSS_VICTORY_DURATION?null:<BossVictoryVisual event={event} elapsed={elapsed}/>;
+ const [elapsed]=useState(()=>Math.max(0,Date.now()-startedAt));
+ const [expired,setExpired]=useState(()=>elapsed>=BOSS_VICTORY_DURATION);
+ useEffect(()=>{const timer=setTimeout(()=>setExpired(true),Math.max(0,startedAt+BOSS_VICTORY_DURATION-Date.now()));return()=>clearTimeout(timer);},[startedAt]);
+ return expired?null:<BossVictoryVisual event={event} elapsed={elapsed}/>;
 }
 export default function BossPresentation(){
  const hash=window.location.hash;

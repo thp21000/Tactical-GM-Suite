@@ -3,12 +3,8 @@ import {defeatedForRules} from "../initiative/services/initiativeHealth.ts";
 import {normalizeBossProfile,safeBossImage,type BossCandidate} from "./bossModel.ts";
 import type {BossScene} from "./bossScene";
 export const BOSS_VICTORY_MODAL_ID="fr.quentin.tactical-gm-suite/boss-victory";
-export const BOSS_VICTORY_DURATION=8000;
-export const BOSS_VICTORY_REVEAL=1200;
-export const BOSS_VICTORY_ANNOUNCE=4000;
-export function bossVictoryPhase(elapsed:number):"impact"|"dissolve"|"announce"|"done"{
- return elapsed<BOSS_VICTORY_REVEAL?"impact":elapsed<BOSS_VICTORY_ANNOUNCE?"dissolve":elapsed<BOSS_VICTORY_DURATION?"announce":"done";
-}
+export const BOSS_VICTORY_DURATION=4000;
+export const BOSS_VICTORY_TURN_DELAY=2500;
 export type BossVictory={boss:BossCandidate;previousRatio?:number};
 const finiteRatio=(value:unknown):value is number=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1;
 // Baseline first snapshot; only a previously public, living boss can win a victory.
@@ -16,12 +12,33 @@ export function createBossVictoryObserver(){
  let key:string|undefined;
  let previous=new Map<string,BossCandidate>();
  let announced=new Set<string>();
- return (scene:BossScene):BossVictory[]=>{
+ let endedAt:number|undefined;
+ let policies=new Map<string,Parameters<typeof defeatedForRules>[3]>();
+ return (scene:BossScene,now=Date.now()):BossVictory[]=>{
   const encounter=scene.encounter;
-  if(!scene.ready||!encounter||!isCombatActive(encounter)){key=undefined;previous.clear();announced.clear();return [];}
+  if(!scene.ready||!encounter){key=undefined;previous.clear();announced.clear();policies.clear();endedAt=undefined;return [];}
   const nextKey=JSON.stringify([encounter.id,encounter.createdAt]);
   const same=nextKey===key;
-  if(!same){previous.clear();announced.clear();key=nextKey;}
+  if(!same){previous.clear();announced.clear();policies.clear();key=nextKey;endedAt=undefined;}
+  if(!isCombatActive(encounter)){
+   // endCombat removes defeated participants atomically. Scene HP and room
+   // notifications can arrive in either order; accept a short bounded window.
+   endedAt??=now;
+   const victories:BossVictory[]=[];
+   if(same&&now-endedAt<=1000){
+    const retained=new Set(encounter.participants.map(p=>p.sourceItemId));
+    for(const item of scene.bosses){
+     const prior=previous.get(item.id);
+     if(!prior||retained.has(item.id)||!item.visible||!item.tracked||announced.has(item.id))continue;
+     if(!defeatedForRules(item.ratio===0,"enemy",encounter.rulesSystem??"PF2E",policies.get(item.id)))continue;
+     announced.add(item.id);previous.delete(item.id);
+     victories.push({boss:{...prior,ratio:0},previousRatio:finiteRatio(prior.ratio)?prior.ratio:undefined});
+    }
+    for(const id of retained)if(id)previous.delete(id);
+   }else{previous.clear();policies.clear();}
+   return victories;
+  }
+  endedAt=undefined;
   const participants=new Map(encounter.participants.map(p=>[p.sourceItemId,p]));
   const next=new Map<string,BossCandidate>();
   const victories:BossVictory[]=[];
@@ -30,7 +47,7 @@ export function createBossVictoryObserver(){
    if(!item.visible||!item.tracked||!p||!p.isActive||p.isHiddenFromPlayers)continue;
    const boss:BossCandidate={id:item.id,visible:true,profile:item.profile,image:item.image,ratio:item.ratio};
    const defeated=p.isDefeated||defeatedForRules(item.ratio===0,"enemy",encounter.rulesSystem??"PF2E",p.dndZeroPolicy);
-   if(!defeated){next.set(item.id,boss);continue;}
+   if(!defeated){next.set(item.id,boss);policies.set(item.id,p.dndZeroPolicy);continue;}
    const prior=previous.get(item.id);
    if(same&&prior&&!announced.has(item.id)){
     announced.add(item.id);
@@ -38,6 +55,7 @@ export function createBossVictoryObserver(){
    }
   }
   previous=next;
+  for(const id of policies.keys())if(!next.has(id))policies.delete(id);
   return victories;
  };
 }

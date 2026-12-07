@@ -496,7 +496,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.81")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.82")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -545,7 +545,50 @@ test("boss victory observes only live visible transitions, never hydration, hidi
  assert.deepEqual(kept({...scene,encounter:dnd,bosses:[dead]}),[]);
 });
 
-test("boss victory phases never overlap",async()=>{
- const {bossVictoryPhase,BOSS_VICTORY_DURATION}=await import("../src/features/boss/bossVictory.ts");
- assert.equal(bossVictoryPhase(0),"impact");assert.equal(bossVictoryPhase(1199),"impact");assert.equal(bossVictoryPhase(1200),"dissolve");assert.equal(bossVictoryPhase(3999),"dissolve");assert.equal(bossVictoryPhase(4000),"announce");assert.equal(bossVictoryPhase(7999),"announce");assert.equal(bossVictoryPhase(BOSS_VICTORY_DURATION),"done");
+
+test("last enemy defeat ends combat atomically; hidden reserves, removals and enemy-free encounters do not",async()=>{
+ const {finishIfLastEnemyDefeated,reconcileDefeated,removeParticipant}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const state=startCombat(addParticipants(createEmptyEncounter(),[
+  {name:"Hero",type:"pc",sourceItemId:"hero",initiative:30,conditions:[]},
+  {name:"Boss",type:"enemy",sourceItemId:"boss",initiative:20,conditions:[]},
+  {name:"Reserve",type:"enemy",sourceItemId:"reserve",initiative:10,isActive:false,isHiddenFromPlayers:true,conditions:[]}
+ ]));
+ const first=reconcileDefeated(state,new Map([["boss",true]]));
+ assert.equal(finishIfLastEnemyDefeated(state,first),first);
+ const last=reconcileDefeated(first,new Map([["reserve",true]]));
+ const ended=finishIfLastEnemyDefeated(first,last);
+ assert.equal(ended.combatActive,false);
+ assert.deepEqual(ended.participants.map(p=>p.sourceItemId),["hero"]);
+ const removed=removeParticipant(state,state.participants.find(p=>p.sourceItemId==="boss").id);
+ assert.equal(finishIfLastEnemyDefeated(state,removed),removed);
+ const onlyHero=startCombat(addParticipants(createEmptyEncounter(),[{name:"Hero",type:"pc",conditions:[],initiative:10}]));
+ assert.equal(finishIfLastEnemyDefeated(onlyHero,onlyHero),onlyHero);
+});
+test("final boss victory survives automatic combat end and reversed event order",async()=>{
+ const {createBossVictoryObserver}=await import("../src/features/boss/bossVictory.ts");
+ const {finishIfLastEnemyDefeated,reconcileDefeated}=await import("../src/features/initiative/services/initiativeEncounter.ts");
+ const encounter=startCombat(addParticipants(createEmptyEncounter(),[{name:"Dragon",type:"enemy",sourceItemId:"dragon",initiative:25,conditions:[]}]));
+ const dragon={id:"dragon",visible:true,tracked:true,profile:defaultBossProfile("Dragon"),image:"",ratio:.3};
+ const scene={ready:true,encounter,bosses:[dragon]};
+ const ended=finishIfLastEnemyDefeated(encounter,reconcileDefeated(encounter,new Map([["dragon",true]])));
+ const observe=createBossVictoryObserver();observe(scene,1000);
+ assert.deepEqual(observe({...scene,encounter:ended},1100),[]);
+ assert.equal(observe({...scene,encounter:ended,bosses:[{...dragon,ratio:0}]},1200).length,1);
+ assert.deepEqual(observe({...scene,encounter:ended,bosses:[{...dragon,ratio:0}]},1300),[]);
+ const manual=createBossVictoryObserver();manual(scene,1000);
+ assert.deepEqual(manual({...scene,encounter:endCombat(encounter),bosses:[{...dragon,ratio:0}]},1100),[]);
+});
+test("boss victory text and turn delay share a bounded local gate",async()=>{
+ const {BOSS_VICTORY_DURATION,BOSS_VICTORY_TURN_DELAY}=await import("../src/features/boss/bossVictory.ts");
+ const {createBossTurnGate}=await import("../src/features/boss/bossTurnGate.ts");
+ assert.equal(BOSS_VICTORY_DURATION,4000);assert.equal(BOSS_VICTORY_TURN_DELAY,2500);
+ const gate=createBossTurnGate();gate.begin();assert.equal(gate.blocked(0),true);
+ gate.finish(4000);assert.equal(gate.blocked(6499),true);assert.equal(gate.blocked(6500),false);
+ gate.begin();gate.reset();assert.equal(gate.blocked(0),false);
+ const {readFileSync}=await import("node:fs");
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const visual=read("src/features/boss/BossVictoryVisual.tsx");
+ assert.ok(visual.includes("profile.subtitle"));assert.ok(visual.includes("boss.victoryLead"));assert.ok(!visual.includes("BossPortrait"));
+ const turn=read("src/features/initiative/services/initiativeTurnPresentation.ts");
+ assert.ok(turn.indexOf("await waitForBossVictoryGate(current)")<turn.indexOf("OBR.viewport.animateTo"));
 });

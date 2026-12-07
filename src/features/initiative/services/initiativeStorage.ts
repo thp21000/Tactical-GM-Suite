@@ -10,7 +10,7 @@ import {ROOM_METADATA_KEYS,STORAGE_KEYS} from "../../../core/constants/ids";
 import {readJson,writeJson} from "../../../core/storage/localStorage";
 import type {InitiativeEncounterState} from "../initiativeTypes";
 import {createEmptyEncounter} from "./initiativeParticipants";
-import {normalizeEncounter} from "./initiativeEncounter";
+import {normalizeEncounter,finishIfLastEnemyDefeated} from "./initiativeEncounter";
 import {readInitiativeSceneSnapshot,refreshEncounterFromSnapshot,syncInitiativeItems} from "./initiativeSceneState";
 import {clearChangedTurnRange} from "../../range/services/rangeTurnModel";
 
@@ -60,7 +60,8 @@ export function mutateInitiativeState(change:(state:InitiativeEncounterState)=>I
     // Reuse a single fresh scene snapshot within this mutation only.
     const snapshot=await readInitiativeSceneSnapshot();
     const refreshed=refreshEncounterFromSnapshot(current,system,snapshot);
-    const reconciled=refreshEncounterFromSnapshot(change(refreshed),system,snapshot);
+    const completed=finishIfLastEnemyDefeated(current,refreshed);
+    const reconciled=completed!==refreshed?completed:finishIfLastEnemyDefeated(current,refreshEncounterFromSnapshot(change(refreshed),system,snapshot));
     const bossIds=new Set(snapshot?.items.filter(item=>snapshot.profiles.get(item.id)?.tracked&&readBossProfile(item.metadata)).map(item=>item.id)??[]);
     const next=clearChangedTurnRange(current,activateBossesAtStart(current,reconciled,bossIds));
     const changed=next!==current&&initiativeStateSignature(next)!==initiativeStateSignature(current);

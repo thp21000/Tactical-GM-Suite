@@ -1,5 +1,6 @@
 import {BOSS_KEY,bossIntroRemaining,visibleEncounterBosses} from "../../boss/bossModel";
 import {sceneBosses} from "../../boss/bossScene";
+import {waitForBossVictoryGate} from "../../boss/bossTurnGate";
 import {watchLocalModule} from "../../../core/modules/localModuleBackground";
 import {subscribeSceneReady} from "../../../core/obr/sdkEvents";
 import {translate} from "../../../i18n/translate";
@@ -46,6 +47,10 @@ export function setupInitiativeTurnPresentation():void{
          const bosses=visibleEncounterBosses(state,sceneBosses(await OBR.scene.items.getItems(item=>item.metadata[BOSS_KEY]!==undefined)).filter(b=>b.tracked));
          if(!current()||bosses.some(b=>bossIntroRemaining(state,b.profile.duration)>0))return;
        }
+       // Wait before moving the camera or opening a new banner. A newer turn
+       // or combat end invalidates this generation while the gate is held.
+       if(readPreferences().moduleStates[MODULE_IDS.BOSS])await waitForBossVictoryGate(current);
+       if(!current())return;
        const isGm=await OBR.player.getRole()==="GM";
        let item:Item|undefined;
        if(participant.sourceItemId){
