@@ -1,4 +1,4 @@
-import { Activity, ArrowUpRight, ChevronRight, ListOrdered, Ruler, Settings, Circle, CalendarDays, Package, Crown } from "lucide-react";
+import { Activity, ArrowUpRight, ChevronRight, ListOrdered, Ruler, Settings, Circle, CalendarDays, Package, Crown, Beer } from "lucide-react";
 import { APP_VERSION, APP_COMMIT, APP_COMMIT_SHORT } from "../../core/constants/version";
 import { moduleRegistry } from "../../core/modules/moduleRegistry";
 import { canOpenAppRoute, type ModuleStateMap } from "../../core/modules/moduleState";
@@ -8,7 +8,7 @@ import { useAppPreferences } from "../../core/preferences/AppPreferencesProvider
 import { useI18n } from "../../i18n";
 import {useDashboardSession} from "./useDashboardSession";
 import "../../shared/styles/coreWorkspace.css";
-const icons={initiative:ListOrdered,range:Ruler,stats:Activity,calendar:CalendarDays,loot:Package,boss:Crown} as const;
+const icons={initiative:ListOrdered,range:Ruler,stats:Activity,calendar:CalendarDays,loot:Package,boss:Crown,tavern:Beer} as const;
 type ToolRoute=keyof typeof icons;
 type Props={obr:ObrReadyState;moduleStates:ModuleStateMap;onNavigate:(route:AppRoute)=>void};
 export function DashboardPage({obr,moduleStates,onNavigate}:Props){

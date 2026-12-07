@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.84")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.85")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -654,4 +654,18 @@ test("initiative subscribers and boss conditions follow scene metadata",async()=
  assert.ok(store.includes("await OBR.scene.setMetadata("));
  for(const path of ["src/features/boss/bossScene.ts","src/features/stats/services/statConditionInitiativeSync.ts"]){const code=read(path);assert.ok(code.includes("subscribeToInitiativeState("));assert.ok(!code.includes("ROOM_METADATA_KEYS.INITIATIVE_STATE"));}
  assert.ok(read("src/features/initiative/services/initiativeTurnPresentation.ts").includes("initialized=false;previous=null;generation++"));
+});
+
+
+test("tavern library validates limits, preserves currency and computes integer totals",async()=>{
+ const {normalizeTavernLibrary,emptyTavernLibrary,createTavern,createTavernItem,billTotal,tavernStorageKey}=await import("../src/features/tavern/tavernModel.ts");
+ const tavern=createTavern("Inn","SP","inn-1");const meal=createTavernItem("Stew","meal","meal-1");meal.price=125;tavern.items=[meal];
+ const lib={...emptyTavernLibrary(),establishments:[tavern]};assert.deepEqual(normalizeTavernLibrary(lib),lib);
+ assert.equal(billTotal(tavern.items,{"meal-1":3}),375);
+ assert.equal(billTotal([{...meal,available:false}],{"meal-1":3}),0);
+ assert.equal(billTotal(tavern.items,{"meal-1":1000}),0);
+ assert.throws(()=>normalizeTavernLibrary({...lib,establishments:[tavern,tavern]}));
+ assert.throws(()=>normalizeTavernLibrary({...lib,establishments:[{...tavern,items:[{...meal,price:-1}]}]}));
+ assert.throws(()=>normalizeTavernLibrary({...lib,establishments:[{...tavern,items:[meal,meal]}]}));
+ const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","a",tavernStorageKey("a")));assert.ok(!localAllowed("all","b",tavernStorageKey("a")));assert.ok(!localAllowed("stats","a",tavernStorageKey("a")));
 });

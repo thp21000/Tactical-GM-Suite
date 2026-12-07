@@ -1,10 +1,10 @@
 import type {GmSuiteModule} from "../../core/modules/moduleTypes";
 import {Toggle} from "../../shared/components/Toggle";
 import {useI18n} from "../../i18n";
-import {Lock, Activity, ListOrdered, Ruler, LayoutDashboard, CalendarDays, Package,Crown} from "lucide-react";
+import {Lock, Activity, ListOrdered, Ruler, LayoutDashboard, CalendarDays, Package,Crown,Beer} from "lucide-react";
 import {MODULE_IDS} from "../../core/constants/ids";
 import "../../shared/styles/coreWorkspace.css";
-const icons:Record<string,typeof Activity>={[MODULE_IDS.CORE]:LayoutDashboard,[MODULE_IDS.INITIATIVE]:ListOrdered,[MODULE_IDS.RANGE]:Ruler,[MODULE_IDS.STATS]:Activity,[MODULE_IDS.CALENDAR]:CalendarDays,[MODULE_IDS.LOOT_TABLE]:Package,[MODULE_IDS.BOSS]:Crown};
+const icons:Record<string,typeof Activity>={[MODULE_IDS.CORE]:LayoutDashboard,[MODULE_IDS.INITIATIVE]:ListOrdered,[MODULE_IDS.RANGE]:Ruler,[MODULE_IDS.STATS]:Activity,[MODULE_IDS.CALENDAR]:CalendarDays,[MODULE_IDS.LOOT_TABLE]:Package,[MODULE_IDS.BOSS]:Crown,[MODULE_IDS.TAVERN]:Beer};
 export function ModuleCard({module,enabled,onToggle}:{module:GmSuiteModule;enabled:boolean;onToggle?:(enabled:boolean)=>void}){
  const {t}=useI18n();
  const Icon=icons[module.id]??Package;

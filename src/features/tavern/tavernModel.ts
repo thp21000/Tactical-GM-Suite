@@ -1,0 +1,39 @@
+export const categories=["meal","drink","room","service"] as const;
+export type TavernCategory=typeof categories[number];
+export const kinds=["inn","tavern","relay","brewery"] as const;
+export const standings=["poor","modest","standard","luxury"] as const;
+export type TavernItem={id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean};
+export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:typeof kinds[number];standing:typeof standings[number];currency:string;items:TavernItem[]};
+export type TavernLibrary={version:1;establishments:Tavern[]};
+export const MAX_ESTABLISHMENTS=30,MAX_ITEMS=80;
+export const tavernStorageKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/tavern-library/"+roomId;
+export const emptyTavernLibrary=():TavernLibrary=>({version:1,establishments:[]});
+const id=()=>crypto.randomUUID();
+export function createTavern(name:string,currency:string,uid=id()):Tavern{return {id:uid,name,subtitle:"",owner:"",description:"",kind:"inn",standing:"standard",currency,items:[]};}
+export function createTavernItem(name:string,category:TavernCategory,uid=id()):TavernItem{return {id:uid,name,description:"",category,price:0,available:true};}
+const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("invalid");return v as Record<string,unknown>;};
+const str=(v:unknown,max:number,required=false):string=>{if(typeof v!=="string"||v.length>max||required&&!v.trim())throw Error("invalid");return v.trim();};
+const choice=<T extends string>(v:unknown,values:readonly T[]):T=>{if(!values.includes(v as T))throw Error("invalid");return v as T;};
+const validId=(v:unknown)=>{const s=str(v,80,true);if(!/^[a-zA-Z0-9_-]+$/.test(s)||["__proto__","constructor","prototype"].includes(s))throw Error("invalid");return s;};
+const unique=<T extends {id:string}>(values:T[]):T[]=>{if(new Set(values.map(v=>v.id)).size!==values.length)throw Error("invalid");return values;};
+export function normalizeTavernLibrary(raw:unknown):TavernLibrary{
+ const lib=obj(raw);if(lib.version!==1||!Array.isArray(lib.establishments)||lib.establishments.length>MAX_ESTABLISHMENTS)throw Error("invalid");
+ return {version:1,establishments:unique(lib.establishments.map(value=>{
+  const t=obj(value);if(!Array.isArray(t.items)||t.items.length>MAX_ITEMS)throw Error("invalid");
+  return {id:validId(t.id),name:str(t.name,100,true),subtitle:str(t.subtitle,160),owner:str(t.owner,100),description:str(t.description,1000),kind:choice(t.kind,kinds),standing:choice(t.standing,standings),currency:str(t.currency,12,true),items:unique(t.items.map(value=>{
+   const i=obj(value);if(typeof i.price!=="number"||!Number.isSafeInteger(i.price)||i.price<0||i.price>100000000||typeof i.available!=="boolean")throw Error("invalid");
+   return {id:validId(i.id),name:str(i.name,100,true),description:str(i.description,500),category:choice(i.category,categories),price:i.price,available:i.available};
+  }))};
+ }))};
+}
+// Prices stored as integer hundredths; avoid floating-point accumulation.
+export function billTotal(items:readonly TavernItem[],cart:Readonly<Record<string,number>>):number{
+ return items.reduce((total,i)=>{const n=cart[i.id];return total+(i.available&&Number.isInteger(n)&&n>=1&&n<=99?i.price*n:0);},0);
+}
+export function formatTavernPrice(price:number,currency:string,language:string){return new Intl.NumberFormat(language,{maximumFractionDigits:2}).format(price/100)+" "+currency;}
+export function sampleTavern(t:(key:string)=>string):Tavern{
+ const tavern=createTavern(t("tavern.exampleName"),t("tavern.currencyDefault"));
+ tavern.subtitle=t("tavern.exampleSubtitle");tavern.owner=t("tavern.exampleOwner");tavern.description=t("tavern.exampleDescription");
+ const entries:[TavernCategory,string,number][]=[["meal","stew",500],["meal","board",300],["drink","ale",200],["drink","juice",100],["room","dorm",500],["room","room",1500],["service","bath",300],["service","stable",200]];
+ tavern.items=entries.map(([category,key,price])=>({...createTavernItem(t("tavern.sample."+key),category),description:t("tavern.sample."+key+"Desc"),price}));return tavern;
+}
