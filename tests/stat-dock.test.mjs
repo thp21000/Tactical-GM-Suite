@@ -527,8 +527,10 @@ test("module switches only allow implemented routes and keep Core available", as
  const {moduleRegistry}=await import("../src/core/modules/moduleRegistry.ts");
  const {createDefaultModuleStates,normalizeModuleStates,canOpenAppRoute,resolveAppRoute,countEnabledModules}=await import("../src/core/modules/moduleState.ts");
  const defaults=createDefaultModuleStates();
- assert.equal(countEnabledModules(defaults),7);
+ assert.equal(countEnabledModules(defaults),8);
  assert.equal(defaults.boss,true);
+ assert.equal(defaults.tavern,true);
+ assert.equal(moduleRegistry.find(m=>m.id==="tavern")?.route,"tavern");
  assert.equal(moduleRegistry.find(m=>m.id==="boss")?.route,"boss");
  const requested=Object.fromEntries(moduleRegistry.map(m=>[m.id,m.route?false:true]));
  const normalized=normalizeModuleStates(requested);
@@ -536,8 +538,9 @@ test("module switches only allow implemented routes and keep Core available", as
  assert.equal(normalized.calendar,false);
  assert.equal(normalized["loot-table"],false);
  assert.equal(normalized.boss,false);
+ assert.equal(normalized.tavern,false);
  assert.equal(countEnabledModules(normalized),1);
- for(const route of ["initiative","range","stats","calendar","loot","boss"]){
+ for(const route of ["initiative","range","stats","calendar","loot","boss","tavern"]){
    assert.equal(canOpenAppRoute(route,defaults),true);
    assert.equal(canOpenAppRoute(route,normalized),false);
    assert.equal(resolveAppRoute(route,normalized),"dashboard");
