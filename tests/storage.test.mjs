@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.94")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.95")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -789,4 +789,31 @@ test("tavern contests enforce one roll per round, GM progression, ties and stric
  assert.deepEqual(normalizeContests([g]),[g]);assert.throws(()=>normalizeContests([g,g]));assert.throws(()=>normalizeContests([{...g,players:[{...a,rolls:[7,1]},g.players[1]]}]));
  assert.ok(!JSON.stringify(publicContest({...g,secret:"INJECTED"})).includes("INJECTED"));
  const {emptyLifeRegister,emptyLife,normalizeLifeRegister}=await import("../src/features/tavern/tavernLifeModel.ts");const reg={...emptyLifeRegister(),establishments:[{...emptyLife("inn"),contests:[g]}]};assert.deepEqual(normalizeLifeRegister(reg),reg);
+});
+
+
+test("tavern immersion validates media and never publishes unused audio links",async()=>{
+ const {defaultAppearance,normalizeAppearance,normalizeAmbience,makeMediaCommand,parseMediaCommand,encodeArrival,decodeArrival,selectAmbience}=await import("../src/features/tavern/tavernMediaModel.ts");
+ const {createTavern,normalizeTavernLibrary}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu}=await import("../src/features/tavern/tavernTransport.ts");
+ const appearance={...defaultAppearance(),theme:"elven",imageUrl:"https://example.com/inn.webp",duration:8},ambience=normalizeAmbience({quiet:"https://example.com/quiet.mp3"});
+ assert.throws(()=>normalizeAppearance({...appearance,imageUrl:"javascript:alert(1)"}));assert.throws(()=>normalizeAppearance({...appearance,duration:20}));assert.throws(()=>normalizeAmbience({quiet:"https://user:pass@example.com/quiet.mp3"}));
+ assert.equal(selectAmbience(ambience,"quiet"),"https://example.com/quiet.mp3");assert.equal(selectAmbience(ambience,"full"),"");
+ const inn={...createTavern("Inn","SP","inn"),appearance,ambience};assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[inn]}).establishments[0],inn);
+ const menu=makeMenu("room","gm","session",inn,1000);assert.deepEqual(menu.tavern.appearance,appearance);assert.ok(!JSON.stringify(menu).includes("quiet.mp3"));
+ const cmd=makeMediaCommand("room","gm","cmd",{type:"arrival",name:"Inn",subtitle:"Welcome",appearance},1000);
+ assert.deepEqual(parseMediaCommand(cmd,"room",1000),cmd);assert.equal(parseMediaCommand(cmd,"other",1000),undefined);assert.equal(parseMediaCommand(cmd,"room",12000),undefined);
+ assert.deepEqual(decodeArrival(encodeArrival(cmd),1000),cmd);assert.equal(decodeArrival("#arrival=bad",1000),undefined);
+ assert.equal(parseMediaCommand({...cmd,appearance:{...appearance,imageUrl:"data:text/html,test"}},"room",1000),undefined);
+});
+
+
+test("tavern ambience owns one audio element, applies local settings and cleans stale media",async()=>{
+ const {createTavernAmbientAudio}=await import("../src/features/tavern/tavernAmbientAudio.ts");
+ const created=[];let errors=0;
+ const player=createTavernAmbientAudio(()=>{const listeners=new Map();let reject;const a={src:"",preload:"",loop:false,muted:false,volume:0,paused:false,loads:0,listeners,addEventListener(k,f){listeners.set(k,f);},removeEventListener(k){listeners.delete(k);},pause(){this.paused=true;},removeAttribute(k){if(k==="src")this.src="";},load(){this.loads++;},play(){return new Promise((_,fail)=>{reject=fail;});},fail(){reject(Error("blocked"));}};created.push(a);return a;},()=>errors++);
+ player.configure({volume:.2,muted:true});player.play("https://example.com/a.mp3");player.play("https://example.com/a.mp3");assert.equal(created.length,1);assert.equal(created[0].loop,true);assert.equal(created[0].volume,.2);assert.equal(created[0].muted,true);
+ player.play("https://example.com/b.mp3");assert.equal(created[0].paused,true);assert.equal(created[0].src,"");created[0].fail();await Promise.resolve();assert.equal(errors,0);assert.equal(created[1].paused,false);
+ player.configure({volume:.8,muted:false});assert.equal(created[1].volume,.8);assert.equal(created[1].muted,false);created[1].fail();await Promise.resolve();assert.equal(errors,1);assert.equal(created[1].loads,1);
+ player.play("https://example.com/c.mp3");player.stop();player.stop();assert.equal(created[2].loads,1);
 });

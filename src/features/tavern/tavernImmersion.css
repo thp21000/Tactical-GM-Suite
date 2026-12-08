@@ -1,0 +1,34 @@
+/* Shared palette for client menus and cinematic previews. */
+[data-tavern-theme]{--inn-accent:#e4bd7d;--inn-title:#f6d69e;--inn-bg:#241d17;--inn-panel:#493521;--inn-border:#6f5637;--inn-copy:#cab99e;--inn-font:Georgia,serif}
+[data-tavern-theme=noble]{--inn-accent:#e6c46c;--inn-title:#fff0c5;--inn-bg:#241827;--inn-panel:#493048;--inn-border:#987040;--inn-copy:#e2cbdc}
+[data-tavern-theme=dwarven]{--inn-accent:#e8a057;--inn-title:#f1d0a6;--inn-bg:#252827;--inn-panel:#3d4240;--inn-border:#8b7967;--inn-copy:#c5cfcd;--inn-font:system-ui,sans-serif}
+[data-tavern-theme=elven]{--inn-accent:#a8ddad;--inn-title:#e1f3ce;--inn-bg:#172b25;--inn-panel:#29493b;--inn-border:#668e70;--inn-copy:#c1dccb}
+[data-tavern-theme=shadow]{--inn-accent:#c7a6e8;--inn-title:#eee2ff;--inn-bg:#1b1924;--inn-panel:#342d43;--inn-border:#705989;--inn-copy:#c5b8d6}
+[data-tavern-theme=scifi]{--inn-accent:#7ad6ec;--inn-title:#e3faff;--inn-bg:#10222f;--inn-panel:#203c50;--inn-border:#467c98;--inn-copy:#b4d5e0;--inn-font:system-ui,sans-serif}
+.tavern-preview[data-tavern-theme]{background:var(--inn-bg);border-color:var(--inn-border);color:var(--inn-title)}
+.tavern-preview[data-tavern-theme] .tavern-hero{background:radial-gradient(ellipse at 50% 20%,var(--inn-panel),var(--inn-bg) 75%);border-color:var(--inn-border)}
+.tavern-preview[data-tavern-theme] .tavern-hero h2,.tavern-preview[data-tavern-theme] h3{color:var(--inn-title);font-family:var(--inn-font)}
+.tavern-preview[data-tavern-theme] p{color:var(--inn-copy)}
+.tavern-preview[data-tavern-theme] :is(.tavern-hero small,.tavern-hero svg,.tavern-item-copy small,.tavern-bill strong,.tavern-item-icon){color:var(--inn-accent)}
+.tavern-preview[data-tavern-theme] .tavern-item-icon{background:var(--inn-panel)}
+.tavern-preview[data-tavern-theme] :is(.tavern-item,.tavern-bill){border-color:var(--inn-border)}
+.tavern-preview[data-tavern-theme] .tavern-bill{background:var(--inn-bg)}
+.tavern-hero-image{width:100%;height:auto;max-height:160px;object-fit:cover;border-radius:6px}
+.tavern-arrival{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;overflow:hidden;background:transparent;color:var(--inn-title);animation:tgm-tavern-enter 8s linear both}
+.tavern-arrival-band{width:100%;padding:clamp(16px,4vh,48px) 5vw;background:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.68) 18%,rgba(0,0,0,.82) 50%,rgba(0,0,0,.68) 82%,transparent 100%);box-sizing:border-box}
+.tavern-arrival-content{display:flex;align-items:center;justify-content:center;gap:clamp(14px,3vw,44px);max-width:1100px;margin:auto;text-align:center}
+.tavern-arrival-content img{width:min(28vw,320px);max-height:36vh;object-fit:contain;border:2px solid var(--inn-accent);border-radius:8px;box-shadow:0 6px 26px #0009}
+.tavern-arrival-icon{color:var(--inn-accent);flex-shrink:0}
+.tavern-arrival-copy{min-width:0;max-width:85vw;text-shadow:0 2px 6px #000;overflow-wrap:anywhere}
+.tavern-arrival-copy h1{font-family:var(--inn-font);font-size:clamp(28px,5vw,68px);font-weight:700;line-height:1.12;color:var(--inn-title);margin:8px 0}
+.tavern-arrival-lead{font:600 clamp(12px,1.7vw,21px) system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--inn-accent);margin:0}
+.tavern-arrival-subtitle{color:var(--inn-copy);font:italic clamp(14px,2vw,24px) var(--inn-font);margin:0}
+.tavern-arrival-preview{position:relative;inset:auto;min-height:145px;border-radius:8px;background:var(--inn-bg);animation:none}
+.tavern-arrival-preview .tavern-arrival-band{padding:16px 8px}
+.tavern-arrival-preview .tavern-arrival-content{gap:10px}
+.tavern-arrival-preview .tavern-arrival-content img{width:30%;max-height:110px}
+.tavern-arrival-preview h1{font-size:clamp(18px,5vw,28px)}
+.tavern-arrival-preview .tavern-arrival-lead{font-size:10px}.tavern-arrival-preview .tavern-arrival-subtitle{font-size:12px}
+@keyframes tgm-tavern-enter{0%{opacity:0;transform:scale(.985)}10%,85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.tavern-arrival{animation:none}}
+@media(max-width:500px){.tavern-arrival-content{flex-direction:column}.tavern-arrival-preview .tavern-arrival-content{flex-direction:row}.tavern-arrival-content img{max-height:25vh;width:auto;max-width:60vw}}

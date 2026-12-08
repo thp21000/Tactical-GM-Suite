@@ -1,9 +1,10 @@
+import {normalizeAppearance,normalizeAmbience,type TavernAppearance,type TavernAmbience} from "./tavernMediaModel.ts";
 export const categories=["meal","drink","room","service"] as const;
 export type TavernCategory=typeof categories[number];
 export const kinds=["inn","tavern","relay","brewery"] as const;
 export const standings=["poor","modest","standard","luxury"] as const;
 export type TavernItem={id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;mealsIncluded?:number};
-export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:typeof kinds[number];standing:typeof standings[number];currency:string;items:TavernItem[]};
+export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:typeof kinds[number];standing:typeof standings[number];currency:string;items:TavernItem[];appearance?:TavernAppearance;ambience?:TavernAmbience};
 export type TavernLibrary={version:1;establishments:Tavern[]};
 export const MAX_ESTABLISHMENTS=30,MAX_ITEMS=80;
 export const tavernStorageKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/tavern-library/"+roomId;
@@ -20,7 +21,7 @@ export function normalizeTavernLibrary(raw:unknown):TavernLibrary{
  const lib=obj(raw);if(lib.version!==1||!Array.isArray(lib.establishments)||lib.establishments.length>MAX_ESTABLISHMENTS)throw Error("invalid");
  return {version:1,establishments:unique(lib.establishments.map(value=>{
   const t=obj(value);if(!Array.isArray(t.items)||t.items.length>MAX_ITEMS)throw Error("invalid");
-  return {id:validId(t.id),name:str(t.name,100,true),subtitle:str(t.subtitle,160),owner:str(t.owner,100),description:str(t.description,1000),kind:choice(t.kind,kinds),standing:choice(t.standing,standings),currency:str(t.currency,12,true),items:unique(t.items.map(value=>{
+  return {id:validId(t.id),name:str(t.name,100,true),subtitle:str(t.subtitle,160),owner:str(t.owner,100),description:str(t.description,1000),kind:choice(t.kind,kinds),standing:choice(t.standing,standings),currency:str(t.currency,12,true),...(t.appearance===undefined?{}:{appearance:normalizeAppearance(t.appearance)}),...(t.ambience===undefined?{}:{ambience:normalizeAmbience(t.ambience)}),items:unique(t.items.map(value=>{
    const i=obj(value);if(typeof i.price!=="number"||!Number.isSafeInteger(i.price)||i.price<0||i.price>100000000||typeof i.available!=="boolean")throw Error("invalid");
    const category=choice(i.category,categories);
    if(category==="room"&&i.roomCapacity!==undefined&&(typeof i.roomCapacity!=="number"||!Number.isInteger(i.roomCapacity)||i.roomCapacity<1||i.roomCapacity>99))throw Error("invalid");
@@ -40,3 +41,6 @@ export function sampleTavern(t:(key:string)=>string):Tavern{
  const entries:[TavernCategory,string,number][]=[["meal","stew",500],["meal","board",300],["drink","ale",200],["drink","juice",100],["room","dorm",500],["room","room",1500],["service","bath",300],["service","stable",200]];
  tavern.items=entries.map(([category,key,price])=>({...createTavernItem(t("tavern.sample."+key),category),description:t("tavern.sample."+key+"Desc"),price,...(category==="room"?{roomCapacity:key==="dorm"?6:4}:{})}));return tavern;
 }
+
+// Sound configuration is private until a GM explicitly broadcasts a selected track.
+export function publicTavern(t:Tavern):Tavern{const {ambience,...visible}=t;void ambience;return visible;}

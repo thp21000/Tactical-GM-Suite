@@ -3,6 +3,7 @@ import {useAppPreferences} from "./core/preferences/AppPreferencesProvider";
 import {useI18n} from "./i18n";
 import React,{lazy,Suspense} from "react";
 const BossPresentation=lazy(()=>import("./features/boss/BossPresentation"));
+const TavernPresentation=lazy(()=>import("./features/tavern/TavernPresentation"));
 const LootPage=lazy(()=>import("./features/loot/LootPage"));
 const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
 import ReactDOM from "react-dom/client";
@@ -34,9 +35,10 @@ function LocalModuleView({id,children}:{id:string;children:React.ReactNode}){
 function ViewLoading(){const {t}=useI18n();return <p role="status" style={{padding:12}}>{t("modules.loading")}</p>;}
 const view = new URLSearchParams(window.location.search).get("view");
 // Only the action has a permanently constrained, internally scrolling shell.
-const standalone=view==="boss-presentation"||view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
+const transparent=view==="boss-presentation"||view==="tavern-presentation";
+const standalone=transparent||view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
 if(view!=="background"&&!standalone)document.body.classList.add("tgm-action-host");
-if(view==="boss-presentation"){
+if(transparent){
   // Apply before the lazy presentation loads; avoid a themed iframe flash.
   document.documentElement.classList.add("boss-presentation-host");
   // Match the standalone Initiative iframe: forcing dark can make the browser paint an opaque canvas.
@@ -54,6 +56,8 @@ if (view === "background") {
   const page =
     view === "boss-presentation" ? (
       <BossPresentation/>
+    ) : view === "tavern-presentation" ? (
+      <TavernPresentation/>
     ) : view === "loot-gain" ? (
       <Suspense fallback={null}><LootPage gain/></Suspense>
     ) : view?.startsWith("calendar-") ? (
@@ -73,7 +77,7 @@ if (view === "background") {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>
       <AppPreferencesProvider>
-        <I18nProvider>{view==="boss-presentation"?<Suspense fallback={null}>{page}</Suspense>:<ThemeProvider><Suspense fallback={<ViewLoading/>}>{page}</Suspense></ThemeProvider>}</I18nProvider>
+        <I18nProvider>{transparent?<Suspense fallback={null}>{page}</Suspense>:<ThemeProvider><Suspense fallback={<ViewLoading/>}>{page}</Suspense></ThemeProvider>}</I18nProvider>
       </AppPreferencesProvider>
     </React.StrictMode>,
   );

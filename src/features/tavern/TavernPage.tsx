@@ -1,6 +1,7 @@
+import {TavernImmersion} from "./TavernImmersion";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
-import {Beer,BedDouble,Utensils,Coffee,House,Eye,BookOpen,Plus,Trash2,Save,Receipt,Edit3,ConciergeBell,Users} from "lucide-react";
+import {Beer,BedDouble,Utensils,Coffee,House,Eye,BookOpen,Plus,Trash2,Save,Receipt,Edit3,ConciergeBell,Users,Music} from "lucide-react";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {useI18n} from "../../i18n";
@@ -17,7 +18,7 @@ import "../../shared/styles/coreWorkspace.css";
 import "./tavern.css";
 
 const categoryIcons={meal:Utensils,drink:Coffee,room:BedDouble,service:ConciergeBell};
-type View="info"|"menu"|"preview"|"orders"|"stays"|"rest"|"life";
+type View="info"|"menu"|"preview"|"orders"|"stays"|"rest"|"life"|"immersion";
 export default function TavernPage({obr}:{obr:ObrReadyState}){
  const {t}=useI18n();
  const [scope,setScope]=useState<{roomId:string;gm:boolean}|null>(null);
@@ -73,7 +74,7 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
    <div className="core-ws-actions"><button type="button" disabled={busy||lib.establishments.length>=MAX_ESTABLISHMENTS} onClick={()=>void add(false)}><Plus size={14}/>{tr("new")}</button><button type="button" disabled={busy||lib.establishments.length>=MAX_ESTABLISHMENTS} onClick={()=>void add(true)}><Beer size={14}/>{tr("example")}</button></div>
   </section>
   {available?<TavernSharing roomId={roomId} tavern={tavern} active={liveSession.host}/>:null}
-  {tavern||available?<><SectionTabs<View> label={tr("title")} value={view} onChange={setView} items={[{id:"info",label:tr("tab.info"),icon:<House size={16}/>},{id:"menu",label:tr("tab.menu"),icon:<BookOpen size={16}/>},{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>},{id:"stays",label:tr("stays"),icon:<BedDouble size={16}/>},{id:"rest",label:tr("rest"),icon:<BedDouble size={16}/> },{id:"orders",label:tr("orders"),icon:<Receipt size={16}/>},{id:"life",label:tr("life"),icon:<Users size={16}/> } ]}/>
+  {tavern||available?<><SectionTabs<View> label={tr("title")} value={view} onChange={setView} items={[{id:"info",label:tr("tab.info"),icon:<House size={16}/>},{id:"menu",label:tr("tab.menu"),icon:<BookOpen size={16}/>},{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>},{id:"stays",label:tr("stays"),icon:<BedDouble size={16}/>},{id:"rest",label:tr("rest"),icon:<BedDouble size={16}/> },{id:"orders",label:tr("orders"),icon:<Receipt size={16}/>},{id:"life",label:tr("life"),icon:<Users size={16}/> },{id:"immersion",label:tr("immersion"),icon:<Music size={16}/> } ]}/>
    {view==="info"&&tavern?<TavernEditor key={tavern.id+JSON.stringify({...tavern,items:undefined})} tavern={tavern} busy={busy} onSave={draft=>update(tavern.id,current=>({...draft,items:current.items}))} onRemove={()=>change(l=>({...l,establishments:l.establishments.filter(x=>x.id!==tavern.id)}))}/>:null}
    {(view==="menu"||view==="preview")&&tavern?<SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} items={catTabs} onChange={setCategory}/>:null}
    {view==="menu"&&tavern?<MenuEditor key={tavern.id+category} tavern={tavern} category={category} busy={busy} price={price} onSave={item=>update(tavern.id,x=>({...x,items:x.items.some(i=>i.id===item.id)?x.items.map(i=>i.id===item.id?item:i):[...x.items,item]}))} onRemove={id=>update(tavern.id,x=>({...x,items:x.items.filter(i=>i.id!==id)}))}/>:null}
@@ -81,6 +82,7 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
    {view==="stays"&&tavern?<TavernReservations key={tavern.id} roomId={roomId} available={available} tavern={tavern}/>:null}
    {view==="rest"?<TavernRest roomId={roomId} available={available}/>:null}
    {view==="life"&&tavern?<TavernLife key={tavern.id} roomId={roomId} available={available} tavern={tavern}/>:null}
+   {view==="immersion"&&tavern?<TavernImmersion key={tavern.id+JSON.stringify([tavern.appearance,tavern.ambience])} roomId={roomId} available={available} tavern={tavern} busy={busy} onSave={(appearance,ambience)=>update(tavern.id,current=>({...current,appearance,ambience}))}/>:null}
    {view==="orders"?<TavernOrders roomId={roomId} orders={liveSession.orders} available={available}/>:null}
   </>:null}</>:null}
  </>;

@@ -1,3 +1,4 @@
+import {listenForTavernMedia,clearTavernPresentation} from "./tavernMediaLive";
 import {listenForContestMessages} from "./tavernGameLive";
 import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS} from "../../core/constants/ids";
@@ -8,7 +9,9 @@ import {TAVERN_CHANNEL,parseTavernMessage,priceOrder,orderKey} from "./tavernTra
 import {readMenu,storeMenu,readOrders,addOrder,storeResult,resultFor,sendTavern} from "./tavernLiveStorage";
 export function setupTavernBackground(){
  if(!OBR.isAvailable)return;
- OBR.onReady(()=>watchLocalModule(MODULE_IDS.TAVERN,()=>{
+ OBR.onReady(()=>{
+ clearTavernPresentation();
+ watchLocalModule(MODULE_IDS.TAVERN,()=>{
   const room=OBR.room.id;let active=true;
   const valid=()=>active&&OBR.isReady&&OBR.room.id===room&&readPreferences().moduleStates[MODULE_IDS.TAVERN]===true;
   const rates=new Map<string,number>();let queue=Promise.resolve();
@@ -47,6 +50,8 @@ export function setupTavernBackground(){
    }).catch(error=>{if(valid())console.warn("[Tavern broadcast]",error);});
   });
   const offGames=listenForContestMessages(room,valid);
-  return()=>{active=false;off();offGames();};
- }));
+  const offMedia=listenForTavernMedia(room,valid);
+  return()=>{active=false;off();offGames();offMedia();};
+ });
+ });
 }
