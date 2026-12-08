@@ -12,7 +12,7 @@ export async function modifyLife(roomId:string,tavernId:string,available:boolean
   if(!ids.has(tavernId))throw Error("scope");
   const reg=readLifeRegister(roomId),entry=reg.establishments.find(e=>e.tavernId===tavernId)??emptyLife(tavernId);
   const updated=change(entry);if(updated.tavernId!==tavernId)throw Error("scope");
-  const next=normalizeLifeRegister({version:1,establishments:[...reg.establishments.filter(e=>e.tavernId!==tavernId&&(ids.has(e.tavernId)||e.people.length||e.rumors.length)),updated]});
+  const next=normalizeLifeRegister({version:1,establishments:[...reg.establishments.filter(e=>e.tavernId!==tavernId&&(ids.has(e.tavernId)||e.people.length||e.rumors.length||e.events?.length)),updated]});
   localStorage.setItem(lifeStorageKey(roomId),JSON.stringify(next));return next;
  };
  return typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work();

@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.91")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.92")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -751,4 +751,25 @@ test("tavern roleplay stays private; only explicitly selected public rumor field
  const g=generatePerson(k=>k,()=>0,"generated");assert.equal(g.role,"visitor");assert.equal(g.present,true);
  assert.equal(generateRumor(k=>k,()=>0,"generated-r").shared,false);
  const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","a",lifeStorageKey("a")));assert.ok(!localAllowed("all","b",lifeStorageKey("a")));
+});
+
+
+test("tavern events respect context, filters, rarity and public projection",async()=>{
+ const {eventCandidates,drawEvent,createEvent,normalizeEvents,publicEventsForRows}=await import("../src/features/tavern/tavernEventModel.ts");
+ const {emptyLifeRegister,emptyLife,normalizeLifeRegister,publicEventsFor}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {createTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu,parseTavernMessage}=await import("../src/features/tavern/tavernTransport.ts");
+ const ctx={kind:"inn",standing:"modest",crowd:"empty",hour:2};
+ const candidates=eventCandidates(ctx,{});assert.ok(candidates.some(x=>x.id==="knock"));assert.ok(!candidates.some(x=>x.id==="quarrel"||x.id==="noble"||x.id==="breakfast"));
+ assert.equal(eventCandidates(ctx,{category:"festive"}).length,0);
+ const day={kind:"brewery",standing:"standard",crowd:"lively",hour:12};assert.ok(eventCandidates(day,{}).some(x=>x.id==="brewer"));
+ const unknown={...day,hour:undefined};assert.ok(eventCandidates(unknown,{}).some(x=>x.id==="breakfast"));
+ const d=drawEvent(day,{category:"trade",rarity:"common"},[],k=>k,()=>0,"event");assert.equal(d.category,"trade");assert.equal(d.rarity,"common");assert.equal(d.status,"planned");assert.equal(d.shared,false);
+ assert.equal(drawEvent(ctx,{category:"festive"},[],k=>k,()=>0,"none"),undefined);
+ const a={...createEvent("Public","a"),text:"Visible text",secret:"EVENT SECRET",status:"active",shared:true},b={...createEvent("Private","b"),text:"PRIVATE EVENT",secret:"hidden"},c={...a,id:"c",status:"resolved",shared:false};
+ assert.deepEqual(normalizeEvents([a,b,c]),[a,b,c]);assert.deepEqual(publicEventsForRows([a,b,c]),[{id:"a",title:"Public",text:"Visible text"}]);
+ assert.throws(()=>normalizeEvents([a,a]));assert.throws(()=>normalizeEvents([a,...Array.from({length:3},(_,i)=>({...a,id:"x"+i}))]));
+ const reg={...emptyLifeRegister(),establishments:[{...emptyLife("inn"),events:[a,b,c]}]};assert.deepEqual(normalizeLifeRegister(reg),reg);assert.deepEqual(normalizeLifeRegister({...reg,establishments:[emptyLife("inn")]}).establishments[0],emptyLife("inn"));
+ const menu=makeMenu("room","gm","session",createTavern("Inn","SP","inn"),1000,[],publicEventsFor(reg,"inn"));
+ assert.ok(!JSON.stringify(menu).includes("EVENT SECRET"));assert.ok(!JSON.stringify(menu).includes("PRIVATE EVENT"));assert.deepEqual(parseTavernMessage({...menu,events:[{...menu.events[0],secret:"INJECTED"}]},"room",1000),menu);
 });

@@ -56,5 +56,6 @@ export function PlayerTavern({roomId}:{roomId:string}){
  {request?<><p role="status">{tr(result?.status??"sent")}</p><div className="core-ws-actions">{!result?<button type="button" disabled={busy} onClick={()=>void send(request)}>{tr("retry")}</button>:null}<button type="button" disabled={busy} onClick={()=>{setRequest(null);setError("");}}>{tr("newOrder")}</button></div></>:null}</section>
  {menu?<><SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} onChange={setCategory} items={categories.map(id=>{const Icon=icons[id];return {id,label:tr("category."+id),icon:<Icon size={15}/>};})}/>
  {menu.rumors?.length?<section className="core-ws-surface tavern-public-rumors"><h2>{tr("lifePublicTitle")}</h2>{menu.rumors.map(r=><article key={r.id} className="tavern-life-card"><strong>{r.title}</strong><p>{r.text}</p>{r.source?<small>{r.source}</small>:null}</article>)}</section>:null}
+ {menu.events?.length?<section className="core-ws-surface tavern-public-rumors"><h2>{tr("eventPublicTitle")}</h2>{menu.events.map(e=><article key={e.id} className="tavern-life-card"><strong>{e.title}</strong><p>{e.text}</p></article>)}</section>:null}
  <TavernPreview key={menu.session} tavern={menu.tavern} category={category} price={n=>formatTavernPrice(n,menu.tavern.currency,language)} onOrder={order} busy={busy||!!request}/></>:null}</>;
 }

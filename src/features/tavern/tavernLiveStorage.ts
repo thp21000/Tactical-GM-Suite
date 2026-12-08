@@ -1,5 +1,5 @@
 import {readLifeRegister} from "./tavernLifeStorage";
-import {publicRumorsFor} from "./tavernLifeModel";
+import {publicRumorsFor,publicEventsFor} from "./tavernLifeModel";
 import OBR from "@owlbear-rodeo/sdk";
 import {TAVERN_CHANNEL,makeMenu,parseTavernMessage,insertOrder,orderKey,type PublicMenu,type TavernOrder,type OrderRequest,type OrderResult,type TavernMessage,type OrderStatus} from "./tavernTransport";
 import type {Tavern} from "./tavernModel";
@@ -30,7 +30,8 @@ export async function sendTavern(message:TavernMessage){
 }
 export async function publishMenu(room:string,tavern:Tavern){
  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();
- const menu=makeMenu(room,host,crypto.randomUUID(),tavern,Date.now(),publicRumorsFor(readLifeRegister(room),tavern.id));
+ const life=readLifeRegister(room);
+ const menu=makeMenu(room,host,crypto.randomUUID(),tavern,Date.now(),publicRumorsFor(life,tavern.id),publicEventsFor(life,tavern.id));
  await assertRole(room,"GM");
  // Persist the authoritative snapshot before any remote order can arrive.
  const old=readMenu(room,"host");storeMenu(room,"host",menu);
