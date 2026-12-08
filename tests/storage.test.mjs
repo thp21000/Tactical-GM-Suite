@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.89")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.90")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -710,4 +710,24 @@ test("tavern stays use exclusive departure, peak nightly occupancy and frozen pr
  assert.doesNotThrow(()=>assertCatalogBookings({version:1,establishments:[{...inn,items:[]}]},{version:1,bookings:rows},{...clock,day:104}));
  assert.throws(()=>assertCatalogBookings({version:1,establishments:[]},{version:1,bookings:rows},{...clock,day:104}),/bookingCatalogConflict/);
  const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","a",bookingStorageKey("a")));assert.ok(!localAllowed("all","b",bookingStorageKey("a")));
+});
+
+
+test("tavern rest is capped, requires explicit PF2e inputs, and never heals at zero HP",async()=>{
+ const {restRecovery}=await import("../src/features/tavern/tavernRestModel.ts");
+ assert.equal(restRecovery("PF2E",10,40,{level:3,constitution:2}),6);
+ assert.equal(restRecovery("PF2E",10,40,{level:3,constitution:-2}),3);
+ assert.equal(restRecovery("PF2E",39,40,{level:3,constitution:2}),1);
+ assert.equal(restRecovery("PF2E",10,40,{level:3}),undefined);
+ assert.equal(restRecovery("DND5E",10,40,{}),30);
+ assert.equal(restRecovery("DND5E",0,40,{}),undefined);
+ assert.equal(restRecovery("GENERIC",10,40,{amount:100}),30);
+ assert.equal(restRecovery("GENERIC",10,40,{amount:-1}),undefined);
+ assert.equal(restRecovery("GENERIC",40,40,{amount:1}),0);
+ const {createTavern,createTavernItem,normalizeTavernLibrary}=await import("../src/features/tavern/tavernModel.ts");
+ const {createBooking,emptyBookingRegister,bookingMeals}=await import("../src/features/tavern/tavernBookingModel.ts");
+ const inn=createTavern("Inn","SP","inn"),room={...createTavernItem("Room","room","room"),roomCapacity:3,mealsIncluded:2,price:1500};inn.items=[room];
+ const booking=createBooking(emptyBookingRegister(),inn,room,{guest:"A",start:100,nights:3,units:2},{signature:"calendar",day:100},"a","D100","D103");
+ assert.equal(bookingMeals(booking),12);assert.equal(booking.total,9000);room.mealsIncluded=5;assert.equal(bookingMeals(booking),12);
+ assert.throws(()=>normalizeTavernLibrary({version:1,establishments:[{...inn,items:[{...room,mealsIncluded:11}]}]}));
 });

@@ -2,7 +2,7 @@ export const categories=["meal","drink","room","service"] as const;
 export type TavernCategory=typeof categories[number];
 export const kinds=["inn","tavern","relay","brewery"] as const;
 export const standings=["poor","modest","standard","luxury"] as const;
-export type TavernItem={id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number};
+export type TavernItem={id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;mealsIncluded?:number};
 export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:typeof kinds[number];standing:typeof standings[number];currency:string;items:TavernItem[]};
 export type TavernLibrary={version:1;establishments:Tavern[]};
 export const MAX_ESTABLISHMENTS=30,MAX_ITEMS=80;
@@ -24,7 +24,8 @@ export function normalizeTavernLibrary(raw:unknown):TavernLibrary{
    const i=obj(value);if(typeof i.price!=="number"||!Number.isSafeInteger(i.price)||i.price<0||i.price>100000000||typeof i.available!=="boolean")throw Error("invalid");
    const category=choice(i.category,categories);
    if(category==="room"&&i.roomCapacity!==undefined&&(typeof i.roomCapacity!=="number"||!Number.isInteger(i.roomCapacity)||i.roomCapacity<1||i.roomCapacity>99))throw Error("invalid");
-   return {id:validId(i.id),name:str(i.name,100,true),description:str(i.description,500),category,price:i.price,available:i.available,...(category==="room"?{roomCapacity:(i.roomCapacity as number|undefined)??1}:{})};
+   if(category==="room"&&i.mealsIncluded!==undefined&&(typeof i.mealsIncluded!=="number"||!Number.isInteger(i.mealsIncluded)||i.mealsIncluded<0||i.mealsIncluded>10))throw Error("invalid");
+   return {id:validId(i.id),name:str(i.name,100,true),description:str(i.description,500),category,price:i.price,available:i.available,...(category==="room"?{roomCapacity:(i.roomCapacity as number|undefined)??1,...(i.mealsIncluded?{mealsIncluded:i.mealsIncluded as number}:{})}:{})};
   }))};
  }))};
 }

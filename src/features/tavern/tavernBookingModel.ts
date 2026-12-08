@@ -1,7 +1,7 @@
 import type {Tavern,TavernItem,TavernLibrary} from "./tavernModel";
 export const MAX_BOOKINGS=500,MAX_STAY_NIGHTS=365,MAX_ARRIVAL_OFFSET=365;
 export type BookingClock={signature:string;day:number};
-export type Booking={id:string;tavernId:string;itemId:string;itemName:string;guest:string;signature:string;start:number;end:number;units:number;price:number;currency:string;total:number;arrivalLabel:string;departureLabel:string;cancelled:boolean};
+export type Booking={id:string;tavernId:string;itemId:string;itemName:string;guest:string;signature:string;start:number;end:number;units:number;price:number;currency:string;total:number;arrivalLabel:string;departureLabel:string;cancelled:boolean;mealsIncluded?:number};
 export type BookingRegister={version:1;bookings:Booking[]};
 export type BookingInput={guest:string;start:number;nights:number;units:number};
 export const bookingStorageKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/tavern-bookings/"+roomId;
@@ -16,7 +16,7 @@ export function normalizeBookingRegister(raw:unknown):BookingRegister{
  const bookings:Booking[]=data.bookings.map(value=>{
   const r=record(value),id=validId(r.id),start=int(r.start,-1000000000,1000000000),end=int(r.end,start+1,start+MAX_STAY_NIGHTS),units=int(r.units,1,99),price=int(r.price,0,100000000),total=units*price*(end-start);
   if(seen.has(id)||r.total!==total||typeof r.cancelled!=="boolean")throw Error("invalid");seen.add(id);
-  return {id,tavernId:validId(r.tavernId),itemId:validId(r.itemId),itemName:text(r.itemName,100),guest:text(r.guest,100),signature:text(r.signature,8192),start,end,units,price,currency:text(r.currency,12),total,arrivalLabel:text(r.arrivalLabel,256),departureLabel:text(r.departureLabel,256),cancelled:r.cancelled};
+  return {id,tavernId:validId(r.tavernId),itemId:validId(r.itemId),itemName:text(r.itemName,100),guest:text(r.guest,100),signature:text(r.signature,8192),start,end,units,price,currency:text(r.currency,12),total,arrivalLabel:text(r.arrivalLabel,256),departureLabel:text(r.departureLabel,256),cancelled:r.cancelled,...(r.mealsIncluded===undefined?{}:{mealsIncluded:int(r.mealsIncluded,0,10)})};
  });
  return {version:1,bookings};
 }
@@ -44,7 +44,7 @@ export function createBooking(reg:BookingRegister,tavern:Tavern,item:TavernItem,
  if(reg.bookings.length>=MAX_BOOKINGS)throw Error("bookingLimit");
  const start=int(input.start,clock.day,clock.day+MAX_ARRIVAL_OFFSET),nights=int(input.nights,1,MAX_STAY_NIGHTS),units=int(input.units,1,99),end=start+nights;
  if(units>availableUnits(reg.bookings,tavern.id,item,clock.signature,start,end))throw Error("bookingConflict");
- const booking:Booking={id,tavernId:tavern.id,itemId:item.id,itemName:item.name,guest:input.guest.trim(),signature:clock.signature,start,end,units,price:item.price,currency:tavern.currency,total:item.price*units*nights,arrivalLabel,departureLabel,cancelled:false};
+ const booking:Booking={id,tavernId:tavern.id,itemId:item.id,itemName:item.name,guest:input.guest.trim(),signature:clock.signature,start,end,units,price:item.price,currency:tavern.currency,total:item.price*units*nights,arrivalLabel,departureLabel,cancelled:false,...(item.mealsIncluded?{mealsIncluded:item.mealsIncluded}:{})};
  const normalized=normalizeBookingRegister({version:1,bookings:[...reg.bookings,booking]});
  return normalized.bookings[normalized.bookings.length-1];
 }
@@ -58,3 +58,5 @@ export function assertCatalogBookings(library:TavernLibrary,reg:BookingRegister,
   if(!item||peak(rows,clock?.signature===first.signature?clock.day:-Infinity,Infinity)>(item.roomCapacity??1))throw Error("bookingCatalogConflict");
  }
 }
+
+export function bookingMeals(booking:Pick<Booking,"mealsIncluded"|"units"|"start"|"end">){return (booking.mealsIncluded??0)*booking.units*(booking.end-booking.start);}
