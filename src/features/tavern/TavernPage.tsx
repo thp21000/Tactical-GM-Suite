@@ -53,7 +53,7 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
   if(pending.current||!loaded)return false;
   pending.current=true;setBusy(true);setError("");setNotice("");
   try{const next=await modifyTaverns(roomId,valid,fn);if(live.current){setLib(next);setNotice("saved");}return true;}
-  catch(error){if(live.current)setError(error instanceof Error&&["bookingCatalogConflict","lifeCatalogConflict","eventCatalogConflict"].includes(error.message)?error.message:"error");return false;}
+  catch(error){if(live.current)setError(error instanceof Error&&["bookingCatalogConflict","lifeCatalogConflict","eventCatalogConflict","gameCatalogConflict"].includes(error.message)?error.message:"error");return false;}
   finally{pending.current=false;if(live.current)setBusy(false);}
  };
  const tavern=lib.establishments.find(x=>x.id===selected)??lib.establishments[0];

@@ -40,3 +40,5 @@
 .tavern-life-list{display:grid;gap:8px;max-height:420px;overflow:auto;scrollbar-width:thin}
 .tavern-public-rumors{min-width:0}
 .tavern-public-rumors small{font-style:italic;opacity:.8}
+
+.tavern-game-score{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;overflow-wrap:anywhere}.tavern-game-rolls{display:flex;gap:4px;flex-wrap:wrap}.tavern-game-rolls span{padding:3px 6px;border:1px solid var(--tgm-obr-border);border-radius:5px;font-variant-numeric:tabular-nums}.tavern-game-draft{display:grid;gap:8px}.tavern-game-draft .tavern-life-card{padding:7px}

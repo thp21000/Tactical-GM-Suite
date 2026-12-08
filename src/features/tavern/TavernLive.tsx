@@ -1,3 +1,4 @@
+import {PlayerContest} from "./TavernGames";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {BedDouble,Coffee,Utensils,ConciergeBell,Radio,RefreshCw,Receipt} from "lucide-react";
@@ -51,7 +52,7 @@ export function PlayerTavern({roomId}:{roomId:string}){
  const send=async(next:OrderRequest)=>{if(lock.current)return false;lock.current=true;setBusy(true);setError("");setRequest(next);try{await submitOrder(next);return true;}catch{setError("sendError");return false;}finally{lock.current=false;setBusy(false);}};
  const order=async(lines:OrderLine[])=>{if(!menu||menu.expiresAt<=Date.now()){setError("menuExpired");return false;}return send({v:1,type:"order",room:roomId,host:menu.host,session:menu.session,id:crypto.randomUUID(),at:Date.now(),lines});};
  const result=request?results.find(r=>r.id===request.id&&r.session===request.session&&r.host===request.host&&r.target===connection):undefined;
- return <><section className="core-ws-surface"><button type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={14}/> {tr("refreshMenu")}</button><p>{tr(menu?"refreshHint":"waitingMenu")}</p>
+ return <><PlayerContest roomId={roomId}/><section className="core-ws-surface"><button type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={14}/> {tr("refreshMenu")}</button><p>{tr(menu?"refreshHint":"waitingMenu")}</p>
  {error?<p role="alert" className="core-ws-error">{tr(error)}</p>:null}
  {request?<><p role="status">{tr(result?.status??"sent")}</p><div className="core-ws-actions">{!result?<button type="button" disabled={busy} onClick={()=>void send(request)}>{tr("retry")}</button>:null}<button type="button" disabled={busy} onClick={()=>{setRequest(null);setError("");}}>{tr("newOrder")}</button></div></>:null}</section>
  {menu?<><SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} onChange={setCategory} items={categories.map(id=>{const Icon=icons[id];return {id,label:tr("category."+id),icon:<Icon size={15}/>};})}/>

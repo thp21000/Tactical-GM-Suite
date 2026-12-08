@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.92")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.93")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -772,4 +772,21 @@ test("tavern events respect context, filters, rarity and public projection",asyn
  const reg={...emptyLifeRegister(),establishments:[{...emptyLife("inn"),events:[a,b,c]}]};assert.deepEqual(normalizeLifeRegister(reg),reg);assert.deepEqual(normalizeLifeRegister({...reg,establishments:[emptyLife("inn")]}).establishments[0],emptyLife("inn"));
  const menu=makeMenu("room","gm","session",createTavern("Inn","SP","inn"),1000,[],publicEventsFor(reg,"inn"));
  assert.ok(!JSON.stringify(menu).includes("EVENT SECRET"));assert.ok(!JSON.stringify(menu).includes("PRIVATE EVENT"));assert.deepEqual(parseTavernMessage({...menu,events:[{...menu.events[0],secret:"INJECTED"}]},"room",1000),menu);
+});
+
+
+test("tavern contests enforce one roll per round, GM progression, ties and strict public payload",async()=>{
+ const {createContest,createContestant,startContest,recordRoll,advanceContest,contestRanking,normalizeContests,publicContest,applyPlayerRoll}=await import("../src/features/tavern/tavernGameModel.ts");
+ const a={...createContestant("A","a"),controller:"player-a",bonus:2},b=createContestant("B","b");
+ const setup={...createContest("dice","Dice","game"),rounds:2,players:[a,b]};
+ let g=startContest(setup);assert.equal(g.round,1);assert.throws(()=>advanceContest(g));
+ assert.throws(()=>applyPlayerRoll(g,"player-b","a",1,()=>0));
+ g=applyPlayerRoll(g,"player-a","a",1,()=>0);assert.equal(g.players[0].rolls[0],1);
+ assert.throws(()=>applyPlayerRoll(g,"player-a","a",1,()=>0));assert.throws(()=>recordRoll(g,"b",7));
+ g=recordRoll(g,"b",3);g=advanceContest(g);assert.equal(g.round,2);assert.throws(()=>applyPlayerRoll(g,"player-a","a",1,()=>0));
+ g=recordRoll(recordRoll(g,"a",2),"b",4);g=advanceContest(g);assert.equal(g.status,"finished");
+ const ranks=contestRanking(g);assert.equal(ranks[0].score,7);assert.equal(ranks[0].rank,1);assert.equal(ranks[1].rank,1);
+ assert.deepEqual(normalizeContests([g]),[g]);assert.throws(()=>normalizeContests([g,g]));assert.throws(()=>normalizeContests([{...g,players:[{...a,rolls:[7,1]},g.players[1]]}]));
+ assert.ok(!JSON.stringify(publicContest({...g,secret:"INJECTED"})).includes("INJECTED"));
+ const {emptyLifeRegister,emptyLife,normalizeLifeRegister}=await import("../src/features/tavern/tavernLifeModel.ts");const reg={...emptyLifeRegister(),establishments:[{...emptyLife("inn"),contests:[g]}]};assert.deepEqual(normalizeLifeRegister(reg),reg);
 });

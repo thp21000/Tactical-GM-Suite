@@ -12,6 +12,7 @@ export async function modifyTaverns(roomId:string,valid:()=>Promise<boolean>,cha
   const life=readLifeRegister(roomId);
   if(life.establishments.some(e=>(e.people.length||e.rumors.length)&&!next.establishments.some(t=>t.id===e.tavernId)))throw Error("lifeCatalogConflict");
   if(life.establishments.some(e=>e.events?.length&&!next.establishments.some(t=>t.id===e.tavernId)))throw Error("eventCatalogConflict");
+  if(life.establishments.some(e=>e.contests?.length&&!next.establishments.some(t=>t.id===e.tavernId)))throw Error("gameCatalogConflict");
   const bookings=readBookings(roomId);
   if(bookings.bookings.length)assertCatalogBookings(next,bookings,readCampaignClock(roomId));
   localStorage.setItem(tavernStorageKey(roomId),JSON.stringify(next));return next;

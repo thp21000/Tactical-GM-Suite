@@ -1,3 +1,4 @@
+import {normalizeContests,MAX_ROOM_CONTESTS,type Contest} from "./tavernGameModel.ts";
 import {normalizeEvents,publicEventsForRows,MAX_ROOM_EVENTS,type TavernEvent} from "./tavernEventModel.ts";
 export const personRoles=["staff","regular","visitor"] as const;
 export const crowds=["empty","quiet","lively","full"] as const;
@@ -8,7 +9,7 @@ export type Truth=typeof truths[number];
 export type TavernPerson={id:string;name:string;role:PersonRole;profession:string;personality:string;mood:string;description:string;secret:string;present:boolean};
 export type TavernRumor={id:string;title:string;text:string;source:string;truth:Truth;secret:string;shared:boolean};
 export type PublicRumor=Pick<TavernRumor,"id"|"title"|"text"|"source">;
-export type TavernLifeEntry={tavernId:string;crowd:Crowd;people:TavernPerson[];rumors:TavernRumor[];events?:TavernEvent[]};
+export type TavernLifeEntry={tavernId:string;crowd:Crowd;people:TavernPerson[];rumors:TavernRumor[];events?:TavernEvent[];contests?:Contest[]};
 export type LifeRegister={version:1;establishments:TavernLifeEntry[]};
 export const MAX_PEOPLE=60,MAX_RUMORS=40,MAX_PUBLIC_RUMORS=12,MAX_LIFE_ENTRIES=250;
 export const lifeStorageKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/tavern-life/"+roomId;
@@ -31,13 +32,14 @@ function rumor(raw:unknown):TavernRumor{
 }
 export function normalizeLifeRegister(raw:unknown):LifeRegister{
  const data=rec(raw);if(data.version!==1)throw Error("invalid");
- let total=0,eventTotal=0;
+ let total=0,eventTotal=0,contestTotal=0;
  const establishments=array(data.establishments,30).map(raw=>{
   const e=rec(raw),people=array(e.people,MAX_PEOPLE).map(person),rumors=array(e.rumors,MAX_RUMORS).map(rumor);
   unique(people.map(p=>p.id));unique(rumors.map(r=>r.id));total+=people.length+rumors.length;
   if(rumors.filter(r=>r.shared).length>MAX_PUBLIC_RUMORS||total>MAX_LIFE_ENTRIES)throw Error("invalid");
   const events=e.events===undefined?[]:normalizeEvents(e.events);eventTotal+=events.length;if(eventTotal>MAX_ROOM_EVENTS)throw Error("invalid");
-  return {tavernId:id(e.tavernId),crowd:choice(e.crowd,crowds),people,rumors,...(events.length?{events}:{})};
+  const contests=e.contests===undefined?[]:normalizeContests(e.contests);contestTotal+=contests.length;if(contestTotal>MAX_ROOM_CONTESTS)throw Error("invalid");
+  return {tavernId:id(e.tavernId),crowd:choice(e.crowd,crowds),people,rumors,...(events.length?{events}:{}),...(contests.length?{contests}:{})};
  });
  unique(establishments.map(e=>e.tavernId));return {version:1,establishments};
 }

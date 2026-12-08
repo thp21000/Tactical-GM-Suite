@@ -1,3 +1,4 @@
+import {listenForContestMessages} from "./tavernGameLive";
 import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS} from "../../core/constants/ids";
 import {watchLocalModule} from "../../core/modules/localModuleBackground";
@@ -45,6 +46,7 @@ export function setupTavernBackground(){
     if(valid()&&orderKey(stored)===orderKey(order))void OBR.notification.show(translate(readPreferences().language,"tavern.orderNotice"),"INFO").catch(()=>undefined);
    }).catch(error=>{if(valid())console.warn("[Tavern broadcast]",error);});
   });
-  return()=>{active=false;off();};
+  const offGames=listenForContestMessages(room,valid);
+  return()=>{active=false;off();offGames();};
  }));
 }
