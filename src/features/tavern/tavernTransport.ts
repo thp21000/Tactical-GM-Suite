@@ -1,10 +1,11 @@
+import {normalizePublicRumors,type PublicRumor} from "./tavernLifeModel.ts";
 import {normalizeTavernLibrary,type Tavern} from "./tavernModel.ts";
 export const TAVERN_CHANNEL="fr.quentin.tactical-gm-suite/tavern/live-v1";
 export const MAX_TAVERN_BYTES=15000,SESSION_MS=2*60*60*1000,MAX_ORDERS=100;
 export type OrderLine={id:string;quantity:number};
 export type OrderStatus="received"|"accepted"|"rejected";
 type Base={v:1;room:string};
-export type PublicMenu=Base&{type:"menu";host:string;session:string;expiresAt:number;tavern:Tavern};
+export type PublicMenu=Base&{type:"menu";host:string;session:string;expiresAt:number;tavern:Tavern;rumors?:PublicRumor[]};
 export type OrderRequest=Base&{type:"order";host:string;session:string;id:string;at:number;lines:OrderLine[]};
 export type OrderResult=Base&{type:"result";host:string;session:string;id:string;target:string;status:OrderStatus};
 export type TavernMessage=PublicMenu|OrderRequest|OrderResult|(Base&{type:"request"})|(Base&{type:"close";host:string;session:string});
@@ -25,7 +26,8 @@ export function parseTavernMessage(raw:unknown,room:string,now=Date.now()):Taver
   if(raw.type==="menu"){
    if(!finite(raw.expiresAt)||raw.expiresAt<=now||raw.expiresAt>now+SESSION_MS+10000)return;
    const tavern=normalizeTavernLibrary({version:1,establishments:[raw.tavern]}).establishments[0];
-   return {...base,type:"menu",host,session,expiresAt:raw.expiresAt,tavern};
+   const rumors=raw.rumors===undefined?undefined:normalizePublicRumors(raw.rumors);
+   return {...base,type:"menu",host,session,expiresAt:raw.expiresAt,tavern,...(rumors?.length?{rumors}:{})};
   }
   if(!ids(raw.id))return;
   const id=raw.id;
@@ -36,9 +38,10 @@ export function parseTavernMessage(raw:unknown,room:string,now=Date.now()):Taver
   return {...base,type:"order",host,session,id,at:raw.at,lines};
  }catch{return;}
 }
-export function makeMenu(room:string,host:string,session:string,tavern:Tavern,now=Date.now()):PublicMenu{
+export function makeMenu(room:string,host:string,session:string,tavern:Tavern,now=Date.now(),publicRumors?:PublicRumor[]):PublicMenu{
  const clean=normalizeTavernLibrary({version:1,establishments:[tavern]}).establishments[0];
- const menu:PublicMenu={v:1,type:"menu",room,host,session,expiresAt:now+SESSION_MS,tavern:clean};
+ const rumors=publicRumors===undefined?[]:normalizePublicRumors(publicRumors);
+ const menu:PublicMenu={v:1,type:"menu",room,host,session,expiresAt:now+SESSION_MS,tavern:clean,...(rumors.length?{rumors}:{})};
  if(!parseTavernMessage(menu,room,now))throw Error("menuSize");return menu;
 }
 export function priceOrder(menu:PublicMenu,request:OrderRequest,sender:string,playerName:string,now=Date.now()):TavernOrder|undefined{

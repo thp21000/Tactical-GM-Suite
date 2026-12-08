@@ -33,3 +33,10 @@
 .tavern-stay[data-status=cancelled],.tavern-stay[data-status=ended]{opacity:.75}
 .tavern-booking-summary{display:grid;gap:5px;border-top:1px solid var(--tgm-obr-border);padding-top:8px}
 .tavern-booking-list{display:grid;gap:6px;max-height:360px;overflow:auto;scrollbar-width:thin}
+
+.tavern-life-card{display:grid;gap:6px;padding:10px;border:1px solid var(--tgm-obr-border);border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.tavern-life-card p{white-space:pre-wrap}
+.tavern-life-private{border-left:2px solid var(--tgm-obr-accent);padding-left:8px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tavern-life-list{display:grid;gap:8px;max-height:420px;overflow:auto;scrollbar-width:thin}
+.tavern-public-rumors{min-width:0}
+.tavern-public-rumors small{font-style:italic;opacity:.8}

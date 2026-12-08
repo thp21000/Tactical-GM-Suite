@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.90")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.91")'));
  assert.ok(main.includes('view==="boss-presentation"?<Suspense fallback={null}>'));
  const presentation=read("src/features/boss/BossPresentation.tsx");
  assert.ok(presentation.includes("intros.length>0?"));
@@ -730,4 +730,25 @@ test("tavern rest is capped, requires explicit PF2e inputs, and never heals at z
  const booking=createBooking(emptyBookingRegister(),inn,room,{guest:"A",start:100,nights:3,units:2},{signature:"calendar",day:100},"a","D100","D103");
  assert.equal(bookingMeals(booking),12);assert.equal(booking.total,9000);room.mealsIncluded=5;assert.equal(bookingMeals(booking),12);
  assert.throws(()=>normalizeTavernLibrary({version:1,establishments:[{...inn,items:[{...room,mealsIncluded:11}]}]}));
+});
+
+
+test("tavern roleplay stays private; only explicitly selected public rumor fields cross transport",async()=>{
+ const {emptyLifeRegister,emptyLife,createPerson,createRumor,normalizeLifeRegister,publicRumorsFor,generatePerson,generateRumor,lifeStorageKey}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {createTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu,parseTavernMessage}=await import("../src/features/tavern/tavernTransport.ts");
+ const person={...createPerson("NPC","npc"),secret:"NPC SECRET"};
+ const privateRumor={...createRumor("Private","r1"),text:"PRIVATE TEXT",secret:"PRIVATE SECRET"};
+ const publicRumor={...createRumor("Public","r2"),text:"Public text",source:"Witness",truth:"false",secret:"HIDDEN TRUTH",shared:true};
+ const life={...emptyLife("inn"),people:[person],rumors:[privateRumor,publicRumor]};const reg={...emptyLifeRegister(),establishments:[life]};
+ assert.deepEqual(normalizeLifeRegister(reg),reg);
+ assert.deepEqual(publicRumorsFor(reg,"inn"),[{id:"r2",title:"Public",text:"Public text",source:"Witness"}]);assert.deepEqual(publicRumorsFor(reg,"another"),[]);
+ const menu=makeMenu("room","gm","session",createTavern("Inn","SP","inn"),1000,publicRumorsFor(reg,"inn"));
+ const payload=JSON.stringify(menu);for(const secret of ["NPC SECRET","PRIVATE TEXT","PRIVATE SECRET","HIDDEN TRUTH","truth","shared"])assert.ok(!payload.includes(secret));
+ assert.deepEqual(parseTavernMessage({...menu,rumors:[{...menu.rumors[0],truth:"false",secret:"INJECTED"}]},"room",1000),menu);
+ assert.throws(()=>normalizeLifeRegister({...reg,establishments:[{...life,people:[person,person]}]}));
+ assert.throws(()=>normalizeLifeRegister({...reg,establishments:[{...life,rumors:Array.from({length:13},(_,i)=>({...publicRumor,id:"r"+i}))}]}));
+ const g=generatePerson(k=>k,()=>0,"generated");assert.equal(g.role,"visitor");assert.equal(g.present,true);
+ assert.equal(generateRumor(k=>k,()=>0,"generated-r").shared,false);
+ const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","a",lifeStorageKey("a")));assert.ok(!localAllowed("all","b",lifeStorageKey("a")));
 });
