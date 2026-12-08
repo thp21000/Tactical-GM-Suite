@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.97")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.98")'));
  assert.ok(main.includes('const transparent=view==="boss-presentation"||view==="tavern-presentation"'));
  assert.ok(main.includes('transparent?<Suspense fallback={null}>'));
  assert.ok(main.includes('if(transparent){'));
@@ -832,4 +832,23 @@ test("tavern audit: narrative revisions preserve cart sessions; stale menus and 
  const order=priceOrder(updated,request,"player","Hero",now);assert.deepEqual(normalizeOrders([order]),[order]);assert.throws(()=>normalizeOrders([{...order,total:1}]));assert.throws(()=>normalizeOrders([order,order]));
  const rows=Array.from({length:100},(_,i)=>({...order,id:"o"+i,status:"accepted"}));assert.throws(()=>insertOrder(rows,order));const old={...rows[0],session:"old"};assert.equal(insertOrder([old,...rows.slice(1)],order).length,100);
  const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","room",orderStorageKey("room")));assert.ok(!localAllowed("all","other",orderStorageKey("room")));
+});
+
+
+test("tavern wizard keeps old data and validates linked NPC quests and role-specific token presets",async()=>{
+ const {createTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const {emptyLife,normalizeLifeRegister,createPerson,createRumor,publicRumorsFor}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {normalizeNpcToken,normalizeQuests,createQuest,presetTokenPath}=await import("../src/features/tavern/tavernNpcModel.ts");
+ const {generateIdentity,generateRolePerson,generateMenu,removeNpc}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const old={...emptyLife("inn"),people:[createPerson("Old","old")]};assert.deepEqual(normalizeLifeRegister({version:1,establishments:[old]}).establishments[0],old);
+ const quest={...createQuest("Quest","q"),objective:"Find the key",secret:"Private quest"};
+ const token={kind:"preset",role:"staff",variant:2};assert.equal(presetTokenPath(normalizeNpcToken(token)),"assets/tavern/staff-2.svg");
+ assert.throws(()=>normalizeNpcToken({...token,variant:4}));assert.throws(()=>normalizeNpcToken({kind:"scene",itemId:"id",url:"javascript:alert(1)",width:1,height:1,mime:"image/png"}));assert.throws(()=>normalizeQuests([quest,quest]));
+ const p={...createPerson("Keeper","p"),role:"staff",token,quests:[quest]},r={...createRumor("Rumor","r"),text:"Public text",secret:"Hidden note",personId:"p",shared:true};
+ const entry={...emptyLife("inn"),people:[p],rumors:[r]};const register={version:1,establishments:[entry]};assert.deepEqual(normalizeLifeRegister(register),register);assert.deepEqual(publicRumorsFor(register,"inn"),[{id:"r",title:"Rumor",text:"Public text",source:""}]);
+ assert.throws(()=>normalizeLifeRegister({version:1,establishments:[{...entry,people:[{...p,role:"visitor"}]}]}));assert.throws(()=>normalizeLifeRegister({version:1,establishments:[{...entry,people:[]}]}));
+ const removed=removeNpc(entry,"p");assert.equal(removed.people.length,0);assert.equal(removed.rumors[0].personId,undefined);assert.equal(removed.rumors[0].secret,"Hidden note");
+ const translations=JSON.parse(readFileSync(new URL("../src/i18n/locales/fr.json",import.meta.url),"utf8")),t=k=>translations[k]??k;
+ const inn={...createTavern("Inn","PA","inn"),appearance:{theme:"elven",duration:8,imageUrl:""},standing:"luxury"};const identity=generateIdentity(inn,t,()=>0);assert.ok(identity.name.includes("Lune")&&identity.name.includes("Royal")&&identity.name.includes("Auberge"));
+ assert.equal(generateRolePerson("staff",t,()=>0,"new").profession,"Aubergiste");assert.ok(generateMenu(inn,t).some(i=>i.category==="room"));assert.ok(!generateMenu({...inn,kind:"brewery"},t).some(i=>i.category==="room"));
 });

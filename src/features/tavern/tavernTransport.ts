@@ -10,7 +10,7 @@ export type PublicMenu=Base&{type:"menu";host:string;session:string;expiresAt:nu
 export type OrderRequest=Base&{type:"order";host:string;session:string;id:string;at:number;lines:OrderLine[]};
 export type OrderResult=Base&{type:"result";host:string;session:string;id:string;target:string;status:OrderStatus};
 export type TavernMessage=PublicMenu|OrderRequest|OrderResult|(Base&{type:"request"})|(Base&{type:"close";host:string;session:string;expiresAt?:number});
-export type TavernOrder={id:string;session:string;host:string;sender:string;playerName:string;tavernName:string;currency:string;at:number;status:OrderStatus;lines:{id:string;name:string;quantity:number;price:number}[];total:number};
+export type TavernOrder={id:string;session:string;host:string;sender:string;playerName:string;tavernName:string;tavernId?:string;currency:string;at:number;status:OrderStatus;lines:{id:string;name:string;quantity:number;price:number}[];total:number};
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const text=(x:unknown,n=128):x is string=>typeof x==="string"&&x.length>0&&x.length<=n;
 const ids=(x:unknown):x is string=>text(x)&&/^[A-Za-z0-9_-]+$/.test(x);
@@ -52,7 +52,7 @@ export function priceOrder(menu:PublicMenu,request:OrderRequest,sender:string,pl
  if(menu.room!==request.room||menu.session!==request.session||menu.host!==request.host||menu.expiresAt<=now||!parseTavernMessage(request,menu.room,now))return;
  const lines:TavernOrder["lines"]=[];
  for(const line of request.lines){const item=menu.tavern.items.find(i=>i.id===line.id&&i.available);if(!item)return;lines.push({id:item.id,name:item.name,quantity:line.quantity,price:item.price});}
- return {id:request.id,session:menu.session,host:menu.host,sender,playerName:playerName.slice(0,100),tavernName:menu.tavern.name,currency:menu.tavern.currency,at:now,status:"received",lines,total:lines.reduce((n,l)=>n+l.price*l.quantity,0)};
+ return {id:request.id,session:menu.session,host:menu.host,sender,playerName:playerName.slice(0,100),tavernName:menu.tavern.name,tavernId:menu.tavern.id,currency:menu.tavern.currency,at:now,status:"received",lines,total:lines.reduce((n,l)=>n+l.price*l.quantity,0)};
 }
 export const orderKey=(order:Pick<TavernOrder,"sender"|"session"|"id">)=>JSON.stringify([order.sender,order.session,order.id]);
 export function insertOrder(rows:TavernOrder[],order:TavernOrder,activeSession=order.session):TavernOrder[]{
@@ -82,13 +82,13 @@ export function normalizeOrders(raw:unknown):TavernOrder[]{
  if(!Array.isArray(raw)||raw.length>MAX_ORDERS)throw Error("invalid");
  const seen=new Set<string>(),int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=min&&v<=max;
  return raw.map(r=>{
-  if(!record(r)||!ids(r.id)||!ids(r.session)||!text(r.host)||!text(r.sender)||typeof r.playerName!=="string"||r.playerName.length>100||!text(r.tavernName,100)||!text(r.currency,12)||!int(r.at,0,8640000000000000)||!status(r.status)||!Array.isArray(r.lines)||r.lines.length<1||r.lines.length>20)throw Error("invalid");
+  if(!record(r)||!ids(r.id)||!ids(r.session)||!text(r.host)||!text(r.sender)||typeof r.playerName!=="string"||r.playerName.length>100||!text(r.tavernName,100)||(r.tavernId!==undefined&&!ids(r.tavernId))||!text(r.currency,12)||!int(r.at,0,8640000000000000)||!status(r.status)||!Array.isArray(r.lines)||r.lines.length<1||r.lines.length>20)throw Error("invalid");
   const lineIds=new Set<string>(),lines:TavernOrder["lines"]=r.lines.map(l=>{
    if(!record(l)||!ids(l.id)||lineIds.has(l.id)||!text(l.name,100)||!int(l.quantity,1,99)||!int(l.price,0,100000000))throw Error("invalid");
    lineIds.add(l.id);return {id:l.id,name:l.name,quantity:l.quantity,price:l.price};
   });
   const total=lines.reduce((n,l)=>n+l.price*l.quantity,0);if(r.total!==total)throw Error("invalid");
-  const order:TavernOrder={id:r.id,session:r.session,host:r.host,sender:r.sender,playerName:r.playerName,tavernName:r.tavernName,currency:r.currency,at:r.at,status:r.status,lines,total};
+  const order:TavernOrder={id:r.id,session:r.session,host:r.host,sender:r.sender,playerName:r.playerName,tavernName:r.tavernName,...(r.tavernId===undefined?{}:{tavernId:r.tavernId}),currency:r.currency,at:r.at,status:r.status,lines,total};
   const key=orderKey(order);if(seen.has(key))throw Error("invalid");seen.add(key);return order;
  });
 }
