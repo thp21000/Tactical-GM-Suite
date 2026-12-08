@@ -16,8 +16,8 @@ export const MAX_PEOPLE=60,MAX_RUMORS=40,MAX_PUBLIC_RUMORS=12,MAX_LIFE_ENTRIES=2
 export const lifeStorageKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/tavern-life/"+roomId;
 export const emptyLifeRegister=():LifeRegister=>({version:1,establishments:[]});
 export const emptyLife=(tavernId:string):TavernLifeEntry=>({tavernId,crowd:"quiet",people:[],rumors:[]});
-export const createPerson=(name:string,id=crypto.randomUUID()):TavernPerson=>({id,name,role:"visitor",profession:"",personality:"",mood:"",description:"",secret:"",present:true});
-export const createRumor=(title:string,id=crypto.randomUUID()):TavernRumor=>({id,title,text:"",source:"",truth:"unknown",secret:"",shared:false});
+export const createPerson=(name:string,id:string=crypto.randomUUID()):TavernPerson=>({id,name,role:"visitor",profession:"",personality:"",mood:"",description:"",secret:"",present:true});
+export const createRumor=(title:string,id:string=crypto.randomUUID()):TavernRumor=>({id,title,text:"",source:"",truth:"unknown",secret:"",shared:false});
 const rec=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("invalid");return v as Record<string,unknown>;};
 const str=(v:unknown,max:number,required=false)=>{if(typeof v!=="string"||v.length>max||required&&!v.trim())throw Error("invalid");return v.trim();};
 const id=(v:unknown)=>{const s=str(v,80,true);if(!/^[a-zA-Z0-9_-]+$/.test(s)||["__proto__","constructor","prototype"].includes(s))throw Error("invalid");return s;};
@@ -55,11 +55,11 @@ export function publicRumorsFor(reg:LifeRegister,tavernId:string):PublicRumor[]{
 }
 const pick=<T>(values:readonly T[],rng:()=>number)=>values[Math.min(values.length-1,Math.max(0,Math.floor(rng()*values.length)))];
 type Translate=(key:string)=>string;
-export function generatePerson(t:Translate,rng=Math.random,uid=crypto.randomUUID()):TavernPerson{
+export function generatePerson(t:Translate,rng=Math.random,uid:string=crypto.randomUUID()):TavernPerson{
  const get=(key:string)=>pick(t("tavern.gen."+key).split("|"),rng);
  return {...createPerson(get("names")+" "+get("surnames"),uid),profession:get("professions"),personality:get("personalities"),mood:get("moods"),description:get("behavior"),secret:get("secrets")};
 }
-export function generateRumor(t:Translate,rng=Math.random,uid=crypto.randomUUID()):TavernRumor{
+export function generateRumor(t:Translate,rng=Math.random,uid:string=crypto.randomUUID()):TavernRumor{
  const n=pick([0,1,2,3,4,5,6,7],rng),key="tavern.gen.rumor."+n;
  return {...createRumor(t(key+".title"),uid),text:t(key+".text"),source:t("tavern.gen.rumorSource"),truth:pick(truths,rng),secret:t("tavern.gen.rumorNote")};
 }

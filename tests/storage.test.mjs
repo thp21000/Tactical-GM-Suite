@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.99")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.5.00")'));
  assert.ok(main.includes('const transparent=view==="boss-presentation"||view==="tavern-presentation"'));
  assert.ok(main.includes('transparent?<Suspense fallback={null}>'));
  assert.ok(main.includes('if(transparent){'));

@@ -21,8 +21,8 @@ export function normalizeQuests(raw:unknown):TavernQuest[]{
  if(!Array.isArray(raw)||raw.length>MAX_QUESTS)throw Error("invalid");
  const seen=new Set<string>();return raw.map(v=>{const r=rec(v),uid=id(r.id);if(seen.has(uid)||!questStatuses.includes(r.status as QuestStatus))throw Error("invalid");seen.add(uid);return {id:uid,title:str(r.title,120,true),objective:str(r.objective,1000,true),reward:str(r.reward,300),secret:str(r.secret,600),status:r.status as QuestStatus};});
 }
-export const createQuest=(title:string,id=crypto.randomUUID()):TavernQuest=>({id,title,objective:"",reward:"",secret:"",status:"open"});
-export function generateQuest(t:(k:string)=>string,rng=Math.random,uid=crypto.randomUUID()):TavernQuest{
+export const createQuest=(title:string,id:string=crypto.randomUUID()):TavernQuest=>({id,title,objective:"",reward:"",secret:"",status:"open"});
+export function generateQuest(t:(k:string)=>string,rng=Math.random,uid:string=crypto.randomUUID()):TavernQuest{
  const titles=t("tavern.gen.quest.title").split("|"),objectives=t("tavern.gen.quest.objective").split("|"),n=Math.min(titles.length-1,Math.floor(rng()*titles.length));
  return {...createQuest(titles[n],uid),objective:objectives[n]??objectives[0],reward:t("tavern.gen.quest.reward"),secret:t("tavern.gen.quest.secret")};
 }

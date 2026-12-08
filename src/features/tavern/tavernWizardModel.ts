@@ -9,7 +9,7 @@ export function generateIdentity(tavern:Tavern,t:T,rng=Math.random):Pick<Tavern,
  const subtitle=[t("tavern.gen.place.tag."+tavern.kind),t("tavern.gen.place.tag."+tavern.standing),t("tavern.gen.place.tag."+theme)].join(" ");
  return {name:name.slice(0,100),subtitle:subtitle.slice(0,160)};
 }
-export function generateRolePerson(role:PersonRole,t:T,rng=Math.random,id=crypto.randomUUID()):TavernPerson{
+export function generateRolePerson(role:PersonRole,t:T,rng=Math.random,id:string=crypto.randomUUID()):TavernPerson{
  const p=generatePerson(t,rng,id);
  return {...p,role,profession:role==="visitor"?p.profession:pick(t("tavern.gen."+role),rng)};
 }
