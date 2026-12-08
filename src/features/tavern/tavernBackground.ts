@@ -1,3 +1,4 @@
+import {listenForTavernDialogue} from "./tavernDialogueLive";
 import {listenForTavernMedia,clearTavernPresentation} from "./tavernMediaLive";
 import {listenForContestMessages} from "./tavernGameLive";
 import OBR from "@owlbear-rodeo/sdk";
@@ -52,7 +53,8 @@ export function setupTavernBackground(){
   });
   const offGames=listenForContestMessages(room,valid);
   const offMedia=listenForTavernMedia(room,valid);
-  return()=>{active=false;off();offGames();offMedia();};
+  const offDialogue=listenForTavernDialogue(room,valid);
+  return()=>{active=false;off();offGames();offMedia();offDialogue();};
  });
  });
 }

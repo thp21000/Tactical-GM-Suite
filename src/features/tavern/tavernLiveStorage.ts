@@ -37,18 +37,21 @@ export async function sendTavern(message:TavernMessage){
  if(!OBR.isReady||OBR.room.id!==message.room||!parseTavernMessage(message,message.room))throw Error("scope");
  await OBR.broadcast.sendMessage(TAVERN_CHANNEL,message,{destination:"REMOTE"});
 }
-export async function publishMenu(room:string,tavern:Tavern){
+export async function prepareMenu(room:string,tavern:Tavern,dialogueOnly=false,valid=()=>true):Promise<PublicMenu>{
  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();
+ if(!valid())throw Error("scope");
  const life=readLifeRegister(room);
  const old=readMenu(room,"host"),last=read<number>(room,"lastMenuTime",0),now=Date.now();
  const stamp=typeof last==="number"&&Number.isSafeInteger(last)&&last<=now+1000?Math.max(now,last+1):now;
- const menu=updatePublicMenu(old,makeMenu(room,host,crypto.randomUUID(),tavern,stamp,publicRumorsFor(life,tavern.id),publicEventsFor(life,tavern.id)));
+ const menu=updatePublicMenu(old,makeMenu(room,host,crypto.randomUUID(),tavern,stamp,dialogueOnly?old?.tavern.id===tavern.id?old.rumors:undefined:publicRumorsFor(life,tavern.id),dialogueOnly?old?.tavern.id===tavern.id?old.events:undefined:publicEventsFor(life,tavern.id)));
  await assertRole(room,"GM");
  // Persist the authoritative snapshot before any remote order can arrive.
- if(JSON.stringify(readMenu(room,"host"))!==JSON.stringify(old))throw Error("scope");
+ if(!valid()||JSON.stringify(readMenu(room,"host"))!==JSON.stringify(old))throw Error("scope");
+ if(dialogueOnly&&old&&menu.session===old.session&&JSON.stringify(menu.tavern)===JSON.stringify(old.tavern))return old;
  write(room,"lastMenuTime",menu.expiresAt-SESSION_MS);storeMenu(room,"host",menu);
- await sendTavern(menu);
+ return menu;
 }
+export async function publishMenu(room:string,tavern:Tavern){await sendTavern(await prepareMenu(room,tavern));}
 export async function closeMenu(room:string){
  await assertRole(room,"GM");const menu=readMenu(room,"host");
  storeMenu(room,"host",null);if(menu&&menu.host===await OBR.player.getConnectionId())await sendTavern({v:1,type:"close",room,host:menu.host,session:menu.session,expiresAt:menu.expiresAt});

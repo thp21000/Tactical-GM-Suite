@@ -4,6 +4,7 @@ import {useI18n} from "./i18n";
 import React,{lazy,Suspense} from "react";
 const BossPresentation=lazy(()=>import("./features/boss/BossPresentation"));
 const TavernPresentation=lazy(()=>import("./features/tavern/TavernPresentation"));
+const TavernDialogue=lazy(()=>import("./features/tavern/TavernDialogue"));
 const LootPage=lazy(()=>import("./features/loot/LootPage"));
 const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
 import ReactDOM from "react-dom/client";
@@ -36,7 +37,7 @@ function ViewLoading(){const {t}=useI18n();return <p role="status" style={{paddi
 const view = new URLSearchParams(window.location.search).get("view");
 // Only the action has a permanently constrained, internally scrolling shell.
 const transparent=view==="boss-presentation"||view==="tavern-presentation";
-const standalone=transparent||view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
+const standalone=transparent||view==="tavern-dialogue"||view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
 if(view!=="background"&&!standalone)document.body.classList.add("tgm-action-host");
 if(transparent){
   // Apply before the lazy presentation loads; avoid a themed iframe flash.
@@ -58,6 +59,8 @@ if (view === "background") {
       <BossPresentation/>
     ) : view === "tavern-presentation" ? (
       <TavernPresentation/>
+    ) : view === "tavern-dialogue" ? (
+      <LocalModuleView id={MODULE_IDS.TAVERN}><TavernDialogue/></LocalModuleView>
     ) : view === "loot-gain" ? (
       <Suspense fallback={null}><LootPage gain/></Suspense>
     ) : view?.startsWith("calendar-") ? (

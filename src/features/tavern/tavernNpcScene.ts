@@ -4,7 +4,7 @@ import {subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {normalizeNpcToken,presetTokenPath,type NpcToken} from "./tavernNpcModel";
 import type {TavernPerson} from "./tavernLifeModel";
-const KEY="fr.quentin.tactical-gm-suite/tavern-npc";
+import {TAVERN_NPC_KEY as KEY} from "./tavernDialogueModel";
 export type SceneTokenOption={name:string;token:Extract<NpcToken,{kind:"scene"}>};
 export function npcTokenUrl(token:NpcToken){return token.kind==="preset"?new URL(import.meta.env.BASE_URL+presetTokenPath(token),window.location.origin).href:token.url;}
 async function scoped<T>(roomId:string,work:(check:()=>void)=>Promise<T>):Promise<T>{
@@ -31,9 +31,9 @@ export function showNpcToken(roomId:string,tavernId:string,person:TavernPerson){
   const work=async()=>{
    check();const items=await OBR.scene.items.getItems();check();
    const marker=tavernId+"/"+person.id;
-   const existing=items.find(i=>isSupportedTacticalTokenItem(i)&&i.metadata[KEY]===marker)??(token.kind==="scene"?items.find(i=>i.id===token.itemId&&isSupportedTacticalTokenItem(i)):undefined);
+   const existing=items.find(i=>isSupportedTacticalTokenItem(i)&&i.metadata[KEY]===marker)??(token.kind==="scene"?items.find(i=>i.id===token.itemId&&isSupportedTacticalTokenItem(i)&&(!i.metadata[KEY]||i.metadata[KEY]===marker)):undefined);
    if(await OBR.player.getRole()!=="GM")throw Error("scope");check();
-   if(existing){if(!existing.visible)await OBR.scene.items.updateItems([existing.id],drafts=>{check();for(const i of drafts)i.visible=true;});check();return;}
+   if(existing){if(!existing.visible||existing.metadata[KEY]!==marker)await OBR.scene.items.updateItems([existing.id],drafts=>{check();for(const i of drafts){if(i.metadata[KEY]&&i.metadata[KEY]!==marker)throw Error("scope");i.visible=true;i.metadata[KEY]=marker;}});check();return;}
    const width=token.kind==="preset"?256:token.width,height=token.kind==="preset"?256:token.height;
    const [w,h]=await Promise.all([OBR.viewport.getWidth(),OBR.viewport.getHeight()]);check();
    const position=await OBR.viewport.inverseTransformPoint({x:w/2,y:h/2});check();

@@ -1,3 +1,4 @@
+import {tavernActiveKey} from "./tavernDialogueModel";
 import {TavernImmersion} from "./TavernImmersion";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -42,7 +43,7 @@ export default function TavernPage({obr}:{obr:ObrReadyState}){
 function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
  const {t,language}=useI18n(),tr=(key:string)=>t("tavern."+key);
  const liveSession=useTavernLive(roomId);
- const activeKey="fr.quentin.tactical-gm-suite/tavern-active/"+roomId;
+ const activeKey=tavernActiveKey(roomId);
  const persistActive=(id:string)=>{try{if(id)localStorage.setItem(activeKey,id);else localStorage.removeItem(activeKey);}catch{/* local navigation remains usable */}};
  const [lib,setLib]=useState<TavernLibrary>(emptyTavernLibrary),[life,setLife]=useState<LifeRegister>(emptyLifeRegister),[loaded,setLoaded]=useState(false),[selected,setSelected]=useState(""),[active,setActive]=useState(()=>{try{return localStorage.getItem(activeKey)??"";}catch{return "";}}),[mode,setMode]=useState<"library"|"wizard"|"active">("library"),[editing,setEditing]=useState<Tavern|undefined>(),[view,setView]=useState<View>("preview"),[category,setCategory]=useState<TavernCategory>("meal"),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [kind,setKind]=useState<"all"|Tavern["kind"]>("all"),[standing,setStanding]=useState<"all"|Tavern["standing"]>("all"),[style,setStyle]=useState<"all"|TavernTheme>("all");
@@ -75,7 +76,7 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
  {selected===x.id?<div className="tavern-library-details"><strong>{tr("selectedPlace")}</strong>{x.owner?<p>{tr("owner")} : {x.owner}</p>:null}{x.description?<p>{x.description}</p>:null}<p>{t("tavern.wizardNpcCount",{count:entry?.people.length??0})} · {t("tavern.wizardCount",{count:x.items.length})}</p>{entry?.people.length?<p>{tr("people")} : {entry.people.map(p=>p.name).join(", ")}</p>:null}</div>:null}
  <div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>startEdit(x)}><Edit3 size={14}/>{tr("edit")}</button><button type="button" disabled={busy} onClick={()=>activate(x.id)}><Play size={14}/>{tr(active===x.id?"activePlace":"activate")}</button></div></article>;}):<p>{tr(lib.establishments.length?"noFiltered":"empty")}</p>}
  </section>:null}
- {loaded&&mode==="active"&&tavern?<><section className="core-ws-surface"><div className="core-ws-line"><strong>{tavern.name}</strong><small>{tr("activePlace")}</small></div><div className="core-ws-actions"><button type="button" onClick={()=>setMode("library")}><ArrowLeft size={14}/>{tr("backLibrary")}</button><button type="button" onClick={()=>{persistActive("");setActive("");setMode("library");}}><Square size={14}/>{tr("deactivate")}</button></div></section>
+ {loaded&&mode==="active"&&tavern?<><section className="core-ws-surface"><div className="core-ws-line"><strong>{tavern.name}</strong><small>{tr("activePlace")}</small></div><p>{tr("dialogueReadyHint")}</p><div className="core-ws-actions"><button type="button" onClick={()=>setMode("library")}><ArrowLeft size={14}/>{tr("backLibrary")}</button><button type="button" onClick={()=>{persistActive("");setActive("");setMode("library");}}><Square size={14}/>{tr("deactivate")}</button></div></section>
  <SectionTabs<View> className="tavern-active-tabs" label={tr("title")} value={view} onChange={setView} items={[{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>},{id:"stays",label:tr("stays"),icon:<BedDouble size={16}/>},{id:"rest",label:tr("rest"),icon:<BedDouble size={16}/>},{id:"orders",label:tr("orders"),icon:<Receipt size={16}/>},{id:"life",label:tr("life"),icon:<Users size={16}/>},{id:"immersion",label:tr("immersion"),icon:<Music size={16}/>}]}/>
  {view==="preview"?<>{available?<TavernSharing roomId={roomId} tavern={tavern} active={liveSession.host}/>:null}<SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} items={catTabs} onChange={setCategory}/><TavernPreview key={tavern.id} tavern={tavern} category={category} price={price}/></>:null}
  {view==="stays"?<TavernReservations key={tavern.id} roomId={roomId} available={available} tavern={tavern}/>:null}

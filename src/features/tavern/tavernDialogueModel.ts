@@ -1,0 +1,85 @@
+import type {TavernLifeEntry,TavernPerson} from "./tavernLifeModel.ts";
+import {parseTavernMessage,type PublicMenu} from "./tavernTransport.ts";
+export const TAVERN_NPC_KEY="fr.quentin.tactical-gm-suite/tavern-npc";
+export const DIALOGUE_CHANNEL="fr.quentin.tactical-gm-suite/tavern/dialogue-v1";
+export const DIALOGUE_MODAL="fr.quentin.tactical-gm-suite/tavern/dialogue-modal";
+export const DIALOGUE_CONTEXT="fr.quentin.tactical-gm-suite/tavern/dialogue-context";
+export const DIALOGUE_TIMEOUT=8000;
+export const tavernActiveKey=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-active/"+room;
+export const topics=["intro","rumors","quests","rumor","quest","menu"] as const;
+export type Topic=typeof topics[number];
+export type Question={topic:Topic;choice?:string};
+export type Choice={id:string;title:string};
+export type Answer=
+ |{kind:"intro";name:string;profession:string;description:string;staff:boolean;rumors:boolean;quests:boolean}
+ |{kind:"choices";items:Choice[]}
+ |{kind:"story";title:string;text:string;reward?:string;status?:"open"|"active"}
+ |{kind:"menu";menu:PublicMenu}
+ |{kind:"unavailable"};
+type Base={v:1;room:string;request:string;item:string;at:number;question:Question};
+export type DialogueRequest=Base&{type:"ask";host?:string};
+export type DialogueReply=Base&{type:"reply";host:string;target:string;answer:Answer};
+export type DialogueMessage=DialogueRequest|DialogueReply;
+const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
+const text=(x:unknown,max:number,required=false):x is string=>typeof x==="string"&&x.length<=max&&(!required||!!x.trim());
+const id=(x:unknown):x is string=>text(x,128,true)&&/^[A-Za-z0-9_-]+$/.test(x);
+export function parseNpcMarker(value:unknown){
+ if(typeof value!=="string")return;
+ const [tavernId,personId,...rest]=value.split("/");
+ if(rest.length||!id(tavernId)||!id(personId)||tavernId.length>80||personId.length>80)return;
+ return {tavernId,personId};
+}
+export function normalizeQuestion(value:unknown):Question|undefined{
+ if(!record(value)||!topics.includes(value.topic as Topic))return;
+ const topic=value.topic as Topic;
+ if(topic==="rumor"||topic==="quest")return id(value.choice)?{topic,choice:value.choice}:undefined;
+ return value.choice===undefined?{topic}:undefined;
+}
+const visibleRumors=(entry:TavernLifeEntry,p:TavernPerson)=>entry.rumors.filter(r=>r.personId===p.id&&r.dialogue!==false);
+const visibleQuests=(p:TavernPerson)=>(p.quests??[]).filter(q=>q.dialogue!==false&&(q.status==="open"||q.status==="active"));
+// Only explicitly player-facing fields are projected. Never spread a private record.
+export function dialogueAnswer(entry:TavernLifeEntry,p:TavernPerson,q:Question):Exclude<Answer,{kind:"menu"}>|undefined{
+ if(!p.present)return {kind:"unavailable"};
+ const rumors=visibleRumors(entry,p),quests=visibleQuests(p);
+ switch(q.topic){
+  case "intro":return {kind:"intro",name:p.name,profession:p.profession,description:p.description,staff:p.role==="staff",rumors:rumors.length>0,quests:quests.length>0};
+  case "rumors":return {kind:"choices",items:rumors.map(r=>({id:r.id,title:r.title}))};
+  case "quests":return {kind:"choices",items:quests.map(r=>({id:r.id,title:r.title}))};
+  case "rumor":{const r=rumors.find(r=>r.id===q.choice);return r?{kind:"story",title:r.title,text:r.text}:{kind:"unavailable"};}
+  case "quest":{const r=quests.find(r=>r.id===q.choice);return r?{kind:"story",title:r.title,text:r.objective,reward:r.reward,status:r.status as "open"|"active"}:{kind:"unavailable"};}
+  case "menu":return p.role==="staff"?undefined:{kind:"unavailable"};
+ }
+}
+function normalizeAnswer(value:unknown,question:Question,room:string,host:string,now:number):Answer|undefined{
+ if(!record(value))return;
+ if(value.kind==="unavailable")return {kind:"unavailable"};
+ if(question.topic==="intro"&&value.kind==="intro"&&text(value.name,100,true)&&text(value.profession,100)&&text(value.description,500)&&typeof value.staff==="boolean"&&typeof value.rumors==="boolean"&&typeof value.quests==="boolean")
+  return {kind:"intro",name:value.name,profession:value.profession,description:value.description,staff:value.staff,rumors:value.rumors,quests:value.quests};
+ if((question.topic==="rumors"||question.topic==="quests")&&value.kind==="choices"&&Array.isArray(value.items)&&value.items.length<=(question.topic==="quests"?10:40)){
+  const items:Choice[]=[],seen=new Set<string>();
+  for(const item of value.items){if(!record(item)||!id(item.id)||!text(item.title,120,true)||seen.has(item.id))return;seen.add(item.id);items.push({id:item.id,title:item.title});}
+  return {kind:"choices",items};
+ }
+ if((question.topic==="rumor"||question.topic==="quest")&&value.kind==="story"&&text(value.title,120,true)&&text(value.text,question.topic==="quest"?1000:600,true)){
+  if(question.topic==="rumor")return {kind:"story",title:value.title,text:value.text};
+  if(text(value.reward,300)&&(value.status==="open"||value.status==="active"))return {kind:"story",title:value.title,text:value.text,reward:value.reward,status:value.status};
+ }
+ if(question.topic==="menu"&&value.kind==="menu"){
+  const m=parseTavernMessage(value.menu,room,now);
+  if(m?.type==="menu"&&m.host===host){const {rumors,events,...menu}=m;void rumors;void events;return {kind:"menu",menu};}
+ }
+}
+export function parseDialogueMessage(raw:unknown,room:string,now=Date.now()):DialogueMessage|undefined{
+ try{
+  if(!record(raw)||raw.v!==1||raw.room!==room||!id(raw.request)||!text(raw.item,128,true)||typeof raw.at!=="number"||!Number.isSafeInteger(raw.at)||Math.abs(now-raw.at)>15000||new TextEncoder().encode(JSON.stringify(raw)).byteLength>16000)return;
+  const question=normalizeQuestion(raw.question);if(!question)return;
+  const base={v:1 as const,room,request:raw.request,item:raw.item,at:raw.at,question};
+  if(raw.type==="ask"&&(raw.host===undefined||text(raw.host,128,true)))return {...base,type:"ask",...(raw.host===undefined?{}:{host:raw.host})};
+  if(raw.type==="reply"&&text(raw.host,128,true)&&text(raw.target,128,true)){
+   const answer=normalizeAnswer(raw.answer,question,room,raw.host,now);if(answer)return {...base,type:"reply",host:raw.host,target:raw.target,answer};
+  }
+ }catch{return;}
+}
+export function matchesDialogueReply(request:DialogueRequest,reply:DialogueReply,sender:string,self:string){
+ return reply.room===request.room&&reply.request===request.request&&reply.item===request.item&&reply.at===request.at&&reply.target===self&&reply.host===sender&&(!request.host||request.host===sender)&&reply.question.topic===request.question.topic&&reply.question.choice===request.question.choice;
+}

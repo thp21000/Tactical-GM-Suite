@@ -61,7 +61,7 @@ export function listenForTavernMedia(room:string,valid:()=>boolean){
    if(!current()||visualEpoch!==generation)return;
    const remaining=message.at+message.appearance.duration*1000-Date.now();if(remaining<=0){visualHost="";return;}
    const url=new URL(import.meta.env.BASE_URL,window.location.origin);
-   url.searchParams.set("view","tavern-presentation");url.searchParams.set("v","0.5.01");url.hash=encodeArrival(message).slice(1);
+   url.searchParams.set("view","tavern-presentation");url.searchParams.set("v","0.5.02");url.hash=encodeArrival(message).slice(1);
    await OBR.modal.open({id:TAVERN_PRESENTATION_ID,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true,disablePointerEvents:true});
    if(!current()||generation!==visualEpoch){await OBR.modal.close(TAVERN_PRESENTATION_ID).catch(()=>undefined);return;}
    visualTimer=setTimeout(closeVisual,Math.max(0,message.at+message.appearance.duration*1000-Date.now())+100);

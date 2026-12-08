@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.5.01")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.5.02")'));
  assert.ok(main.includes('const transparent=view==="boss-presentation"||view==="tavern-presentation"'));
  assert.ok(main.includes('transparent?<Suspense fallback={null}>'));
  assert.ok(main.includes('if(transparent){'));
@@ -860,4 +860,28 @@ test("shared loot and tavern coin conversions preserve legacy amounts",async()=>
  assert.equal(toCopper(1,"pp"),1000);assert.equal(toCopper(1,"po"),100);assert.equal(toCopper(1,"pe"),50);assert.equal(toCopper(1,"pa"),10);assert.equal(toCopper(1,"pc"),1);
  assert.ok(!coinOptions("PF2E").includes("pe"));assert.ok(coinOptions("DND5E").includes("pe"));assert.equal(coinCode("SP"),"pa");
  assert.equal(formatTavernPrice(1500,"PA","fr"),"1 po 5 pa");assert.equal(formatTavernPrice(150,"po","en"),"1 gp 5 sp");assert.equal(formatTavernPrice(150,"credits","en"),"1.5 credits");
+});
+
+
+test("NPC dialogue exposes only linked, enabled public fields; staff menu and request correlation are validated",async()=>{
+ const {createPerson,createRumor,emptyLife,normalizeLifeRegister}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {createQuest}=await import("../src/features/tavern/tavernNpcModel.ts");
+ const {createTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu}=await import("../src/features/tavern/tavernTransport.ts");
+ const {dialogueAnswer,parseNpcMarker,parseDialogueMessage,matchesDialogueReply}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ const p={...createPerson("Mira","p"),role:"staff",profession:"Innkeeper",description:"Welcome",secret:"SECRET NPC",quests:[{...createQuest("Quest","q"),objective:"Find the key",reward:"A meal",secret:"SECRET QUEST"},{...createQuest("Hidden","qh"),objective:"Hidden objective",dialogue:false},{...createQuest("Done","qd"),objective:"Already done",status:"done"}]};
+ const rumors=[{...createRumor("Rumor","r"),text:"A clue",personId:"p",truth:"false",secret:"SECRET RUMOR"},{...createRumor("Hidden rumor","rh"),text:"Private clue",personId:"p",dialogue:false},{...createRumor("Other","ro"),text:"Other clue",personId:"other"}];
+ const entry={...emptyLife("inn"),people:[p,createPerson("Other","other")],rumors};
+ const reg=normalizeLifeRegister({version:1,establishments:[entry]});assert.deepEqual(reg.establishments[0],entry);
+ assert.deepEqual(parseNpcMarker("inn/p"),{tavernId:"inn",personId:"p"});assert.equal(parseNpcMarker("inn/p/extra"),undefined);
+ const intro=dialogueAnswer(entry,p,{topic:"intro"});assert.equal(intro.staff,true);assert.ok(!JSON.stringify(intro).includes("SECRET"));
+ assert.deepEqual(dialogueAnswer(entry,p,{topic:"rumors"}),{kind:"choices",items:[{id:"r",title:"Rumor"}]});
+ assert.deepEqual(dialogueAnswer(entry,p,{topic:"quests"}),{kind:"choices",items:[{id:"q",title:"Quest"}]});
+ assert.deepEqual(dialogueAnswer(entry,p,{topic:"rumor",choice:"r"}),{kind:"story",title:"Rumor",text:"A clue"});
+ assert.deepEqual(dialogueAnswer(entry,p,{topic:"quest",choice:"q"}),{kind:"story",title:"Quest",text:"Find the key",reward:"A meal",status:"open"});
+ for(const q of [{topic:"rumor",choice:"rh"},{topic:"rumor",choice:"ro"},{topic:"quest",choice:"qd"},{topic:"quest",choice:"qh"}])assert.deepEqual(dialogueAnswer(entry,p,q),{kind:"unavailable"});
+ assert.deepEqual(dialogueAnswer(entry,{...p,present:false},{topic:"intro"}),{kind:"unavailable"});assert.equal(dialogueAnswer(entry,p,{topic:"menu"}),undefined);assert.deepEqual(dialogueAnswer(entry,{...p,role:"visitor"},{topic:"menu"}),{kind:"unavailable"});
+ const ask={v:1,type:"ask",room:"room",request:"req",item:"item",at:1000,question:{topic:"intro"}};assert.deepEqual(parseDialogueMessage(ask,"room",1000),ask);assert.equal(parseDialogueMessage({...ask,question:{topic:"quest"}},"room",1000),undefined);assert.equal(parseDialogueMessage(ask,"room",17000),undefined);
+ const reply={...ask,type:"reply",host:"gm",target:"player",answer:{...intro,secret:"INJECTED"}};const parsed=parseDialogueMessage(reply,"room",1000);assert.deepEqual(parsed.answer,intro);assert.ok(matchesDialogueReply(ask,parsed,"gm","player"));assert.ok(!matchesDialogueReply(ask,parsed,"fake","player"));assert.ok(!matchesDialogueReply({...ask,host:"other"},parsed,"gm","player"));assert.ok(!matchesDialogueReply(ask,parsed,"gm","other"));
+ const menu=makeMenu("room","gm","session",createTavern("Inn","po","inn"),1000,[{id:"r",title:"Other news",text:"Other text",source:""}]);const request={...ask,question:{topic:"menu"}};const menuReply=parseDialogueMessage({...request,type:"reply",host:"gm",target:"player",answer:{kind:"menu",menu}},"room",1000);assert.equal(menuReply.answer.menu.rumors,undefined);assert.equal(menuReply.answer.menu.session,"session");
 });
