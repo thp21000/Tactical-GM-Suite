@@ -13,7 +13,7 @@ const safeId=(v:unknown)=>{const s=str(v,80,true);if(!/^[a-zA-Z0-9_-]+$/.test(s)
 const int=(v:unknown,min:number,max:number)=>{if(typeof v!=="number"||!Number.isSafeInteger(v)||v<min||v>max)throw Error("invalid");return v;};
 const choice=<T extends string|number>(v:unknown,values:readonly T[]):T=>{if(!values.includes(v as T))throw Error("invalid");return v as T;};
 const array=(v:unknown,max:number):unknown[]=>{if(!Array.isArray(v)||v.length>max)throw Error("invalid");return v;};
-const unique=(v:{id:string}[])=>{if(new Set(v.map(x=>x.id)).size!==v.length)throw Error("invalid");return v;};
+const unique=<T extends {id:string}>(v:T[]):T[]=>{if(new Set(v.map(x=>x.id)).size!==v.length)throw Error("invalid");return v;};
 export const createContestant=(name:string,id=crypto.randomUUID()):Contestant=>({id,name,controller:"",bonus:0,rolls:[]});
 export function createContest(kind:GameKind,title:string,id=crypto.randomUUID()):Contest{return {id,kind,title,reward:"",die:kind==="dice"?6:20,rounds:3,round:0,status:"setup",players:[],revision:0};}
 export function normalizeContest(raw:unknown):Contest{
@@ -22,7 +22,7 @@ export function normalizeContest(raw:unknown):Contest{
  if(status==="setup"&&(round!==0||players.some(p=>p.rolls.length))||status==="active"&&(round<1||players.length<2||players.some(p=>p.rolls.length<round-1||p.rolls.length>round))||status==="finished"&&(round!==rounds||players.length<2||players.some(p=>p.rolls.length!==rounds))||status==="cancelled"&&players.some(p=>p.rolls.length>round))throw Error("invalid");
  return {id:safeId(g.id),kind:choice(g.kind,gameKinds),title:str(g.title,120,true),reward:str(g.reward,300),die,rounds,round,status,players,revision:int(g.revision,0,1000000000)};
 }
-export function normalizeContests(raw:unknown):Contest[]{return unique(array(raw,MAX_CONTESTS).map(normalizeContest)) as Contest[];}
+export function normalizeContests(raw:unknown):Contest[]{return unique(array(raw,MAX_CONTESTS).map(normalizeContest));}
 export const publicContest=(g:Contest):Contest=>normalizeContest(g);
 const touch=(g:Contest,patch:Partial<Contest>)=>normalizeContest({...g,...patch,revision:g.revision+1});
 export function startContest(g:Contest){if(g.status!=="setup"||g.players.length<2)throw Error("state");return touch(g,{status:"active",round:1});}
