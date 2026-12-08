@@ -39,6 +39,12 @@ const view = new URLSearchParams(window.location.search).get("view");
 const transparent=view==="boss-presentation"||view==="tavern-presentation";
 const standalone=transparent||view==="tavern-dialogue"||view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
 if(view!=="background"&&!standalone)document.body.classList.add("tgm-action-host");
+if(view==="tavern-dialogue"){
+  // Interactive overlay: keep Owlbear visible, but unlike cinematics allow clicks.
+  document.documentElement.classList.add("tavern-dialogue-host");
+  document.documentElement.style.setProperty("color-scheme","normal","important");
+  for(const node of [document.documentElement,document.body,document.getElementById("root")])node?.style.setProperty("background","transparent","important");
+}
 if(transparent){
   // Apply before the lazy presentation loads; avoid a themed iframe flash.
   document.documentElement.classList.add("boss-presentation-host");

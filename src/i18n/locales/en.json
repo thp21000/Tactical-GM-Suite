@@ -3178,5 +3178,10 @@
   "tavern.dialogueMenuClosed": "The menu has changed or is no longer available. Ask the NPC again.",
   "tavern.dialogueMenuGM": "GM menu preview",
   "tavern.dialogueUnavailableToken": "This token is not linked to a present NPC of the active location.",
-  "tavern.dialogueReadyHint": "Players can right-click present NPC tokens at this location to talk. Linked rumors and quests are revealed on demand."
+  "tavern.dialogueReadyHint": "Players can right-click present NPC tokens at this location to talk. Linked rumors and quests are revealed on demand.",
+  "tavern.dialogueOtherQuestion": "I'd like to talk about something else.",
+  "tavern.dialogueAnythingElse": "Very well. What else can I do for you?",
+  "tavern.dialogueMoreRumors": "What other stories have you heard?",
+  "tavern.dialogueMoreQuests": "Do you have any other tasks?",
+  "tavern.dialogueChoices": "What would you like to say?"
 }

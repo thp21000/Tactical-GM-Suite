@@ -1,14 +1,26 @@
-.tavern-dialogue{height:100dvh;max-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding:14px;overflow:hidden}
-.tavern-dialogue-header{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--tgm-obr-border);padding-bottom:10px;flex:none}
-.tavern-dialogue-header img{width:64px;height:64px;object-fit:contain;border-radius:8px;flex:none}
-.tavern-dialogue-header>div{flex:1;min-width:0;overflow-wrap:anywhere}
-.tavern-dialogue-header h1{font-size:21px;margin:0 0 4px}.tavern-dialogue-header p{margin:0;color:var(--tgm-obr-text-muted)}
-.tavern-dialogue-log{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:2px 6px}
-.tavern-dialogue-bubble{display:grid;gap:5px;padding:10px 12px;border:1px solid var(--tgm-obr-border);border-radius:11px;max-width:90%;overflow-wrap:anywhere;flex:none}
-.tavern-dialogue-bubble.npc{align-self:flex-start;background:var(--tgm-obr-overlay-hover);border-top-left-radius:2px}.tavern-dialogue-bubble.player{align-self:flex-end;background:var(--tgm-obr-overlay-active);border-top-right-radius:2px}
-.tavern-dialogue-bubble small{color:var(--tgm-obr-text-muted);font-size:11px}.tavern-dialogue-bubble p{margin:0;white-space:pre-wrap;line-height:1.45}
-.tavern-dialogue-questions{flex:none;display:grid;gap:5px;max-height:44%;overflow:auto;padding:2px}.tavern-dialogue-questions button{justify-content:flex-start;text-align:left;white-space:normal;min-height:34px}
-.tavern-dialogue-choices{display:grid;gap:4px;padding:7px;border:1px solid var(--tgm-obr-border);border-radius:8px;max-height:150px;overflow:auto}
-.tavern-dialogue-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}.tavern-dialogue-footer small{color:var(--tgm-obr-text-muted);font-size:11px}
-.tavern-dialogue-menu{display:grid;gap:8px;min-height:0;overflow:auto;flex:1;align-content:start}.tavern-dialogue-error{padding:10px;border:1px solid var(--tgm-obr-border);border-radius:8px;flex:none}
-@media(max-width:480px){.tavern-dialogue{padding:8px}.tavern-dialogue-header img{width:48px;height:48px}.tavern-dialogue-header h1{font-size:18px}}
+/* Transparent RPG dialogue layer: only the speech and choices are painted. */
+html.tavern-dialogue-host{color-scheme:normal!important}
+html.tavern-dialogue-host,html.tavern-dialogue-host body,html.tavern-dialogue-host #root{background:transparent!important;overflow:hidden}
+#root .tavern-dialogue{position:fixed;inset:0;display:flex;justify-content:center;align-items:flex-end;box-sizing:border-box;padding:12px 12px clamp(22px,6vh,64px);background:transparent;overflow:hidden;color:#f8f2e7}
+.tavern-dialogue-stack{width:min(100%,620px);max-height:calc(100dvh - clamp(22px,6vh,64px) - 12px);display:flex;flex-direction:column;gap:7px;min-height:0}
+.tavern-dialogue-bubble{position:relative;display:flex;flex-direction:column;gap:8px;min-height:0;flex:0 1 auto;padding:10px 14px 12px;border:1px solid #aa956d;border-radius:12px 12px 12px 4px;background:rgba(22,20,19,.94);box-shadow:0 6px 24px #0007;overflow:hidden}
+.tavern-dialogue-header{display:flex;align-items:center;gap:9px;min-width:0;flex:none}
+.tavern-dialogue-header img{width:42px;height:42px;object-fit:contain;border-radius:50%;flex:none}
+.tavern-dialogue-header>svg{color:#dac399;flex:none}
+.tavern-dialogue-header>div{flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.tavern-dialogue-header strong{font:600 16px Georgia,serif;color:#f0d7a3}
+.tavern-dialogue-header small{font-size:11px;color:#c8bba6}
+#root .tavern-dialogue-header button{background:transparent;color:#e5d7bc;border:0;box-shadow:none;padding:5px;flex:none;min-height:0}
+.tavern-dialogue-speech{min-height:0;max-height:32dvh;overflow:auto;display:grid;gap:5px;align-content:start}
+#root .tavern-dialogue-speech p{margin:0;color:#f8f2e7;font:14px/1.55 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.tavern-dialogue-speech strong{color:#f0d7a3;font-size:13px}
+.tavern-dialogue-questions{display:grid;align-content:start;gap:4px;min-height:0;max-height:46dvh;overflow:auto;padding:2px;flex:0 1 auto}
+#root .tavern-dialogue-questions button{display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:32px;padding:7px 12px;border:1px solid #736248;border-radius:6px;color:#f5ebd7;background:rgba(24,22,20,.92);font-size:13px;box-shadow:0 2px 6px #0005}
+#root .tavern-dialogue-questions button svg{flex:none;color:#d4b77e}
+#root .tavern-dialogue-questions button:not(:disabled):hover,#root .tavern-dialogue-questions button:focus-visible{background:#453725;border-color:#e4c78c;color:#fff4d5}
+#root .tavern-dialogue-questions button:disabled{opacity:.6}
+#root .tavern-dialogue-questions .tavern-dialogue-leave{color:#c8bba6}
+#root .tavern-dialogue--menu{align-items:center;padding:12px;color:var(--tgm-obr-text)}
+.tavern-dialogue-menu{display:grid;gap:10px;align-content:start;width:min(760px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:12px;border:1px solid var(--tgm-obr-border);border-radius:12px;background:var(--tgm-obr-bg,#202230);box-shadow:0 10px 40px #0008}
+.tavern-dialogue-menu-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+@media(max-width:480px){#root .tavern-dialogue{padding:8px 8px 16px}.tavern-dialogue-stack{max-height:calc(100dvh - 24px)}.tavern-dialogue-bubble{padding:8px 10px}.tavern-dialogue-header img{width:34px;height:34px}}

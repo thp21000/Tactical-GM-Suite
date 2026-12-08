@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import OBR,{isImage} from "@owlbear-rodeo/sdk";
-import {MessageCircle,BookOpen,ScrollText,ArrowLeft,X,UserRound} from "lucide-react";
+import {ArrowLeft,X,UserRound,ChevronRight} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {subscribeToObrReady} from "../../core/obr/obrReady";
 import {subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
@@ -9,23 +9,23 @@ import {categories,formatTavernPrice,type TavernCategory} from "./tavernModel";
 import {TavernPreview} from "./TavernPreview";
 import {PlayerTavern} from "./TavernLive";
 import {resolveDialogue,isDialogueToken} from "./tavernDialogueLive";
-import {DIALOGUE_CHANNEL,DIALOGUE_MODAL,DIALOGUE_TIMEOUT,TAVERN_NPC_KEY,parseDialogueMessage,matchesDialogueReply,type Answer,type Question,type DialogueRequest,type Choice} from "./tavernDialogueModel";
+import {DIALOGUE_CHANNEL,DIALOGUE_MODAL,DIALOGUE_TIMEOUT,TAVERN_NPC_KEY,parseDialogueMessage,matchesDialogueReply,dialogueStage,dialogueOptions,type DialogueStage,type Answer,type Question,type DialogueRequest} from "./tavernDialogueModel";
 import type {PublicMenu} from "./tavernTransport";
 import "../../shared/styles/coreWorkspace.css";
 import "./tavern.css";
 import "./tavernImmersion.css";
 import "./tavernDialogue.css";
 type Profile=Extract<Answer,{kind:"intro"}>;
-type Turn={speaker:"npc"|"player";text:string;title?:string};
+type Speech={text:string;title?:string};
 type Scope={room:string;self:string;role:"GM"|"PLAYER";image:string;marker:unknown};
 type Pending={request:DialogueRequest;resolve:(a:Answer)=>void;reject:()=>void;timer:ReturnType<typeof setTimeout>};
 export default function TavernDialogue(){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k);
- const [ready,setReady]=useState(OBR.isReady),[scope,setScope]=useState<Scope|null>(null),[profile,setProfile]=useState<Profile|null>(null),[turns,setTurns]=useState<Turn[]>([]),[choices,setChoices]=useState<{topic:"rumor"|"quest";items:Choice[]}|null>(null),[menu,setMenu]=useState<PublicMenu|null>(null),[category,setCategory]=useState<TavernCategory>("meal"),[busy,setBusy]=useState(true),[error,setError]=useState(false);
+ const [ready,setReady]=useState(OBR.isReady),[scope,setScope]=useState<Scope|null>(null),[profile,setProfile]=useState<Profile|null>(null),[speech,setSpeech]=useState<Speech|null>(null),[stage,setStage]=useState<DialogueStage>({kind:"root"}),[menu,setMenu]=useState<PublicMenu|null>(null),[category,setCategory]=useState<TavernCategory>("meal"),[busy,setBusy]=useState(true),[error,setError]=useState(false);
  const itemId=new URLSearchParams(window.location.search).get("item")??"";
- const host=useRef(""),pending=useRef<Pending|null>(null),epoch=useRef(0),locked=useRef(false),scroll=useRef<HTMLDivElement>(null),last=useRef<{q:Question;label?:string}>({q:{topic:"intro"}});
+ const host=useRef(""),pending=useRef<Pending|null>(null),epoch=useRef(0),locked=useRef(false),scroll=useRef<HTMLDivElement>(null),last=useRef<Question>({topic:"intro"}),lastSent=useRef(0);
  const cancelPending=()=>{const p=pending.current;if(p){pending.current=null;clearTimeout(p.timer);p.reject();}};
- const close=()=>void OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);
+ const close=()=>{epoch.current++;cancelPending();void OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);};
  useEffect(()=>subscribeToObrReady(()=>setReady(true)),[]);
  useEffect(()=>{
   if(!ready||!itemId){if(!OBR.isAvailable||!itemId){setBusy(false);setError(true);}return;}
@@ -56,48 +56,49 @@ export default function TavernDialogue(){
   })();
   return()=>{alive=false;epoch.current++;cancelPending();off();offScene();offItems();offRole();};
  },[ready,itemId]);
- const append=(rows:Turn[])=>setTurns(old=>[...old,...rows].slice(-30));
- const ask=async(q:Question,label?:string)=>{
-  if(!scope||locked.current)return;locked.current=true;setBusy(true);setError(false);last.current={q,label};if(q.topic==="intro"&&!profile)host.current="";
+ const ask=async(q:Question)=>{
+  if(!scope||locked.current)return;locked.current=true;setBusy(true);setError(false);last.current=q;if(q.topic==="intro"&&!profile)host.current="";
   const generation=epoch.current,valid=()=>generation===epoch.current&&OBR.isReady&&OBR.room.id===scope.room;
   try{
+   if(scope.role==="PLAYER"){const delay=350-(Date.now()-lastSent.current);if(delay>0)await new Promise<void>(resolve=>setTimeout(resolve,delay));if(!valid())return;}
    const [item]=await OBR.scene.items.getItems([itemId]);if(!valid()||!item||!isDialogueToken(item)||item.metadata[TAVERN_NPC_KEY]!==scope.marker||scope.role==="PLAYER"&&!item.visible)throw Error("scope");
    const request:DialogueRequest={v:1,type:"ask",room:scope.room,request:crypto.randomUUID(),item:itemId,at:Date.now(),question:q,...(host.current?{host:host.current}:{})};
    const response=scope.role==="GM"?await resolveDialogue(request,scope.self,false,valid):await new Promise<Answer>((resolve,reject)=>{
     const fail=()=>reject(Error("timeout"));const timer=setTimeout(()=>{if(pending.current?.request.request===request.request){pending.current=null;fail();}},DIALOGUE_TIMEOUT);
     pending.current={request,resolve,reject:fail,timer};
-    void OBR.broadcast.sendMessage(DIALOGUE_CHANNEL,request,{destination:"REMOTE"}).catch(()=>{if(pending.current?.request.request===request.request)cancelPending();});
+    lastSent.current=Date.now();void OBR.broadcast.sendMessage(DIALOGUE_CHANNEL,request,{destination:"REMOTE"}).catch(()=>{if(pending.current?.request.request===request.request)cancelPending();});
    });
    if(!valid())return;
-   if(response.kind==="unavailable"){if(q.topic==="intro"){setError(true);return;}append([...(label?[{speaker:"player" as const,text:label}]:[]),{speaker:"npc",text:tr("dialogueUnknown")}]);return;}
-   const rows:Turn[]=label?[{speaker:"player",text:label}]:[];
-   setChoices(null);
+   if(response.kind==="unavailable"){if(q.topic==="intro"&&!profile){setError(true);return;}setSpeech({text:tr("dialogueUnknown")});setStage({kind:"root"});return;}
+   setStage(dialogueStage(q,response));
    if(response.kind==="intro"){
-    setProfile(response);rows.push({speaker:"npc",text:[t("tavern.dialogueHello",{name:response.name}),response.profession?t("tavern.dialogueProfession",{profession:response.profession}):"",response.description].filter(Boolean).join(" ")});
+    setProfile(response);setSpeech({text:[t("tavern.dialogueHello",{name:response.name}),response.profession?t("tavern.dialogueProfession",{profession:response.profession}):"",response.description].filter(Boolean).join(" ")});
    }else if(response.kind==="choices"){
-    const rumor=q.topic==="rumors";rows.push({speaker:"npc",text:tr(response.items.length?(rumor?"dialogueRumors":"dialogueQuests"):(rumor?"dialogueNoRumors":"dialogueNoQuests"))});setChoices({topic:rumor?"rumor":"quest",items:response.items});
+    const rumor=q.topic==="rumors";setSpeech({text:tr(response.items.length?(rumor?"dialogueRumors":"dialogueQuests"):(rumor?"dialogueNoRumors":"dialogueNoQuests"))});
    }else if(response.kind==="story"){
-    rows.push({speaker:"npc",title:response.title,text:[response.text,response.reward?tr("dialogueReward")+" : "+response.reward:"",response.status?tr("dialogueStatus")+" : "+tr("quest."+response.status):""].filter(Boolean).join("\n")});
-   }else if(response.kind==="menu"){rows.push({speaker:"npc",text:tr("dialogueHereMenu")});setMenu(response.menu);setCategory("meal");}
-   append(rows);
+    setSpeech({title:response.title,text:[response.text,response.reward?tr("dialogueReward")+" : "+response.reward:"",response.status?tr("dialogueStatus")+" : "+tr("quest."+response.status):""].filter(Boolean).join("\n")});
+   }else if(response.kind==="menu"){setSpeech({text:tr("dialogueHereMenu")});setMenu(response.menu);setCategory("meal");}
   }catch{if(valid())setError(true);}
   finally{if(valid()){locked.current=false;setBusy(false);}}
  };
  useEffect(()=>{if(scope){locked.current=false;void ask({topic:"intro"});}},[scope]);
- useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[turns,busy]);
- const question=(topic:Question["topic"],key:string)=><button type="button" disabled={busy} onClick={()=>void ask({topic},tr(key))}>{tr(key)}</button>;
- return <main className="core-ws tavern-ws tavern-dialogue">
- <header className="tavern-dialogue-header">{scope?.image?<img src={scope.image} alt="" referrerPolicy="no-referrer"/>:<UserRound size={36}/>}<div><h1>{profile?.name??tr("dialogueTitle")}</h1>{profile?.profession?<p>{profile.profession}</p>:null}</div><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={20}/></button></header>
- {menu&&scope?<div className="tavern-dialogue-menu"><button type="button" onClick={()=>setMenu(null)}><ArrowLeft size={16}/> {tr("dialogueBack")}</button>{scope.role==="GM"?<><p>{tr("dialogueMenuGM")}</p><SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} onChange={setCategory} items={categories.map(id=>({id,label:tr("category."+id)}))}/><TavernPreview tavern={menu.tavern} category={category} price={n=>formatTavernPrice(n,menu.tavern.currency,language)}/></>:<PlayerTavern roomId={scope.room} dialogueMenu={menu}/>}</div>:<>
- <div className="tavern-dialogue-log" ref={scroll} role="log" aria-live="polite">
- {turns.map((row,i)=><div className={"tavern-dialogue-bubble "+row.speaker} key={i}><small>{row.speaker==="npc"?profile?.name??tr("dialogueTitle"):tr("dialogueYou")}</small>{row.title?<strong>{row.title}</strong>:null}<p>{row.text}</p></div>)}
- {busy?<p role="status">{tr("dialogueLoading")}</p>:null}
- {error?<div className="tavern-dialogue-error" role="alert"><p>{tr("dialogueUnavailable")}</p>{scope?<button type="button" disabled={busy} onClick={()=>void ask(last.current.q,last.current.label)}>{tr("dialogueRetry")}</button>:null}</div>:null}
- </div>
- {profile?<section className="tavern-dialogue-questions">
- {choices?.items.length?<div className="tavern-dialogue-choices">{choices.items.map(c=><button type="button" disabled={busy} key={c.id} onClick={()=>void ask({topic:choices.topic,choice:c.id},c.title)}>{choices.topic==="quest"?<ScrollText size={14}/>:<MessageCircle size={14}/>} {c.title}</button>)}</div>:null}
- {question("intro","dialogueAskIntro")}{profile.rumors?question("rumors","dialogueAskRumors"):null}{profile.quests?question("quests","dialogueAskQuests"):null}{profile.staff?<button type="button" disabled={busy} onClick={()=>void ask({topic:"menu"},tr("dialogueAskMenu"))}><BookOpen size={16}/> {tr("dialogueAskMenu")}</button>:null}
- </section>:null}
- <footer className="tavern-dialogue-footer"><small>{tr("dialogueModeHint")}</small><button type="button" onClick={close}>{tr("dialogueLeave")}</button></footer></>}
+ useEffect(()=>{if(scroll.current)scroll.current.scrollTop=0;},[speech,stage,busy]);
+ const root=()=>{setStage({kind:"root"});setSpeech({text:tr("dialogueAnythingElse")});setError(false);};
+ const options=profile?dialogueOptions(profile,stage):[];
+ useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();if(menu)setMenu(null);else close();}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[menu]);
+ return <main className={"core-ws tavern-ws tavern-dialogue"+(menu?" tavern-dialogue--menu":"")}>
+ {menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}><div className="tavern-dialogue-menu-top"><button type="button" onClick={()=>{setMenu(null);root();}}><ArrowLeft size={16}/> {tr("dialogueBack")}</button><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={20}/></button></div>{scope.role==="GM"?<><SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} onChange={setCategory} items={categories.map(id=>({id,label:tr("category."+id)}))}/><TavernPreview tavern={menu.tavern} category={category} price={n=>formatTavernPrice(n,menu.tavern.currency,language)}/></>:<PlayerTavern roomId={scope.room} dialogueMenu={menu}/>}</section>:<div className="tavern-dialogue-stack">
+ <section className="tavern-dialogue-bubble" aria-label={profile?.name??tr("dialogueTitle")}>
+  <header className="tavern-dialogue-header">{scope?.image?<img src={scope.image} alt="" referrerPolicy="no-referrer"/>:<UserRound size={32}/>}<div><strong>{profile?.name??tr("dialogueTitle")}</strong>{profile?.profession?<small>{profile.profession}</small>:null}</div><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={17}/></button></header>
+  <div className="tavern-dialogue-speech" ref={scroll} aria-live="polite" aria-busy={busy}>
+   {error?<p role="alert">{tr("dialogueUnavailable")}</p>:busy?<p role="status">{tr("dialogueLoading")}</p>:<>{speech?.title?<strong>{speech.title}</strong>:null}<p>{speech?.text??""}</p></>}
+  </div>
+ </section>
+ <section className="tavern-dialogue-questions" aria-label={tr("dialogueChoices")}>
+  {error&&scope?<button type="button" disabled={busy} onClick={()=>void ask(last.current)}><ChevronRight size={15}/>{tr("dialogueRetry")}</button>:null}
+  {options.map(o=><button type="button" key={o.key} disabled={busy&&o.action!=="leave"} className={o.action==="leave"?"tavern-dialogue-leave":""} onClick={()=>{if(o.action==="leave")close();else if(o.action==="root")root();else if(o.question)void ask(o.question);}}><ChevronRight size={15}/><span>{o.title??tr(o.key)}</span></button>)}
+  {!profile?<button type="button" className="tavern-dialogue-leave" onClick={close}><ChevronRight size={15}/>{tr("dialogueLeave")}</button>:null}
+ </section>
+ </div>}
  </main>;
 }

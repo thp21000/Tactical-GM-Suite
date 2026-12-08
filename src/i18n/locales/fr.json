@@ -3178,5 +3178,10 @@
   "tavern.dialogueMenuClosed": "La carte a changé ou n’est plus disponible. Demandez-la de nouveau au PNJ.",
   "tavern.dialogueMenuGM": "Aperçu MJ de la carte",
   "tavern.dialogueUnavailableToken": "Ce token ne correspond pas à un PNJ présent du lieu actif.",
-  "tavern.dialogueReadyHint": "Les joueurs peuvent faire un clic droit sur les tokens des PNJ présents de ce lieu pour discuter. Les rumeurs et quêtes liées sont révélées à la demande."
+  "tavern.dialogueReadyHint": "Les joueurs peuvent faire un clic droit sur les tokens des PNJ présents de ce lieu pour discuter. Les rumeurs et quêtes liées sont révélées à la demande.",
+  "tavern.dialogueOtherQuestion": "J’aimerais parler d’autre chose.",
+  "tavern.dialogueAnythingElse": "Très bien. Que puis-je faire d’autre pour vous ?",
+  "tavern.dialogueMoreRumors": "Quelles autres histoires avez-vous entendues ?",
+  "tavern.dialogueMoreQuests": "Avez-vous d’autres missions à proposer ?",
+  "tavern.dialogueChoices": "Que souhaitez-vous répondre ?"
 }

@@ -83,3 +83,19 @@ export function parseDialogueMessage(raw:unknown,room:string,now=Date.now()):Dia
 export function matchesDialogueReply(request:DialogueRequest,reply:DialogueReply,sender:string,self:string){
  return reply.room===request.room&&reply.request===request.request&&reply.item===request.item&&reply.at===request.at&&reply.target===self&&reply.host===sender&&(!request.host||request.host===sender)&&reply.question.topic===request.question.topic&&reply.question.choice===request.question.choice;
 }
+
+// A conversation has one current answer and contextual choices, not a chat log.
+export type DialogueStage={kind:"root"}|{kind:"list";topic:"rumor"|"quest";items:Choice[]}|{kind:"detail";topic:"rumor"|"quest"};
+export type DialogueOption={key:string;question?:Question;title?:string;action?:"root"|"leave"};
+export function dialogueStage(question:Question,answer:Answer):DialogueStage{
+ if(answer.kind==="choices")return {kind:"list",topic:question.topic==="rumors"?"rumor":"quest",items:answer.items};
+ if(answer.kind==="story")return {kind:"detail",topic:question.topic==="rumor"?"rumor":"quest"};
+ return {kind:"root"};
+}
+export function dialogueOptions(profile:Extract<Answer,{kind:"intro"}>,stage:DialogueStage):DialogueOption[]{
+ const leave:DialogueOption={key:"dialogueLeave",action:"leave"};
+ const back:DialogueOption={key:"dialogueOtherQuestion",action:"root"};
+ if(stage.kind==="list")return [...stage.items.map(c=>({key:stage.topic+"-"+c.id,question:{topic:stage.topic,choice:c.id},title:c.title})),back,leave];
+ if(stage.kind==="detail")return [{key:stage.topic==="rumor"?"dialogueMoreRumors":"dialogueMoreQuests",question:{topic:stage.topic==="rumor"?"rumors":"quests"}},back,leave];
+ return [{key:"dialogueAskIntro",question:{topic:"intro"}},...(profile.rumors?[{key:"dialogueAskRumors",question:{topic:"rumors" as const}}]:[]),...(profile.quests?[{key:"dialogueAskQuests",question:{topic:"quests" as const}}]:[]),...(profile.staff?[{key:"dialogueAskMenu",question:{topic:"menu" as const}}]:[]),leave];
+}

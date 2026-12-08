@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.5.02")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.5.03")'));
  assert.ok(main.includes('const transparent=view==="boss-presentation"||view==="tavern-presentation"'));
  assert.ok(main.includes('transparent?<Suspense fallback={null}>'));
  assert.ok(main.includes('if(transparent){'));
@@ -884,4 +884,15 @@ test("NPC dialogue exposes only linked, enabled public fields; staff menu and re
  const ask={v:1,type:"ask",room:"room",request:"req",item:"item",at:1000,question:{topic:"intro"}};assert.deepEqual(parseDialogueMessage(ask,"room",1000),ask);assert.equal(parseDialogueMessage({...ask,question:{topic:"quest"}},"room",1000),undefined);assert.equal(parseDialogueMessage(ask,"room",17000),undefined);
  const reply={...ask,type:"reply",host:"gm",target:"player",answer:{...intro,secret:"INJECTED"}};const parsed=parseDialogueMessage(reply,"room",1000);assert.deepEqual(parsed.answer,intro);assert.ok(matchesDialogueReply(ask,parsed,"gm","player"));assert.ok(!matchesDialogueReply(ask,parsed,"fake","player"));assert.ok(!matchesDialogueReply({...ask,host:"other"},parsed,"gm","player"));assert.ok(!matchesDialogueReply(ask,parsed,"gm","other"));
  const menu=makeMenu("room","gm","session",createTavern("Inn","po","inn"),1000,[{id:"r",title:"Other news",text:"Other text",source:""}]);const request={...ask,question:{topic:"menu"}};const menuReply=parseDialogueMessage({...request,type:"reply",host:"gm",target:"player",answer:{kind:"menu",menu}},"room",1000);assert.equal(menuReply.answer.menu.rumors,undefined);assert.equal(menuReply.answer.menu.session,"session");
+});
+
+
+test("RPG dialogue replaces questions by branch and returns to general topics",async()=>{
+ const {dialogueStage,dialogueOptions}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ const profile={kind:"intro",name:"Mira",profession:"Innkeeper",description:"Hello",staff:true,rumors:true,quests:true};
+ const root=dialogueOptions(profile,dialogueStage({topic:"intro"},profile));assert.deepEqual(root.map(o=>o.key),["dialogueAskIntro","dialogueAskRumors","dialogueAskQuests","dialogueAskMenu","dialogueLeave"]);
+ const list=dialogueStage({topic:"rumors"},{kind:"choices",items:[{id:"r1",title:"A rumor"}]});const options=dialogueOptions(profile,list);assert.deepEqual(options.map(o=>o.key),["rumor-r1","dialogueOtherQuestion","dialogueLeave"]);assert.deepEqual(options[0].question,{topic:"rumor",choice:"r1"});
+ const detail=dialogueStage({topic:"rumor",choice:"r1"},{kind:"story",title:"A rumor",text:"A clue"});assert.deepEqual(dialogueOptions(profile,detail).map(o=>o.key),["dialogueMoreRumors","dialogueOtherQuestion","dialogueLeave"]);
+ const quests=dialogueStage({topic:"quests"},{kind:"choices",items:[]});assert.deepEqual(dialogueOptions(profile,quests).map(o=>o.key),["dialogueOtherQuestion","dialogueLeave"]);
+ assert.equal(dialogueOptions({...profile,staff:false},{kind:"root"}).some(o=>o.question?.topic==="menu"),false);
 });
