@@ -7,10 +7,10 @@ import {useI18n} from "../../i18n";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {categories,formatTavernPrice,type Tavern,type TavernCategory} from "./tavernModel";
 import {TavernPreview} from "./TavernPreview";
-import {readMenu,readOrders,readResults,liveKey,LIVE_EVENT,publishMenu,closeMenu,decideOrder,sendTavern,submitOrder} from "./tavernLiveStorage";
+import {readMenu,readOrdersForDisplay,readResults,liveKey,LIVE_EVENT,publishMenu,closeMenu,decideOrder,sendTavern,submitOrder,readPendingOrder,savePendingOrder} from "./tavernLiveStorage";
 import {orderKey,type PublicMenu,type TavernOrder,type OrderRequest,type OrderLine} from "./tavernTransport";
 export function useTavernLive(roomId:string){
- const read=()=>({host:readMenu(roomId,"host"),menu:readMenu(roomId,"menu"),orders:readOrders(roomId),results:readResults(roomId)});
+ const read=()=>({host:readMenu(roomId,"host"),menu:readMenu(roomId,"menu"),...readOrdersForDisplay(roomId),results:readResults(roomId)});
  const [state,setState]=useState(read);
  useEffect(()=>{
   let timer:ReturnType<typeof setTimeout>|undefined;
@@ -31,33 +31,34 @@ export function TavernSharing({roomId,tavern,active}:{roomId:string;tavern?:Tave
  const [busy,setBusy]=useState(false),[error,setError]=useState(false);
  const run=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setError(false);try{await fn();}catch{setError(true);}finally{setBusy(false);}};
  return <section className="core-ws-surface"><div className="core-ws-line"><strong><Radio size={15}/> {tr("publish")}</strong>{active?<span>{t("tavern.publishedFor",{name:active.tavern.name})}</span>:null}</div>
- <div className="core-ws-actions"><button type="button" disabled={busy||!tavern} onClick={()=>{if(tavern)void run(()=>publishMenu(roomId,tavern));}}>{tr("publish")}</button>{active?<button type="button" disabled={busy} onClick={()=>void run(()=>closeMenu(roomId))}>{tr("closeMenu")}</button>:null}</div>{error?<p role="alert" className="core-ws-error">{tr("publishError")}</p>:null}</section>;
+ <div className="core-ws-actions"><button type="button" disabled={busy||!tavern} onClick={()=>{if(tavern)void run(()=>publishMenu(roomId,tavern));}}>{tr(active?.tavern.id===tavern?.id?"updateMenu":"publish")}</button>{active?<button type="button" disabled={busy} onClick={()=>void run(()=>closeMenu(roomId))}>{tr("closeMenu")}</button>:null}</div><p>{tr("publishKeep")}</p>{error?<p role="alert" className="core-ws-error">{tr("publishError")}</p>:null}</section>;
 }
-export function TavernOrders({roomId,orders,available}:{roomId:string;orders:TavernOrder[];available:boolean}){
+export function TavernOrders({roomId,orders,available,invalid=false}:{roomId:string;orders:TavernOrder[];available:boolean;invalid?:boolean}){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k),[busy,setBusy]=useState(false),[error,setError]=useState(false),[connection,setConnection]=useState("");
  useEffect(()=>{let active=true;if(available)void OBR.player.getConnectionId().then(id=>{if(active)setConnection(id);}).catch(()=>undefined);return()=>{active=false;};},[available,roomId]);
  const decide=async(order:TavernOrder,status:"accepted"|"rejected")=>{if(busy)return;setBusy(true);setError(false);try{await decideOrder(roomId,order,status);}catch{setError(true);}finally{setBusy(false);}};
- return <section className="core-ws-surface"><h2><Receipt size={16}/> {tr("orders")}</h2><p>{tr("orderHistory")}</p>{error?<p role="alert" className="core-ws-error">{tr("statusError")}</p>:null}
+ return <section className="core-ws-surface"><h2><Receipt size={16}/> {tr("orders")}</h2><p>{tr("orderHistory")}</p>{invalid?<p role="alert" className="core-ws-error">{tr("orderCorrupt")}</p>:null}{error?<p role="alert" className="core-ws-error">{tr("statusError")}</p>:null}
  {!orders.length?<p>{tr("noOrders")}</p>:[...orders].reverse().map(order=><article className="tavern-order" key={orderKey(order)}><div className="core-ws-line"><strong>{order.playerName}</strong><span>{tr(order.status)}</span></div><p>{order.tavernName} · {new Date(order.at).toLocaleTimeString(language,{hour:"2-digit",minute:"2-digit"})}</p>
  {order.lines.map(line=><div key={line.id} className="core-ws-line"><span>{line.quantity} × {line.name}</span><strong>{formatTavernPrice(line.price*line.quantity,order.currency,language)}</strong></div>)}
  <div className="core-ws-line"><strong>{tr("cart")}</strong><strong>{formatTavernPrice(order.total,order.currency,language)}</strong></div>
- {order.status==="received"&&order.host===connection?<div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>void decide(order,"accepted")}>{tr("accept")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>void decide(order,"rejected")}>{tr("reject")}</button></div>:null}</article>)}</section>;
+ {order.status==="received"&&available&&connection?<div className="core-ws-actions">{order.host!==connection?<p>{tr("orderRecovered")}</p>:null}<button type="button" disabled={busy||invalid} onClick={()=>void decide(order,"accepted")}>{tr("accept")}</button><button type="button" className="core-ws-danger" disabled={busy||invalid} onClick={()=>void decide(order,"rejected")}>{tr("reject")}</button></div>:null}</article>)}</section>;
 }
 const icons={meal:Utensils,drink:Coffee,room:BedDouble,service:ConciergeBell};
 export function PlayerTavern({roomId}:{roomId:string}){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k),{menu,results}=useTavernLive(roomId);
- const [category,setCategory]=useState<TavernCategory>("meal"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[request,setRequest]=useState<OrderRequest|null>(null),[connection,setConnection]=useState("");
+ const [tab,setTab]=useState<"menu"|"news"|"games"|"sound">("menu"),[category,setCategory]=useState<TavernCategory>("meal"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[request,setRequest]=useState<OrderRequest|null>(null),[connection,setConnection]=useState("");
  const lock=useRef(false);
- useEffect(()=>{let active=true;void OBR.player.getConnectionId().then(id=>{if(active)setConnection(id);}).catch(()=>undefined);return()=>{active=false;};},[roomId]);
+ useEffect(()=>{let active=true;void OBR.player.getConnectionId().then(id=>{if(active){setConnection(id);setRequest(readPendingOrder(roomId,id));}}).catch(()=>undefined);return()=>{active=false;};},[roomId]);
  const refresh=async()=>{if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await sendTavern({v:1,type:"request",room:roomId});}catch{setError("sendError");}finally{lock.current=false;setBusy(false);}};
- const send=async(next:OrderRequest)=>{if(lock.current)return false;lock.current=true;setBusy(true);setError("");setRequest(next);try{await submitOrder(next);return true;}catch{setError("sendError");return false;}finally{lock.current=false;setBusy(false);}};
- const order=async(lines:OrderLine[])=>{if(!menu||menu.expiresAt<=Date.now()){setError("menuExpired");return false;}return send({v:1,type:"order",room:roomId,host:menu.host,session:menu.session,id:crypto.randomUUID(),at:Date.now(),lines});};
+ const send=async(next:OrderRequest)=>{if(lock.current)return false;lock.current=true;setBusy(true);setError("");try{savePendingOrder(roomId,connection,next);setRequest(next);await submitOrder(next);return true;}catch{setError("sendError");return false;}finally{lock.current=false;setBusy(false);}};
+ const order=async(lines:OrderLine[])=>{if(!connection||!menu||menu.expiresAt<=Date.now()){setError("menuExpired");return false;}return send({v:1,type:"order",room:roomId,host:menu.host,session:menu.session,id:crypto.randomUUID(),at:Date.now(),lines});};
  const result=request?results.find(r=>r.id===request.id&&r.session===request.session&&r.host===request.host&&r.target===connection):undefined;
- return <><TavernAudioSettings/><PlayerContest roomId={roomId}/><section className="core-ws-surface"><button type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={14}/> {tr("refreshMenu")}</button><p>{tr(menu?"refreshHint":"waitingMenu")}</p>
+ return <><SectionTabs<"menu"|"news"|"games"|"sound"> label={tr("title")} value={tab} onChange={setTab} items={[{id:"menu",label:tr("playerMenu")},{id:"news",label:tr("publicNews")},{id:"games",label:tr("playerActivities")},{id:"sound",label:tr("playerSound")}]}/>{tab==="sound"?<TavernAudioSettings/>:null}{tab==="games"?<PlayerContest roomId={roomId}/>:null}<section className="core-ws-surface"><button type="button" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={14}/> {tr("refreshMenu")}</button><p>{tr(menu?"refreshHint":"waitingMenu")}</p>
  {error?<p role="alert" className="core-ws-error">{tr(error)}</p>:null}
- {request?<><p role="status">{tr(result?.status??"sent")}</p><div className="core-ws-actions">{!result?<button type="button" disabled={busy} onClick={()=>void send(request)}>{tr("retry")}</button>:null}<button type="button" disabled={busy} onClick={()=>{setRequest(null);setError("");}}>{tr("newOrder")}</button></div></>:null}</section>
- {menu?<><SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} onChange={setCategory} items={categories.map(id=>{const Icon=icons[id];return {id,label:tr("category."+id),icon:<Icon size={15}/>};})}/>
- {menu.rumors?.length?<section className="core-ws-surface tavern-public-rumors"><h2>{tr("lifePublicTitle")}</h2>{menu.rumors.map(r=><article key={r.id} className="tavern-life-card"><strong>{r.title}</strong><p>{r.text}</p>{r.source?<small>{r.source}</small>:null}</article>)}</section>:null}
- {menu.events?.length?<section className="core-ws-surface tavern-public-rumors"><h2>{tr("eventPublicTitle")}</h2>{menu.events.map(e=><article key={e.id} className="tavern-life-card"><strong>{e.title}</strong><p>{e.text}</p></article>)}</section>:null}
- <TavernPreview key={menu.session} tavern={menu.tavern} category={category} price={n=>formatTavernPrice(n,menu.tavern.currency,language)} onOrder={order} busy={busy||!!request}/></>:null}</>;
+ {request?<><p role="status">{tr(result?.status??(error==="sendError"?"orderUncertain":"sent"))}</p><div className="core-ws-actions">{!result||result.status==="received"?<button type="button" disabled={busy} onClick={()=>void send(request)}>{tr("orderRetry")}</button>:null}<button type="button" disabled={busy} onClick={()=>{if((!result||result.status==="received")&&!window.confirm(tr("closePending")))return;try{savePendingOrder(roomId,connection,null);setRequest(null);setError("");}catch{setError("sendError");}}}>{tr("newOrder")}</button></div></>:null}</section>
+ {menu?<>{tab==="menu"?<SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} onChange={setCategory} items={categories.map(id=>{const Icon=icons[id];return {id,label:tr("category."+id),icon:<Icon size={15}/>};})}/>:null}
+ {tab==="news"&&menu.rumors?.length?<section className="core-ws-surface tavern-public-rumors"><h2>{tr("lifePublicTitle")}</h2>{menu.rumors.map(r=><article key={r.id} className="tavern-life-card"><strong>{r.title}</strong><p>{r.text}</p>{r.source?<small>{r.source}</small>:null}</article>)}</section>:null}
+ {tab==="news"&&menu.events?.length?<section className="core-ws-surface tavern-public-rumors"><h2>{tr("eventPublicTitle")}</h2>{menu.events.map(e=><article key={e.id} className="tavern-life-card"><strong>{e.title}</strong><p>{e.text}</p></article>)}</section>:null}
+ {tab==="news"&&!menu.rumors?.length&&!menu.events?.length?<p>{tr("noNews")}</p>:null}
+ <div hidden={tab!=="menu"}><TavernPreview key={menu.session} tavern={menu.tavern} category={category} price={n=>formatTavernPrice(n,menu.tavern.currency,language)} onOrder={order} busy={busy||!connection||!!request}/></div></>:null}</>;
 }

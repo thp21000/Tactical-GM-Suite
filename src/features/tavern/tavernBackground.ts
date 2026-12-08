@@ -6,7 +6,7 @@ import {watchLocalModule} from "../../core/modules/localModuleBackground";
 import {readPreferences} from "../../core/storage/preferences";
 import {translate} from "../../i18n/translate";
 import {TAVERN_CHANNEL,parseTavernMessage,priceOrder,orderKey} from "./tavernTransport";
-import {readMenu,storeMenu,readOrders,addOrder,storeResult,resultFor,sendTavern} from "./tavernLiveStorage";
+import {readMenu,receiveMenu,receiveMenuClose,readOrders,addOrder,storeResult,resultFor,sendTavern} from "./tavernLiveStorage";
 export function setupTavernBackground(){
  if(!OBR.isAvailable)return;
  OBR.onReady(()=>{
@@ -23,14 +23,14 @@ export function setupTavernBackground(){
    if(previous!==undefined&&now-previous<750)return;
    rates.set(key,now);if(rates.size>256)rates.delete(rates.keys().next().value!);
    queue=queue.then(async()=>{
-    if(!valid())return;
+    if(!valid()||!parseTavernMessage(message,room))return;
     const [players,role,connection]=await Promise.all([OBR.party.getPlayers(),OBR.player.getRole(),OBR.player.getConnectionId()]);
     if(!valid())return;
     const player=players.find(p=>p.connectionId===sender);
     if(!player)return;
     if(role==="PLAYER"&&player.role==="GM"){
-     if(message.type==="menu"&&message.host===sender)storeMenu(room,"menu",message);
-     if(message.type==="close"&&message.host===sender&&readMenu(room,"menu")?.session===message.session&&readMenu(room,"menu")?.host===sender)storeMenu(room,"menu",null);
+     if(message.type==="menu"&&message.host===sender)receiveMenu(room,message);
+     if(message.type==="close"&&message.host===sender)receiveMenuClose(room,sender,message.session,message.expiresAt);
      if(message.type==="result"&&message.host===sender&&message.target===connection)storeResult(room,message);
     }
     if(role!=="GM"||player.role!=="PLAYER")return;
@@ -43,6 +43,7 @@ export function setupTavernBackground(){
     const order=menu&&priceOrder(menu,message,sender,player.name);
     if(!order){await reject();return;}
     if(!valid()||await OBR.player.getRole()!=="GM"||!valid())return;
+    const fresh=readMenu(room,"host");if(!fresh||fresh.session!==order.session||fresh.host!==connection){await reject();return;}
     let stored;
     try{stored=addOrder(room,order);}catch{await reject();return;}
     await sendTavern(resultFor(room,stored));

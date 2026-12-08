@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.96")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.97")'));
  assert.ok(main.includes('const transparent=view==="boss-presentation"||view==="tavern-presentation"'));
  assert.ok(main.includes('transparent?<Suspense fallback={null}>'));
  assert.ok(main.includes('if(transparent){'));
@@ -818,4 +818,18 @@ test("tavern ambience owns one audio element, applies local settings and cleans 
  player.play("https://example.com/b.mp3");assert.equal(created[0].paused,true);assert.equal(created[0].src,"");created[0].fail();await Promise.resolve();assert.equal(errors,0);assert.equal(created[1].paused,false);
  player.configure({volume:.8,muted:false});assert.equal(created[1].volume,.8);assert.equal(created[1].muted,false);created[1].fail();await Promise.resolve();assert.equal(errors,1);assert.equal(created[1].loads,1);
  player.play("https://example.com/c.mp3");player.stop();player.stop();assert.equal(created[2].loads,1);
+});
+
+
+test("tavern audit: narrative revisions preserve cart sessions; stale menus and replay eviction are rejected",async()=>{
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu,updatePublicMenu,acceptPublicMenu,priceOrder,normalizeOrders,insertOrder,orderStorageKey}=await import("../src/features/tavern/tavernTransport.ts");
+ const now=1000,inn=createTavern("Inn","SP","inn"),item=createTavernItem("Stew","meal","meal");item.price=125;inn.items=[item];
+ const first=makeMenu("room","gm","s1",inn,now),next=makeMenu("room","gm","s2",{...inn,subtitle:"New story"},now+50,[{id:"r",title:"Rumor",text:"A clue",source:""}]);
+ const updated=updatePublicMenu(first,next,now+50);assert.equal(updated.session,"s1");assert.equal(updated.expiresAt,first.expiresAt);assert.equal(updated.revision,1);assert.ok(acceptPublicMenu(first,updated,[],now));assert.ok(!acceptPublicMenu(updated,first,[],now));assert.ok(!acceptPublicMenu(null,updated,[{host:"gm",session:"s1",expiresAt:first.expiresAt}],now));
+ const changed=makeMenu("room","gm","s3",{...inn,items:[{...item,price:200}]},now+100);assert.equal(updatePublicMenu(updated,changed,now+100).session,"s3");
+ const request={v:1,type:"order",room:"room",host:"gm",session:"s1",id:"o",at:now,lines:[{id:"meal",quantity:2}]};
+ const order=priceOrder(updated,request,"player","Hero",now);assert.deepEqual(normalizeOrders([order]),[order]);assert.throws(()=>normalizeOrders([{...order,total:1}]));assert.throws(()=>normalizeOrders([order,order]));
+ const rows=Array.from({length:100},(_,i)=>({...order,id:"o"+i,status:"accepted"}));assert.throws(()=>insertOrder(rows,order));const old={...rows[0],session:"old"};assert.equal(insertOrder([old,...rows.slice(1)],order).length,100);
+ const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","room",orderStorageKey("room")));assert.ok(!localAllowed("all","other",orderStorageKey("room")));
 });

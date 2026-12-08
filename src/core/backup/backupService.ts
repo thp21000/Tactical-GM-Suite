@@ -1,6 +1,7 @@
-import {normalizeLifeRegister,lifeStorageKey} from "../../features/tavern/tavernLifeModel";
-import {normalizeBookingRegister,bookingStorageKey} from "../../features/tavern/tavernBookingModel";
-import {normalizeTavernLibrary,tavernStorageKey} from "../../features/tavern/tavernModel";
+import {normalizeOrders,orderStorageKey} from "../../features/tavern/tavernTransport";
+import {normalizeLifeRegister,lifeStorageKey,emptyLifeRegister} from "../../features/tavern/tavernLifeModel";
+import {normalizeBookingRegister,bookingStorageKey,emptyBookingRegister} from "../../features/tavern/tavernBookingModel";
+import {normalizeTavernLibrary,tavernStorageKey,emptyTavernLibrary} from "../../features/tavern/tavernModel";
 import {BOSS_KEY,normalizeBossProfile} from "../../features/boss/bossModel";
 import {createOperationScope} from "../obr/operationScope";
 import {subscribeSceneReady} from "../obr/sdkEvents";
@@ -176,6 +177,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
    else if(key===notesKey){backup.local[key]=normalizePrivateNotes(value);}
    else if(key===statsPresetKey(ctx.roomId)){backup.local[key]=normalizePresetDocument(value);}
    else if(key===STORAGE_KEYS.STAT_TRACKER_STATE){if(record(value)&&Array.isArray(value.tokens))for(const token of value.tokens)if(record(token))assertConditionTextReferences(token.conditions,combined);backup.local[key]=validateStats(value);}
+   else if(key===orderStorageKey(ctx.roomId)){backup.local[key]=normalizeOrders(value);}
    else if(key===lifeStorageKey(ctx.roomId)){backup.local[key]=normalizeLifeRegister(value);}
    else if(key===bookingStorageKey(ctx.roomId)){backup.local[key]=normalizeBookingRegister(value);}
    else if(key===tavernStorageKey(ctx.roomId)){backup.local[key]=normalizeTavernLibrary(value);}
@@ -185,6 +187,14 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
    else if(key==="tgm-loot-tables-pf2e"||key==="tgm-loot-tables-dnd5e")validateLootTables(value,key.endsWith("pf2e")?"PF2E":"DND5E");
    else if(key.includes("/ui-v1/")){if(!["boolean","string","number"].includes(typeof value))throw Error("invalid");}
    else if(!record(value))throw Error("invalid");
+ }
+ if(scope==="all"){
+  const effective=(key:string)=>Object.prototype.hasOwnProperty.call(backup.local,key)?backup.local[key]:JSON.parse(localStorage.getItem(key)??"null");
+  const lib=normalizeTavernLibrary(effective(tavernStorageKey(ctx.roomId))??emptyTavernLibrary());
+  const stays=normalizeBookingRegister(effective(bookingStorageKey(ctx.roomId))??emptyBookingRegister());
+  const life=normalizeLifeRegister(effective(lifeStorageKey(ctx.roomId))??emptyLifeRegister());
+  const ids=new Set(lib.establishments.map(t=>t.id));
+  if(stays.bookings.some(b=>!ids.has(b.tavernId))||life.establishments.some(e=>!ids.has(e.tavernId)&&(e.people.length||e.rumors.length||e.events?.length||e.contests?.length)))throw Error("invalid");
  }
  if(OBR.isAvailable)planRoomWrite(ctx.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  return {backup:clean(backup),ctx};
@@ -221,6 +231,10 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  await guard.check();
  if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  started=true;
+ if(scope==="all"&&[tavernStorageKey(fresh.roomId),bookingStorageKey(fresh.roomId),lifeStorageKey(fresh.roomId),orderStorageKey(fresh.roomId)].some(k=>Object.prototype.hasOwnProperty.call(backup.local,k))){
+  localStorage.removeItem("fr.quentin.tactical-gm-suite/tavern-live/"+fresh.roomId+"/host");
+  localStorage.removeItem("fr.quentin.tactical-gm-suite/tavern-game-live/"+fresh.roomId+"/host");
+ }
  const presetKey=statsPresetKey(fresh.roomId),notesKey=privateNotesKey(fresh.roomId),reachKey=reachLibraryKey(fresh.roomId);
  if(OBR.isAvailable&&Object.prototype.hasOwnProperty.call(backup.local,reachKey)){await guard.check();await restoreLocalReachLibrary(fresh.roomId,backup.local[reachKey]);}
  if(Object.prototype.hasOwnProperty.call(backup.local,notesKey)&&OBR.isAvailable){await guard.check();await restorePrivateNotes(fresh.roomId,backup.local[notesKey]);}
