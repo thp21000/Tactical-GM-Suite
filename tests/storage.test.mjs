@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.5.00")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.5.01")'));
  assert.ok(main.includes('const transparent=view==="boss-presentation"||view==="tavern-presentation"'));
  assert.ok(main.includes('transparent?<Suspense fallback={null}>'));
  assert.ok(main.includes('if(transparent){'));
@@ -851,4 +851,13 @@ test("tavern wizard keeps old data and validates linked NPC quests and role-spec
  const translations=JSON.parse((await import("node:fs")).readFileSync(new URL("../src/i18n/locales/fr.json",import.meta.url),"utf8")),t=k=>translations[k]??k;
  const inn={...createTavern("Inn","PA","inn"),appearance:{theme:"elven",duration:8,imageUrl:""},standing:"luxury"};const identity=generateIdentity(inn,t,()=>0);assert.ok(identity.name.includes("Lune")&&identity.name.includes("Royal")&&identity.name.includes("Auberge"));
  assert.equal(generateRolePerson("staff",t,()=>0,"new").profession,"Aubergiste");assert.ok(generateMenu(inn,t).some(i=>i.category==="room"));assert.ok(!generateMenu({...inn,kind:"brewery"},t).some(i=>i.category==="room"));
+});
+
+
+test("shared loot and tavern coin conversions preserve legacy amounts",async()=>{
+ const {toCopper,coinOptions,coinCode}=await import("../src/core/currency/coins.ts");
+ const {formatTavernPrice}=await import("../src/features/tavern/tavernModel.ts");
+ assert.equal(toCopper(1,"pp"),1000);assert.equal(toCopper(1,"po"),100);assert.equal(toCopper(1,"pe"),50);assert.equal(toCopper(1,"pa"),10);assert.equal(toCopper(1,"pc"),1);
+ assert.ok(!coinOptions("PF2E").includes("pe"));assert.ok(coinOptions("DND5E").includes("pe"));assert.equal(coinCode("SP"),"pa");
+ assert.equal(formatTavernPrice(1500,"PA","fr"),"1 po 5 pa");assert.equal(formatTavernPrice(150,"po","en"),"1 gp 5 sp");assert.equal(formatTavernPrice(150,"credits","en"),"1.5 credits");
 });

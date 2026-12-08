@@ -1,3 +1,4 @@
+import {coinCode,COIN_FACTORS,coinLabel} from "../../core/currency/coins.ts";
 import {normalizeAppearance,normalizeAmbience,type TavernAppearance,type TavernAmbience} from "./tavernMediaModel.ts";
 export const categories=["meal","drink","room","service"] as const;
 export type TavernCategory=typeof categories[number];
@@ -34,7 +35,7 @@ export function normalizeTavernLibrary(raw:unknown):TavernLibrary{
 export function billTotal(items:readonly TavernItem[],cart:Readonly<Record<string,number>>):number{
  return items.reduce((total,i)=>{const n=cart[i.id];return total+(i.available&&Number.isInteger(n)&&n>=1&&n<=99?i.price*n:0);},0);
 }
-export function formatTavernPrice(price:number,currency:string,language:string){return new Intl.NumberFormat(language,{maximumFractionDigits:2}).format(price/100)+" "+currency;}
+export function formatTavernPrice(price:number,currency:string,language:string){const code=coinCode(currency);const format=(n:number)=>new Intl.NumberFormat(language,{maximumFractionDigits:4}).format(n);if(!code)return format(price/100)+" "+currency;const copper=price*COIN_FACTORS[code]/100;const units=["pp","po",...(code==="pe"?["pe"]:[]),"pa","pc"] as const;let remainder=copper;const parts:string[]=[];for(const unit of units){const factor=COIN_FACTORS[unit as keyof typeof COIN_FACTORS],n=unit==="pc"?Number(remainder.toFixed(4)):Math.floor((remainder+1e-8)/factor);if(n>0){parts.push(format(n)+" "+coinLabel(unit as keyof typeof COIN_FACTORS,language));remainder-=n*factor;}}return parts.join(" ")||"0 "+coinLabel("pc",language); }
 export function sampleTavern(t:(key:string)=>string):Tavern{
  const tavern=createTavern(t("tavern.exampleName"),t("tavern.currencyDefault"));
  tavern.subtitle=t("tavern.exampleSubtitle");tavern.owner=t("tavern.exampleOwner");tavern.description=t("tavern.exampleDescription");

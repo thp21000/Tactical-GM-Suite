@@ -1,3 +1,4 @@
+import {coinOptions} from "../../../../core/currency/coins";
 import type { Language } from "./index";
 import type { GameSystem, LootCurrency } from "../types";
 import {translate} from "../../../../i18n/translate";
@@ -72,4 +73,4 @@ export function tCategory(value:string,language:Language){return fromMap(value,l
 export function tRarity(value:string,language:Language){return fromMap(value,language,"rarity");}
 export function tType(value:string,language:Language){return fromMap(value,language,"type");}
 export function tCurrency(value:LootCurrency,language:Language){return fromMap(value,language,"currency");}
-export function getCurrencyOptions(system:GameSystem):LootCurrency[]{return system==="PF2E"?["pc","pa","po","pp"]:["pc","pa","pe","po","pp"];}
+export function getCurrencyOptions(system:GameSystem):LootCurrency[]{return coinOptions(system);}

@@ -1,3 +1,4 @@
+import {toCopper} from "../../../../core/currency/coins.ts";
 import type {
   LootCategory,
   LootItem,
@@ -21,13 +22,7 @@ function getRarityWeight(rarity: LootRarity): number {
   return 1;
 }
 
-function getValueInCopper(item: LootItem): number {
-  if (item.valueCurrency === "pc") return item.valueAmount * 1;
-  if (item.valueCurrency === "pa") return item.valueAmount * 10;
-  if (item.valueCurrency === "pe") return item.valueAmount * 50;
-  if (item.valueCurrency === "po") return item.valueAmount * 100;
-  return item.valueAmount * 1000;
-}
+function getValueInCopper(item: LootItem): number { return toCopper(item.valueAmount,item.valueCurrency); }
 
 function getRarityRank(rarity: LootRarity): number {
   if (rarity === "Aucun") return 1;

@@ -1,3 +1,4 @@
+import {toCopper,coinOptions,COIN_FACTORS} from "../../../../core/currency/coins";
 import {ModalDialog} from "../../../../shared/components/ModalDialog";
 import { useEffect, useRef, useState } from "react";
 import type { GameSystem, LootCategory, LootCurrency, ProbabilityMode, RollOptions } from "../types";
@@ -233,13 +234,7 @@ export default function RollDialog({
     return { min: Math.min(...levels), max: Math.max(...levels) };
   })();
 
-  const valueToPc = (valueAmount: number, valueCurrency: "pc" | "pa" | "pe" | "po" | "pp") => {
-    if (valueCurrency === "pc") return valueAmount;
-    if (valueCurrency === "pa") return valueAmount * 10;
-    if (valueCurrency === "pe") return valueAmount * 50;
-    if (valueCurrency === "po") return valueAmount * 100;
-    return valueAmount * 1000;
-  };
+  const valueToPc = toCopper;
 
   const valueBounds = (() => {
     if (tableItems.length === 0) return { min: 0, max: 1000 };
@@ -251,19 +246,7 @@ export default function RollDialog({
 
   function formatPcEquivalentValues(valueInPc: number): string {
     const safeValue = Math.max(0, valueInPc);
-    const units: Array<{ code: LootCurrency; factor: number }> =
-      currentSystem === "DND5E"
-        ? [
-            { code: "pp", factor: 1000 },
-            { code: "po", factor: 100 },
-            { code: "pe", factor: 50 },
-            { code: "pa", factor: 10 },
-          ]
-        : [
-            { code: "pp", factor: 1000 },
-            { code: "po", factor: 100 },
-            { code: "pa", factor: 10 },
-          ];
+    const units: Array<{ code: LootCurrency; factor: number }> = coinOptions(currentSystem).filter(code=>code!=="pc").reverse().map(code=>({code,factor:COIN_FACTORS[code]}));
 
     const formatNumber = (value: number) => Number(value.toFixed(2)).toString();
 

@@ -3120,10 +3120,10 @@
   "tavern.gen.place.standing.standard": "Doré|Chaleureux|Joyeux",
   "tavern.gen.place.standing.luxury": "Royal|Précieux|Éclatant",
   "tavern.gen.place.name": "{kind} — {symbol} {quality}",
-  "tavern.gen.place.tag.inn": "Un lit et un refuge pour les voyageurs.",
-  "tavern.gen.place.tag.tavern": "Un verre et des histoires à partager.",
-  "tavern.gen.place.tag.relay": "Une halte bienvenue sur la route.",
-  "tavern.gen.place.tag.brewery": "Des cuvées à découvrir et des tables à partager.",
+  "tavern.gen.place.tag.inn": "Un lit et un refuge pour les voyageurs.|Reposez vos pas fatigués sous notre toit.",
+  "tavern.gen.place.tag.tavern": "Un verre et des histoires à partager.|Levez votre verre et faites connaissance.",
+  "tavern.gen.place.tag.relay": "Une halte bienvenue sur la route.|Une halte chaleureuse avant de reprendre la route.",
+  "tavern.gen.place.tag.brewery": "Des cuvées à découvrir et des tables à partager.|Des brassins frais et de la bonne compagnie.",
   "tavern.gen.place.tag.poor": "Sans prétention, à petit prix.",
   "tavern.gen.place.tag.modest": "Un accueil simple et sincère.",
   "tavern.gen.place.tag.standard": "Confort et convivialité.",
@@ -3148,5 +3148,6 @@
   "tavern.gen.item.scifi.room": "Cabine individuelle",
   "tavern.gen.item.scifi.bath": "Douche recyclée",
   "tavern.gen.item.scifi.stable": "Stationnement",
-  "tavern.gen.item.scifi.desc": "Service ou produit de la station."
+  "tavern.gen.item.scifi.desc": "Service ou produit de la station.",
+  "tavern.generateField": "Générer ce champ"
 }
