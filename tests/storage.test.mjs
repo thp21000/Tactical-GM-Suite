@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.4.98")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.4.99")'));
  assert.ok(main.includes('const transparent=view==="boss-presentation"||view==="tavern-presentation"'));
  assert.ok(main.includes('transparent?<Suspense fallback={null}>'));
  assert.ok(main.includes('if(transparent){'));
@@ -848,7 +848,7 @@ test("tavern wizard keeps old data and validates linked NPC quests and role-spec
  const entry={...emptyLife("inn"),people:[p],rumors:[r]};const register={version:1,establishments:[entry]};assert.deepEqual(normalizeLifeRegister(register),register);assert.deepEqual(publicRumorsFor(register,"inn"),[{id:"r",title:"Rumor",text:"Public text",source:""}]);
  assert.throws(()=>normalizeLifeRegister({version:1,establishments:[{...entry,people:[{...p,role:"visitor"}]}]}));assert.throws(()=>normalizeLifeRegister({version:1,establishments:[{...entry,people:[]}]}));
  const removed=removeNpc(entry,"p");assert.equal(removed.people.length,0);assert.equal(removed.rumors[0].personId,undefined);assert.equal(removed.rumors[0].secret,"Hidden note");
- const translations=JSON.parse(readFileSync(new URL("../src/i18n/locales/fr.json",import.meta.url),"utf8")),t=k=>translations[k]??k;
+ const translations=JSON.parse((await import("node:fs")).readFileSync(new URL("../src/i18n/locales/fr.json",import.meta.url),"utf8")),t=k=>translations[k]??k;
  const inn={...createTavern("Inn","PA","inn"),appearance:{theme:"elven",duration:8,imageUrl:""},standing:"luxury"};const identity=generateIdentity(inn,t,()=>0);assert.ok(identity.name.includes("Lune")&&identity.name.includes("Royal")&&identity.name.includes("Auberge"));
  assert.equal(generateRolePerson("staff",t,()=>0,"new").profession,"Aubergiste");assert.ok(generateMenu(inn,t).some(i=>i.category==="room"));assert.ok(!generateMenu({...inn,kind:"brewery"},t).some(i=>i.category==="room"));
 });
