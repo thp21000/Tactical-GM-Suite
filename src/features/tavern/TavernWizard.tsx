@@ -1,4 +1,5 @@
 import {GenerateField} from "./GenerateField";
+import "./tavernImmersion.css";
 import {coinCode,COIN_FACTORS} from "../../core/currency/coins";
 import {useState} from "react";
 import {ArrowLeft,ArrowRight,Dices,Save,Trash2} from "lucide-react";
@@ -6,7 +7,7 @@ import {useI18n} from "../../i18n";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {ModalDialog} from "../../shared/components/ModalDialog";
 import {categories,eras,kindsForEra,tavernEra,standings,createTavern,formatTavernPrice,type Tavern,type TavernCategory,type TavernEra} from "./tavernModel";
-import {defaultAppearance,tavernThemes,normalizeAppearance,type TavernTheme} from "./tavernMediaModel";
+import {defaultAppearance,themesForEra,defaultThemeForEra,normalizeAppearance,type TavernTheme} from "./tavernMediaModel";
 import {emptyLife,normalizeLifeRegister,type TavernLifeEntry} from "./tavernLifeModel";
 import {generateIdentity,generateMenu} from "./tavernWizardModel";
 import {MenuEditor} from "./TavernMenuEditor";
@@ -23,6 +24,7 @@ export function TavernWizard({roomId,available,initial,initialLife,busy,onCancel
  const availableKinds=era?kindsForEra(era,initial?.kind==="relay"):[];
  const validKind=kindChosen&&availableKinds.includes(draft.kind);
  const appearance=draft.appearance??defaultAppearance();
+ const availableThemes=era?themesForEra(era,initial&&tavernEra(initial.kind)===era?initial.appearance?.theme??"rustic":undefined):[];
  const patch=(p:Partial<Tavern>)=>setDraft(d=>({...d,...p}));
  const run=async(change:(entry:TavernLifeEntry)=>TavernLifeEntry)=>{try{const next=normalizeLifeRegister({version:1,establishments:[change(entry)]}).establishments[0];setEntry(next);return true;}catch{return false;}};
  const save=async()=>{
@@ -33,14 +35,17 @@ export function TavernWizard({roomId,available,initial,initialLife,busy,onCancel
  return <>
  <section className="core-ws-surface"><div className="core-ws-line"><h2>{tr(initial?"wizardEdit":"wizardCreate")}</h2><strong>{t("tavern.wizardStep",{step})}</strong></div><div className="tavern-wizard-steps" aria-hidden="true">{steps.map((s,i)=><span key={s} data-done={i<step}/>)}</div><h2>{tr(steps[step-1])}</h2><p>{tr("wizardDraft")}</p></section>
  {step===1?<section className="core-ws-surface">
- <label>{tr("era")}<select value={era} onChange={e=>{setEra(e.target.value as TavernEra|"");setKindChosen(false);}}><option value="" disabled>{tr("chooseEra")}</option>{eras.map(k=><option key={k} value={k}>{tr("era."+k)}</option>)}</select></label>
+ <label>{tr("era")}<select value={era} onChange={e=>{const next=e.target.value as TavernEra;setEra(next);setKindChosen(false);patch({appearance:{...appearance,theme:defaultThemeForEra(next)}});}}><option value="" disabled>{tr("chooseEra")}</option>{eras.map(k=><option key={k} value={k}>{tr("era."+k)}</option>)}</select></label>
  <label>{tr("kind")}<select disabled={!era} value={validKind?draft.kind:""} onChange={e=>{const kind=e.target.value as Tavern["kind"];if(availableKinds.includes(kind)){patch({kind});setKindChosen(true);}}}><option value="" disabled>{tr("chooseKind")}</option>{availableKinds.map(k=><option key={k} value={k}>{tr("kind."+k)}</option>)}</select></label>
  <label>{tr("standing")}<select value={draft.standing} onChange={e=>patch({standing:e.target.value as Tavern["standing"]})}>{standings.map(k=><option key={k} value={k}>{tr("standing."+k)}</option>)}</select></label>
- <label>{tr("visualStyle")}<select value={appearance.theme} onChange={e=>patch({appearance:{...appearance,theme:e.target.value as TavernTheme}})}>{tavernThemes.map(k=><option key={k} value={k}>{tr("theme."+k)}</option>)}</select></label>
+ <p>{tr("gen.place.clientele."+draft.standing)}</p>
+ <label>{tr("visualStyle")}<select disabled={!era} value={era?appearance.theme:""} onChange={e=>patch({appearance:{...appearance,theme:e.target.value as TavernTheme}})}><option value="" disabled>{tr("chooseTheme")}</option>{availableThemes.map(k=><option key={k} value={k}>{tr("theme."+k)}</option>)}</select></label>
+ {era?<><p>{tr("gen.place.decor."+appearance.theme)}</p><div className="tavern-theme-sample" data-tavern-theme={appearance.theme} data-tavern-standing={draft.standing}><strong>{tr("theme."+appearance.theme)}</strong><small>{tr("standing."+draft.standing)}</small></div></>:null}
  </section>:null}
  {step===2?<section className="core-ws-surface"><p>{tr("wizardNameHint")}</p>
  <GenerateField label={tr("name")} generate={()=>patch({name:generateIdentity(draft,t).name})}><input required maxLength={100} value={draft.name} onChange={e=>patch({name:e.target.value})}/></GenerateField>
  <GenerateField label={tr("subtitle")} generate={()=>patch({subtitle:generateIdentity(draft,t).subtitle})}><input maxLength={160} value={draft.subtitle} onChange={e=>patch({subtitle:e.target.value})}/></GenerateField>
+ <GenerateField label={tr("placeDescription")} generate={()=>patch({description:generateIdentity(draft,t).description})}><textarea rows={5} maxLength={1000} value={draft.description} onChange={e=>patch({description:e.target.value})}/></GenerateField>
  </section>:null}
  {step===3?<TavernNpcList roomId={roomId} available={available} entry={entry} busy={busy} run={run}/>:null}
  {step===4?<><section className="core-ws-surface"><button type="button" onClick={()=>draft.items.length?setConfirm("menu"):patch({items:generateMenu(draft,t)})}><Dices size={15}/>{tr("wizardGenerateMenu")}</button><p>{t("tavern.wizardCount",{count:draft.items.length})}</p></section><SectionTabs<TavernCategory> label={tr("wizardMenu")} value={category} onChange={setCategory} items={categories.map(id=>({id,label:tr("category."+id)}))}/><MenuEditor key={category} tavern={draft} category={category} busy={busy} price={n=>formatTavernPrice(n,draft.currency,language)} onSave={async item=>{setDraft(d=>({...d,items:d.items.some(i=>i.id===item.id)?d.items.map(i=>i.id===item.id?item:i):[...d.items,item]}));return true;}} onRemove={async id=>{setDraft(d=>({...d,items:d.items.filter(i=>i.id!==id)}));return true;}}/></>:null}

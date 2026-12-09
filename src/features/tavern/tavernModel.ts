@@ -7,8 +7,8 @@ export type TavernEra=typeof eras[number];
 // Keep the old relay identifier readable without offering it for new establishments.
 const kindsByEra={
  fantasy:["tavern","inn","potion-bar","brewery","nomad-camp"],
- modern:["bar","restaurant","food-truck","fast-food","pmu","pub"],
- scifi:["station-tavern","cantina","space-bar","orbital-restaurant","orbital-diner","stand","oxygen-bar","mess"],
+ modern:["bar","restaurant","food-truck","fast-food","pmu","pub","hotel"],
+ scifi:["station-tavern","cantina","space-bar","orbital-restaurant","orbital-diner","stand","oxygen-bar","mess","pod-hotel","orbital-relay"],
  postapo:["wreck-bar","fortified-gas-station","trading-post","shelter-canteen","relay-camp"],
 } as const;
 export const kinds=[...kindsByEra.fantasy,...kindsByEra.modern,...kindsByEra.scifi,...kindsByEra.postapo,"relay"] as const;
@@ -20,6 +20,7 @@ export function tavernEra(kind:TavernKind):TavernEra{
  return eras.find(era=>kindsForEra(era,true).includes(kind))!;
 }
 export const standings=["poor","modest","standard","luxury"] as const;
+export const lodgingKinds:readonly TavernKind[]=["inn","relay","hotel","pod-hotel","orbital-relay"];
 export type TavernItem={id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;mealsIncluded?:number};
 export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:TavernKind;standing:typeof standings[number];currency:string;items:TavernItem[];appearance?:TavernAppearance;ambience?:TavernAmbience};
 export type TavernLibrary={version:1;establishments:Tavern[]};

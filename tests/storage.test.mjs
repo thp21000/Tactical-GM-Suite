@@ -910,15 +910,15 @@ test("themed tavern menu owns category controls, toolbar and order status",async
  assert.ok(!live.includes("<SectionTabs<TavernCategory>")&&!page.includes("<SectionTabs<TavernCategory>"));
 });
 
-test("tavern era catalog offers 24 types, preserves legacy relay and generates type-free names in FR and EN",async()=>{
+test("tavern era catalog offers 27 types, preserves legacy relay and generates type-free names in FR and EN",async()=>{
  const {eras,kinds,kindsForEra,tavernEra,createTavern,normalizeTavernLibrary}=await import("../src/features/tavern/tavernModel.ts");
  const {generateIdentity}=await import("../src/features/tavern/tavernWizardModel.ts");
  const {makeMenu,parseTavernMessage}=await import("../src/features/tavern/tavernTransport.ts");
  const {readFileSync}=await import("node:fs");
- const expected={"fantasy":["tavern","inn","potion-bar","brewery","nomad-camp"],"modern":["bar","restaurant","food-truck","fast-food","pmu","pub"],"scifi":["station-tavern","cantina","space-bar","orbital-restaurant","orbital-diner","stand","oxygen-bar","mess"],"postapo":["wreck-bar","fortified-gas-station","trading-post","shelter-canteen","relay-camp"]};
+ const expected={"fantasy":["tavern","inn","potion-bar","brewery","nomad-camp"],"modern":["bar","restaurant","food-truck","fast-food","pmu","pub","hotel"],"scifi":["station-tavern","cantina","space-bar","orbital-restaurant","orbital-diner","stand","oxygen-bar","mess","pod-hotel","orbital-relay"],"postapo":["wreck-bar","fortified-gas-station","trading-post","shelter-canteen","relay-camp"]};
  assert.deepEqual(eras,["fantasy","modern","scifi","postapo"]);
  for(const era of eras)assert.deepEqual(kindsForEra(era),expected[era]);
- assert.equal(new Set(eras.flatMap(era=>kindsForEra(era))).size,24);
+ assert.equal(new Set(eras.flatMap(era=>kindsForEra(era))).size,27);
  assert.deepEqual(kindsForEra("fantasy",true),[...expected.fantasy,"relay"]);
  assert.equal(tavernEra("relay"),"fantasy");
  for(const lang of ["fr","en"]){
@@ -966,4 +966,44 @@ test("confirmed tavern deletion cascades locally, keeps unrelated data and rolls
  assert.deepEqual(JSON.parse(map.get(lifeStorageKey(room))).establishments,[]);
  const empty=createTavern("Empty","po","empty");map.set(tavernStorageKey(room),JSON.stringify({version:1,establishments:[empty]}));
  assert.deepEqual(deleteTavernData(store,room,"empty").establishments,[]);
+});
+
+test("era-specific tavern themes, independent standing, generated descriptions and lodging types",async()=>{
+ const {themesForEra,tavernThemes,defaultThemeForEra,defaultAppearance,normalizeAppearance,makeMediaCommand,parseMediaCommand}=await import("../src/features/tavern/tavernMediaModel.ts");
+ const {eras,standings,createTavern,normalizeTavernLibrary,lodgingKinds,tavernEra}=await import("../src/features/tavern/tavernModel.ts");
+ const {generateIdentity,generateMenu}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const {readFileSync}=await import("node:fs");
+ const css=readFileSync(new URL("../src/features/tavern/tavernImmersion.css",import.meta.url),"utf8");
+ assert.deepEqual(eras.map(e=>themesForEra(e).length),[12,10,7,8]);
+ assert.equal(new Set(eras.flatMap(e=>themesForEra(e))).size,37);
+ assert.deepEqual(themesForEra("modern","rustic").slice(-1),["rustic"]);
+ assert.equal(tavernThemes.length,41);
+ for(const era of eras)assert.ok(themesForEra(era).includes(defaultThemeForEra(era)));
+ for(const lang of ["fr","en"]){
+  const messages=JSON.parse(readFileSync(new URL("../src/i18n/locales/"+lang+".json",import.meta.url),"utf8")),t=k=>messages[k]??k;
+  for(const theme of tavernThemes){
+   const appearance={...defaultAppearance(),theme};
+   assert.deepEqual(normalizeAppearance(appearance),appearance);
+   for(const key of ["theme.","gen.place.style.","gen.place.tag.","gen.place.decor.","gen.place.ambience."])assert.ok(messages["tavern."+key+theme],lang+" "+key+theme);
+   if(theme!=="rustic")assert.ok(css.includes("data-tavern-theme="+theme)||css.includes('data-tavern-theme="'+theme+'"'),theme);
+   const place={...createTavern("Existing","po","place"),appearance};
+   assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[place]}).establishments[0],place);
+   for(const standing of standings){
+    const identity=generateIdentity({...place,standing},t,()=>0);
+    assert.ok(identity.description.includes(messages["tavern.gen.place.clientele."+standing]));
+    assert.ok(identity.description.includes(messages["tavern.gen.place.decor."+theme]));
+    assert.ok(!identity.subtitle.includes("tavern.gen."));
+    const cmd=makeMediaCommand("room","gm","cmd",{type:"arrival",name:"Inn",subtitle:"Welcome",appearance,standing},1000);
+    assert.equal(parseMediaCommand(cmd,"room",1000).standing,standing);
+    assert.equal(parseMediaCommand({...cmd,standing:"unknown"},"room",1000),undefined);
+   }
+  }
+  for(const kind of ["hotel","pod-hotel","orbital-relay"]){
+   assert.ok(lodgingKinds.includes(kind));
+   const place={...createTavern("Hotel","po","place"),kind,appearance:{...defaultAppearance(),theme:defaultThemeForEra(tavernEra(kind))}};
+   const items=generateMenu(place,t);assert.ok(items.some(i=>i.category==="room"));assert.ok(items.every(i=>!i.name.startsWith("tavern.")));
+   assert.ok(generateMenu({...place,standing:"luxury"},t)[0].price>items[0].price);
+  }
+ }
+ assert.throws(()=>normalizeAppearance({...defaultAppearance(),theme:"unknown"}));
 });

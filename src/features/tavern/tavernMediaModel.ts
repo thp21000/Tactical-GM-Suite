@@ -1,5 +1,16 @@
-export const tavernThemes=["rustic","noble","dwarven","elven","shadow","scifi"] as const;
+import type {Tavern,TavernEra} from "./tavernModel.ts";
+const themesByEra={
+ fantasy:["medieval","viking","gladiator","desert","asian","aztec","pirate","dwarven","elven","gothic","steampunk","barbarian"],
+ modern:["metropolis","industrial","1920s","1950s","1980s","1990s","2000s","detective","espionage","mafia"],
+ scifi:["asteroid","alien","galactic","robotic","cyberspace","organic","cyberpunk"],
+ postapo:["wasteland","verdant","glacial","nuclear-winter","zombie","scrap","underground","bunker"],
+} as const;
+export const tavernThemes=[...themesByEra.fantasy,...themesByEra.modern,...themesByEra.scifi,...themesByEra.postapo,"rustic","noble","shadow","scifi"] as const;
 export type TavernTheme=typeof tavernThemes[number];
+export function themesForEra(era:TavernEra,preserved?:TavernTheme):readonly TavernTheme[]{
+ const themes:readonly TavernTheme[]=themesByEra[era];return preserved&&!themes.includes(preserved)?[...themes,preserved]:themes;
+}
+export const defaultThemeForEra=(era:TavernEra):TavernTheme=>themesByEra[era][0];
 export const ambientCrowds=["empty","quiet","lively","full"] as const;
 export type AmbientCrowd=typeof ambientCrowds[number];
 export type TavernAppearance={theme:TavernTheme;imageUrl:string;duration:number};
@@ -25,7 +36,7 @@ export const TAVERN_MEDIA_CHANNEL="fr.quentin.tactical-gm-suite/tavern/media-v1"
 export const TAVERN_PRESENTATION_ID="fr.quentin.tactical-gm-suite/tavern-presentation";
 export const MEDIA_TTL=7200000,COMMAND_TTL=10000;
 type Base={v:1;room:string;host:string;id:string;at:number};
-type ArrivalPayload={type:"arrival";name:string;subtitle:string;appearance:TavernAppearance};
+type ArrivalPayload={type:"arrival";name:string;subtitle:string;appearance:TavernAppearance;standing?:Tavern["standing"]};
 type AmbientPayload={type:"ambient";url:string};
 export type MediaPayload=ArrivalPayload|AmbientPayload;
 export type ArrivalCommand=Base&ArrivalPayload;
@@ -36,7 +47,7 @@ export function parseMediaCommand(raw:unknown,room:string,now=Date.now()):MediaC
   if(c.v!==1||c.room!==room||typeof c.at!=="number"||!Number.isSafeInteger(c.at)||c.at>now+5000||now-c.at>COMMAND_TTL||new TextEncoder().encode(JSON.stringify(c)).byteLength>5000)return;
   const host=str(c.host,128,true),id=str(c.id,80,true);if(!/^[A-Za-z0-9_-]+$/.test(id))return;
   const base={v:1 as const,room,host,id,at:c.at};
-  if(c.type==="arrival"){const appearance=normalizeAppearance(c.appearance);if(c.at+appearance.duration*1000<=now)return;return {...base,type:"arrival",name:str(c.name,100,true),subtitle:str(c.subtitle,160),appearance};}
+  if(c.type==="arrival"){const appearance=normalizeAppearance(c.appearance);if(c.at+appearance.duration*1000<=now)return;if(c.standing!==undefined&&c.standing!=="poor"&&c.standing!=="modest"&&c.standing!=="standard"&&c.standing!=="luxury")return;return {...base,type:"arrival",name:str(c.name,100,true),subtitle:str(c.subtitle,160),appearance,...(c.standing===undefined?{}:{standing:c.standing})};}
   if(c.type==="ambient")return {...base,type:"ambient",url:mediaUrl(c.url)};
  }catch{return;}
 }

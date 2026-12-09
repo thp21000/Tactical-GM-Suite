@@ -14,7 +14,7 @@ export async function broadcastTavernMedia(room:string,payload:MediaPayload){
  const message=makeMediaCommand(room,host,crypto.randomUUID(),payload);
  await OBR.broadcast.sendMessage(TAVERN_MEDIA_CHANNEL,message,{destination:"ALL"});
 }
-export async function showTavernArrival(room:string,tavern:Tavern){await broadcastTavernMedia(room,{type:"arrival",name:tavern.name,subtitle:tavern.subtitle,appearance:tavern.appearance??defaultAppearance()});}
+export async function showTavernArrival(room:string,tavern:Tavern){await broadcastTavernMedia(room,{type:"arrival",name:tavern.name,subtitle:tavern.subtitle,standing:tavern.standing,appearance:tavern.appearance??defaultAppearance()});}
 export async function playTavernAmbience(room:string,tavern:Tavern){
  await assertRole(room,"GM");
  const crowd=readLifeRegister(room).establishments.find(e=>e.tavernId===tavern.id)?.crowd??"quiet";

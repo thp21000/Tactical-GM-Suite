@@ -12,7 +12,7 @@ export function TavernPreview({tavern,category,price,onOrder,busy=false,onCatego
  const Icon=categoryIcons[category],items=tavern.items.filter(i=>i.category===category),lines=tavern.items.filter(i=>i.available&&(cart[i.id]??0)>0);
  const adjust=(id:string,n:number)=>setCart(c=>({...c,[id]:Math.max(0,Math.min(99,(c[id]??0)+n))}));
  const appearance=tavern.appearance??defaultAppearance();
- return <section className="tavern-preview" data-tavern-theme={appearance.theme}>
+ return <section className="tavern-preview" data-tavern-theme={appearance.theme} data-tavern-standing={tavern.standing}>
   {toolbar?<div className="tavern-menu-toolbar">{toolbar}</div>:null}
   <header className="tavern-hero">{appearance.imageUrl?<img className="tavern-hero-image" key={appearance.imageUrl} src={appearance.imageUrl} alt="" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>:<Beer size={32}/>}<small>{tr("kind."+tavern.kind)} · {tr("standing."+tavern.standing)}</small><h2>{tavern.name}</h2>{tavern.subtitle?<p>{tavern.subtitle}</p>:null}{tavern.owner?<small>{tavern.owner}</small>:null}</header>
   {tavern.description?<p className="tavern-description">{tavern.description}</p>:null}

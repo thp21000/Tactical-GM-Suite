@@ -56,3 +56,50 @@
 #root .tavern-preview[data-tavern-theme] .tavern-cart-line strong{color:var(--inn-accent)}
 #root .tavern-preview[data-tavern-theme] .tavern-hero h2{color:var(--inn-title)}
 @media(max-width:350px){#root .tavern-preview[data-tavern-theme] .tavern-menu-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Era themes: each has its own palette, with standing applied independently. */
+[data-tavern-theme="medieval"]{--inn-accent:#d5ac71;--inn-title:#f8f2e9;--inn-bg:#251c17;--inn-panel:#483522;--inn-border:#886640;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="viking"]{--inn-accent:#bfc6dc;--inn-title:#f8f2e9;--inn-bg:#1e2530;--inn-panel:#343f50;--inn-border:#64798c;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="gladiator"]{--inn-accent:#e7ad70;--inn-title:#f8f2e9;--inn-bg:#302019;--inn-panel:#593529;--inn-border:#98674a;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="desert"]{--inn-accent:#f2c783;--inn-title:#f8f2e9;--inn-bg:#35261b;--inn-panel:#5a4030;--inn-border:#997346;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="asian"]{--inn-accent:#eab0a0;--inn-title:#f8f2e9;--inn-bg:#291c23;--inn-panel:#4b303a;--inn-border:#94605c;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="aztec"]{--inn-accent:#70d6b8;--inn-title:#f8f2e9;--inn-bg:#192923;--inn-panel:#324d3d;--inn-border:#688e71;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="pirate"]{--inn-accent:#e2c47e;--inn-title:#f8f2e9;--inn-bg:#17282d;--inn-panel:#30454a;--inn-border:#708a7e;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="gothic"]{--inn-accent:#d5a5db;--inn-title:#f8f2e9;--inn-bg:#211724;--inn-panel:#402c47;--inn-border:#88618a;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="steampunk"]{--inn-accent:#dca66a;--inn-title:#f8f2e9;--inn-bg:#29231c;--inn-panel:#4e3b2b;--inn-border:#927045;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="barbarian"]{--inn-accent:#d9aa87;--inn-title:#f8f2e9;--inn-bg:#2d221c;--inn-panel:#4d352a;--inn-border:#93694e;--inn-copy:#ddd6ce;--inn-font:Georgia,serif}
+[data-tavern-theme="metropolis"]{--inn-accent:#9dd2ec;--inn-title:#f8f2e9;--inn-bg:#1b2634;--inn-panel:#303f51;--inn-border:#5f7c96;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="industrial"]{--inn-accent:#d3af90;--inn-title:#f8f2e9;--inn-bg:#252829;--inn-panel:#414547;--inn-border:#788184;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="1920s"]{--inn-accent:#e9cb87;--inn-title:#f8f2e9;--inn-bg:#252022;--inn-panel:#41352d;--inn-border:#9b8054;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="1950s"]{--inn-accent:#8be1dc;--inn-title:#f8f2e9;--inn-bg:#1d3035;--inn-panel:#354c50;--inn-border:#688e91;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="1980s"]{--inn-accent:#f2a0f1;--inn-title:#f8f2e9;--inn-bg:#261b39;--inn-panel:#45305b;--inn-border:#9563b0;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="1990s"]{--inn-accent:#c1df82;--inn-title:#f8f2e9;--inn-bg:#212d2b;--inn-panel:#3a4940;--inn-border:#788e62;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="2000s"]{--inn-accent:#a0c9fd;--inn-title:#f8f2e9;--inn-bg:#1f2b41;--inn-panel:#344c69;--inn-border:#698cb7;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="detective"]{--inn-accent:#d9c0a3;--inn-title:#f8f2e9;--inn-bg:#262323;--inn-panel:#443b38;--inn-border:#8c7869;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="espionage"]{--inn-accent:#a5c7bb;--inn-title:#f8f2e9;--inn-bg:#182b2a;--inn-panel:#304442;--inn-border:#638980;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="mafia"]{--inn-accent:#e5ae9e;--inn-title:#f8f2e9;--inn-bg:#2d1c20;--inn-panel:#4e3035;--inn-border:#95605e;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="asteroid"]{--inn-accent:#d2c5ad;--inn-title:#f8f2e9;--inn-bg:#262b32;--inn-panel:#3d4651;--inn-border:#77808d;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="alien"]{--inn-accent:#b9e28e;--inn-title:#f8f2e9;--inn-bg:#1b3028;--inn-panel:#35483b;--inn-border:#6c956d;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="galactic"]{--inn-accent:#7ad6ec;--inn-title:#f8f2e9;--inn-bg:#10222f;--inn-panel:#203c50;--inn-border:#467c98;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="robotic"]{--inn-accent:#a8d7f0;--inn-title:#f8f2e9;--inn-bg:#1d2931;--inn-panel:#344754;--inn-border:#6a8c9d;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="cyberspace"]{--inn-accent:#8de5fa;--inn-title:#f8f2e9;--inn-bg:#111d36;--inn-panel:#25365c;--inn-border:#5b79bc;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="organic"]{--inn-accent:#f0b5b6;--inn-title:#f8f2e9;--inn-bg:#30252e;--inn-panel:#4d3a48;--inn-border:#946d8b;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="cyberpunk"]{--inn-accent:#f0a2da;--inn-title:#f8f2e9;--inn-bg:#221a35;--inn-panel:#3d2c59;--inn-border:#985ab5;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="wasteland"]{--inn-accent:#e4bb83;--inn-title:#f8f2e9;--inn-bg:#30271e;--inn-panel:#4f3d2b;--inn-border:#987a50;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="verdant"]{--inn-accent:#b3d58c;--inn-title:#f8f2e9;--inn-bg:#202c20;--inn-panel:#3b4930;--inn-border:#748e59;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="glacial"]{--inn-accent:#bce8ff;--inn-title:#f8f2e9;--inn-bg:#1e303e;--inn-panel:#354e61;--inn-border:#7299af;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="nuclear-winter"]{--inn-accent:#c7d0cd;--inn-title:#f8f2e9;--inn-bg:#2a3033;--inn-panel:#414b50;--inn-border:#78868a;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="zombie"]{--inn-accent:#cad78d;--inn-title:#f8f2e9;--inn-bg:#262d21;--inn-panel:#424a30;--inn-border:#798657;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="scrap"]{--inn-accent:#e0aa80;--inn-title:#f8f2e9;--inn-bg:#30241f;--inn-panel:#503a2e;--inn-border:#986a4e;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="underground"]{--inn-accent:#c6b7ef;--inn-title:#f8f2e9;--inn-bg:#222333;--inn-panel:#38394e;--inn-border:#726f96;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-theme="bunker"]{--inn-accent:#d4cf9f;--inn-title:#f8f2e9;--inn-bg:#282c2a;--inn-panel:#41473c;--inn-border:#798473;--inn-copy:#ddd6ce;--inn-font:system-ui,sans-serif}
+[data-tavern-standing=poor]{--inn-frame-radius:2px;--inn-frame-style:dashed;--inn-frame-width:1px;--inn-frame-shadow:none}
+[data-tavern-standing=modest]{--inn-frame-radius:5px;--inn-frame-style:solid;--inn-frame-width:1px;--inn-frame-shadow:none}
+[data-tavern-standing=standard]{--inn-frame-radius:8px;--inn-frame-style:solid;--inn-frame-width:1px;--inn-frame-shadow:0 2px 8px #0003}
+[data-tavern-standing=luxury]{--inn-frame-radius:12px;--inn-frame-style:double;--inn-frame-width:3px;--inn-frame-shadow:inset 0 0 0 1px var(--inn-accent),0 4px 14px #0005}
+.tavern-theme-sample{display:grid;gap:4px;padding:12px;background:var(--inn-bg);color:var(--inn-title);font-family:var(--inn-font);border:var(--inn-frame-width,1px) var(--inn-frame-style,solid) var(--inn-border);border-radius:var(--inn-frame-radius,8px);box-shadow:var(--inn-frame-shadow,none)}
+.tavern-theme-sample small{color:var(--inn-accent)}
+#root .tavern-preview[data-tavern-standing]{border-width:var(--inn-frame-width);border-style:var(--inn-frame-style);border-radius:var(--inn-frame-radius);box-shadow:var(--inn-frame-shadow)}
+#root .tavern-preview[data-tavern-standing] :is(.tavern-menu-tabs,.tavern-bill,.tavern-hero-image){border-radius:var(--inn-frame-radius)}
+.tavern-arrival[data-tavern-standing] .tavern-arrival-content img{border-style:var(--inn-frame-style);border-radius:var(--inn-frame-radius);border-width:var(--inn-frame-width)}
+.tavern-arrival[data-tavern-standing=luxury] .tavern-arrival-copy h1{letter-spacing:.035em;text-shadow:0 2px 6px #000,0 0 14px var(--inn-accent)}
