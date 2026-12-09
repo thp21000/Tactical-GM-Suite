@@ -25,7 +25,7 @@ export function contextualIdentity(place:Tavern,lang:Language,rng=Math.random){
 const jobLabels:Record<StaffJob,Localized>={
  bartender:{fr:"Barman",en:"Bartender"},tavernkeeper:{fr:"Tavernier",en:"Tavernkeeper"},server:{fr:"Serveur",en:"Server"},sommelier:{fr:"Sommelier",en:"Sommelier"},receptionist:{fr:"Réceptionniste",en:"Receptionist"},cook:{fr:"Cuisinier",en:"Cook"},innkeeper:{fr:"Aubergiste",en:"Innkeeper"},musician:{fr:"Musicien",en:"Musician"}
 };
-export function contextualPerson(place:Tavern,role:PersonRole,lang:Language,gender:Gender="random",rng=Math.random,id=crypto.randomUUID(),job?:StaffJob):TavernPerson{
+export function contextualPerson(place:Tavern,role:PersonRole,lang:Language,gender:Gender="random",rng=Math.random,id:string=crypto.randomUUID(),job?:StaffJob):TavernPerson{
  const era=tavernEra(place.kind),data=npcData[era],g=gender==="random"?pick(["male","female","neutral"] as const,rng):gender;
  const named=themeNames[themeFor(place)],specific=g==="neutral"?undefined:named?.[g==="male"?0:1];
  const first=pick((specific&&rng()<.65?specific:data[g]).split("|"),rng);
@@ -39,11 +39,11 @@ export function contextualPerson(place:Tavern,role:PersonRole,lang:Language,gend
  const profession=staffJob?localized(jobLabels[staffJob],lang):pick(data[role==="regular"?"regular":"visitor"][lang==="fr"?0:1].split("|"),rng);
  return {...createPerson(first+" "+surname,id),role,profession,...(staffJob?{staffJob}:{}),personality:one+", "+two,mood:translateList(commonNpc.moods,lang,rng),description:appearance.slice(0,500),secret:pick([...commonNpc.secrets[lang],...eraSecrets[era][lang]],rng)};
 }
-export function contextualRumor(place:Tavern,lang:Language,rng=Math.random,id=crypto.randomUUID()):TavernRumor{
+export function contextualRumor(place:Tavern,lang:Language,rng=Math.random,id:string=crypto.randomUUID()):TavernRumor{
  const row=pick(rumorData[tavernEra(place.kind)],rng);
  return {...createRumor(localized(row.title,lang),id),text:localized(row.text,lang),secret:localized(row.secret,lang),condition:localized(row.condition,lang),endLocation:localized(row.endLocation,lang),truth:row.truth};
 }
-export function contextualQuest(place:Tavern,lang:Language,rng=Math.random,id=crypto.randomUUID()):TavernQuest{
+export function contextualQuest(place:Tavern,lang:Language,rng=Math.random,id:string=crypto.randomUUID()):TavernQuest{
  const row=pick(questData[tavernEra(place.kind)],rng);
  return {...createQuest(localized(row.title,lang),id),objective:localized(row.description,lang),success:localized(row.success,lang),secret:localized(row.secret,lang),reward:localized(row.reward,lang)};
 }
@@ -60,7 +60,7 @@ function chooseRecord(place:Tavern,rows:readonly MenuRecord[],lang:Language,rng:
  return pick(highest>0&&rng()<.75?preferred:eligible,rng);
 }
 function price(place:Tavern,copper:number){const coin=coinCode(place.currency);return Math.max(0,Math.round(copper*factor[place.standing]*(coin?100/COIN_FACTORS[coin]:10)));}
-export function contextualMenuItem(place:Tavern,category:TavernCategory,lang:Language,rng=Math.random,id=crypto.randomUUID()):TavernItem{
+export function contextualMenuItem(place:Tavern,category:TavernCategory,lang:Language,rng=Math.random,id:string=crypto.randomUUID()):TavernItem{
  const era=tavernEra(place.kind);
  if(category==="formula"){
   const used=new Set(place.items.filter(i=>i.category==="formula").map(i=>i.name)),names:readonly string[]=formulaNames[era][lang],unused=names.filter(n=>!used.has(n));
