@@ -55,3 +55,6 @@ Ajout Hôtel, Pod hotel et Station-relais orbitale (27 types de création). Les 
 
 ## 0.5.08 — Identités graphiques et personnel
 Les 37 thèmes disposent de motifs de matière, ornements, encadrements, typographies et alignements distincts pour les cartes, l’aperçu et les cinématiques. Le standing conserve son encadrement extérieur. Les PNJ Personnel utilisent huit métiers à identifiants stables, traduits FR/EN. Les anciens métiers reconnus sont déduits à la lecture ; les anciens métiers inconnus gardent leur accès précédent jusqu’à édition. Les permissions sont contrôlées par le MJ et les cartes de dialogue sont filtrées par catégorie (menu = repas et boissons ; hébergement = chambres et services). Le registre commercial reste inchangé pour les commandes. Le musicien propose des réponses RP de prestation et pourboire, sans son ni débit automatique. Présentation RP physique générable, texte existant conservé et présenté comme observation. Aucune nouvelle métadonnée de salle.
+
+## 0.5.09 — Correctif TypeScript
+Le contrôle des permissions accepte uniquement les champs métier nécessaires (rôle, profession, identifiant du métier), sans confondre l’indicateur de quêtes du dialogue avec le registre privé de quêtes.

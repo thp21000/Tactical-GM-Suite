@@ -16,7 +16,7 @@ export function staffJobFor(p:Pick<TavernPerson,"role"|"profession"|"staffJob">)
  const name=p.profession.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
  return staffJobs.find(job=>aliases[job].includes(name));
 }
-export function staffCan(p:TavernPerson,topic:StaffTopic):boolean{
+export function staffCan(p:Pick<TavernPerson,"role"|"profession"|"staffJob">,topic:StaffTopic):boolean{
  if(p.role!=="staff")return topic==="rumors"||topic==="quests";
  const job=staffJobFor(p);
  // Unknown legacy professions retain their previous menu/rumor/quest behavior.
