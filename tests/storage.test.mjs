@@ -1132,3 +1132,20 @@ test("modular tavern generators cover eras and themes, preserve coherent records
   assert.ok(drawEvent(eventContext,{},[],k=>k,()=>.99,"event",lang).title);
  }
 });
+
+test("tavern factories and contextual regeneration preserve legacy IDs and generate UUIDs by default",async()=>{
+ const {createTavern,createTavernItem,normalizeTavernLibrary}=await import("../src/features/tavern/tavernModel.ts");
+ const {contextualMenuItem}=await import("../src/features/tavern/generators/generate.ts");
+ const place=createTavern("Inn","po","legacy-inn");
+ const meal=createTavernItem("Soup","meal","legacy_meal");
+ const formula=createTavernItem("Daily menu","formula","legacy_formula");
+ place.items=[meal,formula].map(item=>contextualMenuItem(place,item.category,"fr",()=>0,item.id));
+ assert.equal(place.id,"legacy-inn");
+ assert.deepEqual(place.items.map(item=>item.id),["legacy_meal","legacy_formula"]);
+ assert.equal(normalizeTavernLibrary({version:1,establishments:[place]}).establishments[0].items[1].id,"legacy_formula");
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ assert.match(createTavern("New","po").id,uuid);
+ assert.match(createTavernItem("New","drink").id,uuid);
+ assert.match(contextualMenuItem(place,"formula","fr",()=>0).id,uuid);
+ assert.throws(()=>normalizeTavernLibrary({version:1,establishments:[{...place,id:"invalid/id"}]}));
+});

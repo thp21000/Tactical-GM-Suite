@@ -69,3 +69,6 @@ Les préférences de carte couvrent les 37 thèmes actuels et les 27 types, avec
 
 ## 0.5.12 — Correctif TypeScript
 Les générateurs acceptent explicitement les identifiants de type string, y compris les identifiants historiques, et conservent les UUID générés par défaut pour les nouvelles fiches.
+
+## 0.5.13 — Stabilisation (audit, phase 1)
+Les fabriques `createTavern` et `createTavernItem` acceptent explicitement des identifiants `string`, en cohérence avec les modèles persistés et les générateurs. Les nouvelles fiches utilisent toujours un UUID par défaut. Les contraintes de validation des identifiants restent inchangées. Aucun changement de format de stockage, de protocole ou de comportement commercial. Un test de régression couvre la régénération d’articles et de formules avec identifiants historiques, la génération par défaut et la validation de la bibliothèque.

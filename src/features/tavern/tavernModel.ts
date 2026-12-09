@@ -29,9 +29,10 @@ export type TavernLibrary={version:1;establishments:Tavern[]};
 export const MAX_ESTABLISHMENTS=30,MAX_ITEMS=80;
 export const tavernStorageKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/tavern-library/"+roomId;
 export const emptyTavernLibrary=():TavernLibrary=>({version:1,establishments:[]});
-const id=()=>crypto.randomUUID();
-export function createTavern(name:string,currency:string,uid=id()):Tavern{return {id:uid,name,subtitle:"",owner:"",description:"",kind:"inn",standing:"standard",currency,items:[]};}
-export function createTavernItem(name:string,category:TavernCategory,uid=id()):TavernItem{return {id:uid,name,description:"",category,price:0,available:true,...(category==="room"?{roomCapacity:1}:category==="formula"?{formula:{starter:"",main:"",dessert:"",beverage:""}}:{})};}
+// Persisted IDs can be legacy strings as well as newly generated UUIDs.
+const id=():string=>crypto.randomUUID();
+export function createTavern(name:string,currency:string,uid:string=id()):Tavern{return {id:uid,name,subtitle:"",owner:"",description:"",kind:"inn",standing:"standard",currency,items:[]};}
+export function createTavernItem(name:string,category:TavernCategory,uid:string=id()):TavernItem{return {id:uid,name,description:"",category,price:0,available:true,...(category==="room"?{roomCapacity:1}:category==="formula"?{formula:{starter:"",main:"",dessert:"",beverage:""}}:{})};}
 const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("invalid");return v as Record<string,unknown>;};
 const str=(v:unknown,max:number,required=false):string=>{if(typeof v!=="string"||v.length>max||required&&!v.trim())throw Error("invalid");return v.trim();};
 const choice=<T extends string>(v:unknown,values:readonly T[]):T=>{if(!values.includes(v as T))throw Error("invalid");return v as T;};
