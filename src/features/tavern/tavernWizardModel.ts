@@ -5,8 +5,8 @@ import {defaultAppearance} from "./tavernMediaModel.ts";
 type T=(key:string)=>string;
 const pick=(s:string,rng:()=>number)=>{const list=s.split("|");return list[Math.max(0,Math.min(list.length-1,Math.floor(rng()*list.length)))];};
 export function generateIdentity(tavern:Tavern,t:T,rng=Math.random):Pick<Tavern,"name"|"subtitle">{
- const theme=(tavern.appearance??defaultAppearance()).theme,kind=t("tavern.gen.place.kind."+tavern.kind),symbol=pick(t("tavern.gen.place.style."+theme),rng),quality=pick(t("tavern.gen.place.standing."+tavern.standing),rng);
- const name=t("tavern.gen.place.name").replace("{kind}",kind).replace("{symbol}",symbol).replace("{quality}",quality);
+ const theme=(tavern.appearance??defaultAppearance()).theme,symbol=pick(t("tavern.gen.place.style."+theme),rng),quality=pick(t("tavern.gen.place.standing."+tavern.standing),rng);
+ const name=t("tavern.gen.place.name").replace("{symbol}",symbol).replace("{quality}",quality);
  const subtitle=[pick(t("tavern.gen.place.tag."+tavern.kind),rng),pick(t("tavern.gen.place.tag."+tavern.standing),rng),pick(t("tavern.gen.place.tag."+theme),rng)].join(" ");
  return {name:name.slice(0,100),subtitle:subtitle.slice(0,160)};
 }

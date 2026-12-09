@@ -43,3 +43,6 @@ Le dialogue utilise une surimpression transparente en bas de l'écran (modal Owl
 
 ## 0.5.04 — choix non redondants et carte unifiée
 La question correspondant à la réponse courante n'est pas proposée de nouveau. Revenir aux sujets généraux la rend disponible. Les embranchements de rumeurs/quêtes restent contextuels. Les contrôles de catégories, le retour au dialogue, les messages d'état de commande et le panier sont intégrés dans la même surface de carte, avec les couleurs du style configuré. Le composant TavernPreview est partagé entre aperçu MJ, joueur et dialogue. Aucun changement de protocole ni de stockage.
+
+## 0.5.05 — Époques et types d’établissement
+L’assistant demande d’abord l’époque, puis l’un des 24 types compatibles. Le type précédent doit être resélectionné après un changement d’époque. L’époque est déduite du type : pas de nouvelle donnée ni de migration du catalogue local. Les anciens Relais restent lisibles et modifiables (Fantasy), sans être proposés à la création. Les noms générés ne contiennent plus le type ; les noms enregistrés restent inchangés. Le standing, les styles visuels, les données PNJ et les règles de génération de carte existantes sont conservés.

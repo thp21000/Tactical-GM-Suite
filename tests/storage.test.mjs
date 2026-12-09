@@ -849,7 +849,7 @@ test("tavern wizard keeps old data and validates linked NPC quests and role-spec
  assert.throws(()=>normalizeLifeRegister({version:1,establishments:[{...entry,people:[{...p,role:"visitor"}]}]}));assert.throws(()=>normalizeLifeRegister({version:1,establishments:[{...entry,people:[]}]}));
  const removed=removeNpc(entry,"p");assert.equal(removed.people.length,0);assert.equal(removed.rumors[0].personId,undefined);assert.equal(removed.rumors[0].secret,"Hidden note");
  const translations=JSON.parse((await import("node:fs")).readFileSync(new URL("../src/i18n/locales/fr.json",import.meta.url),"utf8")),t=k=>translations[k]??k;
- const inn={...createTavern("Inn","PA","inn"),appearance:{theme:"elven",duration:8,imageUrl:""},standing:"luxury"};const identity=generateIdentity(inn,t,()=>0);assert.ok(identity.name.includes("Lune")&&identity.name.includes("Royal")&&identity.name.includes("Auberge"));
+ const inn={...createTavern("Inn","PA","inn"),appearance:{theme:"elven",duration:8,imageUrl:""},standing:"luxury"};const identity=generateIdentity(inn,t,()=>0);assert.ok(identity.name.includes("Lune")&&identity.name.includes("Royal")&&!identity.name.includes("Auberge"));
  assert.equal(generateRolePerson("staff",t,()=>0,"new").profession,"Aubergiste");assert.ok(generateMenu(inn,t).some(i=>i.category==="room"));assert.ok(!generateMenu({...inn,kind:"brewery"},t).some(i=>i.category==="room"));
 });
 
@@ -908,4 +908,32 @@ test("themed tavern menu owns category controls, toolbar and order status",async
  assert.ok(dialogue.includes("toolbar={toolbar}")&&dialogue.includes("menuToolbar={toolbar}"));assert.ok(!dialogue.includes("tavern-dialogue-menu-top"));
  assert.ok(live.includes('status={tab==="menu"?status:null}')&&page.includes('onCategoryChange={setCategory}'));
  assert.ok(!live.includes("<SectionTabs<TavernCategory>")&&!page.includes("<SectionTabs<TavernCategory>"));
+});
+
+test("tavern era catalog offers 24 types, preserves legacy relay and generates type-free names in FR and EN",async()=>{
+ const {eras,kinds,kindsForEra,tavernEra,createTavern,normalizeTavernLibrary}=await import("../src/features/tavern/tavernModel.ts");
+ const {generateIdentity}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const {makeMenu,parseTavernMessage}=await import("../src/features/tavern/tavernTransport.ts");
+ const {readFileSync}=await import("node:fs");
+ const expected={"fantasy":["tavern","inn","potion-bar","brewery","nomad-camp"],"modern":["bar","restaurant","food-truck","fast-food","pmu","pub"],"scifi":["station-tavern","cantina","space-bar","orbital-restaurant","orbital-diner","stand","oxygen-bar","mess"],"postapo":["wreck-bar","fortified-gas-station","trading-post","shelter-canteen","relay-camp"]};
+ assert.deepEqual(eras,["fantasy","modern","scifi","postapo"]);
+ for(const era of eras)assert.deepEqual(kindsForEra(era),expected[era]);
+ assert.equal(new Set(eras.flatMap(era=>kindsForEra(era))).size,24);
+ assert.deepEqual(kindsForEra("fantasy",true),[...expected.fantasy,"relay"]);
+ assert.equal(tavernEra("relay"),"fantasy");
+ for(const lang of ["fr","en"]){
+  const messages=JSON.parse(readFileSync(new URL("../src/i18n/locales/"+lang+".json",import.meta.url),"utf8")),t=k=>messages[k]??k;
+  for(const kind of kinds){
+   const era=tavernEra(kind),place={...createTavern("Existing name","po","place"),kind};
+   assert.ok(kindsForEra(era,true).includes(kind));
+   assert.ok(messages["tavern.kind."+kind]&&messages["tavern.gen.place.tag."+kind]&&messages["tavern.era."+era]);
+   assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[place]}).establishments[0],place);
+   const identity=generateIdentity(place,t,()=>0);
+   assert.equal(identity.name,lang==="fr"?"Chêne Doré":"Golden Oak");
+   assert.ok(!identity.subtitle.includes("tavern.gen."));
+   const menu=makeMenu("room","gm","session",place,1000);
+   assert.deepEqual(parseTavernMessage(menu,"room",1000),menu);
+  }
+ }
+ assert.throws(()=>normalizeTavernLibrary({version:1,establishments:[{...createTavern("Invalid","po","bad"),kind:"unknown"}]}));
 });

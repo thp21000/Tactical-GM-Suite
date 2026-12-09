@@ -2,10 +2,26 @@ import {coinCode,COIN_FACTORS,coinLabel} from "../../core/currency/coins.ts";
 import {normalizeAppearance,normalizeAmbience,type TavernAppearance,type TavernAmbience} from "./tavernMediaModel.ts";
 export const categories=["meal","drink","room","service"] as const;
 export type TavernCategory=typeof categories[number];
-export const kinds=["inn","tavern","relay","brewery"] as const;
+export const eras=["fantasy","modern","scifi","postapo"] as const;
+export type TavernEra=typeof eras[number];
+// Keep the old relay identifier readable without offering it for new establishments.
+const kindsByEra={
+ fantasy:["tavern","inn","potion-bar","brewery","nomad-camp"],
+ modern:["bar","restaurant","food-truck","fast-food","pmu","pub"],
+ scifi:["station-tavern","cantina","space-bar","orbital-restaurant","orbital-diner","stand","oxygen-bar","mess"],
+ postapo:["wreck-bar","fortified-gas-station","trading-post","shelter-canteen","relay-camp"],
+} as const;
+export const kinds=[...kindsByEra.fantasy,...kindsByEra.modern,...kindsByEra.scifi,...kindsByEra.postapo,"relay"] as const;
+export type TavernKind=typeof kinds[number];
+export function kindsForEra(era:TavernEra,includeLegacy=false):readonly TavernKind[]{
+ return era==="fantasy"&&includeLegacy?[...kindsByEra.fantasy,"relay"]:kindsByEra[era];
+}
+export function tavernEra(kind:TavernKind):TavernEra{
+ return eras.find(era=>kindsForEra(era,true).includes(kind))!;
+}
 export const standings=["poor","modest","standard","luxury"] as const;
 export type TavernItem={id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;mealsIncluded?:number};
-export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:typeof kinds[number];standing:typeof standings[number];currency:string;items:TavernItem[];appearance?:TavernAppearance;ambience?:TavernAmbience};
+export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:TavernKind;standing:typeof standings[number];currency:string;items:TavernItem[];appearance?:TavernAppearance;ambience?:TavernAmbience};
 export type TavernLibrary={version:1;establishments:Tavern[]};
 export const MAX_ESTABLISHMENTS=30,MAX_ITEMS=80;
 export const tavernStorageKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/tavern-library/"+roomId;
