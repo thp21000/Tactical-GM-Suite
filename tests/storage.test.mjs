@@ -937,3 +937,33 @@ test("tavern era catalog offers 24 types, preserves legacy relay and generates t
  }
  assert.throws(()=>normalizeTavernLibrary({version:1,establishments:[{...createTavern("Invalid","po","bad"),kind:"unknown"}]}));
 });
+
+test("confirmed tavern deletion cascades locally, keeps unrelated data and rolls back a failed write",async()=>{
+ const {deleteTavernData}=await import("../src/features/tavern/tavernDeletion.ts");
+ const {createTavern,createTavernItem,tavernStorageKey}=await import("../src/features/tavern/tavernModel.ts");
+ const {emptyLife,createRumor,lifeStorageKey}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {createBooking,emptyBookingRegister,bookingStorageKey}=await import("../src/features/tavern/tavernBookingModel.ts");
+ const {makeMenu,priceOrder,orderStorageKey}=await import("../src/features/tavern/tavernTransport.ts");
+ const {tavernActiveKey}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ const room="room",a=createTavern("A","po","a"),b=createTavern("B","po","b"),item={...createTavernItem("Room","room","bed"),price:100};
+ a.items=[item];b.items=[item];
+ const lifeA={...emptyLife("a"),rumors:[{...createRumor("Hidden rumor","r"),text:"A clue"}]},lifeB=emptyLife("b");
+ const clock={signature:"calendar",day:100},book=(t,id)=>createBooking(emptyBookingRegister(),t,item,{guest:"Guest",start:100,nights:1,units:1},clock,id,"Today","Tomorrow");
+ const order=(t,id)=>priceOrder(makeMenu(room,"gm","session",t,1000),{v:1,type:"order",room,host:"gm",session:"session",id,at:1000,lines:[{id:"bed",quantity:1}]},"player","Guest",1000);
+ const oldOrder={...order(a,"legacy")};delete oldOrder.tavernId;
+ const initial=new Map([[tavernStorageKey(room),JSON.stringify({version:1,establishments:[a,b]})],[lifeStorageKey(room),JSON.stringify({version:1,establishments:[lifeA,lifeB]})],[bookingStorageKey(room),JSON.stringify({version:1,bookings:[book(a,"ba"),book(b,"bb")]})],[orderStorageKey(room),JSON.stringify([order(a,"oa"),order(b,"ob"),oldOrder])],[tavernActiveKey(room),"a"],["share","snapshot"],["unrelated","keep"]]);
+ const map=new Map(initial);let fail=false;
+ const store={getItem:k=>map.get(k)??null,setItem:(k,v)=>{if(fail&&k===bookingStorageKey(room)){fail=false;throw Error("quota");}map.set(k,v);},removeItem:k=>map.delete(k)};
+ fail=true;assert.throws(()=>deleteTavernData(store,room,"a",["share"]),/quota/);assert.deepEqual(map,initial);
+ const result=deleteTavernData(store,room,"a",["share"]);
+ assert.deepEqual(result.establishments,[b]);
+ assert.deepEqual(JSON.parse(map.get(lifeStorageKey(room))).establishments,[lifeB]);
+ assert.deepEqual(JSON.parse(map.get(bookingStorageKey(room))).bookings.map(x=>x.id),["bb"]);
+ assert.deepEqual(JSON.parse(map.get(orderStorageKey(room))).map(x=>x.id),["ob","legacy"]);
+ assert.equal(map.has(tavernActiveKey(room)),false);assert.equal(map.has("share"),false);assert.equal(map.get("unrelated"),"keep");
+ assert.throws(()=>deleteTavernData(store,room,"a"),/wizardConflict/);
+ assert.deepEqual(deleteTavernData(store,room,"b").establishments,[]);
+ assert.deepEqual(JSON.parse(map.get(lifeStorageKey(room))).establishments,[]);
+ const empty=createTavern("Empty","po","empty");map.set(tavernStorageKey(room),JSON.stringify({version:1,establishments:[empty]}));
+ assert.deepEqual(deleteTavernData(store,room,"empty").establishments,[]);
+});

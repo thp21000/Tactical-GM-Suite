@@ -2,7 +2,7 @@ import {readLifeRegister} from "./tavernLifeStorage";
 import {publicRumorsFor,publicEventsFor} from "./tavernLifeModel";
 import OBR from "@owlbear-rodeo/sdk";
 import {TAVERN_CHANNEL,makeMenu,parseTavernMessage,insertOrder,orderKey,normalizeOrders,updatePublicMenu,acceptPublicMenu,SESSION_MS,type ClosedMenu,type PublicMenu,type TavernOrder,type OrderRequest,type OrderResult,type TavernMessage,type OrderStatus} from "./tavernTransport";
-import type {Tavern} from "./tavernModel";
+import {normalizeTavernLibrary,tavernStorageKey,type Tavern} from "./tavernModel";
 const prefix=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-live/"+room+"/";
 export const LIVE_EVENT="tgm-tavern-live";
 export const liveKey=prefix;
@@ -47,6 +47,7 @@ export async function prepareMenu(room:string,tavern:Tavern,dialogueOnly=false,v
  await assertRole(room,"GM");
  // Persist the authoritative snapshot before any remote order can arrive.
  if(!valid()||JSON.stringify(readMenu(room,"host"))!==JSON.stringify(old))throw Error("scope");
+ const catalog=localStorage.getItem(tavernStorageKey(room));if(!catalog||!normalizeTavernLibrary(JSON.parse(catalog)).establishments.some(t=>t.id===tavern.id))throw Error("scope");
  if(dialogueOnly&&old&&menu.session===old.session&&JSON.stringify(menu.tavern)===JSON.stringify(old.tavern))return old;
  write(room,"lastMenuTime",menu.expiresAt-SESSION_MS);storeMenu(room,"host",menu);
  return menu;

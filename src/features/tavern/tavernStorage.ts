@@ -1,3 +1,7 @@
+import {deleteTavernData} from "./tavernDeletion";
+import {readMenu,liveKey,LIVE_EVENT,sendTavern,assertRole} from "./tavernLiveStorage";
+import {readGameHost,gameLiveKey,GAME_EVENT,notifyClosedContest} from "./tavernGameLive";
+import OBR from "@owlbear-rodeo/sdk";
 import {emptyLife,normalizeLifeRegister,lifeStorageKey,type TavernLifeEntry} from "./tavernLifeModel";
 import type {Tavern} from "./tavernModel";
 import {readLifeRegister} from "./tavernLifeStorage";
@@ -38,4 +42,29 @@ export async function saveTavernDraft(roomId:string,valid:()=>Promise<boolean>,d
   return next;
  };
  return typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work();
+}
+
+ // Explicit destructive action; ordinary catalogue edits retain their guards.
+export async function deleteTavern(roomId:string,valid:()=>Promise<boolean>,id:string,available:boolean){
+ const work=async()=>{
+  if(!await valid())throw Error("scope");
+  const menu=readMenu(roomId,"host"),game=readGameHost(roomId);
+  const closedMenu=menu?.tavern.id===id?menu:undefined,closedGame=game?.tavernId===id?game:undefined;
+  const keys=[...(closedMenu?[liveKey(roomId)+"host"]:[]),...(closedGame?[gameLiveKey(roomId)+"host"]:[])];
+  const library=deleteTavernData(localStorage,roomId,id,keys);
+  window.dispatchEvent(new Event(LIVE_EVENT));window.dispatchEvent(new Event(GAME_EVENT));
+  return {library,closedMenu,closedGame};
+ };
+ const {library,closedMenu,closedGame}=await (typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work());
+ let shareFailed=false;
+ if(available&&(closedMenu||closedGame)){
+  try{
+   await assertRole(roomId,"GM");const connection=await OBR.player.getConnectionId();await assertRole(roomId,"GM");
+   const tasks:Promise<void>[]=[];
+   if(closedMenu?.host===connection)tasks.push(sendTavern({v:1,type:"close",room:roomId,host:connection,session:closedMenu.session,expiresAt:closedMenu.expiresAt}));
+   if(closedGame?.host===connection)tasks.push(notifyClosedContest(closedGame));
+   shareFailed=(await Promise.allSettled(tasks)).some(result=>result.status==="rejected");
+  }catch{shareFailed=true;}
+ }
+ return {library,shareFailed};
 }

@@ -2654,7 +2654,7 @@
   "tavern.save": "Enregistrer",
   "tavern.cancel": "Annuler",
   "tavern.delete": "Supprimer",
-  "tavern.confirmDelete": "Supprimer définitivement cet établissement et sa carte ?",
+  "tavern.confirmDelete": "Supprimer définitivement cet établissement ? Sa carte, ses PNJ, rumeurs, quêtes, événements, concours, réservations et commandes associées seront effacés. Cette action est irréversible.",
   "tavern.confirmItem": "Supprimer cet article ?",
   "tavern.category.meal": "Repas",
   "tavern.category.drink": "Boissons",
@@ -3232,5 +3232,6 @@
   "tavern.kind.shelter-canteen": "Cantine d’abri",
   "tavern.gen.place.tag.shelter-canteen": "Un repas partagé à l’abri du danger.",
   "tavern.kind.relay-camp": "Campement-relais",
-  "tavern.gen.place.tag.relay-camp": "Une halte avant de reprendre la route."
+  "tavern.gen.place.tag.relay-camp": "Une halte avant de reprendre la route.",
+  "tavern.deleteShareWarning": "Établissement supprimé. La fermeture de certains partages n’a pas pu être transmise aux joueurs. Les anciens affichages peuvent subsister jusqu’à leur expiration."
 }

@@ -2654,7 +2654,7 @@
   "tavern.save": "Save",
   "tavern.cancel": "Cancel",
   "tavern.delete": "Delete",
-  "tavern.confirmDelete": "Permanently delete this establishment and its menu?",
+  "tavern.confirmDelete": "Permanently delete this establishment? Its menu, NPCs, rumors, quests, events, contests, bookings and linked orders will be erased. This cannot be undone.",
   "tavern.confirmItem": "Delete this item?",
   "tavern.category.meal": "Meals",
   "tavern.category.drink": "Drinks",
@@ -3232,5 +3232,6 @@
   "tavern.kind.shelter-canteen": "Shelter canteen",
   "tavern.gen.place.tag.shelter-canteen": "A shared meal sheltered from danger.",
   "tavern.kind.relay-camp": "Relay camp",
-  "tavern.gen.place.tag.relay-camp": "A rest before returning to the road."
+  "tavern.gen.place.tag.relay-camp": "A rest before returning to the road.",
+  "tavern.deleteShareWarning": "Establishment deleted. Some share closures could not be sent to players. Old displays may remain until they expire."
 }

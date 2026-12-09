@@ -64,10 +64,11 @@ export async function refreshHostedContest(room:string,tavernId:string,gameId:st
  await assertRole(room,"GM");const connection=await OBR.player.getConnectionId();await assertRole(room,"GM");
  const h=readGameHost(room);if(h?.host===connection&&h.tavernId===tavernId&&h.gameId===gameId)await send(snapshot(h));
 }
+export async function notifyClosedContest(h:Host){await send({...h,type:"state",contest:null});}
 export async function closeContestShare(room:string){
  await assertRole(room,"GM");const connection=await OBR.player.getConnectionId();await assertRole(room,"GM");
  const h=readGameHost(room);if(!h||h.host!==connection)throw Error("scope");
- write(room,"host",null);await send({...h,type:"state",contest:null});
+ write(room,"host",null);await notifyClosedContest(h);
 }
 export async function requestContest(room:string){await assertRole(room,"PLAYER");await send({v:1,room,type:"request"});}
 export async function requestRoll(s:GameSnapshot,participant:string){
