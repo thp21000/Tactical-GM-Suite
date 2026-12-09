@@ -736,7 +736,7 @@ test("tavern rest is capped, requires explicit PF2e inputs, and never heals at z
 
 
 test("tavern roleplay stays private; only explicitly selected public rumor fields cross transport",async()=>{
- const {emptyLifeRegister,emptyLife,createPerson,createRumor,normalizeLifeRegister,publicRumorsFor,generatePerson,generateRumor,lifeStorageKey}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {emptyLifeRegister,emptyLife,createPerson,createRumor,normalizeLifeRegister,publicRumorsFor,lifeStorageKey}=await import("../src/features/tavern/tavernLifeModel.ts");
  const {createTavern}=await import("../src/features/tavern/tavernModel.ts");
  const {makeMenu,parseTavernMessage}=await import("../src/features/tavern/tavernTransport.ts");
  const person={...createPerson("NPC","npc"),secret:"NPC SECRET"};
@@ -750,8 +750,9 @@ test("tavern roleplay stays private; only explicitly selected public rumor field
  assert.deepEqual(parseTavernMessage({...menu,rumors:[{...menu.rumors[0],truth:"false",secret:"INJECTED"}]},"room",1000),menu);
  assert.throws(()=>normalizeLifeRegister({...reg,establishments:[{...life,people:[person,person]}]}));
  assert.throws(()=>normalizeLifeRegister({...reg,establishments:[{...life,rumors:Array.from({length:13},(_,i)=>({...publicRumor,id:"r"+i}))}]}));
- const g=generatePerson(k=>k,()=>0,"generated");assert.equal(g.role,"visitor");assert.equal(g.present,true);
- assert.equal(generateRumor(k=>k,()=>0,"generated-r").shared,false);
+ const {contextualPerson,contextualRumor}=await import("../src/features/tavern/generators/generate.ts");const place=createTavern("Inn","po","inn");
+ const g=contextualPerson(place,"visitor","fr","random",()=>0,"generated");assert.equal(g.role,"visitor");assert.equal(g.present,true);
+ assert.equal(contextualRumor(place,"fr",()=>0,"generated-r").shared,false);
  const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","a",lifeStorageKey("a")));assert.ok(!localAllowed("all","b",lifeStorageKey("a")));
 });
 
@@ -839,7 +840,8 @@ test("tavern wizard keeps old data and validates linked NPC quests and role-spec
  const {createTavern}=await import("../src/features/tavern/tavernModel.ts");
  const {emptyLife,normalizeLifeRegister,createPerson,createRumor,publicRumorsFor}=await import("../src/features/tavern/tavernLifeModel.ts");
  const {normalizeNpcToken,normalizeQuests,createQuest,presetTokenPath}=await import("../src/features/tavern/tavernNpcModel.ts");
- const {generateIdentity,generateRolePerson,generateMenu,removeNpc}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const {removeNpc}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const {contextualIdentity,contextualPerson,contextualMenuItem}=await import("../src/features/tavern/generators/generate.ts");
  const old={...emptyLife("inn"),people:[createPerson("Old","old")]};assert.deepEqual(normalizeLifeRegister({version:1,establishments:[old]}).establishments[0],old);
  const quest={...createQuest("Quest","q"),objective:"Find the key",secret:"Private quest"};
  const token={kind:"preset",role:"staff",variant:2};assert.equal(presetTokenPath(normalizeNpcToken(token)),"assets/tavern/staff-2.svg");
@@ -849,8 +851,8 @@ test("tavern wizard keeps old data and validates linked NPC quests and role-spec
  assert.throws(()=>normalizeLifeRegister({version:1,establishments:[{...entry,people:[{...p,role:"visitor"}]}]}));assert.throws(()=>normalizeLifeRegister({version:1,establishments:[{...entry,people:[]}]}));
  const removed=removeNpc(entry,"p");assert.equal(removed.people.length,0);assert.equal(removed.rumors[0].personId,undefined);assert.equal(removed.rumors[0].secret,"Hidden note");
  const translations=JSON.parse((await import("node:fs")).readFileSync(new URL("../src/i18n/locales/fr.json",import.meta.url),"utf8")),t=k=>translations[k]??k;
- const inn={...createTavern("Inn","PA","inn"),appearance:{theme:"elven",duration:8,imageUrl:""},standing:"luxury"};const identity=generateIdentity(inn,t,()=>0);assert.ok(identity.name.includes("Lune")&&identity.name.includes("Royal")&&!identity.name.includes("Auberge"));
- assert.equal(generateRolePerson("staff",t,()=>0,"new").profession,"Aubergiste");assert.ok(generateMenu(inn,t).some(i=>i.category==="room"));assert.ok(!generateMenu({...inn,kind:"brewery"},t).some(i=>i.category==="room"));
+ const inn={...createTavern("Inn","PA","inn"),appearance:{theme:"elven",duration:8,imageUrl:""},standing:"luxury"};const identity=contextualIdentity(inn,"fr",()=>0);assert.equal(identity.name,"Lune Royale");
+ assert.equal(contextualPerson(inn,"staff","fr","random",()=>0,"new","innkeeper").profession,"Aubergiste");assert.equal(contextualMenuItem(inn,"room","fr",()=>0,"room").category,"room");
 });
 
 
@@ -912,7 +914,7 @@ test("themed tavern menu owns category controls, toolbar and order status",async
 
 test("tavern era catalog offers 27 types, preserves legacy relay and generates type-free names in FR and EN",async()=>{
  const {eras,kinds,kindsForEra,tavernEra,createTavern,normalizeTavernLibrary}=await import("../src/features/tavern/tavernModel.ts");
- const {generateIdentity}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const {contextualIdentity}=await import("../src/features/tavern/generators/generate.ts");
  const {makeMenu,parseTavernMessage}=await import("../src/features/tavern/tavernTransport.ts");
  const {readFileSync}=await import("node:fs");
  const expected={"fantasy":["tavern","inn","potion-bar","brewery","nomad-camp"],"modern":["bar","restaurant","food-truck","fast-food","pmu","pub","hotel"],"scifi":["station-tavern","cantina","space-bar","orbital-restaurant","orbital-diner","stand","oxygen-bar","mess","pod-hotel","orbital-relay"],"postapo":["wreck-bar","fortified-gas-station","trading-post","shelter-canteen","relay-camp"]};
@@ -926,9 +928,9 @@ test("tavern era catalog offers 27 types, preserves legacy relay and generates t
   for(const kind of kinds){
    const era=tavernEra(kind),place={...createTavern("Existing name","po","place"),kind};
    assert.ok(kindsForEra(era,true).includes(kind));
-   assert.ok(messages["tavern.kind."+kind]&&messages["tavern.gen.place.tag."+kind]&&messages["tavern.era."+era]);
+   assert.ok(messages["tavern.kind."+kind]&&messages["tavern.era."+era]);
    assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[place]}).establishments[0],place);
-   const identity=generateIdentity(place,t,()=>0);
+   const identity=contextualIdentity(place,lang,()=>0);
    assert.equal(identity.name,lang==="fr"?"Chêne Doré":"Golden Oak");
    assert.ok(!identity.subtitle.includes("tavern.gen."));
    const menu=makeMenu("room","gm","session",place,1000);
@@ -971,7 +973,8 @@ test("confirmed tavern deletion cascades locally, keeps unrelated data and rolls
 test("era-specific tavern themes, independent standing, generated descriptions and lodging types",async()=>{
  const {themesForEra,tavernThemes,defaultThemeForEra,defaultAppearance,normalizeAppearance,makeMediaCommand,parseMediaCommand}=await import("../src/features/tavern/tavernMediaModel.ts");
  const {eras,standings,createTavern,normalizeTavernLibrary,lodgingKinds,tavernEra}=await import("../src/features/tavern/tavernModel.ts");
- const {generateIdentity,generateMenu}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const {contextualIdentity,contextualMenuItem}=await import("../src/features/tavern/generators/generate.ts");
+ const {themeData,standingData}=await import("../src/features/tavern/generators/establishments.ts");
  const {readFileSync}=await import("node:fs");
  const css=readFileSync(new URL("../src/features/tavern/tavernImmersion.css",import.meta.url),"utf8");
  assert.deepEqual(eras.map(e=>themesForEra(e).length),[12,10,7,8]);
@@ -984,14 +987,14 @@ test("era-specific tavern themes, independent standing, generated descriptions a
   for(const theme of tavernThemes){
    const appearance={...defaultAppearance(),theme};
    assert.deepEqual(normalizeAppearance(appearance),appearance);
-   for(const key of ["theme.","gen.place.style.","gen.place.tag.","gen.place.decor.","gen.place.ambience."])assert.ok(messages["tavern."+key+theme],lang+" "+key+theme);
+   assert.ok(messages["tavern.theme."+theme]);assert.ok(themeData[theme].symbols.length&&themeData[theme].decor[lang]&&themeData[theme].ambience[lang]);
    if(theme!=="rustic")assert.ok(css.includes("data-tavern-theme="+theme)||css.includes('data-tavern-theme="'+theme+'"'),theme);
    const place={...createTavern("Existing","po","place"),appearance};
    assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[place]}).establishments[0],place);
    for(const standing of standings){
-    const identity=generateIdentity({...place,standing},t,()=>0);
-    assert.ok(identity.description.includes(messages["tavern.gen.place.clientele."+standing]));
-    assert.ok(identity.description.includes(messages["tavern.gen.place.decor."+theme]));
+    const identity=contextualIdentity({...place,standing},lang,()=>0);
+    assert.ok(identity.description.includes(standingData[standing].clientele[lang]));
+    assert.ok(identity.description.includes(themeData[theme].decor[lang]));
     assert.ok(!identity.subtitle.includes("tavern.gen."));
     const cmd=makeMediaCommand("room","gm","cmd",{type:"arrival",name:"Inn",subtitle:"Welcome",appearance,standing},1000);
     assert.equal(parseMediaCommand(cmd,"room",1000).standing,standing);
@@ -1001,8 +1004,8 @@ test("era-specific tavern themes, independent standing, generated descriptions a
   for(const kind of ["hotel","pod-hotel","orbital-relay"]){
    assert.ok(lodgingKinds.includes(kind));
    const place={...createTavern("Hotel","po","place"),kind,appearance:{...defaultAppearance(),theme:defaultThemeForEra(tavernEra(kind))}};
-   const items=generateMenu(place,t);assert.ok(items.some(i=>i.category==="room"));assert.ok(items.every(i=>!i.name.startsWith("tavern.")));
-   assert.ok(generateMenu({...place,standing:"luxury"},t)[0].price>items[0].price);
+   const room=contextualMenuItem(place,"room",lang,()=>0,"room");assert.equal(room.category,"room");assert.ok(room.roomCapacity>=1);assert.ok(!room.name.startsWith("tavern."));
+   assert.ok(contextualMenuItem({...place,standing:"luxury"},"room",lang,()=>0,"room").price>room.price);
   }
  }
  assert.throws(()=>normalizeAppearance({...defaultAppearance(),theme:"unknown"}));
@@ -1011,7 +1014,7 @@ test("era-specific tavern themes, independent standing, generated descriptions a
 test("staff jobs authorize exact dialogue topics, physical descriptions and scoped menus",async()=>{
  const {staffJobs,staffCan,staffJobFor,menuCategories}=await import("../src/features/tavern/tavernStaff.ts");
  const {createPerson,createRumor,emptyLife,normalizeLifeRegister}=await import("../src/features/tavern/tavernLifeModel.ts");
- const {generateRolePerson}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const {contextualPerson}=await import("../src/features/tavern/generators/generate.ts");
  const {createQuest}=await import("../src/features/tavern/tavernNpcModel.ts");
  const {dialogueAnswer,dialogueOptions,parseDialogueMessage}=await import("../src/features/tavern/tavernDialogueModel.ts");
  const {createTavern,createTavernItem,categories}=await import("../src/features/tavern/tavernModel.ts");
@@ -1047,7 +1050,7 @@ test("staff jobs authorize exact dialogue topics, physical descriptions and scop
  for(const lang of ["fr","en"]){
   const messages=JSON.parse(readFileSync(new URL("../src/i18n/locales/"+lang+".json",import.meta.url),"utf8")),t=k=>messages[k]??k;
   for(const job of staffJobs)assert.ok(messages["tavern.job."+job]);
-  const person=generateRolePerson("staff",t,()=>0,"new");assert.ok(person.staffJob);assert.ok(person.description.includes(messages["tavern.gen.physicalBuild"].split("|")[0]));assert.ok(!person.description.includes("tavern.gen."));
+  const person=contextualPerson(tavern,"staff",lang,"random",()=>0,"new");assert.ok(person.staffJob);assert.ok(person.description.includes(lang==="fr"?"Jeune adulte":"Young adult"));assert.ok(!person.description.includes("tavern.gen."));
  }
  const css=readFileSync(new URL("../src/features/tavern/tavernImmersion.css",import.meta.url),"utf8");
  const {eras}=await import("../src/features/tavern/tavernModel.ts"),{themesForEra}=await import("../src/features/tavern/tavernMediaModel.ts");
@@ -1059,7 +1062,7 @@ test("private campaign references, themed dialogue and individual menu generatio
  const {createQuest}=await import("../src/features/tavern/tavernNpcModel.ts");
  const {dialogueAnswer,parseDialogueMessage}=await import("../src/features/tavern/tavernDialogueModel.ts");
  const {createTavern,normalizeTavernLibrary,categories,kindsForEra,eras,formulaCourses}=await import("../src/features/tavern/tavernModel.ts");
- const {generateMenuItem}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const {contextualMenuItem}=await import("../src/features/tavern/generators/generate.ts");
  const {menuCategories,staffCan}=await import("../src/features/tavern/tavernStaff.ts");
  const {makeMenu,priceOrder,commercialSignature}=await import("../src/features/tavern/tavernTransport.ts");
  const {readFileSync}=await import("node:fs");
@@ -1076,8 +1079,8 @@ test("private campaign references, themed dialogue and individual menu generatio
   const messages=JSON.parse(readFileSync(new URL("../src/i18n/locales/"+lang+".json",import.meta.url),"utf8")),t=k=>messages[k]??k;
   for(const era of eras){
    const tavern={...createTavern("Place","po","place"),kind:kindsForEra(era)[0]};
-   for(const category of categories){const item=generateMenuItem(tavern,category,t,()=>0,category);assert.equal(item.category,category);assert.ok(!item.name.startsWith("tavern."));tavern.items.push(item);}
-   const extra=generateMenuItem(tavern,"meal",t,()=>0,"extra");assert.notEqual(extra.name,tavern.items[0].name);
+   for(const category of categories){const item=contextualMenuItem(tavern,category,lang,()=>0,category);assert.equal(item.category,category);assert.ok(!item.name.startsWith("tavern."));tavern.items.push(item);}
+   const extra=contextualMenuItem(tavern,"meal",lang,()=>0,"extra");assert.notEqual(extra.name,tavern.items[0].name);
    const formula=tavern.items.find(i=>i.category==="formula");assert.ok(formulaCourses.every(k=>formula.formula[k]&&!formula.formula[k].startsWith("tavern.")));
    assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[tavern]}).establishments[0],tavern);
    const menu=makeMenu("room","gm","session",tavern,1000),order=priceOrder(menu,{v:1,type:"order",room:"room",host:"gm",session:"session",id:"order",at:1000,lines:[{id:formula.id,quantity:2}]},"player","Guest",1000);
@@ -1085,5 +1088,47 @@ test("private campaign references, themed dialogue and individual menu generatio
    const changed={...tavern,items:tavern.items.map(i=>i.id===formula.id?{...i,formula:{...i.formula,main:"Different"}}:i)};assert.notEqual(commercialSignature(changed),commercialSignature(tavern));
    assert.throws(()=>normalizeTavernLibrary({version:1,establishments:[{...tavern,items:[{...formula,formula:{...formula.formula,dessert:""}}]}]}));
   }
+ }
+});
+
+test("modular tavern generators cover eras and themes, preserve coherent records and private fields",async()=>{
+ const {contextualIdentity,contextualPerson,contextualRumor,contextualQuest,contextualMenuItem}=await import("../src/features/tavern/generators/generate.ts");
+ const {themeData,themeMottos}=await import("../src/features/tavern/generators/establishments.ts");
+ const {themeNames}=await import("../src/features/tavern/generators/npc.ts");
+ const {menuData,preferredThemes}=await import("../src/features/tavern/generators/menu.ts");
+ const {rumorData,questData}=await import("../src/features/tavern/generators/narrative.ts");
+ const {createTavern,createTavernItem,normalizeTavernLibrary,kinds,eras,tavernEra,categories,standings}=await import("../src/features/tavern/tavernModel.ts");
+ const {themesForEra,tavernThemes,defaultAppearance}=await import("../src/features/tavern/tavernMediaModel.ts");
+ const {emptyLife,normalizeLifeRegister,publicRumorsFor}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {eventCandidates,drawEvent,EVENT_TEMPLATE_COUNT}=await import("../src/features/tavern/tavernEventModel.ts");
+ const {dialogueAnswer}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ assert.equal(Object.keys(themeData).length,41);assert.equal(EVENT_TEMPLATE_COUNT,27);
+ assert.equal(Object.values(menuData).flat().length,111);
+ for(const theme of tavernThemes){assert.ok(themeNames[theme]&&themeMottos[theme]&&preferredThemes[theme]);}
+ for(const lang of ["fr","en"])for(const kind of kinds)for(const theme of themesForEra(tavernEra(kind)))for(const standing of standings){
+  const tavern={...createTavern("Place","po","place"),kind,standing,appearance:{...defaultAppearance(),theme}};
+  const identity=contextualIdentity(tavern,lang,()=>.9);assert.ok(identity.name&&identity.subtitle&&identity.description&&identity.subtitle.length<=160);
+  for(const category of categories){const item=contextualMenuItem(tavern,category,lang,()=>.9,category);tavern.items.push(item);}
+  assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[tavern]}).establishments[0],tavern);
+ }
+ const elf={...createTavern("Elf","po","place"),appearance:{...defaultAppearance(),theme:"elven"},standing:"luxury"};
+ assert.equal(contextualIdentity(elf,"fr",()=>0).name,"Lune Royale");
+ for(const lang of ["fr","en"])for(const era of eras){
+  const place={...createTavern("Place","po","place"),kind:kinds.find(k=>tavernEra(k)===era)};
+  for(const gender of ["male","female","neutral","random"]){const p=contextualPerson(place,"visitor",lang,gender,()=>0,"p");assert.ok(p.name&&p.personality.split(", ").length===2&&p.description.length<=500);}
+  for(const [i,row] of rumorData[era].entries()){const rumor=contextualRumor(place,lang,()=>(i+.1)/rumorData[era].length,"r");assert.equal(rumor.title,row.title[lang]);assert.equal(rumor.text,row.text[lang]);assert.equal(rumor.truth,row.truth);assert.equal(rumor.reference,undefined);assert.equal(rumor.pages,undefined);}
+  for(const [i,row] of questData[era].entries()){const quest=contextualQuest(place,lang,()=>(i+.1)/questData[era].length,"q");assert.equal(quest.objective,row.description[lang]);assert.equal(quest.success,row.success[lang]);assert.equal(quest.reward,row.reward[lang]);}
+  const p={...contextualPerson(place,"staff",lang,"random",()=>0,"p","innkeeper"),quests:[contextualQuest(place,lang,()=>0,"q")]};
+  const rumor={...contextualRumor(place,lang,()=>0,"r"),personId:"p",shared:true,reference:"PRIVATE-ID",pages:"PRIVATE-PAGES"};
+  const entry={...emptyLife("place"),people:[p],rumors:[rumor]},reg={version:1,establishments:[entry]};assert.deepEqual(normalizeLifeRegister(reg),reg);
+  assert.ok(!JSON.stringify(publicRumorsFor(reg,"place")).includes("PRIVATE"));
+  assert.ok(!JSON.stringify(dialogueAnswer(entry,p,{topic:"quest",choice:"q"})).includes(p.quests[0].success));
+  const parts=[["starter","Starter"],["main","Main"],["dessert","Dessert"]].map(([mealCourse,name],i)=>({...createTavernItem(name,"meal","m"+i),mealCourse,price:20}));
+  place.items=[...parts,{...createTavernItem("Drink","drink","drink"),price:10}];
+  const formula=contextualMenuItem(place,"formula",lang,()=>0,"f");assert.deepEqual(formula.formula,{starter:"Starter",main:"Main",dessert:"Dessert",beverage:"Drink"});assert.equal(formula.price,63);
+  const eventContext={kind:place.kind,standing:"standard",crowd:"lively",hour:18};
+  assert.ok(eventCandidates(eventContext,{}).some(e=>e.era===era));
+  assert.ok(eventCandidates(eventContext,{}).every(e=>!e.era||e.era===era));
+  assert.ok(drawEvent(eventContext,{},[],k=>k,()=>.99,"event",lang).title);
  }
 });

@@ -1,3 +1,4 @@
+import {contextualRumor} from "./generators/generate";
 import {TavernNpcList} from "./TavernNpcList";
 import {TavernGames} from "./TavernGames";
 import {TavernEvents} from "./TavernEvents";
@@ -7,14 +8,14 @@ import {Users,MessageCircle,Dices,Plus,Edit3,Trash2} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {ModalDialog} from "../../shared/components/ModalDialog";
-import {crowds,truths,emptyLife,emptyLifeRegister,createRumor,generateRumor,lifeStorageKey,MAX_RUMORS,MAX_PUBLIC_RUMORS,MAX_LIFE_ENTRIES,type Crowd,type Truth,type TavernRumor,type TavernLifeEntry,type LifeRegister} from "./tavernLifeModel";
+import {crowds,truths,emptyLife,emptyLifeRegister,createRumor,lifeStorageKey,MAX_RUMORS,MAX_PUBLIC_RUMORS,MAX_LIFE_ENTRIES,type Crowd,type Truth,type TavernRumor,type TavernLifeEntry,type LifeRegister} from "./tavernLifeModel";
 import {readLifeRegister,modifyLife} from "./tavernLifeStorage";
 
 type Draft={kind:"rumor";value:TavernRumor};
 
 export function TavernLife({roomId,available,tavern}:{roomId:string;available:boolean;tavern:Tavern}){
  const tavernId=tavern.id;
- const {t}=useI18n(),tr=(key:string)=>t("tavern."+key);
+ const {t,language}=useI18n(),tr=(key:string)=>t("tavern."+key);
  const [reg,setReg]=useState<LifeRegister>(emptyLifeRegister),[loaded,setLoaded]=useState(false),[tab,setTab]=useState<"people"|"rumors"|"events"|"games">("people");
  const [draft,setDraft]=useState<Draft|null>(null),[confirm,setConfirm]=useState<{kind:Draft["kind"];id:string}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState(false);
  const live=useRef(false),lock=useRef(false);
@@ -49,8 +50,8 @@ export function TavernLife({roomId,available,tavern}:{roomId:string;available:bo
   </section>
   {error?<p role="alert" className="core-ws-error">{tr(error)}</p>:null}{saved?<p role="status">{tr("saved")}</p>:null}
   {loaded?<><SectionTabs<"people"|"rumors"|"events"|"games"> label={tr("life")} value={tab} onChange={setTab} items={[{id:"people",label:tr("people"),icon:<Users size={15}/>},{id:"rumors",label:tr("rumors"),icon:<MessageCircle size={15}/>},{id:"events",label:tr("events"),icon:<Dices size={15}/>},{id:"games",label:tr("games"),icon:<Dices size={15}/>}]}/>
-  {tab==="people"?<TavernNpcList roomId={roomId} available={available} entry={entry} busy={busy} run={run} readOnly/>:tab==="rumors"?<section className="core-ws-surface"><p>{tr("shareHelp")}</p><p>{entry.rumors.filter(r=>r.shared).length} / {MAX_PUBLIC_RUMORS} · {tr("markedPublic")}</p>
-   <div className="core-ws-actions"><button type="button" disabled={busy||!canRumor} onClick={()=>setDraft({kind:"rumor",value:createRumor(tr("newRumor"))})}><Plus size={14}/>{tr("addRumor")}</button><button type="button" disabled={busy||!canRumor} onClick={()=>setDraft({kind:"rumor",value:generateRumor(t)})}><Dices size={14}/>{tr("generateRumor")}</button></div>
+  {tab==="people"?<TavernNpcList tavern={tavern} roomId={roomId} available={available} entry={entry} busy={busy} run={run} readOnly/>:tab==="rumors"?<section className="core-ws-surface"><p>{tr("shareHelp")}</p><p>{entry.rumors.filter(r=>r.shared).length} / {MAX_PUBLIC_RUMORS} · {tr("markedPublic")}</p>
+   <div className="core-ws-actions"><button type="button" disabled={busy||!canRumor} onClick={()=>setDraft({kind:"rumor",value:createRumor(tr("newRumor"))})}><Plus size={14}/>{tr("addRumor")}</button><button type="button" disabled={busy||!canRumor} onClick={()=>setDraft({kind:"rumor",value:contextualRumor(tavern,language)})}><Dices size={14}/>{tr("generateRumor")}</button></div>
    <div className="tavern-life-list">{entry.rumors.length?entry.rumors.map(r=><article className="tavern-life-card" key={r.id}><div className="core-ws-line"><strong>{r.title}</strong><small>{tr(r.shared?"markedPublic":"privateRumor")}</small></div><p>{r.text}</p>{r.personId?<small>{entry.people.find(p=>p.id===r.personId)?.name}</small>:null}<div className="tavern-life-private"><strong>{tr("truth."+r.truth)}</strong>{r.secret?<p>{r.secret}</p>:null}</div><div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>setDraft({kind:"rumor",value:{...r}})}><Edit3 size={14}/>{tr("edit")}</button><button type="button" disabled={busy} onClick={()=>setConfirm({kind:"rumor",id:r.id})}><Trash2 size={14}/>{tr("delete")}</button></div></article>):<p>{tr("noRumors")}</p>}</div>
   </section>:tab==="events"?<TavernEvents key={tavernId} roomId={roomId} tavern={tavern} entry={entry} roomCount={reg.establishments.reduce((n,e)=>n+(e.events?.length??0),0)} busy={busy} run={run}/>:<TavernGames key={tavernId} roomId={roomId} available={available} tavernId={tavernId} entry={entry} roomCount={reg.establishments.reduce((n,e)=>n+(e.contests?.length??0),0)} busy={busy} run={run}/>}</>:null}
   {draft?<ModalDialog label={tr("rumors")} onClose={()=>{if(!busy)setDraft(null);}}><form className="tavern-edit-form" onSubmit={e=>{e.preventDefault();save();}}><div className="tgm-dialog__body tavern-form">

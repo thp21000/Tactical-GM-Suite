@@ -22,8 +22,4 @@ export function normalizeQuests(raw:unknown):TavernQuest[]{
  const seen=new Set<string>();return raw.map(v=>{const r=rec(v),uid=id(r.id);if(seen.has(uid)||!questStatuses.includes(r.status as QuestStatus)||(r.dialogue!==undefined&&typeof r.dialogue!=="boolean"))throw Error("invalid");seen.add(uid);return {id:uid,title:str(r.title,120,true),objective:str(r.objective,1000,true),...(r.success===undefined?{}:{success:str(r.success,1000)}),reward:str(r.reward,300),secret:str(r.secret,600),status:r.status as QuestStatus,...(r.dialogue===undefined?{}:{dialogue:r.dialogue as boolean})};});
 }
 export const createQuest=(title:string,id:string=crypto.randomUUID()):TavernQuest=>({id,title,objective:"",reward:"",secret:"",status:"open"});
-export function generateQuest(t:(k:string)=>string,rng=Math.random,uid:string=crypto.randomUUID()):TavernQuest{
- const titles=t("tavern.gen.quest.title").split("|"),objectives=t("tavern.gen.quest.objective").split("|"),n=Math.min(titles.length-1,Math.floor(rng()*titles.length));
- return {...createQuest(titles[n],uid),objective:objectives[n]??objectives[0],reward:t("tavern.gen.quest.reward"),secret:t("tavern.gen.quest.secret")};
-}
 export function presetTokenPath(token:Extract<NpcToken,{kind:"preset"}>){return "assets/tavern/"+token.role+"-"+token.variant+".svg";}

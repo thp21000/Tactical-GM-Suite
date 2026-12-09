@@ -54,15 +54,4 @@ export function publicRumorsFor(reg:LifeRegister,tavernId:string):PublicRumor[]{
  const entry=reg.establishments.find(e=>e.tavernId===tavernId);
  return normalizePublicRumors((entry?.rumors??[]).filter(r=>r.shared).map(({id,title,text,source,personId})=>({id,title,text,source:personId?(entry?.people.find(p=>p.id===personId)?.name??""):source})));
 }
-const pick=<T>(values:readonly T[],rng:()=>number)=>values[Math.min(values.length-1,Math.max(0,Math.floor(rng()*values.length)))];
-type Translate=(key:string)=>string;
-export function generatePerson(t:Translate,rng=Math.random,uid:string=crypto.randomUUID()):TavernPerson{
- const get=(key:string)=>pick(t("tavern.gen."+key).split("|"),rng);
- return {...createPerson(get("names")+" "+get("surnames"),uid),profession:get("professions"),personality:get("personalities"),mood:get("moods"),description:get("physicalBuild")+" "+get("physicalClothes")+" "+get("physicalDetail"),secret:get("secrets")};
-}
-export function generateRumor(t:Translate,rng=Math.random,uid:string=crypto.randomUUID()):TavernRumor{
- const n=pick([0,1,2,3,4,5,6,7],rng),key="tavern.gen.rumor."+n;
- return {...createRumor(t(key+".title"),uid),text:t(key+".text"),truth:pick(truths,rng),secret:t("tavern.gen.rumorNote")};
-}
-
 export function publicEventsFor(reg:LifeRegister,tavernId:string){return publicEventsForRows(reg.establishments.find(e=>e.tavernId===tavernId)?.events??[]);}

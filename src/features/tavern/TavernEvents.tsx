@@ -8,7 +8,7 @@ import type {Tavern} from "./tavernModel";
 import type {TavernLifeEntry} from "./tavernLifeModel";
 import {eventCategories,eventRarities,eventStatuses,createEvent,drawEvent,MAX_EVENTS,MAX_ROOM_EVENTS,MAX_PUBLIC_EVENTS,EVENT_TEMPLATE_COUNT,type TavernEvent,type EventCategory,type EventRarity,type EventStatus} from "./tavernEventModel";
 export function TavernEvents({roomId,tavern,entry,roomCount,busy,run}:{roomId:string;tavern:Tavern;entry:TavernLifeEntry;roomCount:number;busy:boolean;run:(change:(entry:TavernLifeEntry)=>TavernLifeEntry)=>Promise<boolean>}){
- const {t}=useI18n(),tr=(key:string)=>t("tavern."+key);
+ const {t,language}=useI18n(),tr=(key:string)=>t("tavern."+key);
  const [category,setCategory]=useState<"all"|EventCategory>("all"),[rarity,setRarity]=useState<"all"|EventRarity>("all"),[draft,setDraft]=useState<TavernEvent|null>(null),[confirm,setConfirm]=useState(""),[error,setError]=useState("");
  const [clock,setClock]=useState<CampaignClock|null>(()=>readCampaignClock(roomId));
  useEffect(()=>{
@@ -23,7 +23,7 @@ export function TavernEvents({roomId,tavern,entry,roomCount,busy,run}:{roomId:st
  const start=(random:boolean)=>{
   if(!canAdd||busy)return;setError("");
   const fresh=readCampaignClock(roomId);setClock(fresh);
-  const event=random?drawEvent({kind:tavern.kind,standing:tavern.standing,crowd:entry.crowd,hour:fresh?.project.currentTime.hour},{category:category==="all"?undefined:category,rarity:rarity==="all"?undefined:rarity},events,t):createEvent(tr("eventNew"));
+  const event=random?drawEvent({kind:tavern.kind,standing:tavern.standing,crowd:entry.crowd,hour:fresh?.project.currentTime.hour},{category:category==="all"?undefined:category,rarity:rarity==="all"?undefined:rarity},events,t,Math.random,crypto.randomUUID(),language):createEvent(tr("eventNew"));
   if(!event){setError("eventNoMatch");return;}
   setDraft({...event,dateLabel:clockLabel(fresh)});
  };
