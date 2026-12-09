@@ -1,22 +1,27 @@
 import {defaultAppearance} from "./tavernMediaModel";
-import {useState} from "react";
+import {useState,type ReactNode} from "react";
+import {SectionTabs} from "../../shared/components/SectionTabs";
+import "./tavernImmersion.css";
 import {Beer,BedDouble,Utensils,Coffee,Plus,Minus,Receipt,ConciergeBell} from "lucide-react";
 import {useI18n} from "../../i18n";
-import {billTotal,type Tavern,type TavernCategory} from "./tavernModel";
+import {billTotal,categories,type Tavern,type TavernCategory} from "./tavernModel";
 import type {OrderLine} from "./tavernTransport";
 const categoryIcons={meal:Utensils,drink:Coffee,room:BedDouble,service:ConciergeBell};
-export function TavernPreview({tavern,category,price,onOrder,busy=false}:{tavern:Tavern;category:TavernCategory;price:(n:number)=>string;onOrder?:(lines:OrderLine[])=>Promise<boolean>;busy?:boolean}){
+export function TavernPreview({tavern,category,price,onOrder,busy=false,onCategoryChange,toolbar,status}:{tavern:Tavern;category:TavernCategory;price:(n:number)=>string;onOrder?:(lines:OrderLine[])=>Promise<boolean>;busy?:boolean;onCategoryChange?:(category:TavernCategory)=>void;toolbar?:ReactNode;status?:ReactNode}){
  const {t}=useI18n(),tr=(k:string)=>t("tavern."+k),[cart,setCart]=useState<Record<string,number>>({});
  const Icon=categoryIcons[category],items=tavern.items.filter(i=>i.category===category),lines=tavern.items.filter(i=>i.available&&(cart[i.id]??0)>0);
  const adjust=(id:string,n:number)=>setCart(c=>({...c,[id]:Math.max(0,Math.min(99,(c[id]??0)+n))}));
  const appearance=tavern.appearance??defaultAppearance();
  return <section className="tavern-preview" data-tavern-theme={appearance.theme}>
+  {toolbar?<div className="tavern-menu-toolbar">{toolbar}</div>:null}
   <header className="tavern-hero">{appearance.imageUrl?<img className="tavern-hero-image" key={appearance.imageUrl} src={appearance.imageUrl} alt="" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>:<Beer size={32}/>}<small>{tr("kind."+tavern.kind)} · {tr("standing."+tavern.standing)}</small><h2>{tavern.name}</h2>{tavern.subtitle?<p>{tavern.subtitle}</p>:null}{tavern.owner?<small>{tavern.owner}</small>:null}</header>
   {tavern.description?<p className="tavern-description">{tavern.description}</p>:null}
+  {onCategoryChange?<SectionTabs<TavernCategory> className="tavern-menu-tabs" label={tr("tab.menu")} value={category} onChange={onCategoryChange} items={categories.map(id=>{const CategoryIcon=categoryIcons[id];return {id,label:tr("category."+id),icon:<CategoryIcon size={16}/>};})}/>:null}
+  {status?<div className="tavern-menu-status">{status}</div>:null}
   <div className="tavern-menu"><h3>{tr("category."+category)}</h3>{category==="room"?<p>{tr("bookingRequest")}</p>:null}{items.length?items.map(i=><div className="tavern-item" key={i.id}><span className="tavern-item-icon"><Icon size={20}/></span><div className="tavern-item-copy"><strong>{i.name}</strong><p>{i.description}</p>{i.category==="room"&&i.mealsIncluded?<p>{t("tavern.mealNight",{count:i.mealsIncluded})}</p>:null}<small>{i.available?price(i.price):tr("unavailable")}</small></div><button type="button" disabled={busy||!i.available||(cart[i.id]??0)>=99} aria-label={tr("add")+" "+i.name} onClick={()=>adjust(i.id,1)}><Plus size={17}/></button></div>):<p>{tr("noItems")}</p>}</div>
   <div className="tavern-bill"><div className="core-ws-line"><strong><Receipt size={16}/> {tr("cart")}</strong><strong>{price(billTotal(tavern.items,cart))}</strong></div>
    {lines.length?lines.map(i=><div className="tavern-cart-line" key={i.id}><span>{cart[i.id]} × {i.name}</span><strong>{price(i.price*cart[i.id])}</strong><button type="button" aria-label={tr("remove")+" "+i.name} disabled={busy} onClick={()=>adjust(i.id,-1)}><Minus size={14}/></button></div>):<p>{tr("cartEmpty")}</p>}
-   <button type="button" disabled={busy||!lines.length} onClick={()=>setCart({})}>{tr("clear")}</button>{onOrder?<><button type="button" disabled={busy||!lines.length||lines.length>20} onClick={()=>void onOrder(lines.map(i=>({id:i.id,quantity:cart[i.id]}))).then(ok=>{if(ok)setCart({});})}>{tr("submitOrder")}</button>{lines.length>20?<p>{tr("orderLimit")}</p>:null}<p>{tr("liveHelp")}</p></>:<p>{tr("demo")}</p>}
+   <button type="button" disabled={busy||!lines.length} onClick={()=>setCart({})}>{tr("clear")}</button>{onOrder?<><button type="button" className="tavern-order-submit" disabled={busy||!lines.length||lines.length>20} onClick={()=>void onOrder(lines.map(i=>({id:i.id,quantity:cart[i.id]}))).then(ok=>{if(ok)setCart({});})}>{tr("submitOrder")}</button>{lines.length>20?<p>{tr("orderLimit")}</p>:null}<p>{tr("liveHelp")}</p></>:<p>{tr("demo")}</p>}
   </div>
  </section>;
 }

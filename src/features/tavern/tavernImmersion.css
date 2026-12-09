@@ -32,3 +32,27 @@
 @keyframes tgm-tavern-enter{0%{opacity:0;transform:scale(.985)}10%,85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.tavern-arrival{animation:none}}
 @media(max-width:500px){.tavern-arrival-content{flex-direction:column}.tavern-arrival-preview .tavern-arrival-content{flex-direction:row}.tavern-arrival-content img{max-height:25vh;width:auto;max-width:60vw}}
+
+/* A single themed menu surface, including its navigation, actions and order state.
+   Scope overrides to the actual menu; editor controls keep the Owlbear theme. */
+#root .tavern-preview[data-tavern-theme]{--tgm-obr-bg:var(--inn-bg);--tgm-obr-surface:var(--inn-panel);--tgm-obr-border:var(--inn-border);--tgm-obr-text:var(--inn-title);--tgm-obr-text-muted:var(--inn-copy);--tgm-obr-accent:var(--inn-accent);--tgm-obr-overlay-hover:var(--inn-panel);--tgm-obr-overlay-active:var(--inn-panel);--tgm-ui-glass-soft:var(--inn-bg);--tgm-accent:var(--inn-accent);--tgm-text:var(--inn-title);--tgm-text-muted:var(--inn-copy);--tgm-border:var(--inn-border);color-scheme:dark;overflow-wrap:anywhere}
+#root .tavern-preview[data-tavern-theme] button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:32px;padding:7px 10px;border:1px solid var(--inn-border);border-radius:6px;background:var(--inn-panel);color:var(--inn-title);font:600 12px/1.35 var(--inn-font);box-shadow:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+#root .tavern-preview[data-tavern-theme] button:not(:disabled):hover{background:var(--inn-bg);border-color:var(--inn-accent);color:var(--inn-accent)}
+#root .tavern-preview[data-tavern-theme] button:focus-visible{outline:2px solid var(--inn-accent);outline-offset:2px}
+#root .tavern-preview[data-tavern-theme] button:disabled{opacity:.5;cursor:default}
+#root .tavern-preview[data-tavern-theme] .tavern-menu-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#root .tavern-preview[data-tavern-theme] .tavern-menu-toolbar button{background:transparent;color:var(--inn-copy);border-color:transparent}
+#root .tavern-preview[data-tavern-theme] .tavern-menu-toolbar button:not(:disabled):hover{color:var(--inn-accent);border-color:var(--inn-border)}
+#root .tavern-preview[data-tavern-theme] .tavern-menu-tabs{grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--inn-border);border-radius:8px;background:var(--inn-bg);padding:4px;gap:4px}
+#root .tavern-preview[data-tavern-theme] .tavern-menu-tabs>button{flex-direction:column;background:transparent;border-color:transparent;color:var(--inn-copy);min-height:42px;padding:5px 2px}
+#root .tavern-preview[data-tavern-theme] .tavern-menu-tabs>button[aria-pressed=true]{color:var(--inn-title);background:var(--inn-panel);border-color:var(--inn-border);box-shadow:inset 0 -2px 0 var(--inn-accent)}
+#root .tavern-preview[data-tavern-theme] .tavern-menu-status{display:grid;gap:7px;padding:8px 0;border-bottom:1px solid var(--inn-border)}
+#root .tavern-preview[data-tavern-theme] .tavern-menu-status [role=alert]{color:#ffb5a8}
+#root .tavern-preview[data-tavern-theme] .tavern-bill{border-color:var(--inn-border);background:var(--inn-panel)}
+#root .tavern-preview[data-tavern-theme] .tavern-bill button{background:var(--inn-bg)}
+#root .tavern-preview[data-tavern-theme] .tavern-bill .tavern-order-submit{background:var(--inn-accent);color:var(--inn-bg);border-color:var(--inn-accent)}
+#root .tavern-preview[data-tavern-theme] .tavern-bill .tavern-order-submit:not(:disabled):hover{background:var(--inn-title);color:var(--inn-bg)}
+#root .tavern-preview[data-tavern-theme] .tavern-item-copy strong{color:var(--inn-title)}
+#root .tavern-preview[data-tavern-theme] .tavern-cart-line strong{color:var(--inn-accent)}
+#root .tavern-preview[data-tavern-theme] .tavern-hero h2{color:var(--inn-title)}
+@media(max-width:350px){#root .tavern-preview[data-tavern-theme] .tavern-menu-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}

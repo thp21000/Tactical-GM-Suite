@@ -40,3 +40,6 @@ Clic droit sur un token lié → Discuter avec le PNJ (MJ et joueur). Le MJ doit
 
 ## 0.5.03 — Interface RPG
 Le dialogue utilise une surimpression transparente en bas de l'écran (modal Owlbear plein écran, sans papier ni fond d'occultation, interactions activées). Seuls le nom/portrait, la réponse courante et les choix contextuels sont visibles. Plus d'historique de chat. Les listes de rumeurs/quêtes remplacent les questions générales, puis proposent d'approfondir ou de revenir au sujet général. La carte et le panier restent un panneau central séparé dans la même modal. Aucun changement de protocole ou de stockage. La scène reste visible ; la gestion des clics hors du dialogue dépend du conteneur modal Owlbear.
+
+## 0.5.04 — choix non redondants et carte unifiée
+La question correspondant à la réponse courante n'est pas proposée de nouveau. Revenir aux sujets généraux la rend disponible. Les embranchements de rumeurs/quêtes restent contextuels. Les contrôles de catégories, le retour au dialogue, les messages d'état de commande et le panier sont intégrés dans la même surface de carte, avec les couleurs du style configuré. Le composant TavernPreview est partagé entre aperçu MJ, joueur et dialogue. Aucun changement de protocole ni de stockage.

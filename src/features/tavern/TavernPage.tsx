@@ -2,7 +2,7 @@ import {tavernActiveKey} from "./tavernDialogueModel";
 import {TavernImmersion} from "./TavernImmersion";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
-import {Beer,BedDouble,Utensils,Coffee,Eye,Plus,Receipt,Edit3,ConciergeBell,Users,Music,ArrowLeft,Play,Square} from "lucide-react";
+import {Beer,BedDouble,Eye,Plus,Receipt,Edit3,Users,Music,ArrowLeft,Play,Square} from "lucide-react";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {useI18n} from "../../i18n";
@@ -11,7 +11,7 @@ import {TavernWizard} from "./TavernWizard";
 import {defaultAppearance,tavernThemes,type TavernTheme} from "./tavernMediaModel";
 import {readLifeRegister} from "./tavernLifeStorage";
 import {emptyLife,emptyLifeRegister,lifeStorageKey,type LifeRegister} from "./tavernLifeModel";
-import {categories,kinds,standings,MAX_ESTABLISHMENTS,emptyTavernLibrary,formatTavernPrice,tavernStorageKey,type TavernLibrary,type Tavern,type TavernCategory} from "./tavernModel";
+import {kinds,standings,MAX_ESTABLISHMENTS,emptyTavernLibrary,formatTavernPrice,tavernStorageKey,type TavernLibrary,type Tavern,type TavernCategory} from "./tavernModel";
 import {readTaverns,modifyTaverns,saveTavernDraft} from "./tavernStorage";
 import {useTavernLive,TavernSharing,TavernOrders,PlayerTavern} from "./TavernLive";
 import {TavernPreview} from "./TavernPreview";
@@ -21,7 +21,6 @@ import {TavernLife} from "./TavernLife";
 import "../../shared/styles/coreWorkspace.css";
 import "./tavern.css";
 
-const categoryIcons={meal:Utensils,drink:Coffee,room:BedDouble,service:ConciergeBell};
 type View="preview"|"orders"|"stays"|"rest"|"life"|"immersion";
 export default function TavernPage({obr}:{obr:ObrReadyState}){
  const {t}=useI18n();
@@ -65,7 +64,6 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
  const filtered=lib.establishments.filter(x=>(kind==="all"||x.kind===kind)&&(standing==="all"||x.standing===standing)&&(style==="all"||(x.appearance?.theme??"rustic")===style));
  const startEdit=(value?:Tavern)=>{setEditing(value);setError("");setMode("wizard");};
  const activate=(id:string)=>{persistActive(id);setActive(id);setSelected(id);setCategory("meal");setView("preview");setError("");setMode("active");};
- const catTabs=categories.map(id=>{const Icon=categoryIcons[id];return {id,label:tr("category."+id),icon:<Icon size={15}/>};});
  const price=(n:number)=>formatTavernPrice(n,tavern?.currency??"",language);
  return <>
  {error?<p role="alert" className="core-ws-error">{tr(error)}</p>:null}
@@ -78,7 +76,7 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
  </section>:null}
  {loaded&&mode==="active"&&tavern?<><section className="core-ws-surface"><div className="core-ws-line"><strong>{tavern.name}</strong><small>{tr("activePlace")}</small></div><p>{tr("dialogueReadyHint")}</p><div className="core-ws-actions"><button type="button" onClick={()=>setMode("library")}><ArrowLeft size={14}/>{tr("backLibrary")}</button><button type="button" onClick={()=>{persistActive("");setActive("");setMode("library");}}><Square size={14}/>{tr("deactivate")}</button></div></section>
  <SectionTabs<View> className="tavern-active-tabs" label={tr("title")} value={view} onChange={setView} items={[{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>},{id:"stays",label:tr("stays"),icon:<BedDouble size={16}/>},{id:"rest",label:tr("rest"),icon:<BedDouble size={16}/>},{id:"orders",label:tr("orders"),icon:<Receipt size={16}/>},{id:"life",label:tr("life"),icon:<Users size={16}/>},{id:"immersion",label:tr("immersion"),icon:<Music size={16}/>}]}/>
- {view==="preview"?<>{available?<TavernSharing roomId={roomId} tavern={tavern} active={liveSession.host}/>:null}<SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} items={catTabs} onChange={setCategory}/><TavernPreview key={tavern.id} tavern={tavern} category={category} price={price}/></>:null}
+ {view==="preview"?<>{available?<TavernSharing roomId={roomId} tavern={tavern} active={liveSession.host}/>:null}<TavernPreview key={tavern.id} tavern={tavern} category={category} onCategoryChange={setCategory} price={price}/></>:null}
  {view==="stays"?<TavernReservations key={tavern.id} roomId={roomId} available={available} tavern={tavern}/>:null}
  {view==="rest"?<TavernRest roomId={roomId} available={available}/>:null}
  {view==="life"?<TavernLife key={tavern.id} roomId={roomId} available={available} tavern={tavern}/>:null}

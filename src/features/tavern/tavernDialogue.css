@@ -21,6 +21,6 @@ html.tavern-dialogue-host,html.tavern-dialogue-host body,html.tavern-dialogue-ho
 #root .tavern-dialogue-questions button:disabled{opacity:.6}
 #root .tavern-dialogue-questions .tavern-dialogue-leave{color:#c8bba6}
 #root .tavern-dialogue--menu{align-items:center;padding:12px;color:var(--tgm-obr-text)}
-.tavern-dialogue-menu{display:grid;gap:10px;align-content:start;width:min(760px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:12px;border:1px solid var(--tgm-obr-border);border-radius:12px;background:var(--tgm-obr-bg,#202230);box-shadow:0 10px 40px #0008}
-.tavern-dialogue-menu-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tavern-dialogue-menu{display:grid;align-content:start;width:min(760px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:transparent;border-radius:12px;scrollbar-width:thin;box-shadow:0 10px 40px #0008}
+.tavern-dialogue-menu .tavern-preview{border-radius:12px}
 @media(max-width:480px){#root .tavern-dialogue{padding:8px 8px 16px}.tavern-dialogue-stack{max-height:calc(100dvh - 24px)}.tavern-dialogue-bubble{padding:8px 10px}.tavern-dialogue-header img{width:34px;height:34px}}

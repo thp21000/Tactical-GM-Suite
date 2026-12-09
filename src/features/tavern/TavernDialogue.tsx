@@ -4,8 +4,7 @@ import {ArrowLeft,X,UserRound,ChevronRight} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {subscribeToObrReady} from "../../core/obr/obrReady";
 import {subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
-import {SectionTabs} from "../../shared/components/SectionTabs";
-import {categories,formatTavernPrice,type TavernCategory} from "./tavernModel";
+import {formatTavernPrice,type TavernCategory} from "./tavernModel";
 import {TavernPreview} from "./TavernPreview";
 import {PlayerTavern} from "./TavernLive";
 import {resolveDialogue,isDialogueToken} from "./tavernDialogueLive";
@@ -85,9 +84,10 @@ export default function TavernDialogue(){
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=0;},[speech,stage,busy]);
  const root=()=>{setStage({kind:"root"});setSpeech({text:tr("dialogueAnythingElse")});setError(false);};
  const options=profile?dialogueOptions(profile,stage):[];
- useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();if(menu)setMenu(null);else close();}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[menu]);
+ useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();if(menu){setMenu(null);root();}else close();}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[menu]);
+ const toolbar=<><button type="button" onClick={()=>{setMenu(null);root();}}><ArrowLeft size={16}/> {tr("dialogueBack")}</button><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={20}/></button></>;
  return <main className={"core-ws tavern-ws tavern-dialogue"+(menu?" tavern-dialogue--menu":"")}>
- {menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}><div className="tavern-dialogue-menu-top"><button type="button" onClick={()=>{setMenu(null);root();}}><ArrowLeft size={16}/> {tr("dialogueBack")}</button><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={20}/></button></div>{scope.role==="GM"?<><SectionTabs<TavernCategory> label={tr("tab.menu")} value={category} onChange={setCategory} items={categories.map(id=>({id,label:tr("category."+id)}))}/><TavernPreview tavern={menu.tavern} category={category} price={n=>formatTavernPrice(n,menu.tavern.currency,language)}/></>:<PlayerTavern roomId={scope.room} dialogueMenu={menu}/>}</section>:<div className="tavern-dialogue-stack">
+ {menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}>{scope.role==="GM"?<TavernPreview tavern={menu.tavern} category={category} onCategoryChange={setCategory} toolbar={toolbar} price={n=>formatTavernPrice(n,menu.tavern.currency,language)}/>:<PlayerTavern roomId={scope.room} dialogueMenu={menu} menuToolbar={toolbar}/>}</section>:<div className="tavern-dialogue-stack">
  <section className="tavern-dialogue-bubble" aria-label={profile?.name??tr("dialogueTitle")}>
   <header className="tavern-dialogue-header">{scope?.image?<img src={scope.image} alt="" referrerPolicy="no-referrer"/>:<UserRound size={32}/>}<div><strong>{profile?.name??tr("dialogueTitle")}</strong>{profile?.profession?<small>{profile.profession}</small>:null}</div><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={17}/></button></header>
   <div className="tavern-dialogue-speech" ref={scroll} aria-live="polite" aria-busy={busy}>

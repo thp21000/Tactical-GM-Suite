@@ -498,7 +498,7 @@ test("boss cinematic uses a transparent horizontal band and HUD has no scene bac
  const background=read("src/features/boss/bossBackground.ts");
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")>=0);
  assert.ok(background.indexOf("enqueue(async()=>{await OBR.modal.close(BOSS_MODAL_ID)")<background.indexOf("watchLocalModule(MODULE_IDS.BOSS"));
- assert.ok(background.includes('url.searchParams.set("v","0.5.03")'));
+ assert.ok(background.includes('url.searchParams.set("v","0.5.04")'));
  assert.ok(main.includes('const transparent=view==="boss-presentation"||view==="tavern-presentation"'));
  assert.ok(main.includes('transparent?<Suspense fallback={null}>'));
  assert.ok(main.includes('if(transparent){'));
@@ -890,9 +890,22 @@ test("NPC dialogue exposes only linked, enabled public fields; staff menu and re
 test("RPG dialogue replaces questions by branch and returns to general topics",async()=>{
  const {dialogueStage,dialogueOptions}=await import("../src/features/tavern/tavernDialogueModel.ts");
  const profile={kind:"intro",name:"Mira",profession:"Innkeeper",description:"Hello",staff:true,rumors:true,quests:true};
- const root=dialogueOptions(profile,dialogueStage({topic:"intro"},profile));assert.deepEqual(root.map(o=>o.key),["dialogueAskIntro","dialogueAskRumors","dialogueAskQuests","dialogueAskMenu","dialogueLeave"]);
+ const root=dialogueOptions(profile,dialogueStage({topic:"intro"},profile));assert.deepEqual(root.map(o=>o.key),["dialogueAskRumors","dialogueAskQuests","dialogueAskMenu","dialogueLeave"]);
+ assert.equal(dialogueOptions(profile,{kind:"root"}).some(o=>o.question?.topic==="intro"),true);
+ assert.equal(dialogueOptions(profile,dialogueStage({topic:"menu"},{kind:"menu",menu:null})).some(o=>o.question?.topic==="menu"),false);
  const list=dialogueStage({topic:"rumors"},{kind:"choices",items:[{id:"r1",title:"A rumor"}]});const options=dialogueOptions(profile,list);assert.deepEqual(options.map(o=>o.key),["rumor-r1","dialogueOtherQuestion","dialogueLeave"]);assert.deepEqual(options[0].question,{topic:"rumor",choice:"r1"});
  const detail=dialogueStage({topic:"rumor",choice:"r1"},{kind:"story",title:"A rumor",text:"A clue"});assert.deepEqual(dialogueOptions(profile,detail).map(o=>o.key),["dialogueMoreRumors","dialogueOtherQuestion","dialogueLeave"]);
  const quests=dialogueStage({topic:"quests"},{kind:"choices",items:[]});assert.deepEqual(dialogueOptions(profile,quests).map(o=>o.key),["dialogueOtherQuestion","dialogueLeave"]);
  assert.equal(dialogueOptions({...profile,staff:false},{kind:"root"}).some(o=>o.question?.topic==="menu"),false);
+});
+
+
+test("themed tavern menu owns category controls, toolbar and order status",async()=>{
+ const {readFileSync}=await import("node:fs");const source=p=>readFileSync(new URL("../src/features/tavern/"+p,import.meta.url),"utf8");
+ const preview=source("TavernPreview.tsx"),dialogue=source("TavernDialogue.tsx"),live=source("TavernLive.tsx"),page=source("TavernPage.tsx"),css=source("tavernImmersion.css");
+ assert.ok(preview.includes('data-tavern-theme={appearance.theme}'));
+ for(const c of ["tavern-menu-toolbar","tavern-menu-tabs","tavern-menu-status","tavern-order-submit"])assert.ok(preview.includes(c)&&css.includes(c));
+ assert.ok(dialogue.includes("toolbar={toolbar}")&&dialogue.includes("menuToolbar={toolbar}"));assert.ok(!dialogue.includes("tavern-dialogue-menu-top"));
+ assert.ok(live.includes('status={tab==="menu"?status:null}')&&page.includes('onCategoryChange={setCategory}'));
+ assert.ok(!live.includes("<SectionTabs<TavernCategory>")&&!page.includes("<SectionTabs<TavernCategory>"));
 });

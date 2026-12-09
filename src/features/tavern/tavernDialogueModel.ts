@@ -85,17 +85,18 @@ export function matchesDialogueReply(request:DialogueRequest,reply:DialogueReply
 }
 
 // A conversation has one current answer and contextual choices, not a chat log.
-export type DialogueStage={kind:"root"}|{kind:"list";topic:"rumor"|"quest";items:Choice[]}|{kind:"detail";topic:"rumor"|"quest"};
+export type DialogueStage={kind:"root";current?:Question}|{kind:"list";topic:"rumor"|"quest";items:Choice[]}|{kind:"detail";topic:"rumor"|"quest"};
 export type DialogueOption={key:string;question?:Question;title?:string;action?:"root"|"leave"};
 export function dialogueStage(question:Question,answer:Answer):DialogueStage{
  if(answer.kind==="choices")return {kind:"list",topic:question.topic==="rumors"?"rumor":"quest",items:answer.items};
  if(answer.kind==="story")return {kind:"detail",topic:question.topic==="rumor"?"rumor":"quest"};
- return {kind:"root"};
+ return {kind:"root",current:question};
 }
 export function dialogueOptions(profile:Extract<Answer,{kind:"intro"}>,stage:DialogueStage):DialogueOption[]{
  const leave:DialogueOption={key:"dialogueLeave",action:"leave"};
  const back:DialogueOption={key:"dialogueOtherQuestion",action:"root"};
  if(stage.kind==="list")return [...stage.items.map(c=>({key:stage.topic+"-"+c.id,question:{topic:stage.topic,choice:c.id},title:c.title})),back,leave];
  if(stage.kind==="detail")return [{key:stage.topic==="rumor"?"dialogueMoreRumors":"dialogueMoreQuests",question:{topic:stage.topic==="rumor"?"rumors":"quests"}},back,leave];
- return [{key:"dialogueAskIntro",question:{topic:"intro"}},...(profile.rumors?[{key:"dialogueAskRumors",question:{topic:"rumors" as const}}]:[]),...(profile.quests?[{key:"dialogueAskQuests",question:{topic:"quests" as const}}]:[]),...(profile.staff?[{key:"dialogueAskMenu",question:{topic:"menu" as const}}]:[]),leave];
+ const options:DialogueOption[]=[{key:"dialogueAskIntro",question:{topic:"intro"}},...(profile.rumors?[{key:"dialogueAskRumors",question:{topic:"rumors" as const}}]:[]),...(profile.quests?[{key:"dialogueAskQuests",question:{topic:"quests" as const}}]:[]),...(profile.staff?[{key:"dialogueAskMenu",question:{topic:"menu" as const}}]:[]),leave];
+ return options.filter(o=>!o.question||!stage.current||o.question.topic!==stage.current.topic||o.question.choice!==stage.current.choice);
 }
