@@ -1007,3 +1007,49 @@ test("era-specific tavern themes, independent standing, generated descriptions a
  }
  assert.throws(()=>normalizeAppearance({...defaultAppearance(),theme:"unknown"}));
 });
+
+test("staff jobs authorize exact dialogue topics, physical descriptions and scoped menus",async()=>{
+ const {staffJobs,staffCan,staffJobFor,menuCategories}=await import("../src/features/tavern/tavernStaff.ts");
+ const {createPerson,createRumor,emptyLife,normalizeLifeRegister}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {generateRolePerson}=await import("../src/features/tavern/tavernWizardModel.ts");
+ const {createQuest}=await import("../src/features/tavern/tavernNpcModel.ts");
+ const {dialogueAnswer,dialogueOptions,parseDialogueMessage}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ const {createTavern,createTavernItem,categories}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu}=await import("../src/features/tavern/tavernTransport.ts");
+ const {readFileSync}=await import("node:fs");
+ const matrix={bartender:["drinks","rumors","quests"],tavernkeeper:["drinks","meals","rumors","quests"],server:["drinks","meals","menu","rumors"],sommelier:["drinks"],receptionist:["lodging"],cook:["meals","drinks"],innkeeper:["drinks","meals","menu","rumors","quests","lodging"],musician:["rumors","music","tip"]};
+ const topics=["drinks","meals","menu","lodging","rumors","quests","music","tip"];
+ for(const job of staffJobs){
+  const p={...createPerson("Pat","p"),role:"staff",staffJob:job,description:"A tall figure in a dark jacket.",secret:"PRIVATE",quests:[{...createQuest("Quest","q"),objective:"Find the key"}]};
+  const entry={...emptyLife("inn"),people:[p],rumors:[{...createRumor("Rumor","r"),text:"A clue",personId:"p"}]};
+  assert.deepEqual(normalizeLifeRegister({version:1,establishments:[entry]}).establishments[0],entry);
+  const intro=dialogueAnswer(entry,p,{topic:"intro"});
+  assert.equal(intro.staffJob,job);assert.equal(intro.description,p.description);assert.ok(!JSON.stringify(intro).includes("PRIVATE"));
+  const offered=dialogueOptions(intro,{kind:"root",current:{topic:"intro"}}).flatMap(o=>o.question?[o.question.topic]:[]);
+  assert.deepEqual([...offered].sort(),[...matrix[job]].sort());
+  for(const topic of topics){const can=matrix[job].includes(topic);assert.equal(staffCan(p,topic),can);const answer=dialogueAnswer(entry,p,{topic});if(!can)assert.deepEqual(answer,{kind:"unavailable"});else if(menuCategories(topic))assert.equal(answer,undefined);}
+  if(!matrix[job].includes("rumors"))assert.deepEqual(dialogueAnswer(entry,p,{topic:"rumor",choice:"r"}),{kind:"unavailable"});
+  if(!matrix[job].includes("quests"))assert.deepEqual(dialogueAnswer(entry,p,{topic:"quest",choice:"q"}),{kind:"unavailable"});
+  assert.throws(()=>normalizeLifeRegister({version:1,establishments:[{...entry,people:[{...p,staffJob:"bad"}]}]}));
+ }
+ assert.equal(staffJobFor({...createPerson("Old"),role:"staff",profession:"Réceptionniste"}),"receptionist");
+ const musician={...createPerson("Minstrel"),role:"staff",staffJob:"musician"};
+ assert.equal(dialogueAnswer(emptyLife("inn"),musician,{topic:"intro"}).rumors,true);
+ assert.deepEqual(dialogueAnswer(emptyLife("inn"),musician,{topic:"rumors"}),{kind:"choices",items:[]});
+ assert.deepEqual(dialogueAnswer(emptyLife("inn"),musician,{topic:"music"}),{kind:"performance",action:"music"});
+ assert.deepEqual(dialogueAnswer(emptyLife("inn"),musician,{topic:"tip"}),{kind:"performance",action:"tip"});
+ const tavern=createTavern("Inn","po","inn");tavern.items=categories.map(cat=>createTavernItem(cat,cat,cat));
+ const menu=makeMenu("room","gm","session",tavern,1000);
+ for(const topic of ["drinks","meals","menu","lodging"]){
+  const reply={v:1,type:"reply",room:"room",request:"req",item:"item",at:1000,question:{topic},host:"gm",target:"player",answer:{kind:"menu",menu}};
+  assert.deepEqual(parseDialogueMessage(reply,"room",1000).answer.menu.tavern.items.map(i=>i.category),categories.filter(c=>menuCategories(topic).includes(c)));
+ }
+ for(const lang of ["fr","en"]){
+  const messages=JSON.parse(readFileSync(new URL("../src/i18n/locales/"+lang+".json",import.meta.url),"utf8")),t=k=>messages[k]??k;
+  for(const job of staffJobs)assert.ok(messages["tavern.job."+job]);
+  const person=generateRolePerson("staff",t,()=>0,"new");assert.ok(person.staffJob);assert.ok(person.description.includes(messages["tavern.gen.physicalBuild"].split("|")[0]));assert.ok(!person.description.includes("tavern.gen."));
+ }
+ const css=readFileSync(new URL("../src/features/tavern/tavernImmersion.css",import.meta.url),"utf8");
+ const {eras}=await import("../src/features/tavern/tavernModel.ts"),{themesForEra}=await import("../src/features/tavern/tavernMediaModel.ts");
+ for(const theme of eras.flatMap(e=>themesForEra(e)))assert.ok(css.includes('[data-tavern-theme="'+theme+'"]{--inn-emblem:'),theme);
+});

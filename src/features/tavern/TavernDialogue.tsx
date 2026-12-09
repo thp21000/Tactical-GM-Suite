@@ -1,3 +1,4 @@
+import {menuCategories} from "./tavernStaff";
 import {useEffect,useRef,useState} from "react";
 import OBR,{isImage} from "@owlbear-rodeo/sdk";
 import {ArrowLeft,X,UserRound,ChevronRight} from "lucide-react";
@@ -20,7 +21,7 @@ type Scope={room:string;self:string;role:"GM"|"PLAYER";image:string;marker:unkno
 type Pending={request:DialogueRequest;resolve:(a:Answer)=>void;reject:()=>void;timer:ReturnType<typeof setTimeout>};
 export default function TavernDialogue(){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k);
- const [ready,setReady]=useState(OBR.isReady),[scope,setScope]=useState<Scope|null>(null),[profile,setProfile]=useState<Profile|null>(null),[speech,setSpeech]=useState<Speech|null>(null),[stage,setStage]=useState<DialogueStage>({kind:"root"}),[menu,setMenu]=useState<PublicMenu|null>(null),[category,setCategory]=useState<TavernCategory>("meal"),[busy,setBusy]=useState(true),[error,setError]=useState(false);
+ const [ready,setReady]=useState(OBR.isReady),[scope,setScope]=useState<Scope|null>(null),[profile,setProfile]=useState<Profile|null>(null),[speech,setSpeech]=useState<Speech|null>(null),[stage,setStage]=useState<DialogueStage>({kind:"root"}),[menu,setMenu]=useState<PublicMenu|null>(null),[category,setCategory]=useState<TavernCategory>("meal"),[allowedCategories,setAllowedCategories]=useState<readonly TavernCategory[]>(["meal","drink"]),[busy,setBusy]=useState(true),[error,setError]=useState(false);
  const itemId=new URLSearchParams(window.location.search).get("item")??"";
  const host=useRef(""),pending=useRef<Pending|null>(null),epoch=useRef(0),locked=useRef(false),scroll=useRef<HTMLDivElement>(null),last=useRef<Question>({topic:"intro"}),lastSent=useRef(0);
  const cancelPending=()=>{const p=pending.current;if(p){pending.current=null;clearTimeout(p.timer);p.reject();}};
@@ -71,12 +72,13 @@ export default function TavernDialogue(){
    if(response.kind==="unavailable"){if(q.topic==="intro"&&!profile){setError(true);return;}setSpeech({text:tr("dialogueUnknown")});setStage({kind:"root"});return;}
    setStage(dialogueStage(q,response));
    if(response.kind==="intro"){
-    setProfile(response);setSpeech({text:[t("tavern.dialogueHello",{name:response.name}),response.profession?t("tavern.dialogueProfession",{profession:response.profession}):"",response.description].filter(Boolean).join(" ")});
+    setProfile(response);setSpeech({text:[t("tavern.dialogueHello",{name:response.name}),response.profession||response.staffJob?t("tavern.dialogueProfession",{profession:response.staffJob?tr("job."+response.staffJob):response.profession}):""].filter(Boolean).join(" ")});
    }else if(response.kind==="choices"){
     const rumor=q.topic==="rumors";setSpeech({text:tr(response.items.length?(rumor?"dialogueRumors":"dialogueQuests"):(rumor?"dialogueNoRumors":"dialogueNoQuests"))});
    }else if(response.kind==="story"){
     setSpeech({title:response.title,text:[response.text,response.reward?tr("dialogueReward")+" : "+response.reward:"",response.status?tr("dialogueStatus")+" : "+tr("quest."+response.status):""].filter(Boolean).join("\n")});
-   }else if(response.kind==="menu"){setSpeech({text:tr("dialogueHereMenu")});setMenu(response.menu);setCategory("meal");}
+   }else if(response.kind==="performance"){setSpeech({text:tr(response.action==="music"?"dialogueMusicReply":"dialogueTipReply")});
+   }else if(response.kind==="menu"){const allowed:readonly TavernCategory[]=menuCategories(q.topic)??["meal","drink"];setAllowedCategories(allowed);setSpeech({text:tr("dialogueHereMenu")});setMenu(response.menu);setCategory(allowed[0]);}
   }catch{if(valid())setError(true);}
   finally{if(valid()){locked.current=false;setBusy(false);}}
  };
@@ -87,11 +89,11 @@ export default function TavernDialogue(){
  useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();if(menu){setMenu(null);root();}else close();}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[menu]);
  const toolbar=<><button type="button" onClick={()=>{setMenu(null);root();}}><ArrowLeft size={16}/> {tr("dialogueBack")}</button><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={20}/></button></>;
  return <main className={"core-ws tavern-ws tavern-dialogue"+(menu?" tavern-dialogue--menu":"")}>
- {menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}>{scope.role==="GM"?<TavernPreview tavern={menu.tavern} category={category} onCategoryChange={setCategory} toolbar={toolbar} price={n=>formatTavernPrice(n,menu.tavern.currency,language)}/>:<PlayerTavern roomId={scope.room} dialogueMenu={menu} menuToolbar={toolbar}/>}</section>:<div className="tavern-dialogue-stack">
+ {menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}>{scope.role==="GM"?<TavernPreview tavern={menu.tavern} allowedCategories={allowedCategories} category={category} onCategoryChange={setCategory} toolbar={toolbar} price={n=>formatTavernPrice(n,menu.tavern.currency,language)}/>:<PlayerTavern key={allowedCategories.join(",")} roomId={scope.room} dialogueMenu={menu} allowedCategories={allowedCategories} menuToolbar={toolbar}/>}</section>:<div className="tavern-dialogue-stack">
  <section className="tavern-dialogue-bubble" aria-label={profile?.name??tr("dialogueTitle")}>
-  <header className="tavern-dialogue-header">{scope?.image?<img src={scope.image} alt="" referrerPolicy="no-referrer"/>:<UserRound size={32}/>}<div><strong>{profile?.name??tr("dialogueTitle")}</strong>{profile?.profession?<small>{profile.profession}</small>:null}</div><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={17}/></button></header>
+  <header className="tavern-dialogue-header">{scope?.image?<img src={scope.image} alt="" referrerPolicy="no-referrer"/>:<UserRound size={32}/>}<div><strong>{profile?.name??tr("dialogueTitle")}</strong>{profile&&(profile.profession||profile.staffJob)?<small>{profile.staffJob?tr("job."+profile.staffJob):profile.profession}</small>:null}</div><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={17}/></button></header>
   <div className="tavern-dialogue-speech" ref={scroll} aria-live="polite" aria-busy={busy}>
-   {error?<p role="alert">{tr("dialogueUnavailable")}</p>:busy?<p role="status">{tr("dialogueLoading")}</p>:<>{speech?.title?<strong>{speech.title}</strong>:null}<p>{speech?.text??""}</p></>}
+   {error?<p role="alert">{tr("dialogueUnavailable")}</p>:busy?<p role="status">{tr("dialogueLoading")}</p>:<>{speech?.title?<strong>{speech.title}</strong>:null}{stage.kind==="root"&&stage.current?.topic==="intro"&&profile?.description?<p className="tavern-dialogue-observation">{profile.description}</p>:null}<p>{speech?.text??""}</p></>}
   </div>
  </section>
  <section className="tavern-dialogue-questions" aria-label={tr("dialogueChoices")}>

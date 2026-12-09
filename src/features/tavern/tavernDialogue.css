@@ -24,3 +24,5 @@ html.tavern-dialogue-host,html.tavern-dialogue-host body,html.tavern-dialogue-ho
 .tavern-dialogue-menu{display:grid;align-content:start;width:min(760px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:transparent;border-radius:12px;scrollbar-width:thin;box-shadow:0 10px 40px #0008}
 .tavern-dialogue-menu .tavern-preview{border-radius:12px}
 @media(max-width:480px){#root .tavern-dialogue{padding:8px 8px 16px}.tavern-dialogue-stack{max-height:calc(100dvh - 24px)}.tavern-dialogue-bubble{padding:8px 10px}.tavern-dialogue-header img{width:34px;height:34px}}
+
+.tavern-dialogue-observation{font-style:italic;opacity:.85;white-space:pre-wrap}
