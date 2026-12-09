@@ -1,4 +1,4 @@
-import {staffCan,menuCategories} from "./tavernStaff";
+import {staffCan,staffJobFor,menuCategories} from "./tavernStaff";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {getTacticalTokenContextKeyFilters,isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
@@ -24,7 +24,8 @@ export async function resolveDialogue(request:DialogueRequest,host:string,player
  const person=entry?.people.find(p=>p.id===marker.personId);
  if(!tavern||!entry||!person?.present||!active())return unavailable();
  const answer=dialogueAnswer(entry,person,request.question);
- if(answer)return answer;
+ const style={theme:tavern.appearance?.theme??"rustic" as const,standing:tavern.standing};
+ if(answer)return {...answer,style};
  // Only a staff member's menu question may enter this branch. Existing
  // published sessions are reused, so opening the same menu does not clear carts.
  const topic=request.question.topic;if(topic!=="menu"&&topic!=="drinks"&&topic!=="meals"&&topic!=="lodging")return unavailable();
@@ -33,7 +34,7 @@ export async function resolveDialogue(request:DialogueRequest,host:string,player
  const snapshot=player?await prepareMenu(request.room,tavern,true,stillPresent):makeMenu(request.room,host,crypto.randomUUID(),tavern);
  if(!stillPresent())return unavailable();
  const {rumors,events,...menu}=snapshot;void rumors;void events;
- return {kind:"menu",menu:{...menu,tavern:{...menu.tavern,items:menu.tavern.items.filter(i=>allowed.includes(i.category))}}};
+ return {kind:"menu",style,menu:{...menu,tavern:{...menu.tavern,items:menu.tavern.items.filter(i=>allowed.includes(i.category)&&(i.category!=="formula"||staffJobFor(person)==="server"||staffJobFor(person)==="innkeeper"))}}};
 }
 let menuQueue=Promise.resolve();
 export function listenForTavernDialogue(room:string,valid:()=>boolean){
@@ -56,7 +57,7 @@ export function listenForTavernDialogue(room:string,valid:()=>boolean){
      if(!await OBR.scene.isReady()||!clickValid())return;
      const [fresh]=await OBR.scene.items.getItems([item.id]);const role=await OBR.player.getRole();
      if(!clickValid()||!fresh||!isDialogueToken(fresh)||role==="PLAYER"&&!fresh.visible)return;
-     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","tavern-dialogue");url.searchParams.set("v","0.5.09");url.searchParams.set("item",fresh.id);
+     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","tavern-dialogue");url.searchParams.set("v","0.5.10");url.searchParams.set("item",fresh.id);
      await OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);
      if(!clickValid())return;
      await OBR.modal.open({id:DIALOGUE_MODAL,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true});

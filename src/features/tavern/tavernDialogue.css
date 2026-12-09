@@ -26,3 +26,12 @@ html.tavern-dialogue-host,html.tavern-dialogue-host body,html.tavern-dialogue-ho
 @media(max-width:480px){#root .tavern-dialogue{padding:8px 8px 16px}.tavern-dialogue-stack{max-height:calc(100dvh - 24px)}.tavern-dialogue-bubble{padding:8px 10px}.tavern-dialogue-header img{width:34px;height:34px}}
 
 .tavern-dialogue-observation{font-style:italic;opacity:.85;white-space:pre-wrap}
+
+/* Same theme tokens as menus; the map stays transparent. */
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-bubble{background-color:var(--inn-bg);background-image:var(--inn-material,none),linear-gradient(160deg,var(--inn-panel),var(--inn-bg));background-size:var(--inn-material-size,auto),auto;border:var(--inn-frame-width,1px) var(--inn-hero-border,solid) var(--inn-border);border-radius:var(--inn-hero-radius,8px);box-shadow:var(--inn-hero-shadow,0 6px 24px #0007)}
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-header strong{font-family:var(--inn-font);color:var(--inn-title);letter-spacing:var(--inn-heading-spacing,normal);text-transform:var(--inn-heading-case,none)}
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-header small,#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-observation{color:var(--inn-copy)}
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-header>svg,#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-header button,#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-questions button svg,#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-speech strong{color:var(--inn-accent)}
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-speech p{color:var(--inn-title);font-family:var(--inn-font)}
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-questions button{background:var(--inn-bg);color:var(--inn-title);border-color:var(--inn-border);border-radius:var(--inn-hero-radius,6px);font-family:var(--inn-font)}
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-questions button:not(:disabled):hover,#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-questions button:focus-visible{background:var(--inn-panel);border-color:var(--inn-accent);color:var(--inn-title)}

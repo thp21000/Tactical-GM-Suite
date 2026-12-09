@@ -58,3 +58,6 @@ Les 37 thèmes disposent de motifs de matière, ornements, encadrements, typogra
 
 ## 0.5.09 — Correctif TypeScript
 Le contrôle des permissions accepte uniquement les champs métier nécessaires (rôle, profession, identifiant du métier), sans confondre l’indicateur de quêtes du dialogue avec le registre privé de quêtes.
+
+## 0.5.10 — Dialogues thématiques, suivi MJ et formules
+Les réponses de dialogue transmettent uniquement le thème et le standing validés du lieu ; la bulle et les choix utilisent la palette, les motifs et la typographie du lieu. Le style est actualisé à chaque réponse. Rumeurs : référence libre, pages, condition, lieu de fin de quête privés, source liée au PNJ (ancien champ conservé pour compatibilité). Quêtes : description, réussite privée, statut existant. Génération unitaire par catégorie, ajout sans écraser la carte. Formules : quatre composantes obligatoires, un prix, commande standard, accès joueur via le menu du Serveur ou de l’Aubergiste ; la carte générale joueur masque l’onglet Formule, le registre commercial du MJ reste complet. Les références et critères privés ne sont jamais projetés vers les joueurs. Aucune nouvelle métadonnée.

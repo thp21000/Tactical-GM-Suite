@@ -2,7 +2,7 @@ export const npcRoles=["staff","regular","visitor"] as const;
 export type NpcRole=typeof npcRoles[number];
 export const questStatuses=["open","active","done","failed"] as const;
 export type QuestStatus=typeof questStatuses[number];
-export type TavernQuest={id:string;title:string;objective:string;reward:string;secret:string;status:QuestStatus;dialogue?:boolean};
+export type TavernQuest={id:string;title:string;objective:string;success?:string;reward:string;secret:string;status:QuestStatus;dialogue?:boolean};
 export const MAX_QUESTS=10;
 export type NpcToken={kind:"preset";role:NpcRole;variant:number}|{kind:"scene";itemId:string;url:string;width:number;height:number;mime:string};
 const rec=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("invalid");return v as Record<string,unknown>;};
@@ -19,7 +19,7 @@ export function normalizeNpcToken(raw:unknown):NpcToken{
 }
 export function normalizeQuests(raw:unknown):TavernQuest[]{
  if(!Array.isArray(raw)||raw.length>MAX_QUESTS)throw Error("invalid");
- const seen=new Set<string>();return raw.map(v=>{const r=rec(v),uid=id(r.id);if(seen.has(uid)||!questStatuses.includes(r.status as QuestStatus)||(r.dialogue!==undefined&&typeof r.dialogue!=="boolean"))throw Error("invalid");seen.add(uid);return {id:uid,title:str(r.title,120,true),objective:str(r.objective,1000,true),reward:str(r.reward,300),secret:str(r.secret,600),status:r.status as QuestStatus,...(r.dialogue===undefined?{}:{dialogue:r.dialogue as boolean})};});
+ const seen=new Set<string>();return raw.map(v=>{const r=rec(v),uid=id(r.id);if(seen.has(uid)||!questStatuses.includes(r.status as QuestStatus)||(r.dialogue!==undefined&&typeof r.dialogue!=="boolean"))throw Error("invalid");seen.add(uid);return {id:uid,title:str(r.title,120,true),objective:str(r.objective,1000,true),...(r.success===undefined?{}:{success:str(r.success,1000)}),reward:str(r.reward,300),secret:str(r.secret,600),status:r.status as QuestStatus,...(r.dialogue===undefined?{}:{dialogue:r.dialogue as boolean})};});
 }
 export const createQuest=(title:string,id:string=crypto.randomUUID()):TavernQuest=>({id,title,objective:"",reward:"",secret:"",status:"open"});
 export function generateQuest(t:(k:string)=>string,rng=Math.random,uid:string=crypto.randomUUID()):TavernQuest{

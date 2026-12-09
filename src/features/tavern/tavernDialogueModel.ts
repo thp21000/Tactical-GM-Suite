@@ -1,3 +1,5 @@
+import {tavernThemes,type TavernTheme} from "./tavernMediaModel.ts";
+import {standings,type Tavern} from "./tavernModel.ts";
 import {staffJobFor,staffCan,staffJobs,menuCategories,type StaffJob} from "./tavernStaff.ts";
 import type {TavernLifeEntry,TavernPerson} from "./tavernLifeModel.ts";
 import {parseTavernMessage,type PublicMenu} from "./tavernTransport.ts";
@@ -11,13 +13,14 @@ export const topics=["intro","rumors","quests","rumor","quest","menu","drinks","
 export type Topic=typeof topics[number];
 export type Question={topic:Topic;choice?:string};
 export type Choice={id:string;title:string};
-export type Answer=
+export type DialogueStyle={theme:TavernTheme;standing:Tavern["standing"]};
+export type Answer=(
  |{kind:"intro";name:string;profession:string;description:string;staff:boolean;rumors:boolean;quests:boolean;staffJob?:StaffJob}
  |{kind:"choices";items:Choice[]}
  |{kind:"story";title:string;text:string;reward?:string;status?:"open"|"active"}
  |{kind:"menu";menu:PublicMenu}
  |{kind:"performance";action:"music"|"tip"}
- |{kind:"unavailable"};
+ |{kind:"unavailable"})&{style?:DialogueStyle};
 type Base={v:1;room:string;request:string;item:string;at:number;question:Question};
 export type DialogueRequest=Base&{type:"ask";host?:string};
 export type DialogueReply=Base&{type:"reply";host:string;target:string;answer:Answer};
@@ -84,7 +87,7 @@ export function parseDialogueMessage(raw:unknown,room:string,now=Date.now()):Dia
   const base={v:1 as const,room,request:raw.request,item:raw.item,at:raw.at,question};
   if(raw.type==="ask"&&(raw.host===undefined||text(raw.host,128,true)))return {...base,type:"ask",...(raw.host===undefined?{}:{host:raw.host})};
   if(raw.type==="reply"&&text(raw.host,128,true)&&text(raw.target,128,true)){
-   const answer=normalizeAnswer(raw.answer,question,room,raw.host,now);if(answer)return {...base,type:"reply",host:raw.host,target:raw.target,answer};
+   const answer=normalizeAnswer(raw.answer,question,room,raw.host,now);if(answer){const style=record(raw.answer)?raw.answer.style:undefined;if(style!==undefined){if(!record(style)||!tavernThemes.includes(style.theme as TavernTheme)||!standings.includes(style.standing as Tavern["standing"]))return;answer.style={theme:style.theme as TavernTheme,standing:style.standing as Tavern["standing"]};}return {...base,type:"reply",host:raw.host,target:raw.target,answer};}
   }
  }catch{return;}
 }

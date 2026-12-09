@@ -23,6 +23,6 @@ export function staffCan(p:Pick<TavernPerson,"role"|"profession"|"staffJob">,top
  return job?permissions[job].includes(topic):["menu","rumors","quests"].includes(topic);
 }
 export function menuCategories(topic:string):readonly TavernCategory[]|undefined{
- switch(topic){case "drinks":return ["drink"];case "meals":return ["meal"];case "menu":return ["meal","drink"];case "lodging":return ["room","service"];default:return;}
+ switch(topic){case "drinks":return ["drink"];case "meals":return ["meal"];case "menu":return ["meal","drink","formula"];case "lodging":return ["room","service"];default:return;}
 }
 export function staffProfession(p:TavernPerson,t:(key:string)=>string){const job=staffJobFor(p);return job?t("tavern.job."+job):p.profession;}

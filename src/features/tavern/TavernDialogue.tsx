@@ -9,7 +9,7 @@ import {formatTavernPrice,type TavernCategory} from "./tavernModel";
 import {TavernPreview} from "./TavernPreview";
 import {PlayerTavern} from "./TavernLive";
 import {resolveDialogue,isDialogueToken} from "./tavernDialogueLive";
-import {DIALOGUE_CHANNEL,DIALOGUE_MODAL,DIALOGUE_TIMEOUT,TAVERN_NPC_KEY,parseDialogueMessage,matchesDialogueReply,dialogueStage,dialogueOptions,type DialogueStage,type Answer,type Question,type DialogueRequest} from "./tavernDialogueModel";
+import {DIALOGUE_CHANNEL,DIALOGUE_MODAL,DIALOGUE_TIMEOUT,TAVERN_NPC_KEY,parseDialogueMessage,matchesDialogueReply,dialogueStage,dialogueOptions,type DialogueStage,type DialogueStyle,type Answer,type Question,type DialogueRequest} from "./tavernDialogueModel";
 import type {PublicMenu} from "./tavernTransport";
 import "../../shared/styles/coreWorkspace.css";
 import "./tavern.css";
@@ -21,7 +21,7 @@ type Scope={room:string;self:string;role:"GM"|"PLAYER";image:string;marker:unkno
 type Pending={request:DialogueRequest;resolve:(a:Answer)=>void;reject:()=>void;timer:ReturnType<typeof setTimeout>};
 export default function TavernDialogue(){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k);
- const [ready,setReady]=useState(OBR.isReady),[scope,setScope]=useState<Scope|null>(null),[profile,setProfile]=useState<Profile|null>(null),[speech,setSpeech]=useState<Speech|null>(null),[stage,setStage]=useState<DialogueStage>({kind:"root"}),[menu,setMenu]=useState<PublicMenu|null>(null),[category,setCategory]=useState<TavernCategory>("meal"),[allowedCategories,setAllowedCategories]=useState<readonly TavernCategory[]>(["meal","drink"]),[busy,setBusy]=useState(true),[error,setError]=useState(false);
+ const [ready,setReady]=useState(OBR.isReady),[scope,setScope]=useState<Scope|null>(null),[profile,setProfile]=useState<Profile|null>(null),[style,setStyle]=useState<DialogueStyle>({theme:"rustic",standing:"standard"}),[speech,setSpeech]=useState<Speech|null>(null),[stage,setStage]=useState<DialogueStage>({kind:"root"}),[menu,setMenu]=useState<PublicMenu|null>(null),[category,setCategory]=useState<TavernCategory>("meal"),[allowedCategories,setAllowedCategories]=useState<readonly TavernCategory[]>(["meal","drink"]),[busy,setBusy]=useState(true),[error,setError]=useState(false);
  const itemId=new URLSearchParams(window.location.search).get("item")??"";
  const host=useRef(""),pending=useRef<Pending|null>(null),epoch=useRef(0),locked=useRef(false),scroll=useRef<HTMLDivElement>(null),last=useRef<Question>({topic:"intro"}),lastSent=useRef(0);
  const cancelPending=()=>{const p=pending.current;if(p){pending.current=null;clearTimeout(p.timer);p.reject();}};
@@ -69,6 +69,7 @@ export default function TavernDialogue(){
     lastSent.current=Date.now();void OBR.broadcast.sendMessage(DIALOGUE_CHANNEL,request,{destination:"REMOTE"}).catch(()=>{if(pending.current?.request.request===request.request)cancelPending();});
    });
    if(!valid())return;
+   if(response.style)setStyle(response.style);
    if(response.kind==="unavailable"){if(q.topic==="intro"&&!profile){setError(true);return;}setSpeech({text:tr("dialogueUnknown")});setStage({kind:"root"});return;}
    setStage(dialogueStage(q,response));
    if(response.kind==="intro"){
@@ -78,7 +79,7 @@ export default function TavernDialogue(){
    }else if(response.kind==="story"){
     setSpeech({title:response.title,text:[response.text,response.reward?tr("dialogueReward")+" : "+response.reward:"",response.status?tr("dialogueStatus")+" : "+tr("quest."+response.status):""].filter(Boolean).join("\n")});
    }else if(response.kind==="performance"){setSpeech({text:tr(response.action==="music"?"dialogueMusicReply":"dialogueTipReply")});
-   }else if(response.kind==="menu"){const allowed:readonly TavernCategory[]=menuCategories(q.topic)??["meal","drink"];setAllowedCategories(allowed);setSpeech({text:tr("dialogueHereMenu")});setMenu(response.menu);setCategory(allowed[0]);}
+   }else if(response.kind==="menu"){const allowed:readonly TavernCategory[]=(menuCategories(q.topic)??["meal","drink"]).filter(cat=>cat!=="formula"||profile?.staffJob==="server"||profile?.staffJob==="innkeeper") as readonly TavernCategory[];setAllowedCategories(allowed);setSpeech({text:tr("dialogueHereMenu")});setMenu(response.menu);setCategory(allowed[0]);}
   }catch{if(valid())setError(true);}
   finally{if(valid()){locked.current=false;setBusy(false);}}
  };
@@ -88,7 +89,7 @@ export default function TavernDialogue(){
  const options=profile?dialogueOptions(profile,stage):[];
  useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();if(menu){setMenu(null);root();}else close();}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[menu]);
  const toolbar=<><button type="button" onClick={()=>{setMenu(null);root();}}><ArrowLeft size={16}/> {tr("dialogueBack")}</button><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={20}/></button></>;
- return <main className={"core-ws tavern-ws tavern-dialogue"+(menu?" tavern-dialogue--menu":"")}>
+ return <main className={"core-ws tavern-ws tavern-dialogue"+(menu?" tavern-dialogue--menu":"")} data-tavern-theme={style.theme} data-tavern-standing={style.standing}>
  {menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}>{scope.role==="GM"?<TavernPreview tavern={menu.tavern} allowedCategories={allowedCategories} category={category} onCategoryChange={setCategory} toolbar={toolbar} price={n=>formatTavernPrice(n,menu.tavern.currency,language)}/>:<PlayerTavern key={allowedCategories.join(",")} roomId={scope.room} dialogueMenu={menu} allowedCategories={allowedCategories} menuToolbar={toolbar}/>}</section>:<div className="tavern-dialogue-stack">
  <section className="tavern-dialogue-bubble" aria-label={profile?.name??tr("dialogueTitle")}>
   <header className="tavern-dialogue-header">{scope?.image?<img src={scope.image} alt="" referrerPolicy="no-referrer"/>:<UserRound size={32}/>}<div><strong>{profile?.name??tr("dialogueTitle")}</strong>{profile&&(profile.profession||profile.staffJob)?<small>{profile.staffJob?tr("job."+profile.staffJob):profile.profession}</small>:null}</div><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={17}/></button></header>

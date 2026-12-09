@@ -1,5 +1,5 @@
 import {coinCode,COIN_FACTORS} from "../../core/currency/coins.ts";
-import {createTavernItem,lodgingKinds,tavernEra,type Tavern,type TavernCategory} from "./tavernModel.ts";
+import {createTavernItem,lodgingKinds,tavernEra,formulaCourses,type Tavern,type TavernCategory} from "./tavernModel.ts";
 import {createPerson,generatePerson,type PersonRole,type TavernPerson,type TavernLifeEntry} from "./tavernLifeModel.ts";
 import {staffJobs,type StaffJob} from "./tavernStaff.ts";
 import {defaultAppearance} from "./tavernMediaModel.ts";
@@ -25,4 +25,17 @@ export function generateMenu(tavern:Tavern,t:T){
 }
 export function removeNpc(entry:TavernLifeEntry,id:string):TavernLifeEntry{
  return {...entry,people:entry.people.filter(p=>p.id!==id),rumors:entry.rumors.map(r=>{if(r.personId!==id)return r;const {personId,...rest}=r;void personId;return rest;})};
+}
+
+/** Generate one item, never replace existing entries. Prefer unused names. */
+export function generateMenuItem(tavern:Tavern,category:TavernCategory,t:T,rng=Math.random,uid=crypto.randomUUID()){
+ const era=tavernEra(tavern.kind),factor={poor:.5,modest:.75,standard:1,luxury:2.5}[tavern.standing];
+ const choose=(s:string)=>pick(s,rng);
+ const price=(n:number)=>Math.round(n*factor*(coinCode(tavern.currency)?10/COIN_FACTORS[coinCode(tavern.currency)!]:1));
+ const names=t("tavern.gen.single."+era+"."+category).split("|"),used=new Set(tavern.items.filter(i=>i.category===category).map(i=>i.name));
+ const unused=names.filter(n=>!used.has(n)),pool=unused.length?unused:names;
+ const name=choose(pool.join("|"));
+ const item={...createTavernItem(name,category,uid),description:t("tavern.gen.single.desc."+category),price:price(({meal:500,drink:200,room:1500,service:300,formula:1000})[category])};
+ if(category==="formula")return {...item,formula:Object.fromEntries(formulaCourses.map(course=>[course,choose(t("tavern.gen.course."+era+"."+course))])) as NonNullable<typeof item.formula>};
+ return item;
 }

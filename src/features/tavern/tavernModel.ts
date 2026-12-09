@@ -1,6 +1,6 @@
 import {coinCode,COIN_FACTORS,coinLabel} from "../../core/currency/coins.ts";
 import {normalizeAppearance,normalizeAmbience,type TavernAppearance,type TavernAmbience} from "./tavernMediaModel.ts";
-export const categories=["meal","drink","room","service"] as const;
+export const categories=["meal","drink","room","service","formula"] as const;
 export type TavernCategory=typeof categories[number];
 export const eras=["fantasy","modern","scifi","postapo"] as const;
 export type TavernEra=typeof eras[number];
@@ -21,7 +21,9 @@ export function tavernEra(kind:TavernKind):TavernEra{
 }
 export const standings=["poor","modest","standard","luxury"] as const;
 export const lodgingKinds:readonly TavernKind[]=["inn","relay","hotel","pod-hotel","orbital-relay"];
-export type TavernItem={id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;mealsIncluded?:number};
+export const formulaCourses=["starter","main","dessert","beverage"] as const;
+export type FormulaCourse=typeof formulaCourses[number];
+export type TavernItem={id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;mealsIncluded?:number;formula?:Record<FormulaCourse,string>};
 export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:TavernKind;standing:typeof standings[number];currency:string;items:TavernItem[];appearance?:TavernAppearance;ambience?:TavernAmbience};
 export type TavernLibrary={version:1;establishments:Tavern[]};
 export const MAX_ESTABLISHMENTS=30,MAX_ITEMS=80;
@@ -29,7 +31,7 @@ export const tavernStorageKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/tav
 export const emptyTavernLibrary=():TavernLibrary=>({version:1,establishments:[]});
 const id=()=>crypto.randomUUID();
 export function createTavern(name:string,currency:string,uid=id()):Tavern{return {id:uid,name,subtitle:"",owner:"",description:"",kind:"inn",standing:"standard",currency,items:[]};}
-export function createTavernItem(name:string,category:TavernCategory,uid=id()):TavernItem{return {id:uid,name,description:"",category,price:0,available:true,...(category==="room"?{roomCapacity:1}:{})};}
+export function createTavernItem(name:string,category:TavernCategory,uid=id()):TavernItem{return {id:uid,name,description:"",category,price:0,available:true,...(category==="room"?{roomCapacity:1}:category==="formula"?{formula:{starter:"",main:"",dessert:"",beverage:""}}:{})};}
 const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("invalid");return v as Record<string,unknown>;};
 const str=(v:unknown,max:number,required=false):string=>{if(typeof v!=="string"||v.length>max||required&&!v.trim())throw Error("invalid");return v.trim();};
 const choice=<T extends string>(v:unknown,values:readonly T[]):T=>{if(!values.includes(v as T))throw Error("invalid");return v as T;};
@@ -42,9 +44,10 @@ export function normalizeTavernLibrary(raw:unknown):TavernLibrary{
   return {id:validId(t.id),name:str(t.name,100,true),subtitle:str(t.subtitle,160),owner:str(t.owner,100),description:str(t.description,1000),kind:choice(t.kind,kinds),standing:choice(t.standing,standings),currency:str(t.currency,12,true),...(t.appearance===undefined?{}:{appearance:normalizeAppearance(t.appearance)}),...(t.ambience===undefined?{}:{ambience:normalizeAmbience(t.ambience)}),items:unique(t.items.map(value=>{
    const i=obj(value);if(typeof i.price!=="number"||!Number.isSafeInteger(i.price)||i.price<0||i.price>100000000||typeof i.available!=="boolean")throw Error("invalid");
    const category=choice(i.category,categories);
+   const formula=category==="formula"?obj(i.formula):undefined;
    if(category==="room"&&i.roomCapacity!==undefined&&(typeof i.roomCapacity!=="number"||!Number.isInteger(i.roomCapacity)||i.roomCapacity<1||i.roomCapacity>99))throw Error("invalid");
    if(category==="room"&&i.mealsIncluded!==undefined&&(typeof i.mealsIncluded!=="number"||!Number.isInteger(i.mealsIncluded)||i.mealsIncluded<0||i.mealsIncluded>10))throw Error("invalid");
-   return {id:validId(i.id),name:str(i.name,100,true),description:str(i.description,500),category,price:i.price,available:i.available,...(category==="room"?{roomCapacity:(i.roomCapacity as number|undefined)??1,...(i.mealsIncluded?{mealsIncluded:i.mealsIncluded as number}:{})}:{})};
+   return {id:validId(i.id),name:str(i.name,100,true),description:str(i.description,500),category,price:i.price,available:i.available,...(formula?{formula:{starter:str(formula.starter,120,true),main:str(formula.main,120,true),dessert:str(formula.dessert,120,true),beverage:str(formula.beverage,120,true)}}:{}),...(category==="room"?{roomCapacity:(i.roomCapacity as number|undefined)??1,...(i.mealsIncluded?{mealsIncluded:i.mealsIncluded as number}:{})}:{})};
   }))};
  }))};
 }
