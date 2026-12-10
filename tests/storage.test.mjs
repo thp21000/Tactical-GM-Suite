@@ -1483,3 +1483,34 @@ test("commercial statistics separate currencies, refunds, outstanding payments a
  assert.doesNotThrow(()=>assertCatalogBookings(reduced,reg,{...clock,day:102}));
  assert.doesNotThrow(()=>assertCatalogBookings({version:1,establishments:[inn]},reg,clock));
  });
+
+test("tavern FR and EN dictionaries cover static UI keys and share interpolation parameters",async()=>{
+ const {readFileSync,readdirSync}=await import("node:fs");
+ const fr=JSON.parse(readFileSync("src/i18n/locales/fr.json","utf8")),en=JSON.parse(readFileSync("src/i18n/locales/en.json","utf8"));
+ const keys=d=>Object.keys(d).filter(k=>k.startsWith("tavern.")).sort();
+ assert.ok(keys(fr).length>0);
+ assert.deepEqual(keys(en),keys(fr));
+ const params=s=>[...s.matchAll(/\{(.*?)\}/g)].map(m=>m[1].trim()).sort();
+ for(const key of keys(fr)){
+  assert.ok(typeof fr[key]==="string"&&fr[key].trim(),key+" FR");
+  assert.ok(typeof en[key]==="string"&&en[key].trim(),key+" EN");
+  assert.deepEqual(params(en[key]),params(fr[key]),key);
+ }
+ const dir="src/features/tavern";
+ for(const file of readdirSync(dir).filter(f=>f.endsWith(".tsx"))){
+  const source=readFileSync(dir+"/"+file,"utf8");
+  for(const match of source.matchAll(/\btr\("([^"]+)"\)|\bt\("tavern\.([^"]+)"/g)){
+   const key="tavern."+(match[1]??match[2]);
+   assert.ok(Object.hasOwn(fr,key),file+": "+key);
+  }
+  for(const match of source.matchAll(/\btr\("([^"]+)"\s*\+|\bt\("tavern\.([^"]+)"\s*\+/g)){
+   const prefix="tavern."+(match[1]??match[2]);
+   assert.ok(keys(fr).some(key=>key.startsWith(prefix)),file+": "+prefix);
+  }
+ }
+ const {eras,kinds,standings,categories,formulaCourses}=await import("../src/features/tavern/tavernModel.ts");
+ const {tavernThemes}=await import("../src/features/tavern/tavernMediaModel.ts");
+ for(const [prefix,values] of [["era.",eras],["kind.",kinds],["standing.",standings],["category.",categories],["course.",formulaCourses],["theme.",tavernThemes]]){
+  for(const value of values)assert.ok(Object.hasOwn(fr,"tavern."+prefix+value),prefix+value);
+ }
+});
