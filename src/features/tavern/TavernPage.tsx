@@ -12,7 +12,7 @@ import {defaultAppearance,themesForEra,tavernThemes,type TavernTheme} from "./ta
 import {readLifeRegister} from "./tavernLifeStorage";
 import {emptyLife,emptyLifeRegister,lifeStorageKey,type LifeRegister} from "./tavernLifeModel";
 import {eras,kinds,standings,MAX_ESTABLISHMENTS,emptyTavernLibrary,formatTavernPrice,tavernStorageKey,type TavernLibrary,type Tavern,type TavernCategory} from "./tavernModel";
-import {readTaverns,modifyTaverns,saveTavernDraft,deleteTavern} from "./tavernStorage";
+import {readTaverns,modifyTaverns,saveTavernDraft,deleteTavern,changeActiveTavern} from "./tavernStorage";
 import {useTavernLive,TavernSharing,TavernOrders,PlayerTavern} from "./TavernLive";
 import {TavernPreview} from "./TavernPreview";
 import {TavernReservations} from "./TavernReservations";
@@ -43,7 +43,6 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
  const {t,language}=useI18n(),tr=(key:string)=>t("tavern."+key);
  const liveSession=useTavernLive(roomId);
  const activeKey=tavernActiveKey(roomId);
- const persistActive=(id:string)=>{try{if(id)localStorage.setItem(activeKey,id);else localStorage.removeItem(activeKey);}catch{/* local navigation remains usable */}};
  const [lib,setLib]=useState<TavernLibrary>(emptyTavernLibrary),[life,setLife]=useState<LifeRegister>(emptyLifeRegister),[loaded,setLoaded]=useState(false),[selected,setSelected]=useState(""),[active,setActive]=useState(()=>{try{return localStorage.getItem(activeKey)??"";}catch{return "";}}),[mode,setMode]=useState<"library"|"wizard"|"active">("library"),[editing,setEditing]=useState<Tavern|undefined>(),[view,setView]=useState<View>("preview"),[category,setCategory]=useState<TavernCategory>("meal"),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [kind,setKind]=useState<"all"|Tavern["kind"]>("all"),[standing,setStanding]=useState<"all"|Tavern["standing"]>("all"),[style,setStyle]=useState<"all"|TavernTheme>("all");
  const live=useRef(true),pending=useRef(false);
@@ -63,7 +62,13 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
  const tavern=lib.establishments.find(x=>x.id===active);
  const filtered=lib.establishments.filter(x=>(kind==="all"||x.kind===kind)&&(standing==="all"||x.standing===standing)&&(style==="all"||(x.appearance?.theme??"rustic")===style));
  const startEdit=(value?:Tavern)=>{setEditing(value);setError("");setMode("wizard");};
- const activate=(id:string)=>{persistActive(id);setActive(id);setSelected(id);setCategory("meal");setView("preview");setError("");setMode("active");};
+ const activate=async(id:string)=>{
+  let shareFailed=false;
+  const ok=await perform(async()=>{shareFailed=await changeActiveTavern(roomId,id,valid,available);return readTaverns(roomId);});
+  if(!ok||!live.current)return;
+  setActive(id);setSelected(id);setCategory("meal");setView("preview");setMode(id?"active":"library");
+  if(shareFailed)setError("closeShareWarning");
+ };
  const price=(n:number)=>formatTavernPrice(n,tavern?.currency??"",language);
  return <>
  {error?<p role="alert" className="core-ws-error">{tr(error)}</p>:null}
@@ -72,9 +77,9 @@ function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
  <div className="tavern-library-filters"><label>{tr("kind")}<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}><option value="all">{tr("filterAll")}</option>{kinds.map(k=><option key={k} value={k}>{tr("kind."+k)}</option>)}</select></label><label>{tr("standing")}<select value={standing} onChange={e=>setStanding(e.target.value as typeof standing)}><option value="all">{tr("filterAll")}</option>{standings.map(k=><option key={k} value={k}>{tr("standing."+k)}</option>)}</select></label><label>{tr("visualStyle")}<select value={style} onChange={e=>setStyle(e.target.value as typeof style)}><option value="all">{tr("filterAll")}</option>{eras.map(era=><optgroup key={era} label={tr("era."+era)}>{themesForEra(era).map(k=><option key={k} value={k}>{tr("theme."+k)}</option>)}</optgroup>)}<optgroup label={tr("legacyThemes")}>{tavernThemes.filter(k=>!eras.some(era=>themesForEra(era).includes(k))).map(k=><option key={k} value={k}>{tr("theme."+k)}</option>)}</optgroup></select></label></div>
  {filtered.length?filtered.map(x=>{const a=x.appearance??defaultAppearance(),entry=life.establishments.find(e=>e.tavernId===x.id);return <article key={x.id} className="tavern-life-card tavern-library-card"><button type="button" className="tavern-library-summary" aria-expanded={selected===x.id} onClick={()=>setSelected(selected===x.id?"":x.id)}>{a.imageUrl?<img src={a.imageUrl} alt="" referrerPolicy="no-referrer"/>:<Beer size={25}/>}<span><strong>{x.name}</strong><small>{tr("kind."+x.kind)} · {tr("standing."+x.standing)} · {tr("theme."+a.theme)}</small>{x.subtitle?<small>{x.subtitle}</small>:null}{active===x.id?<small>{tr("activePlace")}</small>:null}</span></button>
  {selected===x.id?<div className="tavern-library-details"><strong>{tr("selectedPlace")}</strong>{x.owner?<p>{tr("owner")} : {x.owner}</p>:null}{x.description?<p>{x.description}</p>:null}<p>{t("tavern.wizardNpcCount",{count:entry?.people.length??0})} · {t("tavern.wizardCount",{count:x.items.length})}</p>{entry?.people.length?<p>{tr("people")} : {entry.people.map(p=>p.name).join(", ")}</p>:null}</div>:null}
- <div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>startEdit(x)}><Edit3 size={14}/>{tr("edit")}</button><button type="button" disabled={busy} onClick={()=>activate(x.id)}><Play size={14}/>{tr(active===x.id?"activePlace":"activate")}</button></div></article>;}):<p>{tr(lib.establishments.length?"noFiltered":"empty")}</p>}
+ <div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>startEdit(x)}><Edit3 size={14}/>{tr("edit")}</button><button type="button" disabled={busy} onClick={()=>void activate(x.id)}><Play size={14}/>{tr(active===x.id?"activePlace":"activate")}</button></div></article>;}):<p>{tr(lib.establishments.length?"noFiltered":"empty")}</p>}
  </section>:null}
- {loaded&&mode==="active"&&tavern?<><section className="core-ws-surface"><div className="core-ws-line"><strong>{tavern.name}</strong><small>{tr("activePlace")}</small></div><p>{tr("dialogueReadyHint")}</p><div className="core-ws-actions"><button type="button" onClick={()=>setMode("library")}><ArrowLeft size={14}/>{tr("backLibrary")}</button><button type="button" onClick={()=>{persistActive("");setActive("");setMode("library");}}><Square size={14}/>{tr("deactivate")}</button></div></section>
+ {loaded&&mode==="active"&&tavern?<><section className="core-ws-surface"><div className="core-ws-line"><strong>{tavern.name}</strong><small>{tr("activePlace")}</small></div><p>{tr("dialogueReadyHint")}</p><div className="core-ws-actions"><button type="button" onClick={()=>setMode("library")}><ArrowLeft size={14}/>{tr("backLibrary")}</button><button type="button" disabled={busy} onClick={()=>void activate("")}><Square size={14}/>{tr("deactivate")}</button></div></section>
  <SectionTabs<View> className="tavern-active-tabs" label={tr("title")} value={view} onChange={setView} items={[{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>},{id:"stays",label:tr("stays"),icon:<BedDouble size={16}/>},{id:"rest",label:tr("rest"),icon:<BedDouble size={16}/>},{id:"orders",label:tr("orders"),icon:<Receipt size={16}/>},{id:"life",label:tr("life"),icon:<Users size={16}/>},{id:"immersion",label:tr("immersion"),icon:<Music size={16}/>}]}/>
  {view==="preview"?<>{available?<TavernSharing roomId={roomId} tavern={tavern} active={liveSession.host}/>:null}<TavernPreview key={tavern.id} tavern={tavern} category={category} onCategoryChange={setCategory} price={price}/></>:null}
  {view==="stays"?<TavernReservations key={tavern.id} roomId={roomId} available={available} tavern={tavern}/>:null}

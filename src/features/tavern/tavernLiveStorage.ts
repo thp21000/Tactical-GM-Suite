@@ -1,3 +1,5 @@
+import {publicCatalog,readGrants} from "./tavernOrderAuthorization";
+import {tavernActiveKey} from "./tavernDialogueModel";
 import {readLifeRegister} from "./tavernLifeStorage";
 import {publicRumorsFor,publicEventsFor} from "./tavernLifeModel";
 import OBR from "@owlbear-rodeo/sdk";
@@ -14,6 +16,7 @@ export const readOrders=(room:string):TavernOrder[]=>{const raw=localStorage.get
 export function readOrdersForDisplay(room:string){try{return {orders:readOrders(room),ordersInvalid:false};}catch{return {orders:[],ordersInvalid:true};}}
 function readClosed(room:string):ClosedMenu[]{const raw=read<unknown>(room,"closed",[]);return Array.isArray(raw)?raw.filter((x):x is ClosedMenu=>!!x&&typeof x.host==="string"&&typeof x.session==="string"&&typeof x.expiresAt==="number"&&x.expiresAt>Date.now()).slice(-64):[];}
 export function receiveMenu(room:string,menu:PublicMenu){
+ menu={...menu,tavern:publicCatalog(menu.tavern)};
  const old=readMenu(room,"menu");if(!acceptPublicMenu(old,menu,readClosed(room)))return;
  if(old&&(old.host!==menu.host||old.session!==menu.session))receiveMenuClose(room,old.host,old.session,old.expiresAt);
  storeMenu(room,"menu",menu);
@@ -27,7 +30,7 @@ export function storeResult(room:string,result:OrderResult){
  write(room,"results",[...rows.filter(r=>!same(r)),result].slice(-50));
 }
 export function addOrder(room:string,order:TavernOrder){
- const rows=readOrders(room),next=insertOrder(rows,order);if(next!==rows)write(room,"orders",next);
+ const rows=readOrders(room),host=readMenu(room,"host"),next=insertOrder(rows,order,order.session,[...readGrants(localStorage,room).map(g=>g.session),...(host?[host.session]:[])]);if(next!==rows)write(room,"orders",next);
  return next.find(r=>orderKey(r)===orderKey(order))!;
 }
 export async function assertRole(room:string,role:"GM"|"PLAYER"){
@@ -37,18 +40,17 @@ export async function sendTavern(message:TavernMessage){
  if(!OBR.isReady||OBR.room.id!==message.room||!parseTavernMessage(message,message.room))throw Error("scope");
  await OBR.broadcast.sendMessage(TAVERN_CHANNEL,message,{destination:"REMOTE"});
 }
-export async function prepareMenu(room:string,tavern:Tavern,dialogueOnly=false,valid=()=>true):Promise<PublicMenu>{
+export async function prepareMenu(room:string,tavern:Tavern,valid=()=>true):Promise<PublicMenu>{
  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();
- if(!valid())throw Error("scope");
+ if(!valid()||localStorage.getItem(tavernActiveKey(room))!==tavern.id)throw Error("scope");
  const life=readLifeRegister(room);
  const old=readMenu(room,"host"),last=read<number>(room,"lastMenuTime",0),now=Date.now();
  const stamp=typeof last==="number"&&Number.isSafeInteger(last)&&last<=now+1000?Math.max(now,last+1):now;
- const menu=updatePublicMenu(old,makeMenu(room,host,crypto.randomUUID(),tavern,stamp,dialogueOnly?old?.tavern.id===tavern.id?old.rumors:undefined:publicRumorsFor(life,tavern.id),dialogueOnly?old?.tavern.id===tavern.id?old.events:undefined:publicEventsFor(life,tavern.id)));
+ const menu=updatePublicMenu(old,makeMenu(room,host,crypto.randomUUID(),publicCatalog(tavern),stamp,publicRumorsFor(life,tavern.id),publicEventsFor(life,tavern.id)));
  await assertRole(room,"GM");
  // Persist the authoritative snapshot before any remote order can arrive.
- if(!valid()||JSON.stringify(readMenu(room,"host"))!==JSON.stringify(old))throw Error("scope");
+ if(!valid()||localStorage.getItem(tavernActiveKey(room))!==tavern.id||JSON.stringify(readMenu(room,"host"))!==JSON.stringify(old))throw Error("scope");
  const catalog=localStorage.getItem(tavernStorageKey(room));if(!catalog||!normalizeTavernLibrary(JSON.parse(catalog)).establishments.some(t=>t.id===tavern.id))throw Error("scope");
- if(dialogueOnly&&old&&menu.session===old.session&&JSON.stringify(menu.tavern)===JSON.stringify(old.tavern))return old;
  write(room,"lastMenuTime",menu.expiresAt-SESSION_MS);storeMenu(room,"host",menu);
  return menu;
 }

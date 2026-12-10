@@ -1,4 +1,4 @@
-import {staffCan,staffJobFor,menuCategories} from "./tavernStaff";
+import {issueGrant,scopedCatalog,isMenuTopic,clearGrants} from "./tavernOrderAuthorization";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {getTacticalTokenContextKeyFilters,isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
@@ -6,13 +6,12 @@ import {readPreferences} from "../../core/storage/preferences";
 import {translate} from "../../i18n/translate";
 import {readTaverns} from "./tavernStorage";
 import {readLifeRegister} from "./tavernLifeStorage";
-import {prepareMenu} from "./tavernLiveStorage";
 import {makeMenu} from "./tavernTransport";
 import {TAVERN_NPC_KEY,DIALOGUE_CHANNEL,DIALOGUE_MODAL,DIALOGUE_CONTEXT,tavernActiveKey,parseNpcMarker,parseDialogueMessage,dialogueAnswer,type DialogueRequest,type DialogueReply,type Answer} from "./tavernDialogueModel";
 const unavailable=():Answer=>({kind:"unavailable"});
 export function isDialogueToken(item:Item){return isSupportedTacticalTokenItem(item)&&!!parseNpcMarker(item.metadata[TAVERN_NPC_KEY]);}
 // GM authoritative lookup. The private library is never read by a player client.
-export async function resolveDialogue(request:DialogueRequest,host:string,player:boolean,valid:()=>boolean):Promise<Answer>{
+export async function resolveDialogue(request:DialogueRequest,host:string,player:boolean,valid:()=>boolean,sender?:string):Promise<Answer>{
  if(!valid()||await OBR.player.getRole()!=="GM"||!await OBR.scene.isReady()||!valid())return unavailable();
  const [item]=await OBR.scene.items.getItems([request.item]);
  if(!valid()||!item||!isDialogueToken(item)||player&&!item.visible)return unavailable();
@@ -26,23 +25,20 @@ export async function resolveDialogue(request:DialogueRequest,host:string,player
  const answer=dialogueAnswer(entry,person,request.question);
  const style={theme:tavern.appearance?.theme??"rustic" as const,standing:tavern.standing};
  if(answer)return {...answer,style};
- // Only a staff member's menu question may enter this branch. Existing
- // published sessions are reused, so opening the same menu does not clear carts.
- const topic=request.question.topic;if(topic!=="menu"&&topic!=="drinks"&&topic!=="meals"&&topic!=="lodging")return unavailable();
- const allowed=menuCategories(topic);if(!allowed||!staffCan(person,topic))return unavailable();
- const stillPresent=()=>{if(!active())return false;const fresh=readLifeRegister(request.room).establishments.find(e=>e.tavernId===marker.tavernId)?.people.find(p=>p.id===marker.personId);return fresh?.present===true&&staffCan(fresh,topic)&&JSON.stringify(readTaverns(request.room).establishments.find(t=>t.id===marker.tavernId))===JSON.stringify(tavern);};
- const snapshot=player?await prepareMenu(request.room,tavern,true,stillPresent):makeMenu(request.room,host,crypto.randomUUID(),tavern);
- if(!stillPresent())return unavailable();
- const {rumors,events,...menu}=snapshot;void rumors;void events;
- return {kind:"menu",style,menu:{...menu,tavern:{...menu.tavern,items:menu.tavern.items.filter(i=>allowed.includes(i.category)&&(i.category!=="formula"||staffJobFor(person)==="server"||staffJobFor(person)==="innkeeper"))}}};
+ // Filter before serialization; private consultations never publish a global menu.
+ const topic=request.question.topic;if(!isMenuTopic(topic))return unavailable();
+ const scoped=scopedCatalog(tavern,person,topic);if(!scoped||!active())return unavailable();
+ if(player&&!sender)return unavailable();
+ const menu=player?issueGrant(localStorage,request.room,host,sender!,request.item,tavern,person,topic):makeMenu(request.room,host,crypto.randomUUID(),scoped);
+ return {kind:"menu",style,menu};
 }
 let menuQueue=Promise.resolve();
 export function listenForTavernDialogue(room:string,valid:()=>boolean){
  let alive=true,epoch=0,roleRevision=0,clickRevision=0;
  const current=()=>alive&&valid(),rates=new Map<string,number>(),inFlight=new Set<string>();
  const close=()=>void OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);
- const offScene=subscribeSceneReady(()=>{epoch++;close();});
- const offPlayer=subscribePlayerChange(p=>{if(lastRole!==undefined&&p.role!==lastRole){epoch++;close();}lastRole=p.role;});
+ const offScene=subscribeSceneReady(()=>{epoch++;clearGrants(localStorage,room);close();});
+ const offPlayer=subscribePlayerChange(p=>{if(lastRole!==undefined&&p.role!==lastRole){epoch++;clearGrants(localStorage,room);close();}lastRole=p.role;});
  let lastRole:string|undefined;
  void OBR.player.getRole().then(r=>{if(current()&&lastRole===undefined)lastRole=r;}).catch(()=>undefined);
  const install=()=>{
@@ -57,7 +53,7 @@ export function listenForTavernDialogue(room:string,valid:()=>boolean){
      if(!await OBR.scene.isReady()||!clickValid())return;
      const [fresh]=await OBR.scene.items.getItems([item.id]);const role=await OBR.player.getRole();
      if(!clickValid()||!fresh||!isDialogueToken(fresh)||role==="PLAYER"&&!fresh.visible)return;
-     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","tavern-dialogue");url.searchParams.set("v","0.5.13");url.searchParams.set("item",fresh.id);
+     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","tavern-dialogue");url.searchParams.set("v","0.5.14");url.searchParams.set("item",fresh.id);
      await OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);
      if(!clickValid())return;
      await OBR.modal.open({id:DIALOGUE_MODAL,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true});
@@ -82,7 +78,7 @@ export function listenForTavernDialogue(room:string,valid:()=>boolean){
     const [item]=await OBR.scene.items.getItems([request.item]);if(!guard()||!item||!isDialogueToken(item)||!item.visible)return;
     const marker=parseNpcMarker(item.metadata[TAVERN_NPC_KEY])!;
     if(localStorage.getItem(tavernActiveKey(room))!==marker.tavernId)return;
-    let answer:Answer;try{answer=await resolveDialogue(request,self,true,guard);}catch{answer=unavailable();}
+    let answer:Answer;try{answer=await resolveDialogue(request,self,true,guard,sender);}catch{answer=unavailable();}
     if(!guard()||await OBR.player.getRole()!=="GM"||!guard())return;
     const reply:DialogueReply={...request,type:"reply",host:self,target:sender,answer};
     let clean=parseDialogueMessage(reply,room);

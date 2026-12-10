@@ -1,3 +1,4 @@
+import {clearGrants} from "../../features/tavern/tavernOrderAuthorization";
 import {normalizeOrders,orderStorageKey} from "../../features/tavern/tavernTransport";
 import {normalizeLifeRegister,lifeStorageKey,emptyLifeRegister} from "../../features/tavern/tavernLifeModel";
 import {normalizeBookingRegister,bookingStorageKey,emptyBookingRegister} from "../../features/tavern/tavernBookingModel";
@@ -234,6 +235,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  if(scope==="all"&&[tavernStorageKey(fresh.roomId),bookingStorageKey(fresh.roomId),lifeStorageKey(fresh.roomId),orderStorageKey(fresh.roomId)].some(k=>Object.prototype.hasOwnProperty.call(backup.local,k))){
   localStorage.removeItem("fr.quentin.tactical-gm-suite/tavern-live/"+fresh.roomId+"/host");
   localStorage.removeItem("fr.quentin.tactical-gm-suite/tavern-game-live/"+fresh.roomId+"/host");
+  clearGrants(localStorage,fresh.roomId);
  }
  const presetKey=statsPresetKey(fresh.roomId),notesKey=privateNotesKey(fresh.roomId),reachKey=reachLibraryKey(fresh.roomId);
  if(OBR.isAvailable&&Object.prototype.hasOwnProperty.call(backup.local,reachKey)){await guard.check();await restoreLocalReachLibrary(fresh.roomId,backup.local[reachKey]);}

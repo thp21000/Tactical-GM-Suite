@@ -3176,5 +3176,6 @@
   "tavern.generateCompleteItem": "Générer l’article complet",
   "tavern.generateQuest": "Générer une quête complète",
   "tavern.mealCourse": "Type de plat",
-  "tavern.courseUnspecified": "Non précisé"
+  "tavern.courseUnspecified": "Non précisé",
+  "tavern.closeShareWarning": "Établissement changé. Certaines fermetures ou l’arrêt de l’ambiance n’ont pas pu être transmis. Les anciennes commandes sont bloquées."
 }

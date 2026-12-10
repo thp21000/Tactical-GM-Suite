@@ -48,7 +48,7 @@ export function listenForTavernMedia(room:string,valid:()=>boolean){
    if(sound&&soundHost===sound&&!present(sound))stopAudio();
   }).catch(()=>undefined);
  });
- let queue=Promise.resolve();
+ let queue=Promise.resolve(),queued=0;
  const apply=(message:MediaCommand)=>{
   if(message.type==="ambient"){
    if(soundTimer!==undefined){clearTimeout(soundTimer);soundTimer=undefined;}
@@ -70,12 +70,12 @@ export function listenForTavernMedia(room:string,valid:()=>boolean){
  const off=OBR.broadcast.onMessage(TAVERN_MEDIA_CHANNEL,event=>{
   if(!current())return;
   const message=parseMediaCommand(event.data,room),sender=event.connectionId;
-  if(!message||message.host!==sender)return;
+  if(!message||message.host!==sender||queued>=32)return;
   const key=JSON.stringify([sender,message.type]),now=Date.now(),last=rates.get(key);
   if(last!==undefined&&now-last<250&&!(message.type==="ambient"&&!message.url))return;
   rates.set(key,now);if(rates.size>256)rates.delete(rates.keys().next().value!);
   const sceneEpoch=epoch;
-  queue=queue.then(async()=>{
+  queued++;queue=queue.then(async()=>{
    if(!current()||epoch!==sceneEpoch||!parseMediaCommand(message,room))return;
    const [self,role,players,ready]=await Promise.all([OBR.player.getConnectionId(),OBR.player.getRole(),OBR.party.getPlayers(),OBR.scene.isReady()]);
    if(!current()||epoch!==sceneEpoch||!ready||!parseMediaCommand(message,room))return;
@@ -84,7 +84,7 @@ export function listenForTavernMedia(room:string,valid:()=>boolean){
    seen.add(id);if(seen.size>128)seen.delete(seen.values().next().value!);
    latest.set(key,message.at);if(latest.size>256)latest.delete(latest.keys().next().value!);
    apply(message);
-  }).catch(error=>{if(current())console.warn("[Tavern media]",error);});
+  }).catch(error=>{if(current())console.warn("[Tavern media]",error);}).finally(()=>{queued--;});
  });
  return()=>{alive=false;off();offScene();offParty();window.removeEventListener("storage",onStorage);reset();};
 }

@@ -3176,5 +3176,6 @@
   "tavern.generateCompleteItem": "Generate complete item",
   "tavern.generateQuest": "Generate complete quest",
   "tavern.mealCourse": "Meal course",
-  "tavern.courseUnspecified": "Unspecified"
+  "tavern.courseUnspecified": "Unspecified",
+  "tavern.closeShareWarning": "Establishment changed. Some close or ambience stop messages could not be delivered. Old orders are blocked."
 }

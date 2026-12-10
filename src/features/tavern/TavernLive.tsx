@@ -44,7 +44,7 @@ export function TavernOrders({roomId,orders,available,invalid=false}:{roomId:str
  {order.status==="received"&&available&&connection?<div className="core-ws-actions">{order.host!==connection?<p>{tr("orderRecovered")}</p>:null}<button type="button" disabled={busy||invalid} onClick={()=>void decide(order,"accepted")}>{tr("accept")}</button><button type="button" className="core-ws-danger" disabled={busy||invalid} onClick={()=>void decide(order,"rejected")}>{tr("reject")}</button></div>:null}</article>)}</section>;
 }
 export function PlayerTavern({roomId,dialogueMenu,menuToolbar,allowedCategories}:{roomId:string;dialogueMenu?:PublicMenu;menuToolbar?:ReactNode;allowedCategories?:readonly TavernCategory[]}){
- const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k),{menu:sharedMenu,results}=useTavernLive(roomId),menu=dialogueMenu?(sharedMenu?.session===dialogueMenu.session&&sharedMenu.host===dialogueMenu.host&&(sharedMenu.revision??0)>(dialogueMenu.revision??0)?sharedMenu:dialogueMenu):sharedMenu;
+ const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k),{menu:sharedMenu,results}=useTavernLive(roomId),menu=dialogueMenu??sharedMenu;
  const [tab,setTab]=useState<"menu"|"news"|"games"|"sound">("menu"),[category,setCategory]=useState<TavernCategory>(allowedCategories?.[0]??"meal"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[request,setRequest]=useState<OrderRequest|null>(null),[connection,setConnection]=useState("");
  const lock=useRef(false);
  useEffect(()=>{let active=true;void OBR.player.getConnectionId().then(id=>{if(active){setConnection(id);setRequest(readPendingOrder(roomId,id));}}).catch(()=>undefined);return()=>{active=false;};},[roomId]);

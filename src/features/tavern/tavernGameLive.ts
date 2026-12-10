@@ -1,3 +1,4 @@
+import {tavernActiveKey} from "./tavernDialogueModel";
 import OBR from "@owlbear-rodeo/sdk";
 import {normalizeContest,publicContest,applyPlayerRoll,type Contest} from "./tavernGameModel";
 import {readLifeRegister,modifyLife} from "./tavernLifeStorage";
@@ -54,6 +55,7 @@ function snapshot(h:Host):GameSnapshot{
 }
 export async function publishContest(room:string,tavernId:string,gameId:string){
  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();await assertRole(room,"GM");
+ if(localStorage.getItem(tavernActiveKey(room))!==tavernId)throw Error("scope");
  const previous=readGameHost(room),lastOpened=read(room,"lastOpened"),openedAt=Math.max(Date.now(),(previous?.openedAt??0)+1,typeof lastOpened==="number"&&Number.isSafeInteger(lastOpened)&&lastOpened<=Date.now()+10000?lastOpened+1:0);
  const h:Host={v:1,room,host,session:crypto.randomUUID(),tavernId,gameId,openedAt,expiresAt:openedAt+TTL};
  const message=snapshot(h);if(!message.contest)throw Error("scope");
@@ -62,7 +64,7 @@ export async function publishContest(room:string,tavernId:string,gameId:string){
 }
 export async function refreshHostedContest(room:string,tavernId:string,gameId:string){
  await assertRole(room,"GM");const connection=await OBR.player.getConnectionId();await assertRole(room,"GM");
- const h=readGameHost(room);if(h?.host===connection&&h.tavernId===tavernId&&h.gameId===gameId)await send(snapshot(h));
+ const h=readGameHost(room);if(h?.host===connection&&h.tavernId===tavernId&&h.gameId===gameId&&localStorage.getItem(tavernActiveKey(room))===tavernId)await send(snapshot(h));
 }
 export async function notifyClosedContest(h:Host){await send({...h,type:"state",contest:null});}
 export async function closeContestShare(room:string){
@@ -76,30 +78,30 @@ export async function requestRoll(s:GameSnapshot,participant:string){
  await send({v:1,room:s.room,type:"roll",host:s.host,session:s.session,gameId:s.gameId,participant,round:s.contest.round});
 }
 export function listenForContestMessages(room:string,valid:()=>boolean){
- let alive=true,queue=Promise.resolve();const rates=new Map<string,number>(),current=()=>alive&&valid();
+ let alive=true,queue=Promise.resolve(),queued=0;const rates=new Map<string,number>(),current=()=>alive&&valid();
  const off=OBR.broadcast.onMessage(GAME_CHANNEL,event=>{
   if(!current())return;const message=parseGameMessage(event.data,room);if(!message)return;
   const sender=event.connectionId,key=JSON.stringify([sender,message.type]),now=Date.now(),last=rates.get(key);
-  if(last!==undefined&&now-last<350)return;rates.set(key,now);if(rates.size>256)rates.delete(rates.keys().next().value!);
-  queue=queue.then(async()=>{
+  if(queued>=32||last!==undefined&&now-last<350)return;rates.set(key,now);if(rates.size>256)rates.delete(rates.keys().next().value!);
+  queued++;queue=queue.then(async()=>{
    if(!current())return;
    const [party,role,connection]=await Promise.all([OBR.party.getPlayers(),OBR.player.getRole(),OBR.player.getConnectionId()]);
    if(!current())return;const player=party.find(p=>p.connectionId===sender);if(!player)return;
    if(role==="PLAYER"&&player.role==="GM"&&message.type==="state"&&message.host===sender){storePlayer(room,message);return;}
    if(role!=="GM"||player.role!=="PLAYER")return;
-   const h=readGameHost(room);if(!h||h.host!==connection)return;
+   const h=readGameHost(room);if(!h||h.host!==connection||localStorage.getItem(tavernActiveKey(room))!==h.tavernId)return;
    if(message.type==="request"){await send(snapshot(h));return;}
    if(message.type!=="roll"||message.host!==connection||message.session!==h.session||message.gameId!==h.gameId)return;
    try{
     await modifyLife(room,h.tavernId,true,current,e=>{
-     const fresh=readGameHost(room);if(fresh?.session!==h.session||fresh.host!==connection)throw Error("scope");
+     const fresh=readGameHost(room);if(fresh?.session!==h.session||fresh.host!==connection||localStorage.getItem(tavernActiveKey(room))!==h.tavernId)throw Error("scope");
      const g=e.contests?.find(x=>x.id===h.gameId);if(!g)throw Error("scope");
      const next=applyPlayerRoll(g,sender,message.participant,message.round);
      return {...e,contests:(e.contests??[]).map(x=>x.id===g.id?next:x)};
     });
    }catch{/* stale, duplicate or unauthorized roll: resend current state, never reroll */}
-   if(current()){const fresh=readGameHost(room);if(fresh?.session===h.session&&fresh.host===connection)await send(snapshot(fresh));}
-  }).catch(error=>{if(current())console.warn("[Tavern contest]",error);});
+   if(current()){const fresh=readGameHost(room);if(fresh?.session===h.session&&fresh.host===connection&&localStorage.getItem(tavernActiveKey(room))===h.tavernId)await send(snapshot(fresh));}
+  }).catch(error=>{if(current())console.warn("[Tavern contest]",error);}).finally(()=>{queued--;});
  });
  return()=>{alive=false;off();};
 }

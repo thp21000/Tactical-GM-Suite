@@ -1,3 +1,6 @@
+import {grantKey,clearGrants} from "./tavernOrderAuthorization";
+import {tavernActiveKey} from "./tavernDialogueModel";
+import {stopTavernAmbience} from "./tavernMediaLive";
 import {deleteTavernData} from "./tavernDeletion";
 import {readMenu,liveKey,LIVE_EVENT,sendTavern,assertRole} from "./tavernLiveStorage";
 import {readGameHost,gameLiveKey,GAME_EVENT,notifyClosedContest} from "./tavernGameLive";
@@ -50,21 +53,51 @@ export async function deleteTavern(roomId:string,valid:()=>Promise<boolean>,id:s
   if(!await valid())throw Error("scope");
   const menu=readMenu(roomId,"host"),game=readGameHost(roomId);
   const closedMenu=menu?.tavern.id===id?menu:undefined,closedGame=game?.tavernId===id?game:undefined;
-  const keys=[...(closedMenu?[liveKey(roomId)+"host"]:[]),...(closedGame?[gameLiveKey(roomId)+"host"]:[])];
+  const wasActive=localStorage.getItem(tavernActiveKey(roomId))===id;
+  const keys=[...(closedMenu?[liveKey(roomId)+"host"]:[]),...(closedGame?[gameLiveKey(roomId)+"host"]:[]),...(wasActive?[grantKey(roomId)]:[])];
   const library=deleteTavernData(localStorage,roomId,id,keys);
   window.dispatchEvent(new Event(LIVE_EVENT));window.dispatchEvent(new Event(GAME_EVENT));
-  return {library,closedMenu,closedGame};
+  return {library,closedMenu,closedGame,wasActive};
  };
- const {library,closedMenu,closedGame}=await (typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work());
+ const {library,closedMenu,closedGame,wasActive}=await (typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work());
  let shareFailed=false;
- if(available&&(closedMenu||closedGame)){
+ if(available&&(closedMenu||closedGame||wasActive)){
   try{
    await assertRole(roomId,"GM");const connection=await OBR.player.getConnectionId();await assertRole(roomId,"GM");
    const tasks:Promise<void>[]=[];
    if(closedMenu?.host===connection)tasks.push(sendTavern({v:1,type:"close",room:roomId,host:connection,session:closedMenu.session,expiresAt:closedMenu.expiresAt}));
    if(closedGame?.host===connection)tasks.push(notifyClosedContest(closedGame));
+   if(wasActive)tasks.push(stopTavernAmbience(roomId));
    shareFailed=(await Promise.allSettled(tasks)).some(result=>result.status==="rejected");
   }catch{shareFailed=true;}
  }
  return {library,shareFailed};
+}
+
+// Switch active place under the same local lock as catalogue updates. Revoke
+// locally before attempting network notifications; delivery failure cannot reopen a session.
+export async function changeActiveTavern(roomId:string,id:string,valid:()=>Promise<boolean>,available:boolean):Promise<boolean>{
+ const work=async()=>{
+  if(!await valid())throw Error("scope");
+  if(id&&!readTaverns(roomId).establishments.some(t=>t.id===id))throw Error("scope");
+  const key=tavernActiveKey(roomId),previous=localStorage.getItem(key)??"";
+  if(previous===id)return null;
+  const menu=readMenu(roomId,"host"),game=readGameHost(roomId);
+  clearGrants(localStorage,roomId);
+  if(id)localStorage.setItem(key,id);else localStorage.removeItem(key);
+  if(menu&&menu.tavern.id!==id)localStorage.removeItem(liveKey(roomId)+"host");
+  if(game&&game.tavernId!==id)localStorage.removeItem(gameLiveKey(roomId)+"host");
+  window.dispatchEvent(new Event(LIVE_EVENT));window.dispatchEvent(new Event(GAME_EVENT));
+  return {previous,menu:menu&&menu.tavern.id!==id?menu:undefined,game:game&&game.tavernId!==id?game:undefined};
+ };
+ const changed=await (typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work());
+ if(!changed||!available)return false;
+ try{
+  await assertRole(roomId,"GM");const connection=await OBR.player.getConnectionId();await assertRole(roomId,"GM");
+  const tasks:Promise<void>[]=[];
+  if(changed.menu?.host===connection)tasks.push(sendTavern({v:1,type:"close",room:roomId,host:connection,session:changed.menu.session,expiresAt:changed.menu.expiresAt}));
+  if(changed.game?.host===connection)tasks.push(notifyClosedContest(changed.game));
+  if(changed.previous)tasks.push(stopTavernAmbience(roomId));
+  return (await Promise.allSettled(tasks)).some(result=>result.status==="rejected");
+ }catch{return true;}
 }

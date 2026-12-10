@@ -55,9 +55,9 @@ export function priceOrder(menu:PublicMenu,request:OrderRequest,sender:string,pl
  return {id:request.id,session:menu.session,host:menu.host,sender,playerName:playerName.slice(0,100),tavernName:menu.tavern.name,tavernId:menu.tavern.id,currency:menu.tavern.currency,at:now,status:"received",lines,total:lines.reduce((n,l)=>n+l.price*l.quantity,0)};
 }
 export const orderKey=(order:Pick<TavernOrder,"sender"|"session"|"id">)=>JSON.stringify([order.sender,order.session,order.id]);
-export function insertOrder(rows:TavernOrder[],order:TavernOrder,activeSession=order.session):TavernOrder[]{
+export function insertOrder(rows:TavernOrder[],order:TavernOrder,activeSession=order.session,protectedSessions:readonly string[]=[]):TavernOrder[]{
  if(rows.some(r=>orderKey(r)===orderKey(order)))return rows;
- if(rows.length>=MAX_ORDERS){const i=rows.findIndex(r=>r.status!=="received"&&r.session!==activeSession);if(i<0)throw Error("orderLimit");rows=rows.filter((_,n)=>n!==i);}
+ if(rows.length>=MAX_ORDERS){const i=rows.findIndex(r=>r.status!=="received"&&r.session!==activeSession&&!protectedSessions.includes(r.session));if(i<0)throw Error("orderLimit");rows=rows.filter((_,n)=>n!==i);}
  return [...rows,order];
 }
 
