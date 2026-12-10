@@ -1,3 +1,4 @@
+import {MAX_LOGICAL_BYTES} from "./tavernFrames.ts";
 import {tavernThemes,type TavernTheme} from "./tavernMediaModel.ts";
 import {standings,type Tavern} from "./tavernModel.ts";
 import {staffJobFor,staffCan,staffJobs,menuCategories,type StaffJob} from "./tavernStaff.ts";
@@ -76,13 +77,13 @@ function normalizeAnswer(value:unknown,question:Question,room:string,host:string
  if((question.topic==="music"||question.topic==="tip")&&value.kind==="performance"&&value.action===question.topic)return {kind:"performance",action:question.topic};
  const allowed=menuCategories(question.topic);
  if(allowed&&value.kind==="menu"){
-  const m=parseTavernMessage(value.menu,room,now);
+  const m=parseTavernMessage(value.menu,room,now,MAX_LOGICAL_BYTES);
   if(m?.type==="menu"&&m.host===host){const {rumors,events,...menu}=m;void rumors;void events;return {kind:"menu",menu:{...menu,tavern:{...menu.tavern,items:menu.tavern.items.filter(i=>allowed.includes(i.category))}}};}
  }
 }
-export function parseDialogueMessage(raw:unknown,room:string,now=Date.now()):DialogueMessage|undefined{
+export function parseDialogueMessage(raw:unknown,room:string,now=Date.now(),maxBytes=16000):DialogueMessage|undefined{
  try{
-  if(!record(raw)||raw.v!==1||raw.room!==room||!id(raw.request)||!text(raw.item,128,true)||typeof raw.at!=="number"||!Number.isSafeInteger(raw.at)||Math.abs(now-raw.at)>15000||new TextEncoder().encode(JSON.stringify(raw)).byteLength>16000)return;
+  if(!record(raw)||raw.v!==1||raw.room!==room||!id(raw.request)||!text(raw.item,128,true)||typeof raw.at!=="number"||!Number.isSafeInteger(raw.at)||Math.abs(now-raw.at)>15000||new TextEncoder().encode(JSON.stringify(raw)).byteLength>maxBytes)return;
   const question=normalizeQuestion(raw.question);if(!question)return;
   const base={v:1 as const,room,request:raw.request,item:raw.item,at:raw.at,question};
   if(raw.type==="ask"&&(raw.host===undefined||text(raw.host,128,true)))return {...base,type:"ask",...(raw.host===undefined?{}:{host:raw.host})};

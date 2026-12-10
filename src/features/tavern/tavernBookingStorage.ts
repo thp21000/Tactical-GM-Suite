@@ -1,7 +1,8 @@
+import {readRegister,writeRegister,withTavernLock} from "./tavernLocalRepository";
 import {sanitizeCalendarProject} from "../calendar/vendor/importExport/calendarImportExport";
 import {absoluteDayToCalendarDate} from "../calendar/vendor/calendar/dateEngine";
 import type {CalendarProject} from "../calendar/vendor/domain/types";
-import {normalizeTavernLibrary,tavernStorageKey,type TavernLibrary} from "./tavernModel";
+import {emptyTavernLibrary,normalizeTavernLibrary,tavernStorageKey,type TavernLibrary} from "./tavernModel";
 import {bookingStorageKey,emptyBookingRegister,normalizeBookingRegister,createBooking,bookingStatus,assertCatalogBookings,type BookingInput,type BookingClock,type BookingRegister} from "./tavernBookingModel";
 export {assertCatalogBookings};
 export type CampaignClock=BookingClock&{project:CalendarProject};
@@ -22,18 +23,17 @@ export function campaignDayLabel(clock:CampaignClock,day:number){
  return (d.dayOfMonth+" "+d.monthName+" "+d.year+" "+clock.project.calendarSystem.eraName).trim().slice(0,256);
 }
 export function readBookings(roomId:string):BookingRegister{
- const raw=localStorage.getItem(bookingStorageKey(roomId));
- return raw===null?emptyBookingRegister():normalizeBookingRegister(JSON.parse(raw));
+ return readRegister(localStorage,bookingStorageKey(roomId),emptyBookingRegister,normalizeBookingRegister);
 }
 async function modify(roomId:string,valid:()=>Promise<boolean>,change:(value:BookingRegister)=>BookingRegister):Promise<BookingRegister>{
- const work=async()=>{if(!await valid())throw Error("scope");const next=normalizeBookingRegister(change(readBookings(roomId)));localStorage.setItem(bookingStorageKey(roomId),JSON.stringify(next));return next;};
- return typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work();
+ const work=async()=>{if(!await valid())throw Error("scope");const next=normalizeBookingRegister(change(readBookings(roomId)));writeRegister(localStorage,bookingStorageKey(roomId),next);return next;};
+ return withTavernLock(roomId,work);
 }
 export async function reserveRoom(roomId:string,tavernId:string,itemId:string,input:BookingInput,expected:BookingClock,valid:()=>Promise<boolean>){
  return modify(roomId,valid,reg=>{
   const clock=readCampaignClock(roomId);if(!clock||clock.signature!==expected.signature||clock.day!==expected.day)throw Error("bookingConflict");
   const raw=localStorage.getItem(tavernStorageKey(roomId));if(!raw)throw Error("bookingConflict");
-  const lib:TavernLibrary=normalizeTavernLibrary(JSON.parse(raw)),tavern=lib.establishments.find(t=>t.id===tavernId),item=tavern?.items.find(i=>i.id===itemId);
+  const lib:TavernLibrary=readRegister(localStorage,tavernStorageKey(roomId),emptyTavernLibrary,normalizeTavernLibrary),tavern=lib.establishments.find(t=>t.id===tavernId),item=tavern?.items.find(i=>i.id===itemId);
   if(!tavern||!item)throw Error("bookingConflict");
   const booking=createBooking(reg,tavern,item,input,clock,crypto.randomUUID(),campaignDayLabel(clock,input.start),campaignDayLabel(clock,input.start+input.nights));
   return {...reg,bookings:[...reg.bookings,booking]};

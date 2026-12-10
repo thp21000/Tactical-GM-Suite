@@ -1,18 +1,20 @@
+import {readRegister,writeRegister,commitLocalChanges,withTavernLock} from "./tavernLocalRepository";
+import {fragmentMessage,MAX_LOGICAL_BYTES} from "./tavernFrames";
 import {publicCatalog,readGrants} from "./tavernOrderAuthorization";
 import {tavernActiveKey} from "./tavernDialogueModel";
 import {readLifeRegister} from "./tavernLifeStorage";
 import {publicRumorsFor,publicEventsFor} from "./tavernLifeModel";
 import OBR from "@owlbear-rodeo/sdk";
 import {TAVERN_CHANNEL,makeMenu,parseTavernMessage,insertOrder,orderKey,normalizeOrders,updatePublicMenu,acceptPublicMenu,SESSION_MS,type ClosedMenu,type PublicMenu,type TavernOrder,type OrderRequest,type OrderResult,type TavernMessage,type OrderStatus} from "./tavernTransport";
-import {normalizeTavernLibrary,tavernStorageKey,type Tavern} from "./tavernModel";
+import {emptyTavernLibrary,normalizeTavernLibrary,tavernStorageKey,type Tavern} from "./tavernModel";
 const prefix=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-live/"+room+"/";
 export const LIVE_EVENT="tgm-tavern-live";
 export const liveKey=prefix;
 const read=<T>(room:string,key:string,fallback:T):T=>{try{const raw=localStorage.getItem(prefix(room)+key);return raw===null?fallback:JSON.parse(raw) as T;}catch{return fallback;}};
-function write(room:string,key:string,value:unknown){localStorage.setItem(prefix(room)+key,JSON.stringify(value));window.dispatchEvent(new Event(LIVE_EVENT));}
-export const readMenu=(room:string,key:"host"|"menu"):PublicMenu|null=>{const parsed=parseTavernMessage(read(room,key,null),room);return parsed?.type==="menu"?parsed:null;};
+function write(room:string,key:string,value:unknown){writeRegister(localStorage,prefix(room)+key,value);window.dispatchEvent(new Event(LIVE_EVENT));}
+export const readMenu=(room:string,key:"host"|"menu"):PublicMenu|null=>{const parsed=parseTavernMessage(read(room,key,null),room,Date.now(),MAX_LOGICAL_BYTES);return parsed?.type==="menu"?parsed:null;};
 export const storeMenu=(room:string,key:"host"|"menu",menu:PublicMenu|null)=>write(room,key,menu);
-export const readOrders=(room:string):TavernOrder[]=>{const raw=localStorage.getItem(prefix(room)+"orders");return raw===null?[]:normalizeOrders(JSON.parse(raw));};
+export const readOrders=(room:string):TavernOrder[]=>{return readRegister(localStorage,prefix(room)+"orders",()=>[],normalizeOrders);};
 export function readOrdersForDisplay(room:string){try{return {orders:readOrders(room),ordersInvalid:false};}catch{return {orders:[],ordersInvalid:true};}}
 function readClosed(room:string):ClosedMenu[]{const raw=read<unknown>(room,"closed",[]);return Array.isArray(raw)?raw.filter((x):x is ClosedMenu=>!!x&&typeof x.host==="string"&&typeof x.session==="string"&&typeof x.expiresAt==="number"&&x.expiresAt>Date.now()).slice(-64):[];}
 export function receiveMenu(room:string,menu:PublicMenu){
@@ -29,6 +31,7 @@ export function storeResult(room:string,result:OrderResult){
  const previous=rows.find(same);if(previous&&previous.status!=="received")return;
  write(room,"results",[...rows.filter(r=>!same(r)),result].slice(-50));
 }
+// Caller holds the room transaction lock while validating and inserting.
 export function addOrder(room:string,order:TavernOrder){
  const rows=readOrders(room),host=readMenu(room,"host"),next=insertOrder(rows,order,order.session,[...readGrants(localStorage,room).map(g=>g.session),...(host?[host.session]:[])]);if(next!==rows)write(room,"orders",next);
  return next.find(r=>orderKey(r)===orderKey(order))!;
@@ -37,10 +40,12 @@ export async function assertRole(room:string,role:"GM"|"PLAYER"){
  if(!OBR.isAvailable||!OBR.isReady||OBR.room.id!==room||await OBR.player.getRole()!==role||OBR.room.id!==room)throw Error("scope");
 }
 export async function sendTavern(message:TavernMessage){
- if(!OBR.isReady||OBR.room.id!==message.room||!parseTavernMessage(message,message.room))throw Error("scope");
- await OBR.broadcast.sendMessage(TAVERN_CHANNEL,message,{destination:"REMOTE"});
+ if(!OBR.isReady||OBR.room.id!==message.room||!parseTavernMessage(message,message.room,Date.now(),message.type==="menu"?MAX_LOGICAL_BYTES:undefined))throw Error("scope");
+ const frames=message.type==="menu"?fragmentMessage(message,{room:message.room,host:message.host}):[message];
+ for(const frame of frames){if(!OBR.isReady||OBR.room.id!==message.room)throw Error("scope");await OBR.broadcast.sendMessage(TAVERN_CHANNEL,frame,{destination:"REMOTE"});}
 }
 export async function prepareMenu(room:string,tavern:Tavern,valid=()=>true):Promise<PublicMenu>{
+ return withTavernLock(room,async()=>{
  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();
  if(!valid()||localStorage.getItem(tavernActiveKey(room))!==tavern.id)throw Error("scope");
  const life=readLifeRegister(room);
@@ -50,22 +55,25 @@ export async function prepareMenu(room:string,tavern:Tavern,valid=()=>true):Prom
  await assertRole(room,"GM");
  // Persist the authoritative snapshot before any remote order can arrive.
  if(!valid()||localStorage.getItem(tavernActiveKey(room))!==tavern.id||JSON.stringify(readMenu(room,"host"))!==JSON.stringify(old))throw Error("scope");
- const catalog=localStorage.getItem(tavernStorageKey(room));if(!catalog||!normalizeTavernLibrary(JSON.parse(catalog)).establishments.some(t=>t.id===tavern.id))throw Error("scope");
- write(room,"lastMenuTime",menu.expiresAt-SESSION_MS);storeMenu(room,"host",menu);
+ const fresh=readRegister(localStorage,tavernStorageKey(room),emptyTavernLibrary,normalizeTavernLibrary).establishments.find(t=>t.id===tavern.id);if(!fresh||JSON.stringify(fresh)!==JSON.stringify(tavern))throw Error("scope");
+ commitLocalChanges(localStorage,new Map([[prefix(room)+"lastMenuTime",JSON.stringify(menu.expiresAt-SESSION_MS)],[prefix(room)+"host",JSON.stringify(menu)]]));window.dispatchEvent(new Event(LIVE_EVENT));
  return menu;
+ });
 }
 export async function publishMenu(room:string,tavern:Tavern){await sendTavern(await prepareMenu(room,tavern));}
 export async function closeMenu(room:string){
- await assertRole(room,"GM");const menu=readMenu(room,"host");
- storeMenu(room,"host",null);if(menu&&menu.host===await OBR.player.getConnectionId())await sendTavern({v:1,type:"close",room,host:menu.host,session:menu.session,expiresAt:menu.expiresAt});
+ const {menu,host}=await withTavernLock(room,async()=>{await assertRole(room,"GM");const host=await OBR.player.getConnectionId();await assertRole(room,"GM");const menu=readMenu(room,"host");storeMenu(room,"host",null);return {menu,host};});
+ if(menu&&menu.host===host)await sendTavern({v:1,type:"close",room,host:menu.host,session:menu.session,expiresAt:menu.expiresAt});
 }
 export const resultFor=(room:string,order:TavernOrder):OrderResult=>({v:1,type:"result",room,host:order.host,session:order.session,id:order.id,target:order.sender,status:order.status});
 export async function decideOrder(room:string,order:TavernOrder,status:Exclude<OrderStatus,"received">){
  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();
  await assertRole(room,"GM");
- const rows=readOrders(room),current=rows.find(r=>orderKey(r)===orderKey(order));
- if(!current||current.host!==order.host||current.status!=="received")throw Error("scope");
- const next={...current,status};write(room,"orders",rows.map(r=>orderKey(r)===orderKey(next)?next:r));
+ const next=await withTavernLock(room,async()=>{
+  await assertRole(room,"GM");const rows=readOrders(room),current=rows.find(r=>orderKey(r)===orderKey(order));
+  if(!current||current.host!==order.host||current.status!=="received")throw Error("scope");
+  const next={...current,status};write(room,"orders",rows.map(r=>orderKey(r)===orderKey(next)?next:r));return next;
+ });
  // A delivery failure must not undo the decision. Retrying the original order
  // retrieves the stored decision while the original session is still valid.
  try{if(next.host===host)await sendTavern(resultFor(room,next));}catch(error){console.warn("[Tavern result]",error);}

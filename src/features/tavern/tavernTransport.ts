@@ -1,3 +1,4 @@
+import {MAX_LOGICAL_BYTES} from "./tavernFrames.ts";
 import {normalizePublicEvents,type PublicEvent} from "./tavernEventModel.ts";
 import {normalizePublicRumors,type PublicRumor} from "./tavernLifeModel.ts";
 import {normalizeTavernLibrary,publicTavern,type Tavern} from "./tavernModel.ts";
@@ -16,9 +17,9 @@ const text=(x:unknown,n=128):x is string=>typeof x==="string"&&x.length>0&&x.len
 const ids=(x:unknown):x is string=>text(x)&&/^[A-Za-z0-9_-]+$/.test(x);
 const finite=(x:unknown):x is number=>typeof x==="number"&&Number.isFinite(x);
 const status=(x:unknown):x is OrderStatus=>x==="received"||x==="accepted"||x==="rejected";
-export function parseTavernMessage(raw:unknown,room:string,now=Date.now()):TavernMessage|undefined{
+export function parseTavernMessage(raw:unknown,room:string,now=Date.now(),maxBytes=MAX_TAVERN_BYTES):TavernMessage|undefined{
  try{
-  if(!record(raw)||raw.v!==1||raw.room!==room||new TextEncoder().encode(JSON.stringify(raw)).byteLength>MAX_TAVERN_BYTES)return;
+  if(!record(raw)||raw.v!==1||raw.room!==room||new TextEncoder().encode(JSON.stringify(raw)).byteLength>maxBytes)return;
   const base={v:1 as const,room};
   if(raw.type==="request")return {...base,type:"request"};
   if(!text(raw.host)||!ids(raw.session))return;
@@ -46,7 +47,7 @@ export function makeMenu(room:string,host:string,session:string,tavern:Tavern,no
  const rumors=publicRumors===undefined?[]:normalizePublicRumors(publicRumors);
  const events=publicEvents===undefined?[]:normalizePublicEvents(publicEvents);
  const menu:PublicMenu={v:1,type:"menu",room,host,session,expiresAt:now+SESSION_MS,tavern:clean,...(rumors.length?{rumors}:{}),...(events.length?{events}:{})};
- if(!parseTavernMessage(menu,room,now))throw Error("menuSize");return menu;
+ if(!parseTavernMessage(menu,room,now,MAX_LOGICAL_BYTES))throw Error("menuSize");return menu;
 }
 export function priceOrder(menu:PublicMenu,request:OrderRequest,sender:string,playerName:string,now=Date.now()):TavernOrder|undefined{
  if(menu.room!==request.room||menu.session!==request.session||menu.host!==request.host||menu.expiresAt<=now||!parseTavernMessage(request,menu.room,now))return;
@@ -68,7 +69,7 @@ export function updatePublicMenu(old:PublicMenu|null,next:PublicMenu,now=Date.no
  if(!old||old.host!==next.host||old.expiresAt<=now)return next;
  if(commercialSignature(old.tavern)!==commercialSignature(next.tavern))return {...next,expiresAt:Math.max(next.expiresAt,old.expiresAt+1)};
  const merged={...next,session:old.session,expiresAt:old.expiresAt,revision:(old.revision??0)+1};
- if(!parseTavernMessage(merged,next.room,now))throw Error("menuSize");return merged;
+ if(!parseTavernMessage(merged,next.room,now,MAX_LOGICAL_BYTES))throw Error("menuSize");return merged;
 }
 export type ClosedMenu={host:string;session:string;expiresAt:number};
 export function acceptPublicMenu(old:PublicMenu|null,next:PublicMenu,closed:readonly ClosedMenu[],now=Date.now()){

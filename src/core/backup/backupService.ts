@@ -1,4 +1,9 @@
-import {clearGrants} from "../../features/tavern/tavernOrderAuthorization";
+import {withTavernLock,commitLocalChanges} from "../../features/tavern/tavernLocalRepository";
+import {TAVERN_NPC_KEY,parseNpcMarker,tavernActiveKey} from "../../features/tavern/tavernDialogueModel";
+import {readMenu,sendTavern,LIVE_EVENT} from "../../features/tavern/tavernLiveStorage";
+import {readGameHost,notifyClosedContest,GAME_EVENT} from "../../features/tavern/tavernGameLive";
+import {stopTavernAmbience} from "../../features/tavern/tavernMediaLive";
+import {grantKey} from "../../features/tavern/tavernOrderAuthorization";
 import {normalizeOrders,orderStorageKey} from "../../features/tavern/tavernTransport";
 import {normalizeLifeRegister,lifeStorageKey,emptyLifeRegister} from "../../features/tavern/tavernLifeModel";
 import {normalizeBookingRegister,bookingStorageKey,emptyBookingRegister} from "../../features/tavern/tavernBookingModel";
@@ -163,6 +168,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  if(core!=null&&(!record(core)||core.gameSystem!==backup.gameSystem||!isGameSystemPreference(core.gameSystem)))throw Error("invalid");
  for(const token of backup.tokens){
   const m=token.metadata;
+  if(m[TAVERN_NPC_KEY]!=null&&!parseNpcMarker(m[TAVERN_NPC_KEY]))throw Error("invalid");
   if(Object.prototype.hasOwnProperty.call(m,STAT_TOKEN_LINK_METADATA_KEY)&&!Object.prototype.hasOwnProperty.call(m,PRIVATE_NOTE_KEY))m[PRIVATE_NOTE_KEY]=null;
   if(m[PRIVATE_NOTE_KEY]!=null){const ref=readPrivateNoteRef(m[PRIVATE_NOTE_KEY]);if(!ref||combined?.notes[ref.id]===undefined||m[STAT_TOKEN_LINK_METADATA_KEY]==null)throw Error("privateNotesInvalid");m[PRIVATE_NOTE_KEY]=ref;}
   if(m[STAT_TOKEN_LINK_METADATA_KEY]!=null){const link=readStatTokenLinkMetadata({metadata:m});if(!link)throw Error("invalid");const rawLink=m[STAT_TOKEN_LINK_METADATA_KEY];if(record(rawLink)&&record(rawLink.profile))assertConditionTextReferences(rawLink.profile.conditions,combined);m[STAT_TOKEN_LINK_METADATA_KEY]=link;}
@@ -203,7 +209,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
 let restoreQueue:Promise<unknown>=Promise.resolve();
 export function restoreBackup(raw:unknown,scope:BackupScope):Promise<Backup>{
  const roomId=OBR.isAvailable?OBR.room.id:"local-dev";
- const work=()=>restoreInternal(raw,scope);
+ const work=()=>scope==="all"?withTavernLock(roomId,()=>restoreInternal(raw,scope)):restoreInternal(raw,scope);
  const run=()=>typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request(backupLockName(roomId),work):work();
  const next=restoreQueue.catch(()=>undefined).then(run);restoreQueue=next;return next;
 }
@@ -232,10 +238,15 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  await guard.check();
  if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  started=true;
- if(scope==="all"&&[tavernStorageKey(fresh.roomId),bookingStorageKey(fresh.roomId),lifeStorageKey(fresh.roomId),orderStorageKey(fresh.roomId)].some(k=>Object.prototype.hasOwnProperty.call(backup.local,k))){
-  localStorage.removeItem("fr.quentin.tactical-gm-suite/tavern-live/"+fresh.roomId+"/host");
-  localStorage.removeItem("fr.quentin.tactical-gm-suite/tavern-game-live/"+fresh.roomId+"/host");
-  clearGrants(localStorage,fresh.roomId);
+ const tavernKeys=[tavernStorageKey(fresh.roomId),bookingStorageKey(fresh.roomId),lifeStorageKey(fresh.roomId),orderStorageKey(fresh.roomId)];
+ const tavernChanges=new Map<string,string|null>();
+ const oldTavernMenu=scope==="all"?readMenu(fresh.roomId,"host"):null,oldContest=scope==="all"?readGameHost(fresh.roomId):undefined,oldActive=scope==="all"?localStorage.getItem(tavernActiveKey(fresh.roomId)):null;
+ if(scope==="all"&&tavernKeys.some(k=>Object.prototype.hasOwnProperty.call(backup.local,k))){
+  for(const key of tavernKeys)if(Object.prototype.hasOwnProperty.call(backup.local,key)){const value=backup.local[key];tavernChanges.set(key,value===null?null:JSON.stringify(value));}
+  tavernChanges.set("fr.quentin.tactical-gm-suite/tavern-live/"+fresh.roomId+"/host",null);
+  tavernChanges.set("fr.quentin.tactical-gm-suite/tavern-game-live/"+fresh.roomId+"/host",null);
+  tavernChanges.set(grantKey(fresh.roomId),null);
+  tavernChanges.set(tavernActiveKey(fresh.roomId),null);
  }
  const presetKey=statsPresetKey(fresh.roomId),notesKey=privateNotesKey(fresh.roomId),reachKey=reachLibraryKey(fresh.roomId);
  if(OBR.isAvailable&&Object.prototype.hasOwnProperty.call(backup.local,reachKey)){await guard.check();await restoreLocalReachLibrary(fresh.roomId,backup.local[reachKey]);}
@@ -257,7 +268,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
    }
  }
  for(const [key,value] of Object.entries(backup.local)){
-   if(key===presetKey||key===notesKey||key===reachKey)continue;
+   if(key===presetKey||key===notesKey||key===reachKey||tavernChanges.has(key))continue;
    await guard.check();
    const lootSystem=LOOT_SYSTEMS.find(system=>lootLegacyKey(system)===key);
    if(lootSystem){await restoreLootLibrary(lootSystem,fresh.roomId,value);continue;}
@@ -266,6 +277,15 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
    else localStorage.setItem(key,JSON.stringify(value));
  }
  await guard.check();
+ if(tavernChanges.size){
+  commitLocalChanges(localStorage,tavernChanges);window.dispatchEvent(new Event(LIVE_EVENT));window.dispatchEvent(new Event(GAME_EVENT));
+  if(OBR.isAvailable){try{await guard.check();const host=await OBR.player.getConnectionId();await guard.check();const tasks:Promise<void>[]=[];
+   if(oldTavernMenu?.host===host&&oldTavernMenu.expiresAt>Date.now())tasks.push(sendTavern({v:1,type:"close",room:fresh.roomId,host,session:oldTavernMenu.session,expiresAt:oldTavernMenu.expiresAt}));
+   if(oldContest?.host===host&&oldContest.expiresAt>Date.now())tasks.push(notifyClosedContest(oldContest));
+   if(oldActive)tasks.push(stopTavernAmbience(fresh.roomId));
+   const results=await Promise.allSettled(tasks);if(results.some(r=>r.status==="rejected"))console.warn("[Tavern restore] Remote closure incomplete");
+  }catch(error){console.warn("[Tavern restore] Remote closure",error);}}
+ }
  await setRecoveryStatus(previous.roomId,recovery.id,"complete");
  return backup;
  }catch(error){

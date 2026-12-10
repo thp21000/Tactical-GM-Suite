@@ -3177,5 +3177,12 @@
   "tavern.generateQuest": "Générer une quête complète",
   "tavern.mealCourse": "Type de plat",
   "tavern.courseUnspecified": "Non précisé",
-  "tavern.closeShareWarning": "Établissement changé. Certaines fermetures ou l’arrêt de l’ambiance n’ont pas pu être transmis. Les anciennes commandes sont bloquées."
+  "tavern.closeShareWarning": "Établissement changé. Certaines fermetures ou l’arrêt de l’ambiance n’ont pas pu être transmis. Les anciennes commandes sont bloquées.",
+  "tavern.templateImport": "Importer un lieu",
+  "tavern.templateExport": "Exporter",
+  "tavern.templateHint": "Les exports individuels contiennent la configuration et les fiches privées MJ. L’import crée un nouveau lieu inactif, sans historique ni liaisons de tokens de scène.",
+  "tavern.templateError": "Impossible de lire ou exporter ce fichier d’établissement.",
+  "tavern.menuPagination": "Pages de la carte",
+  "tavern.previousPage": "Précédent",
+  "tavern.nextPage": "Suivant"
 }

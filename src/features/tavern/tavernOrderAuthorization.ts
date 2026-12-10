@@ -20,7 +20,7 @@ const id=(v:unknown):v is string=>text(v)&&/^[A-Za-z0-9_-]+$/.test(v);
 function validGrant(v:unknown,now:number):v is OrderGrant{
  if(!v||typeof v!=="object")return false;
  const g=v as OrderGrant;
- return id(g.session)&&text(g.host)&&text(g.sender)&&id(g.tavernId)&&id(g.personId)&&text(g.itemId)&&isMenuTopic(g.topic)&&Number.isSafeInteger(g.expiresAt)&&g.expiresAt>now&&g.expiresAt<=now+GRANT_TTL&&text(g.signature,15000);
+ return id(g.session)&&text(g.host)&&text(g.sender)&&id(g.tavernId)&&id(g.personId)&&text(g.itemId)&&isMenuTopic(g.topic)&&Number.isSafeInteger(g.expiresAt)&&g.expiresAt>now&&g.expiresAt<=now+GRANT_TTL&&text(g.signature,512*1024);
 }
 export function readGrants(store:Store,room:string,now=Date.now()):OrderGrant[]{
  try{const raw=JSON.parse(store.getItem(grantKey(room))??"[]");return Array.isArray(raw)?raw.filter((v:unknown)=>validGrant(v,now)).slice(-MAX_GRANTS):[];}catch{return [];}
@@ -35,7 +35,7 @@ export function issueGrant(store:Store,room:string,host:string,sender:string,ite
  // Revoke the previous view of the same NPC/topic; never evict a valid
  // grant merely to admit another player's request.
  const next=rows.filter(g=>!(g.host===host&&g.sender===sender&&g.tavernId===tavern.id&&g.personId===person.id&&g.topic===topic));
- if(next.some(g=>g.session===session)||next.length>=MAX_GRANTS)throw Error("scope");
+ if(next.some(g=>g.session===session)||next.length>=MAX_GRANTS||next.reduce((n,g)=>n+g.signature.length,grant.signature.length)>512*1024)throw Error("scope");
  store.setItem(grantKey(room),JSON.stringify([...next,grant]));return menu;
 }
 export function grantOrder(grant:OrderGrant,request:OrderRequest,sender:string,name:string,tavern:Tavern,person:TavernPerson,now=Date.now()){

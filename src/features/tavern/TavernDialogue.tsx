@@ -1,3 +1,4 @@
+import {createFrameReceiver,MAX_LOGICAL_BYTES} from "./tavernFrames";
 import {menuCategories} from "./tavernStaff";
 import {useEffect,useRef,useState} from "react";
 import OBR,{isImage} from "@owlbear-rodeo/sdk";
@@ -29,8 +30,8 @@ export default function TavernDialogue(){
  useEffect(()=>subscribeToObrReady(()=>setReady(true)),[]);
  useEffect(()=>{
   if(!ready||!itemId){if(!OBR.isAvailable||!itemId){setBusy(false);setError(true);}return;}
-  let alive=true;const generation=++epoch.current,room=OBR.room.id,guard=()=>alive&&generation===epoch.current&&OBR.isReady&&OBR.room.id===room;
-  let marker:unknown,initialRole:string|undefined;
+  const frames=createFrameReceiver();let alive=true;const generation=++epoch.current,room=OBR.room.id,guard=()=>alive&&generation===epoch.current&&OBR.isReady&&OBR.room.id===room;
+  let marker:unknown,initialRole:string|undefined;const awaitedSelf={current:""};
   const invalidate=()=>{if(!alive)return;epoch.current++;cancelPending();close();};
   const offScene=subscribeSceneReady(invalidate),offItems=subscribeSceneItems(items=>{
    if(marker===undefined)return;const item=items.find(i=>i.id===itemId);
@@ -38,7 +39,8 @@ export default function TavernDialogue(){
   }),offRole=subscribePlayerChange(p=>{if(initialRole&&p.role!==initialRole)invalidate();});
   const off=OBR.broadcast.onMessage(DIALOGUE_CHANNEL,event=>{
    const p=pending.current;if(!p||!guard())return;
-   const reply=parseDialogueMessage(event.data,room);if(reply?.type!=="reply"||reply.request!==p.request.request)return;
+   const self=awaitedSelf.current;if(!self)return;
+   const raw=frames.receive(event.data,room,event.connectionId,{target:self,request:p.request.request});const reply=parseDialogueMessage(raw,room,Date.now(),MAX_LOGICAL_BYTES);if(reply?.type!=="reply"||reply.request!==p.request.request)return;
    void Promise.all([OBR.party.getPlayers(),OBR.player.getConnectionId()]).then(([party,self])=>{
     if(!guard()||pending.current!==p||!party.some(x=>x.connectionId===event.connectionId&&x.role==="GM")||!matchesDialogueReply(p.request,reply,event.connectionId,self))return;
     if(reply.answer.kind==="unavailable"&&!host.current)return; // another active GM may answer
@@ -51,10 +53,10 @@ export default function TavernDialogue(){
     if(!sceneReady||!guard())throw Error("scope");
     const [item]=await OBR.scene.items.getItems([itemId]);
     if(!guard()||!item||!isDialogueToken(item)||role==="PLAYER"&&!item.visible)throw Error("scope");
-    marker=item.metadata[TAVERN_NPC_KEY];initialRole=role;setScope({room,self,role,image:isImage(item)?item.image.url:"",marker});
+    marker=item.metadata[TAVERN_NPC_KEY];initialRole=role;awaitedSelf.current=self;setScope({room,self,role,image:isImage(item)?item.image.url:"",marker});
    }catch{if(guard()){setError(true);setBusy(false);}}
   })();
-  return()=>{alive=false;epoch.current++;cancelPending();off();offScene();offItems();offRole();};
+  return()=>{alive=false;frames.clear();epoch.current++;cancelPending();off();offScene();offItems();offRole();};
  },[ready,itemId]);
  const ask=async(q:Question)=>{
   if(!scope||locked.current)return;locked.current=true;setBusy(true);setError(false);last.current=q;if(q.topic==="intro"&&!profile)host.current="";

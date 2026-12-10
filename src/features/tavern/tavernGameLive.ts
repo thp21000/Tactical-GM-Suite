@@ -1,3 +1,4 @@
+import {withTavernLock} from "./tavernLocalRepository";
 import {tavernActiveKey} from "./tavernDialogueModel";
 import OBR from "@owlbear-rodeo/sdk";
 import {normalizeContest,publicContest,applyPlayerRoll,type Contest} from "./tavernGameModel";
@@ -54,12 +55,14 @@ function snapshot(h:Host):GameSnapshot{
  return {...h,type:"state",contest:contest?publicContest(contest):null};
 }
 export async function publishContest(room:string,tavernId:string,gameId:string){
+ const message=await withTavernLock(room,async()=>{
  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();await assertRole(room,"GM");
  if(localStorage.getItem(tavernActiveKey(room))!==tavernId)throw Error("scope");
  const previous=readGameHost(room),lastOpened=read(room,"lastOpened"),openedAt=Math.max(Date.now(),(previous?.openedAt??0)+1,typeof lastOpened==="number"&&Number.isSafeInteger(lastOpened)&&lastOpened<=Date.now()+10000?lastOpened+1:0);
  const h:Host={v:1,room,host,session:crypto.randomUUID(),tavernId,gameId,openedAt,expiresAt:openedAt+TTL};
  const message=snapshot(h);if(!message.contest)throw Error("scope");
- write(room,"lastOpened",openedAt);write(room,"host",h);
+ write(room,"lastOpened",openedAt);write(room,"host",h);return message;
+ });
  await send(message);
 }
 export async function refreshHostedContest(room:string,tavernId:string,gameId:string){
@@ -68,9 +71,11 @@ export async function refreshHostedContest(room:string,tavernId:string,gameId:st
 }
 export async function notifyClosedContest(h:Host){await send({...h,type:"state",contest:null});}
 export async function closeContestShare(room:string){
+ const h=await withTavernLock(room,async()=>{
  await assertRole(room,"GM");const connection=await OBR.player.getConnectionId();await assertRole(room,"GM");
  const h=readGameHost(room);if(!h||h.host!==connection)throw Error("scope");
- write(room,"host",null);await notifyClosedContest(h);
+ write(room,"host",null);return h;
+ });await notifyClosedContest(h);
 }
 export async function requestContest(room:string){await assertRole(room,"PLAYER");await send({v:1,room,type:"request"});}
 export async function requestRoll(s:GameSnapshot,participant:string){

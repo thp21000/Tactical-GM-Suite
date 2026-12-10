@@ -3177,5 +3177,12 @@
   "tavern.generateQuest": "Generate complete quest",
   "tavern.mealCourse": "Meal course",
   "tavern.courseUnspecified": "Unspecified",
-  "tavern.closeShareWarning": "Establishment changed. Some close or ambience stop messages could not be delivered. Old orders are blocked."
+  "tavern.closeShareWarning": "Establishment changed. Some close or ambience stop messages could not be delivered. Old orders are blocked.",
+  "tavern.templateImport": "Import a place",
+  "tavern.templateExport": "Export",
+  "tavern.templateHint": "Individual exports contain the configuration and private GM records. Import creates a new inactive place without history or scene-token links.",
+  "tavern.templateError": "Unable to read or export this establishment file.",
+  "tavern.menuPagination": "Menu pages",
+  "tavern.previousPage": "Previous",
+  "tavern.nextPage": "Next"
 }

@@ -49,3 +49,11 @@ test("scene initiative backup is accepted only in Initiative and global scopes",
  for(const scope of ["initiative","all"]){const x=make(scope);x.scene[sceneInitiativeKey]={};assert.equal(parseBackup(x,scope).scene[sceneInitiativeKey],x.scene[sceneInitiativeKey]);assert.throws(()=>assertBackupTarget(x,"room-a","PF2E",["different"]),/sceneMismatch/);}
  const x=make("stats");x.scene[sceneInitiativeKey]={};assert.throws(()=>parseBackup(x,"stats"),/keys/);
 });
+
+test("global backups include tavern NPC marker, other scopes and temporary grants exclude it",()=>{
+ const marker="fr.quentin.tactical-gm-suite/tavern-npc";
+ const data=make("all");data.tokens[0].metadata[marker]="inn/person";
+ assert.equal(parseBackup(data,"all").tokens[0].metadata[marker],"inn/person");
+ for(const scope of ["stats","range","initiative"])assert.ok(!tokenKeys[scope].includes(marker));
+ assert.ok(!localAllowed("all","room-a","fr.quentin.tactical-gm-suite/tavern-order-grants/room-a"));
+});

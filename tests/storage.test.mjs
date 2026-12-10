@@ -1192,3 +1192,61 @@ test("tavern private commerce grants isolate players and jobs, freeze terms, and
  assert.throws(()=>issueGrant(store,room,host,"overflow","token",tavern,sommelier,"drinks",now,"overflow"));
  assert.equal(readGrants(store,room,now+GRANT_TTL).length,0);
 });
+
+test("tavern local repository invalidates on external writes, isolates callers, skips no-op writes, serializes and rolls back",async()=>{
+ const {readRegister,writeRegister,commitLocalChanges,withTavernLock}=await import("../src/features/tavern/tavernLocalRepository.ts");
+ const values=new Map();let writes=0,validations=0,fail="";
+ const store={getItem:k=>values.get(k)??null,setItem:(k,v)=>{if(k===fail)throw Error("quota");writes++;values.set(k,v);},removeItem:k=>values.delete(k)};
+ const normalize=v=>{validations++;if(!Array.isArray(v.items))throw Error("invalid");return v;},empty=()=>({items:[]});
+ writeRegister(store,"catalog",{items:[{name:"A"}]});
+ const first=readRegister(store,"catalog",empty,normalize);first.items[0].name="mutated";
+ assert.equal(readRegister(store,"catalog",empty,normalize).items[0].name,"A");assert.equal(validations,1);
+ writeRegister(store,"catalog",{items:[{name:"A"}]});assert.equal(writes,1);
+ values.set("catalog",JSON.stringify({items:[{name:"B"}]}));assert.equal(readRegister(store,"catalog",empty,normalize).items[0].name,"B");assert.equal(validations,2);
+ values.set("catalog","broken");assert.throws(()=>readRegister(store,"catalog",empty,normalize));
+ values.delete("catalog");assert.deepEqual(readRegister(store,"catalog",empty,normalize),empty());
+ values.set("a","old");fail="b";assert.throws(()=>commitLocalChanges(store,new Map([["a","new"],["b","new"]])));assert.equal(values.get("a"),"old");assert.equal(values.has("b"),false);
+ const order=[];await Promise.all([withTavernLock("test",async()=>{order.push(1);await Promise.resolve();order.push(2);}),withTavernLock("test",async()=>{order.push(3);})]);assert.deepEqual(order,[1,2,3]);
+});
+test("large tavern menus and dialogue replies round-trip bounded frames, even out of order",async()=>{
+ const {fragmentMessage,createFrameReceiver,wireBytes,FRAME_BYTES,MAX_LOGICAL_BYTES}=await import("../src/features/tavern/tavernFrames.ts");
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu,parseTavernMessage,priceOrder}=await import("../src/features/tavern/tavernTransport.ts");
+ const {parseDialogueMessage}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ const place=createTavern("Inn","po","inn"),now=10000;
+ place.items=Array.from({length:80},(_,i)=>({...createTavernItem("Tea "+i,"drink","item-"+i),price:i+1,description:'é🍵"\\'.repeat(65)}));
+ const menu=makeMenu("room","gm","session",place,now);
+ assert.ok(wireBytes(menu)>FRAME_BYTES);assert.equal(parseTavernMessage(menu,"room",now),undefined);
+ const frames=fragmentMessage(menu,{room:"room",host:"gm"},"transfer");
+ assert.ok(frames.length>1&&frames.every(f=>wireBytes(f)<=FRAME_BYTES));
+ const rx=createFrameReceiver();assert.equal(rx.receive(menu,"room","gm",undefined,now),undefined);
+ assert.equal(rx.receive(frames[0],"room","intruder",undefined,now),undefined);
+ let result;for(const f of [...frames].reverse()){const value=rx.receive(f,"room","gm",undefined,now);if(value)result=value;}
+ assert.deepEqual(parseTavernMessage(result,"room",now,MAX_LOGICAL_BYTES),menu);
+ const req={v:1,type:"order",room:"room",host:"gm",session:"session",id:"o",at:now,lines:[{id:"item-79",quantity:2}]};
+ assert.equal(priceOrder(menu,req,"p","P",now).total,160);
+ const reply={v:1,type:"reply",room:"room",host:"gm",target:"p",request:"q",item:"npc",at:now,question:{topic:"drinks"},answer:{kind:"menu",menu}};
+ const parts=fragmentMessage(reply,{room:"room",host:"gm",target:"p",request:"q"},"reply");
+ for(const f of parts)assert.equal(rx.receive(f,"room","gm",{target:"other",request:"q"},now),undefined);
+ result=undefined;for(const f of parts){const value=rx.receive(f,"room","gm",{target:"p",request:"q"},now);if(value)result=value;}
+ assert.equal(parseDialogueMessage(result,"room",now,MAX_LOGICAL_BYTES).answer.menu.tavern.items.length,80);
+ const broken=createFrameReceiver();broken.receive(frames[0],"room","gm",undefined,now);
+ broken.receive({...frames[0],part:frames[0].part.slice(1)},"room","gm",undefined,now);
+ for(const f of frames.slice(1))assert.equal(broken.receive(f,"room","gm",undefined,now),undefined);
+ const late=createFrameReceiver();late.receive(frames[0],"room","gm",undefined,now);
+ for(const f of frames.slice(1))assert.equal(late.receive(f,"room","gm",undefined,now+15001),undefined);
+ assert.throws(()=>fragmentMessage({...menu,extra:"x".repeat(MAX_LOGICAL_BYTES)},{room:"room",host:"gm"}));
+});
+test("portable tavern templates preserve private configuration and internal links without scene or history",async()=>{
+ const {createTavernTemplate,instantiateTavernTemplate}=await import("../src/features/tavern/tavernTemplate.ts");
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {createPerson,createRumor,emptyLife}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {createQuest}=await import("../src/features/tavern/tavernNpcModel.ts");
+ const place=createTavern("Inn","po","inn");place.items=[createTavernItem("Tea","drink","tea")];
+ const person={...createPerson("Pat","p"),token:{kind:"scene",itemId:"scene-token",url:"https://example.com/npc.png",width:64,height:64,mime:"image/png"},quests:[{...createQuest("Quest","q"),objective:"Find it",success:"SECRET"}]};
+ const rumor={...createRumor("Rumor","r"),text:"A clue",personId:"p",reference:"KM-1"};
+ const entry={...emptyLife("inn"),people:[person],rumors:[rumor]};
+ const exported=createTavernTemplate(place,entry),copy=instantiateTavernTemplate(JSON.parse(JSON.stringify(exported)),"copy");
+ assert.equal(copy.tavern.id,"copy");assert.equal(copy.life.tavernId,"copy");assert.equal(copy.life.rumors[0].personId,"p");assert.equal(copy.life.people[0].quests[0].success,"SECRET");assert.equal(copy.life.people[0].token,undefined);assert.equal(copy.life.events,undefined);
+ assert.throws(()=>instantiateTavernTemplate({...exported,version:2}));assert.throws(()=>instantiateTavernTemplate({...exported,life:{...exported.life,tavernId:"wrong"}}));
+});

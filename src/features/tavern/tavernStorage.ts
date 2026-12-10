@@ -1,4 +1,5 @@
-import {grantKey,clearGrants} from "./tavernOrderAuthorization";
+import {readRegister,writeRegister,commitLocalChanges,withTavernLock} from "./tavernLocalRepository";
+import {grantKey} from "./tavernOrderAuthorization";
 import {tavernActiveKey} from "./tavernDialogueModel";
 import {stopTavernAmbience} from "./tavernMediaLive";
 import {deleteTavernData} from "./tavernDeletion";
@@ -11,8 +12,7 @@ import {readLifeRegister} from "./tavernLifeStorage";
 import {assertCatalogBookings,readBookings,readCampaignClock} from "./tavernBookingStorage";
 import {emptyTavernLibrary,normalizeTavernLibrary,tavernStorageKey,type TavernLibrary} from "./tavernModel";
 export function readTaverns(roomId:string):TavernLibrary{
- const raw=localStorage.getItem(tavernStorageKey(roomId));
- return raw===null?emptyTavernLibrary():normalizeTavernLibrary(JSON.parse(raw));
+ return readRegister(localStorage,tavernStorageKey(roomId),emptyTavernLibrary,normalizeTavernLibrary);
 }
 export async function modifyTaverns(roomId:string,valid:()=>Promise<boolean>,change:(value:TavernLibrary)=>TavernLibrary):Promise<TavernLibrary>{
  const work=async()=>{
@@ -24,9 +24,9 @@ export async function modifyTaverns(roomId:string,valid:()=>Promise<boolean>,cha
   if(life.establishments.some(e=>e.contests?.length&&!next.establishments.some(t=>t.id===e.tavernId)))throw Error("gameCatalogConflict");
   const bookings=readBookings(roomId);
   if(bookings.bookings.length)assertCatalogBookings(next,bookings,readCampaignClock(roomId));
-  localStorage.setItem(tavernStorageKey(roomId),JSON.stringify(next));return next;
+  writeRegister(localStorage,tavernStorageKey(roomId),next);return next;
  };
- return typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work();
+ return withTavernLock(roomId,work);
 }
 
 // A single user-visible save under the same lock as reservation and life writes.
@@ -39,12 +39,10 @@ export async function saveTavernDraft(roomId:string,valid:()=>Promise<boolean>,d
   const next=normalizeTavernLibrary({...library,establishments:current?library.establishments.map(t=>t.id===draft.id?draft:t):[...library.establishments,draft]});
   const bookings=readBookings(roomId);if(bookings.bookings.length)assertCatalogBookings(next,bookings,readCampaignClock(roomId));
   const nextLife=normalizeLifeRegister({...life,establishments:[...life.establishments.filter(e=>e.tavernId!==draft.id),{...entry,people,rumors}]});
-  const key=tavernStorageKey(roomId),old=localStorage.getItem(key);
-  localStorage.setItem(key,JSON.stringify(next));
-  try{localStorage.setItem(lifeStorageKey(roomId),JSON.stringify(nextLife));}catch(error){if(old===null)localStorage.removeItem(key);else localStorage.setItem(key,old);throw error;}
+  commitLocalChanges(localStorage,new Map([[tavernStorageKey(roomId),JSON.stringify(next)],[lifeStorageKey(roomId),JSON.stringify(nextLife)]]));
   return next;
  };
- return typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work();
+ return withTavernLock(roomId,work);
 }
 
  // Explicit destructive action; ordinary catalogue edits retain their guards.
@@ -59,7 +57,7 @@ export async function deleteTavern(roomId:string,valid:()=>Promise<boolean>,id:s
   window.dispatchEvent(new Event(LIVE_EVENT));window.dispatchEvent(new Event(GAME_EVENT));
   return {library,closedMenu,closedGame,wasActive};
  };
- const {library,closedMenu,closedGame,wasActive}=await (typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work());
+ const {library,closedMenu,closedGame,wasActive}=await (withTavernLock(roomId,work));
  let shareFailed=false;
  if(available&&(closedMenu||closedGame||wasActive)){
   try{
@@ -83,14 +81,14 @@ export async function changeActiveTavern(roomId:string,id:string,valid:()=>Promi
   const key=tavernActiveKey(roomId),previous=localStorage.getItem(key)??"";
   if(previous===id)return null;
   const menu=readMenu(roomId,"host"),game=readGameHost(roomId);
-  clearGrants(localStorage,roomId);
-  if(id)localStorage.setItem(key,id);else localStorage.removeItem(key);
-  if(menu&&menu.tavern.id!==id)localStorage.removeItem(liveKey(roomId)+"host");
-  if(game&&game.tavernId!==id)localStorage.removeItem(gameLiveKey(roomId)+"host");
+  const changes=new Map<string,string|null>([[grantKey(roomId),null],[key,id||null]]);
+  if(menu&&menu.tavern.id!==id)changes.set(liveKey(roomId)+"host",null);
+  if(game&&game.tavernId!==id)changes.set(gameLiveKey(roomId)+"host",null);
+  commitLocalChanges(localStorage,changes);
   window.dispatchEvent(new Event(LIVE_EVENT));window.dispatchEvent(new Event(GAME_EVENT));
   return {previous,menu:menu&&menu.tavern.id!==id?menu:undefined,game:game&&game.tavernId!==id?game:undefined};
  };
- const changed=await (typeof navigator!=="undefined"&&navigator.locks?navigator.locks.request("tgm:tavern:"+roomId,work):work());
+ const changed=await (withTavernLock(roomId,work));
  if(!changed||!available)return false;
  try{
   await assertRole(roomId,"GM");const connection=await OBR.player.getConnectionId();await assertRole(roomId,"GM");

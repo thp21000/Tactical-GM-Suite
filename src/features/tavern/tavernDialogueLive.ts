@@ -1,3 +1,5 @@
+import {fragmentMessage,MAX_LOGICAL_BYTES} from "./tavernFrames";
+import {withTavernLock} from "./tavernLocalRepository";
 import {issueGrant,scopedCatalog,isMenuTopic,clearGrants} from "./tavernOrderAuthorization";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
@@ -29,7 +31,12 @@ export async function resolveDialogue(request:DialogueRequest,host:string,player
  const topic=request.question.topic;if(!isMenuTopic(topic))return unavailable();
  const scoped=scopedCatalog(tavern,person,topic);if(!scoped||!active())return unavailable();
  if(player&&!sender)return unavailable();
- const menu=player?issueGrant(localStorage,request.room,host,sender!,request.item,tavern,person,topic):makeMenu(request.room,host,crypto.randomUUID(),scoped);
+ const menu=player?await withTavernLock(request.room,async()=>{
+  if(!active()||await OBR.player.getRole()!=="GM"||!active())throw Error("scope");
+  const freshTavern=readTaverns(request.room).establishments.find(t=>t.id===marker.tavernId),freshPerson=readLifeRegister(request.room).establishments.find(e=>e.tavernId===marker.tavernId)?.people.find(p=>p.id===marker.personId);
+  if(!freshTavern||!freshPerson||JSON.stringify(freshTavern)!==JSON.stringify(tavern)||JSON.stringify(freshPerson)!==JSON.stringify(person))throw Error("scope");
+  return issueGrant(localStorage,request.room,host,sender!,request.item,freshTavern,freshPerson,topic);
+ }):makeMenu(request.room,host,crypto.randomUUID(),scoped);
  return {kind:"menu",style,menu};
 }
 let menuQueue=Promise.resolve();
@@ -53,7 +60,7 @@ export function listenForTavernDialogue(room:string,valid:()=>boolean){
      if(!await OBR.scene.isReady()||!clickValid())return;
      const [fresh]=await OBR.scene.items.getItems([item.id]);const role=await OBR.player.getRole();
      if(!clickValid()||!fresh||!isDialogueToken(fresh)||role==="PLAYER"&&!fresh.visible)return;
-     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","tavern-dialogue");url.searchParams.set("v","0.5.14");url.searchParams.set("item",fresh.id);
+     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","tavern-dialogue");url.searchParams.set("v","0.5.15");url.searchParams.set("item",fresh.id);
      await OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);
      if(!clickValid())return;
      await OBR.modal.open({id:DIALOGUE_MODAL,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true});
@@ -81,9 +88,9 @@ export function listenForTavernDialogue(room:string,valid:()=>boolean){
     let answer:Answer;try{answer=await resolveDialogue(request,self,true,guard,sender);}catch{answer=unavailable();}
     if(!guard()||await OBR.player.getRole()!=="GM"||!guard())return;
     const reply:DialogueReply={...request,type:"reply",host:self,target:sender,answer};
-    let clean=parseDialogueMessage(reply,room);
+    let clean=parseDialogueMessage(reply,room,Date.now(),MAX_LOGICAL_BYTES);
     if(!clean)clean=parseDialogueMessage({...reply,answer:unavailable()},room);
-    if(clean&&guard())await OBR.broadcast.sendMessage(DIALOGUE_CHANNEL,clean,{destination:"REMOTE"});
+    if(clean&&guard())for(const frame of fragmentMessage(clean,{room,host:self,target:sender,request:request.request})){if(!guard())break;await OBR.broadcast.sendMessage(DIALOGUE_CHANNEL,frame,{destination:"REMOTE"});}
    }catch(error){if(guard())console.warn("[Tavern dialogue]",error);}
    finally{inFlight.delete(sender);}
   })();
