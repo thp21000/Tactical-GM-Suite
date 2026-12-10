@@ -9,7 +9,6 @@ export function readLifeRegister(roomId:string):LifeRegister{
 export async function modifyLife(roomId:string,tavernId:string,available:boolean,valid:()=>boolean,change:(entry:TavernLifeEntry)=>TavernLifeEntry){
  const work=async()=>{
   if(!valid()||available&&(!OBR.isReady||OBR.room.id!==roomId||await OBR.player.getRole()!=="GM"||OBR.room.id!==roomId)||!valid())throw Error("scope");
-  const raw=localStorage.getItem(tavernStorageKey(roomId));if(!raw)throw Error("scope");
   const lib=readRegister(localStorage,tavernStorageKey(roomId),emptyTavernLibrary,normalizeTavernLibrary),ids=new Set(lib.establishments.map(t=>t.id));
   if(!ids.has(tavernId))throw Error("scope");
   const reg=readLifeRegister(roomId),entry=reg.establishments.find(e=>e.tavernId===tavernId)??emptyLife(tavernId);

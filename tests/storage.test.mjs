@@ -1468,3 +1468,18 @@ test("commercial statistics separate currencies, refunds, outstanding payments a
  for(const f of two.slice(1))assert.equal(isolated.receive(f,"other","gm",undefined,now),undefined);
  result=undefined;for(const f of one.slice(1))result=isolated.receive(f,"room","gm",undefined,now);assert.equal(result.room,"room");
  });
+
+ test("global tavern restore checks effective calendar and rejects incompatible active lodging inventory",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {assertCatalogBookings,createBooking,emptyBookingRegister}=await import("../src/features/tavern/tavernBookingModel.ts");
+ const source=readFileSync("src/core/backup/backupService.ts","utf8");
+ assert.ok(source.includes("effective(calendarStorageKey(ctx.roomId))"));assert.ok(source.includes("assertCatalogBookings(lib,stays,clock)"));
+ const inn=createTavern("Inn","po","inn"),room={...createTavernItem("Room","room","r"),roomCapacity:3};inn.items=[room];
+ const clock={signature:"calendar",day:100},booking=createBooking(emptyBookingRegister(),inn,room,{guest:"A",start:100,nights:2,units:2},clock,"b","Today","Tomorrow");
+ const reg={version:1,bookings:[booking]},reduced={version:1,establishments:[{...inn,items:[{...room,roomCapacity:1}]}]};
+ assert.throws(()=>assertCatalogBookings(reduced,reg,clock),/bookingCatalogConflict/);
+ assert.throws(()=>assertCatalogBookings(reduced,reg,null),/bookingCatalogConflict/);
+ assert.doesNotThrow(()=>assertCatalogBookings(reduced,reg,{...clock,day:102}));
+ assert.doesNotThrow(()=>assertCatalogBookings({version:1,establishments:[inn]},reg,clock));
+ });

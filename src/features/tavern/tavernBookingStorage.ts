@@ -10,7 +10,7 @@ export {assertCatalogBookings};
 export type CampaignClock=BookingClock&{project:CalendarProject};
 export const BOOKING_EVENT="tgm-tavern-bookings";
 export const calendarStorageKey=(roomId:string)=>"tgm-calendar.project."+roomId;
-function normalizeCampaignClock(raw:unknown):CampaignClock|null{
+export function normalizeCampaignClock(raw:unknown):CampaignClock|null{
   const parsed=sanitizeCalendarProject(raw);if(!parsed.ok)return null;
   const project=parsed.project,system=project.calendarSystem,day=project.currentTime.absoluteDay;
   if(!Number.isSafeInteger(day)||Math.abs(day)>999999000)return null;
@@ -36,7 +36,6 @@ export async function reserveRoom(roomId:string,tavernId:string,itemId:string,in
  return withTavernLock(roomId,async()=>{
   if(!await valid())throw Error("scope");const reg=readBookings(roomId);
   const clock=readCampaignClock(roomId);if(!clock||clock.signature!==expected.signature||clock.day!==expected.day)throw Error("bookingConflict");
-  const raw=localStorage.getItem(tavernStorageKey(roomId));if(!raw)throw Error("bookingConflict");
   const lib:TavernLibrary=readRegister(localStorage,tavernStorageKey(roomId),emptyTavernLibrary,normalizeTavernLibrary),tavern=lib.establishments.find(t=>t.id===tavernId),item=tavern?.items.find(i=>i.id===itemId);
   if(!tavern||!item)throw Error("bookingConflict");
   const booking=createBooking(reg,tavern,item,input,clock,crypto.randomUUID(),campaignDayLabel(clock,input.start),campaignDayLabel(clock,input.start+input.nights));

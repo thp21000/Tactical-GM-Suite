@@ -1,3 +1,4 @@
+import {calendarStorageKey,normalizeCampaignClock} from "../../features/tavern/tavernBookingStorage";
 import {withTavernLock,commitLocalChanges} from "../../features/tavern/tavernLocalRepository";
 import {TAVERN_NPC_KEY,parseNpcMarker,tavernActiveKey} from "../../features/tavern/tavernDialogueModel";
 import {readMenu,sendTavern,LIVE_EVENT} from "../../features/tavern/tavernLiveStorage";
@@ -6,7 +7,7 @@ import {stopTavernAmbience} from "../../features/tavern/tavernMediaLive";
 import {grantKey} from "../../features/tavern/tavernOrderAuthorization";
 import {normalizeOrders,orderStorageKey} from "../../features/tavern/tavernTransport";
 import {normalizeLifeRegister,lifeStorageKey,emptyLifeRegister} from "../../features/tavern/tavernLifeModel";
-import {normalizeBookingRegister,bookingStorageKey,emptyBookingRegister} from "../../features/tavern/tavernBookingModel";
+import {normalizeBookingRegister,bookingStorageKey,emptyBookingRegister,assertCatalogBookings} from "../../features/tavern/tavernBookingModel";
 import {normalizeTavernLibrary,tavernStorageKey,emptyTavernLibrary} from "../../features/tavern/tavernModel";
 import {BOSS_KEY,normalizeBossProfile} from "../../features/boss/bossModel";
 import {createOperationScope} from "../obr/operationScope";
@@ -201,7 +202,12 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
   const stays=normalizeBookingRegister(effective(bookingStorageKey(ctx.roomId))??emptyBookingRegister());
   const life=normalizeLifeRegister(effective(lifeStorageKey(ctx.roomId))??emptyLifeRegister());
   const ids=new Set(lib.establishments.map(t=>t.id));
-  if(stays.bookings.some(b=>!ids.has(b.tavernId))||life.establishments.some(e=>!ids.has(e.tavernId)&&(e.people.length||e.rumors.length||e.events?.length||e.contests?.length)))throw Error("invalid");
+  if(life.establishments.some(e=>!ids.has(e.tavernId)&&(e.people.length||e.rumors.length||e.events?.length||e.contests?.length)))throw Error("invalid");
+  if(stays.bookings.length){
+   const calendar=effective(calendarStorageKey(ctx.roomId));
+   const clock=calendar==null?null:normalizeCampaignClock(calendar);
+   try{assertCatalogBookings(lib,stays,clock);}catch{throw Error("invalid");}
+  }
  }
  if(OBR.isAvailable)planRoomWrite(ctx.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  return {backup:clean(backup),ctx};
