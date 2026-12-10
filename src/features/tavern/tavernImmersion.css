@@ -148,7 +148,7 @@
 .tavern-preview[data-tavern-theme] .tavern-hero::before,.tavern-theme-sample::before{content:var(--inn-emblem,"");color:var(--inn-accent);display:block;text-align:var(--inn-hero-align,center);font:600 24px/1.2 var(--inn-font)}
 .tavern-preview[data-tavern-theme] .tavern-hero h2,.tavern-arrival[data-tavern-theme] h1,.tavern-theme-sample strong{letter-spacing:var(--inn-heading-spacing,normal);text-transform:var(--inn-heading-case,none)}
 .tavern-preview[data-tavern-theme] .tavern-menu h3{border-bottom:2px var(--inn-hero-border,solid) var(--inn-border);padding-bottom:7px;letter-spacing:var(--inn-heading-spacing,normal);text-transform:var(--inn-heading-case,none)}
-#root .tavern-preview[data-tavern-theme] .tavern-menu-tabs{grid-template-columns:repeat(auto-fit,minmax(76px,1fr));border-radius:var(--inn-hero-radius,8px)}
+#root .tavern-preview[data-tavern-theme] .tavern-menu-tabs{grid-template-columns:repeat(auto-fit,minmax(min(100%,76px),1fr));border-radius:var(--inn-hero-radius,8px)}
 #root .tavern-preview[data-tavern-theme] .tavern-menu-tabs>button{border-radius:var(--inn-hero-radius,6px)}
 .tavern-arrival[data-tavern-theme] .tavern-arrival-copy::before{content:var(--inn-emblem,"");color:var(--inn-accent);font:600 clamp(18px,3vw,34px)/1 var(--inn-font);display:block}
 .tavern-arrival[data-tavern-theme] .tavern-arrival-copy h1{letter-spacing:var(--inn-heading-spacing,normal)}

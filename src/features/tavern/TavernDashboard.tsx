@@ -33,7 +33,7 @@ export function TavernDashboard({roomId,tavern,entry,orders,ordersInvalid,publis
  {label:"rumors",value:stats.rumors,view:"intrigue"},
  {label:"dashboardOccupied",value:stats.occupied??"—",view:"stays"},
  {label:"dashboardArticles",value:stats.articles,view:"menu"}];
- return <section className="core-ws-surface"><div className="tavern-dashboard-hero">{tavern.appearance?.imageUrl?<img src={tavern.appearance.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>:<Beer size={30}/>}<div><h2>{tr("dashboard")}</h2><strong>{tavern.name}</strong><p>{tr("kind."+tavern.kind)} · {tr("standing."+tavern.standing)} · {tr("theme."+(tavern.appearance?.theme??"rustic"))}</p></div></div>
+ return <section className="core-ws-surface"><div className="tavern-dashboard-hero">{tavern.appearance?.imageUrl?<img key={tavern.appearance.imageUrl} src={tavern.appearance.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.hidden=true;}}/>:<Beer size={30}/>}<div><h2>{tr("dashboard")}</h2><strong>{tavern.name}</strong><p>{tr("kind."+tavern.kind)} · {tr("standing."+tavern.standing)} · {tr("theme."+(tavern.appearance?.theme??"rustic"))}</p></div></div>
  <p>{tr("today")} : {clock?campaignDayLabel(clock,clock.day):tr("calendarMissing")}</p>
  <p>{tr("crowd")} : {tr("crowd."+entry.crowd)} · {tr(published?"dashboardPublished":"dashboardUnpublished")}</p>
  {ordersInvalid||!reg?<p role="alert" className="core-ws-error">{tr("dashboardPartial")}</p>:null}

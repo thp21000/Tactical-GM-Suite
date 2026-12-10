@@ -1514,3 +1514,21 @@ test("tavern FR and EN dictionaries cover static UI keys and share interpolation
   for(const value of values)assert.ok(Object.hasOwn(fr,"tavern."+prefix+value),prefix+value);
  }
 });
+
+test("tavern palette text contrasts against flat background and panel colors",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const css=readFileSync("src/features/tavern/tavernImmersion.css","utf8");
+ const luminance=hex=>{const [r,g,b]=hex.slice(1).match(/../g).map(s=>parseInt(s,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;};
+ const contrast=(a,b)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
+ let palettes=0;
+ for(const rule of css.matchAll(/\[data-tavern-theme(?:=(?:"([^"]+)"|([a-z]+)))?\]\{([^}]+)\}/g)){
+  const colors=Object.fromEntries([...rule[3].matchAll(/--inn-([a-z]+):(#[0-9a-f]{6})(?=;|$)/gi)].map(m=>[m[1],m[2]]));
+  if(!colors.bg||!colors.panel)continue;
+  palettes++;
+  for(const text of ["title","copy","accent"])for(const bg of ["bg","panel"]){
+   assert.ok(colors[text]&&contrast(colors[text],colors[bg])>=4.5,(rule[1]??rule[2]??"default")+" "+text+"/"+bg);
+  }
+ }
+ const {tavernThemes}=await import("../src/features/tavern/tavernMediaModel.ts");
+ assert.equal(palettes,tavernThemes.length);
+});
