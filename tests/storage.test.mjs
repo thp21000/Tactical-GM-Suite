@@ -905,7 +905,7 @@ test("RPG dialogue replaces questions by branch and returns to general topics",a
 
 test("themed tavern menu owns category controls, toolbar and order status",async()=>{
  const {readFileSync}=await import("node:fs");const source=p=>readFileSync(new URL("../src/features/tavern/"+p,import.meta.url),"utf8");
- const preview=source("TavernPreview.tsx"),dialogue=source("TavernDialogue.tsx"),live=source("TavernLive.tsx"),page=source("TavernPage.tsx"),css=source("tavernImmersion.css");
+ const preview=source("TavernPreview.tsx"),dialogue=source("TavernDialogue.tsx"),live=source("TavernLive.tsx"),page=source("TavernWorkspace.tsx"),css=source("tavernImmersion.css");
  assert.ok(preview.includes('data-tavern-theme={appearance.theme}'));
  for(const c of ["tavern-menu-toolbar","tavern-menu-tabs","tavern-menu-status","tavern-order-submit"])assert.ok(preview.includes(c)&&css.includes(c));
  assert.ok(dialogue.includes("toolbar={toolbar}")&&dialogue.includes("menuToolbar={toolbar}"));assert.ok(!dialogue.includes("tavern-dialogue-menu-top"));
