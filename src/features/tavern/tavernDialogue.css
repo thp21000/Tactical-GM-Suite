@@ -35,3 +35,9 @@ html.tavern-dialogue-host,html.tavern-dialogue-host body,html.tavern-dialogue-ho
 #root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-speech p{color:var(--inn-title);font-family:var(--inn-font)}
 #root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-questions button{background:var(--inn-bg);color:var(--inn-title);border-color:var(--inn-border);border-radius:var(--inn-hero-radius,6px);font-family:var(--inn-font)}
 #root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-questions button:not(:disabled):hover,#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-questions button:focus-visible{background:var(--inn-panel);border-color:var(--inn-accent);color:var(--inn-title)}
+
+/* Respect both material and standing; no opaque layer outside the speech. */
+#root .tavern-dialogue[data-tavern-standing] .tavern-dialogue-bubble{border-style:var(--inn-frame-style,solid);border-width:var(--inn-frame-width,1px);border-radius:var(--inn-hero-radius,var(--inn-frame-radius,8px))}
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-header>div::before{content:var(--inn-emblem,"");color:var(--inn-accent);font:600 16px/1 var(--inn-font)}
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-questions button:focus-visible,#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-header button:focus-visible{outline:2px solid var(--inn-accent);outline-offset:1px}
+#root .tavern-dialogue[data-tavern-theme] .tavern-dialogue-speech p{font-family:system-ui,sans-serif;line-height:1.55}

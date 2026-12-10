@@ -2953,7 +2953,7 @@
   "tavern.mediaError": "URL invalide ou action non transmise. Vérifiez la scène et les liens.",
   "tavern.mediaNoScene": "Une scène active est nécessaire pour diffuser.",
   "tavern.mediaPrivacy": "Les médias externes sont chargés directement par chaque navigateur. Ne partagez pas de liens privés ou contenant des identifiants.",
-  "tavern.ambientFollow": "L’ambiance choisie correspond à la fréquentation enregistrée dans Vie. Actualisez-la après un changement. Elle s’arrête au changement de scène, à la désactivation ou après deux heures.",
+  "tavern.ambientFollow": "L’ambiance correspond à la fréquentation enregistrée. Actualisez-la après un changement : les pistes se fondent progressivement. Elle s’arrête au changement de scène, à la désactivation ou deux heures après la dernière diffusion.",
   "tavern.ambientMissing": "Aucun lien pour cette fréquentation : l’ambiance sera arrêtée.",
   "tavern.mediaNoAuto": "La présentation est déclenchée par le MJ, sans modifier la caméra ni les combats.",
   "tavern.ambientControls": "Son de la taverne",
@@ -3270,5 +3270,7 @@
   "tavern.dashboardPartial": "Certaines données sont indisponibles. Les indicateurs concernés affichent un tiret.",
   "tavern.dashboardEditMenu": "Modifier la carte",
   "tavern.dashboardManagePeople": "Gérer les PNJ",
-  "tavern.menuNeedsUpdate": "Les conditions commerciales ont changé. Actualisez la carte publiée pour permettre les nouvelles commandes."
+  "tavern.menuNeedsUpdate": "Les conditions commerciales ont changé. Actualisez la carte publiée pour permettre les nouvelles commandes.",
+  "tavern.ambientSync": "Resynchroniser l’ambiance",
+  "tavern.ambientSyncSent": "Demande envoyée au MJ. La lecture dépend des autorisations audio du navigateur."
 }

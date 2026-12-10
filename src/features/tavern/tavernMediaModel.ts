@@ -37,7 +37,7 @@ export const TAVERN_PRESENTATION_ID="fr.quentin.tactical-gm-suite/tavern-present
 export const MEDIA_TTL=7200000,COMMAND_TTL=10000;
 type Base={v:1;room:string;host:string;id:string;at:number};
 type ArrivalPayload={type:"arrival";name:string;subtitle:string;appearance:TavernAppearance;standing?:Tavern["standing"]};
-type AmbientPayload={type:"ambient";url:string};
+type AmbientPayload={type:"ambient";url:string;startedAt?:number;stateAt?:number;target?:string};
 export type MediaPayload=ArrivalPayload|AmbientPayload;
 export type ArrivalCommand=Base&ArrivalPayload;
 export type MediaCommand=Base&MediaPayload;
@@ -48,7 +48,7 @@ export function parseMediaCommand(raw:unknown,room:string,now=Date.now()):MediaC
   const host=str(c.host,128,true),id=str(c.id,80,true);if(!/^[A-Za-z0-9_-]+$/.test(id))return;
   const base={v:1 as const,room,host,id,at:c.at};
   if(c.type==="arrival"){const appearance=normalizeAppearance(c.appearance);if(c.at+appearance.duration*1000<=now)return;if(c.standing!==undefined&&c.standing!=="poor"&&c.standing!=="modest"&&c.standing!=="standard"&&c.standing!=="luxury")return;return {...base,type:"arrival",name:str(c.name,100,true),subtitle:str(c.subtitle,160),appearance,...(c.standing===undefined?{}:{standing:c.standing})};}
-  if(c.type==="ambient")return {...base,type:"ambient",url:mediaUrl(c.url)};
+  if(c.type==="ambient"){const url=mediaUrl(c.url);const stateAt=c.stateAt??c.at;if(typeof stateAt!=="number"||!Number.isSafeInteger(stateAt)||stateAt<0||stateAt>c.at||now-stateAt>=MEDIA_TTL)return;if(c.startedAt!==undefined&&(typeof c.startedAt!=="number"||!Number.isSafeInteger(c.startedAt)||c.startedAt<0||c.startedAt>stateAt))return;if(c.target!==undefined&&(typeof c.target!=="string"||!c.target.trim()||c.target.length>128))return;return {...base,type:"ambient",url,...(c.startedAt===undefined?{}:{startedAt:c.startedAt as number}),...(c.stateAt===undefined?{}:{stateAt}),...(c.target===undefined?{}:{target:c.target as string})};}
  }catch{return;}
 }
 export function makeMediaCommand(room:string,host:string,id:string,payload:MediaPayload,at=Date.now()):MediaCommand{
@@ -63,4 +63,17 @@ export type AudioSettings={volume:number;muted:boolean};
 export const defaultAudioSettings=():AudioSettings=>({volume:.35,muted:false});
 export function normalizeAudioSettings(raw:unknown):AudioSettings{
  try{const x=rec(raw);return {volume:typeof x.volume==="number"&&Number.isFinite(x.volume)?Math.max(0,Math.min(1,x.volume)):.35,muted:x.muted===true};}catch{return defaultAudioSettings();}
+}
+
+export const ambientExpiry=(c:Extract<MediaCommand,{type:"ambient"}>)=>(c.stateAt??c.at)+MEDIA_TTL;
+export function isAmbientSyncRequest(raw:unknown,room:string,now=Date.now()):boolean{
+ try{const c=rec(raw);return c.v===1&&c.type==="ambient-sync"&&c.room===room&&typeof c.at==="number"&&Number.isSafeInteger(c.at)&&c.at<=now+5000&&now-c.at<=COMMAND_TTL&&new TextEncoder().encode(JSON.stringify(c)).byteLength<=512;}catch{return false;}
+}
+
+export type AmbientCommand=Extract<MediaCommand,{type:"ambient"}>;
+// A refresh of the same loop extends validity without resetting its playback anchor.
+export function reconcileAmbient(previous:AmbientCommand|undefined,next:AmbientCommand):AmbientCommand|undefined{
+ const revision=next.stateAt??next.at;if(previous&&revision<(previous.stateAt??previous.at))return;
+ if(previous&&next.url&&previous.url===next.url&&previous.host===next.host&&!next.target&&ambientExpiry(previous)>next.at)return {...next,startedAt:previous.startedAt??previous.at};
+ return next;
 }

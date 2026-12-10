@@ -152,3 +152,18 @@
 #root .tavern-preview[data-tavern-theme] .tavern-menu-tabs>button{border-radius:var(--inn-hero-radius,6px)}
 .tavern-arrival[data-tavern-theme] .tavern-arrival-copy::before{content:var(--inn-emblem,"");color:var(--inn-accent);font:600 clamp(18px,3vw,34px)/1 var(--inn-font);display:block}
 .tavern-arrival[data-tavern-theme] .tavern-arrival-copy h1{letter-spacing:var(--inn-heading-spacing,normal)}
+
+/* Shared contest treatment and cinematic frame. Body copy remains legible. */
+#root .tavern-contest-theme{display:grid;gap:8px;min-width:0;padding:12px;overflow-wrap:anywhere;color:var(--inn-title);background:var(--inn-material,none),linear-gradient(160deg,var(--inn-panel),var(--inn-bg));background-size:var(--inn-material-size,auto),auto;border:var(--inn-frame-width,1px) var(--inn-frame-style,solid) var(--inn-border);border-radius:var(--inn-hero-radius,var(--inn-frame-radius,8px));box-shadow:var(--inn-frame-shadow,none)}
+#root .tavern-contest-theme h2{color:var(--inn-title);font-family:var(--inn-font);letter-spacing:var(--inn-heading-spacing,normal);text-transform:var(--inn-heading-case,none)}
+#root .tavern-contest-theme h2::after{content:var(--inn-emblem,"");margin-inline-start:auto;color:var(--inn-accent)}
+#root .tavern-contest-theme p,#root .tavern-contest-theme small{color:var(--inn-copy)}
+#root .tavern-contest-theme .tavern-life-card{border-color:var(--inn-border);background:var(--inn-bg);border-radius:var(--inn-hero-radius,8px)}
+#root .tavern-contest-theme .tavern-game-score strong:last-child,#root .tavern-contest-theme .tavern-contest-winner strong{color:var(--inn-accent)}
+#root .tavern-contest-theme .tavern-game-rolls span{border-color:var(--inn-border);background:var(--inn-panel);color:var(--inn-title)}
+#root .tavern-contest-theme .tavern-contest-winner{padding:10px;border:2px var(--inn-frame-style,solid) var(--inn-accent);border-radius:var(--inn-frame-radius,8px);background:var(--inn-bg)}
+.tavern-arrival:not(.tavern-arrival-preview) .tavern-arrival-copy{padding:clamp(10px,2vw,24px);border-block:var(--inn-frame-width,1px) var(--inn-frame-style,solid) var(--inn-border);background-image:var(--inn-material,none);background-size:var(--inn-material-size,auto);border-radius:var(--inn-hero-radius,8px)}
+.tavern-arrival-image{display:grid;place-items:center;min-width:0}.tavern-arrival-image img{grid-area:1/1}.tavern-arrival-image svg{grid-area:1/1}.tavern-arrival-image img:not([hidden])+svg{display:none}
+@media(max-width:350px){#root .tavern-preview[data-tavern-theme] .tavern-menu-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.tavern-arrival-preview .tavern-arrival-image{width:30%;flex:none}.tavern-arrival-preview .tavern-arrival-image img{width:100%}

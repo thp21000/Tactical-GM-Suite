@@ -1,3 +1,6 @@
+import {tavernThemes,type TavernTheme} from "./tavernMediaModel";
+import {standings,type Tavern} from "./tavernModel";
+import {readTaverns} from "./tavernStorage";
 import {withTavernLock} from "./tavernLocalRepository";
 import {tavernActiveKey} from "./tavernDialogueModel";
 import OBR from "@owlbear-rodeo/sdk";
@@ -10,7 +13,8 @@ export const gameLiveKey=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-gam
 const TTL=7200000;
 type Base={v:1;room:string};
 type Host=Base&{host:string;session:string;tavernId:string;gameId:string;openedAt:number;expiresAt:number};
-export type GameSnapshot=Host&{type:"state";contest:Contest|null};
+export type ContestStyle={theme:TavernTheme;standing:Tavern["standing"]};
+export type GameSnapshot=Host&{type:"state";contest:Contest|null;style?:ContestStyle};
 type GameRequest=Base&{type:"request"};
 type RollRequest=Base&{type:"roll";host:string;session:string;gameId:string;participant:string;round:number};
 type Message=GameSnapshot|GameRequest|RollRequest;
@@ -30,7 +34,8 @@ export function parseGameMessage(v:unknown,room:string,now=Date.now()):Message|u
   if(v.type==="state"){
    const h=hostData(v,room,now);if(!h)return;
    const contest=v.contest===null?null:normalizeContest(v.contest);if(contest&&contest.id!==h.gameId)return;
-   return {...h,type:"state",contest};
+   let style:ContestStyle|undefined;if(v.style!==undefined){if(!rec(v.style)||!tavernThemes.includes(v.style.theme as TavernTheme)||!standings.includes(v.style.standing as Tavern["standing"]))return;style={theme:v.style.theme as TavernTheme,standing:v.style.standing as Tavern["standing"]};}
+   return {...h,type:"state",contest,...(style?{style}:{})};
   }
   if(v.type==="roll"&&text(v.host)&&id(v.session)&&id(v.gameId)&&id(v.participant)&&typeof v.round==="number"&&Number.isInteger(v.round)&&v.round>=1&&v.round<=10)return {v:1,room,type:"roll",host:v.host,session:v.session,gameId:v.gameId,participant:v.participant,round:v.round};
  }catch{return;}
@@ -52,7 +57,8 @@ async function send(message:Message){
 }
 function snapshot(h:Host):GameSnapshot{
  const contest=readLifeRegister(h.room).establishments.find(e=>e.tavernId===h.tavernId)?.contests?.find(g=>g.id===h.gameId);
- return {...h,type:"state",contest:contest?publicContest(contest):null};
+ const tavern=readTaverns(h.room).establishments.find(t=>t.id===h.tavernId);
+ return {...h,type:"state",contest:contest?publicContest(contest):null,...(tavern?{style:{theme:tavern.appearance?.theme??"rustic",standing:tavern.standing}}:{})};
 }
 export async function publishContest(room:string,tavernId:string,gameId:string){
  const message=await withTavernLock(room,async()=>{

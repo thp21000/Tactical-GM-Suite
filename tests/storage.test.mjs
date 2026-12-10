@@ -1388,3 +1388,26 @@ test("tavern dashboard derives private activity and separates lodging inventory 
  assert.throws(()=>updateCatalogueItem(edited,"inn","s",{...meal,price:100},meal),/wizardConflict/);
  assert.equal(updateCatalogueItem(edited,"inn","r",undefined,room).establishments[0].items.length,2);
 });
+
+test("ambient sync preserves playback anchor, expiry and rejects stale targeted state",async()=>{
+ const {makeMediaCommand,parseMediaCommand,reconcileAmbient,ambientExpiry,isAmbientSyncRequest,MEDIA_TTL}=await import("../src/features/tavern/tavernMediaModel.ts");
+ const now=100000,make=(id,url,at,extra={})=>makeMediaCommand("room","gm",id,{type:"ambient",url,...extra},at);
+ const first=make("a","https://example.com/a.mp3",now);
+ const refreshed=reconcileAmbient(first,make("b",first.url,now+1000));assert.equal(refreshed.startedAt,now);assert.equal(ambientExpiry(refreshed),now+1000+MEDIA_TTL);
+ const sync=make("sync",first.url,now+2000,{startedAt:now,stateAt:now+1000,target:"p"});assert.deepEqual(parseMediaCommand(sync,"room",now+2000),sync);
+ const stop=make("stop","",now+1500);assert.equal(reconcileAmbient(stop,sync),undefined);
+ assert.equal(parseMediaCommand({...sync,stateAt:now+3000},"room",now+2000),undefined);
+ assert.equal(parseMediaCommand({...sync,at:now+MEDIA_TTL+1001},"room",now+MEDIA_TTL+1001),undefined);
+ assert.ok(isAmbientSyncRequest({v:1,type:"ambient-sync",room:"room",at:now},"room",now));assert.ok(!isAmbientSyncRequest({v:1,type:"ambient-sync",room:"other",at:now},"room",now));assert.ok(!isAmbientSyncRequest({v:1,type:"ambient-sync",room:"room",at:now},"room",now+10001));
+});
+test("ambient crossfade retains old playback until new track starts, releases it and restores it on failure",async()=>{
+ const {createTavernAmbientAudio}=await import("../src/features/tavern/tavernAmbientAudio.ts");
+ const tracks=[];let errors=0;
+ const audio=createTavernAmbientAudio(()=>{let resolve,reject;const listeners=new Map();const a={volume:0,muted:false,src:"",duration:30,currentTime:0,loads:0,addEventListener(k,f){listeners.set(k,f);},removeEventListener(k){listeners.delete(k);},pause(){},removeAttribute(){this.src="";},load(){this.loads++;},play(){return new Promise((ok,no)=>{resolve=ok;reject=no;});},start(){resolve();},fail(){reject(Error("blocked"));}};tracks.push(a);return a;},()=>errors++);
+ audio.play("https://example.com/a");tracks[0].start();await Promise.resolve();
+ audio.play("https://example.com/b",40);assert.equal(tracks[0].loads,0);assert.equal(tracks[1].volume,0);
+ tracks[1].fail();await new Promise(r=>setTimeout(r,0));assert.equal(errors,1);assert.equal(tracks[0].loads,0);assert.equal(tracks[0].volume,.35);
+ audio.play("https://example.com/c",40);tracks[2].start();await new Promise(r=>setTimeout(r,100));assert.equal(tracks[0].loads,1);assert.equal(tracks[2].volume,.35);
+ audio.configure({volume:.5,muted:true});assert.equal(tracks[2].volume,.5);assert.equal(tracks[2].muted,true);
+ audio.stop();assert.equal(tracks[2].loads,1);
+});

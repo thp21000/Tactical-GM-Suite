@@ -8,7 +8,7 @@ import {gameKinds,gameDice,createContest,createContestant,startContest,recordRol
 import {publishContest,refreshHostedContest,closeContestShare} from "./tavernGameLive";
 import {useContestLive} from "./useContestLive";
 import {GameScores} from "./TavernGameScores";
-export function TavernGames({roomId,available,tavernId,entry,roomCount,busy,run}:{roomId:string;available:boolean;tavernId:string;entry:TavernLifeEntry;roomCount:number;busy:boolean;run:(change:(entry:TavernLifeEntry)=>TavernLifeEntry)=>Promise<boolean>}){
+export function TavernGames({roomId,available,tavernId,entry,roomCount,busy,run,style}:{roomId:string;available:boolean;tavernId:string;entry:TavernLifeEntry;roomCount:number;busy:boolean;run:(change:(entry:TavernLifeEntry)=>TavernLifeEntry)=>Promise<boolean>;style?:import("./tavernGameLive").ContestStyle}){
  const {t}=useI18n(),tr=(k:string)=>t("tavern."+k);
  const [selected,setSelected]=useState(""),[draft,setDraft]=useState<Contest|null>(null),[kind,setKind]=useState<GameKind>("dice"),[error,setError]=useState(false),[network,setNetwork]=useState(false);
  const [party,setParty]=useState<{id:string;name:string}[]>([]),[connection,setConnection]=useState(""),[manual,setManual]=useState<{id:string;round:number;value:string}|null>(null),[confirm,setConfirm]=useState<"cancel"|"delete"|null>(null);
@@ -43,7 +43,7 @@ export function TavernGames({roomId,available,tavernId,entry,roomCount,busy,run}
  <button type="button" disabled={disabled||!canAdd} onClick={()=>setDraft(createContest(kind,tr("game.kind."+kind)))}><Plus size={14}/>{tr("gameCreate")}</button>
  {games.length?<label>{tr("gameHistory")}<select value={game?.id??""} onChange={e=>{setSelected(e.target.value);setManual(null);setConfirm(null);}}>{[...games].reverse().map(g=><option key={g.id} value={g.id}>{g.title} · {tr("game.status."+g.status)}</option>)}</select></label>:<p>{tr("gameEmpty")}</p>}
  {error?<p role="alert" className="core-ws-error">{tr("gameError")}</p>:null}</section>
- {game?<section className="core-ws-surface"><GameScores game={game}/>
+ {game?<section className="core-ws-surface"><GameScores game={game} style={style}/>
  {game.status==="setup"?<div className="core-ws-actions"><button type="button" disabled={disabled} onClick={()=>setDraft({...game,players:game.players.map(p=>({...p}))})}>{tr("edit")}</button><button type="button" disabled={disabled||game.players.length<2} onClick={()=>void update(game.id,startContest)}>{tr("gameStart")}</button></div>:null}
  {game.status==="active"?<><p>{tr("gameRollOnce")}</p>{game.players.filter(p=>p.rolls.length<game.round).map(p=><div key={p.id} className="tavern-life-card"><strong>{p.name}</strong><div className="core-ws-actions"><button type="button" disabled={disabled} onClick={()=>void update(game.id,g=>{if(g.round!==game.round)throw Error("state");return recordRoll(g,p.id,rollDie(g.die));})}>{tr("gameRoll")}</button><button type="button" disabled={disabled} onClick={()=>setManual({id:p.id,round:game.round,value:""})}>{tr("gameManual")}</button></div></div>)}
  <button type="button" disabled={disabled||!game.players.every(p=>p.rolls.length===game.round)} onClick={()=>void update(game.id,g=>{if(g.round!==game.round)throw Error("state");return advanceContest(g);})}>{tr(game.round===game.rounds?"gameFinish":"gameNext")}</button></>:null}

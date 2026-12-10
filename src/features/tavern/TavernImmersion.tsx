@@ -4,7 +4,7 @@ import {Music,Image,Play,Square,Save} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {defaultAppearance,defaultAmbience,normalizeAppearance,normalizeAmbience,ambientCrowds,themesForEra,type TavernAppearance,type TavernAmbience,type TavernTheme} from "./tavernMediaModel";
 import {showTavernArrival,playTavernAmbience,stopTavernAmbience} from "./tavernMediaLive";
-import {readLifeRegister} from "./tavernLifeStorage";
+import {LIFE_EVENT,readLifeRegister} from "./tavernLifeStorage";
 import {lifeStorageKey} from "./tavernLifeModel";
 import {tavernEra,type Tavern} from "./tavernModel";
 import {TavernArrivalVisual} from "./TavernArrivalVisual";
@@ -16,17 +16,17 @@ export function TavernImmersion({roomId,available,tavern,busy,onSave,readOnly=fa
  const lock=useRef(false);
  useEffect(()=>{
   const refresh=()=>{try{setCrowd(readLifeRegister(roomId).establishments.find(e=>e.tavernId===tavern.id)?.crowd??"quiet");}catch{setError(true);}};
-  refresh();const storage=(e:StorageEvent)=>{if(e.key===null||e.key===lifeStorageKey(roomId))refresh();};window.addEventListener("storage",storage);return()=>window.removeEventListener("storage",storage);
+  refresh();const storage=(e:StorageEvent)=>{if(e.key===null||e.key===lifeStorageKey(roomId))refresh();};window.addEventListener("storage",storage);window.addEventListener(LIFE_EVENT,refresh);return()=>{window.removeEventListener("storage",storage);window.removeEventListener(LIFE_EVENT,refresh);};
  },[roomId,tavern.id]);
  const dirty=JSON.stringify(appearance)!==JSON.stringify(tavern.appearance??defaultAppearance())||JSON.stringify(ambience)!==JSON.stringify(tavern.ambience??defaultAmbience());
- let preview:TavernAppearance|undefined;try{preview=normalizeAppearance({...appearance,imageUrl:tavern.appearance?.imageUrl??""});}catch{/* invalid input not loaded */}
+ let preview:TavernAppearance|undefined;try{preview=normalizeAppearance(appearance);}catch{/* invalid input not loaded */}
  const action=async(fn:()=>Promise<unknown>)=>{if(lock.current)return;lock.current=true;setSending(true);setError(false);setSent(false);try{await fn();setSent(true);}catch{setError(true);}finally{lock.current=false;setSending(false);}};
  const save=async()=>{if(busy||sending)return;setError(false);try{if(!await onSave(normalizeAppearance(appearance),normalizeAmbience(ambience)))setError(true);}catch{setError(true);}};
  return <>
  {!readOnly?<section className="core-ws-surface"><h2><Image size={16}/> {tr("appearance")}</h2><label>{tr("visualStyle")}<select value={appearance.theme} onChange={e=>setAppearance(a=>({...a,theme:e.target.value as TavernTheme}))}>{themesForEra(tavernEra(tavern.kind),tavern.appearance?.theme??"rustic").map(theme=><option key={theme} value={theme}>{tr("theme."+theme)}</option>)}</select></label>
  <label>{tr("illustration")}<input type="url" maxLength={1500} placeholder="https://" value={appearance.imageUrl} onChange={e=>setAppearance(a=>({...a,imageUrl:e.target.value}))}/></label><p>{tr("illustrationHint")}</p><p>{themeData[appearance.theme].decor[language]}</p><p>{standingData[tavern.standing].clientele[language]}</p>
  <label>{tr("duration")} · {appearance.duration}s<input type="range" min={5} max={15} step={1} value={appearance.duration} onChange={e=>setAppearance(a=>({...a,duration:Number(e.target.value)}))}/></label>
- <h3>{tr("previewArrival")}</h3>{preview?<TavernArrivalVisual name={tavern.name} subtitle={tavern.subtitle} appearance={preview} standing={tavern.standing} preview/>:null}<p>{tr("mediaNoAuto")}</p>
+ <h3>{tr("previewArrival")}</h3>{preview?<TavernArrivalVisual key={preview.imageUrl} name={tavern.name} subtitle={tavern.subtitle} appearance={preview} standing={tavern.standing} preview/>:<p role="status">{tr("invalid")}</p>}<p>{tr("mediaNoAuto")}</p>
  </section>:null}
  <section className="core-ws-surface"><h2><Music size={16}/> {tr("ambient")}</h2>{!readOnly?<><p>{tr("ambientHint")}</p><p>{themeData[appearance.theme].ambience[language]}</p>{ambientCrowds.map(c=><label key={c}>{tr("crowd."+c)}<input type="url" maxLength={1500} placeholder="https://" value={ambience[c]} onChange={e=>setAmbience(a=>({...a,[c]:e.target.value}))}/></label>)}<p>{tr("mediaPrivacy")}</p>
  <button type="button" disabled={busy||sending||!dirty} onClick={()=>void save()}><Save size={14}/>{tr("save")}</button>{dirty?<p>{tr("mediaSaved")}</p>:null}</>:null}

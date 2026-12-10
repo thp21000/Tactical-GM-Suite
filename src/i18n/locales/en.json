@@ -2953,7 +2953,7 @@
   "tavern.mediaError": "Invalid URL or command not sent. Check the scene and links.",
   "tavern.mediaNoScene": "An active scene is required to share.",
   "tavern.mediaPrivacy": "External media loads directly in each browser. Do not share private links or links containing credentials.",
-  "tavern.ambientFollow": "The selected ambience matches attendance saved in Life. Update it after changes. It stops on scene change, disabling the module, or after two hours.",
+  "tavern.ambientFollow": "Ambience follows the saved crowd level. Refresh after a change: tracks crossfade gradually. Audio stops on scene change, deactivation or two hours after the last broadcast.",
   "tavern.ambientMissing": "No link for this attendance: ambience will stop.",
   "tavern.mediaNoAuto": "The presentation is triggered by the GM without moving the camera or changing combat.",
   "tavern.ambientControls": "Tavern sound",
@@ -3270,5 +3270,7 @@
   "tavern.dashboardPartial": "Some data is unavailable. A dash marks affected indicators.",
   "tavern.dashboardEditMenu": "Edit menu",
   "tavern.dashboardManagePeople": "Manage NPCs",
-  "tavern.menuNeedsUpdate": "Commercial terms have changed. Update the published menu to allow new orders."
+  "tavern.menuNeedsUpdate": "Commercial terms have changed. Update the published menu to allow new orders.",
+  "tavern.ambientSync": "Resync ambience",
+  "tavern.ambientSyncSent": "Request sent to the GM. Playback depends on browser audio permissions."
 }
