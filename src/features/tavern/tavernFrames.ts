@@ -25,7 +25,7 @@ const id=(v:unknown):v is string=>text(v)&&/^[A-Za-z0-9_-]+$/.test(v);
 type Assembly={count:number;parts:Map<number,string>;chars:number;expires:number;target?:string;request?:string};
 export function createFrameReceiver(){
  const pending=new Map<string,Assembly>();
- return {clear:()=>pending.clear(),receive(raw:unknown,room:string,sender:string,route?:{target:string;request:string},now=Date.now()):unknown=>{
+ return {clear:()=>pending.clear(),receive(raw:unknown,room:string,sender:string,route?:{target:string;request:string},now=Date.now()):unknown{
   if(!rec(raw))return;
   if(raw.type!=="tavern-fragment"){try{return wireBytes(raw)<=FRAME_BYTES?raw:undefined;}catch{return;}}
   try{
