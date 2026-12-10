@@ -28,9 +28,9 @@ export function contextualMenuItem(place:Tavern,category:TavernCategory,lang:Lan
   for(const course of formulaCourses){
    const cat=course==="beverage"?"drink":"meal";
    const candidates=availableRecords(place,cat,course==="beverage"?undefined:course);
-   const existing=place.items.filter(i=>i.available&&i.category===cat&&(course==="beverage"||i.mealCourse===course||(!i.mealCourse&&candidates.some(r=>r.course===course&&(r.name.fr===i.name||r.name.en===i.name)))));
+   const existing=place.items.filter(i=>i.available&&i.stock!==0&&i.category===cat&&(course==="beverage"||i.mealCourse===course||(!i.mealCourse&&candidates.some(r=>r.course===course&&(r.name.fr===i.name||r.name.en===i.name)))));
    if(existing.length){const item=pick(existing,rng);parts[course]=item.name;refs[course]=item.id;sum+=item.price;}
-   else{const fresh=candidates.filter(r=>!place.items.some(i=>i.category===cat&&!i.available&&(i.generatorId===r.id||i.name===r.name.fr||i.name===r.name.en)));if(!fresh.length)throw Error("generatorUnavailable");const record=chooseRecord(place,fresh,rng,false);parts[course]=localized(record.name,lang);sum+=price(place,record.copper);}
+   else{const fresh=candidates.filter(r=>!place.items.some(i=>i.category===cat&&(!i.available||i.stock===0)&&(i.generatorId===r.id||i.name===r.name.fr||i.name===r.name.en)));if(!fresh.length)throw Error("generatorUnavailable");const record=chooseRecord(place,fresh,rng,false);parts[course]=localized(record.name,lang);sum+=price(place,record.copper);}
   }
   const row=pick(unused,rng);return {...createTavernItem(row.name,category,id),generatorId:row.id,description:lang==="fr"?"Entrée, plat, dessert et boisson.":"Starter, main course, dessert and drink.",formula:parts as Record<FormulaCourse,string>,...(Object.keys(refs).length?{formulaRefs:refs}:{}),price:Math.min(100000000,Math.round(sum*(1-(place.economy?.formulaDiscount??10)/100)))};
  }

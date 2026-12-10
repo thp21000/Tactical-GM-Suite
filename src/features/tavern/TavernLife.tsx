@@ -38,7 +38,7 @@ export function TavernLife({roomId,available,tavern,section="people"}:{roomId:st
   if(lock.current||!loaded)return false;
   lock.current=true;setBusy(true);setError("");setSaved(false);
   try{const next=await modifyLife(roomId,tavernId,available,()=>live.current&&localStorage.getItem(tavernActiveKey(roomId))===tavernId,change);if(live.current){setReg(next);setSaved(true);}return true;}
-  catch(e){if(live.current)setError(e instanceof Error&&e.message==="wizardConflict"?"wizardConflict":"lifeLimit");return false;}
+  catch(e){if(live.current)setError(e instanceof Error&&["wizardConflict","eventCondition"].includes(e.message)?e.message:"lifeLimit");return false;}
   finally{lock.current=false;if(live.current)setBusy(false);}
  };
  const patchRumor=(patch:Partial<TavernRumor>)=>setDraft(d=>d?.kind==="rumor"?{...d,value:{...d.value,...patch}}:d);

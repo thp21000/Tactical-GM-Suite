@@ -7,6 +7,7 @@ import type {TavernOrder} from "./tavernTransport";
 import {bookingStorageKey,type BookingRegister} from "./tavernBookingModel";
 import {readBookings,readCampaignClock,campaignDayLabel,calendarStorageKey,BOOKING_EVENT,type CampaignClock} from "./tavernBookingStorage";
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
+import {TavernCommercialStats} from "./TavernCommercialStats";
 import {dashboardStats} from "./tavernDashboardModel";
 type Destination="overview"|"menu"|"people"|"intrigue"|"orders"|"stays"|"activities"|"immersion";
 export function TavernDashboard({roomId,tavern,entry,orders,ordersInvalid,published,onNavigate}:{roomId:string;tavern:Tavern;entry:TavernLifeEntry;orders:readonly TavernOrder[];ordersInvalid:boolean;published:boolean;onNavigate:(view:Destination)=>void}){
@@ -35,6 +36,7 @@ export function TavernDashboard({roomId,tavern,entry,orders,ordersInvalid,publis
  {ordersInvalid||!reg?<p role="alert" className="core-ws-error">{tr("dashboardPartial")}</p>:null}
  <div className="tavern-dashboard-grid">{tiles.map(tile=><button type="button" key={tile.label} onClick={()=>onNavigate(tile.view)}><small>{tr(tile.label)}</small><strong>{tile.value}</strong></button>)}</div>
  {stats.lodging.length?<div className="tavern-booking-summary"><strong>{tr("dashboardAvailability")}</strong>{stats.lodging.map(room=><div key={room.id} className="core-ws-line"><span>{room.name} · {tr(room.billing==="room"?"billingRoom":room.billing==="guest"?"billingGuest":"billingLegacy")}</span><strong>{room.free??"—"} / {room.total}</strong></div>)}</div>:null}
+ <TavernCommercialStats tavern={tavern} orders={ordersInvalid?null:orders} bookings={reg}/>
  <div className="tavern-dashboard-actions"><button type="button" onClick={()=>onNavigate("menu")}>{tr("dashboardEditMenu")}</button><button type="button" onClick={()=>onNavigate("people")}>{tr("dashboardManagePeople")}</button><button type="button" onClick={()=>onNavigate("activities")}>{tr("activities")}</button><button type="button" onClick={()=>onNavigate("immersion")}>{tr("immersion")}</button></div>
  </section>;
 }

@@ -6,7 +6,7 @@ export const GRANT_TTL=10*60*1000,MAX_GRANTS=32;
 export const grantKey=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-order-grants/"+room;
 export type MenuTopic="menu"|"drinks"|"meals"|"lodging";
 export function isMenuTopic(topic:string):topic is MenuTopic{return topic==="menu"||topic==="drinks"||topic==="meals"||topic==="lodging";}
-export const publicCatalog=(tavern:Tavern):Tavern=>({...tavern,items:tavern.items.filter(i=>i.category!=="formula")});
+export const publicCatalog=(tavern:Tavern):Tavern=>{const visible=publicTavern(tavern);return {...visible,items:visible.items.filter(i=>i.category!=="formula")};}
 export function scopedCatalog(tavern:Tavern,person:TavernPerson,topic:MenuTopic):Tavern|undefined{
  if(!person.present||!staffCan(person,topic))return;
  const categories=menuCategories(topic);if(!categories)return;

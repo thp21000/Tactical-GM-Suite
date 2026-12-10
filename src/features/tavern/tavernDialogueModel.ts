@@ -10,16 +10,17 @@ export const DIALOGUE_MODAL="fr.quentin.tactical-gm-suite/tavern/dialogue-modal"
 export const DIALOGUE_CONTEXT="fr.quentin.tactical-gm-suite/tavern/dialogue-context";
 export const DIALOGUE_TIMEOUT=8000;
 export const tavernActiveKey=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-active/"+room;
-export const topics=["intro","rumors","quests","rumor","quest","menu","drinks","meals","lodging","music","tip"] as const;
+export const topics=["intro","rumors","quests","rumor","quest","menu","drinks","meals","lodging","music","tip","conversation"] as const;
 export type Topic=typeof topics[number];
 export type Question={topic:Topic;choice?:string};
 export type Choice={id:string;title:string};
 export type DialogueStyle={theme:TavernTheme;standing:Tavern["standing"]};
 export type Answer=(
- |{kind:"intro";name:string;profession:string;description:string;staff:boolean;rumors:boolean;quests:boolean;staffJob?:StaffJob}
+ |{kind:"intro";name:string;profession:string;description:string;staff:boolean;rumors:boolean;quests:boolean;staffJob?:StaffJob;conversations?:Choice[]}
  |{kind:"choices";items:Choice[]}
  |{kind:"story";title:string;text:string;reward?:string;status?:"open"|"active"}
  |{kind:"menu";menu:PublicMenu}
+ |{kind:"conversation";text:string}
  |{kind:"performance";action:"music"|"tip"}
  |{kind:"unavailable"})&{style?:DialogueStyle};
 type Base={v:1;room:string;request:string;item:string;at:number;question:Question};
@@ -38,7 +39,7 @@ export function parseNpcMarker(value:unknown){
 export function normalizeQuestion(value:unknown):Question|undefined{
  if(!record(value)||!topics.includes(value.topic as Topic))return;
  const topic=value.topic as Topic;
- if(topic==="rumor"||topic==="quest")return id(value.choice)?{topic,choice:value.choice}:undefined;
+ if(topic==="rumor"||topic==="quest"||topic==="conversation")return id(value.choice)?{topic,choice:value.choice}:undefined;
  return value.choice===undefined?{topic}:undefined;
 }
 const visibleRumors=(entry:TavernLifeEntry,p:TavernPerson)=>entry.rumors.filter(r=>r.personId===p.id&&r.dialogue!==false);
@@ -49,7 +50,8 @@ export function dialogueAnswer(entry:TavernLifeEntry,p:TavernPerson,q:Question):
  const rumors=staffCan(p,"rumors")?visibleRumors(entry,p):[],quests=staffCan(p,"quests")?visibleQuests(p):[],job=staffJobFor(p);
  if((q.topic==="rumors"||q.topic==="rumor")&&!staffCan(p,"rumors")||(q.topic==="quests"||q.topic==="quest")&&!staffCan(p,"quests"))return {kind:"unavailable"};
  switch(q.topic){
-  case "intro":return {kind:"intro",name:p.name,profession:p.profession,description:p.description,staff:p.role==="staff",rumors:job?staffCan(p,"rumors"):rumors.length>0,quests:job?staffCan(p,"quests"):quests.length>0,...(job?{staffJob:job}:{})};
+  case "intro":return {kind:"intro",name:p.name,profession:p.profession,description:p.description,staff:p.role==="staff",rumors:job?staffCan(p,"rumors"):rumors.length>0,quests:job?staffCan(p,"quests"):quests.length>0,...(job?{staffJob:job}:{}),...(p.conversations?.some(c=>c.enabled)?{conversations:p.conversations.filter(c=>c.enabled).map(c=>({id:c.id,title:c.question}))}:{})};
+  case "conversation":{const c=p.conversations?.find(c=>c.enabled&&c.id===q.choice);return c?{kind:"conversation",text:c.answer}:{kind:"unavailable"};}
   case "rumors":return {kind:"choices",items:rumors.map(r=>({id:r.id,title:r.title}))};
   case "quests":return {kind:"choices",items:quests.map(r=>({id:r.id,title:r.title}))};
   case "rumor":{const r=rumors.find(r=>r.id===q.choice);return r?{kind:"story",title:r.title,text:r.text}:{kind:"unavailable"};}
@@ -63,7 +65,8 @@ function normalizeAnswer(value:unknown,question:Question,room:string,host:string
  if(value.kind==="unavailable")return {kind:"unavailable"};
  if(question.topic==="intro"&&value.kind==="intro"&&text(value.name,100,true)&&text(value.profession,100)&&text(value.description,500)&&typeof value.staff==="boolean"&&typeof value.rumors==="boolean"&&typeof value.quests==="boolean"){
   if(value.staffJob!==undefined&&(!value.staff||!staffJobs.includes(value.staffJob as StaffJob)))return;
-  return {kind:"intro",name:value.name,profession:value.profession,description:value.description,staff:value.staff,rumors:value.rumors,quests:value.quests,...(value.staffJob===undefined?{}:{staffJob:value.staffJob as StaffJob})};
+  const conversations:Choice[]=[];if(value.conversations!==undefined){if(!Array.isArray(value.conversations)||value.conversations.length>8)return;const seen=new Set<string>();for(const c of value.conversations){if(!record(c)||!id(c.id)||seen.has(c.id)||!text(c.title,120,true))return;seen.add(c.id);conversations.push({id:c.id,title:c.title});}}
+  return {kind:"intro",...(conversations.length?{conversations}:{}),name:value.name,profession:value.profession,description:value.description,staff:value.staff,rumors:value.rumors,quests:value.quests,...(value.staffJob===undefined?{}:{staffJob:value.staffJob as StaffJob})};
  }
  if((question.topic==="rumors"||question.topic==="quests")&&value.kind==="choices"&&Array.isArray(value.items)&&value.items.length<=(question.topic==="quests"?10:40)){
   const items:Choice[]=[],seen=new Set<string>();
@@ -75,6 +78,7 @@ function normalizeAnswer(value:unknown,question:Question,room:string,host:string
   if(text(value.reward,300)&&(value.status==="open"||value.status==="active"))return {kind:"story",title:value.title,text:value.text,reward:value.reward,status:value.status};
  }
  if((question.topic==="music"||question.topic==="tip")&&value.kind==="performance"&&value.action===question.topic)return {kind:"performance",action:question.topic};
+ if(question.topic==="conversation"&&value.kind==="conversation"&&text(value.text,600,true))return {kind:"conversation",text:value.text};
  const allowed=menuCategories(question.topic);
  if(allowed&&value.kind==="menu"){
   const m=parseTavernMessage(value.menu,room,now,MAX_LOGICAL_BYTES);
@@ -109,6 +113,6 @@ export function dialogueOptions(profile:Extract<Answer,{kind:"intro"}>,stage:Dia
  const back:DialogueOption={key:"dialogueOtherQuestion",action:"root"};
  if(stage.kind==="list")return [...stage.items.map(c=>({key:stage.topic+"-"+c.id,question:{topic:stage.topic,choice:c.id},title:c.title})),back,leave];
  if(stage.kind==="detail")return [{key:stage.topic==="rumor"?"dialogueMoreRumors":"dialogueMoreQuests",question:{topic:stage.topic==="rumor"?"rumors":"quests"}},back,leave];
- const options:DialogueOption[]=[{key:"dialogueAskIntro",question:{topic:"intro"}},...(profile.rumors?[{key:"dialogueAskRumors",question:{topic:"rumors" as const}}]:[]),...(profile.quests?[{key:"dialogueAskQuests",question:{topic:"quests" as const}}]:[]),...(["drinks","meals","menu","lodging","music","tip"] as const).filter(topic=>profile.staff&&(profile.staffJob?staffCan({role:"staff",profession:profile.profession,staffJob:profile.staffJob},topic):topic==="menu")).map(topic=>({key:({drinks:"dialogueAskDrinks",meals:"dialogueAskMeals",menu:"dialogueAskMenu",lodging:"dialogueAskLodging",music:"dialogueAskMusic",tip:"dialogueAskTip"})[topic],question:{topic}})),leave];
+ const options:DialogueOption[]=[{key:"dialogueAskIntro",question:{topic:"intro"}},...(profile.rumors?[{key:"dialogueAskRumors",question:{topic:"rumors" as const}}]:[]),...(profile.quests?[{key:"dialogueAskQuests",question:{topic:"quests" as const}}]:[]),...(["drinks","meals","menu","lodging","music","tip"] as const).filter(topic=>profile.staff&&(profile.staffJob?staffCan({role:"staff",profession:profile.profession,staffJob:profile.staffJob},topic):topic==="menu")).map(topic=>({key:({drinks:"dialogueAskDrinks",meals:"dialogueAskMeals",menu:"dialogueAskMenu",lodging:"dialogueAskLodging",music:"dialogueAskMusic",tip:"dialogueAskTip"})[topic],question:{topic}})),...(profile.conversations??[]).map(c=>({key:"conversation-"+c.id,question:{topic:"conversation" as const,choice:c.id},title:c.title})),leave];
  return options.filter(o=>!o.question||!stage.current||o.question.topic!==stage.current.topic||o.question.choice!==stage.current.choice);
 }

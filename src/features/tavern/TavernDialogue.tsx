@@ -80,6 +80,7 @@ export default function TavernDialogue(){
     const rumor=q.topic==="rumors";setSpeech({text:tr(response.items.length?(rumor?"dialogueRumors":"dialogueQuests"):(rumor?"dialogueNoRumors":"dialogueNoQuests"))});
    }else if(response.kind==="story"){
     setSpeech({title:response.title,text:[response.text,response.reward?tr("dialogueReward")+" : "+response.reward:"",response.status?tr("dialogueStatus")+" : "+tr("quest."+response.status):""].filter(Boolean).join("\n")});
+   }else if(response.kind==="conversation"){setSpeech({text:response.text});
    }else if(response.kind==="performance"){setSpeech({text:tr(response.action==="music"?"dialogueMusicReply":"dialogueTipReply")});
    }else if(response.kind==="menu"){const allowed:readonly TavernCategory[]=(menuCategories(q.topic)??["meal","drink"]).filter(cat=>cat!=="formula"||profile?.staffJob==="server"||profile?.staffJob==="innkeeper") as readonly TavernCategory[];setAllowedCategories(allowed);setSpeech({text:tr("dialogueHereMenu")});setMenu(response.menu);setCategory(allowed[0]);}
   }catch{if(valid())setError(true);}

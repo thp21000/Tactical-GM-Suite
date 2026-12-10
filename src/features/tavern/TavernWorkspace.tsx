@@ -15,6 +15,7 @@ import {TavernPreview} from "./TavernPreview";
 import {matchesTavernSearch,updateCatalogueItem} from "./tavernDashboardModel";
 import {ModalDialog} from "../../shared/components/ModalDialog";
 import {LIFE_EVENT} from "./tavernLifeStorage";
+import {CATALOG_STOCK_EVENT} from "./tavernLiveStorage";
 import "../../shared/styles/coreWorkspace.css";
 import "./tavern.css";
 
@@ -38,8 +39,8 @@ export default function TavernWorkspace({roomId,available}:{roomId:string;availa
  useEffect(()=>{
   live.current=true;
   const refresh=()=>{try{setLib(readTaverns(roomId));setLife(readLifeRegister(roomId));setActive(localStorage.getItem(activeKey)??"");setLoaded(true);setError("");}catch{setLoaded(false);setError("invalid");}};
-  refresh();const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===tavernStorageKey(roomId)||e.key===lifeStorageKey(roomId)||e.key===activeKey)refresh();};window.addEventListener("storage",onStorage);window.addEventListener(LIFE_EVENT,refresh);
-  return()=>{live.current=false;window.removeEventListener("storage",onStorage);window.removeEventListener(LIFE_EVENT,refresh);};
+  refresh();const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===tavernStorageKey(roomId)||e.key===lifeStorageKey(roomId)||e.key===activeKey)refresh();};window.addEventListener("storage",onStorage);window.addEventListener(LIFE_EVENT,refresh);window.addEventListener(CATALOG_STOCK_EVENT,refresh);
+  return()=>{live.current=false;window.removeEventListener("storage",onStorage);window.removeEventListener(LIFE_EVENT,refresh);window.removeEventListener(CATALOG_STOCK_EVENT,refresh);};
  },[roomId]);
  const valid=async()=>live.current&&(!available||OBR.isReady&&OBR.room.id===roomId&&await OBR.player.getRole()==="GM"&&OBR.room.id===roomId)&&live.current;
  const perform=async(fn:()=>Promise<TavernLibrary>)=>{

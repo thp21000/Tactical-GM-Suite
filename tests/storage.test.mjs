@@ -1411,3 +1411,39 @@ test("ambient crossfade retains old playback until new track starts, releases it
  audio.configure({volume:.5,muted:true});assert.equal(tracks[2].volume,.5);assert.equal(tracks[2].muted,true);
  audio.stop();assert.equal(tracks[2].loads,1);
 });
+
+test("optional stock consumes aggregated formula components exactly once per acceptance plan and stays private",async()=>{
+ const {createTavern,createTavernItem,normalizeTavernLibrary,publicTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const {consumeOrderStock}=await import("../src/features/tavern/tavernStockModel.ts");
+ const {makeMenu,priceOrder}=await import("../src/features/tavern/tavernTransport.ts");
+ const p=createTavern("Inn","po","inn"),drink={...createTavernItem("Tea","drink","d"),stock:3,price:25},f={...createTavernItem("Menu","formula","f"),stock:2,price:100,formula:{starter:"Soup",main:"Stew",dessert:"Cake",beverage:"Tea"},formulaRefs:{beverage:"d"}};
+ p.items=[drink,f];const menu=makeMenu("room","gm","session",p,1000),order=priceOrder(menu,{v:1,type:"order",room:"room",host:"gm",session:"session",id:"o",at:1000,lines:[{id:"f",quantity:2},{id:"d",quantity:1}]},"p","Guest",1000);
+ assert.ok(order);assert.equal(menu.tavern.items[0].stock,undefined);const next=consumeOrderStock(p,order);assert.deepEqual(next.items.map(i=>i.stock),[0,0]);assert.equal(p.items[0].stock,3);assert.equal(publicTavern(next).items[1].available,false);assert.throws(()=>consumeOrderStock(next,order),/stockConflict/);
+ assert.throws(()=>consumeOrderStock({...p,items:[{...drink,stock:2},f]},order),/stockConflict/);
+ assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[p]}).establishments[0],p);
+ assert.throws(()=>normalizeTavernLibrary({version:1,establishments:[{...p,items:[{...drink,stock:-1}]}]}));
+});
+test("conditional events require current crowd, present NPC and campaign time including midnight",async()=>{
+ const {createEvent,eventReady,normalizeEvents,publicEventsForRows}=await import("../src/features/tavern/tavernEventModel.ts");
+ const {emptyLife,createPerson}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const entry={...emptyLife("inn"),crowd:"full",people:[createPerson("Pat","p")]};
+ const e={...createEvent("Event","e"),text:"Public text",condition:{crowd:"full",hours:[18,6],personId:"p"}};
+ assert.ok(eventReady(e,entry,23));assert.ok(eventReady(e,entry,5));assert.ok(!eventReady(e,entry,6));assert.ok(!eventReady(e,entry));assert.ok(!eventReady(e,{...entry,crowd:"quiet"},23));assert.ok(!eventReady(e,{...entry,people:[]},23));
+ assert.deepEqual(normalizeEvents([e]),[e]);assert.throws(()=>normalizeEvents([{...e,condition:{hours:[6,6]}}]));assert.deepEqual(publicEventsForRows([{...e,shared:true,status:"active"}]),[{id:"e",title:"Event",text:"Public text"}]);
+});
+test("custom NPC dialogue exposes only enabled question and selected answer",async()=>{
+ const {createPerson,emptyLife,normalizeLifeRegister}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {dialogueAnswer,dialogueOptions,dialogueStage,parseDialogueMessage}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ const p={...createPerson("Pat","p"),secret:"PRIVATE",conversations:[{id:"a",question:"Ask A",answer:"Answer A",enabled:true},{id:"b",question:"PRIVATE QUESTION",answer:"PRIVATE ANSWER",enabled:false}]},entry={...emptyLife("inn"),people:[p]};
+ const intro=dialogueAnswer(entry,p,{topic:"intro"});assert.deepEqual(intro.conversations,[{id:"a",title:"Ask A"}]);assert.ok(!JSON.stringify(intro).includes("PRIVATE"));assert.deepEqual(dialogueAnswer(entry,p,{topic:"conversation",choice:"b"}),{kind:"unavailable"});
+ const q={topic:"conversation",choice:"a"},answer=dialogueAnswer(entry,p,q);assert.deepEqual(answer,{kind:"conversation",text:"Answer A"});assert.ok(!dialogueOptions(intro,dialogueStage(q,answer)).some(o=>o.question?.choice==="a"));
+ const reply={v:1,type:"reply",room:"room",host:"gm",target:"p",request:"req",item:"npc",at:1000,question:q,answer};assert.deepEqual(parseDialogueMessage(reply,"room",1000),reply);
+ assert.deepEqual(normalizeLifeRegister({version:1,establishments:[entry]}).establishments[0],entry);
+});
+test("commercial statistics separate currencies, refunds, outstanding payments and lodging",async()=>{
+ const {commercialStats}=await import("../src/features/tavern/tavernCommercialStatsModel.ts");
+ const {createTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const p=createTavern("Inn","po","inn"),order={tavernId:"inn",currency:"po",status:"paid",lines:[{id:"a",name:"Tea",quantity:2,price:50,category:"drink"},{id:"r",name:"Room",quantity:1,price:200,category:"room"}],tip:10};
+ const stats=commercialStats(p,[order,{...order,status:"refunded"},{...order,status:"accepted",currency:"pa"},{...order,tavernId:"other"}],{version:1,bookings:[{tavernId:"inn",currency:"po",total:300,payment:"paid"},{tavernId:"inn",currency:"po",total:50,cancelled:false}]});
+ assert.deepEqual(stats.currencies.find(r=>r.currency==="po"),{currency:"po",gross:520,refunds:110,outstanding:50,net:410,paidOrders:1,paidStays:1});assert.equal(stats.currencies.find(r=>r.currency==="pa").outstanding,110);assert.deepEqual(stats.sold,[{id:"a",name:"Tea",quantity:2}]);
+});

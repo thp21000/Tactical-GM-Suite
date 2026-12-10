@@ -1,3 +1,4 @@
+import {consumeOrderStock} from "./tavernStockModel";
 import {readRegister,writeRegister,commitLocalChanges,withTavernLock} from "./tavernLocalRepository";
 import {fragmentMessage,MAX_LOGICAL_BYTES} from "./tavernFrames";
 import {publicCatalog,readGrants} from "./tavernOrderAuthorization";
@@ -9,6 +10,7 @@ import {TAVERN_CHANNEL,makeMenu,parseTavernMessage,insertOrder,orderKey,normaliz
 import {emptyTavernLibrary,normalizeTavernLibrary,tavernStorageKey,type Tavern} from "./tavernModel";
 const prefix=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-live/"+room+"/";
 export const LIVE_EVENT="tgm-tavern-live";
+export const CATALOG_STOCK_EVENT="tgm-tavern-stock";
 export const liveKey=prefix;
 const read=<T>(room:string,key:string,fallback:T):T=>{try{const raw=localStorage.getItem(prefix(room)+key);return raw===null?fallback:JSON.parse(raw) as T;}catch{return fallback;}};
 function write(room:string,key:string,value:unknown){writeRegister(localStorage,prefix(room)+key,value);window.dispatchEvent(new Event(LIVE_EVENT));}
@@ -72,7 +74,9 @@ export async function decideOrder(room:string,order:TavernOrder,status:OrderStat
  const next=await withTavernLock(room,async()=>{
   await assertRole(room,"GM");const rows=readOrders(room),current=rows.find(r=>orderKey(r)===orderKey(order));
   if(!current||current.host!==order.host||current.status!==order.status)throw Error("scope");
-  const next=transitionOrder(current,status);write(room,"orders",rows.map(r=>orderKey(r)===orderKey(next)?next:r));return next;
+  const next=transitionOrder(current,status),updated=normalizeOrders(rows.map(r=>orderKey(r)===orderKey(next)?next:r));
+  if(status==="accepted"&&current.tavernId){const library=readRegister(localStorage,tavernStorageKey(room),emptyTavernLibrary,normalizeTavernLibrary),place=library.establishments.find(t=>t.id===current.tavernId);if(!place)throw Error("stockConflict");const changed=consumeOrderStock(place,current);if(changed!==place){commitLocalChanges(localStorage,new Map([[tavernStorageKey(room),JSON.stringify(normalizeTavernLibrary({...library,establishments:library.establishments.map(t=>t.id===place.id?changed:t)}))],[prefix(room)+"orders",JSON.stringify(updated)]]));window.dispatchEvent(new Event(CATALOG_STOCK_EVENT));window.dispatchEvent(new Event(LIVE_EVENT));return next;}}
+  write(room,"orders",updated);return next;
  });
  // A delivery failure must not undo the decision. Retrying the original order
  // retrieves the stored decision while the original session is still valid.
