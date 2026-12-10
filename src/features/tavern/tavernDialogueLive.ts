@@ -60,7 +60,7 @@ export function listenForTavernDialogue(room:string,valid:()=>boolean){
      if(!await OBR.scene.isReady()||!clickValid())return;
      const [fresh]=await OBR.scene.items.getItems([item.id]);const role=await OBR.player.getRole();
      if(!clickValid()||!fresh||!isDialogueToken(fresh)||role==="PLAYER"&&!fresh.visible)return;
-     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","tavern-dialogue");url.searchParams.set("v","0.5.22");url.searchParams.set("item",fresh.id);
+     const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","tavern-dialogue");url.searchParams.set("v","0.5.23");url.searchParams.set("item",fresh.id);
      await OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);
      if(!clickValid())return;
      await OBR.modal.open({id:DIALOGUE_MODAL,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true});

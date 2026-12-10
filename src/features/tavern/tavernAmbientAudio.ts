@@ -24,7 +24,7 @@ export function createTavernAmbientAudio(makeAudio:()=>HTMLAudioElement=()=>new 
    const align=()=>{if(!disposed&&startedAt!==undefined)alignTrack(audio,startedAt);};
    track={audio,url,gain:duration>0?0:1,dispose:()=>{if(disposed)return;disposed=true;audio.removeEventListener("error",failed);audio.removeEventListener("loadedmetadata",align);audio.pause();audio.removeAttribute("src");audio.load();}};
    active=track;audio.addEventListener("error",failed,{once:true});if(startedAt!==undefined)audio.addEventListener("loadedmetadata",align,{once:true});audio.loop=true;audio.preload="none";volume(track);audio.src=url;
-   void audio.play().then(()=>{if(active===track&&duration>0)fade(duration);}).catch(failed);
+   void audio.play().then(()=>{if(active===track&&duration>0)fade(duration);},failed).catch(failed);
   }catch{drop(track);if(retiring){active=retiring;retiring=undefined;active.gain=1;volume(active);}report();}
  };
  return {play,stop,configure};
