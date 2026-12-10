@@ -3184,5 +3184,14 @@
   "tavern.templateError": "Unable to read or export this establishment file.",
   "tavern.menuPagination": "Menu pages",
   "tavern.previousPage": "Previous",
-  "tavern.nextPage": "Next"
+  "tavern.nextPage": "Next",
+  "tavern.generatorExhausted": "Library exhausted for this category. Add an item manually or change the context.",
+  "tavern.generatorUnavailable": "No set menu can be composed from available items. Restore a component or create the set menu manually.",
+  "tavern.linkedQuest": "Generate linked quest",
+  "tavern.economyProfile": "Generation economy profile",
+  "tavern.economy.priceMultiplier": "Price multiplier",
+  "tavern.economy.customHundredthsPerCopper": "Custom currency hundredths per reference copper coin",
+  "tavern.economy.formulaDiscount": "Set menu discount (%)",
+  "tavern.economyHint": "Applies to future draws only. Existing prices and set menu prices remain unchanged.",
+  "tavern.economyReset": "Restore defaults"
 }

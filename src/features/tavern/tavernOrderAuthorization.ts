@@ -1,6 +1,6 @@
 import {staffCan,staffJobFor,menuCategories} from "./tavernStaff.ts";
 import {commercialSignature,makeMenu,priceOrder,type PublicMenu,type OrderRequest} from "./tavernTransport.ts";
-import type {Tavern} from "./tavernModel.ts";
+import {publicTavern,type Tavern} from "./tavernModel.ts";
 import type {TavernPerson} from "./tavernLifeModel.ts";
 export const GRANT_TTL=10*60*1000,MAX_GRANTS=32;
 export const grantKey=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-order-grants/"+room;
@@ -11,7 +11,7 @@ export function scopedCatalog(tavern:Tavern,person:TavernPerson,topic:MenuTopic)
  if(!person.present||!staffCan(person,topic))return;
  const categories=menuCategories(topic);if(!categories)return;
  const job=staffJobFor(person);
- return {...tavern,items:tavern.items.filter(i=>categories.includes(i.category)&&(i.category!=="formula"||job==="server"||job==="innkeeper"))};
+ const visible=publicTavern(tavern);return {...visible,items:visible.items.filter(i=>categories.includes(i.category)&&(i.category!=="formula"||job==="server"||job==="innkeeper"))};
 }
 export type OrderGrant={session:string;host:string;sender:string;tavernId:string;personId:string;itemId:string;topic:MenuTopic;expiresAt:number;signature:string};
 type Store=Pick<Storage,"getItem"|"setItem"|"removeItem">;

@@ -4,12 +4,12 @@ import {SectionTabs} from "../../shared/components/SectionTabs";
 import "./tavernImmersion.css";
 import {Beer,BedDouble,Utensils,Coffee,Plus,Minus,Receipt,ConciergeBell} from "lucide-react";
 import {useI18n} from "../../i18n";
-import {billTotal,categories,formulaCourses,type Tavern,type TavernCategory} from "./tavernModel";
+import {billTotal,categories,formulaCourses,formulaAvailable,type Tavern,type TavernCategory} from "./tavernModel";
 import type {OrderLine} from "./tavernTransport";
 const categoryIcons={meal:Utensils,drink:Coffee,room:BedDouble,service:ConciergeBell,formula:Receipt};
 export function TavernPreview({tavern,category,price,onOrder,busy=false,onCategoryChange,toolbar,status,allowedCategories=categories}:{tavern:Tavern;category:TavernCategory;price:(n:number)=>string;onOrder?:(lines:OrderLine[])=>Promise<boolean>;busy?:boolean;onCategoryChange?:(category:TavernCategory)=>void;toolbar?:ReactNode;status?:ReactNode;allowedCategories?:readonly TavernCategory[]}){
  const {t}=useI18n(),tr=(k:string)=>t("tavern."+k),[cart,setCart]=useState<Record<string,number>>({}),[pages,setPages]=useState<Partial<Record<TavernCategory,number>>>({});
- const Icon=categoryIcons[category],visibleItems=tavern.items.filter(i=>allowedCategories.includes(i.category)),items=visibleItems.filter(i=>i.category===category),lines=visibleItems.filter(i=>i.available&&(cart[i.id]??0)>0);
+ const Icon=categoryIcons[category],visibleItems=tavern.items.filter(i=>allowedCategories.includes(i.category)).map(i=>({...i,available:formulaAvailable(i,tavern.items)})),items=visibleItems.filter(i=>i.category===category),lines=visibleItems.filter(i=>i.available&&(cart[i.id]??0)>0);
  const pageCount=Math.max(1,Math.ceil(items.length/10)),page=Math.min(pages[category]??0,pageCount-1),pageItems=items.slice(page*10,(page+1)*10);
  const adjust=(id:string,n:number)=>setCart(c=>({...c,[id]:Math.max(0,Math.min(99,(c[id]??0)+n))}));
  const appearance=tavern.appearance??defaultAppearance();

@@ -1,7 +1,7 @@
 import type {Tavern,TavernCategory,TavernEra,TavernKind,FormulaCourse} from "../tavernModel.ts";
 import type {TavernTheme} from "../tavernMediaModel.ts";
 import type {Localized} from "./types.ts";
-export type MenuRecord={category:Exclude<TavernCategory,"formula">;name:Localized;description:Localized;copper:number;capacity?:number;course?:Exclude<FormulaCourse,"beverage">;themes?:readonly TavernTheme[];kinds?:readonly TavernKind[]};
+export type MenuRecord={id:string;category:Exclude<TavernCategory,"formula">;name:Localized;description:Localized;copper:number;capacity?:number;course?:Exclude<FormulaCourse,"beverage">;themes?:readonly TavernTheme[];kinds?:readonly TavernKind[]};
 export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
   "fantasy": [
     {
@@ -15,7 +15,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Slow-cooked over a fire with roots."
       },
       "copper": 42,
-      "course": "main"
+      "course": "main",
+      "id": "fantasy-game-stew"
     },
     {
       "category": "meal",
@@ -28,7 +29,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Golden pastry and woodland mushrooms."
       },
       "copper": 35,
-      "course": "main"
+      "course": "main",
+      "id": "fantasy-mushroom-pie"
     },
     {
       "category": "meal",
@@ -41,7 +43,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Grilled fish with herbs."
       },
       "copper": 55,
-      "course": "main"
+      "course": "main",
+      "id": "fantasy-roast-trout"
     },
     {
       "category": "meal",
@@ -54,7 +57,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "A warm bowl of lentils."
       },
       "copper": 18,
-      "course": "starter"
+      "course": "starter",
+      "id": "fantasy-lentil-soup"
     },
     {
       "category": "meal",
@@ -67,7 +71,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Roast poultry and herbs."
       },
       "copper": 48,
-      "course": "main"
+      "course": "main",
+      "id": "fantasy-herb-chicken"
     },
     {
       "category": "meal",
@@ -80,7 +85,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Fresh bread and farmhouse cheese."
       },
       "copper": 12,
-      "course": "starter"
+      "course": "starter",
+      "id": "fantasy-bread-and-cheese"
     },
     {
       "category": "drink",
@@ -92,7 +98,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Fermentation douce de miel.",
         "en": "Sweet fermented honey."
       },
-      "copper": 15
+      "copper": 15,
+      "id": "fantasy-mead"
     },
     {
       "category": "drink",
@@ -104,7 +111,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Malt torréfié et mousse généreuse.",
         "en": "Roasted malt and a generous head."
       },
-      "copper": 9
+      "copper": 9,
+      "id": "fantasy-dark-ale"
     },
     {
       "category": "drink",
@@ -116,7 +124,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Pommes pressées et fermentées.",
         "en": "Pressed and fermented apples."
       },
-      "copper": 12
+      "copper": 12,
+      "id": "fantasy-cider"
     },
     {
       "category": "drink",
@@ -128,7 +137,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Vin infusé d’épices.",
         "en": "Wine infused with spices."
       },
-      "copper": 24
+      "copper": 24,
+      "id": "fantasy-spiced-wine"
     },
     {
       "category": "drink",
@@ -140,7 +150,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Herbes infusées dans l’eau chaude.",
         "en": "Herbs steeped in hot water."
       },
-      "copper": 5
+      "copper": 5,
+      "id": "fantasy-herbal-tea"
     },
     {
       "category": "drink",
@@ -152,7 +163,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Baies pressées.",
         "en": "Pressed berries."
       },
-      "copper": 8
+      "copper": 8,
+      "id": "fantasy-berry-juice"
     },
     {
       "category": "room",
@@ -165,7 +177,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Bed in a communal hall."
       },
       "copper": 35,
-      "capacity": 6
+      "capacity": 6,
+      "id": "fantasy-dormitory-bed"
     },
     {
       "category": "room",
@@ -178,7 +191,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Single bed and individual chest."
       },
       "copper": 90,
-      "capacity": 1
+      "capacity": 1,
+      "id": "fantasy-single-room"
     },
     {
       "category": "room",
@@ -191,7 +205,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Two beds in a private space."
       },
       "copper": 150,
-      "capacity": 2
+      "capacity": 2,
+      "id": "fantasy-double-room"
     },
     {
       "category": "room",
@@ -204,7 +219,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Spacious room with seating."
       },
       "copper": 230,
-      "capacity": 2
+      "capacity": 2,
+      "id": "fantasy-traveler-s-suite"
     },
     {
       "category": "room",
@@ -217,7 +233,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Bed behind a partition."
       },
       "copper": 110,
-      "capacity": 1
+      "capacity": 1,
+      "id": "fantasy-private-alcove"
     },
     {
       "category": "service",
@@ -229,7 +246,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Cuve d’eau chauffée au feu.",
         "en": "Tub of fire-heated water."
       },
-      "copper": 20
+      "copper": 20,
+      "id": "fantasy-hot-bath"
     },
     {
       "category": "service",
@@ -241,7 +259,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Place à l’abri pour une monture.",
         "en": "Sheltered space for a mount."
       },
-      "copper": 15
+      "copper": 15,
+      "id": "fantasy-stabling"
     },
     {
       "category": "service",
@@ -253,7 +272,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Nettoyage des vêtements.",
         "en": "Clothing cleaning."
       },
-      "copper": 12
+      "copper": 12,
+      "id": "fantasy-laundry"
     },
     {
       "category": "service",
@@ -265,7 +285,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Raccommodage de tissu usé.",
         "en": "Mending worn fabric."
       },
-      "copper": 30
+      "copper": 30,
+      "id": "fantasy-clothing-repairs"
     },
     {
       "category": "service",
@@ -277,7 +298,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Dépôt gardé des effets personnels.",
         "en": "Guarded luggage storage."
       },
-      "copper": 10
+      "copper": 10,
+      "id": "fantasy-luggage-storage"
     },
     {
       "category": "meal",
@@ -294,7 +316,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "themes": [
         "viking",
         "barbarian"
-      ]
+      ],
+      "id": "fantasy-rye-flatbread"
     },
     {
       "category": "meal",
@@ -310,7 +333,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "course": "main",
       "themes": [
         "asian"
-      ]
+      ],
+      "id": "fantasy-vegetable-rice"
     },
     {
       "category": "meal",
@@ -323,7 +347,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Crisp pastry and baked apples."
       },
       "copper": 18,
-      "course": "dessert"
+      "course": "dessert",
+      "id": "fantasy-apple-tart"
     },
     {
       "category": "meal",
@@ -336,7 +361,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Pears poached in honey."
       },
       "copper": 16,
-      "course": "dessert"
+      "course": "dessert",
+      "id": "fantasy-honey-pears"
     },
     {
       "category": "meal",
@@ -349,7 +375,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Fresh vegetable broth."
       },
       "copper": 12,
-      "course": "starter"
+      "course": "starter",
+      "id": "fantasy-vegetable-soup"
     },
     {
       "category": "drink",
@@ -364,7 +391,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "copper": 22,
       "kinds": [
         "potion-bar"
-      ]
+      ],
+      "id": "fantasy-sparkling-elixir"
     },
     {
       "category": "drink",
@@ -379,7 +407,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "copper": 28,
       "themes": [
         "pirate"
-      ]
+      ],
+      "id": "fantasy-amber-rum"
     },
     {
       "category": "service",
@@ -394,7 +423,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "copper": 35,
       "themes": [
         "dwarven"
-      ]
+      ],
+      "id": "fantasy-sharpening"
     }
   ],
   "modern": [
@@ -409,7 +439,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Toasted bun, filling and house sauce."
       },
       "copper": 42,
-      "course": "main"
+      "course": "main",
+      "id": "modern-house-burger"
     },
     {
       "category": "meal",
@@ -422,7 +453,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Pasta with the daily sauce."
       },
       "copper": 35,
-      "course": "main"
+      "course": "main",
+      "id": "modern-daily-pasta"
     },
     {
       "category": "meal",
@@ -435,7 +467,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Fresh vegetables and toppings."
       },
       "copper": 55,
-      "course": "starter"
+      "course": "starter",
+      "id": "modern-mixed-salad"
     },
     {
       "category": "meal",
@@ -448,7 +481,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Hot bread with grilled filling."
       },
       "copper": 18,
-      "course": "main"
+      "course": "main",
+      "id": "modern-grilled-sandwich"
     },
     {
       "category": "meal",
@@ -461,7 +495,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Roast poultry with a side."
       },
       "copper": 48,
-      "course": "main"
+      "course": "main",
+      "id": "modern-roast-chicken"
     },
     {
       "category": "meal",
@@ -474,7 +509,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Oven-baked topped dough."
       },
       "copper": 12,
-      "course": "main"
+      "course": "main",
+      "id": "modern-pizza"
     },
     {
       "category": "drink",
@@ -486,7 +522,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Café fraîchement préparé.",
         "en": "Freshly brewed coffee."
       },
-      "copper": 15
+      "copper": 15,
+      "id": "modern-coffee"
     },
     {
       "category": "drink",
@@ -498,7 +535,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Boisson pétillante citronnée.",
         "en": "Sparkling lemon drink."
       },
-      "copper": 9
+      "copper": 9,
+      "id": "modern-lemonade"
     },
     {
       "category": "drink",
@@ -510,7 +548,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Jus d’agrumes pressé.",
         "en": "Freshly pressed citrus juice."
       },
-      "copper": 12
+      "copper": 12,
+      "id": "modern-orange-juice"
     },
     {
       "category": "drink",
@@ -522,7 +561,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Bière servie fraîche à la pression.",
         "en": "Cold draft beer."
       },
-      "copper": 24
+      "copper": 24,
+      "id": "modern-draft-beer"
     },
     {
       "category": "drink",
@@ -534,7 +574,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Mélange de jus et sirops sans alcool.",
         "en": "Alcohol-free juice and syrup mix."
       },
-      "copper": 5
+      "copper": 5,
+      "id": "modern-mocktail"
     },
     {
       "category": "drink",
@@ -546,7 +587,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Thé infusé servi froid.",
         "en": "Brewed tea served cold."
       },
-      "copper": 8
+      "copper": 8,
+      "id": "modern-iced-tea"
     },
     {
       "category": "room",
@@ -559,7 +601,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Single bed and bathroom."
       },
       "copper": 90,
-      "capacity": 1
+      "capacity": 1,
+      "id": "modern-single-room"
     },
     {
       "category": "room",
@@ -572,7 +615,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Two sleeping places and bathroom."
       },
       "copper": 150,
-      "capacity": 2
+      "capacity": 2,
+      "id": "modern-double-room"
     },
     {
       "category": "room",
@@ -585,7 +629,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Living area and private bedroom."
       },
       "copper": 280,
-      "capacity": 2
+      "capacity": 2,
+      "id": "modern-suite"
     },
     {
       "category": "room",
@@ -598,7 +643,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Multiple beds for a group."
       },
       "copper": 210,
-      "capacity": 4
+      "capacity": 4,
+      "id": "modern-family-room"
     },
     {
       "category": "room",
@@ -611,7 +657,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Individual bed in shared space."
       },
       "copper": 35,
-      "capacity": 1
+      "capacity": 1,
+      "id": "modern-shared-bed"
     },
     {
       "category": "service",
@@ -623,7 +670,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Emplacement pour un véhicule.",
         "en": "Space for one vehicle."
       },
-      "copper": 20
+      "copper": 20,
+      "id": "modern-parking"
     },
     {
       "category": "service",
@@ -635,7 +683,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Dépôt temporaire de bagages.",
         "en": "Temporary luggage deposit."
       },
-      "copper": 15
+      "copper": 15,
+      "id": "modern-luggage-storage"
     },
     {
       "category": "service",
@@ -647,7 +696,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Lavage et séchage du linge.",
         "en": "Washing and drying laundry."
       },
-      "copper": 12
+      "copper": 12,
+      "id": "modern-laundry"
     },
     {
       "category": "service",
@@ -659,7 +709,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Connexion au réseau local.",
         "en": "Local network access."
       },
-      "copper": 30
+      "copper": 30,
+      "id": "modern-internet-access"
     },
     {
       "category": "service",
@@ -671,7 +722,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Transport vers un point convenu.",
         "en": "Transport to an agreed stop."
       },
-      "copper": 10
+      "copper": 10,
+      "id": "modern-shuttle"
     },
     {
       "category": "meal",
@@ -684,7 +736,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Crisp leaves and dressing."
       },
       "copper": 18,
-      "course": "starter"
+      "course": "starter",
+      "id": "modern-green-salad"
     },
     {
       "category": "meal",
@@ -697,7 +750,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Daily blended soup."
       },
       "copper": 22,
-      "course": "starter"
+      "course": "starter",
+      "id": "modern-cream-soup"
     },
     {
       "category": "meal",
@@ -710,7 +764,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Airy chocolate dessert."
       },
       "copper": 24,
-      "course": "dessert"
+      "course": "dessert",
+      "id": "modern-chocolate-mousse"
     },
     {
       "category": "meal",
@@ -723,7 +778,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Mixed fresh fruit."
       },
       "copper": 18,
-      "course": "dessert"
+      "course": "dessert",
+      "id": "modern-fruit-salad"
     },
     {
       "category": "drink",
@@ -742,7 +798,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "kinds": [
         "fast-food",
         "restaurant"
-      ]
+      ],
+      "id": "modern-milkshake"
     },
     {
       "category": "drink",
@@ -762,7 +819,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "pmu",
         "bar",
         "restaurant"
-      ]
+      ],
+      "id": "modern-espresso"
     },
     {
       "category": "meal",
@@ -779,7 +837,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "kinds": [
         "food-truck",
         "fast-food"
-      ]
+      ],
+      "id": "modern-fries"
     }
   ],
   "scifi": [
@@ -794,7 +853,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Compact protein-rich portion."
       },
       "copper": 42,
-      "course": "main"
+      "course": "main",
+      "id": "scifi-protein-ration"
     },
     {
       "category": "meal",
@@ -807,7 +867,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Cultivated seasoned algae."
       },
       "copper": 35,
-      "course": "main"
+      "course": "main",
+      "id": "scifi-algae-bowl"
     },
     {
       "category": "meal",
@@ -820,7 +881,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Assembled noodles and hot sauce."
       },
       "copper": 55,
-      "course": "main"
+      "course": "main",
+      "id": "scifi-synthetic-noodles"
     },
     {
       "category": "meal",
@@ -833,7 +895,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Skewer prepared in station kitchens."
       },
       "copper": 18,
-      "course": "main"
+      "course": "main",
+      "id": "scifi-orbital-skewer"
     },
     {
       "category": "meal",
@@ -846,7 +909,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Patty from hydroponic crops."
       },
       "copper": 48,
-      "course": "main"
+      "course": "main",
+      "id": "scifi-hydroponic-patty"
     },
     {
       "category": "drink",
@@ -858,7 +922,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Infusion de café de synthèse.",
         "en": "Synthetic coffee infusion."
       },
-      "copper": 15
+      "copper": 15,
+      "id": "scifi-synthetic-coffee"
     },
     {
       "category": "drink",
@@ -870,7 +935,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Boisson fruitée concentrée.",
         "en": "Concentrated fruit drink."
       },
-      "copper": 9
+      "copper": 9,
+      "id": "scifi-stellar-nectar"
     },
     {
       "category": "drink",
@@ -882,7 +948,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Eau purifiée par filtration.",
         "en": "Purified filtered water."
       },
-      "copper": 12
+      "copper": 12,
+      "id": "scifi-filtered-recycled-water"
     },
     {
       "category": "drink",
@@ -894,7 +961,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Bière brassée en station.",
         "en": "Station-brewed beer."
       },
-      "copper": 24
+      "copper": 24,
+      "id": "scifi-orbital-beer"
     },
     {
       "category": "drink",
@@ -906,7 +974,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Boisson enrichie en électrolytes.",
         "en": "Electrolyte-enriched drink."
       },
-      "copper": 5
+      "copper": 5,
+      "id": "scifi-ionic-drink"
     },
     {
       "category": "room",
@@ -919,7 +988,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Ventilated individual capsule."
       },
       "copper": 45,
-      "capacity": 1
+      "capacity": 1,
+      "id": "scifi-sleeping-pod"
     },
     {
       "category": "room",
@@ -932,7 +1002,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Insulated cabin with bed."
       },
       "copper": 100,
-      "capacity": 1
+      "capacity": 1,
+      "id": "scifi-standard-cabin"
     },
     {
       "category": "room",
@@ -945,7 +1016,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Two beds and storage."
       },
       "copper": 170,
-      "capacity": 2
+      "capacity": 2,
+      "id": "scifi-double-cabin"
     },
     {
       "category": "room",
@@ -958,7 +1030,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Self-contained sleep module."
       },
       "copper": 75,
-      "capacity": 1
+      "capacity": 1,
+      "id": "scifi-sleep-module"
     },
     {
       "category": "room",
@@ -971,7 +1044,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Spacious cabin with a view."
       },
       "copper": 280,
-      "capacity": 2
+      "capacity": 2,
+      "id": "scifi-panoramic-suite"
     },
     {
       "category": "service",
@@ -983,7 +1057,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Recharge d’un équipement compatible.",
         "en": "Charging compatible equipment."
       },
-      "copper": 20
+      "copper": 20,
+      "id": "scifi-energy-charging"
     },
     {
       "category": "service",
@@ -995,7 +1070,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Cycle de douche à eau recyclée.",
         "en": "Recycled-water shower cycle."
       },
-      "copper": 15
+      "copper": 15,
+      "id": "scifi-recycled-shower"
     },
     {
       "category": "service",
@@ -1007,7 +1083,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Casier verrouillé.",
         "en": "Locked storage locker."
       },
-      "copper": 12
+      "copper": 12,
+      "id": "scifi-secure-storage"
     },
     {
       "category": "service",
@@ -1019,7 +1096,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Place d’amarrage temporaire.",
         "en": "Temporary docking space."
       },
-      "copper": 30
+      "copper": 30,
+      "id": "scifi-docking"
     },
     {
       "category": "service",
@@ -1031,7 +1109,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Contrôle de fonctionnement d’un équipement.",
         "en": "Equipment function check."
       },
-      "copper": 10
+      "copper": 10,
+      "id": "scifi-equipment-diagnostics"
     },
     {
       "category": "meal",
@@ -1044,7 +1123,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Broth from station-grown vegetables."
       },
       "copper": 14,
-      "course": "starter"
+      "course": "starter",
+      "id": "scifi-hydroponic-broth"
     },
     {
       "category": "meal",
@@ -1057,7 +1137,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Seasoned fresh algae."
       },
       "copper": 20,
-      "course": "starter"
+      "course": "starter",
+      "id": "scifi-algae-salad"
     },
     {
       "category": "meal",
@@ -1070,7 +1151,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Airy synthetic dessert."
       },
       "copper": 19,
-      "course": "dessert"
+      "course": "dessert",
+      "id": "scifi-synthetic-mousse"
     },
     {
       "category": "meal",
@@ -1083,7 +1165,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Fruit grown in an orbital greenhouse."
       },
       "copper": 25,
-      "course": "dessert"
+      "course": "dessert",
+      "id": "scifi-hydroponic-fruit"
     },
     {
       "category": "drink",
@@ -1098,7 +1181,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "copper": 30,
       "kinds": [
         "oxygen-bar"
-      ]
+      ],
+      "id": "scifi-flavored-oxygen"
     },
     {
       "category": "service",
@@ -1113,7 +1197,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "copper": 45,
       "themes": [
         "robotic"
-      ]
+      ],
+      "id": "scifi-robotic-assistance"
     }
   ],
   "postapo": [
@@ -1128,7 +1213,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Reheated mixed canned goods."
       },
       "copper": 42,
-      "course": "main"
+      "course": "main",
+      "id": "postapo-canned-stew"
     },
     {
       "category": "meal",
@@ -1141,7 +1227,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Grain patty cooked on a plate."
       },
       "copper": 35,
-      "course": "main"
+      "course": "main",
+      "id": "postapo-grain-patty"
     },
     {
       "category": "meal",
@@ -1154,7 +1241,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Edible roots in broth."
       },
       "copper": 55,
-      "course": "starter"
+      "course": "starter",
+      "id": "postapo-root-soup"
     },
     {
       "category": "meal",
@@ -1167,7 +1255,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Beans warmed with spices."
       },
       "copper": 18,
-      "course": "main"
+      "course": "main",
+      "id": "postapo-spiced-beans"
     },
     {
       "category": "meal",
@@ -1180,7 +1269,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Hot portion of provisions."
       },
       "copper": 48,
-      "course": "main"
+      "course": "main",
+      "id": "postapo-hot-ration"
     },
     {
       "category": "drink",
@@ -1192,7 +1282,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Eau traitée par filtration.",
         "en": "Water treated by filtration."
       },
-      "copper": 15
+      "copper": 15,
+      "id": "postapo-filtered-water"
     },
     {
       "category": "drink",
@@ -1204,7 +1295,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Plantes comestibles infusées.",
         "en": "Infused edible plants."
       },
-      "copper": 9
+      "copper": 9,
+      "id": "postapo-wild-infusion"
     },
     {
       "category": "drink",
@@ -1216,7 +1308,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Fermentation artisanale.",
         "en": "Homemade fermented drink."
       },
-      "copper": 12
+      "copper": 12,
+      "id": "postapo-fermented-drink"
     },
     {
       "category": "drink",
@@ -1228,7 +1321,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Substitut torréfié du café.",
         "en": "Roasted coffee substitute."
       },
-      "copper": 24
+      "copper": 24,
+      "id": "postapo-coffee-substitute"
     },
     {
       "category": "drink",
@@ -1240,7 +1334,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Jus préparé à partir de réserves.",
         "en": "Juice prepared from supplies."
       },
-      "copper": 5
+      "copper": 5,
+      "id": "postapo-salvaged-juice"
     },
     {
       "category": "room",
@@ -1253,7 +1348,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Bed in a shared area."
       },
       "copper": 15,
-      "capacity": 6
+      "capacity": 6,
+      "id": "postapo-shared-bunk"
     },
     {
       "category": "room",
@@ -1266,7 +1362,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Bunk behind protective barriers."
       },
       "copper": 30,
-      "capacity": 1
+      "capacity": 1,
+      "id": "postapo-protected-bunk"
     },
     {
       "category": "room",
@@ -1279,7 +1376,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Enclosed shelter for one person."
       },
       "copper": 55,
-      "capacity": 1
+      "capacity": 1,
+      "id": "postapo-private-shelter"
     },
     {
       "category": "room",
@@ -1292,7 +1390,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Room furnished with salvage."
       },
       "copper": 80,
-      "capacity": 2
+      "capacity": 2,
+      "id": "postapo-makeshift-room"
     },
     {
       "category": "room",
@@ -1305,7 +1404,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Sheltered space under canvas."
       },
       "copper": 20,
-      "capacity": 2
+      "capacity": 2,
+      "id": "postapo-tent-space"
     },
     {
       "category": "service",
@@ -1317,7 +1417,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Recharge d’une batterie compatible.",
         "en": "Charging a compatible battery."
       },
-      "copper": 20
+      "copper": 20,
+      "id": "postapo-battery-charging"
     },
     {
       "category": "service",
@@ -1329,7 +1430,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Traitement d’une réserve d’eau.",
         "en": "Treatment of a water supply."
       },
-      "copper": 15
+      "copper": 15,
+      "id": "postapo-water-filtration"
     },
     {
       "category": "service",
@@ -1341,7 +1443,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Remise en état d’un objet courant.",
         "en": "Repair of a common item."
       },
-      "copper": 12
+      "copper": 12,
+      "id": "postapo-equipment-repair"
     },
     {
       "category": "service",
@@ -1353,7 +1456,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Dépôt surveillé de matériel.",
         "en": "Guarded equipment storage."
       },
-      "copper": 30
+      "copper": 30,
+      "id": "postapo-storage"
     },
     {
       "category": "service",
@@ -1365,7 +1469,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fr": "Emplacement à l’intérieur du périmètre.",
         "en": "Parking within the perimeter."
       },
-      "copper": 10
+      "copper": 10,
+      "id": "postapo-protected-parking"
     },
     {
       "category": "meal",
@@ -1378,7 +1483,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Light broth from supplies."
       },
       "copper": 8,
-      "course": "starter"
+      "course": "starter",
+      "id": "postapo-clear-broth"
     },
     {
       "category": "meal",
@@ -1391,7 +1497,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Small portion of preserved vegetables."
       },
       "copper": 12,
-      "course": "starter"
+      "course": "starter",
+      "id": "postapo-canned-vegetables"
     },
     {
       "category": "meal",
@@ -1404,7 +1511,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Portion of dried fruit."
       },
       "copper": 14,
-      "course": "dessert"
+      "course": "dessert",
+      "id": "postapo-dried-fruit"
     },
     {
       "category": "meal",
@@ -1417,7 +1525,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "en": "Long-life dry biscuit."
       },
       "copper": 9,
-      "course": "dessert"
+      "course": "dessert",
+      "id": "postapo-ration-biscuit"
     },
     {
       "category": "service",
@@ -1433,7 +1542,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "themes": [
         "bunker",
         "nuclear-winter"
-      ]
+      ],
+      "id": "postapo-filter-check"
     },
     {
       "category": "drink",
@@ -1448,7 +1558,8 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "copper": 11,
       "themes": [
         "verdant"
-      ]
+      ],
+      "id": "postapo-fictional-ivy-infusion"
     }
   ]
 };
@@ -1513,210 +1624,341 @@ export const formulaNames={
 
 export const preferredThemes:Readonly<Partial<Record<TavernTheme,readonly string[]>>>={
   "medieval": [
-    "Ragoût de gibier",
-    "Bière brune",
-    "Chambre simple"
+    "fantasy-game-stew",
+    "fantasy-dark-ale",
+    "fantasy-single-room",
+    "modern-single-room"
   ],
   "viking": [
-    "Galette de seigle",
-    "Hydromel",
-    "Truite rôtie"
+    "fantasy-rye-flatbread",
+    "fantasy-mead",
+    "fantasy-roast-trout"
   ],
   "gladiator": [
-    "Pain et fromage",
-    "Vin épicé",
-    "Poulet aux herbes"
+    "fantasy-bread-and-cheese",
+    "fantasy-spiced-wine",
+    "fantasy-herb-chicken"
   ],
   "desert": [
-    "Tisane",
-    "Soupe de lentilles",
-    "Pain et fromage"
+    "fantasy-herbal-tea",
+    "fantasy-lentil-soup",
+    "fantasy-bread-and-cheese"
   ],
   "asian": [
-    "Riz aux légumes",
-    "Tisane",
-    "Soupe de légumes"
+    "fantasy-vegetable-rice",
+    "fantasy-herbal-tea",
+    "fantasy-vegetable-soup"
   ],
   "aztec": [
-    "Poulet aux herbes",
-    "Jus de baies"
+    "fantasy-herb-chicken",
+    "fantasy-berry-juice"
   ],
   "pirate": [
-    "Rhum ambré",
-    "Truite rôtie",
-    "Lit en dortoir"
+    "fantasy-amber-rum",
+    "fantasy-roast-trout",
+    "fantasy-dormitory-bed"
   ],
   "dwarven": [
-    "Bière brune",
-    "Affûtage",
-    "Ragoût de gibier"
+    "fantasy-dark-ale",
+    "fantasy-sharpening",
+    "fantasy-game-stew"
   ],
   "elven": [
-    "Tisane",
-    "Tourte aux champignons",
-    "Poires au miel"
+    "fantasy-herbal-tea",
+    "fantasy-mushroom-pie",
+    "fantasy-honey-pears"
   ],
   "gothic": [
-    "Vin épicé",
-    "Ragoût de gibier",
-    "Alcôve privée"
+    "fantasy-spiced-wine",
+    "fantasy-game-stew",
+    "fantasy-private-alcove"
   ],
   "steampunk": [
-    "Cidre",
-    "Bière brune",
-    "Réparation de vêtements"
+    "fantasy-cider",
+    "fantasy-dark-ale",
+    "fantasy-clothing-repairs"
   ],
   "barbarian": [
-    "Galette de seigle",
-    "Ragoût de gibier",
-    "Hydromel"
+    "fantasy-rye-flatbread",
+    "fantasy-game-stew",
+    "fantasy-mead"
   ],
   "metropolis": [
-    "Espresso",
-    "Salade composée",
-    "Accès internet"
+    "modern-espresso",
+    "modern-mixed-salad",
+    "modern-internet-access"
   ],
   "industrial": [
-    "Sandwich grillé",
-    "Café",
-    "Parking"
+    "modern-grilled-sandwich",
+    "modern-coffee",
+    "modern-parking"
   ],
   "1920s": [
-    "Cocktail sans alcool",
-    "Mousse au chocolat",
-    "Suite"
+    "modern-mocktail",
+    "modern-chocolate-mousse",
+    "modern-suite"
   ],
   "1950s": [
-    "Milkshake",
-    "Burger maison",
-    "Frites"
+    "modern-milkshake",
+    "modern-house-burger",
+    "modern-fries"
   ],
   "1980s": [
-    "Pizza",
-    "Limonade",
-    "Burger maison"
+    "modern-pizza",
+    "modern-lemonade",
+    "modern-house-burger"
   ],
   "1990s": [
-    "Pizza",
-    "Thé glacé",
-    "Sandwich grillé"
+    "modern-pizza",
+    "modern-iced-tea",
+    "modern-grilled-sandwich"
   ],
   "2000s": [
-    "Pâtes du jour",
-    "Cocktail sans alcool",
-    "Accès internet"
+    "modern-daily-pasta",
+    "modern-mocktail",
+    "modern-internet-access"
   ],
   "detective": [
-    "Café",
-    "Espresso",
-    "Chambre simple"
+    "modern-coffee",
+    "modern-espresso",
+    "fantasy-single-room",
+    "modern-single-room"
   ],
   "espionage": [
-    "Espresso",
-    "Consigne",
-    "Suite"
+    "modern-espresso",
+    "modern-luggage-storage",
+    "postapo-storage",
+    "modern-suite"
   ],
   "mafia": [
-    "Pâtes du jour",
-    "Espresso",
-    "Mousse au chocolat"
+    "modern-daily-pasta",
+    "modern-espresso",
+    "modern-chocolate-mousse"
   ],
   "asteroid": [
-    "Ration protéinée",
-    "Eau recyclée filtrée",
-    "Diagnostic d'équipement"
+    "scifi-protein-ration",
+    "scifi-filtered-recycled-water",
+    "scifi-equipment-diagnostics"
   ],
   "alien": [
-    "Bol d'algues",
-    "Nectar stellaire",
-    "Fruit hydroponique"
+    "scifi-algae-bowl",
+    "scifi-stellar-nectar",
+    "scifi-hydroponic-fruit"
   ],
   "galactic": [
-    "Brochette orbitale",
-    "Bière orbitale",
-    "Suite panoramique"
+    "scifi-orbital-skewer",
+    "scifi-orbital-beer",
+    "scifi-panoramic-suite"
   ],
   "robotic": [
-    "Assistance robotique",
-    "Recharge énergétique",
-    "Café synthétique"
+    "scifi-robotic-assistance",
+    "scifi-energy-charging",
+    "scifi-synthetic-coffee"
   ],
   "cyberspace": [
-    "Boisson ionique",
-    "Recharge énergétique",
-    "Module de sommeil"
+    "scifi-ionic-drink",
+    "scifi-energy-charging",
+    "scifi-sleep-module"
   ],
   "organic": [
-    "Fruit hydroponique",
-    "Bol d'algues",
-    "Nectar stellaire"
+    "scifi-hydroponic-fruit",
+    "scifi-algae-bowl",
+    "scifi-stellar-nectar"
   ],
   "cyberpunk": [
-    "Nouilles de synthèse",
-    "Boisson ionique",
-    "Diagnostic d'équipement"
+    "scifi-synthetic-noodles",
+    "scifi-ionic-drink",
+    "scifi-equipment-diagnostics"
   ],
   "wasteland": [
-    "Eau filtrée",
-    "Ration chaude",
-    "Réparation de matériel"
+    "postapo-filtered-water",
+    "postapo-hot-ration",
+    "postapo-equipment-repair"
   ],
   "verdant": [
-    "Infusion sauvage",
-    "Soupe de racines",
-    "Fruits séchés"
+    "postapo-wild-infusion",
+    "postapo-root-soup",
+    "postapo-dried-fruit"
   ],
   "glacial": [
-    "Bouillon clair",
-    "Ration chaude",
-    "Couchette protégée"
+    "postapo-clear-broth",
+    "postapo-hot-ration",
+    "postapo-protected-bunk"
   ],
   "nuclear-winter": [
-    "Contrôle des filtres",
-    "Filtration d'eau",
-    "Ration chaude"
+    "postapo-filter-check",
+    "postapo-water-filtration",
+    "postapo-hot-ration"
   ],
   "zombie": [
-    "Couchage collectif",
-    "Ration chaude",
-    "Stationnement protégé"
+    "postapo-shared-bunk",
+    "postapo-hot-ration",
+    "postapo-protected-parking"
   ],
   "scrap": [
-    "Réparation de matériel",
-    "Recharge de batterie",
-    "Café de substitution"
+    "postapo-equipment-repair",
+    "postapo-battery-charging",
+    "postapo-coffee-substitute"
   ],
   "underground": [
-    "Consigne",
-    "Couchette protégée",
-    "Eau filtrée"
+    "modern-luggage-storage",
+    "postapo-storage",
+    "postapo-protected-bunk",
+    "postapo-filtered-water"
   ],
   "bunker": [
-    "Contrôle des filtres",
-    "Abri individuel",
-    "Ration chaude"
+    "postapo-filter-check",
+    "postapo-private-shelter",
+    "postapo-hot-ration"
   ],
   "rustic": [
-    "Bière brune",
-    "Ragoût de gibier"
+    "fantasy-dark-ale",
+    "fantasy-game-stew"
   ],
   "noble": [
-    "Suite de voyage",
-    "Vin épicé"
+    "fantasy-traveler-s-suite",
+    "fantasy-spiced-wine"
   ],
   "shadow": [
-    "Alcôve privée",
-    "Tisane"
+    "fantasy-private-alcove",
+    "fantasy-herbal-tea"
   ],
   "scifi": [
-    "Bière orbitale",
-    "Cabine standard"
+    "scifi-orbital-beer",
+    "scifi-standard-cabin"
   ]
 };
 
 export const preferredKinds:Partial<Record<TavernKind,readonly string[]>>={
- tavern:["Ragoût de gibier","Hydromel","Bière brune"],inn:["Lit en dortoir","Chambre double","Bain chaud"],relay:["Lit en dortoir","Écurie"],"nomad-camp":["Lit en dortoir","Pain et fromage"],bar:["Café","Bière pression","Cocktail sans alcool"],restaurant:["Poulet rôti","Pâtes du jour","Mousse au chocolat"],pmu:["Café","Espresso","Bière pression"],pub:["Bière pression","Burger maison"],"station-tavern":["Bière orbitale","Brochette orbitale"],cantina:["Nouilles de synthèse","Nectar stellaire"],"space-bar":["Bière orbitale","Boisson ionique"],"orbital-restaurant":["Brochette orbitale","Fruit hydroponique"],"orbital-diner":["Nouilles de synthèse","Galette hydroponique"],stand:["Ration protéinée","Boisson ionique"],mess:["Ration protéinée","Eau recyclée filtrée"],"wreck-bar":["Boisson fermentée","Café de substitution"],"trading-post":["Consigne","Réparation de matériel","Filtration d'eau"],
- "pod-hotel":["Capsule de repos","Module de sommeil"],hotel:["Chambre simple","Chambre double","Suite","Chambre familiale"],"orbital-relay":["Cabine standard","Module de sommeil","Amarrage","Recharge énergétique"],brewery:["Bière brune","Hydromel"],"potion-bar":["Élixir pétillant","Tisane"],"food-truck":["Burger maison","Sandwich grillé","Frites"],"fast-food":["Burger maison","Frites","Milkshake"],"oxygen-bar":["Oxygène aromatisé","Boisson ionique"],"fortified-gas-station":["Recharge de batterie","Stationnement protégé","Réparation de matériel"],"shelter-canteen":["Ration chaude","Bouillon clair"],"relay-camp":["Place sous tente","Couchage collectif"]
+  "tavern": [
+    "fantasy-game-stew",
+    "fantasy-mead",
+    "fantasy-dark-ale"
+  ],
+  "inn": [
+    "fantasy-dormitory-bed",
+    "fantasy-double-room",
+    "modern-double-room",
+    "fantasy-hot-bath"
+  ],
+  "relay": [
+    "fantasy-dormitory-bed",
+    "fantasy-stabling"
+  ],
+  "nomad-camp": [
+    "fantasy-dormitory-bed",
+    "fantasy-bread-and-cheese"
+  ],
+  "bar": [
+    "modern-coffee",
+    "modern-draft-beer",
+    "modern-mocktail"
+  ],
+  "restaurant": [
+    "modern-roast-chicken",
+    "modern-daily-pasta",
+    "modern-chocolate-mousse"
+  ],
+  "pmu": [
+    "modern-coffee",
+    "modern-espresso",
+    "modern-draft-beer"
+  ],
+  "pub": [
+    "modern-draft-beer",
+    "modern-house-burger"
+  ],
+  "station-tavern": [
+    "scifi-orbital-beer",
+    "scifi-orbital-skewer"
+  ],
+  "cantina": [
+    "scifi-synthetic-noodles",
+    "scifi-stellar-nectar"
+  ],
+  "space-bar": [
+    "scifi-orbital-beer",
+    "scifi-ionic-drink"
+  ],
+  "orbital-restaurant": [
+    "scifi-orbital-skewer",
+    "scifi-hydroponic-fruit"
+  ],
+  "orbital-diner": [
+    "scifi-synthetic-noodles",
+    "scifi-hydroponic-patty"
+  ],
+  "stand": [
+    "scifi-protein-ration",
+    "scifi-ionic-drink"
+  ],
+  "mess": [
+    "scifi-protein-ration",
+    "scifi-filtered-recycled-water"
+  ],
+  "wreck-bar": [
+    "postapo-fermented-drink",
+    "postapo-coffee-substitute"
+  ],
+  "trading-post": [
+    "modern-luggage-storage",
+    "postapo-storage",
+    "postapo-equipment-repair",
+    "postapo-water-filtration"
+  ],
+  "pod-hotel": [
+    "scifi-sleeping-pod",
+    "scifi-sleep-module"
+  ],
+  "hotel": [
+    "fantasy-single-room",
+    "modern-single-room",
+    "fantasy-double-room",
+    "modern-double-room",
+    "modern-suite",
+    "modern-family-room"
+  ],
+  "orbital-relay": [
+    "scifi-standard-cabin",
+    "scifi-sleep-module",
+    "scifi-docking",
+    "scifi-energy-charging"
+  ],
+  "brewery": [
+    "fantasy-dark-ale",
+    "fantasy-mead"
+  ],
+  "potion-bar": [
+    "fantasy-sparkling-elixir",
+    "fantasy-herbal-tea"
+  ],
+  "food-truck": [
+    "modern-house-burger",
+    "modern-grilled-sandwich",
+    "modern-fries"
+  ],
+  "fast-food": [
+    "modern-house-burger",
+    "modern-fries",
+    "modern-milkshake"
+  ],
+  "oxygen-bar": [
+    "scifi-flavored-oxygen",
+    "scifi-ionic-drink"
+  ],
+  "fortified-gas-station": [
+    "postapo-battery-charging",
+    "postapo-protected-parking",
+    "postapo-equipment-repair"
+  ],
+  "shelter-canteen": [
+    "postapo-hot-ration",
+    "postapo-clear-broth"
+  ],
+  "relay-camp": [
+    "postapo-tent-space",
+    "postapo-shared-bunk"
+  ]
 };
 
 export const comfort:Record<Tavern["standing"],Localized>={
@@ -1725,3 +1967,30 @@ export const comfort:Record<Tavern["standing"],Localized>={
  standard:{fr:"Présentation soignée et régulière.",en:"Careful and consistent presentation."},
  luxury:{fr:"Finition raffinée et attention particulière au confort.",en:"Refined finish and special attention to comfort."}
 };
+
+export const formulaIds={
+  "fantasy": [
+    "fantasy-formula-traveler-s-set-menu",
+    "fantasy-formula-daily-set-menu",
+    "fantasy-formula-hearth-feast",
+    "fantasy-formula-market-set-menu"
+  ],
+  "modern": [
+    "modern-formula-daily-set-menu",
+    "modern-formula-lunch-special",
+    "modern-formula-express-set-menu",
+    "modern-formula-chef-s-set-menu"
+  ],
+  "scifi": [
+    "scifi-formula-orbital-set-menu",
+    "scifi-formula-transit-set-menu",
+    "scifi-formula-crew-set-menu",
+    "scifi-formula-galactic-set-menu"
+  ],
+  "postapo": [
+    "postapo-formula-shelter-set-menu",
+    "postapo-formula-survival-set-menu",
+    "postapo-formula-complete-ration",
+    "postapo-formula-convoy-set-menu"
+  ]
+} as const;

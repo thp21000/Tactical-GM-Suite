@@ -607,7 +607,8 @@ export const questData={
       "reward": {
         "fr": "Un service et une récompense négociée",
         "en": "A service and a negotiated reward"
-      }
+      },
+      "rumorId": "fantasy-1"
     },
     {
       "id": "fantasy-2",
@@ -624,13 +625,14 @@ export const questData={
         "en": "Inspect the fields. Confirm the facts and report to the patron."
       },
       "secret": {
-        "fr": "Une source d’eau a été contaminée par une créature.",
-        "en": "A creature contaminated a water source."
+        "fr": "La récolte est réellement faible, mais une sécheresse ordinaire en est responsable.",
+        "en": "The harvest really is poor, but an ordinary drought is responsible."
       },
       "reward": {
         "fr": "Des provisions et une récompense négociée",
         "en": "Supplies and a negotiated reward"
-      }
+      },
+      "rumorId": "fantasy-2"
     },
     {
       "id": "fantasy-3",
@@ -653,7 +655,8 @@ export const questData={
       "reward": {
         "fr": "Une information utile et une récompense négociée",
         "en": "Useful information and a negotiated reward"
-      }
+      },
+      "rumorId": "fantasy-3"
     },
     {
       "id": "fantasy-4",
@@ -676,7 +679,8 @@ export const questData={
       "reward": {
         "fr": "Un hébergement ou une récompense négociée",
         "en": "Accommodation or a negotiated reward"
-      }
+      },
+      "rumorId": "fantasy-4"
     }
   ],
   "modern": [
@@ -695,13 +699,14 @@ export const questData={
         "en": "Find the former employee. Confirm the facts and report to the patron."
       },
       "secret": {
-        "fr": "Une copie existe chez un ancien employé.",
-        "en": "A former employee has a copy."
+        "fr": "Le dossier n’a pas disparu : il a été déplacé et correctement archivé.",
+        "en": "The file is not missing: it was moved and properly archived."
       },
       "reward": {
         "fr": "Un service et une récompense négociée",
         "en": "A service and a negotiated reward"
-      }
+      },
+      "rumorId": "modern-1"
     },
     {
       "id": "modern-2",
@@ -724,7 +729,8 @@ export const questData={
       "reward": {
         "fr": "Des provisions et une récompense négociée",
         "en": "Supplies and a negotiated reward"
-      }
+      },
+      "rumorId": "modern-2"
     },
     {
       "id": "modern-3",
@@ -747,7 +753,8 @@ export const questData={
       "reward": {
         "fr": "Une information utile et une récompense négociée",
         "en": "Useful information and a negotiated reward"
-      }
+      },
+      "rumorId": "modern-3"
     },
     {
       "id": "modern-4",
@@ -770,7 +777,8 @@ export const questData={
       "reward": {
         "fr": "Un hébergement ou une récompense négociée",
         "en": "Accommodation or a negotiated reward"
-      }
+      },
+      "rumorId": "modern-4"
     }
   ],
   "scifi": [
@@ -795,7 +803,8 @@ export const questData={
       "reward": {
         "fr": "Un service et une récompense négociée",
         "en": "A service and a negotiated reward"
-      }
+      },
+      "rumorId": "scifi-1"
     },
     {
       "id": "scifi-2",
@@ -812,13 +821,14 @@ export const questData={
         "en": "Identify its origin. Confirm the facts and report to the patron."
       },
       "secret": {
-        "fr": "Elle contient des archives de navigation.",
-        "en": "It contains navigation records."
+        "fr": "La capsule est en réalité un leurre de navigation, sans archives.",
+        "en": "The pod is actually a navigation decoy with no records."
       },
       "reward": {
         "fr": "Des provisions et une récompense négociée",
         "en": "Supplies and a negotiated reward"
-      }
+      },
+      "rumorId": "scifi-2"
     },
     {
       "id": "scifi-3",
@@ -841,7 +851,8 @@ export const questData={
       "reward": {
         "fr": "Une information utile et une récompense négociée",
         "en": "Useful information and a negotiated reward"
-      }
+      },
+      "rumorId": "scifi-3"
     },
     {
       "id": "scifi-4",
@@ -864,7 +875,8 @@ export const questData={
       "reward": {
         "fr": "Un hébergement ou une récompense négociée",
         "en": "Accommodation or a negotiated reward"
-      }
+      },
+      "rumorId": "scifi-4"
     }
   ],
   "postapo": [
@@ -883,13 +895,14 @@ export const questData={
         "en": "Inspect the supply. Confirm the facts and report to the patron."
       },
       "secret": {
-        "fr": "L’eau doit être analysée avant utilisation.",
-        "en": "The water must be tested before use."
+        "fr": "La citerne existe, mais elle est vide.",
+        "en": "The cistern exists, but it is empty."
       },
       "reward": {
         "fr": "Un service et une récompense négociée",
         "en": "A service and a negotiated reward"
-      }
+      },
+      "rumorId": "postapo-1"
     },
     {
       "id": "postapo-2",
@@ -912,7 +925,8 @@ export const questData={
       "reward": {
         "fr": "Des provisions et une récompense négociée",
         "en": "Supplies and a negotiated reward"
-      }
+      },
+      "rumorId": "postapo-2"
     },
     {
       "id": "postapo-3",
@@ -935,7 +949,8 @@ export const questData={
       "reward": {
         "fr": "Une information utile et une récompense négociée",
         "en": "Useful information and a negotiated reward"
-      }
+      },
+      "rumorId": "postapo-3"
     },
     {
       "id": "postapo-4",
@@ -958,7 +973,8 @@ export const questData={
       "reward": {
         "fr": "Un hébergement ou une récompense négociée",
         "en": "Accommodation or a negotiated reward"
-      }
+      },
+      "rumorId": "postapo-4"
     }
   ]
 } as const;

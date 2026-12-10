@@ -1281,3 +1281,59 @@ test("player tavern entry points do not statically load private generator librar
  assert.ok(!modules.some(p=>/\/tavern\/generators\//.test(p)),modules.filter(p=>/\/tavern\/generators\//.test(p)).join(", "));
  assert.ok(!modules.some(p=>/\/tavern\/(TavernWorkspace|TavernWizard|TavernNpcList|TavernLife|TavernImmersion|TavernGames)\.tsx$/.test(p)));
 });
+
+test("tavern generator catalogues have stable IDs, valid translations, preferences and compatible pools",async()=>{
+ const {menuData,formulaIds,formulaNames,preferredKinds,preferredThemes}=await import("../src/features/tavern/generators/menu.ts");
+ const {themeData}=await import("../src/features/tavern/generators/establishments.ts");
+ const {rumorData,questData}=await import("../src/features/tavern/generators/narrative.ts");
+ const {eras,kinds}=await import("../src/features/tavern/tavernModel.ts");
+ const {tavernThemes}=await import("../src/features/tavern/tavernMediaModel.ts");
+ const {weightedPick}=await import("../src/features/tavern/generators/types.ts");
+ const all=Object.values(menuData).flat(),ids=new Set(all.map(r=>r.id));
+ assert.equal(ids.size,111);assert.equal(new Set(Object.values(formulaIds).flat()).size,16);
+ for(const rows of Object.values(menuData))for(const r of rows){assert.match(r.id,/^[a-z0-9-]{1,80}$/);for(const l of ["fr","en"]){assert.ok(r.name[l]?.trim());assert.ok(r.description[l]?.trim());}assert.ok(Number.isFinite(r.copper)&&r.copper>=0);}
+ for(const [key,values] of Object.entries(preferredKinds)){assert.ok(kinds.includes(key));assert.ok(values.length&&values.every(v=>ids.has(v)));}
+ for(const [key,values] of Object.entries(preferredThemes)){assert.ok(tavernThemes.includes(key));assert.ok(values.length&&values.every(v=>ids.has(v)));}
+ for(const [key,theme] of Object.entries(themeData)){assert.equal(new Set(theme.symbols.map(s=>s.fr)).size,theme.symbols.length,key);assert.equal(new Set(theme.symbols.map(s=>s.en)).size,theme.symbols.length,key);}
+ for(const era of eras){
+  assert.equal(formulaIds[era].length,formulaNames[era].fr.length);assert.equal(formulaIds[era].length,formulaNames[era].en.length);
+  for(const q of questData[era]){const r=rumorData[era].find(r=>r.id===q.rumorId);assert.ok(r);assert.deepEqual(q.secret,r.secret);}
+  for(const course of ["starter","main","dessert"])assert.ok(menuData[era].some(r=>r.category==="meal"&&r.course===course));
+ }
+ assert.equal(weightedPick(["a","b"],v=>v==="a"?1:4,()=>.5),"b");assert.throws(()=>weightedPick(["a"],()=>0,()=>0));assert.throws(()=>weightedPick(["a"],()=>1,()=>NaN));
+});
+test("tavern generation prevents duplicates across languages, protects linked formulas, and applies economy only to new items",async()=>{
+ const {createTavern,createTavernItem,normalizeTavernLibrary,formulaAvailable,publicTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const {contextualMenuItem}=await import("../src/features/tavern/generators/menuGenerator.ts");
+ const {menuData}=await import("../src/features/tavern/generators/menu.ts");
+ const {makeMenu,priceOrder}=await import("../src/features/tavern/tavernTransport.ts");
+ const place=createTavern("Inn","po","inn");
+ const first=contextualMenuItem(place,"drink","fr",()=>0,"a");
+ place.items=[first];const second=contextualMenuItem(place,"drink","en",()=>0,"b");assert.notEqual(first.generatorId,second.generatorId);
+ const more=contextualMenuItem({...place,items:[],economy:{priceMultiplier:2,customHundredthsPerCopper:10,formulaDiscount:10}},"drink","fr",()=>0,"c");assert.equal(more.price,first.price*2);
+ const exhausted={...place,items:menuData.fantasy.filter(r=>r.category==="drink").map((r,i)=>({...createTavernItem(r.name.en,"drink","d"+i),generatorId:r.id,available:false}))};
+ assert.throws(()=>contextualMenuItem(exhausted,"drink","fr",()=>0,"x"),/generatorExhausted/);
+ assert.throws(()=>contextualMenuItem(exhausted,"formula","fr",()=>0,"x"),/generatorUnavailable/);
+ place.items=[...["starter","main","dessert"].map((mealCourse,i)=>({...createTavernItem("Course "+i,"meal","m"+i),mealCourse,price:20})),{...createTavernItem("Drink","drink","d"),price:10}];
+ place.economy={priceMultiplier:1,customHundredthsPerCopper:10,formulaDiscount:20};
+ const formula=contextualMenuItem(place,"formula","fr",()=>0,"f");assert.equal(formula.price,56);assert.deepEqual(formula.formulaRefs,{starter:"m0",main:"m1",dessert:"m2",beverage:"d"});
+ place.items.push(formula);assert.ok(formulaAvailable(formula,place.items));
+ assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[place]}).establishments[0],place);
+ assert.equal(publicTavern(place).economy,undefined);assert.equal(publicTavern(place).items.at(-1).formulaRefs,undefined);
+ place.items[0].available=false;assert.equal(formulaAvailable(formula,place.items),false);
+ const menu=makeMenu("room","gm","session",place,1000);assert.equal(menu.tavern.items.at(-1).available,false);
+ assert.equal(priceOrder(menu,{v:1,type:"order",room:"room",host:"gm",session:"session",id:"o",at:1000,lines:[{id:"f",quantity:1}]},"p","P",1000),undefined);
+});
+test("tavern linked quests and reproducible NPC descriptions preserve coherent generator data",async()=>{
+ const {createTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const {contextualPerson}=await import("../src/features/tavern/generators/personGenerator.ts");
+ const {contextualRumor,contextualLinkedQuest}=await import("../src/features/tavern/generators/narrativeGenerator.ts");
+ const {emptyLife,normalizeLifeRegister,publicRumorsFor}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const place=createTavern("Inn","po","inn");let seed=123456;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(const lang of ["fr","en"])for(let i=0;i<1000;i++){const person=contextualPerson(place,"visitor",lang,"random",rng,"p");assert.ok(["male","female","neutral"].includes(person.generatorGender));if(/cheveux rasés|shaved hair/.test(person.description))assert.ok(!/mèche indisciplinée|unruly lock|cheveux soigneusement attachés|neatly tied hair/.test(person.description));}
+ const rumor={...contextualRumor(place,"fr",()=>0,"r"),personId:"p",shared:true};
+ const quest=contextualLinkedQuest(place,rumor,"fr","q");assert.equal(quest.rumorId,"r");assert.equal(quest.secret,rumor.secret);
+ const person={...contextualPerson(place,"visitor","fr","female",()=>0,"p"),quests:[quest]};
+ const reg={version:1,establishments:[{...emptyLife("inn"),people:[person],rumors:[rumor]}]};
+ assert.deepEqual(normalizeLifeRegister(reg),reg);assert.ok(!JSON.stringify(publicRumorsFor(reg,"inn")).includes("generatorId"));
+});

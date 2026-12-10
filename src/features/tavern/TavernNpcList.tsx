@@ -9,7 +9,7 @@ import {personRoles,createRumor,MAX_PEOPLE,MAX_RUMORS,type PersonRole,type Taver
 import {createQuest,MAX_QUESTS,type TavernQuest} from "./tavernNpcModel";
 import {newRolePerson,removeNpc} from "./tavernWizardModel";
 import {listSceneTokens,npcTokenUrl,showNpcToken,type SceneTokenOption} from "./tavernNpcScene";
-import {contextualRumor,contextualQuest} from "./generators/narrativeGenerator";
+import {contextualRumor,contextualQuest,contextualLinkedQuest} from "./generators/narrativeGenerator";
 import type {Gender} from "./generators/types";
 import type {Tavern} from "./tavernModel";
 type Run=(change:(e:TavernLifeEntry)=>TavernLifeEntry)=>Promise<boolean>;
@@ -21,7 +21,7 @@ export function TavernNpcList({roomId,available,entry,busy,run,readOnly=false,ta
  const [panel,setPanel]=useState<Panel|null>(null),[filter,setFilter]=useState<"all"|PersonRole>("all"),[error,setError]=useState(""),[notice,setNotice]=useState(""),[placing,setPlacing]=useState(false),[scene,setScene]=useState<SceneTokenOption[]|null>(null),[loading,setLoading]=useState(false);
  const alive=useRef(true),lock=useRef(false),sceneRevision=useRef(0);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;sceneRevision.current++;};},[]);
- const open=(p:Panel|null)=>{sceneRevision.current++;setScene(null);setLoading(false);setError("");setPanel(p);};
+ const open=(p:Panel|null)=>{if(p?.kind==="person")setGender(p.value.generatorGender??"random");sceneRevision.current++;setScene(null);setLoading(false);setError("");setPanel(p);};
  const patch=(p:Partial<TavernPerson>)=>setPanel(d=>d?.kind==="person"?{...d,value:{...d.value,...p}}:d);
  const patchRumor=(p:Partial<TavernRumor>)=>setPanel(d=>d?.kind==="rumor"?{...d,value:{...d.value,...p}}:d);
  const patchQuest=(p:Partial<TavernQuest>)=>setPanel(d=>d?.kind==="quest"?{...d,value:{...d.value,...p}}:d);
@@ -42,6 +42,7 @@ export function TavernNpcList({roomId,available,entry,busy,run,readOnly=false,ta
  const renderToken=(p:TavernPerson)=>p.token?<img src={npcTokenUrl(p.token)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"/>:<UserRound size={32}/>;
  const newRumor=(p:TavernPerson,random:boolean)=>open({kind:"rumor",id:p.id,value:{...(random?contextualRumor(tavern,language):createRumor(tr("newRumor"))),personId:p.id}});
  const newQuest=(p:TavernPerson,random:boolean)=>open({kind:"quest",id:p.id,value:random?contextualQuest(tavern,language):createQuest(tr("questNew"))});
+ const linkedRumors=(p:TavernPerson)=>entry.rumors.filter(r=>r.personId===p.id&&!p.quests?.some(q=>q.rumorId===r.id)&&contextualLinkedQuest(tavern,r,language,"preview"));
  return <>
  <section className="core-ws-surface"><div className="core-ws-line"><h2>{tr("wizardPeople")}</h2><small>{entry.people.length}</small></div>
  {!readOnly?<button type="button" disabled={disabled||entry.people.length>=MAX_PEOPLE} onClick={()=>open({kind:"person",value:newRolePerson("visitor",t)})}><Plus size={14}/>{tr("addPerson")}</button>:<p>{tr("npcNoEdit")}</p>}
@@ -58,6 +59,7 @@ export function TavernNpcList({roomId,available,entry,busy,run,readOnly=false,ta
  {panel.section==="rumors"?<><div className="core-ws-actions"><button type="button" disabled={disabled||entry.rumors.length>=MAX_RUMORS} onClick={()=>newRumor(current,false)}><Plus size={14}/>{tr("addRumor")}</button><button type="button" disabled={disabled||entry.rumors.length>=MAX_RUMORS} onClick={()=>newRumor(current,true)}><Dices size={14}/>{tr("generateRumor")}</button></div>
  {entry.rumors.filter(r=>r.personId===current.id).length?entry.rumors.filter(r=>r.personId===current.id).map(r=><article className="tavern-life-card" key={r.id}><strong>{r.title}</strong><p>{r.text}</p><div className="tavern-life-private"><strong>{tr("truth."+r.truth)}</strong><p>{r.secret}</p></div><div className="core-ws-actions"><button type="button" disabled={disabled} onClick={()=>open({kind:"rumor",id:current.id,value:{...r}})}>{tr("edit")}</button><button type="button" disabled={disabled} onClick={()=>{if(window.confirm(tr("lifeDelete")))void act(e=>({...e,rumors:e.rumors.filter(x=>x.id!==r.id)}),panel);}}>{tr("delete")}</button></div></article>):<p>{tr("noRumors")}</p>}</>:<>
  <div className="core-ws-actions"><button type="button" disabled={disabled||(current.quests?.length??0)>=MAX_QUESTS} onClick={()=>newQuest(current,false)}><Plus size={14}/>{tr("questAdd")}</button><button type="button" disabled={disabled||(current.quests?.length??0)>=MAX_QUESTS} onClick={()=>newQuest(current,true)}><Dices size={14}/>{tr("generateQuest")}</button></div>
+ {linkedRumors(current).map(r=><button type="button" key={r.id} disabled={disabled||(current.quests?.length??0)>=MAX_QUESTS} onClick={()=>{const quest=contextualLinkedQuest(tavern,r,language);if(quest)open({kind:"quest",id:current.id,value:quest});}}><Dices size={14}/>{tr("linkedQuest")} : {r.title}</button>)}
  {(current.quests??[]).length?(current.quests??[]).map(q=><article className="tavern-life-card" key={q.id}><div className="core-ws-line"><strong>{q.title}</strong><small>{tr("quest."+q.status)}</small></div><p>{q.objective}</p>{q.reward?<p>{tr("questReward")} : {q.reward}</p>:null}<div className="tavern-life-private">{q.success?<p>{tr("questSuccess")} : {q.success}</p>:null}<p>{q.secret}</p></div><div className="core-ws-actions"><button type="button" disabled={disabled} onClick={()=>open({kind:"quest",id:current.id,value:{...q}})}>{tr("edit")}</button><button type="button" disabled={disabled} onClick={()=>{if(window.confirm(tr("lifeDelete")))void act(e=>({...e,people:e.people.map(p=>p.id===current.id?{...p,quests:(p.quests??[]).filter(x=>x.id!==q.id)}:p)}),panel);}}>{tr("delete")}</button></div></article>):<p>{tr("questEmpty")}</p>}</>}
  {error?<p role="alert" className="core-ws-error">{tr(error)}</p>:null}</div><footer className="tgm-dialog__footer"><button type="button" disabled={disabled} onClick={()=>open(null)}>{tr("wizardBack")}</button></footer></ModalDialog>:null}
  {panel?.kind==="rumor"&&current?<ModalDialog label={tr("npcRumors")} onClose={()=>{if(!disabled)open({kind:"links",id:current.id,section:"rumors"});}}><form onSubmit={e=>{e.preventDefault();save();}}><div className="tgm-dialog__body tavern-form"><TavernRumorFields value={panel.value} tavern={tavern} onPatch={patchRumor} otherShared={entry.rumors.filter(r=>r.shared&&r.id!==panel.value.id).length} error={error}/></div><footer className="tgm-dialog__footer"><button type="button" disabled={disabled} onClick={()=>open({kind:"links",id:current.id,section:"rumors"})}>{tr("cancel")}</button><button type="submit" disabled={disabled||!panel.value.title.trim()||!panel.value.text.trim()}>{tr("save")}</button></footer></form></ModalDialog>:null}

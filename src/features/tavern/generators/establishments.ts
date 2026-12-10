@@ -1364,8 +1364,8 @@ export const themeData={
         "gender": "m"
       },
       {
-        "fr": "Cendre",
-        "en": "Ash",
+        "fr": "Braise",
+        "en": "Ember",
         "gender": "f"
       },
       {

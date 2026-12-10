@@ -3184,5 +3184,14 @@
   "tavern.templateError": "Impossible de lire ou exporter ce fichier d’établissement.",
   "tavern.menuPagination": "Pages de la carte",
   "tavern.previousPage": "Précédent",
-  "tavern.nextPage": "Suivant"
+  "tavern.nextPage": "Suivant",
+  "tavern.generatorExhausted": "Bibliothèque épuisée pour cette catégorie. Ajoutez un article manuellement ou modifiez le contexte.",
+  "tavern.generatorUnavailable": "Impossible de composer une formule avec les articles disponibles. Réactivez un composant ou créez la formule manuellement.",
+  "tavern.linkedQuest": "Générer la quête liée",
+  "tavern.economyProfile": "Profil économique de génération",
+  "tavern.economy.priceMultiplier": "Coefficient des prix",
+  "tavern.economy.customHundredthsPerCopper": "Centièmes de monnaie personnalisée par pièce de cuivre de référence",
+  "tavern.economy.formulaDiscount": "Remise formule (%)",
+  "tavern.economyHint": "S'applique aux futurs tirages uniquement. Les prix existants et les tarifs des formules déjà créées restent inchangés.",
+  "tavern.economyReset": "Rétablir les valeurs par défaut"
 }

@@ -16,8 +16,8 @@ export function contextualPerson(place:Tavern,role:PersonRole,lang:Language,gend
  const opposed=[["Bavard","Réservé"],["Prudent","Impulsif"],["Généreux","Rancunier"],["Méfiant","Curieux"],["Talkative","Reserved"],["Cautious","Impulsive"],["Generous","Resentful"],["Suspicious","Curious"]];
  const two=pick(traits.filter(x=>x!==one&&!opposed.some(pair=>pair.includes(one)&&pair.includes(x))),rng);
  const age=translateList(physical.age,lang,rng),height=translateList(physical.height,lang,rng),build=translateList(physical.build,lang,rng),hair=translateList(physical.hair,lang,rng),eyes=translateList(physical.eyes,lang,rng);
- const appearance=[age+" "+height+", "+build+".",lang==="fr"?"Traits : "+hair+", "+eyes+".":"Features: "+hair+", "+eyes+".",translateList(clothing[era],lang,rng),localized(clothingStanding[place.standing],lang),translateList(physical.detail,lang,rng)].join(" ");
+ const appearance=[age+" "+height+", "+build+".",lang==="fr"?"Traits : "+hair+", "+eyes+".":"Features: "+hair+", "+eyes+".",translateList(clothing[era],lang,rng),localized(clothingStanding[place.standing],lang),pick(physical.detail[lang].filter((_,i)=>i!==0||hair===physical.hair[lang][1]).filter(x=>hair!==physical.hair[lang][3]||x!==physical.detail[lang][4]),rng)].join(" ");
  const staffJob=role==="staff"?(job??pick(staffJobs,rng)):undefined;
  const profession=staffJob?localized(jobLabels[staffJob],lang):pick(data[role==="regular"?"regular":"visitor"][lang==="fr"?0:1].split("|"),rng);
- return {...createPerson(first+" "+surname,id),role,profession,...(staffJob?{staffJob}:{}),personality:one+", "+two,mood:translateList(commonNpc.moods,lang,rng),description:appearance.slice(0,500),secret:pick([...commonNpc.secrets[lang],...eraSecrets[era][lang]],rng)};
+ return {...createPerson(first+" "+surname,id),role,profession,generatorGender:g,...(staffJob?{staffJob}:{}),personality:one+", "+two,mood:translateList(commonNpc.moods,lang,rng),description:appearance.slice(0,500),secret:pick([...commonNpc.secrets[lang],...eraSecrets[era][lang]],rng)};
 }

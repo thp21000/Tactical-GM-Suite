@@ -7,7 +7,7 @@ import {ArrowLeft,ArrowRight,Save,Trash2} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {ModalDialog} from "../../shared/components/ModalDialog";
-import {MAX_ITEMS,categories,eras,kindsForEra,tavernEra,standings,createTavern,formatTavernPrice,type Tavern,type TavernCategory,type TavernEra} from "./tavernModel";
+import {MAX_ITEMS,categories,eras,kindsForEra,tavernEra,standings,createTavern,defaultEconomy,formatTavernPrice,type Tavern,type TavernCategory,type TavernEra} from "./tavernModel";
 import {defaultAppearance,themesForEra,defaultThemeForEra,normalizeAppearance,type TavernTheme} from "./tavernMediaModel";
 import {emptyLife,normalizeLifeRegister,type TavernLifeEntry} from "./tavernLifeModel";
 import {contextualIdentity} from "./generators/identityGenerator";
@@ -39,7 +39,7 @@ export function TavernWizard({roomId,available,initial,initialLife,busy,onCancel
  <label>{tr("era")}<select value={era} onChange={e=>{const next=e.target.value as TavernEra;setEra(next);setKindChosen(false);patch({appearance:{...appearance,theme:defaultThemeForEra(next)}});}}><option value="" disabled>{tr("chooseEra")}</option>{eras.map(k=><option key={k} value={k}>{tr("era."+k)}</option>)}</select></label>
  <label>{tr("kind")}<select disabled={!era} value={validKind?draft.kind:""} onChange={e=>{const kind=e.target.value as Tavern["kind"];if(availableKinds.includes(kind)){patch({kind});setKindChosen(true);}}}><option value="" disabled>{tr("chooseKind")}</option>{availableKinds.map(k=><option key={k} value={k}>{tr("kind."+k)}</option>)}</select></label>
  <label>{tr("standing")}<select value={draft.standing} onChange={e=>patch({standing:e.target.value as Tavern["standing"]})}>{standings.map(k=><option key={k} value={k}>{tr("standing."+k)}</option>)}</select></label>
- <p>{standingData[draft.standing].clientele[language]}</p>
+ <p>{standingData[draft.standing].clientele[language]}</p><details><summary>{tr("economyProfile")}</summary>{(["priceMultiplier","customHundredthsPerCopper","formulaDiscount"] as const).map(key=><label key={key}>{tr("economy."+key)}<input type="number" step="any" min={key==="formulaDiscount"?0:.01} max={key==="customHundredthsPerCopper"?100000:100} value={(draft.economy??defaultEconomy())[key]} onChange={e=>{const value=Number(e.target.value),min=key==="formulaDiscount"?0:.01,max=key==="customHundredthsPerCopper"?100000:100;if(e.target.value!==""&&Number.isFinite(value)&&value>=min&&value<=max)patch({economy:{...(draft.economy??defaultEconomy()),[key]:value}});}}/></label>)}<p>{tr("economyHint")}</p><button type="button" onClick={()=>patch({economy:undefined})}>{tr("economyReset")}</button></details>
  <label>{tr("visualStyle")}<select disabled={!era} value={era?appearance.theme:""} onChange={e=>patch({appearance:{...appearance,theme:e.target.value as TavernTheme}})}><option value="" disabled>{tr("chooseTheme")}</option>{availableThemes.map(k=><option key={k} value={k}>{tr("theme."+k)}</option>)}</select></label>
  {era?<><p>{themeData[appearance.theme].decor[language]}</p><div className="tavern-theme-sample" data-tavern-theme={appearance.theme} data-tavern-standing={draft.standing}><strong>{tr("theme."+appearance.theme)}</strong><small>{tr("standing."+draft.standing)}</small></div></>:null}
  </section>:null}

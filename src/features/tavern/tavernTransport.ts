@@ -64,7 +64,7 @@ export function insertOrder(rows:TavernOrder[],order:TavernOrder,activeSession=o
 
 // A session represents immutable commercial terms. Narrative and presentation
 // updates can reuse it without invalidating carts or unacknowledged orders.
-export function commercialSignature(t:Tavern){return JSON.stringify([t.id,t.currency,[...t.items].sort((a,b)=>a.id.localeCompare(b.id)).map(i=>[i.id,i.name,i.category,i.price,i.available,i.roomCapacity??null,i.mealsIncluded??null,i.mealCourse??null,i.formula??null])]);}
+export function commercialSignature(t:Tavern){t=publicTavern(t);return JSON.stringify([t.id,t.currency,[...t.items].sort((a,b)=>a.id.localeCompare(b.id)).map(i=>[i.id,i.name,i.category,i.price,i.available,i.roomCapacity??null,i.mealsIncluded??null,i.mealCourse??null,i.formula??null])]);}
 export function updatePublicMenu(old:PublicMenu|null,next:PublicMenu,now=Date.now()):PublicMenu{
  if(!old||old.host!==next.host||old.expiresAt<=now)return next;
  if(commercialSignature(old.tavern)!==commercialSignature(next.tavern))return {...next,expiresAt:Math.max(next.expiresAt,old.expiresAt+1)};
