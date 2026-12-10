@@ -81,7 +81,8 @@ export function sampleTavern(t:(key:string)=>string):Tavern{
 export function formulaAvailable(item:TavernItem,items:readonly TavernItem[]):boolean{
  if(!item.available||item.stock===0)return false;
  if(item.category!=="formula"||!item.formulaRefs)return true;
- return formulaCourses.every(course=>{const ref=item.formulaRefs?.[course];if(!ref)return true;const linked=items.find(i=>i.id===ref);return !!linked&&linked.available&&linked.stock!==0&&linked.category===(course==="beverage"?"drink":"meal")&&(course==="beverage"||!linked.mealCourse||linked.mealCourse===course)&&linked.name===item.formula?.[course];});
+ const required=new Map<string,number>();
+ return formulaCourses.every(course=>{const ref=item.formulaRefs?.[course];if(!ref)return true;const linked=items.find(i=>i.id===ref),quantity=(required.get(ref)??0)+1;required.set(ref,quantity);return !!linked&&linked.available&&(linked.stock===undefined||linked.stock>=quantity)&&linked.category===(course==="beverage"?"drink":"meal")&&(course==="beverage"||!linked.mealCourse||linked.mealCourse===course)&&linked.name===item.formula?.[course];});
 }
 export function publicTavern(t:Tavern):Tavern{const {ambience,economy,...visible}=t;void ambience;void economy;return {...visible,items:t.items.map(i=>{const {generatorId,formulaRefs,stock,...item}=i;void generatorId;void formulaRefs;void stock;return {...item,available:formulaAvailable(i,t.items)};})};}
 

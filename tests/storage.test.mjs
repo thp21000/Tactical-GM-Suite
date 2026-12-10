@@ -1447,3 +1447,10 @@ test("commercial statistics separate currencies, refunds, outstanding payments a
  const stats=commercialStats(p,[order,{...order,status:"refunded"},{...order,status:"accepted",currency:"pa"},{...order,tavernId:"other"}],{version:1,bookings:[{tavernId:"inn",currency:"po",total:300,payment:"paid"},{tavernId:"inn",currency:"po",total:50,cancelled:false}]});
  assert.deepEqual(stats.currencies.find(r=>r.currency==="po"),{currency:"po",gross:520,refunds:110,outstanding:50,net:410,paidOrders:1,paidStays:1});assert.equal(stats.currencies.find(r=>r.currency==="pa").outstanding,110);assert.deepEqual(stats.sold,[{id:"a",name:"Tea",quantity:2}]);
 });
+
+ test("formula availability aggregates repeated linked ingredients before publication",async()=>{
+ const {createTavern,createTavernItem,formulaAvailable,publicTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const place=createTavern("Inn","po","inn"),meal={...createTavernItem("Bread","meal","bread"),stock:1},formula={...createTavernItem("Menu","formula","menu"),formula:{starter:"Bread",main:"Bread",dessert:"Cake",beverage:"Tea"},formulaRefs:{starter:"bread",main:"bread"}};
+ place.items=[meal,formula];assert.equal(formulaAvailable(formula,place.items),false);assert.equal(publicTavern(place).items[1].available,false);assert.equal(publicTavern(place).items[0].stock,undefined);
+ assert.equal(formulaAvailable(formula,[{...meal,stock:2},formula]),true);assert.equal(formulaAvailable(formula,[{...meal,stock:undefined},formula]),true);
+ });
