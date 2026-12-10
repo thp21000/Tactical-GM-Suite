@@ -25,7 +25,7 @@ export const formulaCourses=["starter","main","dessert","beverage"] as const;
 export type FormulaCourse=typeof formulaCourses[number];
 export type TavernEconomy={priceMultiplier:number;customHundredthsPerCopper:number;formulaDiscount:number};
 export const defaultEconomy=():TavernEconomy=>({priceMultiplier:1,customHundredthsPerCopper:10,formulaDiscount:10});
-export type TavernItem={generatorId?:string;formulaRefs?:Partial<Record<FormulaCourse,string>>;id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;mealsIncluded?:number;mealCourse?:Exclude<FormulaCourse,"beverage">;formula?:Record<FormulaCourse,string>};
+export type TavernItem={generatorId?:string;formulaRefs?:Partial<Record<FormulaCourse,string>>;id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;roomCount?:number;roomBilling?:"room"|"guest";mealsIncluded?:number;mealCourse?:Exclude<FormulaCourse,"beverage">;formula?:Record<FormulaCourse,string>};
 export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:TavernKind;standing:typeof standings[number];currency:string;items:TavernItem[];economy?:TavernEconomy;appearance?:TavernAppearance;ambience?:TavernAmbience};
 export type TavernLibrary={version:1;establishments:Tavern[]};
 export const MAX_ESTABLISHMENTS=30,MAX_ITEMS=80;
@@ -55,8 +55,9 @@ export function normalizeTavernLibrary(raw:unknown):TavernLibrary{
    const refs:Partial<Record<FormulaCourse,string>>={};if(category==="formula"&&i.formulaRefs!==undefined){const source=obj(i.formulaRefs);for(const course of formulaCourses)if(source[course]!==undefined)refs[course]=validId(source[course]);}
    const mealCourse=category==="meal"&&i.mealCourse!==undefined?choice(i.mealCourse,["starter","main","dessert"] as const):undefined;
    if(category==="room"&&i.roomCapacity!==undefined&&(typeof i.roomCapacity!=="number"||!Number.isInteger(i.roomCapacity)||i.roomCapacity<1||i.roomCapacity>99))throw Error("invalid");
+   if(category==="room"&&((i.roomCount===undefined)!==(i.roomBilling===undefined)||i.roomCount!==undefined&&(typeof i.roomCount!=="number"||!Number.isInteger(i.roomCount)||i.roomCount<1||i.roomCount>99)||i.roomBilling!==undefined&&i.roomBilling!=="room"&&i.roomBilling!=="guest"))throw Error("invalid");
    if(category==="room"&&i.mealsIncluded!==undefined&&(typeof i.mealsIncluded!=="number"||!Number.isInteger(i.mealsIncluded)||i.mealsIncluded<0||i.mealsIncluded>10))throw Error("invalid");
-   return {id:validId(i.id),name:str(i.name,100,true),description:str(i.description,500),category,price:i.price,available:i.available,...(i.generatorId===undefined?{}:{generatorId:validId(i.generatorId)}),...(Object.keys(refs).length?{formulaRefs:refs}:{}),...(mealCourse?{mealCourse}:{}),...(formula?{formula:{starter:str(formula.starter,120,true),main:str(formula.main,120,true),dessert:str(formula.dessert,120,true),beverage:str(formula.beverage,120,true)}}:{}),...(category==="room"?{roomCapacity:(i.roomCapacity as number|undefined)??1,...(i.mealsIncluded?{mealsIncluded:i.mealsIncluded as number}:{})}:{})};
+   return {id:validId(i.id),name:str(i.name,100,true),description:str(i.description,500),category,price:i.price,available:i.available,...(i.generatorId===undefined?{}:{generatorId:validId(i.generatorId)}),...(Object.keys(refs).length?{formulaRefs:refs}:{}),...(mealCourse?{mealCourse}:{}),...(formula?{formula:{starter:str(formula.starter,120,true),main:str(formula.main,120,true),dessert:str(formula.dessert,120,true),beverage:str(formula.beverage,120,true)}}:{}),...(category==="room"?{roomCapacity:(i.roomCapacity as number|undefined)??1,...(i.roomCount===undefined?{}:{roomCount:i.roomCount as number,roomBilling:i.roomBilling as "room"|"guest"}),...(i.mealsIncluded?{mealsIncluded:i.mealsIncluded as number}:{})}:{})};
   }))};
  }))};
 }
@@ -82,3 +83,9 @@ export function formulaAvailable(item:TavernItem,items:readonly TavernItem[]):bo
  return formulaCourses.every(course=>{const ref=item.formulaRefs?.[course];if(!ref)return true;const linked=items.find(i=>i.id===ref);return !!linked&&linked.available&&linked.category===(course==="beverage"?"drink":"meal")&&(course==="beverage"||!linked.mealCourse||linked.mealCourse===course)&&linked.name===item.formula?.[course];});
 }
 export function publicTavern(t:Tavern):Tavern{const {ambience,economy,...visible}=t;void ambience;void economy;return {...visible,items:t.items.map(i=>{const {generatorId,formulaRefs,...item}=i;void generatorId;void formulaRefs;return {...item,available:formulaAvailable(i,t.items)};})};}
+
+// Legacy inventory is measured in units. Explicit room inventory is either whole rooms or shared beds.
+export function roomInventory(item:TavernItem){return item.roomCount===undefined?(item.roomCapacity??1):item.roomBilling==="room"?item.roomCount:item.roomCount*(item.roomCapacity??1);}
+export function roomUnits(item:TavernItem,guests:number){return item.roomBilling==="room"?Math.ceil(guests/(item.roomCapacity??1)):guests;}
+export function roomQuote(item:TavernItem,guests:number,nights:number){return item.price*roomUnits(item,guests)*nights;}
+export function freeRoomGuests(item:TavernItem,units:number){return item.roomBilling==="room"?units*(item.roomCapacity??1):units;}

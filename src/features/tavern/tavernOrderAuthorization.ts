@@ -43,7 +43,7 @@ export function grantOrder(grant:OrderGrant,request:OrderRequest,sender:string,n
  const scoped=scopedCatalog(tavern,person,grant.topic);
  if(!scoped||commercialSignature(scoped)!==grant.signature)return;
  try{const menu={...makeMenu(request.room,grant.host,grant.session,scoped,now),expiresAt:grant.expiresAt};
- return priceOrder(menu,request,sender,name,now);}catch{return;}
+ const order=priceOrder(menu,request,sender,name,now);return order?{...order,personId:person.id,personName:person.name}:undefined;}catch{return;}
 }
 export function publicOrder(menu:PublicMenu,request:OrderRequest,sender:string,name:string,tavern:Tavern,now=Date.now()){
  const scoped=publicCatalog(tavern),published=publicCatalog(menu.tavern);

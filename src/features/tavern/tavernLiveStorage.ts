@@ -5,7 +5,7 @@ import {tavernActiveKey} from "./tavernDialogueModel";
 import {readLifeRegister} from "./tavernLifeStorage";
 import {publicRumorsFor,publicEventsFor} from "./tavernLifeModel";
 import OBR from "@owlbear-rodeo/sdk";
-import {TAVERN_CHANNEL,makeMenu,parseTavernMessage,insertOrder,orderKey,normalizeOrders,updatePublicMenu,acceptPublicMenu,SESSION_MS,type ClosedMenu,type PublicMenu,type TavernOrder,type OrderRequest,type OrderResult,type TavernMessage,type OrderStatus} from "./tavernTransport";
+import {TAVERN_CHANNEL,makeMenu,parseTavernMessage,insertOrder,orderKey,normalizeOrders,transitionOrder,orderResultCanAdvance,updatePublicMenu,acceptPublicMenu,SESSION_MS,type ClosedMenu,type PublicMenu,type TavernOrder,type OrderRequest,type OrderResult,type TavernMessage,type OrderStatus} from "./tavernTransport";
 import {emptyTavernLibrary,normalizeTavernLibrary,tavernStorageKey,type Tavern} from "./tavernModel";
 const prefix=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-live/"+room+"/";
 export const LIVE_EVENT="tgm-tavern-live";
@@ -28,7 +28,7 @@ export function receiveMenuClose(room:string,host:string,session:string,expiresA
 export const readResults=(room:string):OrderResult[]=>{const rows=read<unknown>(room,"results",[]);return Array.isArray(rows)?rows.flatMap(r=>{const parsed=parseTavernMessage(r,room);return parsed?.type==="result"?[parsed]:[];}).slice(-50):[];};
 export function storeResult(room:string,result:OrderResult){
  const rows=readResults(room),same=(r:OrderResult)=>r.id===result.id&&r.session===result.session&&r.host===result.host&&r.target===result.target;
- const previous=rows.find(same);if(previous&&previous.status!=="received")return;
+ const previous=rows.find(same);if(previous&&!orderResultCanAdvance(previous.status,result.status))return;
  write(room,"results",[...rows.filter(r=>!same(r)),result].slice(-50));
 }
 // Caller holds the room transaction lock while validating and inserting.
@@ -66,13 +66,13 @@ export async function closeMenu(room:string){
  if(menu&&menu.host===host)await sendTavern({v:1,type:"close",room,host:menu.host,session:menu.session,expiresAt:menu.expiresAt});
 }
 export const resultFor=(room:string,order:TavernOrder):OrderResult=>({v:1,type:"result",room,host:order.host,session:order.session,id:order.id,target:order.sender,status:order.status});
-export async function decideOrder(room:string,order:TavernOrder,status:Exclude<OrderStatus,"received">){
+export async function decideOrder(room:string,order:TavernOrder,status:OrderStatus){
  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();
  await assertRole(room,"GM");
  const next=await withTavernLock(room,async()=>{
   await assertRole(room,"GM");const rows=readOrders(room),current=rows.find(r=>orderKey(r)===orderKey(order));
-  if(!current||current.host!==order.host||current.status!=="received")throw Error("scope");
-  const next={...current,status};write(room,"orders",rows.map(r=>orderKey(r)===orderKey(next)?next:r));return next;
+  if(!current||current.host!==order.host||current.status!==order.status)throw Error("scope");
+  const next=transitionOrder(current,status);write(room,"orders",rows.map(r=>orderKey(r)===orderKey(next)?next:r));return next;
  });
  // A delivery failure must not undo the decision. Retrying the original order
  // retrieves the stored decision while the original session is still valid.
@@ -89,4 +89,13 @@ export function readPendingOrder(room:string,connection:string):OrderRequest|nul
 export function savePendingOrder(room:string,connection:string,request:OrderRequest|null){
  if(!connection)throw Error("scope");if(request&&!parseTavernMessage(request,room))throw Error("scope");
  if(request)write(room,"pending",{connection,request});else{const raw=read<unknown>(room,"pending",null);if(raw&&typeof raw==="object"&&"connection" in raw&&raw.connection===connection)write(room,"pending",null);}
+}
+
+export async function editOrderBill(room:string,order:TavernOrder,table:string,tip:number){
+ await withTavernLock(room,async()=>{
+  await assertRole(room,"GM");const rows=readOrders(room),current=rows.find(r=>orderKey(r)===orderKey(order));
+  if(!current||current.status!==order.status||!["received","accepted","preparing","served"].includes(current.status))throw Error("scope");
+  const next={...current,table:table.trim()||undefined,tip,updatedAt:Math.max(Date.now(),current.updatedAt??current.at)};
+  write(room,"orders",normalizeOrders(rows.map(r=>orderKey(r)===orderKey(next)?next:r)));
+ });
 }

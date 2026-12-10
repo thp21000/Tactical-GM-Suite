@@ -10,7 +10,7 @@ import {readLifeRegister} from "./tavernLifeStorage";
 import {emptyLife,emptyLifeRegister,lifeStorageKey,type LifeRegister} from "./tavernLifeModel";
 import {eras,kinds,standings,MAX_ESTABLISHMENTS,emptyTavernLibrary,formatTavernPrice,tavernStorageKey,type TavernLibrary,type Tavern,type TavernCategory} from "./tavernModel";
 import {readTaverns,modifyTaverns,saveTavernDraft,deleteTavern,changeActiveTavern} from "./tavernStorage";
-import {useTavernLive,TavernSharing,TavernOrders} from "./TavernLive";
+import {useTavernLive,TavernSharing} from "./TavernLive";
 import {TavernPreview} from "./TavernPreview";
 import "../../shared/styles/coreWorkspace.css";
 import "./tavern.css";
@@ -20,6 +20,7 @@ const TavernImmersion=lazy(()=>import("./TavernImmersion").then(m=>({default:m.T
 const TavernReservations=lazy(()=>import("./TavernReservations").then(m=>({default:m.TavernReservations})));
 const TavernRest=lazy(()=>import("./TavernRest").then(m=>({default:m.TavernRest})));
 const TavernLife=lazy(()=>import("./TavernLife").then(m=>({default:m.TavernLife})));
+const TavernOrders=lazy(()=>import("./TavernOrders").then(m=>({default:m.TavernOrders})));
 type View="preview"|"orders"|"stays"|"rest"|"life"|"immersion";
 export default function TavernWorkspace({roomId,available}:{roomId:string;available:boolean}){
  const {t,language}=useI18n(),tr=(key:string)=>t("tavern."+key);
@@ -66,7 +67,7 @@ export default function TavernWorkspace({roomId,available}:{roomId:string;availa
  {loaded&&mode==="active"&&tavern?<><section className="core-ws-surface"><div className="core-ws-line"><strong>{tavern.name}</strong><small>{tr("activePlace")}</small></div><p>{tr("dialogueReadyHint")}</p><div className="core-ws-actions"><button type="button" onClick={()=>setMode("library")}><ArrowLeft size={14}/>{tr("backLibrary")}</button><button type="button" disabled={busy} onClick={()=>void activate("")}><Square size={14}/>{tr("deactivate")}</button></div></section>
  <SectionTabs<View> className="tavern-active-tabs" label={tr("title")} value={view} onChange={setView} items={[{id:"preview",label:tr("tab.preview"),icon:<Eye size={16}/>},{id:"stays",label:tr("stays"),icon:<BedDouble size={16}/>},{id:"rest",label:tr("rest"),icon:<BedDouble size={16}/>},{id:"orders",label:tr("orders"),icon:<Receipt size={16}/>},{id:"life",label:tr("life"),icon:<Users size={16}/>},{id:"immersion",label:tr("immersion"),icon:<Music size={16}/>}]}/>
  {view==="preview"?<>{available?<TavernSharing roomId={roomId} tavern={tavern} active={liveSession.host}/>:null}<TavernPreview key={tavern.id} tavern={tavern} category={category} onCategoryChange={setCategory} price={price}/></>:null}
- {view==="stays"?<TavernReservations key={tavern.id} roomId={roomId} available={available} tavern={tavern}/>:null}
+ {view==="stays"?<TavernReservations key={tavern.id} roomId={roomId} available={available} tavern={tavern} orders={liveSession.orders}/>:null}
  {view==="rest"?<TavernRest roomId={roomId} available={available}/>:null}
  {view==="life"?<TavernLife key={tavern.id} roomId={roomId} available={available} tavern={tavern}/>:null}
  {view==="immersion"?<TavernImmersion key={tavern.id} roomId={roomId} available={available} tavern={tavern} busy={busy} onSave={(appearance,ambience)=>perform(()=>modifyTaverns(roomId,valid,l=>({...l,establishments:l.establishments.map(x=>x.id===tavern.id?{...x,appearance,ambience}:x)})))}/>:null}

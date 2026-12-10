@@ -832,7 +832,7 @@ test("tavern audit: narrative revisions preserve cart sessions; stale menus and 
  const changed=makeMenu("room","gm","s3",{...inn,items:[{...item,price:200}]},now+100);assert.equal(updatePublicMenu(updated,changed,now+100).session,"s3");
  const request={v:1,type:"order",room:"room",host:"gm",session:"s1",id:"o",at:now,lines:[{id:"meal",quantity:2}]};
  const order=priceOrder(updated,request,"player","Hero",now);assert.deepEqual(normalizeOrders([order]),[order]);assert.throws(()=>normalizeOrders([{...order,total:1}]));assert.throws(()=>normalizeOrders([order,order]));
- const rows=Array.from({length:100},(_,i)=>({...order,id:"o"+i,status:"accepted"}));assert.throws(()=>insertOrder(rows,order));const old={...rows[0],session:"old"};assert.equal(insertOrder([old,...rows.slice(1)],order).length,100);
+ const rows=Array.from({length:100},(_,i)=>({...order,id:"o"+i,status:"accepted"}));assert.throws(()=>insertOrder(rows,order));const old={...rows[0],session:"old",status:"paid"};assert.equal(insertOrder([old,...rows.slice(1)],order).length,100);
  const {localAllowed}=await import("../src/core/backup/backupFormat.ts");assert.ok(localAllowed("all","room",orderStorageKey("room")));assert.ok(!localAllowed("all","other",orderStorageKey("room")));
 });
 
@@ -1336,4 +1336,34 @@ test("tavern linked quests and reproducible NPC descriptions preserve coherent g
  const person={...contextualPerson(place,"visitor","fr","female",()=>0,"p"),quests:[quest]};
  const reg={version:1,establishments:[{...emptyLife("inn"),people:[person],rumors:[rumor]}]};
  assert.deepEqual(normalizeLifeRegister(reg),reg);assert.ok(!JSON.stringify(publicRumorsFor(reg,"inn")).includes("generatorId"));
+});
+
+test("tavern room billing separates beds, whole rooms, guests and legacy stays",async()=>{
+ const {createTavern,createTavernItem,normalizeTavernLibrary,roomInventory,roomQuote}=await import("../src/features/tavern/tavernModel.ts");
+ const {createBooking,emptyBookingRegister,availableUnits,bookingMeals,assertCatalogBookings,normalizeBookingRegister}=await import("../src/features/tavern/tavernBookingModel.ts");
+ const inn=createTavern("Inn","po","inn"),room={...createTavernItem("Double","room","double"),roomCount:3,roomCapacity:2,roomBilling:"room",price:200,mealsIncluded:1};
+ inn.items=[room];const clock={signature:"calendar",day:100},reg=emptyBookingRegister();
+ assert.equal(roomInventory(room),3);assert.equal(roomQuote(room,5,2),1200);
+ const a=createBooking(reg,inn,room,{guest:"Group",start:100,nights:2,units:5},clock,"a","D100","D102");
+ assert.equal(a.units,3);assert.equal(a.guests,5);assert.equal(a.total,1200);assert.equal(bookingMeals(a),10);
+ assert.equal(availableUnits([a],inn.id,room,clock.signature,100,102),0);assert.equal(availableUnits([a],inn.id,room,clock.signature,102,103),3);
+ assert.throws(()=>assertCatalogBookings({version:1,establishments:[{...inn,items:[{...room,roomBilling:"guest"}]}]},{version:1,bookings:[a]},clock));
+ const shared={...room,roomBilling:"guest"};assert.equal(roomInventory(shared),6);
+ const b=createBooking(reg,inn,shared,{guest:"Group",start:100,nights:2,units:5},clock,"b","D100","D102");assert.equal(b.units,5);assert.equal(b.total,2000);assert.equal(availableUnits([b],inn.id,shared,clock.signature,100,102),1);
+ assert.deepEqual(normalizeBookingRegister({version:1,bookings:[{...a,payment:"paid"}]}).bookings[0],{...a,payment:"paid"});
+ assert.throws(()=>normalizeBookingRegister({version:1,bookings:[{...a,guests:1}]}));
+ assert.deepEqual(normalizeTavernLibrary({version:1,establishments:[inn]}).establishments[0],inn);
+});
+test("commercial order transitions, lodging estimates and tips preserve authoritative billing",async()=>{
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu,priceOrder,transitionOrder,orderPayable,normalizeOrders,orderResultCanAdvance,insertOrder}=await import("../src/features/tavern/tavernTransport.ts");
+ const inn=createTavern("Inn","po","inn");inn.items=[{...createTavernItem("Double","room","r"),roomCapacity:2,roomCount:3,roomBilling:"room",price:200},{...createTavernItem("Soup","meal","s"),price:50}];
+ const menu=makeMenu("room","gm","session",inn,1000),order=priceOrder(menu,{v:1,type:"order",room:"room",host:"gm",session:"session",id:"o",at:1000,lines:[{id:"r",quantity:5},{id:"s",quantity:2}]},"p","Guest",1000);
+ assert.equal(order.total,700);assert.equal(order.lines[0].quantity,3);assert.equal(order.lines[0].roomGuests,5);assert.equal(orderPayable(order),100);
+ assert.throws(()=>transitionOrder(order,"paid",1001));
+ const accepted=transitionOrder(order,"accepted",1001),prepared=transitionOrder(accepted,"preparing",1002),served=transitionOrder(prepared,"served",1003);assert.throws(()=>transitionOrder(served,"paid",1004));
+ const linked={...served,table:"Table 1",tip:25,lines:served.lines.map(l=>l.category==="room"?{...l,bookingId:"booking"}:l)};
+ const paid=transitionOrder(linked,"paid",1004);assert.equal(orderPayable(paid),125);assert.deepEqual(normalizeOrders([paid]),[paid]);assert.equal(transitionOrder(paid,"refunded",1005).status,"refunded");assert.throws(()=>transitionOrder(paid,"accepted",1005));
+ assert.equal(orderResultCanAdvance("received","served"),true);assert.equal(orderResultCanAdvance("paid","served"),false);assert.equal(orderResultCanAdvance("rejected","accepted"),false);
+ const active=Array.from({length:100},(_,i)=>({...accepted,id:"a"+i,session:"old"}));assert.throws(()=>insertOrder(active,order));
 });
