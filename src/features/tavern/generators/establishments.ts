@@ -2501,12 +2501,7 @@ export const themeMottos={
   }
 } as const;
 
-export const comfort:Record<Tavern["standing"],Localized>={
- poor:{fr:"Présentation simple, avec les moyens du bord.",en:"Plain presentation using available resources."},
- modest:{fr:"Présentation sobre et fonctionnelle.",en:"Modest and practical presentation."},
- standard:{fr:"Présentation soignée et régulière.",en:"Careful and consistent presentation."},
- luxury:{fr:"Finition raffinée et attention particulière au confort.",en:"Refined finish and special attention to comfort."}
-};
+
 export const slogan:Record<TavernEra,Record<Language,readonly string[]>>={
  fantasy:{fr:["À chaque halte, son histoire.","Un répit avant l’aventure.","Au plaisir de se retrouver."],en:["Every stop has a story.","A respite before adventure.","A place to meet again."]},
  modern:{fr:["Une pause à votre rythme.","Le plaisir de se retrouver.","Votre rendez-vous du jour."],en:["A break at your pace.","The pleasure of meeting again.","Your daily meeting place."]},

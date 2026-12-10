@@ -1,5 +1,5 @@
-import {TavernAudioSettings} from "./TavernImmersion";
-import {PlayerContest} from "./TavernGames";
+import {TavernAudioSettings} from "./TavernAudioSettings";
+import {PlayerContest} from "./PlayerContest";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {Radio,RefreshCw,Receipt} from "lucide-react";
@@ -9,8 +9,8 @@ import {formatTavernPrice,type Tavern,type TavernCategory} from "./tavernModel";
 import {TavernPreview} from "./TavernPreview";
 import {readMenu,readOrdersForDisplay,readResults,liveKey,LIVE_EVENT,publishMenu,closeMenu,decideOrder,sendTavern,submitOrder,readPendingOrder,savePendingOrder} from "./tavernLiveStorage";
 import {orderKey,type PublicMenu,type TavernOrder,type OrderRequest,type OrderLine} from "./tavernTransport";
-export function useTavernLive(roomId:string){
- const read=()=>({host:readMenu(roomId,"host"),menu:readMenu(roomId,"menu"),...readOrdersForDisplay(roomId),results:readResults(roomId)});
+export function useTavernLive(roomId:string,audience:"gm"|"player"="gm"){
+ const read=()=>({host:audience==="gm"?readMenu(roomId,"host"):null,menu:audience==="player"?readMenu(roomId,"menu"):null,...(audience==="gm"?readOrdersForDisplay(roomId):{orders:[],ordersInvalid:false}),results:audience==="player"?readResults(roomId):[]});
  const [state,setState]=useState(read);
  useEffect(()=>{
   let timer:ReturnType<typeof setTimeout>|undefined;
@@ -23,7 +23,7 @@ export function useTavernLive(roomId:string){
   const storage=(e:StorageEvent)=>{if(e.key===null||e.key.startsWith(liveKey(roomId)))refresh();};
   refresh();window.addEventListener("storage",storage);window.addEventListener(LIVE_EVENT,refresh);
   return()=>{if(timer!==undefined)clearTimeout(timer);window.removeEventListener("storage",storage);window.removeEventListener(LIVE_EVENT,refresh);};
- },[roomId]);
+ },[roomId,audience]);
  return state;
 }
 export function TavernSharing({roomId,tavern,active}:{roomId:string;tavern?:Tavern;active:PublicMenu|null}){
@@ -44,7 +44,7 @@ export function TavernOrders({roomId,orders,available,invalid=false}:{roomId:str
  {order.status==="received"&&available&&connection?<div className="core-ws-actions">{order.host!==connection?<p>{tr("orderRecovered")}</p>:null}<button type="button" disabled={busy||invalid} onClick={()=>void decide(order,"accepted")}>{tr("accept")}</button><button type="button" className="core-ws-danger" disabled={busy||invalid} onClick={()=>void decide(order,"rejected")}>{tr("reject")}</button></div>:null}</article>)}</section>;
 }
 export function PlayerTavern({roomId,dialogueMenu,menuToolbar,allowedCategories}:{roomId:string;dialogueMenu?:PublicMenu;menuToolbar?:ReactNode;allowedCategories?:readonly TavernCategory[]}){
- const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k),{menu:sharedMenu,results}=useTavernLive(roomId),menu=dialogueMenu??sharedMenu;
+ const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k),{menu:sharedMenu,results}=useTavernLive(roomId,"player"),menu=dialogueMenu??sharedMenu;
  const [tab,setTab]=useState<"menu"|"news"|"games"|"sound">("menu"),[category,setCategory]=useState<TavernCategory>(allowedCategories?.[0]??"meal"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[request,setRequest]=useState<OrderRequest|null>(null),[connection,setConnection]=useState("");
  const lock=useRef(false);
  useEffect(()=>{let active=true;void OBR.player.getConnectionId().then(id=>{if(active){setConnection(id);setRequest(readPendingOrder(roomId,id));}}).catch(()=>undefined);return()=>{active=false;};},[roomId]);

@@ -81,3 +81,6 @@ Le dépôt local commun évite les normalisations répétées sur une valeur inc
 
 ## 0.5.16 — Correctif syntaxique
 Correction de la déclaration de la méthode `receive` du récepteur de fragments ; le comportement et les limites sont inchangés.
+
+## 0.5.17 — Audit phase 4 : architecture interne
+L’espace MJ est chargé dynamiquement après vérification du rôle. Les réglages audio et le concours joueur sont indépendants des éditeurs MJ. Les bibliothèques de génération sont accessibles par domaine (identité, PNJ, intrigues, carte, événements), le fichier `generate.ts` conserve les exports historiques pour les tests. La validation des événements n’importe plus les textes de génération ; son allowlist légère est vérifiée contre le catalogue. Le formulaire PNJ et les champs rumeur/quête sont extraits de la liste de PNJ ; le formulaire de rumeur est commun aux deux points d’entrée MJ. Les conversions de prix réutilisent un cache borné de formatteurs, les lectures du calendrier utilisent le dépôt local de la phase 3. Les illustrations de liste sont chargées progressivement. Aucun changement de format persistant, de règle métier ou de métadonnée de salle. Test du graphe d’imports statiques pour les entrées joueur/dialogue/background. Les mesures de rendu et de mémoire dans Owlbear restent à effectuer.

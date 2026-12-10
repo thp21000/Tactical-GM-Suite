@@ -6,7 +6,8 @@ import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projec
 import {readCampaignClock,calendarStorageKey,campaignDayLabel,type CampaignClock} from "./tavernBookingStorage";
 import type {Tavern} from "./tavernModel";
 import type {TavernLifeEntry} from "./tavernLifeModel";
-import {eventCategories,eventRarities,eventStatuses,createEvent,drawEvent,MAX_EVENTS,MAX_ROOM_EVENTS,MAX_PUBLIC_EVENTS,EVENT_TEMPLATE_COUNT,type TavernEvent,type EventCategory,type EventRarity,type EventStatus} from "./tavernEventModel";
+import {eventCategories,eventRarities,eventStatuses,createEvent,MAX_EVENTS,MAX_ROOM_EVENTS,MAX_PUBLIC_EVENTS,EVENT_TEMPLATE_COUNT,type TavernEvent,type EventCategory,type EventRarity,type EventStatus} from "./tavernEventModel";
+import {drawEvent} from "./generators/eventGenerator";
 export function TavernEvents({roomId,tavern,entry,roomCount,busy,run}:{roomId:string;tavern:Tavern;entry:TavernLifeEntry;roomCount:number;busy:boolean;run:(change:(entry:TavernLifeEntry)=>TavernLifeEntry)=>Promise<boolean>}){
  const {t,language}=useI18n(),tr=(key:string)=>t("tavern."+key);
  const [category,setCategory]=useState<"all"|EventCategory>("all"),[rarity,setRarity]=useState<"all"|EventRarity>("all"),[draft,setDraft]=useState<TavernEvent|null>(null),[confirm,setConfirm]=useState(""),[error,setError]=useState("");

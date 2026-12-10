@@ -1,5 +1,5 @@
 import {coinCode,coinOptions,COIN_FACTORS,coinLabel,toCopper} from "../../core/currency/coins";
-import {contextualMenuItem} from "./generators/generate";
+import {contextualMenuItem} from "./generators/menuGenerator";
 import {useEffect} from "react";
 import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGameSystem";
 import {useState} from "react";

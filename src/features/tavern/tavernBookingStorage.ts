@@ -7,16 +7,16 @@ import {bookingStorageKey,emptyBookingRegister,normalizeBookingRegister,createBo
 export {assertCatalogBookings};
 export type CampaignClock=BookingClock&{project:CalendarProject};
 export const calendarStorageKey=(roomId:string)=>"tgm-calendar.project."+roomId;
-export function readCampaignClock(roomId:string):CampaignClock|null{
- try{
-  const raw=localStorage.getItem(calendarStorageKey(roomId));if(!raw)return null;
-  const parsed=sanitizeCalendarProject(JSON.parse(raw));if(!parsed.ok)return null;
+function normalizeCampaignClock(raw:unknown):CampaignClock|null{
+  const parsed=sanitizeCalendarProject(raw);if(!parsed.ok)return null;
   const project=parsed.project,system=project.calendarSystem,day=project.currentTime.absoluteDay;
   if(!Number.isSafeInteger(day)||Math.abs(day)>999999000)return null;
   const signature=JSON.stringify([project.id,system.startYear,[...system.months].sort((a,b)=>a.order-b.order).map(m=>[m.id,m.days])]);
   if(signature.length>8192)return null;
   return {signature,day,project};
- }catch{return null;}
+}
+export function readCampaignClock(roomId:string):CampaignClock|null{
+ try{return readRegister(localStorage,calendarStorageKey(roomId),()=>null,normalizeCampaignClock);}catch{return null;}
 }
 export function campaignDayLabel(clock:CampaignClock,day:number){
  const d=absoluteDayToCalendarDate({absoluteDay:day,hour:0,minute:0},clock.project.calendarSystem);

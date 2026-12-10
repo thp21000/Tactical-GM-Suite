@@ -1,4 +1,4 @@
-import type {TavernCategory,TavernEra,TavernKind,FormulaCourse} from "../tavernModel.ts";
+import type {Tavern,TavernCategory,TavernEra,TavernKind,FormulaCourse} from "../tavernModel.ts";
 import type {TavernTheme} from "../tavernMediaModel.ts";
 import type {Localized} from "./types.ts";
 export type MenuRecord={category:Exclude<TavernCategory,"formula">;name:Localized;description:Localized;copper:number;capacity?:number;course?:Exclude<FormulaCourse,"beverage">;themes?:readonly TavernTheme[];kinds?:readonly TavernKind[]};
@@ -1717,4 +1717,11 @@ export const preferredThemes:Readonly<Partial<Record<TavernTheme,readonly string
 export const preferredKinds:Partial<Record<TavernKind,readonly string[]>>={
  tavern:["Ragoût de gibier","Hydromel","Bière brune"],inn:["Lit en dortoir","Chambre double","Bain chaud"],relay:["Lit en dortoir","Écurie"],"nomad-camp":["Lit en dortoir","Pain et fromage"],bar:["Café","Bière pression","Cocktail sans alcool"],restaurant:["Poulet rôti","Pâtes du jour","Mousse au chocolat"],pmu:["Café","Espresso","Bière pression"],pub:["Bière pression","Burger maison"],"station-tavern":["Bière orbitale","Brochette orbitale"],cantina:["Nouilles de synthèse","Nectar stellaire"],"space-bar":["Bière orbitale","Boisson ionique"],"orbital-restaurant":["Brochette orbitale","Fruit hydroponique"],"orbital-diner":["Nouilles de synthèse","Galette hydroponique"],stand:["Ration protéinée","Boisson ionique"],mess:["Ration protéinée","Eau recyclée filtrée"],"wreck-bar":["Boisson fermentée","Café de substitution"],"trading-post":["Consigne","Réparation de matériel","Filtration d'eau"],
  "pod-hotel":["Capsule de repos","Module de sommeil"],hotel:["Chambre simple","Chambre double","Suite","Chambre familiale"],"orbital-relay":["Cabine standard","Module de sommeil","Amarrage","Recharge énergétique"],brewery:["Bière brune","Hydromel"],"potion-bar":["Élixir pétillant","Tisane"],"food-truck":["Burger maison","Sandwich grillé","Frites"],"fast-food":["Burger maison","Frites","Milkshake"],"oxygen-bar":["Oxygène aromatisé","Boisson ionique"],"fortified-gas-station":["Recharge de batterie","Stationnement protégé","Réparation de matériel"],"shelter-canteen":["Ration chaude","Bouillon clair"],"relay-camp":["Place sous tente","Couchage collectif"]
+};
+
+export const comfort:Record<Tavern["standing"],Localized>={
+ poor:{fr:"Présentation simple, avec les moyens du bord.",en:"Plain presentation using available resources."},
+ modest:{fr:"Présentation sobre et fonctionnelle.",en:"Modest and practical presentation."},
+ standard:{fr:"Présentation soignée et régulière.",en:"Careful and consistent presentation."},
+ luxury:{fr:"Finition raffinée et attention particulière au confort.",en:"Refined finish and special attention to comfort."}
 };

@@ -758,7 +758,8 @@ test("tavern roleplay stays private; only explicitly selected public rumor field
 
 
 test("tavern events respect context, filters, rarity and public projection",async()=>{
- const {eventCandidates,drawEvent,createEvent,normalizeEvents,publicEventsForRows}=await import("../src/features/tavern/tavernEventModel.ts");
+ const {createEvent,normalizeEvents,publicEventsForRows}=await import("../src/features/tavern/tavernEventModel.ts");
+ const {eventCandidates,drawEvent}=await import("../src/features/tavern/generators/eventGenerator.ts");
  const {emptyLifeRegister,emptyLife,normalizeLifeRegister,publicEventsFor}=await import("../src/features/tavern/tavernLifeModel.ts");
  const {createTavern}=await import("../src/features/tavern/tavernModel.ts");
  const {makeMenu,parseTavernMessage}=await import("../src/features/tavern/tavernTransport.ts");
@@ -1100,7 +1101,8 @@ test("modular tavern generators cover eras and themes, preserve coherent records
  const {createTavern,createTavernItem,normalizeTavernLibrary,kinds,eras,tavernEra,categories,standings}=await import("../src/features/tavern/tavernModel.ts");
  const {themesForEra,tavernThemes,defaultAppearance}=await import("../src/features/tavern/tavernMediaModel.ts");
  const {emptyLife,normalizeLifeRegister,publicRumorsFor}=await import("../src/features/tavern/tavernLifeModel.ts");
- const {eventCandidates,drawEvent,EVENT_TEMPLATE_COUNT}=await import("../src/features/tavern/tavernEventModel.ts");
+ const {EVENT_TEMPLATE_COUNT}=await import("../src/features/tavern/tavernEventModel.ts");
+ const {eventCandidates,drawEvent}=await import("../src/features/tavern/generators/eventGenerator.ts");
  const {dialogueAnswer}=await import("../src/features/tavern/tavernDialogueModel.ts");
  assert.equal(Object.keys(themeData).length,41);assert.equal(EVENT_TEMPLATE_COUNT,27);
  assert.equal(Object.values(menuData).flat().length,111);
@@ -1249,4 +1251,33 @@ test("portable tavern templates preserve private configuration and internal link
  const exported=createTavernTemplate(place,entry),copy=instantiateTavernTemplate(JSON.parse(JSON.stringify(exported)),"copy");
  assert.equal(copy.tavern.id,"copy");assert.equal(copy.life.tavernId,"copy");assert.equal(copy.life.rumors[0].personId,"p");assert.equal(copy.life.people[0].quests[0].success,"SECRET");assert.equal(copy.life.people[0].token,undefined);assert.equal(copy.life.events,undefined);
  assert.throws(()=>instantiateTavernTemplate({...exported,version:2}));assert.throws(()=>instantiateTavernTemplate({...exported,life:{...exported.life,tavernId:"wrong"}}));
+});
+
+test("event generator catalogue matches the lightweight model allowlist",async()=>{
+ const {EVENT_TEMPLATE_IDS,EVENT_TEMPLATE_COUNT}=await import("../src/features/tavern/tavernEventModel.ts");
+ const {eventTemplates}=await import("../src/features/tavern/generators/events.ts");
+ assert.deepEqual([...EVENT_TEMPLATE_IDS].sort(),eventTemplates.map(e=>e.id).sort());
+ assert.equal(EVENT_TEMPLATE_COUNT,eventTemplates.length);
+ assert.equal(new Set(EVENT_TEMPLATE_IDS).size,EVENT_TEMPLATE_COUNT);
+});
+test("player tavern entry points do not statically load private generator libraries or GM editors",async()=>{
+ const {readFileSync,existsSync,statSync}=await import("node:fs");
+ const {resolve,dirname,relative}=await import("node:path");
+ const ts=(await import("typescript")).default;
+ const root=process.cwd(),visited=new Set(),pending=["src/features/tavern/TavernPage.tsx","src/features/tavern/TavernDialogue.tsx","src/features/tavern/tavernBackground.ts"].map(f=>resolve(root,f));
+ while(pending.length){
+  const path=pending.pop();if(visited.has(path))continue;visited.add(path);
+  const ast=ts.createSourceFile(path,readFileSync(path,"utf8"),ts.ScriptTarget.Latest,true);
+  for(const node of ast.statements){
+   if(!ts.isImportDeclaration(node)&&!ts.isExportDeclaration(node))continue;
+   if(ts.isImportDeclaration(node)&&(node.importClause?.isTypeOnly||(!node.importClause?.name&&node.importClause?.namedBindings&&ts.isNamedImports(node.importClause.namedBindings)&&node.importClause.namedBindings.elements.every(e=>e.isTypeOnly))))continue;
+   if(ts.isExportDeclaration(node)&&node.isTypeOnly)continue;
+   const spec=node.moduleSpecifier?.text;if(typeof spec!=="string"||!spec.startsWith("."))continue;
+   const b=resolve(dirname(path),spec),target=[b,b+".ts",b+".tsx",resolve(b,"index.ts"),resolve(b,"index.tsx")].find(p=>existsSync(p)&&statSync(p).isFile());
+   if(target&&/\.tsx?$/.test(target))pending.push(target);
+  }
+ }
+ const modules=[...visited].map(p=>relative(root,p).replaceAll("\\","/"));
+ assert.ok(!modules.some(p=>/\/tavern\/generators\//.test(p)),modules.filter(p=>/\/tavern\/generators\//.test(p)).join(", "));
+ assert.ok(!modules.some(p=>/\/tavern\/(TavernWorkspace|TavernWizard|TavernNpcList|TavernLife|TavernImmersion|TavernGames)\.tsx$/.test(p)));
 });

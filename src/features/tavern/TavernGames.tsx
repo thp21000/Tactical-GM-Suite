@@ -1,22 +1,13 @@
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
-import {Dices,Plus,Trash2,Trophy,Radio,RefreshCw} from "lucide-react";
+import {Dices,Plus,Trash2,Radio,RefreshCw} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {ModalDialog} from "../../shared/components/ModalDialog";
 import type {TavernLifeEntry} from "./tavernLifeModel";
-import {gameKinds,gameDice,createContest,createContestant,startContest,recordRoll,advanceContest,cancelContest,rollDie,contestRanking,MAX_CONTESTS,MAX_ROOM_CONTESTS,MAX_CONTESTANTS,type Contest,type Contestant,type GameKind,type GameDie} from "./tavernGameModel";
-import {GAME_EVENT,gameLiveKey,readGameHost,readGameSnapshot,publishContest,refreshHostedContest,closeContestShare,requestContest,requestRoll} from "./tavernGameLive";
-function useContestLive(roomId:string){
- const read=()=>({host:readGameHost(roomId),snapshot:readGameSnapshot(roomId)});
- const [state,setState]=useState(read);
- useEffect(()=>{
-  let timer:ReturnType<typeof setTimeout>|undefined;
-  const refresh=()=>{if(timer!==undefined)clearTimeout(timer);const next=read();setState(next);const expires=[next.host?.expiresAt,next.snapshot?.expiresAt].filter((v):v is number=>typeof v==="number");if(expires.length)timer=setTimeout(refresh,Math.max(1,Math.min(...expires)-Date.now()+10));};
-  const storage=(e:StorageEvent)=>{if(e.key===null||e.key.startsWith(gameLiveKey(roomId)))refresh();};
-  refresh();window.addEventListener("storage",storage);window.addEventListener(GAME_EVENT,refresh);
-  return()=>{if(timer!==undefined)clearTimeout(timer);window.removeEventListener("storage",storage);window.removeEventListener(GAME_EVENT,refresh);};
- },[roomId]);return state;
-}
+import {gameKinds,gameDice,createContest,createContestant,startContest,recordRoll,advanceContest,cancelContest,rollDie,MAX_CONTESTS,MAX_ROOM_CONTESTS,MAX_CONTESTANTS,type Contest,type Contestant,type GameKind,type GameDie} from "./tavernGameModel";
+import {publishContest,refreshHostedContest,closeContestShare} from "./tavernGameLive";
+import {useContestLive} from "./useContestLive";
+import {GameScores} from "./TavernGameScores";
 export function TavernGames({roomId,available,tavernId,entry,roomCount,busy,run}:{roomId:string;available:boolean;tavernId:string;entry:TavernLifeEntry;roomCount:number;busy:boolean;run:(change:(entry:TavernLifeEntry)=>TavernLifeEntry)=>Promise<boolean>}){
  const {t}=useI18n(),tr=(k:string)=>t("tavern."+k);
  const [selected,setSelected]=useState(""),[draft,setDraft]=useState<Contest|null>(null),[kind,setKind]=useState<GameKind>("dice"),[error,setError]=useState(false),[network,setNetwork]=useState(false);
@@ -70,23 +61,4 @@ export function TavernGames({roomId,available,tavernId,entry,roomCount,busy,run}
  {manual&&game?<ModalDialog label={tr("gameManual")} onClose={()=>{if(!disabled)setManual(null);}}><form onSubmit={e=>{e.preventDefault();const m=manual;void update(game.id,g=>{if(g.round!==m.round)throw Error("state");return recordRoll(g,m.id,Number(m.value));}).then(ok=>{if(ok)setManual(null);});}}><div className="tgm-dialog__body tavern-form"><label>{tr("gameManual")} (1–{game.die})<input type="number" required min={1} max={game.die} step={1} value={manual.value} onChange={e=>setManual({...manual,value:e.target.value})}/></label></div><footer className="tgm-dialog__footer"><button type="button" disabled={disabled} onClick={()=>setManual(null)}>{tr("cancel")}</button><button type="submit" disabled={disabled||!manual.value}>{tr("gameRecord")}</button></footer></form></ModalDialog>:null}
  {confirm&&game?<ModalDialog label={tr(confirm==="cancel"?"gameCancel":"delete")} onClose={()=>{if(!disabled)setConfirm(null);}}><div className="tgm-dialog__body"><p>{tr(confirm==="cancel"?"gameCancelConfirm":"gameDelete")}</p></div><footer className="tgm-dialog__footer"><button type="button" disabled={disabled} onClick={()=>setConfirm(null)}>{tr("cancel")}</button><button type="button" disabled={disabled} onClick={()=>{if(confirm==="delete")void remove();else void update(game.id,cancelContest).then(ok=>{if(ok)setConfirm(null);});}}>{tr(confirm==="delete"?"delete":"gameCancel")}</button></footer></ModalDialog>:null}
  </>;
-}
-function GameScores({game}:{game:Contest}){
- const {t}=useI18n(),tr=(k:string)=>t("tavern."+k),rank=contestRanking(game),winners=rank.filter(p=>p.rank===1);
- return <><h2><Trophy size={16}/> {game.title}</h2><p>{tr("game.kind."+game.kind)} · d{game.die} · {tr("game.status."+game.status)}</p><p>{t("tavern.gameRound",{round:game.round,total:game.rounds})}</p>
- {game.reward?<p>{tr("gameReward")} : {game.reward}</p>:null}<strong>{tr("gameRank")}</strong>
- {rank.map(({player:p,score,rank:r})=><article className="tavern-life-card" key={p.id}><div className="tavern-game-score"><strong>{r}. {p.name}</strong><strong>{score}</strong></div><small>{tr("gameBonus")} : {p.bonus>=0?"+":""}{p.bonus}</small><div className="tavern-game-rolls">{p.rolls.map((v,i)=><span key={i}>{v}</span>)}</div>{game.status==="active"&&p.rolls.length<game.round?<small>{tr("gameWaiting")}</small>:null}</article>)}
- {game.status==="finished"?<p><strong>{tr("gameWinner")} : </strong>{winners.map(w=>w.player.name).join(", ")}{winners.length>1?" · "+tr("gameTie"):""}</p>:null}</>;
-}
-export function PlayerContest({roomId}:{roomId:string}){
- const {t}=useI18n(),tr=(k:string)=>t("tavern."+k),{snapshot}=useContestLive(roomId);
- const [connection,setConnection]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(false),[sent,setSent]=useState(false);
- const lock=useRef(false);
- useEffect(()=>{let active=true;void OBR.player.getConnectionId().then(id=>{if(active)setConnection(id);}).catch(()=>undefined);return()=>{active=false;};},[roomId]);
- const game=snapshot?.contest;
- useEffect(()=>{setSent(false);},[snapshot?.session,game?.revision]);
- const action=async(fn:()=>Promise<void>,roll=false)=>{if(lock.current)return;lock.current=true;setBusy(true);setError(false);try{await fn();if(roll)setSent(true);}catch{setError(true);}finally{lock.current=false;setBusy(false);}};
- return <section className="core-ws-surface"><h2><Dices size={16}/> {tr("games")}</h2><button type="button" disabled={busy} onClick={()=>void action(()=>requestContest(roomId))}><RefreshCw size={14}/>{tr("gameRefresh")}</button>
- {error?<p role="alert" className="core-ws-error">{tr("gameError")}</p>:null}{sent?<p role="status">{tr("gameSent")}</p>:null}
- {game&&snapshot?<><GameScores game={game}/>{game.status==="active"?game.players.filter(p=>connection&&p.controller===connection&&p.rolls.length<game.round).map(p=><button type="button" key={p.id} disabled={busy} onClick={()=>void action(()=>requestRoll(snapshot,p.id),true)}><Dices size={14}/>{tr("gameRoll")} — {p.name}</button>):null}</>:<p>{tr("gameWait")}</p>}</section>;
 }

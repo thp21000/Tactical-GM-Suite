@@ -2,7 +2,7 @@ import {themeData,standingData} from "./generators/establishments";
 import {GenerateField} from "./GenerateField";
 import "./tavernImmersion.css";
 import {coinCode,COIN_FACTORS} from "../../core/currency/coins";
-import {useState} from "react";
+import {lazy,Suspense,useState} from "react";
 import {ArrowLeft,ArrowRight,Save,Trash2} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {SectionTabs} from "../../shared/components/SectionTabs";
@@ -10,9 +10,9 @@ import {ModalDialog} from "../../shared/components/ModalDialog";
 import {MAX_ITEMS,categories,eras,kindsForEra,tavernEra,standings,createTavern,formatTavernPrice,type Tavern,type TavernCategory,type TavernEra} from "./tavernModel";
 import {defaultAppearance,themesForEra,defaultThemeForEra,normalizeAppearance,type TavernTheme} from "./tavernMediaModel";
 import {emptyLife,normalizeLifeRegister,type TavernLifeEntry} from "./tavernLifeModel";
-import {contextualIdentity} from "./generators/generate";
-import {MenuEditor} from "./TavernMenuEditor";
-import {TavernNpcList} from "./TavernNpcList";
+import {contextualIdentity} from "./generators/identityGenerator";
+const MenuEditor=lazy(()=>import("./TavernMenuEditor").then(m=>({default:m.MenuEditor})));
+const TavernNpcList=lazy(()=>import("./TavernNpcList").then(m=>({default:m.TavernNpcList})));
 type Baseline={tavern:Tavern;people:TavernLifeEntry["people"];rumors:TavernLifeEntry["rumors"]};
 export function TavernWizard({roomId,available,initial,initialLife,busy,onCancel,onSave,onDelete}:{roomId:string;available:boolean;initial?:Tavern;initialLife?:TavernLifeEntry;busy:boolean;onCancel:()=>void;onSave:(t:Tavern,e:TavernLifeEntry,base?:Baseline)=>Promise<boolean>;onDelete?:()=>Promise<boolean>}){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k);
@@ -48,8 +48,8 @@ export function TavernWizard({roomId,available,initial,initialLife,busy,onCancel
  <GenerateField label={tr("subtitle")} generate={()=>patch({subtitle:contextualIdentity(draft,language).subtitle})}><input maxLength={160} value={draft.subtitle} onChange={e=>patch({subtitle:e.target.value})}/></GenerateField>
  <GenerateField label={tr("placeDescription")} generate={()=>patch({description:contextualIdentity(draft,language).description})}><textarea rows={5} maxLength={1000} value={draft.description} onChange={e=>patch({description:e.target.value})}/></GenerateField>
  </section>:null}
- {step===3?<TavernNpcList tavern={draft} roomId={roomId} available={available} entry={entry} busy={busy} run={run}/>:null}
- {step===4?<><section className="core-ws-surface"><p>{t("tavern.wizardCount",{count:draft.items.length})}</p></section><SectionTabs<TavernCategory> label={tr("wizardMenu")} value={category} onChange={setCategory} items={categories.map(id=>({id,label:tr("category."+id)}))}/><MenuEditor key={category} tavern={draft} category={category} busy={busy} price={n=>formatTavernPrice(n,draft.currency,language)} onSave={async item=>{setDraft(d=>({...d,items:d.items.some(i=>i.id===item.id)?d.items.map(i=>i.id===item.id?item:i):d.items.length<MAX_ITEMS?[...d.items,item]:d.items}));return true;}} onRemove={async id=>{setDraft(d=>({...d,items:d.items.filter(i=>i.id!==id)}));return true;}}/></>:null}
+ {step===3?<Suspense fallback={<p role="status">{tr("loading")}</p>}><TavernNpcList tavern={draft} roomId={roomId} available={available} entry={entry} busy={busy} run={run}/></Suspense>:null}
+ {step===4?<><section className="core-ws-surface"><p>{t("tavern.wizardCount",{count:draft.items.length})}</p></section><SectionTabs<TavernCategory> label={tr("wizardMenu")} value={category} onChange={setCategory} items={categories.map(id=>({id,label:tr("category."+id)}))}/><Suspense fallback={<p role="status">{tr("loading")}</p>}><MenuEditor key={category} tavern={draft} category={category} busy={busy} price={n=>formatTavernPrice(n,draft.currency,language)} onSave={async item=>{setDraft(d=>({...d,items:d.items.some(i=>i.id===item.id)?d.items.map(i=>i.id===item.id?item:i):d.items.length<MAX_ITEMS?[...d.items,item]:d.items}));return true;}} onRemove={async id=>{setDraft(d=>({...d,items:d.items.filter(i=>i.id!==id)}));return true;}}/></Suspense></>:null}
  {error?<p role="alert" className="core-ws-error">{tr("invalid")}</p>:null}
  <section className="core-ws-surface"><div className="core-ws-actions"><button type="button" disabled={busy||step===1} onClick={()=>setStep(s=>s-1)}><ArrowLeft size={14}/>{tr("wizardBack")}</button>{step<4?<button type="button" disabled={busy||step===1&&!validKind||step===2&&(!draft.name.trim()||!draft.currency.trim())} onClick={()=>setStep(s=>s+1)}>{tr("wizardNext")}<ArrowRight size={14}/></button>:<button type="button" disabled={busy||!validKind||!draft.name.trim()||!draft.currency.trim()} onClick={()=>void save()}><Save size={14}/>{tr("wizardSave")}</button>}</div><div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>setConfirm("cancel")}>{tr("cancel")}</button>{onDelete?<button type="button" disabled={busy} className="core-ws-danger" onClick={()=>setConfirm("delete")}><Trash2 size={14}/>{tr("delete")}</button>:null}</div></section>
  {confirm?<ModalDialog label={tr(confirm==="delete"?"delete":"cancel")} onClose={()=>{if(!busy)setConfirm(null);}}><div className="tgm-dialog__body"><p>{tr(confirm==="delete"?"confirmDelete":"wizardDiscard")}</p></div><footer className="tgm-dialog__footer"><button type="button" disabled={busy} onClick={()=>setConfirm(null)}>{tr("wizardBack")}</button><button type="button" disabled={busy} onClick={()=>{if(confirm==="cancel")onCancel();else if(confirm==="delete")void onDelete?.().then(ok=>{if(!ok)setConfirm(null);});}}>{tr(confirm==="delete"?"delete":"cancel")}</button></footer></ModalDialog>:null}
