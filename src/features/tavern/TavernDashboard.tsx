@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {Beer} from "lucide-react";
 import {useI18n} from "../../i18n";
 import type {Tavern} from "./tavernModel";
@@ -14,13 +14,16 @@ export function TavernDashboard({roomId,tavern,entry,orders,ordersInvalid,publis
  const {t}=useI18n(),tr=(k:string)=>t("tavern."+k);
  const [reg,setReg]=useState<BookingRegister|null>(null),[clock,setClock]=useState<CampaignClock|null>(null);
  useEffect(()=>{
-  const refresh=()=>{try{setReg(readBookings(roomId));}catch{setReg(null);}setClock(readCampaignClock(roomId));};
-  refresh();const storage=(e:StorageEvent)=>{if(e.key===null||e.key===bookingStorageKey(roomId)||e.key===calendarStorageKey(roomId))refresh();};
-  const off=subscribeCalendarProjectUpdates(m=>{if(m.storageKey===calendarStorageKey(roomId))refresh();});
-  window.addEventListener("storage",storage);window.addEventListener(BOOKING_EVENT,refresh);
-  return()=>{off();window.removeEventListener("storage",storage);window.removeEventListener(BOOKING_EVENT,refresh);};
+  const refreshBookings=()=>{try{setReg(readBookings(roomId));}catch{setReg(null);}};
+  const refreshClock=()=>setClock(readCampaignClock(roomId));
+  refreshBookings();refreshClock();
+  const storage=(e:StorageEvent)=>{if(e.key===null||e.key===bookingStorageKey(roomId))refreshBookings();if(e.key===null||e.key===calendarStorageKey(roomId))refreshClock();};
+  const off=subscribeCalendarProjectUpdates(m=>{if(m.storageKey===calendarStorageKey(roomId))refreshClock();});
+  window.addEventListener("storage",storage);window.addEventListener(BOOKING_EVENT,refreshBookings);
+  return()=>{off();window.removeEventListener("storage",storage);window.removeEventListener(BOOKING_EVENT,refreshBookings);};
  },[roomId]);
- const stats=dashboardStats(tavern,entry,ordersInvalid?null:orders,reg,clock);
+ const day=clock?.day,signature=clock?.signature;
+ const stats=useMemo(()=>dashboardStats(tavern,entry,ordersInvalid?null:orders,reg,day===undefined||signature===undefined?null:{day,signature}),[tavern,entry,orders,ordersInvalid,reg,day,signature]);
  const tiles:{label:string;value:string|number;view:Destination}[]=[
  {label:"dashboardPresent",value:stats.present+" / "+stats.people,view:"people"},
  {label:"dashboardStaff",value:stats.staff,view:"people"},

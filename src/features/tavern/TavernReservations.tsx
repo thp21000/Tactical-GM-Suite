@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {BedDouble,CalendarDays,Plus} from "lucide-react";
 import {useI18n} from "../../i18n";
@@ -24,12 +24,12 @@ export function TavernReservations({roomId,available,tavern,orders=[]}:{roomId:s
   window.addEventListener("storage",storage);
   return()=>{live.current=false;off();window.removeEventListener("storage",storage);};
  },[roomId]);
- const rooms=tavern.items.filter(i=>i.category==="room"),item=rooms.find(i=>i.id===selected)??rooms[0];
- const rows=register.bookings.filter(b=>b.tavernId===tavern.id),start=(clock?.day??0)+offset,end=start+nights;
+ const rooms=useMemo(()=>tavern.items.filter(i=>i.category==="room"),[tavern.items]),item=rooms.find(i=>i.id===selected)??rooms[0];
+ const rows=useMemo(()=>register.bookings.filter(b=>b.tavernId===tavern.id),[register,tavern.id]),start=(clock?.day??0)+offset,end=start+nights;
  const validInput=Number.isInteger(offset)&&offset>=0&&offset<=MAX_ARRIVAL_OFFSET&&Number.isInteger(nights)&&nights>=1&&nights<=MAX_STAY_NIGHTS&&Number.isInteger(units)&&units>=1&&units<=99;
  const free=clock&&item&&validInput?availableUnits(rows,tavern.id,item,clock.signature,start,end):0;
  const required=item&&validInput?roomUnits(item,units):0;
- const requests=orders.filter(o=>o.tavernId===tavern.id&&["accepted","preparing","served"].includes(o.status)).flatMap(o=>o.lines.filter(l=>l.category==="room"&&!l.bookingId&&rooms.some(r=>r.id===l.id)).map(l=>({order:o,line:l})));
+ const requests=useMemo(()=>orders.filter(o=>o.tavernId===tavern.id&&["accepted","preparing","served"].includes(o.status)).flatMap(o=>o.lines.filter(l=>l.category==="room"&&!l.bookingId&&rooms.some(r=>r.id===l.id)).map(l=>({order:o,line:l}))),[orders,tavern.id,rooms]);
  const valid=async()=>live.current&&(!available||OBR.isReady&&OBR.room.id===roomId&&await OBR.player.getRole()==="GM"&&OBR.room.id===roomId);
  const run=async(fn:()=>Promise<BookingRegister>)=>{
   if(lock.current||!loaded)return false;
