@@ -108,3 +108,6 @@ Stock facultatif par article hors hébergement (qui conserve son inventaire de c
 
 ## 0.5.25 — Audit phase 10 : disponibilité des formules
 La disponibilité publique tient compte du nombre cumulé de références à un même composant dans une formule, même lorsque cet article n’a pas de catégorie de plat précise. Une formule nécessitant deux unités du même article n’est plus annoncée disponible avec une seule unité en stock. Le stock exact reste privé et le contrôle transactionnel à l’acceptation reste inchangé. Test de régression ajouté à la suite stockage. Aucun changement de sauvegarde ni de métadonnée de salle. La validation globale et les essais réels Owlbear restent à effectuer.
+
+## 0.5.26 — Audit phase 10 : robustesse du transport
+Les assemblages de fragments sont isolés par salle, connexion et identifiant de transfert. Une connexion ne peut plus occuper à elle seule les huit emplacements d’assemblage : deux transferts incomplets maximum par connexion, huit au total, expiration existante de 15 secondes. Cela réduit le risque de saturation par un seul émetteur ; les contrôles de rôle et de destinataire existants restent nécessaires et une saturation distribuée reste possible. Test de régression ajouté. Aucun changement de protocole réseau, sauvegarde ou métadonnée.

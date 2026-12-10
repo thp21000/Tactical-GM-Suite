@@ -1454,3 +1454,17 @@ test("commercial statistics separate currencies, refunds, outstanding payments a
  place.items=[meal,formula];assert.equal(formulaAvailable(formula,place.items),false);assert.equal(publicTavern(place).items[1].available,false);assert.equal(publicTavern(place).items[0].stock,undefined);
  assert.equal(formulaAvailable(formula,[{...meal,stock:2},formula]),true);assert.equal(formulaAvailable(formula,[{...meal,stock:undefined},formula]),true);
  });
+
+ test("tavern fragment receiver isolates rooms and limits incomplete transfers per sender",async()=>{
+ const {fragmentMessage,createFrameReceiver}=await import("../src/features/tavern/tavernFrames.ts");
+ const make=(room,host,transfer)=>fragmentMessage({v:1,type:"menu",room,host,payload:"x".repeat(20000)},{room,host},transfer);
+ const rx=createFrameReceiver(),now=1000;
+ const a=make("room","intruder","a"),b=make("room","intruder","b"),c=make("room","intruder","c"),good=make("room","gm","good");
+ rx.receive(a[0],"room","intruder",undefined,now);rx.receive(b[0],"room","intruder",undefined,now);
+ for(const f of c)assert.equal(rx.receive(f,"room","intruder",undefined,now),undefined);
+ let result;for(const f of good)result=rx.receive(f,"room","gm",undefined,now);assert.equal(result.host,"gm");
+ const isolated=createFrameReceiver(),one=make("room","gm","same"),two=make("other","gm","same");
+ isolated.receive(one[0],"room","gm",undefined,now);
+ for(const f of two.slice(1))assert.equal(isolated.receive(f,"other","gm",undefined,now),undefined);
+ result=undefined;for(const f of one.slice(1))result=isolated.receive(f,"room","gm",undefined,now);assert.equal(result.room,"room");
+ });

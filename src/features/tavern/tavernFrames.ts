@@ -33,8 +33,13 @@ export function createFrameReceiver(){
    if(route?raw.target!==route.target||raw.request!==route.request:raw.target!==undefined||raw.request!==undefined)return;
    const f=raw as unknown as Frame;
    for(const [key,a] of pending)if(a.expires<=now)pending.delete(key);
-   const key=JSON.stringify([sender,f.transfer]);let a=pending.get(key);
-   if(!a){if(pending.size>=8)return;a={count:f.count,parts:new Map(),chars:0,expires:now+15000,target:f.target,request:f.request};pending.set(key,a);}
+   const key=JSON.stringify([room,sender,f.transfer]);let a=pending.get(key);
+   if(!a){
+    // Reserve capacity for other senders; one connection cannot occupy all slots.
+    let senderCount=0;for(const k of pending.keys()){const [,owner]=JSON.parse(k) as [string,string,string];if(owner===sender)senderCount++;}
+    if(pending.size>=8||senderCount>=2)return;
+    a={count:f.count,parts:new Map(),chars:0,expires:now+15000,target:f.target,request:f.request};pending.set(key,a);
+   }
    if(a.count!==f.count||a.target!==f.target||a.request!==f.request){pending.delete(key);return;}
    const old=a.parts.get(f.index);if(old!==undefined){if(old!==f.part)pending.delete(key);return;}
    a.chars+=f.part.length;if(a.chars>MAX_LOGICAL_BYTES){pending.delete(key);return;}
