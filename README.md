@@ -1,12 +1,12 @@
 # Tactical GM Suite
 
-**Extension tactique modulaire pour Owlbear Rodeo — version 0.4.74 (6 décembre 2026).**
+**Extension tactique modulaire pour Owlbear Rodeo.** La version courante est indiquée dans le [manifest](public/manifest.json).
 
 Tactical GM Suite réunit le suivi des statistiques et conditions, l'initiative de combat et les outils de mesure sur une même carte. Le MJ prépare les tokens et leurs permissions ; les joueurs peuvent modifier les statistiques autorisées et utiliser les outils tactiques de leurs personnages. L'extension accompagne les règles de la table, sans prétendre remplacer une fiche de personnage ou un moteur de règles complet.
 
 [Installer via le manifest](https://thp21000.github.io/Tactical-GM-Suite/manifest.json) · [Application](https://thp21000.github.io/Tactical-GM-Suite/) · [Dépôt GitHub](https://github.com/thp21000/Tactical-GM-Suite) · [Déploiements](https://github.com/thp21000/Tactical-GM-Suite/actions/workflows/deploy-pages.yml)
 
-Ce guide décrit le code et la documentation de la version 0.4.74. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
+Ce guide présente les fonctionnalités principales ; les guides spécialisés précisent leurs évolutions. Les exemples sont des configurations illustratives, non des fiches officielles de personnages. La CI valide le code et la compilation ; elle ne remplace pas une recette dans une véritable salle multijoueur.
 
 ## Sommaire
 
@@ -26,6 +26,8 @@ Ce guide décrit le code et la documentation de la version 0.4.74. Les exemples 
 - [D&D 5e (2014)](#dd-5e-2014--configuration-et-exemples)
 - [Calendrier vivant](#calendrier-vivant)
 - [Tables de butin](#tables-de-butin)
+- [Mode Boss](#mode-boss)
+- [Tavernes et établissements](#tavernes-et-établissements)
 - [Sauvegardes JSON](#sauvegardes-json)
 - [Développement et documentation](#développement-et-documentation)
 
@@ -363,6 +365,16 @@ Le module reprend le code de [Loot Tables for OBR](https://github.com/thp21000/l
 La langue et le système de jeu proviennent exclusivement de Paramètres → Général. Les bibliothèques PF2e et D&D 5e sont séparées ; le mode générique ne prend pas en charge les tables. Les bibliothèques résident dans IndexedDB, localement au navigateur, indépendamment de l’addon autonome. Les listes sont paginées (12 tables ou 40 objets par page) ; le tri, la recherche et les tirages utilisent la collection complète. Pour migrer, exporter le JSON depuis l’addon autonome, sélectionner le même système dans la suite et l’importer. Voir [le guide des Tables de butin](docs/features/LOOT_TABLES.md).
 
 
+## Tavernes et établissements
+
+Le MJ crée un établissement dans la bibliothèque, choisit son époque, son type, son standing et son thème, puis configure son identité, les PNJ, les intrigues et la carte. Les générateurs locaux FR/EN proposent des brouillons modifiables. Activer le lieu ouvre le tableau de bord et ses huit sections : vue d’ensemble, carte, PNJ, intrigues, commandes, séjours, activités et immersion.
+
+**Exemple :** créer une auberge médiévale, ajouter un aubergiste et une chambre, associer ou placer le token du PNJ, puis activer le lieu. Le joueur utilise le clic droit « Discuter avec le PNJ » sur un token visible et présent ; il peut consulter les sujets autorisés et commander selon le métier du personnel. Le MJ accepte la commande, suit le service et enregistre le paiement manuellement. Les séjours utilisent le calendrier de campagne ; les stocks sont facultatifs. Les concours et événements sont déclenchés par le MJ. Les cinématiques et ambiances audio sont diffusées explicitement.
+
+La bibliothèque, les secrets, les stocks exacts et les historiques sont locaux au navigateur du MJ. Les échanges publics utilisent des messages éphémères Owlbear, pas un canal privé chiffré. Seules les références de liaison des PNJ sont inscrites sur les tokens. Les modèles JSON individuels contiennent la configuration et les fiches privées (à ne pas distribuer aux joueurs), sans historique ni liaisons de scène. La sauvegarde globale inclut les registres locaux ; prévoir une copie hors navigateur. Aucun transfert automatique de monnaie ni réapprovisionnement après remboursement. Les essais réels multijoueurs restent nécessaires.
+
+Voir [le guide Tavernes et établissements](docs/features/TAVERN.md).
+
 ## Développement et documentation
 
 Stack : React, TypeScript, Vite, SDK Owlbear Rodeo, GitHub Pages. Node 22 et Python avec fonttools 4.55.3 (pipeline actuel).
@@ -399,7 +411,7 @@ Les hooks predev/prebuild génèrent les assets du dock, les contours des police
 | [Localisation](docs/LOCALIZATION_AND_SYSTEMS.md) · [Assignation](docs/TOKEN_PLAYER_ASSIGNMENT.md) | Contrats transversaux |
 | [Recette](docs/VALIDATION.md) | Scénarios de validation technique et multijoueur |
 | [Bilan de consolidation](docs/TECHNICAL_ROADMAP.md) | Résultats mesurés et limites restantes |
-| [Sauvegardes](docs/features/BACKUP.md) · [Calendrier](docs/features/CALENDAR.md) · [Butin](docs/features/LOOT_TABLES.md) | Guides spécialisés |
+| [Sauvegardes](docs/features/BACKUP.md) · [Calendrier](docs/features/CALENDAR.md) · [Butin](docs/features/LOOT_TABLES.md) · [Tavernes](docs/features/TAVERN.md) · [Boss](docs/features/BOSS.md) | Guides spécialisés |
 
 Les anciennes spécifications fusionnées restent consultables dans l'historique Git. Le README est le guide utilisateur canonique ; les documents spécialisés évitent de recopier la totalité de ce guide.
 

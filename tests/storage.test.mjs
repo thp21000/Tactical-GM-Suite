@@ -1532,3 +1532,18 @@ test("tavern palette text contrasts against flat background and panel colors",as
  const {tavernThemes}=await import("../src/features/tavern/tavernMediaModel.ts");
  assert.equal(palettes,tavernThemes.length);
 });
+
+test("public tavern projection excludes future private fields including nested records",async()=>{
+ const {createTavern,createTavernItem,publicTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const place={...createTavern("Inn","po","inn"),privateNote:"SECRET",appearance:{theme:"rustic",imageUrl:"",duration:8,privateNote:"SECRET"}};
+ place.items=[{...createTavernItem("Menu","formula","f"),formula:{starter:"Soup",main:"Stew",dessert:"Cake",beverage:"Tea",privateNote:"SECRET"},stock:3,privateNote:"SECRET"}];
+ const result=publicTavern(place);
+ assert.ok(!JSON.stringify(result).includes("SECRET"));
+ assert.equal(result.items[0].stock,undefined);
+ assert.equal(result.items[0].formula.main,"Stew");
+ assert.equal(result.appearance.theme,"rustic");
+ assert.deepEqual(publicTavern(result),result);
+ const {readFileSync}=await import("node:fs");
+ const dialogue=readFileSync("src/features/tavern/tavernDialogueLive.ts","utf8");
+ assert.ok(dialogue.includes('url.searchParams.set("v",APP_VERSION)'));
+});

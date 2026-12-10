@@ -84,7 +84,22 @@ export function formulaAvailable(item:TavernItem,items:readonly TavernItem[]):bo
  const required=new Map<string,number>();
  return formulaCourses.every(course=>{const ref=item.formulaRefs?.[course];if(!ref)return true;const linked=items.find(i=>i.id===ref),quantity=(required.get(ref)??0)+1;required.set(ref,quantity);return !!linked&&linked.available&&(linked.stock===undefined||linked.stock>=quantity)&&linked.category===(course==="beverage"?"drink":"meal")&&(course==="beverage"||!linked.mealCourse||linked.mealCourse===course)&&linked.name===item.formula?.[course];});
 }
-export function publicTavern(t:Tavern):Tavern{const {ambience,economy,...visible}=t;void ambience;void economy;return {...visible,items:t.items.map(i=>{const {generatorId,formulaRefs,stock,...item}=i;void generatorId;void formulaRefs;void stock;return {...item,available:formulaAvailable(i,t.items)};})};}
+// Explicit allowlist: newly added private fields must never become public by default.
+export function publicTavern(t:Tavern):Tavern{
+ const {id,name,subtitle,owner,description,kind,standing,currency,appearance}=t;
+ return {id,name,subtitle,owner,description,kind,standing,currency,
+  ...(appearance?{appearance:{theme:appearance.theme,imageUrl:appearance.imageUrl,duration:appearance.duration}}:{}),
+  items:t.items.map(i=>({
+   id:i.id,name:i.name,description:i.description,category:i.category,price:i.price,available:formulaAvailable(i,t.items),
+   ...(i.roomCapacity===undefined?{}:{roomCapacity:i.roomCapacity}),
+   ...(i.roomCount===undefined?{}:{roomCount:i.roomCount}),
+   ...(i.roomBilling===undefined?{}:{roomBilling:i.roomBilling}),
+   ...(i.mealsIncluded===undefined?{}:{mealsIncluded:i.mealsIncluded}),
+   ...(i.mealCourse===undefined?{}:{mealCourse:i.mealCourse}),
+   ...(i.formula?{formula:{starter:i.formula.starter,main:i.formula.main,dessert:i.formula.dessert,beverage:i.formula.beverage}}:{})
+  }))
+ };
+}
 
 // Legacy inventory is measured in units. Explicit room inventory is either whole rooms or shared beds.
 export function roomInventory(item:TavernItem){return item.roomCount===undefined?(item.roomCapacity??1):item.roomBilling==="room"?item.roomCount:item.roomCount*(item.roomCapacity??1);}

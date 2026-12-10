@@ -1,4 +1,24 @@
-# Tavernes & Auberges — 0.4.97
+# Tavernes et établissements — guide utilisateur et historique technique
+
+## Guide actuel
+
+- **Bibliothèque MJ :** créer, filtrer, consulter, dupliquer, importer/exporter un modèle JSON et activer un établissement. L’assistant comporte quatre étapes : contexte, identité, PNJ et carte.
+- **Tableau de bord :** huit sections de gestion, indicateurs, édition directe des articles et PNJ. Les commandes et séjours sont suivis séparément. Les stocks facultatifs sont décrémentés à l’acceptation, sans réapprovisionnement automatique.
+- **Joueurs :** consulter une carte publiée ou discuter avec un PNJ présent lié à un token visible. Les permissions du métier et les choix activés déterminent les sujets accessibles. Les paiements restent déclaratifs.
+- **Immersion :** thèmes, standings, cinématiques, ambiance audio et concours ; la diffusion est volontaire. Les liens audio sont fournis par le MJ, soumis aux restrictions du navigateur.
+- **Persistance :** catalogue, fiches, réservations et commandes locaux par salle ; export global pour sauvegarder les historiques. Les modèles individuels incluent les secrets et la configuration privée, sans historique ni liaison de scène. Ne pas partager ces fichiers avec les joueurs. Les broadcasts ne constituent pas un canal privé chiffré.
+
+## Recette réelle à effectuer
+
+1. Ouvrir une salle de test avec un MJ et deux joueurs, en FR puis EN. Créer un lieu, placer un PNJ, vérifier les états visible/masqué et présent/absent.
+2. Publier une carte, commander depuis deux clients, accepter puis servir et payer ; vérifier le refus de stock insuffisant, les formules et les doublons.
+3. Réserver un séjour via une commande et contrôler la capacité et les dates du calendrier ; tester une sauvegarde globale puis sa restauration dans la salle d’origine hors combat.
+4. Vérifier les rumeurs et quêtes désactivées, les dialogues personnalisés, la fermeture lors d’un changement de scène/lieu/rôle, et l’absence de secrets dans les messages publics.
+5. Tester une petite fenêtre, des textes longs, le clavier, les thèmes, les concours et les transitions audio avec un client reconnecté. Vérifier le budget de métadonnées et mesurer les performances en situation réelle.
+
+## Historique technique (fonctionnalités successives)
+
+Les sections suivantes décrivent l’état au moment de chaque version, et non les limitations actuelles lorsqu’une évolution ultérieure les a levées.
 Prototype MJ : ouvrir le module, créer un établissement vide ou l'exemple du Dragon Doré. Modifier ses informations, puis créer/éditer/supprimer les articles dans les catégories repas, boissons, chambres et services. L'onglet Aperçu simule une carte client et une addition; les quantités sont temporaires. Prix fictifs modifiables, en centièmes entiers de monnaie libre. Aucun paiement, stock de chambres, réservation, partage à distance ou intégration de repos à ce stade.
 Stockage local par salle, clé allowlistée dans les sauvegardes globales, validation de schéma à la lecture et à l'import, limites de 30 établissements et 80 articles par établissement. Aucune métadonnée Owlbear. Exemple créé uniquement à la demande. Les modifications nécessitent un rôle MJ dans Owlbear. Test réel nécessaire sur petit popover et changement de rôle/salle.
 
@@ -123,3 +143,6 @@ Les dictionnaires comportent 683 clés Tavernes chacun, sans écart de clés ou 
 
 ## 0.5.30 — Audit phase 10 : ergonomie et accessibilité
 Le panier passe à deux colonnes sur les fenêtres étroites, les montants longs et libellés peuvent se replier. Les listes et panneaux utilisent des colonnes à largeur minimale nulle ; les filtres et indicateurs passent à une colonne sous 260 px. Les champs et résumés ont un focus clavier explicite. Les dialogues disposent d’un traitement pour les fenêtres de faible hauteur. Les règles redondantes de navigation et de police ont été regroupées ; l’image du tableau de bord est recréée lorsque son URL change. Les 41 palettes CSS de base ont un contraste texte/accent/description sur fond et panneau unis d’au moins 4,5:1 (minimum calculé 4,68:1) ; test automatique ajouté. Les textures, états interactifs, dégradés et rendu réel nécessitent des essais visuels. Aucun changement de stockage ni de métadonnée.
+
+## 0.5.31 — Audit phase 10 : projection publique et documentation
+La projection publique utilise désormais une liste explicite de champs autorisés, y compris les objets imbriqués d’apparence et de formule. Les nouveaux champs privés ne sont pas diffusés par défaut. La fenêtre de dialogue utilise la version du manifest au lieu d’un numéro figé. Un test de projection avec champs privés inconnus et un contrôle de référence de version sont ajoutés. Le README et le guide Tavernes présentent le fonctionnement actuel et une recette multijoueur. Aucun changement de format ni de métadonnée de salle. La recette réelle et le profilage restent à réaliser.
