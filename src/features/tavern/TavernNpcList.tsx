@@ -12,16 +12,19 @@ import {listSceneTokens,npcTokenUrl,showNpcToken,type SceneTokenOption} from "./
 import {contextualRumor,contextualQuest,contextualLinkedQuest} from "./generators/narrativeGenerator";
 import type {Gender} from "./generators/types";
 import type {Tavern} from "./tavernModel";
+import {matchesTavernSearch} from "./tavernDashboardModel";
 type Run=(change:(e:TavernLifeEntry)=>TavernLifeEntry)=>Promise<boolean>;
 type Panel={kind:"person";value:TavernPerson}|{kind:"links";id:string;section:"rumors"|"quests"}|{kind:"rumor";id:string;value:TavernRumor}|{kind:"quest";id:string;value:TavernQuest}|{kind:"delete";id:string}|{kind:"detail";id:string};
 const put=<T extends {id:string}>(rows:T[],value:T)=>rows.some(r=>r.id===value.id)?rows.map(r=>r.id===value.id?value:r):[...rows,value];
-export function TavernNpcList({roomId,available,entry,busy,run,readOnly=false,tavern}:{tavern:Tavern;roomId:string;available:boolean;entry:TavernLifeEntry;busy:boolean;run:Run;readOnly?:boolean}){
+export function TavernNpcList({roomId,available,entry,busy,run,readOnly=false,managePresence=false,tavern}:{tavern:Tavern;roomId:string;available:boolean;entry:TavernLifeEntry;busy:boolean;run:Run;readOnly?:boolean;managePresence?:boolean}){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k);
+ const [search,setSearch]=useState(""),[presence,setPresence]=useState("all");
+ const personBase=useRef<TavernPerson|undefined>(undefined);
  const [gender,setGender]=useState<Gender>("random");
  const [panel,setPanel]=useState<Panel|null>(null),[filter,setFilter]=useState<"all"|PersonRole>("all"),[error,setError]=useState(""),[notice,setNotice]=useState(""),[placing,setPlacing]=useState(false),[scene,setScene]=useState<SceneTokenOption[]|null>(null),[loading,setLoading]=useState(false);
  const alive=useRef(true),lock=useRef(false),sceneRevision=useRef(0);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;sceneRevision.current++;};},[]);
- const open=(p:Panel|null)=>{if(p?.kind==="person")setGender(p.value.generatorGender??"random");sceneRevision.current++;setScene(null);setLoading(false);setError("");setPanel(p);};
+ const open=(p:Panel|null)=>{if(p?.kind==="person"){setGender(p.value.generatorGender??"random");personBase.current=entry.people.find(x=>x.id===p.value.id);}sceneRevision.current++;setScene(null);setLoading(false);setError("");setPanel(p);};
  const patch=(p:Partial<TavernPerson>)=>setPanel(d=>d?.kind==="person"?{...d,value:{...d.value,...p}}:d);
  const patchRumor=(p:Partial<TavernRumor>)=>setPanel(d=>d?.kind==="rumor"?{...d,value:{...d.value,...p}}:d);
  const patchQuest=(p:Partial<TavernQuest>)=>setPanel(d=>d?.kind==="quest"?{...d,value:{...d.value,...p}}:d);
@@ -31,14 +34,14 @@ export function TavernNpcList({roomId,available,entry,busy,run,readOnly=false,ta
  };
  const save=()=>{
   if(!panel)return;const d=panel;
-  if(d.kind==="person"){const job=staffJobFor(d.value);if(d.value.role==="staff"&&!job)return;const value={...d.value,staffJob:job,...(job?{profession:tr("job."+job)}:{})};void act(e=>({...e,people:put(e.people,value)}),null);}
+  if(d.kind==="person"){const job=staffJobFor(d.value);if(d.value.role==="staff"&&!job)return;const value={...d.value,staffJob:job,...(job?{profession:tr("job."+job)}:{})};const expected=personBase.current;void act(e=>{if(JSON.stringify(e.people.find(p=>p.id===value.id))!==JSON.stringify(expected))throw Error("wizardConflict");return {...e,people:put(e.people,value)};},null);}
   if(d.kind==="rumor")void act(e=>({...e,rumors:put(e.rumors,{...d.value,personId:d.id})}),{kind:"links",id:d.id,section:"rumors"});
   if(d.kind==="quest")void act(e=>({...e,people:e.people.map(p=>p.id===d.id?{...p,quests:put(p.quests??[],d.value)}:p)}),{kind:"links",id:d.id,section:"quests"});
  };
  const place=async(p:TavernPerson)=>{if(lock.current||placing)return;lock.current=true;setPlacing(true);setError("");setNotice("");try{await showNpcToken(roomId,entry.tavernId,p);if(alive.current)setNotice("tokenPlaced");}catch{if(alive.current)setError("tokenError");}finally{lock.current=false;if(alive.current)setPlacing(false);}};
  const loadScene=async()=>{const revision=++sceneRevision.current;setLoading(true);setError("");try{const next=await listSceneTokens(roomId);if(alive.current&&revision===sceneRevision.current)setScene(next);}catch{if(alive.current&&revision===sceneRevision.current)setError("tokenError");}finally{if(alive.current&&revision===sceneRevision.current)setLoading(false);}};
  const current=panel&&"id" in panel?entry.people.find(p=>p.id===panel.id):undefined;
- const people=entry.people.filter(p=>filter==="all"||p.role===filter),disabled=busy||placing;
+ const people=entry.people.filter(p=>(filter==="all"||p.role===filter)&&(presence==="all"||(presence==="present")===p.present)&&matchesTavernSearch(search,[p.name,staffProfession(p,t),p.mood])),disabled=busy||placing;
  const renderToken=(p:TavernPerson)=>p.token?<img src={npcTokenUrl(p.token)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"/>:<UserRound size={32}/>;
  const newRumor=(p:TavernPerson,random:boolean)=>open({kind:"rumor",id:p.id,value:{...(random?contextualRumor(tavern,language):createRumor(tr("newRumor"))),personId:p.id}});
  const newQuest=(p:TavernPerson,random:boolean)=>open({kind:"quest",id:p.id,value:random?contextualQuest(tavern,language):createQuest(tr("questNew"))});
@@ -46,9 +49,9 @@ export function TavernNpcList({roomId,available,entry,busy,run,readOnly=false,ta
  return <>
  <section className="core-ws-surface"><div className="core-ws-line"><h2>{tr("wizardPeople")}</h2><small>{entry.people.length}</small></div>
  {!readOnly?<button type="button" disabled={disabled||entry.people.length>=MAX_PEOPLE} onClick={()=>open({kind:"person",value:newRolePerson("visitor",t)})}><Plus size={14}/>{tr("addPerson")}</button>:<p>{tr("npcNoEdit")}</p>}
- <label>{tr("personRole")}<select value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option value="all">{tr("allPeople")}</option>{personRoles.map(r=><option key={r} value={r}>{tr("role."+r)}</option>)}</select></label>
+ <label>{tr("searchPeople")}<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>{managePresence?<label>{tr("presenceFilter")}<select value={presence} onChange={e=>setPresence(e.target.value)}><option value="all">{tr("filterAll")}</option><option value="present">{tr("present")}</option><option value="absent">{tr("absent")}</option></select></label>:null}<label>{tr("personRole")}<select value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option value="all">{tr("allPeople")}</option>{personRoles.map(r=><option key={r} value={r}>{tr("role."+r)}</option>)}</select></label>
  {people.length?people.map(p=><article key={p.id} className="tavern-life-card"><div className="tavern-npc-row">{renderToken(p)}<div><button type="button" className="tavern-npc-name" onClick={()=>open({kind:"detail",id:p.id})}>{p.name}</button><p>{tr("role."+p.role)}{staffProfession(p,t)?" · "+staffProfession(p,t):""}</p>{p.mood?<p>{p.mood}</p>:null}</div></div>
- {readOnly?<label className="tavern-check"><input type="checkbox" checked={p.present} disabled={disabled} onChange={e=>{const present=e.target.checked;void act(x=>({...x,people:x.people.map(a=>a.id===p.id?{...a,present}:a)}),null);}}/>{tr(p.present?"present":"absent")}</label>:null}
+ {readOnly||managePresence?<label className="tavern-check"><input type="checkbox" checked={p.present} disabled={disabled} onChange={e=>{const present=e.target.checked;void act(x=>({...x,people:x.people.map(a=>a.id===p.id?{...a,present}:a)}),null);}}/>{tr(p.present?"present":"absent")}</label>:null}
  <div className="tavern-npc-actions">{!readOnly?<button type="button" disabled={disabled} onClick={()=>open({kind:"person",value:{...p}})}><Edit3 size={14}/>{tr("edit")}</button>:null}<button type="button" disabled={disabled||!available||!p.token} title={!p.token?tr("tokenRequired"):tr("tokenShow")} onClick={()=>void place(p)}><Eye size={14}/>{tr("tokenShow")}</button><button type="button" disabled={disabled} onClick={()=>open({kind:"links",id:p.id,section:"rumors"})}><MessageCircle size={14}/>{tr("rumors")} ({entry.rumors.filter(r=>r.personId===p.id).length})</button><button type="button" disabled={disabled} onClick={()=>open({kind:"links",id:p.id,section:"quests"})}><ScrollText size={14}/>{tr("quests")} ({p.quests?.length??0})</button>{!readOnly?<button type="button" disabled={disabled} onClick={()=>open({kind:"delete",id:p.id})}><Trash2 size={14}/>{tr("delete")}</button>:null}</div></article>):<p>{tr("noPeople")}</p>}
  {error&&!panel?<p role="alert" className="core-ws-error">{tr(error)}</p>:null}{notice?<p role="status">{tr(notice)}</p>:null}
  </section>

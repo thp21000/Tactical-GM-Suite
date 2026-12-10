@@ -910,7 +910,7 @@ test("themed tavern menu owns category controls, toolbar and order status",async
  for(const c of ["tavern-menu-toolbar","tavern-menu-tabs","tavern-menu-status","tavern-order-submit"])assert.ok(preview.includes(c)&&css.includes(c));
  assert.ok(dialogue.includes("toolbar={toolbar}")&&dialogue.includes("menuToolbar={toolbar}"));assert.ok(!dialogue.includes("tavern-dialogue-menu-top"));
  assert.ok(live.includes('status={tab==="menu"?status:null}')&&page.includes('onCategoryChange={setCategory}'));
- assert.ok(!live.includes("<SectionTabs<TavernCategory>")&&!page.includes("<SectionTabs<TavernCategory>"));
+ assert.ok(!live.includes("<SectionTabs<TavernCategory>"));assert.ok(page.includes('menuMode==="edit"?<><SectionTabs<TavernCategory>')&&page.includes('</>:<TavernPreview'));
 });
 
 test("tavern era catalog offers 27 types, preserves legacy relay and generates type-free names in FR and EN",async()=>{
@@ -1366,4 +1366,25 @@ test("commercial order transitions, lodging estimates and tips preserve authorit
  const paid=transitionOrder(linked,"paid",1004);assert.equal(orderPayable(paid),125);assert.deepEqual(normalizeOrders([paid]),[paid]);assert.equal(transitionOrder(paid,"refunded",1005).status,"refunded");assert.throws(()=>transitionOrder(paid,"accepted",1005));
  assert.equal(orderResultCanAdvance("received","served"),true);assert.equal(orderResultCanAdvance("paid","served"),false);assert.equal(orderResultCanAdvance("rejected","accepted"),false);
  const active=Array.from({length:100},(_,i)=>({...accepted,id:"a"+i,session:"old"}));assert.throws(()=>insertOrder(active,order));
+});
+
+test("tavern dashboard derives private activity and separates lodging inventory types",async()=>{
+ const {dashboardStats,matchesTavernSearch,updateCatalogueItem}=await import("../src/features/tavern/tavernDashboardModel.ts");
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {createPerson,emptyLife}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {createQuest}=await import("../src/features/tavern/tavernNpcModel.ts");
+ const {createBooking,emptyBookingRegister}=await import("../src/features/tavern/tavernBookingModel.ts");
+ const {makeMenu,priceOrder}=await import("../src/features/tavern/tavernTransport.ts");
+ const place=createTavern("Étoile dorée","po","inn"),room={...createTavernItem("Double","room","r"),roomCapacity:2,roomCount:3,roomBilling:"room",price:200},shared={...createTavernItem("Dorm","room","d"),roomCapacity:4,roomCount:2,roomBilling:"guest",price:50},meal=createTavernItem("Soup","meal","s");
+ place.items=[room,shared,meal];const entry={...emptyLife("inn"),people:[{...createPerson("Pat","p"),role:"staff",present:true,quests:[createQuest("Quest","q")]},{...createPerson("Sam","x"),present:false}]};
+ const clock={signature:"calendar",day:100},booking=createBooking(emptyBookingRegister(),place,room,{guest:"A",start:100,nights:2,units:3},clock,"b","Today","Tomorrow");
+ const order=priceOrder(makeMenu("room","gm","session",place,1000),{v:1,type:"order",room:"room",host:"gm",session:"session",id:"o",at:1000,lines:[{id:"s",quantity:1}]},"p","Guest",1000);
+ const stats=dashboardStats(place,entry,[order,{...order,tavernId:"other"}],{version:1,bookings:[booking]},clock);
+ assert.equal(stats.present,1);assert.equal(stats.staff,1);assert.equal(stats.quests,1);assert.equal(stats.waiting,1);assert.equal(stats.occupied,1);assert.deepEqual(stats.lodging.map(r=>[r.total,r.free]),[[3,1],[8,8]]);
+ const unknown=dashboardStats(place,entry,null,null,null);assert.equal(unknown.waiting,null);assert.equal(unknown.occupied,null);assert.equal(unknown.lodging[0].free,null);
+ assert.ok(matchesTavernSearch("ETOILE doree",[place.name]));assert.ok(!matchesTavernSearch("dragon",[place.name]));
+ const lib={version:1,establishments:[place]},edited=updateCatalogueItem(lib,"inn","s",{...meal,price:50},meal);
+ assert.equal(edited.establishments[0].items[2].price,50);assert.equal(place.items[2].price,0);
+ assert.throws(()=>updateCatalogueItem(edited,"inn","s",{...meal,price:100},meal),/wizardConflict/);
+ assert.equal(updateCatalogueItem(edited,"inn","r",undefined,room).establishments[0].items.length,2);
 });

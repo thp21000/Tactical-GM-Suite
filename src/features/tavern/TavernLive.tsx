@@ -7,8 +7,9 @@ import {useI18n} from "../../i18n";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {formatTavernPrice,type Tavern,type TavernCategory} from "./tavernModel";
 import {TavernPreview} from "./TavernPreview";
+import {publicCatalog} from "./tavernOrderAuthorization";
 import {readMenu,readOrdersForDisplay,readResults,liveKey,LIVE_EVENT,publishMenu,closeMenu,sendTavern,submitOrder,readPendingOrder,savePendingOrder} from "./tavernLiveStorage";
-import {type PublicMenu,type OrderRequest,type OrderLine} from "./tavernTransport";
+import {commercialSignature,type PublicMenu,type OrderRequest,type OrderLine} from "./tavernTransport";
 export function useTavernLive(roomId:string,audience:"gm"|"player"="gm"){
  const read=()=>({host:audience==="gm"?readMenu(roomId,"host"):null,menu:audience==="player"?readMenu(roomId,"menu"):null,...(audience==="gm"?readOrdersForDisplay(roomId):{orders:[],ordersInvalid:false}),results:audience==="player"?readResults(roomId):[]});
  const [state,setState]=useState(read);
@@ -31,7 +32,7 @@ export function TavernSharing({roomId,tavern,active}:{roomId:string;tavern?:Tave
  const [busy,setBusy]=useState(false),[error,setError]=useState(false);
  const run=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setError(false);try{await fn();}catch{setError(true);}finally{setBusy(false);}};
  return <section className="core-ws-surface"><div className="core-ws-line"><strong><Radio size={15}/> {tr("publish")}</strong>{active?<span>{t("tavern.publishedFor",{name:active.tavern.name})}</span>:null}</div>
- <div className="core-ws-actions"><button type="button" disabled={busy||!tavern} onClick={()=>{if(tavern)void run(()=>publishMenu(roomId,tavern));}}>{tr(active?.tavern.id===tavern?.id?"updateMenu":"publish")}</button>{active?<button type="button" disabled={busy} onClick={()=>void run(()=>closeMenu(roomId))}>{tr("closeMenu")}</button>:null}</div><p>{tr("publishKeep")}</p>{error?<p role="alert" className="core-ws-error">{tr("publishError")}</p>:null}</section>;
+ <div className="core-ws-actions"><button type="button" disabled={busy||!tavern} onClick={()=>{if(tavern)void run(()=>publishMenu(roomId,tavern));}}>{tr(active?.tavern.id===tavern?.id?"updateMenu":"publish")}</button>{active?<button type="button" disabled={busy} onClick={()=>void run(()=>closeMenu(roomId))}>{tr("closeMenu")}</button>:null}</div><p>{tr("publishKeep")}</p>{active&&tavern&&commercialSignature(active.tavern)!==commercialSignature(publicCatalog(tavern))?<p role="status">{tr("menuNeedsUpdate")}</p>:null}{error?<p role="alert" className="core-ws-error">{tr("publishError")}</p>:null}</section>;
 }
 export function PlayerTavern({roomId,dialogueMenu,menuToolbar,allowedCategories}:{roomId:string;dialogueMenu?:PublicMenu;menuToolbar?:ReactNode;allowedCategories?:readonly TavernCategory[]}){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k),{menu:sharedMenu,results}=useTavernLive(roomId,"player"),menu=dialogueMenu??sharedMenu;

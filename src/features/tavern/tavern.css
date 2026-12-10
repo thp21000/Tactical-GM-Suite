@@ -58,3 +58,13 @@
 .tavern-npc-name{font-weight:650;text-align:left;max-width:100%}.tavern-token-picker{max-height:250px;overflow:auto;scrollbar-width:thin}.tavern-token-picker small{overflow-wrap:anywhere;max-width:100%}.tavern-library-summary small{display:block;overflow-wrap:anywhere}.tavern-library-details p{overflow-wrap:anywhere}
 
 .tavern-generate-field{display:grid;gap:4px;min-width:0}.tavern-generate-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}.tavern-generate-heading button{flex:none;padding:4px;min-height:28px}.tavern-generate-field input,.tavern-generate-field textarea{width:100%;min-width:0;box-sizing:border-box}.tavern-price-input{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+
+/* Operational workspace: compact, flexible on narrow Owlbear popovers. */
+#root .tavern-active-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+#root .tavern-active-tabs>button{min-height:44px;min-width:0}
+.tavern-dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tavern-dashboard-grid button{display:grid;gap:4px;justify-items:start;text-align:left;min-width:0;padding:9px;min-height:64px;border:1px solid var(--tgm-obr-border);border-radius:8px;overflow-wrap:anywhere}
+.tavern-dashboard-grid strong{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tavern-dashboard-hero{display:flex;align-items:center;gap:10px;min-width:0}.tavern-dashboard-hero img{width:60px;height:60px;object-fit:cover;border-radius:8px;flex:none}.tavern-dashboard-hero>div{min-width:0;overflow-wrap:anywhere}
+.tavern-dashboard-actions{display:flex;flex-wrap:wrap;gap:6px}.tavern-dashboard-actions button{flex:1 1 125px;min-width:0}
+@media(max-width:350px){#root .tavern-active-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.tavern-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

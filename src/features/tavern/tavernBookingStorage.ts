@@ -8,6 +8,7 @@ import {normalizeOrders,orderStorageKey,orderKey} from "./tavernTransport";
 import {readOrders,LIVE_EVENT} from "./tavernLiveStorage";
 export {assertCatalogBookings};
 export type CampaignClock=BookingClock&{project:CalendarProject};
+export const BOOKING_EVENT="tgm-tavern-bookings";
 export const calendarStorageKey=(roomId:string)=>"tgm-calendar.project."+roomId;
 function normalizeCampaignClock(raw:unknown):CampaignClock|null{
   const parsed=sanitizeCalendarProject(raw);if(!parsed.ok)return null;
@@ -28,7 +29,7 @@ export function readBookings(roomId:string):BookingRegister{
  return readRegister(localStorage,bookingStorageKey(roomId),emptyBookingRegister,normalizeBookingRegister);
 }
 async function modify(roomId:string,valid:()=>Promise<boolean>,change:(value:BookingRegister)=>BookingRegister):Promise<BookingRegister>{
- const work=async()=>{if(!await valid())throw Error("scope");const next=normalizeBookingRegister(change(readBookings(roomId)));writeRegister(localStorage,bookingStorageKey(roomId),next);return next;};
+ const work=async()=>{if(!await valid())throw Error("scope");const next=normalizeBookingRegister(change(readBookings(roomId)));writeRegister(localStorage,bookingStorageKey(roomId),next);window.dispatchEvent(new Event(BOOKING_EVENT));return next;};
  return withTavernLock(roomId,work);
 }
 export async function reserveRoom(roomId:string,tavernId:string,itemId:string,input:BookingInput,expected:BookingClock,valid:()=>Promise<boolean>,source?:{key:string;lineId:string}){
@@ -39,12 +40,12 @@ export async function reserveRoom(roomId:string,tavernId:string,itemId:string,in
   const lib:TavernLibrary=readRegister(localStorage,tavernStorageKey(roomId),emptyTavernLibrary,normalizeTavernLibrary),tavern=lib.establishments.find(t=>t.id===tavernId),item=tavern?.items.find(i=>i.id===itemId);
   if(!tavern||!item)throw Error("bookingConflict");
   const booking=createBooking(reg,tavern,item,input,clock,crypto.randomUUID(),campaignDayLabel(clock,input.start),campaignDayLabel(clock,input.start+input.nights));
-  if(!source){const next=normalizeBookingRegister({...reg,bookings:[...reg.bookings,booking]});writeRegister(localStorage,bookingStorageKey(roomId),next);return next;}
+  if(!source){const next=normalizeBookingRegister({...reg,bookings:[...reg.bookings,booking]});writeRegister(localStorage,bookingStorageKey(roomId),next);window.dispatchEvent(new Event(BOOKING_EVENT));return next;}
   const orders=readOrders(roomId),order=orders.find(o=>orderKey(o)===source.key),line=order?.lines.find(l=>l.id===source.lineId);
   if(!order||order.tavernId!==tavernId||!["accepted","preparing","served"].includes(order.status)||!line||line.category!=="room"||line.bookingId||line.id!==itemId||input.units!==(line.roomGuests??line.quantity))throw Error("bookingConflict");
   const next=normalizeBookingRegister({...reg,bookings:[...reg.bookings,{...booking,orderRef:source.key}]});
   const updated=normalizeOrders(orders.map(o=>orderKey(o)===source.key?{...o,lines:o.lines.map(l=>l.id===source.lineId?{...l,bookingId:booking.id}:l)}:o));
-  commitLocalChanges(localStorage,new Map([[bookingStorageKey(roomId),JSON.stringify(next)],[orderStorageKey(roomId),JSON.stringify(updated)]]));window.dispatchEvent(new Event(LIVE_EVENT));return next;
+  commitLocalChanges(localStorage,new Map([[bookingStorageKey(roomId),JSON.stringify(next)],[orderStorageKey(roomId),JSON.stringify(updated)]]));window.dispatchEvent(new Event(LIVE_EVENT));window.dispatchEvent(new Event(BOOKING_EVENT));return next;
  });
 }
 export async function changeBooking(roomId:string,id:string,action:"cancel"|"remove"|"pay"|"refund",valid:()=>Promise<boolean>){
