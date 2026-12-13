@@ -1,4 +1,4 @@
-import {inferDialogueVoice} from "./generators/dialogueSpeech";
+import {inferDialogueVoice} from "./tavernDialogueSpeech";
 import {APP_VERSION} from "../../core/constants/version";
 import {fragmentMessage,MAX_LOGICAL_BYTES} from "./tavernFrames";
 import {withTavernLock} from "./tavernLocalRepository";

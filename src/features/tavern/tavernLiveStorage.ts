@@ -30,7 +30,7 @@ export function receiveMenu(room:string,menu:PublicMenu){
 }
 export function receiveMenuClose(room:string,host:string,session:string,expiresAt?:number){const old=readMenu(room,"menu"),closed=readClosed(room);const expiry=expiresAt??(old?.session===session&&old.host===host?old.expiresAt:Date.now()+SESSION_MS);write(room,"closed",[...closed.filter(x=>x.host!==host||x.session!==session),{host,session,expiresAt:expiry}].slice(-64));if(old?.host===host&&old.session===session)storeMenu(room,"menu",null);}
 
-export const readResults=(room:string):OrderResult[]=>{const rows=read<unknown>(room,"results",[]);return Array.isArray(rows)?rows.flatMap(r=>{const parsed=parseTavernMessage(r,room);return parsed?.type==="result"?[parsed]:[];}).slice(-50):[];};
+export const readResults=(room:string):OrderResult[]=>{const rows=read<unknown>(room,"results",[]);return Array.isArray(rows)?rows.flatMap(r=>{const parsed=parseTavernMessage(r,room,Date.now(),MAX_LOGICAL_BYTES);return parsed?.type==="result"?[parsed]:[];}).slice(-50):[];};
 export function storeResult(room:string,result:OrderResult){
  const rows=readResults(room),same=(r:OrderResult)=>r.id===result.id&&r.session===result.session&&r.host===result.host&&r.target===result.target;
  const previous=rows.find(same);if(previous&&!orderResultCanAdvance(previous.status,result.status))return;

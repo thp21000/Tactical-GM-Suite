@@ -1,4 +1,4 @@
-import {dialoguePhrase,type SpeechTopic} from "./generators/dialogueSpeech";
+import {dialoguePhrase,type SpeechTopic} from "./tavernDialogueSpeech";
 import {createFrameReceiver,MAX_LOGICAL_BYTES} from "./tavernFrames";
 import {menuCategories} from "./tavernStaff";
 import {useEffect,useRef,useState} from "react";

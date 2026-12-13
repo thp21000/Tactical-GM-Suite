@@ -1,4 +1,4 @@
-import {voices,type DialogueVoice} from "./generators/dialogueSpeech.ts";
+import {voices,type DialogueVoice} from "./tavernDialogueSpeech.ts";
 import {MAX_LOGICAL_BYTES} from "./tavernFrames.ts";
 import {tavernThemes,type TavernTheme} from "./tavernMediaModel.ts";
 import {standings,type Tavern} from "./tavernModel.ts";

@@ -1615,7 +1615,7 @@ test("conversation grants combine categories without expanding staff permissions
 });
 
 test("NPC dialogue phrases vary without immediately repeating and keep authored information separate",async()=>{
- const {dialoguePhrase,inferDialogueVoice}=await import("../src/features/tavern/generators/dialogueSpeech.ts");
+ const {dialoguePhrase,inferDialogueVoice}=await import("../src/features/tavern/tavernDialogueSpeech.ts");
  for(const lang of ["fr","en"])for(const topic of ["intro","rumors","noRumors","quests","noQuests","drinks","meals","menu","lodging","rumor","quest","music","tip","root","unknown"]){
   const first=dialoguePhrase(topic,lang,undefined,{name:"Borin",profession:"Innkeeper",voice:"warm"},()=>0),second=dialoguePhrase(topic,lang,first.index,{name:"Borin",profession:"Innkeeper",voice:"warm"},()=>0);
   assert.notEqual(first.text,second.text);assert.ok(!first.text.includes("{name}")&&!first.text.includes("{job}"));

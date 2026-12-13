@@ -1,4 +1,4 @@
-import type {Language} from "./types.ts";
+import type {Language} from "./generators/types.ts";
 export const voices=["warm","reserved","brisk","neutral"] as const;
 export type DialogueVoice=typeof voices[number];
 type Phrases={fr:readonly string[];en:readonly string[]};
