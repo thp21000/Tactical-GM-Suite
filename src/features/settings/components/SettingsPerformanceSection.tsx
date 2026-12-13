@@ -5,6 +5,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {RefreshCw,Download,Trash2,Database} from "lucide-react";
 import {useI18n} from "../../../i18n";
 import {readRoomMetadata} from "../../../core/obr/roomGateway";
+import {externalBackup,externalDeletePatch,externalRestorePatch} from "../../../core/storage/externalRoomCleanup";
 import {roomUsage,externalRoomEntries} from "../../../core/storage/roomBudget";
 import {measureLocalStorage} from "../../../core/storage/storageDiagnostics";
 import {listCheckpoints,readCheckpoint,deleteCheckpoint,saveCheckpoint,setRecoveryStatus,type CheckpointInfo} from "../../../core/storage/localDatabase";
@@ -15,6 +16,7 @@ export function SettingsPerformanceSection(){
  const {t}=useI18n(),tr=(k:string)=>t("storageAudit."+k);
  const [open,setOpen]=useRememberedFlag("settings/storageAudit",false);
  const [usage,setUsage]=useState<Usage|null>(null),[local,setLocal]=useState<{bytes:number;keys:number}|null>(null);
+ const [selected,setSelected]=useState<string[]>([]);
  const [external,setExternal]=useState<ReturnType<typeof externalRoomEntries>>([]);
  const [rows,setRows]=useState<CheckpointInfo[]>([]),[roomId,setRoomId]=useState<string|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  const [autoEnabled,setAutoEnabled]=useState(true),[releaseId,setReleaseId]=useState<string|null>(null);
@@ -25,7 +27,7 @@ export function SettingsPerformanceSection(){
   return OBR.room.id||null;
  }
  async function refresh(){
-  setError("");setRoomId(null);setRows([]);setUsage(null);setExternal([]);setLocal(null);setEstimate(null);setPersisted(null);
+  setError("");setRoomId(null);setRows([]);setUsage(null);setExternal([]);setSelected([]);setLocal(null);setEstimate(null);setPersisted(null);
   try{
    if(OBR.isAvailable&&OBR.isReady){const id=OBR.room.id,metadata=await readRoomMetadata();if(OBR.room.id===id){setUsage(roomUsage(metadata));if(await gmScope()===id)setExternal(externalRoomEntries(metadata));}}
    setLocal(measureLocalStorage(localStorage));
@@ -36,9 +38,44 @@ export function SettingsPerformanceSection(){
   }catch(e){console.warn("[TGM storage diagnostics]",e);setError(tr("unavailable"));}
  }
  useEffect(()=>{if(open)void refresh();},[open]);
- useEffect(()=>{if(!OBR.isAvailable||!OBR.isReady)return;return OBR.player.onChange(p=>{if(p.role!=="GM"){setRoomId(null);setRows([]);setExternal([]);} });},[]);
- async function act(action:()=>Promise<void>){setBusy(true);setError("");setStatus("");try{await action();}catch(e){console.warn("[TGM storage]",e);setError(tr("unavailable"));}finally{setBusy(false);}}
+ useEffect(()=>{if(!OBR.isAvailable||!OBR.isReady)return;return OBR.player.onChange(p=>{if(p.role!=="GM"){setRoomId(null);setRows([]);setExternal([]);setSelected([]);} });},[]);
+ async function act(action:()=>Promise<void>){setBusy(true);setError("");setStatus("");try{await action();}catch(e){console.warn("[TGM storage]",e);setError(tr(e instanceof Error&&["externalChanged","externalInvalid","externalNotRemoved","roomQuota"].includes(e.message)?e.message:"unavailable"));}finally{setBusy(false);}}
  async function requireScope(){const id=await gmScope();if(!id||id!==roomId)throw Error("gmOnly");return id;}
+ async function externalWrite(work:(id:string)=>Promise<void>){
+  const id=await requireScope();if(!OBR.isAvailable)throw Error("gmOnly");
+  const guarded=async()=>{if(await requireScope()!==id)throw Error("gmOnly");await work(id);};
+  if(navigator.locks)await navigator.locks.request("tgm-suite:room-write:"+id,guarded);else await guarded();
+ }
+ async function cleanExternal(){
+  await externalWrite(async id=>{
+   const backup=externalBackup(id,await OBR.room.getMetadata(),selected);
+   if(!window.confirm(t("storageAudit.externalConfirm",{count:selected.length})+"\n"+selected.join("\n")))return;
+   const raw=JSON.stringify(backup,null,2),key="fr.quentin.tactical-gm-suite/external-cleanup/"+id+"/"+crypto.randomUUID();
+   localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw Error("externalInvalid");
+   const url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=document.createElement("a");
+   a.href=url;a.download="owlbear-external-metadata-"+Date.now()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   const patch=externalDeletePatch(await OBR.room.getMetadata(),backup);
+   if(await requireScope()!==id)throw Error("gmOnly");
+   await OBR.room.setMetadata(patch);
+   const after=await OBR.room.getMetadata();if(await requireScope()!==id)throw Error("gmOnly");
+   const removed=selected.every(k=>!Object.hasOwn(after,k)||after[k]===undefined);
+   await refresh();if(!removed)throw Error("externalNotRemoved");setStatus(tr("externalRemoved"));
+  });
+ }
+ async function restoreExternal(file:File){
+  if(file.size>1000000)throw Error("externalInvalid");
+  const raw:unknown=JSON.parse(await file.text());
+  await externalWrite(async id=>{
+   const patch=externalRestorePatch(raw,id,await OBR.room.getMetadata());
+   if(!window.confirm(t("storageAudit.externalRestoreConfirm",{count:Object.keys(patch).length})))return;
+   const fresh=externalRestorePatch(raw,id,await OBR.room.getMetadata());
+   if(await requireScope()!==id)throw Error("gmOnly");
+   await OBR.room.setMetadata(fresh);
+   const after=await OBR.room.getMetadata();if(await requireScope()!==id)throw Error("gmOnly");
+   if(Object.keys(fresh).some(k=>JSON.stringify(after[k])!==JSON.stringify(fresh[k])))throw Error("externalChanged");
+   await refresh();setStatus(tr("externalRestored"));
+  });
+ }
  return <section className="core-ws-surface core-ws-section">
  <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Database size={16}/> {tr("title")} {open?"▾":"▸"}</button>
  {open?<><p>{tr("help")}</p>
@@ -51,7 +88,7 @@ export function SettingsPerformanceSection(){
   {Object.entries(usage.groups).map(([key,bytes])=><div key={key} style={{display:"flex",justifyContent:"space-between",gap:8}}><span>{tr("module."+key)}</span><span>{amount(bytes)}</span></div>)}
   <p>{tr("overhead")} : {usage.overhead} B</p>
   <p>{tr("remaining")} : {amount(Math.max(0,usage.limit-usage.total))}</p>
-  {roomId&&external.length>0?<details className="core-ws-section"><summary>{tr("externalEntries")}</summary><p>{tr("externalHelp")}</p>{external.map(entry=><div key={entry.key} className="core-ws-line" style={{alignItems:"start"}}><span style={{minWidth:0,overflowWrap:"anywhere",flex:1}}>{entry.key}</span><strong>{amount(entry.bytes)}</strong></div>)}</details>:null}
+  {roomId&&OBR.isAvailable?<details className="core-ws-section"><summary>{tr("externalEntries")}</summary><p>{tr("externalHelp")}</p>{external.map(entry=><label key={entry.key} className="core-ws-line" style={{alignItems:"start"}}><input type="checkbox" disabled={busy} checked={selected.includes(entry.key)} onChange={e=>setSelected(old=>e.target.checked?[...old,entry.key]:old.filter(k=>k!==entry.key))}/><span style={{minWidth:0,overflowWrap:"anywhere",flex:1}}>{entry.key}</span><strong>{amount(entry.bytes)}</strong></label>)}<p>{tr("externalSelected")} : {amount(external.filter(e=>selected.includes(e.key)).reduce((n,e)=>n+e.bytes,0))}</p><button type="button" className="core-ws-danger" disabled={busy||!selected.length} onClick={()=>void act(cleanExternal)}><Trash2 size={14}/> {tr("externalDelete")}</button><label>{tr("externalRestore")}<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void act(()=>restoreExternal(file));}}/></label></details>:null}
  </div>:<p>{tr("roomUnavailable")}</p>}
  {local?<p>{tr("local")} : {amount(local.bytes)} · {local.keys} {tr("keys")}</p>:null}
  {estimate&&typeof estimate.usage==="number"&&typeof estimate.quota==="number"?<p>{tr("origin")} : {amount(estimate.usage)} / {amount(estimate.quota)}</p>:null}

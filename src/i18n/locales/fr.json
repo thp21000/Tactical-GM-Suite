@@ -3306,5 +3306,15 @@
   "tavern.statsUnavailable": "Statistiques indisponibles : registre manquant ou invalide.",
   "storageAudit.remaining": "Espace restant estimé",
   "storageAudit.externalEntries": "Détail des métadonnées des autres extensions",
-  "storageAudit.externalHelp": "Clés triées par taille estimée (UTF-8). Désactiver une extension ne garantit pas la suppression de ses données. Diagnostic en lecture seule : aucune donnée n’est effacée. Les valeurs ne sont pas affichées."
+  "storageAudit.externalHelp": "Sélectionnez uniquement les clés des extensions abandonnées. Aucune présélection. Une copie locale et un fichier JSON sont créés avant suppression. Les valeurs ne sont pas affichées.",
+  "storageAudit.externalSelected": "Taille sélectionnée (estimée)",
+  "storageAudit.externalDelete": "Sauvegarder et supprimer la sélection",
+  "storageAudit.externalConfirm": "Supprimer {count} clés de cette salle ? Désactivez d’abord les extensions concernées. Les réglages correspondants pourront être perdus.",
+  "storageAudit.externalRestore": "Restaurer une sauvegarde tierce JSON (même salle, clés absentes uniquement)",
+  "storageAudit.externalRestoreConfirm": "Restaurer {count} clés dans cette salle ?",
+  "storageAudit.externalRemoved": "Suppression confirmée par relecture de la salle.",
+  "storageAudit.externalRestored": "Restauration confirmée.",
+  "storageAudit.externalInvalid": "Sauvegarde ou sélection invalide.",
+  "storageAudit.externalChanged": "Les données ont changé ou une clé existe déjà. Actualisez le diagnostic.",
+  "storageAudit.externalNotRemoved": "Owlbear n’a pas confirmé la suppression de toutes les clés. La sauvegarde est conservée ; actualisez le diagnostic."
 }

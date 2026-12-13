@@ -37,3 +37,6 @@ La taille maximale d'un checkpoint est de 25 Mio, le budget global de l'archive 
 ## En cas d'interruption
 
 La collecte et la restauration vérifient la salle, la scène et le rôle ; une transition détectée annule les écritures suivantes. Une requête déjà envoyée peut avoir abouti. Le checkpoint pré-import reste protégé si une mutation a commencé. Dans Maintenance, télécharger la copie de récupération, vérifier salle et scène, revenir hors combat, réimporter puis marquer la récupération résolue. Pas de rollback automatique ni transaction distribuée. Voir [recette](../VALIDATION.md).
+
+## Nettoyage des métadonnées tierces (0.5.33)
+Dans Maintenance, ouvrir le détail des clés tierces. Sélection manuelle uniquement, désactiver les extensions concernées et vérifier les clés avant confirmation. Une copie locale et un téléchargement JSON précèdent toute tentative de suppression via le marqueur SDK undefined ; une relecture vérifie le résultat. La restauration JSON accepte uniquement la même salle et les clés absentes, sous le quota. Aucune suppression des clés Tactical GM Suite, des scènes ou des tokens. Ne pas diffuser les fichiers qui peuvent contenir des données privées. Les extensions tierces peuvent réécrire leurs données ; la suppression réelle doit être testée dans Owlbear.

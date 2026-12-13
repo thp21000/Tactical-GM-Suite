@@ -1556,3 +1556,16 @@ test("external room metadata diagnostics rank keys by bytes without exposing val
  assert.equal(entries.reduce((n,e)=>n+e.bytes,0),roomUsage(metadata).groups.other);
  assert.ok(entries.every(e=>Object.keys(e).length===2));
 });
+
+test("external metadata cleanup requires explicit keys and same-room non-overwriting restore",async()=>{
+ const {externalBackup,externalDeletePatch,externalRestorePatch}=await import("../src/core/storage/externalRoomCleanup.ts");
+ const current={"old/data":{a:1},"active/data":2,"fr.quentin.tactical-gm-suite/stat":3};
+ const backup=externalBackup("room",current,["old/data"]);
+ assert.deepEqual(externalDeletePatch(current,backup),{"old/data":undefined});
+ assert.throws(()=>externalDeletePatch({...current,"old/data":2},backup),/externalChanged/);
+ assert.throws(()=>externalBackup("room",current,["fr.quentin.tactical-gm-suite/stat"]),/externalInvalid/);
+ assert.throws(()=>externalRestorePatch(backup,"other",{}),/externalInvalid/);
+ assert.throws(()=>externalRestorePatch(backup,"room",current),/externalChanged/);
+ assert.deepEqual(externalRestorePatch(backup,"room",{"active/data":2}),{"old/data":{a:1}});
+ assert.throws(()=>externalRestorePatch(backup,"room",{"large":"x".repeat(16000)}),/roomQuota/);
+});

@@ -3306,5 +3306,15 @@
   "tavern.statsUnavailable": "Statistics unavailable: missing or invalid register.",
   "storageAudit.remaining": "Estimated remaining space",
   "storageAudit.externalEntries": "Other extensions: metadata breakdown",
-  "storageAudit.externalHelp": "Keys sorted by estimated UTF-8 size. Disabling an extension does not guarantee deletion of its data. Read-only diagnostics: nothing is deleted. Values are not displayed."
+  "storageAudit.externalHelp": "Select only keys from unused extensions. Nothing is preselected. A local copy and JSON file are created before deletion. Values are not displayed.",
+  "storageAudit.externalSelected": "Selected size (estimated)",
+  "storageAudit.externalDelete": "Back up and delete selection",
+  "storageAudit.externalConfirm": "Delete {count} keys from this room? Disable the affected extensions first. Their settings may be lost.",
+  "storageAudit.externalRestore": "Restore external JSON backup (same room, absent keys only)",
+  "storageAudit.externalRestoreConfirm": "Restore {count} keys in this room?",
+  "storageAudit.externalRemoved": "Deletion confirmed by rereading room metadata.",
+  "storageAudit.externalRestored": "Restore confirmed.",
+  "storageAudit.externalInvalid": "Invalid backup or selection.",
+  "storageAudit.externalChanged": "Data changed or a key already exists. Refresh diagnostics.",
+  "storageAudit.externalNotRemoved": "Owlbear did not confirm removal of all keys. Backup retained; refresh diagnostics."
 }
