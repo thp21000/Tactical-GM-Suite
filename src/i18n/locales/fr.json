@@ -3338,5 +3338,6 @@
   "tavern.checkoutEffectsHint": "Voici votre récapitulatif. Les résultats, avantages et jets indiqués sont à appliquer avec le MJ.",
   "tavern.checkoutClosedHint": "Cette commande est clôturée.",
   "tavern.checkoutBookingHint": "Choisissez le nombre de personnes et de nuits. Arrivée le jour de la validation MJ, selon le calendrier de campagne. Le séjour entier est inclus dans l’addition.",
-  "tavern.checkoutLinkedStay": "Réservation liée à une commande : le paiement, l’annulation et le remboursement se gèrent dans Commandes."
+  "tavern.checkoutLinkedStay": "Réservation liée à une commande : le paiement, l’annulation et le remboursement se gèrent dans Commandes.",
+  "tavern.checkoutTotal": "Addition totale (séjours inclus)"
 }

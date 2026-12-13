@@ -64,7 +64,7 @@ let menuQueue=Promise.resolve();
 export function listenForTavernDialogue(room:string,valid:()=>boolean){
  let alive=true,epoch=0,roleRevision=0,clickRevision=0;
  const current=()=>alive&&valid(),rates=new Map<string,number>(),inFlight=new Set<string>();
- const close=()=>void OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);
+ const close=()=>{void OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);void OBR.popover.close(DIALOGUE_MODAL).catch(()=>undefined);};
  const offScene=subscribeSceneReady(()=>{epoch++;clearGrants(localStorage,room);close();});
  const offPlayer=subscribePlayerChange(p=>{if(lastRole!==undefined&&p.role!==lastRole){epoch++;clearGrants(localStorage,room);close();}lastRole=p.role;});
  let lastRole:string|undefined;
@@ -82,9 +82,14 @@ export function listenForTavernDialogue(room:string,valid:()=>boolean){
      const [fresh]=await OBR.scene.items.getItems([item.id]);const role=await OBR.player.getRole();
      if(!clickValid()||!fresh||!isDialogueToken(fresh)||role==="PLAYER"&&!fresh.visible)return;
      const url=new URL(import.meta.env.BASE_URL,window.location.origin);url.searchParams.set("view","tavern-dialogue");url.searchParams.set("v",APP_VERSION);url.searchParams.set("item",fresh.id);
-     await OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);
+     await Promise.all([OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined),OBR.popover.close(DIALOGUE_MODAL).catch(()=>undefined)]);
      if(!clickValid())return;
-     await OBR.modal.open({id:DIALOGUE_MODAL,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true});
+     if(role==="GM"){
+      const [width,height]=await Promise.all([OBR.viewport.getWidth(),OBR.viewport.getHeight()]);
+      if(!clickValid())return;
+      url.searchParams.set("presentation","popover");
+      await OBR.popover.open({id:DIALOGUE_MODAL,url:url.href,width:Math.min(440,Math.max(180,width-24)),height:Math.min(680,Math.max(180,height-32)),anchorReference:"POSITION",anchorPosition:{left:Math.max(12,width-16),top:Math.max(12,height/2)},anchorOrigin:{horizontal:"RIGHT",vertical:"CENTER"},transformOrigin:{horizontal:"RIGHT",vertical:"CENTER"},hidePaper:true,disableClickAway:true});
+     }else await OBR.modal.open({id:DIALOGUE_MODAL,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true});
      if(!current()||epoch!==generation)close();
     }catch(error){if(current())console.warn("[Tavern dialogue modal]",error);}
    }});

@@ -26,7 +26,7 @@ export function TavernOrders({roomId,orders,available,invalid=false}:{roomId:str
  {order.personName?<p>{tr("orderNpc")}: {order.personName}</p>:null}{order.table?<p>{tr("orderTable")}: {order.table}</p>:null}
  {order.lines.map(line=><div key={line.id} className="core-ws-line"><span>{line.roomGuests??line.quantity} × {line.name}{line.category==="room"?" · "+tr(line.bookingId?"roomBooked":"roomRequestPending")+(line.nights?" · "+line.nights+" "+tr("nights"):""):""}</span><strong>{line.category==="room"&&!order.checkout?tr("stayEstimate")+" "+money(orderLineTotal(line),order.currency):money(orderLineTotal(line),order.currency)}</strong></div>)}
  {!!order.tip?<div className="core-ws-line"><span>{tr("orderTip")}</span><strong>{money(order.tip,order.currency)}</strong></div>:null}
- <div className="core-ws-line"><strong>{tr("payableBill")}</strong><strong>{money(orderPayable(order),order.currency)}</strong></div>
+ <div className="core-ws-line"><strong>{tr(order.checkout?"checkoutTotal":"payableBill")}</strong><strong>{money(orderPayable(order),order.currency)}</strong></div>
  {order.host!==connection&&available?<p>{tr("orderRecovered")}</p>:null}
  {!terminalOrder(order.status)&&order.lines.some(l=>l.category==="room"&&!l.bookingId)?<p>{tr(order.checkout?"checkoutBookingHint":"roomRequestHint")}</p>:null}
  {available&&connection?<div className="core-ws-actions">{!terminalOrder(order.status)?<button type="button" disabled={!enabled} onClick={()=>setBill({order,table:order.table??"",tip:String((order.tip??0)/100)})}>{tr("editBill")}</button>:null}

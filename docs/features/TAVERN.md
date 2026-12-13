@@ -164,3 +164,6 @@ Les nouvelles commandes réelles portent un indicateur de paiement intégré et 
 
 ## 0.5.41 — Correctifs de validation
 Répliques publiques déplacées hors du répertoire des générateurs privés, sans modifier le test d’isolation. Lecture des reçus fragmentés avec la limite logique du transport plutôt que la limite physique d’une trame. Styles des reçus partagés entre la carte publique et le dialogue.
+
+## 0.5.42 — Addition et dialogue MJ non modal
+Le reçu des nouvelles commandes intégrées affiche « Addition totale (séjours inclus) » ; le registre MJ utilise le même libellé pour ces commandes et conserve le libellé historique pour les anciennes commandes à hébergement séparé. Le dialogue MJ utilise un popover latéral persistant à la place du modal plein écran ; le joueur conserve la présentation immersive. Fermeture lors des changements de scène/rôle et désactivation du module. Le fonctionnement simultané de l’action principale et du popover reste à vérifier dans Owlbear.

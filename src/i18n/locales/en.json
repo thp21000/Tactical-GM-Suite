@@ -3338,5 +3338,6 @@
   "tavern.checkoutEffectsHint": "Here is your receipt. Apply the listed effects, benefits and rolls with the GM.",
   "tavern.checkoutClosedHint": "This order is closed.",
   "tavern.checkoutBookingHint": "Choose the number of guests and nights. Arrival is on the GM approval day in the campaign calendar. The entire stay is included in the bill.",
-  "tavern.checkoutLinkedStay": "Booking linked to an order: manage payment, cancellation and refunds in Orders."
+  "tavern.checkoutLinkedStay": "Booking linked to an order: manage payment, cancellation and refunds in Orders.",
+  "tavern.checkoutTotal": "Total bill (stays included)"
 }
