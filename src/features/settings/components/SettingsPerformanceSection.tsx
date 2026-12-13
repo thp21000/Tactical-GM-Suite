@@ -58,7 +58,7 @@ export function SettingsPerformanceSection(){
    if(await requireScope()!==id)throw Error("gmOnly");
    await OBR.room.setMetadata(patch);
    const after=await OBR.room.getMetadata();if(await requireScope()!==id)throw Error("gmOnly");
-   const removed=selected.every(k=>!Object.hasOwn(after,k)||after[k]===undefined);
+   const removed=selected.every(k=>!Object.prototype.hasOwnProperty.call(after,k)||after[k]===undefined);
    await refresh();if(!removed)throw Error("externalNotRemoved");setStatus(tr("externalRemoved"));
   });
  }
