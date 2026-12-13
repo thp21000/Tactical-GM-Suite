@@ -19,6 +19,9 @@ export function roomModule(key:string):StorageModule{
  if(suffix.startsWith("range"))return "range";
  return "core";
 }
+export function externalRoomEntries(metadata:JsonMetadata){
+ return Object.entries(metadata).filter(([key,value])=>!key.startsWith(SUITE_PREFIX)&&value!==undefined).map(([key,value])=>({key,bytes:jsonBytes({[key]:value})-2})).sort((a,b)=>b.bytes-a.bytes||a.key.localeCompare(b.key));
+}
 export function roomUsage(metadata:JsonMetadata){
  const groups:Record<StorageModule,number>={core:0,stats:0,initiative:0,range:0,calendar:0,loot:0,other:0};
  for(const [key,value] of Object.entries(metadata)){

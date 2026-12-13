@@ -3303,5 +3303,8 @@
   "tavern.statsTopItems": "Articles vendus (commandes payées non remboursées)",
   "tavern.statsStock": "Stocks suivis",
   "tavern.statsOutOfStock": "Articles épuisés",
-  "tavern.statsUnavailable": "Statistiques indisponibles : registre manquant ou invalide."
+  "tavern.statsUnavailable": "Statistiques indisponibles : registre manquant ou invalide.",
+  "storageAudit.remaining": "Espace restant estimé",
+  "storageAudit.externalEntries": "Détail des métadonnées des autres extensions",
+  "storageAudit.externalHelp": "Clés triées par taille estimée (UTF-8). Désactiver une extension ne garantit pas la suppression de ses données. Diagnostic en lecture seule : aucune donnée n’est effacée. Les valeurs ne sont pas affichées."
 }

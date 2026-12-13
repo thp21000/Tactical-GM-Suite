@@ -1547,3 +1547,12 @@ test("public tavern projection excludes future private fields including nested r
  const dialogue=readFileSync("src/features/tavern/tavernDialogueLive.ts","utf8");
  assert.ok(dialogue.includes('url.searchParams.set("v",APP_VERSION)'));
 });
+
+test("external room metadata diagnostics rank keys by bytes without exposing values",async()=>{
+ const {externalRoomEntries,roomUsage,jsonBytes,SUITE_PREFIX}=await import("../src/core/storage/roomBudget.ts");
+ const metadata={["other/small"]:"x",["other/large"]:"é".repeat(100),[SUITE_PREFIX+"stat"]:{secret:"private"},["other/removed"]:undefined};
+ const entries=externalRoomEntries(metadata);
+ assert.deepEqual(entries,[{key:"other/large",bytes:jsonBytes({"other/large":metadata["other/large"]})-2},{key:"other/small",bytes:jsonBytes({"other/small":"x"})-2}]);
+ assert.equal(entries.reduce((n,e)=>n+e.bytes,0),roomUsage(metadata).groups.other);
+ assert.ok(entries.every(e=>Object.keys(e).length===2));
+});

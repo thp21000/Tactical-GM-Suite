@@ -3303,5 +3303,8 @@
   "tavern.statsTopItems": "Items sold (paid non-refunded orders)",
   "tavern.statsStock": "Tracked stock",
   "tavern.statsOutOfStock": "Out-of-stock items",
-  "tavern.statsUnavailable": "Statistics unavailable: missing or invalid register."
+  "tavern.statsUnavailable": "Statistics unavailable: missing or invalid register.",
+  "storageAudit.remaining": "Estimated remaining space",
+  "storageAudit.externalEntries": "Other extensions: metadata breakdown",
+  "storageAudit.externalHelp": "Keys sorted by estimated UTF-8 size. Disabling an extension does not guarantee deletion of its data. Read-only diagnostics: nothing is deleted. Values are not displayed."
 }
