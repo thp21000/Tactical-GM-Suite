@@ -1,3 +1,4 @@
+import {dialoguePhrase,type SpeechTopic} from "./generators/dialogueSpeech";
 import {createFrameReceiver,MAX_LOGICAL_BYTES} from "./tavernFrames";
 import {menuCategories} from "./tavernStaff";
 import {useEffect,useRef,useState} from "react";
@@ -24,6 +25,8 @@ export default function TavernDialogue(){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k);
  const [ready,setReady]=useState(OBR.isReady),[scope,setScope]=useState<Scope|null>(null),[profile,setProfile]=useState<Profile|null>(null),[style,setStyle]=useState<DialogueStyle>({theme:"rustic",standing:"standard"}),[speech,setSpeech]=useState<Speech|null>(null),[stage,setStage]=useState<DialogueStage>({kind:"root"}),[menu,setMenu]=useState<PublicMenu|null>(null),[category,setCategory]=useState<TavernCategory>("meal"),[allowedCategories,setAllowedCategories]=useState<readonly TavernCategory[]>(["meal","drink"]),[busy,setBusy]=useState(true),[error,setError]=useState(false);
  const [cart,setCart]=useState<Record<string,number>>({}),[orderBusy,setOrderBusy]=useState(false),[orderStatus,setOrderStatus]=useState(""),[cartWarning,setCartWarning]=useState(false);
+ const phraseHistory=useRef<Partial<Record<SpeechTopic,number>>>({});
+ const say=(topic:SpeechTopic,p=profile)=>{const phrase=dialoguePhrase(topic,language,phraseHistory.current[topic],p?{name:p.name,profession:p.staffJob?tr("job."+p.staffJob):p.profession,voice:p.voice}:{});phraseHistory.current[topic]=phrase.index;return phrase.text;};
  const lastCatalog=useRef<string|null>(null),orderLock=useRef(false);
  const itemId=new URLSearchParams(window.location.search).get("item")??"";
  const host=useRef(""),pending=useRef<Pending|null>(null),epoch=useRef(0),locked=useRef(false),scroll=useRef<HTMLDivElement>(null),last=useRef<Question>({topic:"intro"}),lastSent=useRef(0);
@@ -74,29 +77,29 @@ export default function TavernDialogue(){
    });
    if(!valid())return;
    if(response.style)setStyle(response.style);
-   if(response.kind==="unavailable"){if(q.topic==="intro"&&!profile){setError(true);return;}setSpeech({text:tr("dialogueUnknown")});setStage({kind:"root"});return;}
+   if(response.kind==="unavailable"){if(q.topic==="intro"&&!profile){setError(true);return;}setSpeech({text:say("unknown")});setStage({kind:"root"});return;}
    setStage(dialogueStage(q,response));
    if(response.kind==="intro"){
-    setProfile(response);setSpeech({text:[t("tavern.dialogueHello",{name:response.name}),response.profession||response.staffJob?t("tavern.dialogueProfession",{profession:response.staffJob?tr("job."+response.staffJob):response.profession}):""].filter(Boolean).join(" ")});
+    setProfile(response);setSpeech({text:say("intro",response)});
    }else if(response.kind==="choices"){
-    const rumor=q.topic==="rumors";setSpeech({text:tr(response.items.length?(rumor?"dialogueRumors":"dialogueQuests"):(rumor?"dialogueNoRumors":"dialogueNoQuests"))});
+    const rumor=q.topic==="rumors";setSpeech({text:say(response.items.length?(rumor?"rumors":"quests"):(rumor?"noRumors":"noQuests"))});
    }else if(response.kind==="story"){
-    setSpeech({title:response.title,text:[response.text,response.reward?tr("dialogueReward")+" : "+response.reward:"",response.status?tr("dialogueStatus")+" : "+tr("quest."+response.status):""].filter(Boolean).join("\n")});
+    setSpeech({title:response.title,text:[say(q.topic==="rumor"?"rumor":"quest"),response.text,response.reward?tr("dialogueReward")+" : "+response.reward:"",response.status?tr("dialogueStatus")+" : "+tr("quest."+response.status):""].filter(Boolean).join("\n")});
    }else if(response.kind==="conversation"){setSpeech({text:response.text});
-   }else if(response.kind==="performance"){setSpeech({text:tr(response.action==="music"?"dialogueMusicReply":"dialogueTipReply")});
-   }else if(response.kind==="menu"){const allowed:readonly TavernCategory[]=(menuCategories(q.topic)??["meal","drink"]).filter(cat=>cat!=="formula"||profile?.staffJob==="server"||profile?.staffJob==="innkeeper") as readonly TavernCategory[];const signature=commercialSignature(response.menu.tavern);if(lastCatalog.current&&lastCatalog.current!==signature&&Object.values(cart).some(n=>n>0))setCartWarning(true);lastCatalog.current=signature;setAllowedCategories(allowed);setSpeech({text:tr("dialogueHereMenu")});setMenu(response.menu);setCategory(allowed[0]);}
+   }else if(response.kind==="performance"){setSpeech({text:say(response.action)});
+   }else if(response.kind==="menu"){const allowed:readonly TavernCategory[]=(menuCategories(q.topic)??["meal","drink"]).filter(cat=>cat!=="formula"||profile?.staffJob==="server"||profile?.staffJob==="innkeeper") as readonly TavernCategory[];const signature=commercialSignature(response.menu.tavern);if(lastCatalog.current&&lastCatalog.current!==signature&&Object.values(cart).some(n=>n>0))setCartWarning(true);lastCatalog.current=signature;setAllowedCategories(allowed);setSpeech({text:say(q.topic==="drinks"||q.topic==="meals"||q.topic==="lodging"?q.topic:"menu")});setMenu(response.menu);setCategory(allowed[0]);}
   }catch{if(valid())setError(true);}
   finally{if(valid()){locked.current=false;setBusy(false);}}
  };
  useEffect(()=>{if(scope){locked.current=false;void ask({topic:"intro"});}},[scope]);
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=0;},[speech,stage,busy]);
- const root=()=>{setStage({kind:"root"});setSpeech({text:tr("dialogueAnythingElse")});setError(false);};
+ const root=()=>{setStage({kind:"root"});setSpeech({text:say("root")});setError(false);};
  const options=profile?dialogueOptions(profile,stage):[];
  useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();if(menu){setMenu(null);root();}else close();}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[menu]);
  const gmOrder=async(lines:OrderLine[])=>{if(!scope||!menu||orderLock.current)return false;orderLock.current=true;setOrderBusy(true);setOrderStatus("");const generation=epoch.current;try{await submitGmDialogueOrder(scope.room,itemId,menu,lines,()=>epoch.current===generation&&OBR.isReady&&OBR.room.id===scope.room);setOrderStatus("received");return true;}catch{setOrderStatus("sendError");return false;}finally{orderLock.current=false;setOrderBusy(false);}};
  const toolbar=<><button type="button" onClick={()=>{setMenu(null);root();}}><ArrowLeft size={16}/> {tr("dialogueBack")}</button><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={20}/></button></>;
  return <main className={"core-ws tavern-ws tavern-dialogue"+(menu?" tavern-dialogue--menu":"")} data-tavern-theme={style.theme} data-tavern-standing={style.standing}>
- {menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}>{scope.role==="GM"?<TavernPreview tavern={menu.tavern} allowedCategories={allowedCategories} category={category} onCategoryChange={setCategory} toolbar={toolbar} price={n=>formatTavernPrice(n,menu.tavern.currency,language)} sharedCart={cart} onCartChange={setCart} onOrder={gmOrder} busy={orderBusy} status={orderStatus?<p role="status">{tr(orderStatus)}</p>:null}/>:<PlayerTavern key={allowedCategories.join(",")} roomId={scope.room} dialogueMenu={menu} allowedCategories={allowedCategories} menuToolbar={toolbar} sharedCart={cart} onCartChange={setCart}/>} {cartWarning?<div className="core-ws-surface"><p role="alert">{tr("cartReview")}</p><button type="button" onClick={()=>{setCart({});setCartWarning(false);}}>{tr("clear")}</button><button type="button" onClick={()=>setCartWarning(false)}>{tr("cartKeep")}</button></div>:null}</section>:<div className="tavern-dialogue-stack">
+ {menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}><p className="tavern-dialogue-menu-speech">{speech?.text}</p>{scope.role==="GM"?<TavernPreview tavern={menu.tavern} allowedCategories={allowedCategories} category={category} onCategoryChange={setCategory} toolbar={toolbar} price={n=>formatTavernPrice(n,menu.tavern.currency,language)} sharedCart={cart} onCartChange={setCart} onOrder={gmOrder} busy={orderBusy} status={orderStatus?<p role="status">{tr(orderStatus)}</p>:null}/>:<PlayerTavern key={allowedCategories.join(",")} roomId={scope.room} dialogueMenu={menu} allowedCategories={allowedCategories} menuToolbar={toolbar} sharedCart={cart} onCartChange={setCart}/>} {cartWarning?<div className="core-ws-surface"><p role="alert">{tr("cartReview")}</p><button type="button" onClick={()=>{setCart({});setCartWarning(false);}}>{tr("clear")}</button><button type="button" onClick={()=>setCartWarning(false)}>{tr("cartKeep")}</button></div>:null}</section>:<div className="tavern-dialogue-stack">
  <section className="tavern-dialogue-bubble" aria-label={profile?.name??tr("dialogueTitle")}>
   <header className="tavern-dialogue-header">{scope?.image?<img src={scope.image} alt="" referrerPolicy="no-referrer"/>:<UserRound size={32}/>}<div><strong>{profile?.name??tr("dialogueTitle")}</strong>{profile&&(profile.profession||profile.staffJob)?<small>{profile.staffJob?tr("job."+profile.staffJob):profile.profession}</small>:null}</div><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={17}/></button></header>
   <div className="tavern-dialogue-speech" ref={scroll} aria-live="polite" aria-busy={busy}>

@@ -1613,3 +1613,13 @@ test("conversation grants combine categories without expanding staff permissions
  const reply={v:1,type:"reply",room:"room",request:"req",item:"npc",at:now,question:{topic:"drinks"},host:"gm",target:"player",answer:{kind:"menu",menu:a,conversation:true}};
  assert.deepEqual(parseDialogueMessage(reply,"room",now).answer.menu.tavern.items.map(i=>i.id),["meal","drink"]);
 });
+
+test("NPC dialogue phrases vary without immediately repeating and keep authored information separate",async()=>{
+ const {dialoguePhrase,inferDialogueVoice}=await import("../src/features/tavern/generators/dialogueSpeech.ts");
+ for(const lang of ["fr","en"])for(const topic of ["intro","rumors","noRumors","quests","noQuests","drinks","meals","menu","lodging","rumor","quest","music","tip","root","unknown"]){
+  const first=dialoguePhrase(topic,lang,undefined,{name:"Borin",profession:"Innkeeper",voice:"warm"},()=>0),second=dialoguePhrase(topic,lang,first.index,{name:"Borin",profession:"Innkeeper",voice:"warm"},()=>0);
+  assert.notEqual(first.text,second.text);assert.ok(!first.text.includes("{name}")&&!first.text.includes("{job}"));
+  if(topic==="intro")assert.ok(first.text.includes("Borin"));
+ }
+ assert.equal(inferDialogueVoice("Méfiant","calme"),"reserved");assert.equal(inferDialogueVoice("Amical","joyeux"),"warm");
+});

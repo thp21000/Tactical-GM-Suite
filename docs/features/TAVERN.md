@@ -155,3 +155,6 @@ Résultat facultatif éditable pour PF2e, D&D 5e et générique ; règles maison
 
 ## 0.5.38 — Commandes en conversation
 Correction d’un identifiant de dessert dupliqué. Le panier est porté par la fenêtre de dialogue et conserve les articles lors du passage entre les questions. Les autorisations commerciales de conversation couvrent uniquement l’union des catégories permises pour le métier du PNJ et restent liées au joueur, au PNJ, à la salle et aux conditions commerciales. Le MJ peut créer une commande réelle dans le registre sans simuler un joueur ; les joueurs passent toujours par le serveur MJ. L’apparence physique est repliable et distincte de la parole. Les paiements et effets restent manuels. Les tests réels multijoueurs sont nécessaires.
+
+## 0.5.39 — Dialogues naturels
+Bibliothèque FR/EN de répliques contextuelles, présentations et transitions variées. Le dialogue évite de répéter immédiatement la dernière variante d’un même sujet ; le ton de présentation est dérivé de la personnalité/humeur, sans transmettre ces champs ni les secrets. Les faits des rumeurs, quêtes et réponses personnalisées restent ceux saisis par le MJ. Les paroles d’introduction à la carte sont visibles pendant la consultation. Génération locale, sans IA distante.

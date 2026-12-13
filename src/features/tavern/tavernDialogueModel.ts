@@ -1,3 +1,4 @@
+import {voices,type DialogueVoice} from "./generators/dialogueSpeech.ts";
 import {MAX_LOGICAL_BYTES} from "./tavernFrames.ts";
 import {tavernThemes,type TavernTheme} from "./tavernMediaModel.ts";
 import {standings,type Tavern} from "./tavernModel.ts";
@@ -16,7 +17,7 @@ export type Question={topic:Topic;choice?:string};
 export type Choice={id:string;title:string};
 export type DialogueStyle={theme:TavernTheme;standing:Tavern["standing"]};
 export type Answer=(
- |{kind:"intro";name:string;profession:string;description:string;staff:boolean;rumors:boolean;quests:boolean;staffJob?:StaffJob;conversations?:Choice[]}
+ |{kind:"intro";voice?:DialogueVoice;name:string;profession:string;description:string;staff:boolean;rumors:boolean;quests:boolean;staffJob?:StaffJob;conversations?:Choice[]}
  |{kind:"choices";items:Choice[]}
  |{kind:"story";title:string;text:string;reward?:string;status?:"open"|"active"}
  |{kind:"menu";menu:PublicMenu;conversation?:true}
@@ -66,7 +67,8 @@ function normalizeAnswer(value:unknown,question:Question,room:string,host:string
  if(question.topic==="intro"&&value.kind==="intro"&&text(value.name,100,true)&&text(value.profession,100)&&text(value.description,500)&&typeof value.staff==="boolean"&&typeof value.rumors==="boolean"&&typeof value.quests==="boolean"){
   if(value.staffJob!==undefined&&(!value.staff||!staffJobs.includes(value.staffJob as StaffJob)))return;
   const conversations:Choice[]=[];if(value.conversations!==undefined){if(!Array.isArray(value.conversations)||value.conversations.length>8)return;const seen=new Set<string>();for(const c of value.conversations){if(!record(c)||!id(c.id)||seen.has(c.id)||!text(c.title,120,true))return;seen.add(c.id);conversations.push({id:c.id,title:c.title});}}
-  return {kind:"intro",...(conversations.length?{conversations}:{}),name:value.name,profession:value.profession,description:value.description,staff:value.staff,rumors:value.rumors,quests:value.quests,...(value.staffJob===undefined?{}:{staffJob:value.staffJob as StaffJob})};
+  if(value.voice!==undefined&&!voices.includes(value.voice as DialogueVoice))return;
+  return {kind:"intro",...(value.voice===undefined?{}:{voice:value.voice as DialogueVoice}),...(conversations.length?{conversations}:{}),name:value.name,profession:value.profession,description:value.description,staff:value.staff,rumors:value.rumors,quests:value.quests,...(value.staffJob===undefined?{}:{staffJob:value.staffJob as StaffJob})};
  }
  if((question.topic==="rumors"||question.topic==="quests")&&value.kind==="choices"&&Array.isArray(value.items)&&value.items.length<=(question.topic==="quests"?10:40)){
   const items:Choice[]=[],seen=new Set<string>();

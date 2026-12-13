@@ -1,3 +1,4 @@
+import {inferDialogueVoice} from "./generators/dialogueSpeech";
 import {APP_VERSION} from "../../core/constants/version";
 import {fragmentMessage,MAX_LOGICAL_BYTES} from "./tavernFrames";
 import {withTavernLock} from "./tavernLocalRepository";
@@ -29,7 +30,7 @@ export async function resolveDialogue(request:DialogueRequest,host:string,player
  if(!tavern||!entry||!person?.present||!active())return unavailable();
  const answer=dialogueAnswer(entry,person,request.question);
  const style={theme:tavern.appearance?.theme??"rustic" as const,standing:tavern.standing};
- if(answer)return {...answer,style};
+ if(answer)return {...answer,style,...(answer.kind==="intro"?{voice:inferDialogueVoice(person.personality,person.mood)}:{})};
  // Filter before serialization; private consultations never publish a global menu.
  const topic=request.question.topic;if(!isMenuTopic(topic))return unavailable();
  const scoped=scopedCatalog(tavern,person,topic);if(!scoped||!active())return unavailable();

@@ -49,3 +49,5 @@ html.tavern-dialogue-host,html.tavern-dialogue-host body,html.tavern-dialogue-ho
 #root .tavern-dialogue .tavern-dialogue-spoken{font-size:16px;line-height:1.55;font-weight:600;color:var(--inn-title)}
 #root .tavern-dialogue .tavern-dialogue-observation{font-size:11px;opacity:.8;max-height:14dvh;overflow:auto;border-top:1px solid var(--inn-border);padding-top:5px;color:var(--inn-copy)}
 .tavern-dialogue-observation summary{cursor:pointer;font-style:normal}.tavern-dialogue-observation p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+#root .tavern-dialogue-menu-speech{margin:0;padding:12px 14px;color:var(--inn-title);background:var(--inn-panel);font:500 14px/1.55 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;border-bottom:1px solid var(--inn-border)}
