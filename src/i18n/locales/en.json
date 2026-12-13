@@ -3329,5 +3329,14 @@
   "tavern.cartChanged": "An item in the bill is missing or unavailable. Clear the bill or remove the affected items before submitting.",
   "tavern.cartReview": "The menu has changed since your last visit. Check the prices and items in your bill.",
   "tavern.cartKeep": "Keep and review the bill",
-  "tavern.physicalAppearance": "NPC physical appearance"
+  "tavern.physicalAppearance": "NPC physical appearance",
+  "tavern.checkoutPaid": "Order paid",
+  "tavern.checkoutWaiting": "Order awaiting payment",
+  "tavern.checkoutSending": "Sending order",
+  "tavern.checkoutWaitingHint": "The GM must confirm payment. Lodging will be reserved on approval, subject to availability.",
+  "tavern.checkoutSendingHint": "Waiting for the GM to acknowledge receipt.",
+  "tavern.checkoutEffectsHint": "Here is your receipt. Apply the listed effects, benefits and rolls with the GM.",
+  "tavern.checkoutClosedHint": "This order is closed.",
+  "tavern.checkoutBookingHint": "Choose the number of guests and nights. Arrival is on the GM approval day in the campaign calendar. The entire stay is included in the bill.",
+  "tavern.checkoutLinkedStay": "Booking linked to an order: manage payment, cancellation and refunds in Orders."
 }

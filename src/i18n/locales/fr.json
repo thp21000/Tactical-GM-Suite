@@ -3329,5 +3329,14 @@
   "tavern.cartChanged": "Un article de l’addition a disparu ou est indisponible. Videz l’addition ou retirez les articles concernés avant validation.",
   "tavern.cartReview": "La carte a changé depuis votre dernière consultation. Vérifiez les prix et les articles de l’addition.",
   "tavern.cartKeep": "Conserver et vérifier l’addition",
-  "tavern.physicalAppearance": "Apparence physique du PNJ"
+  "tavern.physicalAppearance": "Apparence physique du PNJ",
+  "tavern.checkoutPaid": "Commande payée",
+  "tavern.checkoutWaiting": "Commande en attente de paiement",
+  "tavern.checkoutSending": "Transmission de la commande",
+  "tavern.checkoutWaitingHint": "Le MJ doit confirmer le paiement. Le séjour sera réservé lors de la validation, sous réserve de disponibilité.",
+  "tavern.checkoutSendingHint": "En attente de confirmation de réception par le MJ.",
+  "tavern.checkoutEffectsHint": "Voici votre récapitulatif. Les résultats, avantages et jets indiqués sont à appliquer avec le MJ.",
+  "tavern.checkoutClosedHint": "Cette commande est clôturée.",
+  "tavern.checkoutBookingHint": "Choisissez le nombre de personnes et de nuits. Arrivée le jour de la validation MJ, selon le calendrier de campagne. Le séjour entier est inclus dans l’addition.",
+  "tavern.checkoutLinkedStay": "Réservation liée à une commande : le paiement, l’annulation et le remboursement se gèrent dans Commandes."
 }

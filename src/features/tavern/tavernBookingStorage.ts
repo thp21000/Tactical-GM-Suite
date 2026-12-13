@@ -41,7 +41,7 @@ export async function reserveRoom(roomId:string,tavernId:string,itemId:string,in
   const booking=createBooking(reg,tavern,item,input,clock,crypto.randomUUID(),campaignDayLabel(clock,input.start),campaignDayLabel(clock,input.start+input.nights));
   if(!source){const next=normalizeBookingRegister({...reg,bookings:[...reg.bookings,booking]});writeRegister(localStorage,bookingStorageKey(roomId),next);window.dispatchEvent(new Event(BOOKING_EVENT));return next;}
   const orders=readOrders(roomId),order=orders.find(o=>orderKey(o)===source.key),line=order?.lines.find(l=>l.id===source.lineId);
-  if(!order||order.tavernId!==tavernId||!["accepted","preparing","served"].includes(order.status)||!line||line.category!=="room"||line.bookingId||line.id!==itemId||input.units!==(line.roomGuests??line.quantity))throw Error("bookingConflict");
+  if(!order||order.checkout||order.tavernId!==tavernId||!["accepted","preparing","served"].includes(order.status)||!line||line.category!=="room"||line.bookingId||line.id!==itemId||input.units!==(line.roomGuests??line.quantity))throw Error("bookingConflict");
   const next=normalizeBookingRegister({...reg,bookings:[...reg.bookings,{...booking,orderRef:source.key}]});
   const updated=normalizeOrders(orders.map(o=>orderKey(o)===source.key?{...o,lines:o.lines.map(l=>l.id===source.lineId?{...l,bookingId:booking.id}:l)}:o));
   commitLocalChanges(localStorage,new Map([[bookingStorageKey(roomId),JSON.stringify(next)],[orderStorageKey(roomId),JSON.stringify(updated)]]));window.dispatchEvent(new Event(LIVE_EVENT));window.dispatchEvent(new Event(BOOKING_EVENT));return next;
@@ -49,7 +49,7 @@ export async function reserveRoom(roomId:string,tavernId:string,itemId:string,in
 }
 export async function changeBooking(roomId:string,id:string,action:"cancel"|"remove"|"pay"|"refund",valid:()=>Promise<boolean>){
  return modify(roomId,valid,reg=>{
-  const booking=reg.bookings.find(b=>b.id===id);if(!booking)throw Error("bookingConflict");
+  const booking=reg.bookings.find(b=>b.id===id);if(!booking||booking.integrated)throw Error("bookingConflict");
   const status=bookingStatus(booking,readCampaignClock(roomId));
   if(action==="pay"||action==="refund"){
    if(action==="pay"&&(booking.cancelled||booking.payment==="paid"||booking.payment==="refunded")||action==="refund"&&booking.payment!=="paid")throw Error("bookingConflict");

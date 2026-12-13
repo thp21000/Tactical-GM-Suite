@@ -1,3 +1,6 @@
+import {planCheckoutBookings,settleCheckoutBookings} from "./tavernCheckoutModel";
+import {readBookings,readCampaignClock,campaignDayLabel,BOOKING_EVENT} from "./tavernBookingStorage";
+import {bookingStorageKey} from "./tavernBookingModel";
 import {consumeOrderStock} from "./tavernStockModel";
 import {readRegister,writeRegister,commitLocalChanges,withTavernLock} from "./tavernLocalRepository";
 import {fragmentMessage,MAX_LOGICAL_BYTES} from "./tavernFrames";
@@ -6,7 +9,7 @@ import {tavernActiveKey} from "./tavernDialogueModel";
 import {readLifeRegister} from "./tavernLifeStorage";
 import {publicRumorsFor,publicEventsFor} from "./tavernLifeModel";
 import OBR from "@owlbear-rodeo/sdk";
-import {TAVERN_CHANNEL,makeMenu,parseTavernMessage,insertOrder,orderKey,normalizeOrders,transitionOrder,orderResultCanAdvance,updatePublicMenu,acceptPublicMenu,SESSION_MS,type ClosedMenu,type PublicMenu,type TavernOrder,type OrderRequest,type OrderResult,type TavernMessage,type OrderStatus} from "./tavernTransport";
+import {TAVERN_CHANNEL,checkoutReceipt,makeMenu,parseTavernMessage,insertOrder,orderKey,normalizeOrders,transitionOrder,orderResultCanAdvance,updatePublicMenu,acceptPublicMenu,SESSION_MS,type ClosedMenu,type PublicMenu,type TavernOrder,type OrderRequest,type OrderResult,type TavernMessage,type OrderStatus} from "./tavernTransport";
 import {emptyTavernLibrary,normalizeTavernLibrary,tavernStorageKey,type Tavern} from "./tavernModel";
 const prefix=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-live/"+room+"/";
 export const LIVE_EVENT="tgm-tavern-live";
@@ -42,8 +45,8 @@ export async function assertRole(room:string,role:"GM"|"PLAYER"){
  if(!OBR.isAvailable||!OBR.isReady||OBR.room.id!==room||await OBR.player.getRole()!==role||OBR.room.id!==room)throw Error("scope");
 }
 export async function sendTavern(message:TavernMessage){
- if(!OBR.isReady||OBR.room.id!==message.room||!parseTavernMessage(message,message.room,Date.now(),message.type==="menu"?MAX_LOGICAL_BYTES:undefined))throw Error("scope");
- const frames=message.type==="menu"?fragmentMessage(message,{room:message.room,host:message.host}):[message];
+ if(!OBR.isReady||OBR.room.id!==message.room||!parseTavernMessage(message,message.room,Date.now(),message.type==="menu"||message.type==="result"?MAX_LOGICAL_BYTES:undefined))throw Error("scope");
+ const frames=message.type==="menu"||message.type==="result"?fragmentMessage(message,{room:message.room,host:message.host}):[message];
  for(const frame of frames){if(!OBR.isReady||OBR.room.id!==message.room)throw Error("scope");await OBR.broadcast.sendMessage(TAVERN_CHANNEL,frame,{destination:"REMOTE"});}
 }
 export async function prepareMenu(room:string,tavern:Tavern,valid=()=>true):Promise<PublicMenu>{
@@ -67,16 +70,35 @@ export async function closeMenu(room:string){
  const {menu,host}=await withTavernLock(room,async()=>{await assertRole(room,"GM");const host=await OBR.player.getConnectionId();await assertRole(room,"GM");const menu=readMenu(room,"host");storeMenu(room,"host",null);return {menu,host};});
  if(menu&&menu.host===host)await sendTavern({v:1,type:"close",room,host:menu.host,session:menu.session,expiresAt:menu.expiresAt});
 }
-export const resultFor=(room:string,order:TavernOrder):OrderResult=>({v:1,type:"result",room,host:order.host,session:order.session,id:order.id,target:order.sender,status:order.status});
+export const resultFor=(room:string,order:TavernOrder):OrderResult=>({v:1,type:"result",room,host:order.host,session:order.session,id:order.id,target:order.sender,status:order.status,...(order.checkout?{receipt:checkoutReceipt(order)}:{})});
 export async function decideOrder(room:string,order:TavernOrder,status:OrderStatus){
  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();
  await assertRole(room,"GM");
  const next=await withTavernLock(room,async()=>{
   await assertRole(room,"GM");const rows=readOrders(room),current=rows.find(r=>orderKey(r)===orderKey(order));
   if(!current||current.host!==order.host||current.status!==order.status)throw Error("scope");
-  const next=transitionOrder(current,status),updated=normalizeOrders(rows.map(r=>orderKey(r)===orderKey(next)?next:r));
-  if(status==="accepted"&&current.tavernId){const library=readRegister(localStorage,tavernStorageKey(room),emptyTavernLibrary,normalizeTavernLibrary),place=library.establishments.find(t=>t.id===current.tavernId);if(!place)throw Error("stockConflict");const changed=consumeOrderStock(place,current);if(changed!==place){commitLocalChanges(localStorage,new Map([[tavernStorageKey(room),JSON.stringify(normalizeTavernLibrary({...library,establishments:library.establishments.map(t=>t.id===place.id?changed:t)}))],[prefix(room)+"orders",JSON.stringify(updated)]]));window.dispatchEvent(new Event(CATALOG_STOCK_EVENT));window.dispatchEvent(new Event(LIVE_EVENT));return next;}}
-  write(room,"orders",updated);return next;
+  const changes=new Map<string,string>();let prepared=current,stockChanged=false,bookingsChanged=false;
+  const firstValidation=current.status==="received"&&(status==="accepted"||status==="paid");
+  if(firstValidation&&current.tavernId){
+   const library=readRegister(localStorage,tavernStorageKey(room),emptyTavernLibrary,normalizeTavernLibrary),place=library.establishments.find(t=>t.id===current.tavernId);
+   if(!place)throw Error("stockConflict");
+   if(current.checkout&&current.lines.some(l=>l.category==="room")){
+    const clock=readCampaignClock(room),plan=planCheckoutBookings(readBookings(room),place,current,clock,day=>clock?campaignDayLabel(clock,day):"");
+    prepared=plan.order;const register=settleCheckoutBookings(plan.register,prepared,status);
+    changes.set(bookingStorageKey(room),JSON.stringify(register));bookingsChanged=true;
+   }
+   const changed=consumeOrderStock(place,prepared);
+   if(changed!==place){changes.set(tavernStorageKey(room),JSON.stringify(normalizeTavernLibrary({...library,establishments:library.establishments.map(t=>t.id===place.id?changed:t)})));stockChanged=true;}
+  }else if(current.checkout&&current.lines.some(l=>l.category==="room")&&["paid","cancelled","refunded"].includes(status)){
+   const register=settleCheckoutBookings(readBookings(room),current,status);
+   changes.set(bookingStorageKey(room),JSON.stringify(register));bookingsChanged=true;
+  }
+  const next=transitionOrder(prepared,status),updated=normalizeOrders(rows.map(r=>orderKey(r)===orderKey(next)?next:r));
+  changes.set(prefix(room)+"orders",JSON.stringify(updated));
+  commitLocalChanges(localStorage,changes);
+  if(stockChanged)window.dispatchEvent(new Event(CATALOG_STOCK_EVENT));
+  if(bookingsChanged)window.dispatchEvent(new Event(BOOKING_EVENT));
+  window.dispatchEvent(new Event(LIVE_EVENT));return next;
  });
  // A delivery failure must not undo the decision. Retrying the original order
  // retrieves the stored decision while the original session is still valid.

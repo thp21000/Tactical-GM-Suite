@@ -55,9 +55,9 @@ export async function submitGmDialogueOrder(room:string,itemId:string,menu:Publi
   const grant=readGrants(localStorage,room).find(g=>g.session===menu.session&&g.host===host&&g.sender===host&&g.itemId===itemId&&g.conversation);
   const party=await OBR.party.getPlayers();await assertRole(room,"GM");
   if(!valid()||!tavern||!person||!grant)throw Error("scope");
-  const request:OrderRequest={v:1,type:"order",room,host,session:menu.session,id:crypto.randomUUID(),at:Date.now(),lines};
+  const request:OrderRequest={v:1,type:"order",checkout:true,room,host,session:menu.session,id:crypto.randomUUID(),at:Date.now(),lines};
   const order=grantOrder(grant,request,host,party.find(p=>p.connectionId===host)?.name??"GM",tavern,person);
-  if(!order)throw Error("scope");consumeOrderStock(tavern,order);addOrder(room,order);
+  if(!order)throw Error("scope");consumeOrderStock(tavern,order);return addOrder(room,order);
  });
 }
 let menuQueue=Promise.resolve();

@@ -9,10 +9,11 @@ import {subscribeToObrReady} from "../../core/obr/obrReady";
 import {subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {formatTavernPrice,type TavernCategory} from "./tavernModel";
 import {TavernPreview} from "./TavernPreview";
-import {PlayerTavern} from "./TavernLive";
+import {TavernReceipt} from "./TavernReceipt";
+import {PlayerTavern,useTavernLive} from "./TavernLive";
 import {resolveDialogue,isDialogueToken,submitGmDialogueOrder} from "./tavernDialogueLive";
 import {DIALOGUE_CHANNEL,DIALOGUE_MODAL,DIALOGUE_TIMEOUT,TAVERN_NPC_KEY,parseDialogueMessage,matchesDialogueReply,dialogueStage,dialogueOptions,type DialogueStage,type DialogueStyle,type Answer,type Question,type DialogueRequest} from "./tavernDialogueModel";
-import {commercialSignature,type PublicMenu,type OrderLine} from "./tavernTransport";
+import {commercialSignature,checkoutReceipt,orderKey,terminalOrder,type TavernOrder,type PublicMenu,type OrderLine} from "./tavernTransport";
 import "../../shared/styles/coreWorkspace.css";
 import "./tavern.css";
 import "./tavernImmersion.css";
@@ -24,14 +25,14 @@ type Pending={request:DialogueRequest;resolve:(a:Answer)=>void;reject:()=>void;t
 export default function TavernDialogue(){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k);
  const [ready,setReady]=useState(OBR.isReady),[scope,setScope]=useState<Scope|null>(null),[profile,setProfile]=useState<Profile|null>(null),[style,setStyle]=useState<DialogueStyle>({theme:"rustic",standing:"standard"}),[speech,setSpeech]=useState<Speech|null>(null),[stage,setStage]=useState<DialogueStage>({kind:"root"}),[menu,setMenu]=useState<PublicMenu|null>(null),[category,setCategory]=useState<TavernCategory>("meal"),[allowedCategories,setAllowedCategories]=useState<readonly TavernCategory[]>(["meal","drink"]),[busy,setBusy]=useState(true),[error,setError]=useState(false);
- const [cart,setCart]=useState<Record<string,number>>({}),[orderBusy,setOrderBusy]=useState(false),[orderStatus,setOrderStatus]=useState(""),[cartWarning,setCartWarning]=useState(false);
+ const [cart,setCart]=useState<Record<string,number>>({}),[nights,setNights]=useState<Record<string,number>>({}),[gmPending,setGmPending]=useState<TavernOrder|null>(null),[orderBusy,setOrderBusy]=useState(false),[orderStatus,setOrderStatus]=useState(""),[cartWarning,setCartWarning]=useState(false);
  const phraseHistory=useRef<Partial<Record<SpeechTopic,number>>>({});
  const say=(topic:SpeechTopic,p=profile)=>{const phrase=dialoguePhrase(topic,language,phraseHistory.current[topic],p?{name:p.name,profession:p.staffJob?tr("job."+p.staffJob):p.profession,voice:p.voice}:{});phraseHistory.current[topic]=phrase.index;return phrase.text;};
  const lastCatalog=useRef<string|null>(null),orderLock=useRef(false);
  const itemId=new URLSearchParams(window.location.search).get("item")??"";
  const host=useRef(""),pending=useRef<Pending|null>(null),epoch=useRef(0),locked=useRef(false),scroll=useRef<HTMLDivElement>(null),last=useRef<Question>({topic:"intro"}),lastSent=useRef(0);
  const cancelPending=()=>{const p=pending.current;if(p){pending.current=null;clearTimeout(p.timer);p.reject();}};
- const close=()=>{epoch.current++;cancelPending();setCart({});void OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);};
+ const close=()=>{epoch.current++;cancelPending();setCart({});setNights({});void OBR.modal.close(DIALOGUE_MODAL).catch(()=>undefined);};
  useEffect(()=>subscribeToObrReady(()=>setReady(true)),[]);
  useEffect(()=>{
   if(!ready||!itemId){if(!OBR.isAvailable||!itemId){setBusy(false);setError(true);}return;}
@@ -96,10 +97,10 @@ export default function TavernDialogue(){
  const root=()=>{setStage({kind:"root"});setSpeech({text:say("root")});setError(false);};
  const options=profile?dialogueOptions(profile,stage):[];
  useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();if(menu){setMenu(null);root();}else close();}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[menu]);
- const gmOrder=async(lines:OrderLine[])=>{if(!scope||!menu||orderLock.current)return false;orderLock.current=true;setOrderBusy(true);setOrderStatus("");const generation=epoch.current;try{await submitGmDialogueOrder(scope.room,itemId,menu,lines,()=>epoch.current===generation&&OBR.isReady&&OBR.room.id===scope.room);setOrderStatus("received");return true;}catch{setOrderStatus("sendError");return false;}finally{orderLock.current=false;setOrderBusy(false);}};
+ const gmOrder=async(lines:OrderLine[])=>{if(!scope||!menu||orderLock.current)return false;orderLock.current=true;setOrderBusy(true);setOrderStatus("");const generation=epoch.current;try{const submitted=await submitGmDialogueOrder(scope.room,itemId,menu,lines,()=>epoch.current===generation&&OBR.isReady&&OBR.room.id===scope.room);setGmPending(submitted);setCart({});setNights({});setOrderStatus("received");return true;}catch{setOrderStatus("sendError");return false;}finally{orderLock.current=false;setOrderBusy(false);}};
  const toolbar=<><button type="button" onClick={()=>{setMenu(null);root();}}><ArrowLeft size={16}/> {tr("dialogueBack")}</button><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={20}/></button></>;
  return <main className={"core-ws tavern-ws tavern-dialogue"+(menu?" tavern-dialogue--menu":"")} data-tavern-theme={style.theme} data-tavern-standing={style.standing}>
- {menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}><p className="tavern-dialogue-menu-speech">{speech?.text}</p>{scope.role==="GM"?<TavernPreview tavern={menu.tavern} allowedCategories={allowedCategories} category={category} onCategoryChange={setCategory} toolbar={toolbar} price={n=>formatTavernPrice(n,menu.tavern.currency,language)} sharedCart={cart} onCartChange={setCart} onOrder={gmOrder} busy={orderBusy} status={orderStatus?<p role="status">{tr(orderStatus)}</p>:null}/>:<PlayerTavern key={allowedCategories.join(",")} roomId={scope.room} dialogueMenu={menu} allowedCategories={allowedCategories} menuToolbar={toolbar} sharedCart={cart} onCartChange={setCart}/>} {cartWarning?<div className="core-ws-surface"><p role="alert">{tr("cartReview")}</p><button type="button" onClick={()=>{setCart({});setCartWarning(false);}}>{tr("clear")}</button><button type="button" onClick={()=>setCartWarning(false)}>{tr("cartKeep")}</button></div>:null}</section>:<div className="tavern-dialogue-stack">
+ {gmPending&&scope?.role==="GM"?<section className="tavern-dialogue-menu"><GmReceipt room={scope.room} order={gmPending} close={close} next={()=>{setGmPending(null);setOrderStatus("");}}/></section>:menu&&scope?<section className="tavern-dialogue-menu" aria-label={tr("tab.menu")}><p className="tavern-dialogue-menu-speech">{speech?.text}</p>{scope.role==="GM"?<TavernPreview tavern={menu.tavern} allowedCategories={allowedCategories} category={category} onCategoryChange={setCategory} toolbar={toolbar} price={n=>formatTavernPrice(n,menu.tavern.currency,language)} sharedCart={cart} onCartChange={setCart} sharedNights={nights} onNightsChange={setNights} onOrder={gmOrder} busy={orderBusy} status={orderStatus?<p role="status">{tr(orderStatus)}</p>:null}/>:<PlayerTavern key={allowedCategories.join(",")} roomId={scope.room} dialogueMenu={menu} allowedCategories={allowedCategories} menuToolbar={toolbar} sharedCart={cart} onCartChange={setCart} sharedNights={nights} onNightsChange={setNights}/>} {cartWarning?<div className="core-ws-surface"><p role="alert">{tr("cartReview")}</p><button type="button" onClick={()=>{setCart({});setNights({});setCartWarning(false);}}>{tr("clear")}</button><button type="button" onClick={()=>setCartWarning(false)}>{tr("cartKeep")}</button></div>:null}</section>:<div className="tavern-dialogue-stack">
  <section className="tavern-dialogue-bubble" aria-label={profile?.name??tr("dialogueTitle")}>
   <header className="tavern-dialogue-header">{scope?.image?<img src={scope.image} alt="" referrerPolicy="no-referrer"/>:<UserRound size={32}/>}<div><strong>{profile?.name??tr("dialogueTitle")}</strong>{profile&&(profile.profession||profile.staffJob)?<small>{profile.staffJob?tr("job."+profile.staffJob):profile.profession}</small>:null}</div><button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={17}/></button></header>
   <div className="tavern-dialogue-speech" ref={scroll} aria-live="polite" aria-busy={busy}>
@@ -114,4 +115,10 @@ export default function TavernDialogue(){
  </section>
  </div>}
  </main>;
+}
+
+function GmReceipt({room,order,close,next}:{room:string;order:TavernOrder;close:()=>void;next:()=>void}){
+ const {t}=useI18n(),tr=(k:string)=>t("tavern."+k),{orders}=useTavernLive(room,"gm");
+ const current=orders.find(o=>orderKey(o)===orderKey(order))??order;
+ return <TavernReceipt receipt={checkoutReceipt(current)} status={current.status} toolbar={<button type="button" onClick={close} aria-label={tr("dialogueLeave")}><X size={20}/></button>} actions={terminalOrder(current.status)?<button type="button" onClick={next}>{tr("newOrder")}</button>:null}/>;
 }

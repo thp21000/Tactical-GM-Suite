@@ -1,7 +1,7 @@
 import {roomInventory,roomUnits,roomQuote,type Tavern,type TavernItem,type TavernLibrary} from "./tavernModel.ts";
 export const MAX_BOOKINGS=500,MAX_STAY_NIGHTS=365,MAX_ARRIVAL_OFFSET=365;
 export type BookingClock={signature:string;day:number};
-export type Booking={id:string;tavernId:string;itemId:string;itemName:string;guest:string;signature:string;start:number;end:number;units:number;price:number;currency:string;total:number;arrivalLabel:string;departureLabel:string;cancelled:boolean;guests?:number;billing?:"room"|"guest";capacity?:number;orderRef?:string;payment?:"paid"|"refunded";mealsIncluded?:number};
+export type Booking={id:string;tavernId:string;itemId:string;itemName:string;guest:string;signature:string;start:number;end:number;units:number;price:number;currency:string;total:number;arrivalLabel:string;departureLabel:string;cancelled:boolean;guests?:number;billing?:"room"|"guest";capacity?:number;orderRef?:string;integrated?:true;payment?:"paid"|"refunded";mealsIncluded?:number};
 export type BookingRegister={version:1;bookings:Booking[]};
 export type BookingInput={guest:string;start:number;nights:number;units:number};
 export const bookingStorageKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/tavern-bookings/"+roomId;
@@ -18,8 +18,8 @@ export function normalizeBookingRegister(raw:unknown):BookingRegister{
   const billing=r.billing===undefined?undefined:r.billing==="room"||r.billing==="guest"?r.billing:(()=>{throw Error("invalid");})();
   const guests=billing===undefined?undefined:int(r.guests,1,99),capacity=billing===undefined?undefined:int(r.capacity,1,99);
   if(billing===undefined&&(r.guests!==undefined||r.capacity!==undefined)||billing!==undefined&&units!==(billing==="room"?Math.ceil(guests!/capacity!):guests))throw Error("invalid");
-  if(seen.has(id)||r.total!==total||typeof r.cancelled!=="boolean"||r.payment!==undefined&&r.payment!=="paid"&&r.payment!=="refunded")throw Error("invalid");seen.add(id);
-  return {id,tavernId:validId(r.tavernId),itemId:validId(r.itemId),itemName:text(r.itemName,100),guest:text(r.guest,100),signature:text(r.signature,8192),start,end,units,price,currency:text(r.currency,12),total,arrivalLabel:text(r.arrivalLabel,256),departureLabel:text(r.departureLabel,256),cancelled:r.cancelled,...(r.payment===undefined?{}:{payment:r.payment as "paid"|"refunded"}),...(billing?{billing,guests,capacity}:{}),...(r.orderRef===undefined?{}:{orderRef:text(r.orderRef,1024)}),...(r.mealsIncluded===undefined?{}:{mealsIncluded:int(r.mealsIncluded,0,10)})};
+  if(r.integrated!==undefined&&(r.integrated!==true||r.orderRef===undefined)||seen.has(id)||r.total!==total||typeof r.cancelled!=="boolean"||r.payment!==undefined&&r.payment!=="paid"&&r.payment!=="refunded")throw Error("invalid");seen.add(id);
+  return {id,tavernId:validId(r.tavernId),itemId:validId(r.itemId),itemName:text(r.itemName,100),guest:text(r.guest,100),signature:text(r.signature,8192),start,end,units,price,currency:text(r.currency,12),total,arrivalLabel:text(r.arrivalLabel,256),departureLabel:text(r.departureLabel,256),cancelled:r.cancelled,...(r.integrated===true?{integrated:true as const}:{}),...(r.payment===undefined?{}:{payment:r.payment as "paid"|"refunded"}),...(billing?{billing,guests,capacity}:{}),...(r.orderRef===undefined?{}:{orderRef:text(r.orderRef,1024)}),...(r.mealsIncluded===undefined?{}:{mealsIncluded:int(r.mealsIncluded,0,10)})};
  });
  return {version:1,bookings};
 }

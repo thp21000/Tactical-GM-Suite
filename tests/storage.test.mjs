@@ -1623,3 +1623,27 @@ test("NPC dialogue phrases vary without immediately repeating and keep authored 
  }
  assert.equal(inferDialogueVoice("Méfiant","calme"),"reserved");assert.equal(inferDialogueVoice("Amical","joyeux"),"warm");
 });
+
+test("checkout includes multi-night lodging, freezes effects and commits reservations without double-counting",async()=>{
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu,priceOrder,orderPayable,transitionOrder,normalizeOrders,checkoutReceipt,parseTavernMessage}=await import("../src/features/tavern/tavernTransport.ts");
+ const {emptyBookingRegister}=await import("../src/features/tavern/tavernBookingModel.ts");
+ const {planCheckoutBookings,settleCheckoutBookings}=await import("../src/features/tavern/tavernCheckoutModel.ts");
+ const {commercialStats}=await import("../src/features/tavern/tavernCommercialStatsModel.ts");
+ const place=createTavern("Inn","po","inn"),effect={PF2E:"Vigueur DD 12",DND5E:"Constitution DC 12",GENERIC:"Check"};
+ place.items=[{...createTavernItem("Double","room","r"),roomCapacity:2,roomCount:2,roomBilling:"room",price:200},{...createTavernItem("Mead","drink","d"),price:50,result:effect}];
+ const menu=makeMenu("room","gm","session",place,1000),request={v:1,type:"order",checkout:true,room:"room",host:"gm",session:"session",id:"order",at:1000,lines:[{id:"r",quantity:3,nights:3},{id:"d",quantity:2}]};
+ const order=priceOrder(menu,request,"player","Alice",1000);assert.equal(orderPayable(order),1300);assert.equal(order.total,1300);assert.equal(order.lines[0].quantity,2);
+ assert.equal(priceOrder(menu,{...request,lines:[{id:"d",quantity:1,nights:2}]},"player","Alice",1000),undefined);
+ assert.equal(priceOrder(menu,{...request,lines:[{id:"r",quantity:1}]},"player","Alice",1000),undefined);
+ const clock={signature:"calendar",day:100},reg=emptyBookingRegister();
+ assert.throws(()=>planCheckoutBookings(reg,place,order,null,String,()=>"b"),/bookingConflict/);
+ const planned=planCheckoutBookings(reg,place,order,clock,String,()=>"b");assert.equal(reg.bookings.length,0);assert.equal(planned.register.bookings[0].total,1200);assert.equal(planned.register.bookings[0].end,103);
+ assert.throws(()=>planCheckoutBookings(planned.register,place,order,clock,String,()=>"b2"),/bookingConflict/);
+ const paid=transitionOrder(planned.order,"paid",1001),settled=settleCheckoutBookings(planned.register,paid,"paid");
+ assert.equal(settled.bookings[0].payment,"paid");assert.equal(normalizeOrders([paid])[0].total,1300);
+ assert.equal(commercialStats(place,[paid],settled).currencies[0].gross,1300);
+ const receipt=checkoutReceipt(paid),wire=parseTavernMessage({v:1,type:"result",room:"room",host:"gm",session:"session",id:"order",target:"player",status:"paid",receipt},"room",1001);
+ assert.deepEqual(wire.receipt.lines[1].result,effect);assert.equal(wire.receipt.lines[0].arrivalLabel,"100");
+ const refunded=settleCheckoutBookings(settled,paid,"refunded");assert.equal(refunded.bookings[0].payment,"refunded");assert.equal(refunded.bookings[0].cancelled,true);
+});
