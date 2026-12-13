@@ -1,7 +1,8 @@
 import {enrollBoss,removeBossMode} from "../boss/bossActions";
 import {readBossProfile} from "../boss/bossModel";
 import {isCombatActive} from "../initiative/services/initiativeEncounter";
-import {Crown} from "lucide-react";
+import {Crown,Type} from "lucide-react";
+import {setTacticalTokenName} from "./tokenNameActions";
 import {STAT_TOKEN_TYPE_OPTIONS} from "../stats/services/statLabels";
 import type {StatTokenType} from "../stats/statTypes";
 import {MODULE_IDS} from "../../core/constants/ids";
@@ -149,6 +150,7 @@ export function TokenToolsPopoverApp() {
 
   const assignment = item ? readTokenPlayerAssignment(item) : undefined;
   const tracked = item ? isStatTokenTrackedItem(item) : false;
+  const nameShown=item?readEmbeddedStatToken(item)?.showNameOnToken===true:false;
   const participant=item?initiative?.participants.find(p=>p.sourceItemId===item.id):undefined;
   const inInitiative=!!participant;
   const inGroup=!!participant?.groupId;
@@ -328,6 +330,7 @@ export function TokenToolsPopoverApp() {
   return (
     <main className="token-tools">
       <div className="token-tools__list">
+        <button className="token-tools__row" type="button" disabled={busy} aria-pressed={nameShown} onClick={()=>void run(()=>setTacticalTokenName(item.id,!nameShown))}><Type size={16} aria-hidden="true"/><span>{t(nameShown?"tokenTools.name.hide":"tokenTools.name.show")}</span>{nameShown?<Check size={15} aria-hidden="true"/>:<span/>}</button>
         {moduleStates[MODULE_IDS.BOSS]&&statsEnabled&&initiativeEnabled?<button className="token-tools__row" type="button" disabled={busy||!initiative||(!readBossProfile(item.metadata)&&isCombatActive(initiative))} onClick={()=>void run(async()=>{if(readBossProfile(item.metadata))await removeBossMode(item.id);else setInitiative(await enrollBoss(item.id));})}><Crown size={16} aria-hidden="true"/><span>{t(readBossProfile(item.metadata)?"boss.remove":"boss.add")}</span><span/></button>:null}
         {statsEnabled?<button
           className="token-tools__row"

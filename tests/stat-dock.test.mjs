@@ -1401,3 +1401,15 @@ test("bulk actions confirm and first tracking uses the selected type",()=>{
  assert.ok(actions.includes("createTrackersFromPreset(tokenType,"));
  assert.ok(actions.includes('throw Error("statsTokenTypeRequired")'));
 });
+
+test("name dock supports dormant tokens without displaying saved trackers",async()=>{
+ const {nameDockToken,needsNameDock}=await import("../src/features/stats/services/statNameDockModel.ts");
+ const token={id:"t",name:"NPC",isTracked:false,showNameOnToken:true,trackers:[{id:"hp"}]};
+ assert.equal(needsNameDock(token),true);
+ assert.deepEqual(nameDockToken(token).trackers,[]);
+ assert.equal(token.trackers.length,1);
+ assert.equal(needsNameDock({...token,showNameOnToken:false}),false);
+ const tracked={...token,isTracked:true};
+ assert.equal(nameDockToken(tracked),tracked);
+ assert.equal(needsNameDock({...tracked,showNameOnToken:false}),true);
+});

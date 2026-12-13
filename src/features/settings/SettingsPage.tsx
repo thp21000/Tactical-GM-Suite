@@ -8,6 +8,7 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import type {TgmTheme} from "../../core/theme/obrTheme";
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
 import {useI18n} from "../../i18n";
+import {SettingsTokenNameSection} from "./components/SettingsTokenNameSection";
 import {SettingsGeneralSection} from "./components/SettingsGeneralSection";
 import {SettingsAppearanceSection} from "./components/SettingsAppearanceSection";
 import {SettingsModulesSection} from "./components/SettingsModulesSection";
@@ -28,6 +29,7 @@ export function SettingsPage({obr,moduleStates,onToggleModule,onReset,theme}:Pro
     {storageStatus==="error"?<p className="core-ws-error" role="alert">{t("settings.workspace.storageError")}</p>:null}
     {view==="general"?<>
       <section className="core-ws-surface core-ws-section"><h2>{t("settings.general.sectionTitle")}</h2><SettingsGeneralSection/></section>
+      <SettingsTokenNameSection/>
       <BackupPanel scope="all"/>
       <section className="core-ws-surface core-ws-section"><h2>{t("settings.workspace.appearance")}</h2><SettingsAppearanceSection theme={theme}/></section>
     </>:null}

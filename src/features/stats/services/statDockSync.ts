@@ -9,6 +9,7 @@ import { createOverlayId } from "./statTokenOverlayPlan";
 import { getStatRoomSettings } from "./statRoomSettings";
 import { createTokenSyncPayloadsByVisibility,type StatTokenSyncPayload } from "./statTokenSync";
 import {partitionOverlayItems} from "./statOverlayAudience";
+import {nameDockToken,needsNameDock} from "./statNameDockModel";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
 import { dockLayout, audienceOrigins, tokenScale, tokenNamePosition, type PreparedAudience, type DockTextMeasure } from "./statDockLayout";
 import { createDockTextMeasure, resolveDockTextMeasure, type DockTextRequest } from "./statDockTextMeasure";
@@ -261,10 +262,10 @@ async function syncDock(input: StatTrackedToken): Promise<StatOverlayObrSyncResu
     const [source] = await OBR.scene.items.getItems([sourceItemId]);
     const embedded = source && readEmbeddedStatToken(source);
     // A queued request must not overwrite a newer embedded profile.
-    const canonical=embedded??input;
+    const canonical=nameDockToken(embedded??input);
     const language=readPreferences().language;
     const token={...canonical,trackers:canonical.trackers.map(tracker=>({...tracker,name:trackerDisplayName(tracker,(key,params)=>translate(language,key,params))}))};
-    if (!source || !embedded || token.isTracked === false || source.visible===false) {
+    if (!source || !embedded || !needsNameDock(token) || source.visible===false) {
       stage = "retrait";
       const deleted = await clearDock(token,valid);
       return createResult(action, deleted ? "updated" : "not-ready", tr("stats.dock.removed"), {sourceItemId});

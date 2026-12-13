@@ -3316,5 +3316,8 @@
   "storageAudit.externalRestored": "Restore confirmed.",
   "storageAudit.externalInvalid": "Invalid backup or selection.",
   "storageAudit.externalChanged": "Data changed or a key already exists. Refresh diagnostics.",
-  "storageAudit.externalNotRemoved": "Owlbear did not confirm removal of all keys. Backup retained; refresh diagnostics."
+  "storageAudit.externalNotRemoved": "Owlbear did not confirm removal of all keys. Backup retained; refresh diagnostics.",
+  "tokenTools.name.show": "Show token name",
+  "tokenTools.name.hide": "Hide token name",
+  "tokenTools.name.settingsHelp": "Shared settings for all names shown on the map, via the Tactical GM Suite context menu or the Stats T button."
 }

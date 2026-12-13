@@ -3316,5 +3316,8 @@
   "storageAudit.externalRestored": "Restauration confirmée.",
   "storageAudit.externalInvalid": "Sauvegarde ou sélection invalide.",
   "storageAudit.externalChanged": "Les données ont changé ou une clé existe déjà. Actualisez le diagnostic.",
-  "storageAudit.externalNotRemoved": "Owlbear n’a pas confirmé la suppression de toutes les clés. La sauvegarde est conservée ; actualisez le diagnostic."
+  "storageAudit.externalNotRemoved": "Owlbear n’a pas confirmé la suppression de toutes les clés. La sauvegarde est conservée ; actualisez le diagnostic.",
+  "tokenTools.name.show": "Afficher le nom du token",
+  "tokenTools.name.hide": "Masquer le nom du token",
+  "tokenTools.name.settingsHelp": "Réglages communs à tous les noms affichés sur la carte, via le clic droit Tactical GM Suite ou le bouton T de Stats."
 }

@@ -22,7 +22,6 @@ import {
 import { createOrUpdateTokenConditionOverlay } from "./statConditionOverlayObrSync";
 import {
   createOrUpdateTokenOverlay,
-  deleteTokenOverlay,
 } from "./statTokenOverlayObrSync";
 
 function now(): string {
@@ -118,7 +117,7 @@ export async function removeSceneItemsFromStatTracker(items: Item[]): Promise<vo
       false,
     );
 
-    await deleteTokenOverlay(stored).catch(() => undefined);
+    await createOrUpdateTokenOverlay(stored).catch(() => undefined);
     // Les conditions sont indépendantes du Stat Tracker : elles restent
     // visibles et modifiables même lorsque le token n'est plus suivi.
     await createOrUpdateTokenConditionOverlay(stored).catch(() => undefined);

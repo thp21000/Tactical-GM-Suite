@@ -430,3 +430,6 @@ Les copies automatiques sont conservées dans IndexedDB, au maximum toutes les 1
 ## Mode Boss
 
 [Cliquez ici pour le guide du module Boss](docs/features/BOSS.md). Préparez un token masqué comme Ennemi et participant Initiative, personnalisez son apparition de 10 à 15 secondes et sa barre de vie synchronisée. Les réglages sont enregistrés sur le token et inclus dans la sauvegarde globale.
+
+### Nom des tokens sur la carte (0.5.35)
+Le MJ peut afficher ou masquer le nom depuis le clic droit Tactical GM Suite, même sans inscrire le token dans Stats ou Initiative. Le bouton T de Stats utilise le même état. Paramètres → Général → Nom sur le token reprend la police, la taille, la position, le fond et l’aperçu existants. Un profil dormant sans trackers conserve l’état sur le token ; il initialise toujours le preset normal lors de sa première inscription dans Stats. Le masquage natif reste prioritaire. Aucun nouveau champ de métadonnée de salle ; les réglages partagés existants sont réutilisés.

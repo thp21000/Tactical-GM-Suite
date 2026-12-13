@@ -3,8 +3,9 @@ import {readPreferences} from "../../../core/storage/preferences";
 import {STORAGE_KEYS} from "../../../core/constants/ids";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import type { StatTrackedToken } from "../statTypes";
+import {nameDockToken,needsNameDock} from "./statNameDockModel";
 import { readEmbeddedStatToken } from "./statTokenSceneLinks";
-import { createOrUpdateTokenOverlay, deleteTokenOverlay } from "./statTokenOverlayObrSync";
+import { createOrUpdateTokenOverlay } from "./statTokenOverlayObrSync";
 import { dockGeometrySignature, dockTrackerSignature } from "./statDockReconcile";
 import { tokenNameSettingsSignature } from "./statTokenNameSettings";
 import { getStatRoomSettings, subscribeToStatRoomSettings } from "./statRoomSettings";
@@ -37,9 +38,7 @@ export function setupStatDockAutoSync(): () => void {
       while (!disposed && ready && generation === epoch && pending.size) {
         const [id, request] = pending.entries().next().value as [string, Pending];
         pending.delete(id);
-        const result = request.remove
-          ? await deleteTokenOverlay(request.token)
-          : await createOrUpdateTokenOverlay(request.token);
+        const result = await createOrUpdateTokenOverlay(request.token);
         if (result.status === "error") console.warn("[Tactical GM Suite / Stat Dock auto-sync]", result.message);
         // Bound automatic rebuild bursts; new notifications coalesce by source ID.
         if(pending.size)await new Promise<void>(resolve=>setTimeout(resolve,200));
@@ -56,8 +55,9 @@ export function setupStatDockAutoSync(): () => void {
     if (disposed || !ready || !gm) return;
     const present = new Set<string>();
     for (const item of items) {
-      const token = readEmbeddedStatToken(item);
-      if (!token || token.isTracked === false) continue;
+      const embedded = readEmbeddedStatToken(item);
+      if (!embedded || !needsNameDock(embedded)) continue;
+      const token=nameDockToken(embedded);
       present.add(item.id);
       const signature = dockTrackerSignature(token) + "|" + dockGeometrySignature(item);
       if (previous.get(item.id)?.signature === signature) continue;
