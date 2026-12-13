@@ -8,10 +8,12 @@ export const truths=["true","partial","false","unknown"] as const;
 export type PersonRole=typeof personRoles[number];
 export type Crowd=typeof crowds[number];
 export type Truth=typeof truths[number];
+export const rumorStatuses=["new","heard","resolved"] as const;
+export type RumorStatus=typeof rumorStatuses[number];
 export type NpcConversation={id:string;question:string;answer:string;enabled:boolean};
 export const MAX_NPC_CONVERSATIONS=8;
 export type TavernPerson={conversations?:NpcConversation[];generatorGender?:"male"|"female"|"neutral"|"random";id:string;name:string;role:PersonRole;profession:string;staffJob?:StaffJob;personality:string;mood:string;description:string;secret:string;present:boolean;token?:NpcToken;quests?:TavernQuest[]};
-export type TavernRumor={generatorId?:string;id:string;title:string;text:string;source:string;reference?:string;pages?:string;condition?:string;endLocation?:string;truth:Truth;secret:string;shared:boolean;personId?:string;dialogue?:boolean};
+export type TavernRumor={status?:RumorStatus;generatorId?:string;id:string;title:string;text:string;source:string;reference?:string;pages?:string;condition?:string;endLocation?:string;truth:Truth;secret:string;shared:boolean;personId?:string;dialogue?:boolean};
 export type PublicRumor=Pick<TavernRumor,"id"|"title"|"text"|"source">;
 export type TavernLifeEntry={tavernId:string;crowd:Crowd;people:TavernPerson[];rumors:TavernRumor[];events?:TavernEvent[];contests?:Contest[]};
 export type LifeRegister={version:1;establishments:TavernLifeEntry[]};
@@ -32,7 +34,7 @@ function person(raw:unknown):TavernPerson{
  const p=rec(raw),role=choice(p.role,personRoles),token=p.token===undefined?undefined:normalizeNpcToken(p.token);if(token?.kind==="preset"&&token.role!==role||p.staffJob!==undefined&&role!=="staff")throw Error("invalid");return {id:id(p.id),name:str(p.name,100,true),role,profession:str(p.profession,100),...(p.generatorGender===undefined?{}:{generatorGender:choice(p.generatorGender,["male","female","neutral","random"] as const)}),...(p.staffJob===undefined?{}:{staffJob:choice(p.staffJob,staffJobs)}),personality:str(p.personality,160),mood:str(p.mood,100),description:str(p.description,500),secret:str(p.secret,600),present:bool(p.present),...(token===undefined?{}:{token}),...(p.quests===undefined?{}:{quests:normalizeQuests(p.quests)}),...(p.conversations===undefined?{}:{conversations:normalizeConversations(p.conversations)})};
 }
 function rumor(raw:unknown):TavernRumor{
- const r=rec(raw);return {id:id(r.id),...(r.generatorId===undefined?{}:{generatorId:id(r.generatorId)}),title:str(r.title,120,true),text:str(r.text,600,true),source:str(r.source??"",120),...(r.reference===undefined?{}:{reference:str(r.reference,160)}),...(r.pages===undefined?{}:{pages:str(r.pages,160)}),...(r.condition===undefined?{}:{condition:str(r.condition,600)}),...(r.endLocation===undefined?{}:{endLocation:str(r.endLocation,300)}),truth:choice(r.truth,truths),secret:str(r.secret,600),shared:bool(r.shared),...(r.personId===undefined?{}:{personId:id(r.personId)}),...(r.dialogue===undefined?{}:{dialogue:bool(r.dialogue)})};
+ const r=rec(raw);return {id:id(r.id),...(r.generatorId===undefined?{}:{generatorId:id(r.generatorId)}),title:str(r.title,120,true),text:str(r.text,600,true),source:str(r.source??"",120),...(r.reference===undefined?{}:{reference:str(r.reference,160)}),...(r.pages===undefined?{}:{pages:str(r.pages,160)}),...(r.condition===undefined?{}:{condition:str(r.condition,600)}),...(r.endLocation===undefined?{}:{endLocation:str(r.endLocation,300)}),truth:choice(r.truth,truths),...(r.status===undefined?{}:{status:choice(r.status,rumorStatuses)}),secret:str(r.secret,600),shared:bool(r.shared),...(r.personId===undefined?{}:{personId:id(r.personId)}),...(r.dialogue===undefined?{}:{dialogue:bool(r.dialogue)})};
 }
 export function normalizeLifeRegister(raw:unknown):LifeRegister{
  const data=rec(raw);if(data.version!==1)throw Error("invalid");

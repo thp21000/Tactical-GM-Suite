@@ -2813,7 +2813,7 @@
   "tavern.rumorTitle": "Rumor title",
   "tavern.rumorText": "What players hear",
   "tavern.rumorSource": "Source / speaker",
-  "tavern.rumorTruth": "Truth (GM only)",
+  "tavern.rumorTruth": "Veracity",
   "tavern.truth.true": "True",
   "tavern.truth.partial": "Partly true",
   "tavern.truth.false": "False",
@@ -3319,5 +3319,9 @@
   "storageAudit.externalNotRemoved": "Owlbear did not confirm removal of all keys. Backup retained; refresh diagnostics.",
   "tokenTools.name.show": "Show token name",
   "tokenTools.name.hide": "Hide token name",
-  "tokenTools.name.settingsHelp": "Shared settings for all names shown on the map, via the Tactical GM Suite context menu or the Stats T button."
+  "tokenTools.name.settingsHelp": "Shared settings for all names shown on the map, via the Tactical GM Suite context menu or the Stats T button.",
+  "tavern.rumorStatus": "Status",
+  "tavern.rumorState.new": "Not heard",
+  "tavern.rumorState.heard": "Heard",
+  "tavern.rumorState.resolved": "Resolved"
 }

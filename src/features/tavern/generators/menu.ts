@@ -1,7 +1,7 @@
 import type {Tavern,TavernCategory,TavernEra,TavernKind,FormulaCourse} from "../tavernModel.ts";
 import type {TavernTheme} from "../tavernMediaModel.ts";
 import type {Localized} from "./types.ts";
-export type MenuRecord={id:string;category:Exclude<TavernCategory,"formula">;name:Localized;description:Localized;copper:number;capacity?:number;course?:Exclude<FormulaCourse,"beverage">;themes?:readonly TavernTheme[];kinds?:readonly TavernKind[]};
+export type MenuRecord={id:string;category:Exclude<TavernCategory,"formula">;name:Localized;description:Localized;copper:number;capacity?:number;standings?:readonly Tavern["standing"][];course?:Exclude<FormulaCourse,"beverage">;themes?:readonly TavernTheme[];kinds?:readonly TavernKind[]};
 export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
   "fantasy": [
     {
@@ -425,6 +425,280 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "dwarven"
       ],
       "id": "fantasy-sharpening"
+    },
+    {
+      "id": "fantasy-stable-straw",
+      "category": "room",
+      "name": {
+        "fr": "Lit de paille à l’écurie",
+        "en": "Stable straw bed"
+      },
+      "description": {
+        "fr": "Couchage individuel dans la paille.",
+        "en": "Individual straw bedding."
+      },
+      "copper": 3,
+      "capacity": 1,
+      "standings": [
+        "poor",
+        "modest"
+      ]
+    },
+    {
+      "id": "fantasy-tent-small",
+      "category": "room",
+      "name": {
+        "fr": "Emplacement pour tente (1–2 personnes)",
+        "en": "Tent pitch (1–2 guests)"
+      },
+      "description": {
+        "fr": "Terrain pour une petite tente.",
+        "en": "Ground for a small tent."
+      },
+      "copper": 5,
+      "capacity": 2,
+      "standings": [
+        "poor",
+        "modest"
+      ]
+    },
+    {
+      "id": "fantasy-tent-medium",
+      "category": "room",
+      "name": {
+        "fr": "Emplacement pour tente (3–4 personnes)",
+        "en": "Tent pitch (3–4 guests)"
+      },
+      "description": {
+        "fr": "Terrain pour une tente moyenne.",
+        "en": "Ground for a medium tent."
+      },
+      "copper": 9,
+      "capacity": 4,
+      "standings": [
+        "poor",
+        "modest"
+      ]
+    },
+    {
+      "id": "fantasy-tent-large",
+      "category": "room",
+      "name": {
+        "fr": "Emplacement pour tente (5–8 personnes)",
+        "en": "Tent pitch (5–8 guests)"
+      },
+      "description": {
+        "fr": "Terrain pour une grande tente.",
+        "en": "Ground for a large tent."
+      },
+      "copper": 15,
+      "capacity": 8,
+      "standings": [
+        "poor",
+        "modest"
+      ]
+    },
+    {
+      "id": "fantasy-barley-pottage",
+      "category": "meal",
+      "name": {
+        "fr": "Potage d’orge",
+        "en": "Barley pottage"
+      },
+      "description": {
+        "fr": "Orge, poireaux et bouillon.",
+        "en": "Barley, leeks and broth."
+      },
+      "copper": 7,
+      "course": "starter"
+    },
+    {
+      "id": "fantasy-venison-skewer",
+      "category": "meal",
+      "name": {
+        "fr": "Brochettes de cerf",
+        "en": "Venison skewers"
+      },
+      "description": {
+        "fr": "Gibier grillé au feu.",
+        "en": "Fire-grilled game."
+      },
+      "copper": 25,
+      "course": "main"
+    },
+    {
+      "id": "fantasy-apple-honey",
+      "category": "meal",
+      "name": {
+        "fr": "Pommes au miel",
+        "en": "Honey apples"
+      },
+      "description": {
+        "fr": "Pommes rôties au miel.",
+        "en": "Honey-roasted apples."
+      },
+      "copper": 8,
+      "course": "dessert"
+    },
+    {
+      "id": "fantasy-dwarven-bread",
+      "category": "meal",
+      "name": {
+        "fr": "Pain noir nain",
+        "en": "Dwarven black bread"
+      },
+      "description": {
+        "fr": "Pain dense aux graines.",
+        "en": "Dense seeded bread."
+      },
+      "copper": 12,
+      "course": "starter",
+      "themes": [
+        "dwarven"
+      ]
+    },
+    {
+      "id": "fantasy-elven-herbs",
+      "category": "meal",
+      "name": {
+        "fr": "Salade sylvestre",
+        "en": "Woodland salad"
+      },
+      "description": {
+        "fr": "Herbes et fruits des bois.",
+        "en": "Herbs and woodland fruits."
+      },
+      "copper": 18,
+      "course": "starter",
+      "themes": [
+        "elven"
+      ]
+    },
+    {
+      "id": "fantasy-juniper-spirit",
+      "category": "drink",
+      "name": {
+        "fr": "Eau-de-vie de genièvre",
+        "en": "Juniper spirit"
+      },
+      "description": {
+        "fr": "Alcool sec aux baies de genièvre.",
+        "en": "Dry juniper spirit."
+      },
+      "copper": 22
+    },
+    {
+      "id": "fantasy-spiced-tea",
+      "category": "drink",
+      "name": {
+        "fr": "Thé aux épices",
+        "en": "Spiced tea"
+      },
+      "description": {
+        "fr": "Infusion chaude et parfumée.",
+        "en": "Warm aromatic infusion."
+      },
+      "copper": 8
+    },
+    {
+      "id": "fantasy-dwarven-stout",
+      "category": "drink",
+      "name": {
+        "fr": "Stout des mines",
+        "en": "Miner's stout"
+      },
+      "description": {
+        "fr": "Bière noire corsée.",
+        "en": "Strong dark beer."
+      },
+      "copper": 25,
+      "themes": [
+        "dwarven"
+      ]
+    },
+    {
+      "id": "fantasy-elven-cordial",
+      "category": "drink",
+      "name": {
+        "fr": "Cordial de fleurs",
+        "en": "Flower cordial"
+      },
+      "description": {
+        "fr": "Sirop floral sans alcool.",
+        "en": "Alcohol-free flower syrup."
+      },
+      "copper": 15,
+      "themes": [
+        "elven"
+      ]
+    },
+    {
+      "id": "fantasy-boot-repair",
+      "category": "service",
+      "name": {
+        "fr": "Réparation de bottes",
+        "en": "Boot repair"
+      },
+      "description": {
+        "fr": "Remise en état de chaussures.",
+        "en": "Repair of footwear."
+      },
+      "copper": 12
+    },
+    {
+      "id": "fantasy-armor-repair",
+      "category": "service",
+      "name": {
+        "fr": "Réparation d’armure",
+        "en": "Armor repair"
+      },
+      "description": {
+        "fr": "Entretien des fixations et pièces.",
+        "en": "Maintenance of straps and plates."
+      },
+      "copper": 35
+    },
+    {
+      "id": "fantasy-map-copy",
+      "category": "service",
+      "name": {
+        "fr": "Copie de carte",
+        "en": "Map copying"
+      },
+      "description": {
+        "fr": "Reproduction d’un itinéraire connu.",
+        "en": "Copy of a known route."
+      },
+      "copper": 25
+    },
+    {
+      "id": "fantasy-horse-groom",
+      "category": "service",
+      "name": {
+        "fr": "Pansage de monture",
+        "en": "Mount grooming"
+      },
+      "description": {
+        "fr": "Soins, eau et nourriture.",
+        "en": "Grooming, water and feed."
+      },
+      "copper": 10
+    },
+    {
+      "id": "fantasy-sail-repair",
+      "category": "service",
+      "name": {
+        "fr": "Réparation de voile",
+        "en": "Sail repair"
+      },
+      "description": {
+        "fr": "Rapiéçage de toile et cordage.",
+        "en": "Canvas and rope repairs."
+      },
+      "copper": 25,
+      "themes": [
+        "pirate"
+      ]
     }
   ],
   "modern": [
@@ -839,6 +1113,126 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "fast-food"
       ],
       "id": "modern-fries"
+    },
+    {
+      "id": "modern-vegetable-soup",
+      "category": "meal",
+      "name": {
+        "fr": "Soupe de légumes",
+        "en": "Vegetable soup"
+      },
+      "description": {
+        "fr": "Légumes et bouillon maison.",
+        "en": "Vegetables and homemade broth."
+      },
+      "copper": 12,
+      "course": "starter"
+    },
+    {
+      "id": "modern-grilled-fish",
+      "category": "meal",
+      "name": {
+        "fr": "Poisson grillé",
+        "en": "Grilled fish"
+      },
+      "description": {
+        "fr": "Filet grillé et légumes.",
+        "en": "Grilled fillet and vegetables."
+      },
+      "copper": 40,
+      "course": "main"
+    },
+    {
+      "id": "modern-fruit-tart",
+      "category": "meal",
+      "name": {
+        "fr": "Tarte aux fruits",
+        "en": "Fruit tart"
+      },
+      "description": {
+        "fr": "Pâte croustillante et fruits.",
+        "en": "Crisp pastry and fruit."
+      },
+      "copper": 16,
+      "course": "dessert"
+    },
+    {
+      "id": "modern-ginger-soda",
+      "category": "drink",
+      "name": {
+        "fr": "Soda au gingembre",
+        "en": "Ginger soda"
+      },
+      "description": {
+        "fr": "Boisson pétillante sans alcool.",
+        "en": "Alcohol-free sparkling drink."
+      },
+      "copper": 8
+    },
+    {
+      "id": "modern-red-wine",
+      "category": "drink",
+      "name": {
+        "fr": "Vin rouge",
+        "en": "Red wine"
+      },
+      "description": {
+        "fr": "Verre de vin rouge.",
+        "en": "Glass of red wine."
+      },
+      "copper": 22
+    },
+    {
+      "id": "modern-whisky",
+      "category": "drink",
+      "name": {
+        "fr": "Whisky",
+        "en": "Whisky"
+      },
+      "description": {
+        "fr": "Spiritueux servi pur.",
+        "en": "Spirit served neat."
+      },
+      "copper": 32
+    },
+    {
+      "id": "modern-device-repair",
+      "category": "service",
+      "name": {
+        "fr": "Réparation d’appareil",
+        "en": "Device repair"
+      },
+      "description": {
+        "fr": "Diagnostic et remise en état.",
+        "en": "Diagnosis and repair."
+      },
+      "copper": 35
+    },
+    {
+      "id": "modern-shoe-repair",
+      "category": "service",
+      "name": {
+        "fr": "Réparation de chaussures",
+        "en": "Shoe repair"
+      },
+      "description": {
+        "fr": "Entretien des semelles.",
+        "en": "Sole maintenance."
+      },
+      "copper": 12
+    },
+    {
+      "id": "modern-route-advice",
+      "category": "service",
+      "name": {
+        "fr": "Conseil d’itinéraire",
+        "en": "Route advice"
+      },
+      "description": {
+        "fr": "Préparation d’un trajet.",
+        "en": "Journey planning."
+      },
+      "copper": 10
     }
   ],
   "scifi": [
@@ -1199,6 +1593,126 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "robotic"
       ],
       "id": "scifi-robotic-assistance"
+    },
+    {
+      "id": "scifi-algae-soup",
+      "category": "meal",
+      "name": {
+        "fr": "Velouté d’algues",
+        "en": "Algae soup"
+      },
+      "description": {
+        "fr": "Bouillon de culture hydroponique.",
+        "en": "Hydroponic broth."
+      },
+      "copper": 15,
+      "course": "starter"
+    },
+    {
+      "id": "scifi-protein-grill",
+      "category": "meal",
+      "name": {
+        "fr": "Grillade de protéines cultivées",
+        "en": "Cultured protein grill"
+      },
+      "description": {
+        "fr": "Protéines cultivées et épices.",
+        "en": "Cultured protein and spices."
+      },
+      "copper": 32,
+      "course": "main"
+    },
+    {
+      "id": "scifi-crystal-dessert",
+      "category": "meal",
+      "name": {
+        "fr": "Dessert cristallin",
+        "en": "Crystal dessert"
+      },
+      "description": {
+        "fr": "Gelée alimentaire brillante.",
+        "en": "Shimmering edible jelly."
+      },
+      "copper": 15,
+      "course": "dessert"
+    },
+    {
+      "id": "scifi-electrolyte",
+      "category": "drink",
+      "name": {
+        "fr": "Boisson électrolytique",
+        "en": "Electrolyte drink"
+      },
+      "description": {
+        "fr": "Boisson de réhydratation.",
+        "en": "Rehydration drink."
+      },
+      "copper": 12
+    },
+    {
+      "id": "scifi-nova-spirit",
+      "category": "drink",
+      "name": {
+        "fr": "Spiritueux Nova",
+        "en": "Nova spirit"
+      },
+      "description": {
+        "fr": "Alcool synthétique corsé.",
+        "en": "Strong synthetic spirit."
+      },
+      "copper": 28
+    },
+    {
+      "id": "scifi-nebula-tea",
+      "category": "drink",
+      "name": {
+        "fr": "Thé nébulaire",
+        "en": "Nebula tea"
+      },
+      "description": {
+        "fr": "Infusion aromatique sans alcool.",
+        "en": "Alcohol-free aromatic infusion."
+      },
+      "copper": 10
+    },
+    {
+      "id": "scifi-suit-repair",
+      "category": "service",
+      "name": {
+        "fr": "Réparation de combinaison",
+        "en": "Suit repair"
+      },
+      "description": {
+        "fr": "Contrôle des joints et coutures.",
+        "en": "Seal and seam inspection."
+      },
+      "copper": 40
+    },
+    {
+      "id": "scifi-navigation-update",
+      "category": "service",
+      "name": {
+        "fr": "Mise à jour de navigation",
+        "en": "Navigation update"
+      },
+      "description": {
+        "fr": "Cartes de route actualisées.",
+        "en": "Updated route charts."
+      },
+      "copper": 22
+    },
+    {
+      "id": "scifi-sensor-calibration",
+      "category": "service",
+      "name": {
+        "fr": "Étalonnage de capteur",
+        "en": "Sensor calibration"
+      },
+      "description": {
+        "fr": "Réglage d’un capteur portable.",
+        "en": "Calibration of a portable sensor."
+      },
+      "copper": 24
     }
   ],
   "postapo": [
@@ -1560,6 +2074,180 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
         "verdant"
       ],
       "id": "postapo-fictional-ivy-infusion"
+    },
+    {
+      "id": "postapo-tent-two",
+      "category": "room",
+      "name": {
+        "fr": "Emplacement de tente (2 personnes)",
+        "en": "Tent pitch (2 guests)"
+      },
+      "description": {
+        "fr": "Parcelle sommairement abritée.",
+        "en": "Basic sheltered pitch."
+      },
+      "copper": 5,
+      "capacity": 2,
+      "standings": [
+        "poor",
+        "modest"
+      ]
+    },
+    {
+      "id": "postapo-tent-four",
+      "category": "room",
+      "name": {
+        "fr": "Emplacement de tente (4 personnes)",
+        "en": "Tent pitch (4 guests)"
+      },
+      "description": {
+        "fr": "Parcelle pour un petit groupe.",
+        "en": "Pitch for a small group."
+      },
+      "copper": 8,
+      "capacity": 4,
+      "standings": [
+        "poor",
+        "modest"
+      ]
+    },
+    {
+      "id": "postapo-tent-eight",
+      "category": "room",
+      "name": {
+        "fr": "Emplacement de tente (8 personnes)",
+        "en": "Tent pitch (8 guests)"
+      },
+      "description": {
+        "fr": "Parcelle pour un groupe.",
+        "en": "Pitch for a group."
+      },
+      "copper": 14,
+      "capacity": 8,
+      "standings": [
+        "poor",
+        "modest"
+      ]
+    },
+    {
+      "id": "postapo-bean-soup",
+      "category": "meal",
+      "name": {
+        "fr": "Soupe de haricots",
+        "en": "Bean soup"
+      },
+      "description": {
+        "fr": "Haricots et eau filtrée.",
+        "en": "Beans and filtered water."
+      },
+      "copper": 8,
+      "course": "starter"
+    },
+    {
+      "id": "postapo-ration-stew",
+      "category": "meal",
+      "name": {
+        "fr": "Ragoût de conserves",
+        "en": "Canned ration stew"
+      },
+      "description": {
+        "fr": "Conserves réchauffées.",
+        "en": "Heated canned food."
+      },
+      "copper": 15,
+      "course": "main"
+    },
+    {
+      "id": "postapo-dried-fruit",
+      "category": "meal",
+      "name": {
+        "fr": "Fruits séchés",
+        "en": "Dried fruit"
+      },
+      "description": {
+        "fr": "Portion de fruits conservés.",
+        "en": "Portion of preserved fruit."
+      },
+      "copper": 8,
+      "course": "dessert"
+    },
+    {
+      "id": "postapo-salt-water",
+      "category": "drink",
+      "name": {
+        "fr": "Boisson de réhydratation",
+        "en": "Rehydration drink"
+      },
+      "description": {
+        "fr": "Eau potable, sucre et sels.",
+        "en": "Drinking water, sugar and salts."
+      },
+      "copper": 8
+    },
+    {
+      "id": "postapo-scrap-cider",
+      "category": "drink",
+      "name": {
+        "fr": "Cidre de récupération",
+        "en": "Salvaged cider"
+      },
+      "description": {
+        "fr": "Cidre artisanal alcoolisé.",
+        "en": "Artisanal alcoholic cider."
+      },
+      "copper": 12
+    },
+    {
+      "id": "postapo-mint-infusion",
+      "category": "drink",
+      "name": {
+        "fr": "Infusion de menthe",
+        "en": "Mint infusion"
+      },
+      "description": {
+        "fr": "Infusion de menthe sans alcool.",
+        "en": "Alcohol-free mint infusion."
+      },
+      "copper": 5
+    },
+    {
+      "id": "postapo-tool-repair",
+      "category": "service",
+      "name": {
+        "fr": "Réparation d’outil",
+        "en": "Tool repair"
+      },
+      "description": {
+        "fr": "Remise en état d’un outil.",
+        "en": "Repair of a tool."
+      },
+      "copper": 25
+    },
+    {
+      "id": "postapo-shelter-patrol",
+      "category": "service",
+      "name": {
+        "fr": "Garde du campement",
+        "en": "Camp watch"
+      },
+      "description": {
+        "fr": "Surveillance pendant une halte.",
+        "en": "Watch during a stop."
+      },
+      "copper": 15
+    },
+    {
+      "id": "postapo-route-scout",
+      "category": "service",
+      "name": {
+        "fr": "Reconnaissance de route",
+        "en": "Route scouting"
+      },
+      "description": {
+        "fr": "Information sur un trajet proche.",
+        "en": "Information about a nearby route."
+      },
+      "copper": 20
     }
   ]
 };

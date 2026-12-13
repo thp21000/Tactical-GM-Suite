@@ -146,3 +146,6 @@ Le panier passe à deux colonnes sur les fenêtres étroites, les montants longs
 
 ## 0.5.31 — Audit phase 10 : projection publique et documentation
 La projection publique utilise désormais une liste explicite de champs autorisés, y compris les objets imbriqués d’apparence et de formule. Les nouveaux champs privés ne sont pas diffusés par défaut. La fenêtre de dialogue utilise la version du manifest au lieu d’un numéro figé. Un test de projection avec champs privés inconnus et un contrôle de référence de version sont ajoutés. Le README et le guide Tavernes présentent le fonctionnement actuel et une recette multijoueur. Aucun changement de format ni de métadonnée de salle. La recette réelle et le profilage restent à réaliser.
+
+## 0.5.36 — Cartes et intrigues
+Catalogue étendu à 159 articles, couchages économiques fantasy et post-apocalyptiques (capacités 1, 2, 4, 8), nouveaux repas, boissons et services thématiques. Rumeurs : texte, véracité, statut, contrôles de diffusion conservés ; anciens champs privés conservés dans les sauvegardes. Quêtes : références libres, pages et lieu de fin privés. Les données restent locales. Les résultats de jeu et le panier partagé restent à intégrer.

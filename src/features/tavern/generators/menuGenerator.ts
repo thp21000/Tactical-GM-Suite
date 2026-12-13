@@ -7,14 +7,14 @@ import {themeFor} from "./context.ts";
 const factor={poor:.5,modest:.75,standard:1,luxury:2.5} as const;
 function availableRecords(place:Tavern,category:Exclude<TavernCategory,"formula">,course?:Exclude<FormulaCourse,"beverage">){
  const theme=themeFor(place);
- const records=menuData[tavernEra(place.kind)].filter(r=>r.category===category&&(!course||r.course===course)&&(!r.kinds||r.kinds.includes(place.kind))&&(!r.themes||r.themes.includes(theme)));
+ const records=menuData[tavernEra(place.kind)].filter(r=>r.category===category&&(!r.standings||r.standings.includes(place.standing))&&(!course||r.course===course)&&(!r.kinds||r.kinds.includes(place.kind))&&(!r.themes||r.themes.includes(theme)));
  return records;
 }
 function chooseRecord(place:Tavern,rows:readonly MenuRecord[],rng:()=>number,avoid=true){
  const unused=avoid?rows.filter(r=>!place.items.some(i=>i.generatorId===r.id||i.name===r.name.fr||i.name===r.name.en)):rows;
  if(!unused.length)throw Error("generatorExhausted");const pool=unused;
  const appropriate=pool.filter(r=>place.standing==="poor"?r.copper<=50:place.standing==="luxury"?r.copper>=15:true),eligible=appropriate.length?appropriate:pool;
- const theme=themeFor(place),score=(r:MenuRecord)=>Number(!!(r.themes?.includes(theme)||preferredThemes[theme]?.includes(r.id)))+Number(!!(r.kinds?.includes(place.kind)||preferredKinds[place.kind]?.includes(r.id)));
+ const theme=themeFor(place),score=(r:MenuRecord)=>Number(!!r.standings?.includes(place.standing))+Number(!!(r.themes?.includes(theme)||preferredThemes[theme]?.includes(r.id)))+Number(!!(r.kinds?.includes(place.kind)||preferredKinds[place.kind]?.includes(r.id)));
  return weightedPick(eligible,r=>1+3*score(r),rng);
 }
 function price(place:Tavern,copper:number){const coin=coinCode(place.currency),economy=place.economy;return Math.min(100000000,Math.max(0,Math.round(copper*factor[place.standing]*(economy?.priceMultiplier??1)*(coin?100/COIN_FACTORS[coin]:economy?.customHundredthsPerCopper??10))));}
@@ -35,5 +35,5 @@ export function contextualMenuItem(place:Tavern,category:TavernCategory,lang:Lan
   const row=pick(unused,rng);return {...createTavernItem(row.name,category,id),generatorId:row.id,description:lang==="fr"?"Entrée, plat, dessert et boisson.":"Starter, main course, dessert and drink.",formula:parts as Record<FormulaCourse,string>,...(Object.keys(refs).length?{formulaRefs:refs}:{}),price:Math.min(100000000,Math.round(sum*(1-(place.economy?.formulaDiscount??10)/100)))};
  }
  const row=chooseRecord(place,availableRecords(place,category),rng);
- return {...createTavernItem(localized(row.name,lang),category,id),generatorId:row.id,description:(localized(row.description,lang)+" "+localized(comfort[place.standing],lang)).slice(0,500),price:price(place,row.copper),...(row.category==="meal"&&row.course?{mealCourse:row.course}:{}),...(row.category==="room"?{roomCapacity:row.capacity??1,roomCount:1,roomBilling:row.id.includes("dorm")||row.id.includes("shared")||row.id.includes("collective")?"guest" as const:"room" as const}:{})};
+ return {...createTavernItem(localized(row.name,lang),category,id),generatorId:row.id,description:(localized(row.description,lang)+" "+localized(comfort[place.standing],lang)).slice(0,500),price:price(place,row.copper),...(row.category==="meal"&&row.course?{mealCourse:row.course}:{}),...(row.category==="room"?{roomCapacity:row.capacity??1,roomCount:1,roomBilling:row.id.includes("dorm")||row.id.includes("shared")||row.id.includes("collective")||row.id.includes("stable-straw")?"guest" as const:"room" as const}:{})};
 }

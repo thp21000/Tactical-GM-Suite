@@ -1105,7 +1105,7 @@ test("modular tavern generators cover eras and themes, preserve coherent records
  const {eventCandidates,drawEvent}=await import("../src/features/tavern/generators/eventGenerator.ts");
  const {dialogueAnswer}=await import("../src/features/tavern/tavernDialogueModel.ts");
  assert.equal(Object.keys(themeData).length,41);assert.equal(EVENT_TEMPLATE_COUNT,27);
- assert.equal(Object.values(menuData).flat().length,111);
+ assert.equal(Object.values(menuData).flat().length,159);
  for(const theme of tavernThemes){assert.ok(themeNames[theme]&&themeMottos[theme]&&preferredThemes[theme]);}
  for(const lang of ["fr","en"])for(const kind of kinds)for(const theme of themesForEra(tavernEra(kind)))for(const standing of standings){
   const tavern={...createTavern("Place","po","place"),kind,standing,appearance:{...defaultAppearance(),theme}};
@@ -1290,7 +1290,7 @@ test("tavern generator catalogues have stable IDs, valid translations, preferenc
  const {tavernThemes}=await import("../src/features/tavern/tavernMediaModel.ts");
  const {weightedPick}=await import("../src/features/tavern/generators/types.ts");
  const all=Object.values(menuData).flat(),ids=new Set(all.map(r=>r.id));
- assert.equal(ids.size,111);assert.equal(new Set(Object.values(formulaIds).flat()).size,16);
+ assert.equal(ids.size,159);assert.equal(new Set(Object.values(formulaIds).flat()).size,16);
  for(const rows of Object.values(menuData))for(const r of rows){assert.match(r.id,/^[a-z0-9-]{1,80}$/);for(const l of ["fr","en"]){assert.ok(r.name[l]?.trim());assert.ok(r.description[l]?.trim());}assert.ok(Number.isFinite(r.copper)&&r.copper>=0);}
  for(const [key,values] of Object.entries(preferredKinds)){assert.ok(kinds.includes(key));assert.ok(values.length&&values.every(v=>ids.has(v)));}
  for(const [key,values] of Object.entries(preferredThemes)){assert.ok(tavernThemes.includes(key));assert.ok(values.length&&values.every(v=>ids.has(v)));}
@@ -1568,4 +1568,18 @@ test("external metadata cleanup requires explicit keys and same-room non-overwri
  assert.throws(()=>externalRestorePatch(backup,"room",current),/externalChanged/);
  assert.deepEqual(externalRestorePatch(backup,"room",{"active/data":2}),{"old/data":{a:1}});
  assert.throws(()=>externalRestorePatch(backup,"room",{"large":"x".repeat(16000)}),/roomQuota/);
+});
+
+test("budget lodging and private quest references survive normalization",async()=>{
+ const {menuData}=await import("../src/features/tavern/generators/menu.ts");
+ const {createPerson,createRumor,emptyLife,normalizeLifeRegister,publicRumorsFor}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {createQuest}=await import("../src/features/tavern/tavernNpcModel.ts");
+ const {dialogueAnswer}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ const rooms=menuData.fantasy.filter(r=>r.id.includes("tent-")||r.id.includes("stable-straw"));
+ assert.deepEqual(rooms.map(r=>r.capacity),[1,2,4,8]);assert.ok(rooms.every(r=>r.standings.join(",")==="poor,modest"));
+ const person={...createPerson("Pat","p"),quests:[{...createQuest("Quest","q"),objective:"Public",reference:"SECRET-ID",pages:"SECRET-PAGES",endLocation:"SECRET-END",secret:"SECRET-NOTE"}]};
+ const entry={...emptyLife("inn"),people:[person],rumors:[{...createRumor("Rumor","r"),text:"Public",status:"heard",truth:"false",shared:true,personId:"p"}]};
+ const clean=normalizeLifeRegister({version:1,establishments:[entry]});assert.deepEqual(clean.establishments[0],entry);
+ assert.ok(!JSON.stringify(dialogueAnswer(entry,person,{topic:"quest",choice:"q"})).includes("SECRET"));
+ assert.ok(!("truth" in publicRumorsFor(clean,"inn")[0]));
 });
