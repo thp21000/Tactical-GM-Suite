@@ -3323,5 +3323,7 @@
   "tavern.rumorStatus": "Status",
   "tavern.rumorState.new": "Not heard",
   "tavern.rumorState.heard": "Heard",
-  "tavern.rumorState.resolved": "Resolved"
+  "tavern.rumorState.resolved": "Resolved",
+  "tavern.itemResult": "Result / game effect",
+  "tavern.itemResultHint": "Suggested house rule for the active system; the GM applies effects and adjudicates rolls. Do not stack multiple consumptions on the same check."
 }

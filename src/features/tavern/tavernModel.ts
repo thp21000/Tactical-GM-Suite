@@ -25,7 +25,8 @@ export const formulaCourses=["starter","main","dessert","beverage"] as const;
 export type FormulaCourse=typeof formulaCourses[number];
 export type TavernEconomy={priceMultiplier:number;customHundredthsPerCopper:number;formulaDiscount:number};
 export const defaultEconomy=():TavernEconomy=>({priceMultiplier:1,customHundredthsPerCopper:10,formulaDiscount:10});
-export type TavernItem={stock?:number;generatorId?:string;formulaRefs?:Partial<Record<FormulaCourse,string>>;id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;roomCount?:number;roomBilling?:"room"|"guest";mealsIncluded?:number;mealCourse?:Exclude<FormulaCourse,"beverage">;formula?:Record<FormulaCourse,string>};
+export type TavernResult=Record<"PF2E"|"DND5E"|"GENERIC",string>;
+export type TavernItem={result?:TavernResult;stock?:number;generatorId?:string;formulaRefs?:Partial<Record<FormulaCourse,string>>;id:string;name:string;description:string;category:TavernCategory;price:number;available:boolean;roomCapacity?:number;roomCount?:number;roomBilling?:"room"|"guest";mealsIncluded?:number;mealCourse?:Exclude<FormulaCourse,"beverage">;formula?:Record<FormulaCourse,string>};
 export type Tavern={id:string;name:string;subtitle:string;owner:string;description:string;kind:TavernKind;standing:typeof standings[number];currency:string;items:TavernItem[];economy?:TavernEconomy;appearance?:TavernAppearance;ambience?:TavernAmbience};
 export type TavernLibrary={version:1;establishments:Tavern[]};
 export const MAX_ESTABLISHMENTS=30,MAX_ITEMS=80;
@@ -44,6 +45,7 @@ function normalizeEconomy(raw:unknown):TavernEconomy{
  const e=obj(raw);const number=(v:unknown,min:number,max:number)=>{if(typeof v!=="number"||!Number.isFinite(v)||v<min||v>max)throw Error("invalid");return v;};
  return {priceMultiplier:number(e.priceMultiplier,.01,100),customHundredthsPerCopper:number(e.customHundredthsPerCopper,.01,100000),formulaDiscount:number(e.formulaDiscount,0,100)};
 }
+export function normalizeTavernResult(raw:unknown):TavernResult{const r=obj(raw);return {PF2E:str(r.PF2E,1000),DND5E:str(r.DND5E,1000),GENERIC:str(r.GENERIC,1000)};}
 export function normalizeTavernLibrary(raw:unknown):TavernLibrary{
  const lib=obj(raw);if(lib.version!==1||!Array.isArray(lib.establishments)||lib.establishments.length>MAX_ESTABLISHMENTS)throw Error("invalid");
  return {version:1,establishments:unique(lib.establishments.map(value=>{
@@ -58,7 +60,7 @@ export function normalizeTavernLibrary(raw:unknown):TavernLibrary{
    if(category==="room"&&i.roomCapacity!==undefined&&(typeof i.roomCapacity!=="number"||!Number.isInteger(i.roomCapacity)||i.roomCapacity<1||i.roomCapacity>99))throw Error("invalid");
    if(category==="room"&&((i.roomCount===undefined)!==(i.roomBilling===undefined)||i.roomCount!==undefined&&(typeof i.roomCount!=="number"||!Number.isInteger(i.roomCount)||i.roomCount<1||i.roomCount>99)||i.roomBilling!==undefined&&i.roomBilling!=="room"&&i.roomBilling!=="guest"))throw Error("invalid");
    if(category==="room"&&i.mealsIncluded!==undefined&&(typeof i.mealsIncluded!=="number"||!Number.isInteger(i.mealsIncluded)||i.mealsIncluded<0||i.mealsIncluded>10))throw Error("invalid");
-   return {id:validId(i.id),name:str(i.name,100,true),description:str(i.description,500),category,price:i.price,available:i.available,...(i.stock===undefined?{}:{stock:i.stock as number}),...(i.generatorId===undefined?{}:{generatorId:validId(i.generatorId)}),...(Object.keys(refs).length?{formulaRefs:refs}:{}),...(mealCourse?{mealCourse}:{}),...(formula?{formula:{starter:str(formula.starter,120,true),main:str(formula.main,120,true),dessert:str(formula.dessert,120,true),beverage:str(formula.beverage,120,true)}}:{}),...(category==="room"?{roomCapacity:(i.roomCapacity as number|undefined)??1,...(i.roomCount===undefined?{}:{roomCount:i.roomCount as number,roomBilling:i.roomBilling as "room"|"guest"}),...(i.mealsIncluded?{mealsIncluded:i.mealsIncluded as number}:{})}:{})};
+   return {id:validId(i.id),name:str(i.name,100,true),description:str(i.description,500),category,price:i.price,available:i.available,...(category==="room"||i.result===undefined?{}:{result:normalizeTavernResult(i.result)}),...(i.stock===undefined?{}:{stock:i.stock as number}),...(i.generatorId===undefined?{}:{generatorId:validId(i.generatorId)}),...(Object.keys(refs).length?{formulaRefs:refs}:{}),...(mealCourse?{mealCourse}:{}),...(formula?{formula:{starter:str(formula.starter,120,true),main:str(formula.main,120,true),dessert:str(formula.dessert,120,true),beverage:str(formula.beverage,120,true)}}:{}),...(category==="room"?{roomCapacity:(i.roomCapacity as number|undefined)??1,...(i.roomCount===undefined?{}:{roomCount:i.roomCount as number,roomBilling:i.roomBilling as "room"|"guest"}),...(i.mealsIncluded?{mealsIncluded:i.mealsIncluded as number}:{})}:{})};
   }))};
  }))};
 }
@@ -96,6 +98,7 @@ export function publicTavern(t:Tavern):Tavern{
    ...(i.roomBilling===undefined?{}:{roomBilling:i.roomBilling}),
    ...(i.mealsIncluded===undefined?{}:{mealsIncluded:i.mealsIncluded}),
    ...(i.mealCourse===undefined?{}:{mealCourse:i.mealCourse}),
+   ...(i.category==="room"||i.result===undefined?{}:{result:normalizeTavernResult(i.result)}),
    ...(i.formula?{formula:{starter:i.formula.starter,main:i.formula.main,dessert:i.formula.dessert,beverage:i.formula.beverage}}:{})
   }))
  };

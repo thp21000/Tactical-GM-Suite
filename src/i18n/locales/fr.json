@@ -3323,5 +3323,7 @@
   "tavern.rumorStatus": "Statut",
   "tavern.rumorState.new": "Non entendue",
   "tavern.rumorState.heard": "Entendue",
-  "tavern.rumorState.resolved": "Résolue"
+  "tavern.rumorState.resolved": "Résolue",
+  "tavern.itemResult": "Résultat / effet de jeu",
+  "tavern.itemResultHint": "Règle maison proposée pour le système actif ; le MJ applique les effets et arbitre les jets. Ne pas cumuler plusieurs consommations pour le même test."
 }

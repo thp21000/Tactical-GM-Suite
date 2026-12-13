@@ -149,3 +149,6 @@ La projection publique utilise désormais une liste explicite de champs autoris�
 
 ## 0.5.36 — Cartes et intrigues
 Catalogue étendu à 159 articles, couchages économiques fantasy et post-apocalyptiques (capacités 1, 2, 4, 8), nouveaux repas, boissons et services thématiques. Rumeurs : texte, véracité, statut, contrôles de diffusion conservés ; anciens champs privés conservés dans les sauvegardes. Quêtes : références libres, pages et lieu de fin privés. Les données restent locales. Les résultats de jeu et le panier partagé restent à intégrer.
+
+## 0.5.37 — Résultats de jeu
+Résultat facultatif éditable pour PF2e, D&D 5e et générique ; règles maison non automatisées, jets d’alcool avec succès/échec. Les formules générées incluent l’effet de leur boisson lorsqu’il est connu. Les résultats publics sont explicitement normalisés et inclus dans la signature commerciale. Les articles historiques restent valides sans résultat ; la régénération propose les nouveaux effets.

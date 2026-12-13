@@ -1583,3 +1583,14 @@ test("budget lodging and private quest references survive normalization",async()
  assert.ok(!JSON.stringify(dialogueAnswer(entry,person,{topic:"quest",choice:"q"})).includes("SECRET"));
  assert.ok(!("truth" in publicRumorsFor(clean,"inn")[0]));
 });
+
+test("rule-specific item results and alcohol checks survive public projection",async()=>{
+ const {generatedResult,combineFormulaResult}=await import("../src/features/tavern/generators/itemResults.ts");
+ const {normalizeTavernLibrary,createTavern,createTavernItem,publicTavern}=await import("../src/features/tavern/tavernModel.ts");
+ const {commercialSignature}=await import("../src/features/tavern/tavernTransport.ts");
+ const place=createTavern("Inn","po","inn"),effect=generatedResult("fantasy-juniper-spirit","drink","fr");
+ assert.match(effect.PF2E,/Vigueur DD 15/);assert.match(effect.DND5E,/Constitution DD 15/);
+ assert.match(combineFormulaResult(generatedResult("formula","formula","fr"),effect).PF2E,/DD 15/);
+ place.items=[{...createTavernItem("Drink","drink","d"),result:effect}];assert.deepEqual(publicTavern(normalizeTavernLibrary({version:1,establishments:[place]}).establishments[0]).items[0].result,effect);
+ assert.notEqual(commercialSignature(place),commercialSignature({...place,items:[{...place.items[0],result:undefined}]}));
+});
