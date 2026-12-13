@@ -28,6 +28,12 @@ export function bookingStatus(booking:Booking,clock?:BookingClock|null):"cancell
  if(!clock||booking.signature!==clock.signature)return "unknown";
  return clock.day<booking.start?"upcoming":clock.day<booking.end?"occupied":"ended";
 }
+// Cancelling a stay releases inventory but preserves payment history and the original order.
+export function cancelBookingStay(reg:BookingRegister,id:string,clock:BookingClock|null):BookingRegister{
+ const booking=reg.bookings.find(b=>b.id===id);if(!booking)throw Error("bookingConflict");
+ const status=bookingStatus(booking,clock);if(status==="ended"||status==="cancelled")throw Error("bookingConflict");
+ return normalizeBookingRegister({...reg,bookings:reg.bookings.map(b=>b.id===id?{...b,cancelled:true}:b)});
+}
 // Sweep only interval boundaries; overlapping stays consume capacity on the
 // same night, checkout never consumes the departure date.
 function peak(rows:readonly Booking[],start:number,end:number):number{

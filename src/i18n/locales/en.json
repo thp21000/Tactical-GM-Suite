@@ -3338,11 +3338,12 @@
   "tavern.checkoutEffectsHint": "Here is your receipt. Apply the listed effects, benefits and rolls with the GM.",
   "tavern.checkoutClosedHint": "This order is closed.",
   "tavern.checkoutBookingHint": "Choose the number of guests and nights. Arrival is on the GM approval day in the campaign calendar. The entire stay is included in the bill.",
-  "tavern.checkoutLinkedStay": "Booking linked to an order: manage payment, cancellation and refunds in Orders.",
+  "tavern.checkoutLinkedStay": "Booking linked to an order. Manage payment and refunds in Orders; cancel the stay here.",
   "tavern.checkoutTotal": "Total bill (stays included)",
   "tavern.cartChecking": "Checking availability with the GM…",
   "tavern.cartMaximum": "Cannot add {name}: maximum available for this request: {count}.",
   "tavern.cartMaxLabel": "Maximum available for this request: {count}",
   "tavern.cartAvailabilityReview": "Another item in the cart is no longer available for the requested quantity or duration. Review the bill.",
-  "tavern.cartCheckError": "Unable to check availability. Return to the dialogue and reopen the menu before trying again."
+  "tavern.cartCheckError": "Unable to check availability. Return to the dialogue and reopen the menu before trying again.",
+  "tavern.confirmCancelIntegratedStay": "Cancel only this stay and release its places? The order amount and payment status remain unchanged. No automatic refund; other purchases and stays are preserved."
 }

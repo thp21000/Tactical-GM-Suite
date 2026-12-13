@@ -106,7 +106,7 @@ export function listenForTavernDialogue(room:string,valid:()=>boolean){
       const [width,height]=await Promise.all([OBR.viewport.getWidth(),OBR.viewport.getHeight()]);
       if(!clickValid())return;
       url.searchParams.set("presentation","popover");
-      await OBR.popover.open({id:DIALOGUE_MODAL,url:url.href,width:Math.min(440,Math.max(180,width-24)),height:Math.min(680,Math.max(180,height-32)),anchorReference:"POSITION",anchorPosition:{left:Math.max(12,width-16),top:Math.max(12,height/2)},anchorOrigin:{horizontal:"RIGHT",vertical:"CENTER"},transformOrigin:{horizontal:"RIGHT",vertical:"CENTER"},hidePaper:true,disableClickAway:true});
+      await OBR.popover.open({id:DIALOGUE_MODAL,url:url.href,width:Math.min(820,Math.max(180,width-32)),height:Math.min(850,Math.max(180,height-48)),anchorReference:"POSITION",anchorPosition:{left:width/2,top:height/2},anchorOrigin:{horizontal:"CENTER",vertical:"CENTER"},transformOrigin:{horizontal:"CENTER",vertical:"CENTER"},hidePaper:true,disableClickAway:true});
      }else await OBR.modal.open({id:DIALOGUE_MODAL,url:url.href,fullScreen:true,hideBackdrop:true,hidePaper:true});
      if(!current()||epoch!==generation)close();
     }catch(error){if(current())console.warn("[Tavern dialogue modal]",error);}

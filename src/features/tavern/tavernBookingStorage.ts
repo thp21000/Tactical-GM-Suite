@@ -3,7 +3,7 @@ import {sanitizeCalendarProject} from "../calendar/vendor/importExport/calendarI
 import {absoluteDayToCalendarDate} from "../calendar/vendor/calendar/dateEngine";
 import type {CalendarProject} from "../calendar/vendor/domain/types";
 import {emptyTavernLibrary,normalizeTavernLibrary,tavernStorageKey,type TavernLibrary} from "./tavernModel";
-import {bookingStorageKey,emptyBookingRegister,normalizeBookingRegister,createBooking,bookingStatus,assertCatalogBookings,type BookingInput,type BookingClock,type BookingRegister} from "./tavernBookingModel";
+import {bookingStorageKey,emptyBookingRegister,normalizeBookingRegister,createBooking,bookingStatus,cancelBookingStay,assertCatalogBookings,type BookingInput,type BookingClock,type BookingRegister} from "./tavernBookingModel";
 import {normalizeOrders,orderStorageKey,orderKey} from "./tavernTransport";
 import {readOrders,LIVE_EVENT} from "./tavernLiveStorage";
 export {assertCatalogBookings};
@@ -49,14 +49,13 @@ export async function reserveRoom(roomId:string,tavernId:string,itemId:string,in
 }
 export async function changeBooking(roomId:string,id:string,action:"cancel"|"remove"|"pay"|"refund",valid:()=>Promise<boolean>){
  return modify(roomId,valid,reg=>{
-  const booking=reg.bookings.find(b=>b.id===id);if(!booking||booking.integrated)throw Error("bookingConflict");
+  const booking=reg.bookings.find(b=>b.id===id);if(!booking||booking.integrated&&action!=="cancel")throw Error("bookingConflict");
   const status=bookingStatus(booking,readCampaignClock(roomId));
   if(action==="pay"||action==="refund"){
    if(action==="pay"&&(booking.cancelled||booking.payment==="paid"||booking.payment==="refunded")||action==="refund"&&booking.payment!=="paid")throw Error("bookingConflict");
    return {...reg,bookings:reg.bookings.map(b=>b.id===id?{...b,payment:action==="pay"?"paid":"refunded"}:b)};
   }
   if(action==="remove"){if(booking.payment==="paid"||status!=="ended"&&status!=="cancelled")throw Error("bookingConflict");return {...reg,bookings:reg.bookings.filter(b=>b.id!==id)};}
-  if(status==="ended"||status==="cancelled")throw Error("bookingConflict");
-  return {...reg,bookings:reg.bookings.map(b=>b.id===id?{...b,cancelled:true}:b)};
+  return cancelBookingStay(reg,id,readCampaignClock(roomId));
  });
 }

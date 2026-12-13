@@ -53,8 +53,8 @@ html.tavern-dialogue-host,html.tavern-dialogue-host body,html.tavern-dialogue-ho
 #root .tavern-dialogue-menu-speech{margin:0;padding:12px 14px;color:var(--inn-title);background:var(--inn-panel);font:500 14px/1.55 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;border-bottom:1px solid var(--inn-border)}
 
 
-/* The GM popover occupies only a side panel, not the whole scene. */
-#root .tavern-dialogue--popover{padding:8px;align-items:flex-start;overflow:auto;overscroll-behavior:contain}
-.tavern-dialogue--popover .tavern-dialogue-stack,.tavern-dialogue--popover .tavern-dialogue-menu{width:100%;max-height:calc(100dvh - 16px)}
+/* Large centered GM popover; the rest of the scene remains interactive. */
+#root .tavern-dialogue--popover{padding:8px;align-items:center;overflow:auto;overscroll-behavior:contain}
+.tavern-dialogue--popover .tavern-dialogue-stack,.tavern-dialogue--popover .tavern-dialogue-menu{width:min(100%,760px);max-height:calc(100dvh - 16px)}
 .tavern-dialogue--popover .tavern-dialogue-speech{max-height:36dvh}
 .tavern-dialogue--popover .tavern-dialogue-questions{max-height:52dvh}

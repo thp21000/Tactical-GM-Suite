@@ -22,6 +22,6 @@ export function settleCheckoutBookings(reg:BookingRegister,order:TavernOrder,sta
  const roomLines=order.lines.filter(l=>l.category==="room");
  if(!roomLines.length)return reg;
  const ids=new Set(roomLines.map(l=>l.bookingId));
- if(ids.has(undefined)||roomLines.some(l=>!reg.bookings.some(b=>b.id===l.bookingId&&b.integrated&&b.orderRef===orderKey(order)&&b.total===orderLineTotal(l)&&!b.cancelled&&(status==="refunded"?b.payment==="paid":b.payment===undefined))))throw Error("bookingConflict");
+ if(ids.has(undefined)||roomLines.some(l=>!reg.bookings.some(b=>b.id===l.bookingId&&b.integrated&&b.orderRef===orderKey(order)&&b.total===orderLineTotal(l)&&(status==="refunded"?b.payment==="paid":b.payment===undefined))))throw Error("bookingConflict");
  return normalizeBookingRegister({...reg,bookings:reg.bookings.map(b=>!ids.has(b.id)?b:status==="paid"?{...b,payment:"paid"}:status==="refunded"?{...b,payment:"refunded",cancelled:true}:{...b,cancelled:true})});
 }

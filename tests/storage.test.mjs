@@ -1675,3 +1675,22 @@ test("availability dialogue protocol validates quantities and matches the exact 
  assert.equal(matchesDialogueReply(ask,reply,"gm","p"),true);
  assert.equal(matchesDialogueReply({...ask,question:{...q,lines:[{id:"r",quantity:3,nights:1}]}},reply,"gm","p"),false);
 });
+
+test("cancelling one integrated stay frees capacity without altering the other stay or payment",async()=>{
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {makeMenu,priceOrder,transitionOrder}=await import("../src/features/tavern/tavernTransport.ts");
+ const {emptyBookingRegister,cancelBookingStay,availableUnits}=await import("../src/features/tavern/tavernBookingModel.ts");
+ const {planCheckoutBookings,settleCheckoutBookings}=await import("../src/features/tavern/tavernCheckoutModel.ts");
+ const p=createTavern("Inn","po","inn");p.items=["a","b"].map(id=>({...createTavernItem(id,"room",id),roomCapacity:2,roomCount:1,roomBilling:"room",price:10}));
+ const clock={signature:"calendar",day:100},menu=makeMenu("room","gm","session",p,1000),order=priceOrder(menu,{v:1,type:"order",checkout:true,room:"room",host:"gm",session:"session",id:"order",at:1000,lines:[{id:"a",quantity:2,nights:3},{id:"b",quantity:2,nights:3}]},"player","Alice",1000);
+ let seq=0;const plan=planCheckoutBookings(emptyBookingRegister(),p,order,clock,String,()=>"b"+(++seq));
+ const paid=transitionOrder(plan.order,"paid",1001),reg=settleCheckoutBookings(plan.register,paid,"paid");
+ const cancelled=cancelBookingStay(reg,"b1",clock);
+ assert.equal(cancelled.bookings[0].cancelled,true);assert.equal(cancelled.bookings[0].payment,"paid");assert.equal(cancelled.bookings[1].cancelled,false);
+ assert.equal(availableUnits(cancelled.bookings,p.id,p.items[0],clock.signature,100,103),1);
+ assert.equal(availableUnits(cancelled.bookings,p.id,p.items[1],clock.signature,100,103),0);
+ assert.throws(()=>cancelBookingStay(cancelled,"b1",clock),/bookingConflict/);
+ const refunded=settleCheckoutBookings(cancelled,paid,"refunded");assert.ok(refunded.bookings.every(b=>b.cancelled&&b.payment==="refunded"));
+ const unpaidCancelled=cancelBookingStay(plan.register,"b1",clock);
+ assert.equal(settleCheckoutBookings(unpaidCancelled,plan.order,"cancelled").bookings[1].cancelled,true);
+});
