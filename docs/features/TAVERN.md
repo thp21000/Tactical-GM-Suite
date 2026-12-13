@@ -152,3 +152,6 @@ Catalogue étendu à 159 articles, couchages économiques fantasy et post-apocal
 
 ## 0.5.37 — Résultats de jeu
 Résultat facultatif éditable pour PF2e, D&D 5e et générique ; règles maison non automatisées, jets d’alcool avec succès/échec. Les formules générées incluent l’effet de leur boisson lorsqu’il est connu. Les résultats publics sont explicitement normalisés et inclus dans la signature commerciale. Les articles historiques restent valides sans résultat ; la régénération propose les nouveaux effets.
+
+## 0.5.38 — Commandes en conversation
+Correction d’un identifiant de dessert dupliqué. Le panier est porté par la fenêtre de dialogue et conserve les articles lors du passage entre les questions. Les autorisations commerciales de conversation couvrent uniquement l’union des catégories permises pour le métier du PNJ et restent liées au joueur, au PNJ, à la salle et aux conditions commerciales. Le MJ peut créer une commande réelle dans le registre sans simuler un joueur ; les joueurs passent toujours par le serveur MJ. L’apparence physique est repliable et distincte de la parole. Les paiements et effets restent manuels. Les tests réels multijoueurs sont nécessaires.

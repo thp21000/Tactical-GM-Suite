@@ -2158,15 +2158,15 @@ export const menuData:Readonly<Record<TavernEra,readonly MenuRecord[]>>={
       "course": "main"
     },
     {
-      "id": "postapo-dried-fruit",
+      "id": "postapo-fruit-compote",
       "category": "meal",
       "name": {
-        "fr": "Fruits séchés",
-        "en": "Dried fruit"
+        "fr": "Compote de fruits en conserve",
+        "en": "Canned fruit compote"
       },
       "description": {
-        "fr": "Portion de fruits conservés.",
-        "en": "Portion of preserved fruit."
+        "fr": "Compote issue de réserves conservées.",
+        "en": "Compote from preserved stores."
       },
       "copper": 8,
       "course": "dessert"

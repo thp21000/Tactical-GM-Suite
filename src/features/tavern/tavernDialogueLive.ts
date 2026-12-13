@@ -1,7 +1,7 @@
 import {APP_VERSION} from "../../core/constants/version";
 import {fragmentMessage,MAX_LOGICAL_BYTES} from "./tavernFrames";
 import {withTavernLock} from "./tavernLocalRepository";
-import {issueGrant,scopedCatalog,isMenuTopic,clearGrants} from "./tavernOrderAuthorization";
+import {issueGrant,scopedCatalog,isMenuTopic,clearGrants,readGrants,grantOrder} from "./tavernOrderAuthorization";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {getTacticalTokenContextKeyFilters,isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
@@ -9,7 +9,9 @@ import {readPreferences} from "../../core/storage/preferences";
 import {translate} from "../../i18n/translate";
 import {readTaverns} from "./tavernStorage";
 import {readLifeRegister} from "./tavernLifeStorage";
-import {makeMenu} from "./tavernTransport";
+import {type PublicMenu,type OrderLine,type OrderRequest} from "./tavernTransport";
+import {addOrder,assertRole} from "./tavernLiveStorage";
+import {consumeOrderStock} from "./tavernStockModel";
 import {TAVERN_NPC_KEY,DIALOGUE_CHANNEL,DIALOGUE_MODAL,DIALOGUE_CONTEXT,tavernActiveKey,parseNpcMarker,parseDialogueMessage,dialogueAnswer,type DialogueRequest,type DialogueReply,type Answer} from "./tavernDialogueModel";
 const unavailable=():Answer=>({kind:"unavailable"});
 export function isDialogueToken(item:Item){return isSupportedTacticalTokenItem(item)&&!!parseNpcMarker(item.metadata[TAVERN_NPC_KEY]);}
@@ -32,13 +34,30 @@ export async function resolveDialogue(request:DialogueRequest,host:string,player
  const topic=request.question.topic;if(!isMenuTopic(topic))return unavailable();
  const scoped=scopedCatalog(tavern,person,topic);if(!scoped||!active())return unavailable();
  if(player&&!sender)return unavailable();
- const menu=player?await withTavernLock(request.room,async()=>{
+ const menu=await withTavernLock(request.room,async()=>{
   if(!active()||await OBR.player.getRole()!=="GM"||!active())throw Error("scope");
   const freshTavern=readTaverns(request.room).establishments.find(t=>t.id===marker.tavernId),freshPerson=readLifeRegister(request.room).establishments.find(e=>e.tavernId===marker.tavernId)?.people.find(p=>p.id===marker.personId);
   if(!freshTavern||!freshPerson||JSON.stringify(freshTavern)!==JSON.stringify(tavern)||JSON.stringify(freshPerson)!==JSON.stringify(person))throw Error("scope");
-  return issueGrant(localStorage,request.room,host,sender!,request.item,freshTavern,freshPerson,topic);
- }):makeMenu(request.room,host,crypto.randomUUID(),scoped);
- return {kind:"menu",style,menu};
+  return issueGrant(localStorage,request.room,host,player?sender!:host,request.item,freshTavern,freshPerson,topic,Date.now(),crypto.randomUUID(),true);
+ });
+ return {kind:"menu",style,menu,conversation:true};
+}
+// GM consultations use the same validated order ledger, without sending a fake player request.
+export async function submitGmDialogueOrder(room:string,itemId:string,menu:PublicMenu,lines:OrderLine[],valid:()=>boolean){
+ return withTavernLock(room,async()=>{
+  await assertRole(room,"GM");const host=await OBR.player.getConnectionId();
+  if(!valid()||menu.host!==host||!await OBR.scene.isReady())throw Error("scope");
+  const [item]=await OBR.scene.items.getItems([itemId]);
+  const marker=item&&parseNpcMarker(item.metadata[TAVERN_NPC_KEY]);
+  if(!valid()||!item||!isDialogueToken(item)||!marker||localStorage.getItem(tavernActiveKey(room))!==marker.tavernId)throw Error("scope");
+  const tavern=readTaverns(room).establishments.find(t=>t.id===marker.tavernId),person=readLifeRegister(room).establishments.find(e=>e.tavernId===marker.tavernId)?.people.find(p=>p.id===marker.personId);
+  const grant=readGrants(localStorage,room).find(g=>g.session===menu.session&&g.host===host&&g.sender===host&&g.itemId===itemId&&g.conversation);
+  const party=await OBR.party.getPlayers();await assertRole(room,"GM");
+  if(!valid()||!tavern||!person||!grant)throw Error("scope");
+  const request:OrderRequest={v:1,type:"order",room,host,session:menu.session,id:crypto.randomUUID(),at:Date.now(),lines};
+  const order=grantOrder(grant,request,host,party.find(p=>p.connectionId===host)?.name??"GM",tavern,person);
+  if(!order)throw Error("scope");consumeOrderStock(tavern,order);addOrder(room,order);
+ });
 }
 let menuQueue=Promise.resolve();
 export function listenForTavernDialogue(room:string,valid:()=>boolean){

@@ -19,7 +19,7 @@ export type Answer=(
  |{kind:"intro";name:string;profession:string;description:string;staff:boolean;rumors:boolean;quests:boolean;staffJob?:StaffJob;conversations?:Choice[]}
  |{kind:"choices";items:Choice[]}
  |{kind:"story";title:string;text:string;reward?:string;status?:"open"|"active"}
- |{kind:"menu";menu:PublicMenu}
+ |{kind:"menu";menu:PublicMenu;conversation?:true}
  |{kind:"conversation";text:string}
  |{kind:"performance";action:"music"|"tip"}
  |{kind:"unavailable"})&{style?:DialogueStyle};
@@ -82,7 +82,7 @@ function normalizeAnswer(value:unknown,question:Question,room:string,host:string
  const allowed=menuCategories(question.topic);
  if(allowed&&value.kind==="menu"){
   const m=parseTavernMessage(value.menu,room,now,MAX_LOGICAL_BYTES);
-  if(m?.type==="menu"&&m.host===host){const {rumors,events,...menu}=m;void rumors;void events;return {kind:"menu",menu:{...menu,tavern:{...menu.tavern,items:menu.tavern.items.filter(i=>allowed.includes(i.category))}}};}
+  if(m?.type==="menu"&&m.host===host){const {rumors,events,...menu}=m;void rumors;void events;return {kind:"menu",...(value.conversation===true?{conversation:true as const}:{}),menu:{...menu,tavern:{...menu.tavern,items:value.conversation===true?menu.tavern.items:menu.tavern.items.filter(i=>allowed.includes(i.category))}}};}
  }
 }
 export function parseDialogueMessage(raw:unknown,room:string,now=Date.now(),maxBytes=16000):DialogueMessage|undefined{

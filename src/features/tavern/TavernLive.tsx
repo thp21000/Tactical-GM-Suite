@@ -1,6 +1,6 @@
 import {TavernAudioSettings} from "./TavernAudioSettings";
 import {PlayerContest} from "./PlayerContest";
-import {useEffect,useRef,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode,type Dispatch,type SetStateAction} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {Radio,RefreshCw} from "lucide-react";
 import {useI18n} from "../../i18n";
@@ -35,7 +35,7 @@ export function TavernSharing({roomId,tavern,active}:{roomId:string;tavern?:Tave
  <div className="core-ws-actions"><button type="button" disabled={busy||!tavern} onClick={()=>{if(tavern)void run(()=>publishMenu(roomId,tavern));}}>{tr(active?.tavern.id===tavern?.id?"updateMenu":"publish")}</button>{active?<button type="button" disabled={busy} onClick={()=>void run(()=>closeMenu(roomId))}>{tr("closeMenu")}</button>:null}</div><p>{tr("publishKeep")}</p>{active&&tavern&&commercialSignature(active.tavern)!==commercialSignature(publicCatalog(tavern))?<p role="status">{tr("menuNeedsUpdate")}</p>:null}{error?<p role="alert" className="core-ws-error">{tr("publishError")}</p>:null}</section>;
 }
 const PUBLIC_CATEGORIES:readonly TavernCategory[]=["meal","drink","room","service"];
-export function PlayerTavern({roomId,dialogueMenu,menuToolbar,allowedCategories}:{roomId:string;dialogueMenu?:PublicMenu;menuToolbar?:ReactNode;allowedCategories?:readonly TavernCategory[]}){
+export function PlayerTavern({roomId,dialogueMenu,menuToolbar,allowedCategories,sharedCart,onCartChange}:{roomId:string;dialogueMenu?:PublicMenu;menuToolbar?:ReactNode;allowedCategories?:readonly TavernCategory[];sharedCart?:Record<string,number>;onCartChange?:Dispatch<SetStateAction<Record<string,number>>>}){
  const {t,language}=useI18n(),tr=(k:string)=>t("tavern."+k),{menu:sharedMenu,results}=useTavernLive(roomId,"player"),menu=dialogueMenu??sharedMenu;
  const [tab,setTab]=useState<"menu"|"news"|"games"|"sound">("menu"),[category,setCategory]=useState<TavernCategory>(allowedCategories?.[0]??"meal"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[request,setRequest]=useState<OrderRequest|null>(null),[connection,setConnection]=useState("");
  const lock=useRef(false);
@@ -52,5 +52,5 @@ export function PlayerTavern({roomId,dialogueMenu,menuToolbar,allowedCategories}
  {tab==="news"&&menu.rumors?.length?<section className="core-ws-surface tavern-public-rumors"><h2>{tr("lifePublicTitle")}</h2>{menu.rumors.map(r=><article key={r.id} className="tavern-life-card"><strong>{r.title}</strong><p>{r.text}</p>{r.source?<small>{r.source}</small>:null}</article>)}</section>:null}
  {tab==="news"&&menu.events?.length?<section className="core-ws-surface tavern-public-rumors"><h2>{tr("eventPublicTitle")}</h2>{menu.events.map(e=><article key={e.id} className="tavern-life-card"><strong>{e.title}</strong><p>{e.text}</p></article>)}</section>:null}
  {tab==="news"&&!menu.rumors?.length&&!menu.events?.length?<p>{tr("noNews")}</p>:null}
- <div hidden={tab!=="menu"}><TavernPreview key={menu.session} tavern={menu.tavern} allowedCategories={allowedCategories??PUBLIC_CATEGORIES} category={category} onCategoryChange={setCategory} toolbar={menuToolbar} status={tab==="menu"?status:null} price={n=>formatTavernPrice(n,menu.tavern.currency,language)} onOrder={order} busy={busy||!connection||!!request}/></div></>:null}</>;
+ <div hidden={tab!=="menu"}><TavernPreview key={menu.session} tavern={menu.tavern} allowedCategories={allowedCategories??PUBLIC_CATEGORIES} category={category} onCategoryChange={setCategory} toolbar={menuToolbar} sharedCart={sharedCart} onCartChange={onCartChange} status={tab==="menu"?status:null} price={n=>formatTavernPrice(n,menu.tavern.currency,language)} onOrder={order} busy={busy||!connection||!!request}/></div></>:null}</>;
 }

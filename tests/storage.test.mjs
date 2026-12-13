@@ -1594,3 +1594,22 @@ test("rule-specific item results and alcohol checks survive public projection",a
  place.items=[{...createTavernItem("Drink","drink","d"),result:effect}];assert.deepEqual(publicTavern(normalizeTavernLibrary({version:1,establishments:[place]}).establishments[0]).items[0].result,effect);
  assert.notEqual(commercialSignature(place),commercialSignature({...place,items:[{...place.items[0],result:undefined}]}));
 });
+
+test("conversation grants combine categories without expanding staff permissions",async()=>{
+ const {issueGrant,readGrants,grantOrder,conversationCatalog}=await import("../src/features/tavern/tavernOrderAuthorization.ts");
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {createPerson}=await import("../src/features/tavern/tavernLifeModel.ts");
+ const {parseDialogueMessage}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ const map=new Map(),store={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const t=createTavern("Inn","po","inn");t.items=["meal","drink","room","service"].map(c=>({...createTavernItem(c,c,c),price:10}));
+ const p={...createPerson("Pat","p"),role:"staff",staffJob:"tavernkeeper"},now=10000;
+ const a=issueGrant(store,"room","gm","player","npc",t,p,"meals",now,"a",true),b=issueGrant(store,"room","gm","player","npc",t,p,"drinks",now+1,"b",true);
+ assert.equal(a.session,b.session);assert.deepEqual(a.tavern.items.map(i=>i.id),["meal","drink"]);
+ const g=readGrants(store,"room",now)[0],r={v:1,type:"order",room:"room",host:"gm",session:a.session,id:"order",at:now,lines:[{id:"meal",quantity:2},{id:"drink",quantity:1}]};
+ assert.equal(grantOrder(g,r,"player","Alice",t,p,now).total,30);
+ assert.equal(grantOrder(g,{...r,lines:[{id:"room",quantity:1}]},"player","Alice",t,p,now),undefined);
+ assert.equal(grantOrder(g,r,"other","Other",t,p,now),undefined);
+ assert.deepEqual(conversationCatalog(t,{...p,staffJob:"sommelier"}).items.map(i=>i.id),["drink"]);
+ const reply={v:1,type:"reply",room:"room",request:"req",item:"npc",at:now,question:{topic:"drinks"},host:"gm",target:"player",answer:{kind:"menu",menu:a,conversation:true}};
+ assert.deepEqual(parseDialogueMessage(reply,"room",now).answer.menu.tavern.items.map(i=>i.id),["meal","drink"]);
+});

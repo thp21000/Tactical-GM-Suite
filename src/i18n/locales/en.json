@@ -3325,5 +3325,9 @@
   "tavern.rumorState.heard": "Heard",
   "tavern.rumorState.resolved": "Resolved",
   "tavern.itemResult": "Result / game effect",
-  "tavern.itemResultHint": "Suggested house rule for the active system; the GM applies effects and adjudicates rolls. Do not stack multiple consumptions on the same check."
+  "tavern.itemResultHint": "Suggested house rule for the active system; the GM applies effects and adjudicates rolls. Do not stack multiple consumptions on the same check.",
+  "tavern.cartChanged": "An item in the bill is missing or unavailable. Clear the bill or remove the affected items before submitting.",
+  "tavern.cartReview": "The menu has changed since your last visit. Check the prices and items in your bill.",
+  "tavern.cartKeep": "Keep and review the bill",
+  "tavern.physicalAppearance": "NPC physical appearance"
 }

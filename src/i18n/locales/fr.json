@@ -3325,5 +3325,9 @@
   "tavern.rumorState.heard": "Entendue",
   "tavern.rumorState.resolved": "Résolue",
   "tavern.itemResult": "Résultat / effet de jeu",
-  "tavern.itemResultHint": "Règle maison proposée pour le système actif ; le MJ applique les effets et arbitre les jets. Ne pas cumuler plusieurs consommations pour le même test."
+  "tavern.itemResultHint": "Règle maison proposée pour le système actif ; le MJ applique les effets et arbitre les jets. Ne pas cumuler plusieurs consommations pour le même test.",
+  "tavern.cartChanged": "Un article de l’addition a disparu ou est indisponible. Videz l’addition ou retirez les articles concernés avant validation.",
+  "tavern.cartReview": "La carte a changé depuis votre dernière consultation. Vérifiez les prix et les articles de l’addition.",
+  "tavern.cartKeep": "Conserver et vérifier l’addition",
+  "tavern.physicalAppearance": "Apparence physique du PNJ"
 }
