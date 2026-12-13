@@ -1,3 +1,5 @@
+import type {CartAvailability} from "./tavernCartAvailability.ts";
+import type {OrderLine} from "./tavernTransport.ts";
 import {voices,type DialogueVoice} from "./tavernDialogueSpeech.ts";
 import {MAX_LOGICAL_BYTES} from "./tavernFrames.ts";
 import {tavernThemes,type TavernTheme} from "./tavernMediaModel.ts";
@@ -11,9 +13,9 @@ export const DIALOGUE_MODAL="fr.quentin.tactical-gm-suite/tavern/dialogue-modal"
 export const DIALOGUE_CONTEXT="fr.quentin.tactical-gm-suite/tavern/dialogue-context";
 export const DIALOGUE_TIMEOUT=8000;
 export const tavernActiveKey=(room:string)=>"fr.quentin.tactical-gm-suite/tavern-active/"+room;
-export const topics=["intro","rumors","quests","rumor","quest","menu","drinks","meals","lodging","music","tip","conversation"] as const;
+export const topics=["intro","rumors","quests","rumor","quest","menu","drinks","meals","lodging","music","tip","conversation","availability"] as const;
 export type Topic=typeof topics[number];
-export type Question={topic:Topic;choice?:string};
+export type Question={topic:Topic;choice?:string;session?:string;lines?:OrderLine[]};
 export type Choice={id:string;title:string};
 export type DialogueStyle={theme:TavernTheme;standing:Tavern["standing"]};
 export type Answer=(
@@ -23,6 +25,7 @@ export type Answer=(
  |{kind:"menu";menu:PublicMenu;conversation?:true}
  |{kind:"conversation";text:string}
  |{kind:"performance";action:"music"|"tip"}
+ |{kind:"availability";availability:CartAvailability}
  |{kind:"unavailable"})&{style?:DialogueStyle};
 type Base={v:1;room:string;request:string;item:string;at:number;question:Question};
 export type DialogueRequest=Base&{type:"ask";host?:string};
@@ -40,6 +43,14 @@ export function parseNpcMarker(value:unknown){
 export function normalizeQuestion(value:unknown):Question|undefined{
  if(!record(value)||!topics.includes(value.topic as Topic))return;
  const topic=value.topic as Topic;
+ if(topic==="availability"){
+  if(!id(value.choice)||!id(value.session)||!Array.isArray(value.lines)||value.lines.length<1||value.lines.length>20)return;
+  const lines:OrderLine[]=[],seen=new Set<string>();
+  for(const l of value.lines){if(!record(l)||!id(l.id)||seen.has(l.id)||typeof l.quantity!=="number"||!Number.isInteger(l.quantity)||l.quantity<1||l.quantity>99||l.nights!==undefined&&(typeof l.nights!=="number"||!Number.isInteger(l.nights)||l.nights<1||l.nights>365))return;seen.add(l.id);lines.push({id:l.id,quantity:l.quantity,...(l.nights===undefined?{}:{nights:l.nights})});}
+  if(!seen.has(value.choice))return;
+  return {topic,choice:value.choice,session:value.session,lines};
+ }
+ if(value.session!==undefined||value.lines!==undefined)return;
  if(topic==="rumor"||topic==="quest"||topic==="conversation")return id(value.choice)?{topic,choice:value.choice}:undefined;
  return value.choice===undefined?{topic}:undefined;
 }
@@ -51,6 +62,7 @@ export function dialogueAnswer(entry:TavernLifeEntry,p:TavernPerson,q:Question):
  const rumors=staffCan(p,"rumors")?visibleRumors(entry,p):[],quests=staffCan(p,"quests")?visibleQuests(p):[],job=staffJobFor(p);
  if((q.topic==="rumors"||q.topic==="rumor")&&!staffCan(p,"rumors")||(q.topic==="quests"||q.topic==="quest")&&!staffCan(p,"quests"))return {kind:"unavailable"};
  switch(q.topic){
+  case "availability":return undefined;
   case "intro":return {kind:"intro",name:p.name,profession:p.profession,description:p.description,staff:p.role==="staff",rumors:job?staffCan(p,"rumors"):rumors.length>0,quests:job?staffCan(p,"quests"):quests.length>0,...(job?{staffJob:job}:{}),...(p.conversations?.some(c=>c.enabled)?{conversations:p.conversations.filter(c=>c.enabled).map(c=>({id:c.id,title:c.question}))}:{})};
   case "conversation":{const c=p.conversations?.find(c=>c.enabled&&c.id===q.choice);return c?{kind:"conversation",text:c.answer}:{kind:"unavailable"};}
   case "rumors":return {kind:"choices",items:rumors.map(r=>({id:r.id,title:r.title}))};
@@ -64,6 +76,10 @@ export function dialogueAnswer(entry:TavernLifeEntry,p:TavernPerson,q:Question):
 function normalizeAnswer(value:unknown,question:Question,room:string,host:string,now:number):Answer|undefined{
  if(!record(value))return;
  if(value.kind==="unavailable")return {kind:"unavailable"};
+ if(question.topic==="availability"&&value.kind==="availability"&&record(value.availability)){
+  const a=value.availability;if(typeof a.maximum!=="number"||!Number.isInteger(a.maximum)||a.maximum<0||a.maximum>99||typeof a.valid!=="boolean"||typeof a.othersValid!=="boolean"||typeof a.calendarMissing!=="boolean")return;
+  return {kind:"availability",availability:{maximum:a.maximum,valid:a.valid,othersValid:a.othersValid,calendarMissing:a.calendarMissing}};
+ }
  if(question.topic==="intro"&&value.kind==="intro"&&text(value.name,100,true)&&text(value.profession,100)&&text(value.description,500)&&typeof value.staff==="boolean"&&typeof value.rumors==="boolean"&&typeof value.quests==="boolean"){
   if(value.staffJob!==undefined&&(!value.staff||!staffJobs.includes(value.staffJob as StaffJob)))return;
   const conversations:Choice[]=[];if(value.conversations!==undefined){if(!Array.isArray(value.conversations)||value.conversations.length>8)return;const seen=new Set<string>();for(const c of value.conversations){if(!record(c)||!id(c.id)||seen.has(c.id)||!text(c.title,120,true))return;seen.add(c.id);conversations.push({id:c.id,title:c.title});}}
@@ -99,7 +115,7 @@ export function parseDialogueMessage(raw:unknown,room:string,now=Date.now(),maxB
  }catch{return;}
 }
 export function matchesDialogueReply(request:DialogueRequest,reply:DialogueReply,sender:string,self:string){
- return reply.room===request.room&&reply.request===request.request&&reply.item===request.item&&reply.at===request.at&&reply.target===self&&reply.host===sender&&(!request.host||request.host===sender)&&reply.question.topic===request.question.topic&&reply.question.choice===request.question.choice;
+ return reply.room===request.room&&reply.request===request.request&&reply.item===request.item&&reply.at===request.at&&reply.target===self&&reply.host===sender&&(!request.host||request.host===sender)&&JSON.stringify(normalizeQuestion(reply.question))===JSON.stringify(normalizeQuestion(request.question));
 }
 
 // A conversation has one current answer and contextual choices, not a chat log.

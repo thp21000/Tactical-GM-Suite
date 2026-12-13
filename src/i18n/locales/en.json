@@ -3339,5 +3339,10 @@
   "tavern.checkoutClosedHint": "This order is closed.",
   "tavern.checkoutBookingHint": "Choose the number of guests and nights. Arrival is on the GM approval day in the campaign calendar. The entire stay is included in the bill.",
   "tavern.checkoutLinkedStay": "Booking linked to an order: manage payment, cancellation and refunds in Orders.",
-  "tavern.checkoutTotal": "Total bill (stays included)"
+  "tavern.checkoutTotal": "Total bill (stays included)",
+  "tavern.cartChecking": "Checking availability with the GM…",
+  "tavern.cartMaximum": "Cannot add {name}: maximum available for this request: {count}.",
+  "tavern.cartMaxLabel": "Maximum available for this request: {count}",
+  "tavern.cartAvailabilityReview": "Another item in the cart is no longer available for the requested quantity or duration. Review the bill.",
+  "tavern.cartCheckError": "Unable to check availability. Return to the dialogue and reopen the menu before trying again."
 }

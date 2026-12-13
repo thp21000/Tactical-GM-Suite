@@ -2,7 +2,10 @@ import {inferDialogueVoice} from "./tavernDialogueSpeech";
 import {APP_VERSION} from "../../core/constants/version";
 import {fragmentMessage,MAX_LOGICAL_BYTES} from "./tavernFrames";
 import {withTavernLock} from "./tavernLocalRepository";
-import {issueGrant,scopedCatalog,isMenuTopic,clearGrants,readGrants,grantOrder} from "./tavernOrderAuthorization";
+import {cartAvailability,cartFits} from "./tavernCartAvailability";
+import {readBookings,readCampaignClock} from "./tavernBookingStorage";
+import {emptyBookingRegister} from "./tavernBookingModel";
+import {issueGrant,scopedCatalog,conversationCatalog,isMenuTopic,clearGrants,readGrants,grantOrder} from "./tavernOrderAuthorization";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {getTacticalTokenContextKeyFilters,isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
@@ -28,6 +31,19 @@ export async function resolveDialogue(request:DialogueRequest,host:string,player
  const entry=readLifeRegister(request.room).establishments.find(e=>e.tavernId===marker.tavernId);
  const person=entry?.people.find(p=>p.id===marker.personId);
  if(!tavern||!entry||!person?.present||!active())return unavailable();
+ if(request.question.topic==="availability"){
+  const q=request.question,client=player?sender:host;
+  if(!client||!q.lines||!q.choice||!q.session)return unavailable();
+  return withTavernLock(request.room,async()=>{
+   if(!active()||await OBR.player.getRole()!=="GM"||!active())return unavailable();
+   const freshTavern=readTaverns(request.room).establishments.find(t=>t.id===marker.tavernId),freshPerson=readLifeRegister(request.room).establishments.find(e=>e.tavernId===marker.tavernId)?.people.find(p=>p.id===marker.personId);
+   const grant=readGrants(localStorage,request.room).find(g=>g.conversation&&g.session===q.session&&g.host===host&&g.sender===client&&g.itemId===request.item&&g.tavernId===marker.tavernId&&g.personId===marker.personId);
+   if(!freshTavern||!freshPerson||!grant||!active())return unavailable();
+   const scoped=conversationCatalog(freshTavern,freshPerson);if(!scoped||!q.lines!.every(l=>scoped.items.some(i=>i.id===l.id)))return unavailable();
+   const needsRooms=q.lines!.some(l=>freshTavern.items.some(i=>i.id===l.id&&i.category==="room"));
+   return {kind:"availability" as const,availability:cartAvailability(freshTavern,new Set(scoped.items.map(i=>i.id)),q.lines!,q.choice!,needsRooms?readBookings(request.room):emptyBookingRegister(),needsRooms?readCampaignClock(request.room):null)};
+  });
+ }
  const answer=dialogueAnswer(entry,person,request.question);
  const style={theme:tavern.appearance?.theme??"rustic" as const,standing:tavern.standing};
  if(answer)return {...answer,style,...(answer.kind==="intro"?{voice:inferDialogueVoice(person.personality,person.mood)}:{})};
@@ -57,7 +73,9 @@ export async function submitGmDialogueOrder(room:string,itemId:string,menu:Publi
   if(!valid()||!tavern||!person||!grant)throw Error("scope");
   const request:OrderRequest={v:1,type:"order",checkout:true,room,host,session:menu.session,id:crypto.randomUUID(),at:Date.now(),lines};
   const order=grantOrder(grant,request,host,party.find(p=>p.connectionId===host)?.name??"GM",tavern,person);
-  if(!order)throw Error("scope");consumeOrderStock(tavern,order);return addOrder(room,order);
+  if(!order)throw Error("scope");const needsRooms=order.lines.some(l=>l.category==="room");
+  if(!cartFits(tavern,new Set(order.lines.map(l=>l.id)),lines,needsRooms?readBookings(room):emptyBookingRegister(),needsRooms?readCampaignClock(room):null))throw Error("bookingConflict");
+  consumeOrderStock(tavern,order);return addOrder(room,order);
  });
 }
 let menuQueue=Promise.resolve();

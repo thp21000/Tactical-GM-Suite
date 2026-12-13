@@ -1,4 +1,7 @@
 import {createFrameReceiver,MAX_LOGICAL_BYTES} from "./tavernFrames";
+import {cartFits} from "./tavernCartAvailability";
+import {readBookings,readCampaignClock} from "./tavernBookingStorage";
+import {emptyBookingRegister} from "./tavernBookingModel";
 import {consumeOrderStock} from "./tavernStockModel";
 import {withTavernLock} from "./tavernLocalRepository";
 import {grantOrder,publicOrder,readGrants,clearGrants} from "./tavernOrderAuthorization";
@@ -74,7 +77,7 @@ export function setupTavernBackground(){
     const person=freshGrant&&readLifeRegister(room).establishments.find(e=>e.tavernId===activeId)?.people.find(p=>p.id===freshGrant.personId);
     const order=tavern&&(freshGrant&&person?grantOrder(freshGrant,message,sender,player.name,tavern,person):!grant&&fresh?.host===connection&&fresh.tavern.id===activeId?publicOrder(fresh,message,sender,player.name,tavern):undefined);
     if(!order){return;}
-    try{consumeOrderStock(tavern!,order);return {order:addOrder(room,order),isNew:true};}catch{return;}
+    try{const needsRooms=order.lines.some(l=>l.category==="room");if(order.checkout&&!cartFits(tavern!,new Set(order.lines.map(l=>l.id)),message.lines,needsRooms?readBookings(room):emptyBookingRegister(),needsRooms?readCampaignClock(room):null))return;consumeOrderStock(tavern!,order);return {order:addOrder(room,order),isNew:true};}catch{return;}
     });
     if(!current())return;
     if(!stored){await reject();return;}

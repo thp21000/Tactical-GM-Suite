@@ -3339,5 +3339,10 @@
   "tavern.checkoutClosedHint": "Cette commande est clôturée.",
   "tavern.checkoutBookingHint": "Choisissez le nombre de personnes et de nuits. Arrivée le jour de la validation MJ, selon le calendrier de campagne. Le séjour entier est inclus dans l’addition.",
   "tavern.checkoutLinkedStay": "Réservation liée à une commande : le paiement, l’annulation et le remboursement se gèrent dans Commandes.",
-  "tavern.checkoutTotal": "Addition totale (séjours inclus)"
+  "tavern.checkoutTotal": "Addition totale (séjours inclus)",
+  "tavern.cartChecking": "Vérification des disponibilités auprès du MJ…",
+  "tavern.cartMaximum": "Impossible d’ajouter {name} : maximum disponible pour cette demande : {count}.",
+  "tavern.cartMaxLabel": "Maximum disponible pour cette demande : {count}",
+  "tavern.cartAvailabilityReview": "Un autre article du panier n’est plus disponible dans la quantité ou la durée demandée. Vérifiez l’addition.",
+  "tavern.cartCheckError": "Impossible de vérifier les disponibilités. Revenez au dialogue et rouvrez la carte avant de réessayer."
 }

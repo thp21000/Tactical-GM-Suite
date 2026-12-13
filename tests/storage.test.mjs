@@ -1647,3 +1647,31 @@ test("checkout includes multi-night lodging, freezes effects and commits reserva
  assert.deepEqual(wire.receipt.lines[1].result,effect);assert.equal(wire.receipt.lines[0].arrivalLabel,"100");
  const refunded=settleCheckoutBookings(settled,paid,"refunded");assert.equal(refunded.bookings[0].payment,"refunded");assert.equal(refunded.bookings[0].cancelled,true);
 });
+
+test("conversation cart availability uses shared formula stock and the whole stay interval",async()=>{
+ const {cartAvailability,cartFits}=await import("../src/features/tavern/tavernCartAvailability.ts");
+ const {createTavern,createTavernItem}=await import("../src/features/tavern/tavernModel.ts");
+ const {createBooking,emptyBookingRegister}=await import("../src/features/tavern/tavernBookingModel.ts");
+ const place=createTavern("Inn","po","inn"),meal={...createTavernItem("Bread","meal","bread"),stock:5},formula={...createTavernItem("Menu","formula","menu"),formula:{starter:"Bread",main:"Bread",dessert:"Cake",beverage:"Tea"},formulaRefs:{starter:"bread",main:"bread"}},room={...createTavernItem("Double","room","r"),roomCapacity:2,roomCount:2,roomBilling:"room"};
+ place.items=[meal,formula,room];const allowed=new Set(["bread","menu","r"]),reg=emptyBookingRegister(),clock={signature:"calendar",day:100};
+ const result=cartAvailability(place,allowed,[{id:"bread",quantity:2},{id:"menu",quantity:2}],"menu",reg,clock);
+ assert.deepEqual(result,{maximum:1,valid:false,othersValid:true,calendarMissing:false});
+ assert.equal(cartFits(place,allowed,[{id:"bread",quantity:2},{id:"menu",quantity:1}],reg,clock),true);
+ assert.equal(cartAvailability(place,allowed,[{id:"r",quantity:4,nights:3}],"r",reg,null).calendarMissing,true);
+ const booking=createBooking(reg,place,room,{guest:"A",start:101,nights:2,units:2},clock,"b","101","103");
+ const occupied={version:1,bookings:[booking]};
+ assert.equal(cartAvailability(place,allowed,[{id:"r",quantity:4,nights:1}],"r",occupied,clock).maximum,4);
+ assert.deepEqual(cartAvailability(place,allowed,[{id:"r",quantity:3,nights:3}],"r",occupied,clock),{maximum:2,valid:false,othersValid:true,calendarMissing:false});
+ assert.equal(cartAvailability(place,new Set(["bread"]),[{id:"r",quantity:1,nights:1}],"r",occupied,clock).maximum,0);
+});
+test("availability dialogue protocol validates quantities and matches the exact cart request",async()=>{
+ const {parseDialogueMessage,matchesDialogueReply}=await import("../src/features/tavern/tavernDialogueModel.ts");
+ const q={topic:"availability",choice:"r",session:"s",lines:[{id:"r",quantity:3,nights:2}]};
+ const ask={v:1,type:"ask",room:"room",request:"req",item:"npc",at:1000,question:q};
+ assert.deepEqual(parseDialogueMessage(ask,"room",1000),ask);
+ assert.equal(parseDialogueMessage({...ask,question:{...q,lines:[{id:"r",quantity:3,nights:366}]}},"room",1000),undefined);
+ const reply={...ask,type:"reply",host:"gm",target:"p",answer:{kind:"availability",availability:{maximum:2,valid:false,othersValid:true,calendarMissing:false}}};
+ assert.deepEqual(parseDialogueMessage(reply,"room",1000),reply);
+ assert.equal(matchesDialogueReply(ask,reply,"gm","p"),true);
+ assert.equal(matchesDialogueReply({...ask,question:{...q,lines:[{id:"r",quantity:3,nights:1}]}},reply,"gm","p"),false);
+});
