@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FocusEvent } from "react";
-import { Activity, ListOrdered, LayoutDashboard, Ruler, Settings, CalendarDays, Package, Crown, Beer } from "lucide-react";
+import { Activity, ListOrdered, LayoutDashboard, Ruler, Settings, CalendarDays, Package, Crown, Beer, CloudSun } from "lucide-react";
 import clsx from "clsx";
 import { useAppPreferences } from "../../core/preferences/AppPreferencesProvider";
 import { canOpenAppRoute } from "../../core/modules/moduleState";
@@ -15,6 +15,7 @@ const items = [
   { id: "loot", Icon: Package },
   { id: "boss", Icon: Crown },
   { id: "tavern", Icon: Beer },
+  { id: "environment", Icon: CloudSun },
   { id: "settings", Icon: Settings },
 ] as const;
 

@@ -9,6 +9,7 @@ export const MODULE_IDS = {
   LOOT_TABLE: "loot-table",
   BOSS: "boss",
   TAVERN: "tavern",
+  ENVIRONMENT: "environment",
 } as const;
 
 export const STORAGE_KEYS = {

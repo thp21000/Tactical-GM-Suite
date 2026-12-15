@@ -1,0 +1,26 @@
+# Environment / Environnement — phase 1
+Version 0.5.45. This first increment is a read-only GM preview and pure rule simulator, NOT a map rendering or fog integration. The original Tempest! repository remains unchanged.
+
+## Architecture and invariants
+- Read the existing room-scoped Calendar project only after checking GM role; do not create or publish a default calendar.
+- React preview refreshes on calendar project sync. Season identity, biome, weather and current time come from the Calendar, without duplicate state or room metadata.
+- Default daylight window: sunrise 06:00, sunset 18:00; dawn/dusk one hour. This is a placeholder for configurable season/biome-specific solar profiles, not an astronomical calculation. Cave/underground defaults suppress outdoor weather. Other indoor zones and overrides follow.
+- The rule engine separates ambient light from sight, visual rendering from game consequences, and obstacles from darkness. PF2e concealment in dim light and D&D 5e 2014 darkvision range are distinct. Magical darkness test represents the case blocking ordinary darkvision; individual effects and senses are GM adjudicated. Do not equate no sight with a particular stealth condition or global token invisibility.
+- No shared token visibility changes, no foreign metadata writes, no room metadata writes, no new dependencies. Preview inputs are ephemeral.
+- Never reveal secret items or fog by globally toggling item visibility; render access must remain per viewer and respect ownership, walls, doors and Spectre restrictions. Client-side presentation is not an information-security boundary.
+
+## Development sequence
+1. Registered module, calendar projection and pure vision model (this commit).
+2. Audit and pin Tempest upstream revision, retain MIT copyright and license before copying any code, isolate and adapt shaders, zones, fluid and light renderer to suite lifecycle. Test cleanup on scene transition, role and module changes.
+3. Reconcile Calendar climate continuously in background, scene-specific indoor/outdoor and manual overrides, seasonal daylight profiles keyed by stable IDs (not translated names), weather intensity, wind and biome presets. Publish bounded scene projection only; use local rendering and local preset library.
+4. Implement one authoritative fog provider per scene: native OBR Light/Wall with a validated local per-viewer implementation, or Smoke & Spectre integration using verified supported metadata/interface. Do not overwrite another provider's settings, reveal fog or modify Spectre private items. Verify version-specific contract and ownership semantics before enabling writes; fall back to visual-only with a visible status when unavailable.
+5. Token sense profiles, light sources and occlusion, vision radius/cones, doors, darkness areas, PF2e/D&D rules, conditions from Stat Tracker. Support independent bright/dim radii; do not treat every visual weather as a mechanical penalty by default. Keep GM preview and player views separate.
+6. All Tempest features: stacked weather, painted zones, day/night, fixed/attached animated lights, liquids, filters, transient effects, presets and import/export, quality and reduced-motion/flash toggles.
+7. Test GM + two different players + Cast, multi-map scenes, door changes, token assignment, blindness, darkvision, different rulesets, hidden and Spectre-only tokens, lighting overlap, invalid data, disconnection, metadata budget, frame performance. Integrate with backup and documentation before declaring feature complete.
+
+## References
+- Tempest!: https://github.com/misterjj/tempest- (MIT; no upstream code copied in this increment)
+- Smoke & Spectre!: https://extensions.owlbear.rodeo/smoke
+- SDK fog: https://docs.owlbear.rodeo/extensions/reference/dynamic-fog/
+- D&D 5e 2014: https://www.dndbeyond.com/sources/dnd/basic-rules-2014/adventuring
+- PF2e senses: https://pathdb.net/rules/senses

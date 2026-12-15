@@ -18,6 +18,7 @@
     "test:loot": "node --experimental-strip-types --test tests/loot.test.mjs",
     "test:backup": "node --experimental-strip-types --test tests/backup.test.mjs",
     "test:storage": "node --experimental-strip-types --test tests/storage.test.mjs && npm run audit:code && npm run audit:css",
+    "test:environment": "node --experimental-strip-types --test tests/environment.test.mjs",
     "test:checkpoint": "node --experimental-strip-types --test tests/checkpoint.test.mjs",
     "audit:code": "node scripts/audit-source-graph.mjs",
     "audit:css": "node scripts/audit-css.mjs"

@@ -56,6 +56,9 @@ jobs:
       - name: Checkpoint unit tests
         run: npm run test:checkpoint
 
+      - name: Environment unit tests
+        run: npm run test:environment
+
       - name: Typecheck
         run: npm run typecheck
 
