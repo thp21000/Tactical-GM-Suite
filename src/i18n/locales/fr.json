@@ -3406,7 +3406,7 @@
   "environment.effect.ash": "Cendres",
   "environment.effect.lightning": "Éclairs",
   "environment.render.title": "Météo sur la carte",
-  "environment.render.help": "Choisissez jusqu’à trois effets superposés, puis appliquez-les à la scène. Les effets ne modifient pas les règles de vision.",
+  "environment.render.help": "Choisissez une météo manuelle ou suivez automatiquement le Calendrier pour cette scène. Les effets ne modifient pas les règles de vision.",
   "environment.render.apply": "Appliquer à la scène",
   "environment.render.clear": "Retirer les effets",
   "environment.render.calendar": "Préparer la météo du Calendrier",
@@ -3433,5 +3433,13 @@
   "environment.render.kind.clouds": "Nuages",
   "environment.render.kind.sunrays": "Rayons du soleil",
   "environment.render.kind.stars": "Étoiles",
-  "environment.render.kind.bubbles": "Bulles"
+  "environment.render.kind.bubbles": "Bulles",
+  "environment.render.follow": "Activer / reprendre la synchronisation automatique",
+  "environment.render.manual": "Repasser en manuel",
+  "environment.render.autoActive": "Synchronisation automatique active pour cette scène. En l’absence d’un Calendrier valide chez le MJ responsable, la dernière météo est conservée.",
+  "environment.render.manualActive": "Mode manuel — le Calendrier ne modifie pas cette scène.",
+  "environment.render.autoHint": "Le MJ qui active ce mode devient responsable de la synchronisation. Un autre MJ peut la reprendre explicitement.",
+  "environment.render.autoMetrics": "Intensité et vent issus du Calendrier ; transitions locales.",
+  "environment.render.wind": "Vent visuel",
+  "environment.render.calendarUnavailable": "Calendrier absent ou désactivé : activez-le avant de lancer la synchronisation."
 }

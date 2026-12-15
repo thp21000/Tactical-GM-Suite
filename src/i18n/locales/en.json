@@ -3406,7 +3406,7 @@
   "environment.effect.ash": "Ash",
   "environment.effect.lightning": "Lightning",
   "environment.render.title": "Map weather",
-  "environment.render.help": "Choose up to three stacked effects and apply them to the scene. Effects do not change vision rules.",
+  "environment.render.help": "Choose manual weather or follow the Calendar automatically for this scene. Effects do not change vision rules.",
   "environment.render.apply": "Apply to scene",
   "environment.render.clear": "Remove effects",
   "environment.render.calendar": "Prepare calendar weather",
@@ -3433,5 +3433,13 @@
   "environment.render.kind.clouds": "Clouds",
   "environment.render.kind.sunrays": "Sun rays",
   "environment.render.kind.stars": "Stars",
-  "environment.render.kind.bubbles": "Bubbles"
+  "environment.render.kind.bubbles": "Bubbles",
+  "environment.render.follow": "Enable / take over automatic sync",
+  "environment.render.manual": "Switch to manual",
+  "environment.render.autoActive": "Automatic sync active for this scene. If the responsible GM has no valid Calendar, the last weather is retained.",
+  "environment.render.manualActive": "Manual mode — the Calendar does not change this scene.",
+  "environment.render.autoHint": "The GM enabling this mode becomes responsible for sync. Another GM can explicitly take over.",
+  "environment.render.autoMetrics": "Intensity and wind from the Calendar; local transitions.",
+  "environment.render.wind": "Visual wind",
+  "environment.render.calendarUnavailable": "Calendar missing or disabled: enable it before starting synchronization."
 }

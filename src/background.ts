@@ -1,3 +1,4 @@
+import {setupEnvironmentCalendarSync} from "./features/environment/environmentCalendarSync";
 import {setupEnvironmentBackground} from "./features/environment/environmentBackground";
 import {setupTavernBackground} from "./features/tavern/tavernBackground";
 import {setupBossBackground} from "./features/boss/bossBackground";
@@ -34,3 +35,4 @@ setupBossBackground();
 setupTavernBackground();
 
 setupEnvironmentBackground();
+setupEnvironmentCalendarSync();

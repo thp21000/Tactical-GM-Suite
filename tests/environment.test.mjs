@@ -37,3 +37,31 @@ test("weather projection is bounded, versioned and rejects untrusted input",()=>
  assert.deepEqual(calendarWeather(["rain","wind","lightning","ash"]),["rain","wind","embers"]);
  assert.equal(qualityOf("bad"),"medium");
 });
+
+import {projectCalendarWeather} from "../src/features/environment/calendarWeatherProjection.ts";
+import {weatherFrame,blendWeatherFrames} from "../src/features/environment/weatherRenderFrame.ts";
+import {manualWeather} from "../src/features/environment/weatherSceneModel.ts";
+test("automatic calendar projection is compact, deterministic and uses wind direction and precipitation",()=>{
+ const wet={...climate,weatherState:"heavyRain",rain:20,windSpeed:73,windDirection:"W"};
+ const state=projectCalendarWeather(wet,"gm1");
+ assert.deepEqual(state,{v:1,kinds:["rain"],intensity:100,auto:{owner:"gm1"},levels:{rain:100},wind:75,direction:90});
+ assert.equal(projectCalendarWeather({...wet,rain:1},"gm1").intensity,25);
+ assert.equal(projectCalendarWeather({...wet,windSpeed:74},"gm1").wind,75);
+ const cave=projectCalendarWeather({...wet,biomeId:"cave"},"gm1");
+ assert.deepEqual(cave.kinds,[]);assert.equal(cave.intensity,0);
+ assert.equal(manualWeather(state).auto,undefined);assert.equal(manualWeather(state).direction,90);
+ assert.deepEqual(parseWeather({...state,auto:{owner:""}}),emptyWeather());
+ assert.deepEqual(parseWeather({...state,wind:151}),emptyWeather());
+ assert.deepEqual(parseWeather({...state,levels:{snow:50}}),emptyWeather());
+});
+test("local transitions fade while respecting the three-layer limit and keep motion finite",()=>{
+ const from=weatherFrame({v:1,kinds:["rain","wind","fog"],intensity:50,wind:75,direction:90});
+ const to=weatherFrame({v:1,kinds:["snow","wind","clouds"],intensity:90,wind:150,direction:270});
+ assert.equal(from.find(x=>x.kind==="rain").angle,150);
+ assert.equal(from.find(x=>x.kind==="wind").angle,90);
+ assert.equal(to.find(x=>x.kind==="wind").speed, .5+150/65);
+ for(let i=0;i<=12;i++){const frame=blendWeatherFrames(from,to,i/12);assert.ok(frame.length<=3);assert.ok(frame.every(x=>x.opacity>=0&&x.opacity<=1&&x.intensity>=0&&x.intensity<=100));}
+ assert.deepEqual(blendWeatherFrames(from,to,0),from);assert.deepEqual(blendWeatherFrames(from,to,1),to);
+ assert.equal(blendWeatherFrames(from,to,.5).length,1);
+ assert.equal(blendWeatherFrames(from,to,.5)[0].intensity,70);
+});

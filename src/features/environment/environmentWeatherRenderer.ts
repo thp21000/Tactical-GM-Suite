@@ -2,18 +2,20 @@ import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
 import {defaultEffect,optionsOf} from "./vendor/tempest/state";
 import {weatherSksl,NATURAL_TINTS} from "./vendor/tempest/render/shaders";
 import {maskFunction} from "./vendor/tempest/render/mask";
-import type {WeatherScene,WeatherQuality} from "./weatherSceneModel";
+import type {WeatherQuality} from "./weatherSceneModel";
+import type {WeatherRenderFrame} from "./weatherRenderFrame";
 const OWNER="fr.quentin.tactical-gm-suite/environment/localWeather";
 const MASK=maskFunction("mask",null,0);
 const factor={low:.25,medium:.6,high:1};
 const layers={low:1,medium:2,high:3};
-export async function reconcileWeather(state:WeatherScene,quality:WeatherQuality,dpi:number,current:()=>boolean){
- const wanted=quality==="off"||!state.intensity?[]:state.kinds.map(kind=>{
+export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQuality,dpi:number,current:()=>boolean){
+ const wanted=quality==="off"?[]:frame.map(layer=>{
+  const kind=layer.kind;
   const effect=defaultEffect(kind,"scene",kind);
   const uniforms:Uniform[]=[
-   {name:"unit",value:dpi},{name:"angle",value:effect.direction},{name:"speed",value:effect.speed},
-   {name:"density",value:state.intensity/100*factor[quality]},{name:"drops",value:effect.scale},
-   {name:"opacity",value:effect.opacity},{name:"layers",value:layers[quality]},{name:"tint",value:NATURAL_TINTS[kind]},
+   {name:"unit",value:dpi},{name:"angle",value:layer.angle??effect.direction},{name:"speed",value:layer.speed??effect.speed},
+   {name:"density",value:layer.intensity/100*factor[quality]},{name:"drops",value:effect.scale},
+   {name:"opacity",value:effect.opacity*layer.opacity},{name:"layers",value:layers[quality]},{name:"tint",value:NATURAL_TINTS[kind]},
    {name:"turbulence",value:effect.turbulence},{name:"gusts",value:effect.gusts},{name:"variety",value:effect.variety},{name:"patches",value:effect.patches},
    ...optionsOf(kind).map(key=>({name:"o_"+key,value:key==="lightning"?0:effect.options[key]??0}))
   ];

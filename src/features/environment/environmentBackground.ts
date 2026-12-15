@@ -3,10 +3,12 @@ import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,parseWeather,qualityOf} from "./weatherSceneModel";
+import {blendWeatherFrames,weatherFrame,type WeatherRenderFrame} from "./weatherRenderFrame";
 let initialized=false;
 export function setupEnvironmentBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
+  let frame:WeatherRenderFrame=[],frameScope="",seen="";
   let epoch=0,request=0,signature="",timer:ReturnType<typeof setTimeout>|undefined,queue=Promise.resolve();
   const schedule=()=>{
    const ticket=++request;if(timer!==undefined)clearTimeout(timer);
@@ -27,13 +29,28 @@ export function setupEnvironmentBackground(){
      // A canceled reconciliation may have partially changed the scene; do not
      // let the last successful signature suppress repair on the next pass.
      signature="";
-     await reconcileWeather(state,quality,dpi,current);
+     const scope=JSON.stringify([scene,room,quality,dpi]),target=weatherFrame(state);
+     const previous=frameScope===scope?frame:null;
+     if(previous&&quality!=="off"&&JSON.stringify(previous)!==JSON.stringify(target)){
+      // Bounded local-only fade. Preserve the last completed intermediate frame
+      // when a new weather request cancels this one.
+      for(let step=1;step<=6;step++){
+       if(!current())return;
+       const intermediate=blendWeatherFrames(previous,target,step/6);
+       await reconcileWeather(intermediate,quality,dpi,current);
+       if(scene===epoch&&room===OBR.room.id){frame=intermediate;frameScope=scope;}
+       if(step<6)await new Promise<void>(resolve=>setTimeout(resolve,200));
+      }
+     }else{
+      await reconcileWeather(target,quality,dpi,current);
+      if(scene===epoch&&room===OBR.room.id){frame=target;frameScope=scope;}
+     }
      if(current())signature=next;
     }).catch(error=>{signature="";console.warn("[TGM Environment]",error);});
    },100);
   };
-  subscribeSceneReady(()=>{epoch++;signature="";schedule();});
-  subscribeSceneMetadata(schedule);
+  subscribeSceneReady(()=>{epoch++;signature="";frameScope="";frame=[];seen="";schedule();});
+  subscribeSceneMetadata(metadata=>{const next=JSON.stringify(metadata[WEATHER_SCENE_KEY]??null);if(next!==seen){seen=next;schedule();}});
   OBR.scene.grid.onChange(schedule);
   window.addEventListener("storage",event=>{if(event.key===null||event.key===LOCAL_WEATHER_KEY||event.key===STORAGE_KEYS.PREFERENCES)schedule();});
   schedule();

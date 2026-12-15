@@ -51,7 +51,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const unknown=t("environment.unknown");
  return <div className="core-ws">
   <header className="core-ws-heading"><div><h1>{t("dashboard.nav.environment")}</h1><p>{t("environment.preview")}</p></div></header>
-  <EnvironmentWeatherPanel obr={obr} gm={gm} suggested={derived?.effects??[]}/>
+  <EnvironmentWeatherPanel obr={obr} gm={gm} suggested={derived?.effects??[]} calendarEnabled={enabled}/>
   {!gm?<p role="status">{t("environment.gmOnly")}</p>:<>
   <section className="core-ws-surface core-ws-section"><h2>{t("environment.calendar")}</h2>
    {!enabled?<p>{t("environment.disabled")}</p>:!preview||!derived?<p role="status">{t("environment."+status)}</p>:<dl>
