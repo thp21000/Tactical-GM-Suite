@@ -3583,5 +3583,6 @@
   "environment.profiles.noOwn": "Aucun token visible assigné à votre compte.",
   "environment.profiles.note": "Diagnostic des sens visuels uniquement, sans détection furtive, autres sens, brouillard de guerre, ni vision individuelle imposée. Les zones de règles sont indépendantes des effets graphiques. Les conditions du Stat Tracker seront reliées à la phase 10. Les distances sont euclidiennes, sans diagonales de déplacement.",
   "environment.profiles.public": "Les profils sont stockés dans les métadonnées des tokens ; ne pas y mettre de données secrètes.",
-  "environment.zones.ruleLight": "Lumière de règles (indépendante du rendu)"
+  "environment.zones.ruleLight": "Lumière de règles (indépendante du rendu)",
+  "environment.profiles.rangeUnknown": "Échelle physique inconnue : configurez l’échelle de la carte ou choisissez une portée en cases."
 }

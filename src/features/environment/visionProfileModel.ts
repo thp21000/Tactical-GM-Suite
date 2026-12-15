@@ -32,6 +32,7 @@ export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:
 export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;observer:LightPoint;target:LightPoint;grid:RangeGridInfo;solar:SolarScene;zones:ZoneScene;ambient:RulesAmbient;lights:LightFrame;walls:LightWall[]|null;magicalDarkness:boolean}):VisionDiagnosis{
  const {system,profile,observer,target,grid,solar,zones,ambient:mode,lights,walls,magicalDarkness}=input;
  const distance=Math.hypot(target.x-observer.x,target.y-observer.y);
+ if(![observer.x,observer.y,target.x,target.y,distance].every(Number.isFinite))return {distance:NaN,ambient:null,artificial:"dark",effective:null,blocked:null,result:null,skipped:lights.skipped,rangeUnknown:false};
  const ambient=rulesAmbientAt(mode,solar,zones,target),artificial=artificialLightAt(lights.sources,target);
  const knownBright=ambient==="bright"||artificial==="bright";
  const effective=knownBright?"bright":ambient===null||lights.skipped>0?null:combineLight(ambient,artificial);

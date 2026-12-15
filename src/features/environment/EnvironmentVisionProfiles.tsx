@@ -40,7 +40,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const source=tokens.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
  const savedAmbient=scene?.ambient;
  useEffect(()=>{setAmbientDraft(savedAmbient??"auto");},[savedAmbient]);
- const selectObserver=(id:string)=>{setObserver(id);const item=tokens.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
+ const selectObserver=(id:string)=>{if(busy)return;setObserver(id);const item=tokens.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
  const chooseMap=async()=>{const generation=epoch.current,room=OBR.room.id;try{const selection=await OBR.player.getSelection();if(generation===epoch.current&&room===OBR.room.id&&selection?.length===1)selectObserver(selection[0]);}catch{setStatus("error");}};
  const save=async(reset=false)=>{
   if(!gm||busy||!source||!draft||editing.current?.id!==source.id)return;
@@ -57,7 +57,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  };
  const diagnosis=scene&&source&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,target:destination.position,magicalDarkness:magic,...scene}):null;
  const light=(value:string|null)=>value===null?tr("unknown"):t("environment.light."+value);
- const feet=diagnosis&&scene&&scene.grid.dpi>0?convertGridToFeet(diagnosis.distance/scene.grid.dpi,parseGridScale(scene.grid.rawScale)):undefined;
+ const feet=diagnosis&&Number.isFinite(diagnosis.distance)&&scene&&scene.grid.dpi>0?convertGridToFeet(diagnosis.distance/scene.grid.dpi,parseGridScale(scene.grid.rawScale)):undefined;
  const patch=(p:Partial<VisionProfile>)=>setDraft(old=>old?{...old,...p}:null);
  return <section className="core-ws-surface core-ws-section">
   <h2>{tr("title")}</h2>
@@ -66,7 +66,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
    {!scene?<p>{t("environment.render.noScene")}</p>:<>
     <label>{tr("ambient")} <select value={ambientDraft} onChange={e=>setAmbientDraft(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?tr(x):light(x)}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void saveAmbient()}>{tr("ambientSave")}</button>
-    <label>{tr("observer")} <select value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
+    <label>{tr("observer")} <select disabled={busy} value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void chooseMap()}>{tr("selected")}</button>
     {source&&draft&&<>
      {!source.configured&&<small>{tr("default")}</small>}
@@ -81,13 +81,13 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <label><input type="checkbox" checked={magic} onChange={e=>setMagic(e.target.checked)}/> {tr("magic")}</label>
     </>}
     {diagnosis&&<div role="status"><dl>
-     <dt>{tr("distance")}</dt><dd>{feet===undefined?Math.round(diagnosis.distance)+" px":Math.round(feet*100)/100+" ft"}</dd>
+     <dt>{tr("distance")}</dt><dd>{!Number.isFinite(diagnosis.distance)?tr("unknown"):feet===undefined?Math.round(diagnosis.distance)+" px":Math.round(feet*100)/100+" ft"}</dd>
      <dt>{tr("ambient")}</dt><dd>{light(diagnosis.ambient)}</dd>
      <dt>{tr("artificial")}</dt><dd>{light(diagnosis.artificial)}{diagnosis.skipped>0?" · "+tr("skipped")+": "+diagnosis.skipped:""}</dd>
      <dt>{tr("combined")}</dt><dd>{light(diagnosis.effective)}</dd>
      <dt>{tr("line")}</dt><dd>{tr(diagnosis.blocked===null?"unknown":diagnosis.blocked?"blocked":"open")}</dd>
      <dt>{t("environment.result")}</dt><dd><strong>{diagnosis.result?t("environment.result."+diagnosis.result.visibility)+" · "+t("environment."+diagnosis.result.render):tr("unknown")}</strong></dd>
-    </dl>{diagnosis.ambient===null&&<p>{tr("ambientUnknown")}</p>}
+    </dl>{diagnosis.ambient===null&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}
     {diagnosis.result?.visibility==="concealed"&&system==="PF2E"&&<p>{tr("flat")}</p>}
     {diagnosis.result?.visibility==="obscured"&&system==="DND5E"&&<p>{tr("disadvantage")}</p>}
     </div>}

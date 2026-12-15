@@ -214,3 +214,8 @@ test("real target diagnosis combines light and senses, refuses unknown inputs",(
  assert.equal(diagnoseVision({...dnd,grid:{dpi:100,rawScale:"unknown"}}).result,null);
  assert.equal(diagnoseVision({...base,profile:{...base.profile,blinded:true},walls:null}).result.visibility,"blocked");
 });
+
+test("invalid observer or target coordinates do not produce a visibility decision",()=>{
+ const input={system:"PF2E",profile:defaultVision(),observer:{x:0,y:0},target:{x:NaN,y:1},grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ const d=diagnoseVision(input);assert.equal(d.result,null);assert.equal(d.effective,null);assert.ok(Number.isNaN(d.distance));
+});

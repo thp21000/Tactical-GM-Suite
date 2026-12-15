@@ -3583,5 +3583,6 @@
   "environment.profiles.noOwn": "No visible tokens assigned to your account.",
   "environment.profiles.note": "Visual senses diagnostic only: no stealth detection, other senses, fog of war, or enforced individual vision. Rules zones are independent of graphics. Stat Tracker conditions will be connected in phase 10. Distances are Euclidean, not movement diagonals.",
   "environment.profiles.public": "Profiles are stored in token metadata; do not store secret data here.",
-  "environment.zones.ruleLight": "Rules light (independent of rendering)"
+  "environment.zones.ruleLight": "Rules light (independent of rendering)",
+  "environment.profiles.rangeUnknown": "Unknown physical scale: configure the map scale or choose a range in cells."
 }
