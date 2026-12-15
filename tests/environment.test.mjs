@@ -332,3 +332,38 @@ test("FX shader never samples map or fog and respects quality and reduced motion
  zones.zones[0].enabled=false;
  assert.equal(fxPlan(zones,event,"medium",false),null);
 });
+
+import {BUILTIN_AMBIENCES,emptyAmbiences,parseAmbienceLibrary,captureAmbience,applyAmbience,mergeAmbiences} from "../src/features/environment/ambienceModel.ts";
+import {validateEnvironmentScene,validateEnvironmentToken} from "../src/features/environment/environmentBackup.ts";
+test("all built-in ambiences validate and preserve map geometry",()=>{
+ assert.equal(BUILTIN_AMBIENCES.length,16);
+ assert.equal(parseAmbienceLibrary({...emptyAmbiences(),presets:BUILTIN_AMBIENCES}).presets.length,16);
+ const zones=createZone(emptyZones(),"z","river",{k:"rect",x:0,y:0,w:100,h:200});
+ const p=BUILTIN_AMBIENCES.find(p=>p.name==="seaStorm");
+ const next=applyAmbience(p,"gm",false,zones,"z");
+ assert.deepEqual(next.zones.zones[0].shape,zones.zones[0].shape);
+ assert.equal(next.zones.zones[0].fx.fluid,"water");
+ assert.equal(zones.zones[0].fx,undefined);
+ assert.equal(applyAmbience(p,"gm",false,zones,"missing"),null);
+});
+test("portable capture strips foreign owner and calendar-specific profiles",()=>{
+ const weather={...emptyWeather(),auto:{owner:"old-gm"}},solar={...emptySolar(),mode:"auto",owner:"old-gm",profiles:[{id:"summer",sunrise:5,sunset:20},{id:"*",sunrise:6,sunset:18}]};
+ const p=captureAmbience("custom","Test","custom",weather,solar,"auto");
+ assert.equal(p.followWeather,true);assert.equal(p.followSolar,true);
+ assert.equal(p.weather.auto,undefined);assert.equal(p.solar.owner,undefined);assert.equal(p.solar.profiles.length,1);
+ const next=applyAmbience(p,"new-gm",true,emptyZones());
+ assert.equal(next.weather.auto.owner,"new-gm");assert.equal(next.solar.owner,"new-gm");
+ assert.equal(applyAmbience(p,"new-gm",false,emptyZones()).solar.mode,"manual");
+ const library={...emptyAmbiences(),presets:[p]};
+ assert.throws(()=>parseAmbienceLibrary({...library,presets:[{...p,weather:{bad:true}}]}),/invalid/);
+ assert.equal(mergeAmbiences(library,library,()=>"unused").presets.length,1);
+ assert.equal(mergeAmbiences(library,{...library,presets:[{...p,name:"Changed"}]},()=>"new-id").presets.length,2);
+});
+test("environment backup rejects malformed data and missing attached carriers",()=>{
+ const prefix="fr.quentin.tactical-gm-suite/environment/";
+ assert.throws(()=>validateEnvironmentScene({[prefix+"weather"]:{bad:true}},[]),/invalid/);
+ const lights=appendLight(emptyLights(),newLight("x","Torch",{kind:"token",itemId:"token"}));
+ assert.throws(()=>validateEnvironmentScene({[prefix+"lights"]:lights},[]),/sceneMismatch/);
+ assert.doesNotThrow(()=>validateEnvironmentScene({[prefix+"lights"]:lights},["token"]));
+ assert.throws(()=>validateEnvironmentToken({[prefix+"vision/PF2E"]:{v:1,sense:"invalid"}}),/invalid/);
+});

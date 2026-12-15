@@ -1,0 +1,20 @@
+import {equalCanonical,parseAmbienceLibrary,ambienceLibraryKey} from "./ambienceModel.ts";
+import {WEATHER_SCENE_KEY,parseWeather} from "./weatherSceneModel.ts";
+import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel.ts";
+import {ZONE_SCENE_KEY,parseZones} from "./zoneModel.ts";
+import {LIGHT_SCENE_KEY,parseLights} from "./lightModel.ts";
+import {VISION_AMBIENT_KEY,parseAmbient,parseVision,visionProfileKey} from "./visionProfileModel.ts";
+import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel.ts";
+export {ambienceLibraryKey,parseAmbienceLibrary};
+export function validateEnvironmentScene(scene:Record<string,unknown>,tokenIds:readonly string[]){
+ for(const [key,parse] of [[WEATHER_SCENE_KEY,parseWeather],[SOLAR_SCENE_KEY,parseSolar],[ZONE_SCENE_KEY,parseZones],[LIGHT_SCENE_KEY,parseLights],[VISION_AMBIENT_KEY,parseAmbient],[FOG_COMPAT_KEY,parseFogCompatibility]] as const){
+  const value=scene[key];if(value==null)continue;
+  if(!equalCanonical(value,parse(value)))throw Error("invalid");
+ }
+ if(scene[LIGHT_SCENE_KEY]!=null&&parseLights(scene[LIGHT_SCENE_KEY]).lights.some(l=>l.anchor.kind==="token"&&!tokenIds.includes(l.anchor.itemId)))throw Error("sceneMismatch");
+}
+export function validateEnvironmentToken(metadata:Record<string,unknown>){
+ for(const system of ["PF2E","DND5E","GENERIC"] as const){
+  const key=visionProfileKey(system),raw=metadata[key];if(raw!=null){const value=parseVision(raw,system);if(!value||!equalCanonical(raw,value))throw Error("invalid");}
+ }
+}

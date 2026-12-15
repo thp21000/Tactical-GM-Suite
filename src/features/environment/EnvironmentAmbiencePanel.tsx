@@ -1,0 +1,78 @@
+import {useEffect,useRef,useState} from "react";
+import OBR from "@owlbear-rodeo/sdk";
+import {useI18n} from "../../i18n";
+import type {ObrReadyState} from "../../core/obr/obrReady";
+import {subscribeSceneMetadata,subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
+import {AMBIENCE_CATEGORIES,BUILTIN_AMBIENCES,MAX_AMBIENCE_BYTES,ambienceLibraryKey,emptyAmbiences,captureAmbience,mergeAmbiences,parseAmbienceLibrary,type AmbienceCategory,type AmbienceLibrary} from "./ambienceModel";
+import {readAmbiences,writeAmbiences,readAmbienceScene,applySceneAmbience} from "./ambienceService";
+import {parseZones,ZONE_SCENE_KEY,emptyZones,type ZoneScene} from "./zoneModel";
+export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyState;calendarEnabled:boolean}){
+ const {t}=useI18n(),tr=(key:string)=>t("environment.ambiences."+key);
+ const [library,setLibrary]=useState<AmbienceLibrary>(emptyAmbiences),[zones,setZones]=useState<ZoneScene>(emptyZones);
+ const [room,setRoom]=useState(""),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+ const [source,setSource]=useState<"builtin"|"personal">("builtin"),[filter,setFilter]=useState(""),[id,setId]=useState(""),[name,setName]=useState(""),[category,setCategory]=useState<AmbienceCategory>("custom"),[zone,setZone]=useState(""),[follow,setFollow]=useState(false);
+ const epoch=useRef(0),input=useRef<HTMLInputElement>(null),lock=useRef(false);
+ useEffect(()=>{
+  if(!obr.isAvailable||!obr.isReady)return;
+  let live=true,rev=0;
+  const refresh=async()=>{
+   const request=++rev,scene=epoch.current,roomId=OBR.room.id,current=()=>live&&scene===epoch.current&&roomId===OBR.room.id&&request===rev;
+   try{if(await OBR.player.getRole()!=="GM"||!current())return;
+    setRoom(roomId);setLibrary(readAmbiences(roomId));
+    const ok=await OBR.scene.isReady();if(!current())return;setReady(ok);if(!ok)return;
+    const meta=await OBR.scene.getMetadata();if(current())setZones(parseZones(meta[ZONE_SCENE_KEY]));
+   }catch{if(current())setStatus("error");}
+  };
+  const reset=()=>{epoch.current++;setReady(false);setZone("");setZones(emptyZones());void refresh();};
+  let seen="",role:string|undefined;
+  const offs=[subscribeSceneReady(reset),subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[ZONE_SCENE_KEY]??null);if(next!==seen){seen=next;void refresh();}}),subscribePlayerChange(p=>{if(p.role!==role){role=p.role;reset();}})];
+  const storage=(e:StorageEvent)=>{if(e.key===null||e.key===ambienceLibraryKey(OBR.room.id))void refresh();};
+  window.addEventListener("storage",storage);void refresh();
+  return()=>{live=false;epoch.current++;offs.forEach(off=>off());window.removeEventListener("storage",storage);};
+ },[obr.isAvailable,obr.isReady]);
+ const list=(source==="builtin"?BUILTIN_AMBIENCES:library.presets).filter(p=>!filter||p.category===filter);
+ const preset=list.find(p=>p.id===id);
+ const select=(value:string)=>{setId(value);const p=list.find(x=>x.id===value);if(p){setName(source==="builtin"?tr(p.name):p.name);setCategory(p.category);}};
+ const run=async(action:(current:()=>boolean)=>Promise<void>)=>{
+  if(lock.current||!room)return;lock.current=true;setBusy(true);setStatus("");
+  const generation=epoch.current,current=()=>generation===epoch.current&&room===OBR.room.id;
+  try{if(await OBR.player.getRole()!=="GM"||!current())return;await action(current);}
+  catch{if(current())setStatus("error");}finally{lock.current=false;setBusy(false);}
+ };
+ const saveLocal=(next:AmbienceLibrary,current:()=>boolean)=>{if(!current())return;setLibrary(writeAmbiences(room,library,next));setStatus("saved");};
+ const capture=()=>void run(async current=>{
+  const scene=await readAmbienceScene(current);if(!scene||!current())throw Error("scene");
+  const selected=zone?scene.zones.zones.find(z=>z.id===zone):undefined;if(zone&&!selected)throw Error("zone");
+  const p=captureAmbience(crypto.randomUUID(),name.trim(),category,scene.weather,scene.solar,scene.ambient,selected);if(!p)throw Error("invalid");
+  saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setId(p.id);
+ });
+ const apply=()=>{if(!preset||!window.confirm(tr("confirm")))return;void run(async current=>{
+  const ok=await applySceneAmbience(preset,calendarEnabled&&follow,preset.zoneStyle&&zone?zone:undefined,current);
+  if(!ok)throw Error("conflict");if(current())setStatus("applied");
+ });};
+ const copy=()=>{if(!preset)return;void run(async current=>{const p={...preset,id:crypto.randomUUID(),name:name.trim()||preset.name,category};saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setId(p.id);});};
+ const rename=()=>{if(!preset||source!=="personal")return;void run(async current=>{saveLocal({...library,presets:library.presets.map(p=>p.id===preset.id?{...p,name:name.trim(),category}:p)},current);setFilter("");});};
+ const remove=()=>{if(!preset||source!=="personal"||!window.confirm(tr("deleteConfirm")))return;void run(async current=>{saveLocal({...library,presets:library.presets.filter(p=>p.id!==preset.id)},current);setId("");});};
+ const download=()=>void run(async current=>{if(!current())return;const blob=new Blob([JSON.stringify(library,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="tgm-ambiances.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+ const upload=(file:File)=>void run(async current=>{if(file.size>MAX_AMBIENCE_BYTES)throw Error("size");const incoming=parseAmbienceLibrary(JSON.parse(await file.text()));if(!current()||!window.confirm(tr("importConfirm")))return;saveLocal(mergeAmbiences(library,incoming,()=>crypto.randomUUID()),current);});
+ return <section className="core-ws-surface core-ws-section">
+  <h2>{tr("title")}</h2><p>{tr("help")}</p>
+  <div style={{display:"flex",gap:6}}>{(["builtin","personal"] as const).map(s=><button type="button" key={s} disabled={busy} aria-pressed={source===s} onClick={()=>{setSource(s);setId("");}}>{tr(s)} ({s==="builtin"?BUILTIN_AMBIENCES.length:library.presets.length})</button>)}</div>
+  <label>{tr("category")} <select value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value);setId("");}}><option value="">{tr("all")}</option>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
+  <label>{tr("choose")} <select disabled={busy} value={preset?.id??""} onChange={e=>select(e.target.value)}><option value="">{tr("choose")}</option>{list.map(p=><option key={p.id} value={p.id}>{source==="builtin"?tr(p.name):p.name}</option>)}</select></label>
+  {preset&&<p>{preset.weather.kinds.map(k=>t("environment.effect."+k)).join(", ")||t("environment.none")} · {String(Math.floor(preset.solar.minute/60)).padStart(2,"0")}:{String(preset.solar.minute%60).padStart(2,"0")} {preset.zoneStyle?.fx?.fluid&&preset.zoneStyle.fx.fluid!=="none"?" · "+t("environment.fx."+preset.zoneStyle.fx.fluid):""}</p>}
+  <label>{tr("zone")} <select value={zone} disabled={busy||!ready} onChange={e=>setZone(e.target.value)}><option value="">{tr("noZone")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
+  <label><input type="checkbox" checked={follow&&calendarEnabled} disabled={!calendarEnabled||busy} onChange={e=>setFollow(e.target.checked)}/> {tr("follow")}</label>
+  <button type="button" disabled={busy||!ready||!preset} onClick={apply}>{tr("apply")}</button>
+  <label>{tr("name")} <input maxLength={80} disabled={busy} value={name} onChange={e=>setName(e.target.value)}/></label>
+  <label>{tr("category")} <select value={category} disabled={busy} onChange={e=>setCategory(e.target.value as AmbienceCategory)}>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
+  <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+   <button type="button" disabled={busy||!ready||!name.trim()} onClick={capture}>{tr("capture")}</button>
+   <button type="button" disabled={busy||!preset||!room} onClick={copy}>{tr("copy")}</button>
+   {source==="personal"&&<><button type="button" disabled={busy||!preset||!name.trim()} onClick={rename}>{tr("rename")}</button><button type="button" disabled={busy||!preset} onClick={remove}>{tr("delete")}</button></>}
+   <button type="button" disabled={busy||!room} onClick={download}>{tr("export")}</button><button type="button" disabled={busy||!room} onClick={()=>input.current?.click()}>{tr("import")}</button>
+   <input ref={input} hidden type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)upload(f);}}/>
+  </div>
+  {status&&<p role="status">{tr(status)}</p>}<p className="core-ws-muted">{tr("note")}</p>
+ </section>;
+}

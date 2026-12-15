@@ -1,3 +1,5 @@
+import {ambienceLibraryKey,parseAmbienceLibrary,validateEnvironmentScene,validateEnvironmentToken} from "../../features/environment/environmentBackup";
+import {jsonBytes,ROOM_LIMIT_BYTES} from "../storage/roomBudget";
 import {calendarStorageKey,normalizeCampaignClock} from "../../features/tavern/tavernBookingStorage";
 import {withTavernLock,commitLocalChanges} from "../../features/tavern/tavernLocalRepository";
 import {TAVERN_NPC_KEY,parseNpcMarker,tavernActiveKey} from "../../features/tavern/tavernDialogueModel";
@@ -134,6 +136,8 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  assertBackupTarget(backup,ctx.roomId,ctx.gameSystem,ctx.items.filter(anchor).map(i=>i.id));
  if(isCombatActive(await readInitiativeState()))throw Error("activeCombat");
  if(backup.tokens.length&&(!ctx.sceneReady||backup.tokens.some(t=>!ctx.items.some(i=>i.id===t.id&&isSupportedTacticalTokenItem(i)))))throw Error("sceneMismatch");
+ validateEnvironmentScene(backup.scene,ctx.items.filter(isSupportedTacticalTokenItem).map(i=>i.id));
+ if(ctx.sceneReady&&Object.keys(backup.scene).length){const meta=await OBR.scene.getMetadata();const merged={...meta,...backup.scene};for(const [k,v] of Object.entries(backup.scene))if(v===null)delete merged[k];if(jsonBytes(merged)>=ROOM_LIMIT_BYTES)throw Error("roomQuota");}
  const room=backup.room;
  const notesKey=privateNotesKey(ctx.roomId);
  const notes=backup.local[notesKey]==null?undefined:normalizePrivateNotes(backup.local[notesKey]);
@@ -169,6 +173,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  if(core!=null&&(!record(core)||core.gameSystem!==backup.gameSystem||!isGameSystemPreference(core.gameSystem)))throw Error("invalid");
  for(const token of backup.tokens){
   const m=token.metadata;
+  validateEnvironmentToken(m);
   if(m[TAVERN_NPC_KEY]!=null&&!parseNpcMarker(m[TAVERN_NPC_KEY]))throw Error("invalid");
   if(Object.prototype.hasOwnProperty.call(m,STAT_TOKEN_LINK_METADATA_KEY)&&!Object.prototype.hasOwnProperty.call(m,PRIVATE_NOTE_KEY))m[PRIVATE_NOTE_KEY]=null;
   if(m[PRIVATE_NOTE_KEY]!=null){const ref=readPrivateNoteRef(m[PRIVATE_NOTE_KEY]);if(!ref||combined?.notes[ref.id]===undefined||m[STAT_TOKEN_LINK_METADATA_KEY]==null)throw Error("privateNotesInvalid");m[PRIVATE_NOTE_KEY]=ref;}
@@ -181,7 +186,8 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  }
  for(const [key,value] of Object.entries(backup.local)){
    if(value===null)continue;
-   if(key===reachLibraryKey(ctx.roomId)){backup.local[key]=normalizeReachLibraryDocument(value);}
+   if(key===ambienceLibraryKey(ctx.roomId)){backup.local[key]=parseAmbienceLibrary(value);}
+   else if(key===reachLibraryKey(ctx.roomId)){backup.local[key]=normalizeReachLibraryDocument(value);}
    else if(key===notesKey){backup.local[key]=normalizePrivateNotes(value);}
    else if(key===statsPresetKey(ctx.roomId)){backup.local[key]=normalizePresetDocument(value);}
    else if(key===STORAGE_KEYS.STAT_TRACKER_STATE){if(record(value)&&Array.isArray(value.tokens))for(const token of value.tokens)if(record(token))assertConditionTextReferences(token.conditions,combined);backup.local[key]=validateStats(value);}
@@ -242,6 +248,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  assertBackupTarget(previous,fresh.roomId,fresh.gameSystem,freshAnchors);
  if(isCombatActive(await readInitiativeState()))throw Error("activeCombat");
  await guard.check();
+ if(fresh.sceneReady&&Object.keys(backup.scene).length){const meta=await OBR.scene.getMetadata();await guard.check();validateEnvironmentScene(backup.scene,fresh.items.filter(isSupportedTacticalTokenItem).map(i=>i.id));const merged={...meta,...backup.scene};for(const [k,v] of Object.entries(backup.scene))if(v===null)delete merged[k];if(jsonBytes(merged)>=ROOM_LIMIT_BYTES)throw Error("roomQuota");}
  if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  started=true;
  const tavernKeys=[tavernStorageKey(fresh.roomId),bookingStorageKey(fresh.roomId),lifeStorageKey(fresh.roomId),orderStorageKey(fresh.roomId)];

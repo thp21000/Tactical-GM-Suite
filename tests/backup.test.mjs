@@ -57,3 +57,11 @@ test("global backups include tavern NPC marker, other scopes and temporary grant
  for(const scope of ["stats","range","initiative"])assert.ok(!tokenKeys[scope].includes(marker));
  assert.ok(!localAllowed("all","room-a","fr.quentin.tactical-gm-suite/tavern-order-grants/room-a"));
 });
+
+test("environment backup keys are global only, room-scoped and exclude live events",()=>{
+ const prefix="fr.quentin.tactical-gm-suite/",lib=prefix+"environment-library/room-a",key=prefix+"environment/rulesAmbient",profile=prefix+"environment/vision/PF2E";
+ assert.ok(localAllowed("all","room-a",lib));assert.ok(!localAllowed("all","room-b",lib));assert.ok(!localAllowed("stats","room-a",lib));
+ const data=make("all");data.scene[key]="dim";data.tokens[0].metadata[profile]={};assert.equal(parseBackup(data,"all").scene[key],"dim");
+ data.scene[prefix+"environment/event"]={};assert.throws(()=>parseBackup(data,"all"),/keys/);
+ assert.ok(!tokenKeys.stats.includes(profile));
+});
