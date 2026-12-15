@@ -1,6 +1,8 @@
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {isTokenAssignedToPlayerId} from "../../core/tokens/tokenPlayerAssignment";
+import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
+import {canViewerSeeCondition} from "../stats/services/statPermissions";
 import {readGameSystem} from "../../core/preferences/roomGameSystem";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import type {VisionSystem} from "./environmentModel";
@@ -42,7 +44,15 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
  const items=await OBR.scene.items.getItems();if(!current())return null;
  const gm=role==="GM";
  const allowed=gm?items.filter(isSupportedTacticalTokenItem):role==="PLAYER"?ownVisionTokens(items,self):[];
- const tokens=allowed.map(item=>({id:item.id,name:item.name,position:item.position,visible:item.visible,profile:readVision(item.metadata,system),configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null}));
+ const tokens=allowed.flatMap(item=>{
+  const stat=readEmbeddedStatToken(item);
+  if(!gm&&stat?.isHiddenFromPlayers)return [];
+  const conditions=(stat?.conditions??[]).filter(c=>gm||!!stat&&canViewerSeeCondition(stat,c,{role:"player",playerId:self})).map(c=>({id:c.id,conditionId:c.conditionId}));
+  const profile=readVision(item.metadata,system);
+  // Player UI shows base profile and only authorized conditions. Do not expose a private link or infer its expiry.
+  if(!gm)delete profile.temporary;
+  return [{id:item.id,name:item.name,position:item.position,visible:item.visible,profile,configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions}];
+ });
  if(!gm)return {gm,tokens,scene:null};
  const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
  if(!current()||await OBR.player.getRole()!=="GM"||!current())return null;

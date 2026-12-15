@@ -246,3 +246,47 @@ test("protected lighting only draws a black overlay, never samples scene pixels"
  assert.match(shader,/peak = max\(peak, light0\(coord\)\)/);
  assert.match(shader,/brightness \+= 0\.32/);
 });
+
+import {visualConditions,effectiveVisionProfile,applyVisualConditions} from "../src/features/environment/visionConditionModel.ts";
+test("visual conditions derive from canonical IDs and do not overwrite base sense",()=>{
+ const profile={...defaultVision(),sense:"darkvision"};
+ const blinded=[{id:"b1",conditionId:"blinded"}];
+ assert.equal(effectiveVisionProfile(profile,blinded,"PF2E").effective.blinded,true);
+ assert.equal(effectiveVisionProfile(profile,[],"PF2E").effective.blinded,false);
+ assert.equal(profile.blinded,false);
+ assert.equal(effectiveVisionProfile(profile,[{id:"u1",conditionId:"unconscious"}],"DND5E").effective.blinded,true);
+ assert.equal(visualConditions("DND5E",[{id:"d",conditionId:"dazzled"}]).dazzled,false);
+ assert.equal(visualConditions("PF2E",[{id:"f",conditionId:"frightened"}]).blinded,false);
+});
+test("visual condition modifiers are observer-specific and preserve blocked visibility",()=>{
+ const clear={visibility:"clear",render:"color"},blocked={visibility:"blocked",render:"uncolored"};
+ const none=visualConditions("PF2E",[]);
+ const dazzled=visualConditions("PF2E",[{id:"d",conditionId:"dazzled"}]);
+ const concealed=visualConditions("PF2E",[{id:"c",conditionId:"concealed"}]);
+ const invisible=visualConditions("PF2E",[{id:"i",conditionId:"invisible"}]);
+ assert.equal(applyVisualConditions(clear,"PF2E",dazzled,none).visibility,"concealed");
+ assert.deepEqual(applyVisualConditions(blocked,"PF2E",dazzled,none),blocked);
+ assert.deepEqual(applyVisualConditions(clear,"PF2E",none,concealed),clear);
+ assert.equal(applyVisualConditions(clear,"PF2E",none,concealed,{applyConcealment:true}).visibility,"concealed");
+ assert.deepEqual(applyVisualConditions(clear,"PF2E",none,invisible),blocked);
+ assert.deepEqual(applyVisualConditions(clear,"PF2E",none,invisible,{seeInvisible:true}),clear);
+ assert.deepEqual(applyVisualConditions(null,"PF2E",none,invisible),blocked);
+});
+test("temporary sense replacement expires with the exact condition instance",()=>{
+ const profile={...defaultVision(),temporary:{sense:"darkvision",range:90,unit:"feet",conditionInstanceId:"effect-1"}};
+ assert.deepEqual(parseVision(profile,"DND5E"),profile);
+ assert.equal(parseVision({...profile,temporary:{...profile.temporary,range:-1}},"DND5E"),null);
+ assert.equal(effectiveVisionProfile(profile,[{id:"effect-1",conditionId:"frightened"}],"DND5E").effective.sense,"darkvision");
+ assert.equal(effectiveVisionProfile(profile,[{id:"effect-2",conditionId:"frightened"}],"DND5E").effective.sense,"normal");
+ assert.equal(effectiveVisionProfile(profile,[],"DND5E").temporaryActive,false);
+ assert.equal(effectiveVisionProfile({...profile,temporary:{sense:"darkvision",range:90,unit:"feet"}},[],"DND5E").temporaryActive,true);
+ assert.equal(profile.sense,"normal");
+});
+test("real diagnosis applies current stats conditions and recovers after removal",()=>{
+ const base={system:"PF2E",profile:defaultVision(),observer:{x:0,y:0},target:{x:100,y:0},grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ assert.equal(diagnoseVision({...base,observerConditions:[{id:"b",conditionId:"blinded"}]}).result.visibility,"blocked");
+ assert.equal(diagnoseVision({...base,observerConditions:[{id:"d",conditionId:"dazzled"}]}).result.visibility,"concealed");
+ assert.equal(diagnoseVision({...base,targetConditions:[{id:"i",conditionId:"invisible"}]}).result.visibility,"blocked");
+ assert.equal(diagnoseVision({...base,targetConditions:[{id:"i",conditionId:"invisible"}],seeInvisible:true}).result.visibility,"clear");
+ assert.equal(diagnoseVision(base).result.visibility,"clear");
+});

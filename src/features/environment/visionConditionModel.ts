@@ -1,0 +1,24 @@
+import type {VisionSystem,VisionResult} from "./environmentModel.ts";
+import type {VisionProfile} from "./visionProfileModel.ts";
+export type VisionConditionRef={id:string;conditionId:string};
+export type VisionConditions={ids:string[];blinded:boolean;dazzled:boolean;invisible:boolean;concealed:boolean;relative:string[]};
+const BOTH=["blinded","unconscious","petrified","invisible"];
+const PF=["dazzled","concealed","hidden","undetected","unnoticed"];
+export function visualConditions(system:VisionSystem,conditions:readonly VisionConditionRef[]):VisionConditions{
+ const allowed=system==="PF2E"?[...BOTH,...PF]:system==="DND5E"?BOTH:[];
+ const ids=allowed.filter(id=>conditions.some(c=>c.conditionId===id));
+ return {ids,blinded:ids.some(id=>id==="blinded"||id==="unconscious"||id==="petrified"),dazzled:ids.includes("dazzled"),invisible:ids.includes("invisible"),concealed:ids.includes("concealed"),relative:ids.filter(id=>["concealed","hidden","undetected","unnoticed"].includes(id))};
+}
+export function effectiveVisionProfile(profile:VisionProfile,conditions:readonly VisionConditionRef[],system:VisionSystem){
+ const state=visualConditions(system,conditions);
+ const temporary=profile.temporary;
+ const temporaryActive=!!temporary&&(!temporary.conditionInstanceId||conditions.some(c=>c.id===temporary.conditionInstanceId));
+ const effective={...profile,...(temporaryActive&&temporary?{sense:temporary.sense,range:temporary.range,unit:temporary.unit}:{}),blinded:profile.blinded||state.blinded};
+ return {effective,temporaryActive,state};
+}
+export function applyVisualConditions(result:VisionResult|null,system:VisionSystem,observer:VisionConditions,target:VisionConditions,options:{seeInvisible?:boolean;applyConcealment?:boolean}={}):VisionResult|null{
+ if(observer.blinded||target.invisible&&!options.seeInvisible)return {visibility:"blocked",render:"uncolored"};
+ if(!result||result.visibility!=="clear")return result;
+ if(system==="PF2E"&&(observer.dazzled||target.concealed&&options.applyConcealment))return {...result,visibility:"concealed"};
+ return result;
+}
