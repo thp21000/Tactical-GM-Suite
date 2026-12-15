@@ -37,7 +37,7 @@ export function parseAmbienceLibrary(value:unknown):AmbienceLibrary{
  if(!record(value)||value.format!==AMBIENCE_FORMAT||value.version!==1||!Array.isArray(value.presets)||value.presets.length>MAX_AMBIENCES)throw Error("invalid");
  const presets=value.presets.map(parseAmbience);
  if(presets.some(p=>!p)||new Set(presets.map(p=>p?.id)).size!==presets.length)throw Error("invalid");
- const result={format:AMBIENCE_FORMAT,version:1 as const,presets:presets as Ambience[]};
+ const result:AmbienceLibrary={format:AMBIENCE_FORMAT,version:1,presets:presets as Ambience[]};
  if(new TextEncoder().encode(JSON.stringify(result)).length>MAX_AMBIENCE_BYTES)throw Error("size");
  return result;
 }
