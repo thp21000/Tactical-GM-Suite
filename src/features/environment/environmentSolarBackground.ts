@@ -9,11 +9,13 @@ import {writeSolar} from "./solarSceneService";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,emptyLights,parseLights,type LightScene} from "./lightModel";
 import {resolveSceneLights,lightingItemSignature} from "./lightSceneService";
+import {FOG_COMPAT_KEY,parseFogCompatibility,protectFog} from "./fogCompatibilityModel";
+import {readFogItems,readFogFilled,fogIndicators,localFogSignature} from "./fogCompatibilityService";
 let initialized=false;
 export function setupEnvironmentSolarBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
-  let epoch=0,request=0,seen="",zoneSeen="",lightSeen="",itemSeen="",signature="",frame:SolarGrade|null=null,frameScope="";
+  let epoch=0,request=0,seen="",zoneSeen="",lightSeen="",itemSeen="",localSeen="",fogSeen="",signature="",frame:SolarGrade|null=null,frameScope="";
   let lightState:LightScene=emptyLights();
   let timer:ReturnType<typeof setTimeout>|undefined,queue=Promise.resolve();
   let syncRequest=0,syncTimer:ReturnType<typeof setTimeout>|undefined,syncQueue=Promise.resolve();
@@ -26,17 +28,20 @@ export function setupEnvironmentSolarBackground(){
     const metadata=await OBR.scene.getMetadata();if(!current())return;
     const state=parseSolar(metadata[SOLAR_SCENE_KEY]),zones=parseZones(metadata[ZONE_SCENE_KEY]);
     lightState=parseLights(metadata[LIGHT_SCENE_KEY]);
-    const enabled=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
+    const requested=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
+    const [items,local,filled]=requested?await Promise.all([OBR.scene.items.getItems(),readFogItems(),readFogFilled()]):[[],null,null];if(!current())return;
+    const enabled=requested&&!protectFog(parseFogCompatibility(metadata[FOG_COMPAT_KEY]),fogIndicators(items,local,filled));
+    if(local!==null)localSeen=localFogSignature(local);
     const target=enabled&&state.mode!=="off"?(state.mode==="manual"?deriveSolar(state):state.grade??null):null;
     let lights:ReturnType<typeof resolveSceneLights>["sources"]=[];
     if(enabled&&lightState.lights.some(l=>l.enabled)){
-     const [items,dpi,scale]=await Promise.all([OBR.scene.items.getItems(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return;
-     itemSeen=lightingItemSignature(items,lightState);lights=resolveSceneLights(lightState,items,dpi,scale.raw).sources;
+     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return;
+     itemSeen=lightingItemSignature(items,lightState);lights=resolveSceneLights(lightState,items,dpi,scale.raw,local).sources;
     }
     const next=JSON.stringify([scope,target,zones,enabled,lights]);if(next===signature)return;
     const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
     signature="";
-    if(target&&frame&&frameScope===scope&&JSON.stringify(frame)!==JSON.stringify(target)){
+    if(enabled&&target&&frame&&frameScope===scope&&JSON.stringify(frame)!==JSON.stringify(target)){
      const start=frame;
      for(let i=1;i<=6;i++){
       if(!current())return;const intermediate=blendSolar(start,target,i/6);
@@ -71,9 +76,12 @@ export function setupEnvironmentSolarBackground(){
     });
    }).catch(error=>console.warn("[TGM solar sync]",error));},450);
   };
-  subscribeSceneReady(()=>{epoch++;seen="";zoneSeen="";lightSeen="";itemSeen="";lightState=emptyLights();signature="";frame=null;frameScope="";render();sync();});
-  subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[SOLAR_SCENE_KEY]??null);const z=JSON.stringify(meta[ZONE_SCENE_KEY]??null);const l=JSON.stringify(meta[LIGHT_SCENE_KEY]??null);if(l!==lightSeen){lightSeen=l;lightState=parseLights(meta[LIGHT_SCENE_KEY]);render();}if(z!==zoneSeen){zoneSeen=z;render();}if(next!==seen){seen=next;render();sync();}});
-  subscribeSceneItems(items=>{if(!lightState.lights.length)return;const next=lightingItemSignature(items,lightState);if(next!==itemSeen){itemSeen=next;render();}});
+  subscribeSceneReady(()=>{epoch++;seen="";zoneSeen="";lightSeen="";itemSeen="";localSeen="";fogSeen="";lightState=emptyLights();signature="";frame=null;frameScope="";render();sync();});
+  subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[SOLAR_SCENE_KEY]??null);const z=JSON.stringify(meta[ZONE_SCENE_KEY]??null);const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]);if(f!==fogSeen){fogSeen=f;render();}const l=JSON.stringify(meta[LIGHT_SCENE_KEY]??null);if(l!==lightSeen){lightSeen=l;lightState=parseLights(meta[LIGHT_SCENE_KEY]);render();}if(z!==zoneSeen){zoneSeen=z;render();}if(next!==seen){seen=next;render();sync();}});
+  let sharedFogSeen="";
+  subscribeSceneItems(items=>{const f=localFogSignature(items),next=lightingItemSignature(items,lightState);if(f!==sharedFogSeen||next!==itemSeen){sharedFogSeen=f;itemSeen=next;render();}});
+  OBR.scene.local.onChange(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;render();}});
+  OBR.scene.fog.onChange(()=>render());
   OBR.scene.grid.onChange(()=>{if(lightState.lights.length)render();});
   let role:string|undefined;
   subscribePlayerChange(player=>{if(player.role!==role){role=player.role;render();sync();}});

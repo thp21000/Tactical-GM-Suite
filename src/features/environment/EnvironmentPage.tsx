@@ -9,6 +9,7 @@ import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projec
 import {readCalendarClimate,type ClimatePreview} from "./calendarBridge";
 import {deriveEnvironment,evaluateVision,type LightLevel,type VisionSense} from "./environmentModel";
 import "../../shared/styles/coreWorkspace.css";
+import {EnvironmentFogCompatibility} from "./EnvironmentFogCompatibility";
 import {EnvironmentVisionProfiles} from "./EnvironmentVisionProfiles";
 import {EnvironmentLightsPanel} from "./EnvironmentLightsPanel";
 import {EnvironmentZonesPanel} from "./EnvironmentZonesPanel";
@@ -56,6 +57,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const unknown=t("environment.unknown");
  return <div className="core-ws">
   <header className="core-ws-heading"><div><h1>{t("dashboard.nav.environment")}</h1><p>{t("environment.preview")}</p></div></header>
+  <EnvironmentFogCompatibility obr={obr} gm={gm}/>
   <EnvironmentWeatherPanel obr={obr} gm={gm} suggested={derived?.effects??[]} calendarEnabled={enabled}/>
   <EnvironmentSolarPanel obr={obr} gm={gm} calendarEnabled={enabled} preview={preview}/>
   {gm&&<EnvironmentZonesPanel obr={obr}/>}

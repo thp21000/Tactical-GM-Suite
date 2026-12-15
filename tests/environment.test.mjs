@@ -219,3 +219,19 @@ test("invalid observer or target coordinates do not produce a visibility decisio
  const input={system:"PF2E",profile:defaultVision(),observer:{x:0,y:0},target:{x:NaN,y:1},grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
  const d=diagnoseVision(input);assert.equal(d.result,null);assert.equal(d.effective,null);assert.ok(Number.isNaN(d.distance));
 });
+
+import {parseFogCompatibility,protectFog,unknownFog,mergeById} from "../src/features/environment/fogCompatibilityModel.ts";
+test("fog protection is conservative and never requires a provider-specific write",()=>{
+ const clear={known:true,walls:0,lights:0,fog:false};
+ assert.equal(parseFogCompatibility(undefined),"auto");
+ assert.equal(protectFog("auto",clear),false);
+ assert.equal(protectFog("external",clear),true);
+ assert.equal(protectFog("auto",unknownFog()),true);
+ for(const signal of [{walls:1},{lights:1},{fog:true}])assert.equal(protectFog("auto",{...clear,...signal}),true);
+});
+test("local wall records take precedence without importing unrelated items",()=>{
+ const shared=[{id:"w1",visible:true},{id:"w2",visible:true}];
+ const local=[{id:"w1",visible:false},{id:"w3",visible:true}];
+ assert.deepEqual(mergeById(shared,local),[{id:"w1",visible:false},{id:"w2",visible:true},{id:"w3",visible:true}]);
+ assert.equal(shared[0].visible,true);
+});

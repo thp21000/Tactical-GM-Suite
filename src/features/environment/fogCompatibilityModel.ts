@@ -1,0 +1,13 @@
+export const FOG_COMPAT_KEY="fr.quentin.tactical-gm-suite/environment/fogCompatibility";
+export type FogCompatibility="auto"|"external";
+export type FogIndicators={walls:number;lights:number;fog:boolean;known:boolean};
+export const parseFogCompatibility=(value:unknown):FogCompatibility=>value==="external"?"external":"auto";
+export const unknownFog=():FogIndicators=>({walls:0,lights:0,fog:false,known:false});
+export function protectFog(mode:FogCompatibility,signals:FogIndicators){
+ return mode==="external"||!signals.known||signals.fog||signals.walls>0||signals.lights>0;
+}
+export function mergeById<T extends {id:string}>(shared:readonly T[],local:readonly T[]):T[]{
+ const byId=new Map(shared.map(item=>[item.id,item]));
+ for(const item of local)byId.set(item.id,item);
+ return [...byId.values()];
+}

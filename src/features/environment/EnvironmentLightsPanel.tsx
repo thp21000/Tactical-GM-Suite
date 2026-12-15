@@ -4,6 +4,7 @@ import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,applyLightPreset,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
+import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,resolveSceneLights} from "./lightSceneService";
 export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.lights."+key);
@@ -48,9 +49,9 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
    if(action==="attach"){
     await save(old=>appendLight(old,newLight(crypto.randomUUID(),tr("torch")+" "+(old.lights.length+1),{kind:"token",itemId:token.id})));
    }else{
-    const [meta,dpi,scale]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
     if(!current())return;
-    const frame=resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw);
+    const frame=resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local);
     setProbe({light:artificialLightAt(frame.sources,token.position),skipped:frame.skipped,scale:scale.raw});setStatus("");
    }
   }catch{if(current())setStatus("error");}

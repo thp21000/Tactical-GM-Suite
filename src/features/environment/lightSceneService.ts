@@ -1,7 +1,8 @@
 import OBR,{isWall,type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
-import {LIGHT_SCENE_KEY,LIGHT_BYTES,parseLights,resolveLights,sharedWallSegments,type LightScene} from "./lightModel";
+import {nativeWallSegments} from "./fogCompatibilityService";
+import {LIGHT_SCENE_KEY,LIGHT_BYTES,parseLights,resolveLights,type LightScene} from "./lightModel";
 export async function writeLights(current:()=>boolean,change:(old:LightScene)=>LightScene|null):Promise<LightScene|null>{
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return null;
  const meta=await OBR.scene.getMetadata();if(!current())return null;
@@ -19,10 +20,10 @@ export async function writeLights(current:()=>boolean,change:(old:LightScene)=>L
 export function selectedVisibleToken(items:Item[],selection:string[]|undefined){
  return selection?.length===1?items.find(i=>i.id===selection[0]&&i.visible===true&&isSupportedTacticalTokenItem(i)):undefined;
 }
-export function resolveSceneLights(state:LightScene,items:Item[],dpi:number,rawScale:string){
+export function resolveSceneLights(state:LightScene,items:Item[],dpi:number,rawScale:string,local:Item[]|null=null){
  const ids=new Set(state.lights.flatMap(l=>l.anchor.kind==="token"?[l.anchor.itemId]:[]));
  const carriers=items.filter(i=>ids.has(i.id)&&isSupportedTacticalTokenItem(i)).map(i=>({id:i.id,position:i.position,rotation:i.rotation,visible:i.visible===true}));
- const walls=state.lights.some(l=>l.enabled&&l.walls)?sharedWallSegments(items.filter(isWall)):[];
+ const walls=state.lights.some(l=>l.enabled&&l.walls)?nativeWallSegments(items,local):[];
  return resolveLights(state,carriers,{dpi,rawScale},walls);
 }
 export function lightingItemSignature(items:Item[],state:LightScene){

@@ -5,6 +5,7 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import type {VisionSystem} from "./environmentModel";
 import {sensesFor,defaultVision,parseVision,diagnoseVision,type VisionProfile,type RulesAmbient} from "./visionProfileModel";
+import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
 export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:boolean;system:VisionSystem}){
@@ -31,7 +32,8 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   };
   const reset=()=>{epoch.current++;rev++;setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);refresh();};
   let playerRole:string|undefined,playerId:string|undefined;
-  const offs=[subscribeSceneReady(reset),subscribeSceneMetadata(refresh),subscribeSceneItems(refresh),OBR.scene.grid.onChange(refresh),subscribePlayerChange(player=>{if(player.role!==playerRole||player.id!==playerId){playerRole=player.role;playerId=player.id;reset();}})];
+  let localSeen="";
+  const offs=[OBR.scene.local.onChange(items=>{const sig=localFogSignature(items);if(sig!==localSeen){localSeen=sig;refresh();}}),subscribeSceneReady(reset),subscribeSceneMetadata(refresh),subscribeSceneItems(refresh),OBR.scene.grid.onChange(refresh),subscribePlayerChange(player=>{if(player.role!==playerRole||player.id!==playerId){playerRole=player.role;playerId=player.id;reset();}})];
   refreshRef.current=refresh;refresh();
   return()=>{live=false;epoch.current++;rev++;if(timer!==undefined)clearTimeout(timer);offs.forEach(off=>off());refreshRef.current=()=>{};};
  },[obr.isAvailable,obr.isReady,gm,system]);

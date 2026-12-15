@@ -1,4 +1,4 @@
-import OBR,{isWall,type Item} from "@owlbear-rodeo/sdk";
+import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {isTokenAssignedToPlayerId} from "../../core/tokens/tokenPlayerAssignment";
 import {readGameSystem} from "../../core/preferences/roomGameSystem";
@@ -7,7 +7,8 @@ import type {VisionSystem} from "./environmentModel";
 import {VISION_AMBIENT_KEY,visionProfileKey,parseVision,parseAmbient,readVision,type VisionProfile,type RulesAmbient} from "./visionProfileModel";
 import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
-import {LIGHT_SCENE_KEY,parseLights,sharedWallSegments} from "./lightModel";
+import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
+import {readFogItems,nativeWallSegments} from "./fogCompatibilityService";
 import {resolveSceneLights} from "./lightSceneService";
 export async function writeVisionProfile(id:string,system:VisionSystem,expected:VisionProfile,next:VisionProfile|null,current:()=>boolean){
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current()||await readGameSystem()!==system||!current())return false;
@@ -43,9 +44,9 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
  const allowed=gm?items.filter(isSupportedTacticalTokenItem):role==="PLAYER"?ownVisionTokens(items,self):[];
  const tokens=allowed.map(item=>({id:item.id,name:item.name,position:item.position,visible:item.visible,profile:readVision(item.metadata,system),configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null}));
  if(!gm)return {gm,tokens,scene:null};
- const [meta,dpi,scale]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+ const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
  if(!current()||await OBR.player.getRole()!=="GM"||!current())return null;
- const scene={solar:parseSolar(meta[SOLAR_SCENE_KEY]),zones:parseZones(meta[ZONE_SCENE_KEY]),ambient:parseAmbient(meta[VISION_AMBIENT_KEY]),lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw),walls:sharedWallSegments(items.filter(isWall)),grid:{dpi,rawScale:scale.raw}};
+ const scene={solar:parseSolar(meta[SOLAR_SCENE_KEY]),zones:parseZones(meta[ZONE_SCENE_KEY]),ambient:parseAmbient(meta[VISION_AMBIENT_KEY]),lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local),walls:nativeWallSegments(items,local),grid:{dpi,rawScale:scale.raw}};
  return {gm,tokens,scene};
 }
 export type VisionSnapshot=NonNullable<Awaited<ReturnType<typeof readVisionSnapshot>>>;
