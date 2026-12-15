@@ -1,5 +1,5 @@
 # Environment / Environnement — phase 1
-Version 0.5.45. This first increment is a read-only GM preview and pure rule simulator, NOT a map rendering or fog integration. The original Tempest! repository remains unchanged.
+Version 0.5.46 (first increment 0.5.45; regression test updated). This first increment is a read-only GM preview and pure rule simulator, NOT a map rendering or fog integration. The original Tempest! repository remains unchanged.
 
 ## Architecture and invariants
 - Read the existing room-scoped Calendar project only after checking GM role; do not create or publish a default calendar.
