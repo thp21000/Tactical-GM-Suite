@@ -1,0 +1,91 @@
+import {useEffect,useRef,useState} from "react";
+import OBR from "@owlbear-rodeo/sdk";
+import {useI18n} from "../../i18n";
+import type {ObrReadyState} from "../../core/obr/obrReady";
+import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
+import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,applyLightPreset,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
+import {writeLights,selectedVisibleToken,resolveSceneLights} from "./lightSceneService";
+export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
+ const {t}=useI18n(),tr=(key:string)=>t("environment.lights."+key);
+ const [state,setState]=useState<LightScene>(emptyLights),[draft,setDraft]=useState<LightSource|null>(null);
+ const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+ const [probe,setProbe]=useState<{light:string;skipped:number;scale:string}|null>(null);
+ const generation=useRef(0),saved=useRef(""),editBase=useRef<LightSource|null>(null);
+ useEffect(()=>{
+  if(!obr.isAvailable||!obr.isReady)return;
+  let active=true,revision=0;
+  const refresh=async()=>{
+   const ticket=++revision,scene=generation.current;
+   try{
+    const ok=await OBR.scene.isReady();if(!active||ticket!==revision||scene!==generation.current)return;
+    setReady(ok);if(!ok)return;
+    const meta=await OBR.scene.getMetadata();if(!active||ticket!==revision||scene!==generation.current)return;
+    const next=parseLights(meta[LIGHT_SCENE_KEY]),sig=JSON.stringify(next);
+    if(sig!==saved.current){saved.current=sig;setState(next);setProbe(null);}
+   }catch{if(active)setStatus("error");}
+  };
+  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setState(emptyLights());setDraft(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
+  const offMeta=subscribeSceneMetadata(()=>void refresh());
+  void refresh();return()=>{active=false;generation.current++;offReady();offMeta();};
+ },[obr.isAvailable,obr.isReady]);
+ const save=async(change:(old:LightScene)=>LightScene|null)=>{
+  if(!ready||busy)return;
+  const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
+  setBusy(true);setStatus("");
+  try{
+   const next=await writeLights(current,change);
+   if(current()){if(next){setState(next);saved.current=JSON.stringify(next);setDraft(null);editBase.current=null;setProbe(null);setStatus("saved");}else setStatus("error");}
+  }catch{if(current())setStatus("error");}finally{setBusy(false);}
+ };
+ const selected=async(action:"attach"|"probe")=>{
+  if(!ready||busy)return;
+  const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
+  try{
+   if(await OBR.player.getRole()!=="GM"||!current())return;
+   const [items,selection]=await Promise.all([OBR.scene.items.getItems(),OBR.player.getSelection()]);
+   if(!current())return;
+   const token=selectedVisibleToken(items,selection);if(!token){setStatus("select");return;}
+   if(action==="attach"){
+    await save(old=>appendLight(old,newLight(crypto.randomUUID(),tr("torch")+" "+(old.lights.length+1),{kind:"token",itemId:token.id})));
+   }else{
+    const [meta,dpi,scale]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    if(!current())return;
+    const frame=resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw);
+    setProbe({light:artificialLightAt(frame.sources,token.position),skipped:frame.skipped,scale:scale.raw});setStatus("");
+   }
+  }catch{if(current())setStatus("error");}
+ };
+ const patch=(change:Partial<LightSource>)=>setDraft(old=>old?{...old,...change}:null);
+ const commit=()=>{
+  const edited=parseLight(draft),original=editBase.current;
+  if(!edited||!original||edited.id!==original.id){setStatus("error");return;}
+  void save(old=>old.lights.some(l=>l.id===edited.id&&JSON.stringify(l)===JSON.stringify(original))?{...old,lights:old.lights.map(l=>l.id===edited.id?edited:l)}:null);
+ };
+ const numeric=(key:"bright"|"outer"|"direction"|"coneAngle"|"intensity",min:number,max:number,step=1)=>draft?<label>{tr(key)} <input type="number" min={min} max={max} step={step} value={Number.isFinite(draft[key])?draft[key]:""} onChange={e=>patch({[key]:e.target.valueAsNumber})}/></label>:null;
+ return <section className="core-ws-surface core-ws-section">
+  <h2>{tr("title")}</h2><p>{tr("help")}</p>
+  {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
+   <div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" disabled={busy} onClick={()=>void selected("attach")}>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}>{tr("probe")}</button></div>
+   {probe&&<p role="status">{tr("probeResult")} : <strong>{probe.light==="dark"?tr("noArtificial"):t("environment.light."+probe.light)}</strong> · {tr("scale")}: {probe.scale} · {tr("probeSkipped")}: {probe.skipped}</p>}
+   {!state.lights.length&&<p>{tr("empty")}</p>}
+   {state.lights.map(l=><div key={l.id} style={{padding:8,border:"1px solid var(--border,#777)",borderRadius:6,marginBottom:6}}>
+    <strong>{l.name}</strong> · <small>{tr(l.anchor.kind==="fixed"?"fixed":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}</small>
+    {draft?.id===l.id?<>
+     <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
+     <label>{tr("preset")} <select value="" onChange={e=>{const key=e.target.value as LightPreset;if(Object.prototype.hasOwnProperty.call(LIGHT_PRESETS,key))setDraft(old=>old?applyLightPreset(old,key):null);}}><option value="">—</option>{Object.keys(LIGHT_PRESETS).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select></label>
+     <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
+     <label>{tr("unit")} <select value={draft.unit} onChange={e=>patch({unit:e.target.value as LightSource["unit"]})}>{(["grid","feet","meters"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     {numeric("bright",0,500,.5)}{numeric("outer",.1,500,.5)}
+     <label>{tr("shape")} <select value={draft.shape} onChange={e=>patch({shape:e.target.value as LightSource["shape"]})}><option value="circle">{tr("circle")}</option><option value="cone">{tr("cone")}</option></select></label>
+     {draft.shape==="cone"&&<>{numeric("direction",0,360)}{numeric("coneAngle",5,180)}</>}
+     <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
+     {numeric("intensity",0,100)}
+     <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>
+     <button type="button" disabled={busy} onClick={commit}>{tr("save")}</button> <button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}>{tr("cancel")}</button>
+    </>:<div style={{display:"flex",gap:6}}><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setDraft({...l});}}>{tr("edit")}</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}>{tr("delete")}</button></div>}
+   </div>)}
+  </>}
+  {status&&<p role="status">{tr(status)}</p>}<small>{tr("limit")}</small><p className="core-ws-muted">{tr("note")}</p>
+ </section>;
+}

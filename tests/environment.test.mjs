@@ -127,3 +127,49 @@ test("last explicit zone wins per dimension; shader masks use validated shapes o
  assert.equal(zoneAt(state,{x:10,y:10}).weather,"none");
  assert.match(weatherMask(state,"fog"),/return clamp\(0\.0/);
 });
+
+import {emptyLights,parseLights,newLight,appendLight,resolveLights,artificialLightAt,combineLight,sharedWallSegments,rayBlocked,MAX_LIGHTS,MAX_NEAR_WALLS} from "../src/features/environment/lightModel.ts";
+import {lightShader,lightUniformValues} from "../src/features/environment/lightShader.ts";
+test("light sources validate radii and units; physical units require a known scale",()=>{
+ const torch={...newLight("a","Torch",{kind:"fixed",x:0,y:0}),unit:"feet",bright:20,outer:40,walls:false};
+ const state=appendLight(emptyLights(),torch);
+ assert.deepEqual(parseLights(state),state);
+ assert.equal(appendLight(state,{...torch,id:"b",bright:41}),null);
+ assert.equal(resolveLights(state,[],{dpi:100,rawScale:"unknown"},[]).skipped,1);
+ const sources=resolveLights(state,[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ assert.equal(sources[0].bright,400);assert.equal(sources[0].outer,800);
+ assert.equal(artificialLightAt(sources,{x:400,y:0}),"bright");
+ assert.equal(artificialLightAt(sources,{x:600,y:0}),"dim");
+ assert.equal(artificialLightAt(sources,{x:801,y:0}),"dark");
+ assert.equal(combineLight("dim","bright"),"bright");
+ assert.equal(combineLight("bright","dark"),"bright");
+ let many=emptyLights();for(let i=0;i<MAX_LIGHTS;i++)many=appendLight(many,{...torch,id:"id"+i});
+ assert.equal(appendLight(many,torch),null);
+});
+test("attached cone follows visible token rotation and ignores hidden or missing carriers",()=>{
+ const state=appendLight(emptyLights(),{...newLight("a","Beam",{kind:"token",itemId:"token"}),shape:"cone",direction:0,coneAngle:60,walls:false});
+ const carrier={id:"token",position:{x:100,y:100},rotation:90,visible:true};
+ const grid={dpi:100,rawScale:"5 ft"};
+ const frame=resolveLights(state,[carrier],grid,[]);
+ assert.equal(artificialLightAt(frame.sources,{x:200,y:100}),"bright");
+ assert.equal(artificialLightAt(frame.sources,{x:100,y:0}),"dark");
+ assert.equal(resolveLights(state,[{...carrier,visible:false}],grid,[]).sources.length,0);
+ assert.equal(resolveLights(state,[],grid,[]).sources.length,0);
+ assert.equal(lightUniformValues(frame.sources).length,3);
+ assert.match(lightShader(frame.sources).functions,/float light0/);
+});
+test("native wall geometry stops rays, respects direction and fails closed at budget",()=>{
+ const walls=sharedWallSegments([{points:[{x:0,y:-100},{x:0,y:100}],position:{x:50,y:0},scale:{x:1,y:1},rotation:0,visible:true,doubleSided:true}]);
+ assert.equal(rayBlocked({x:0,y:0},{x:100,y:0},walls[0]),true);
+ assert.equal(rayBlocked({x:0,y:0},{x:40,y:0},walls[0]),false);
+ assert.equal(rayBlocked({x:0,y:0},{x:100,y:0},{...walls[0],oneSided:true}),true);
+ assert.equal(rayBlocked({x:100,y:0},{x:0,y:0},{...walls[0],oneSided:true}),false);
+ const state=appendLight(emptyLights(),newLight("a","Torch",{kind:"fixed",x:0,y:0}));
+ const grid={dpi:100,rawScale:"5 ft"};
+ const frame=resolveLights(state,[],grid,walls);
+ assert.equal(artificialLightAt(frame.sources,{x:100,y:0}),"dark");
+ assert.equal(artificialLightAt(frame.sources,{x:0,y:100}),"bright");
+ assert.match(lightShader(frame.sources).functions,/rayWall\(origin, p/);
+ assert.equal(resolveLights(state,[],grid,Array.from({length:MAX_NEAR_WALLS+1},()=>walls[0])).skipped,1);
+ assert.equal(resolveLights(state,[],grid,null).sources.length,0);
+});

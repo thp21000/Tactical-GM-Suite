@@ -1,0 +1,119 @@
+import type {LightLevel} from "./environmentModel.ts";
+import {unitToPixels} from "../range/services/rangeUnits.ts";
+import type {RangeGridInfo} from "../range/rangeTypes";
+export const LIGHT_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/lights";
+export const MAX_LIGHTS=12,LIGHT_BYTES=5000,MAX_WALLS=2048,MAX_NEAR_WALLS=24;
+export type LightPoint={x:number;y:number};
+export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:string};
+export type LightUnit="grid"|"feet"|"meters";
+export type LightAnimation="steady"|"flicker"|"pulse";
+export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean};
+export type LightScene={v:1;lights:LightSource[]};
+export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean};
+export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean};
+export type NativeWall={points:LightPoint[];position:LightPoint;scale:LightPoint;rotation:number;visible:boolean;doubleSided:boolean};
+export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[]};
+export type LightFrame={sources:ResolvedLight[];skipped:number};
+export const emptyLights=():LightScene=>({v:1,lights:[]});
+const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
+const num=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
+const coord=(x:unknown):x is number=>num(x,-1000000,1000000);
+const text=(x:unknown,max:number):x is string=>typeof x==="string"&&x.trim().length>0&&x.length<=max;
+const oneOf=<T extends string>(x:unknown,values:readonly T[]):x is T=>typeof x==="string"&&(values as readonly string[]).includes(x);
+const tenth=(x:number)=>Math.round(x*10)/10;
+const angle=(x:number)=>(x%360+360)%360;
+export function parseLight(x:unknown):LightSource|null{
+ if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.enabled!=="boolean"||!record(x.anchor)||!oneOf(x.unit,["grid","feet","meters"] as const)||!num(x.bright,0,500)||!num(x.outer,0.1,500)||x.bright>x.outer||!oneOf(x.shape,["circle","cone"] as const)||!num(x.direction,0,360)||!num(x.coneAngle,5,180)||typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color)||!num(x.intensity,0,100)||!oneOf(x.animation,["steady","flicker","pulse"] as const)||typeof x.walls!=="boolean")return null;
+ const a=x.anchor;
+ const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y)}:a.kind==="token"&&text(a.itemId,128)?{kind:"token",itemId:a.itemId}:null;
+ if(!anchor)return null;
+ return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls};
+}
+export function parseLights(x:unknown):LightScene{
+ if(!record(x)||x.v!==1||!Array.isArray(x.lights)||x.lights.length>MAX_LIGHTS)return emptyLights();
+ const lights=x.lights.map(parseLight);
+ if(lights.some(l=>!l)||new Set(lights.map(l=>l?.id)).size!==lights.length)return emptyLights();
+ const state={v:1 as const,lights:lights as LightSource[]};
+ return new TextEncoder().encode(JSON.stringify(state)).length<=LIGHT_BYTES?state:emptyLights();
+}
+export const LIGHT_PRESETS={
+ torch:{bright:4,outer:8,color:"#ffad52",shape:"circle",animation:"flicker",coneAngle:60},
+ lantern:{bright:6,outer:12,color:"#ffdb94",shape:"circle",animation:"steady",coneAngle:60},
+ campfire:{bright:4,outer:8,color:"#ff8844",shape:"circle",animation:"flicker",coneAngle:60},
+ magic:{bright:4,outer:8,color:"#a6ccff",shape:"circle",animation:"pulse",coneAngle:60},
+ beam:{bright:6,outer:12,color:"#f3f5ff",shape:"cone",animation:"steady",coneAngle:60}
+} as const;
+export type LightPreset=keyof typeof LIGHT_PRESETS;
+export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{return {...source,...LIGHT_PRESETS[preset],unit:"grid"};}
+export function newLight(id:string,name:string,anchor:LightAnchor):LightSource{
+ return {id,name,anchor,enabled:true,unit:"grid",...LIGHT_PRESETS.torch,direction:0,intensity:85,walls:true};
+}
+export function appendLight(state:LightScene,source:LightSource):LightScene|null{
+ const parsed=parseLight(source);if(!parsed||state.lights.length>=MAX_LIGHTS||state.lights.some(l=>l.id===parsed.id))return null;
+ return {...state,lights:[...state.lights,parsed]};
+}
+const cross=(a:LightPoint,b:LightPoint)=>a.x*b.y-a.y*b.x;
+const sub=(a:LightPoint,b:LightPoint)=>({x:a.x-b.x,y:a.y-b.y});
+const dot=(a:LightPoint,b:LightPoint)=>a.x*b.x+a.y*b.y;
+export function sharedWallSegments(walls:NativeWall[]):LightWall[]|null{
+ const result:LightWall[]=[];
+ for(const w of walls){
+  if(!w.visible)continue;
+  if(!Array.isArray(w.points)||!w.points.every(p=>coord(p.x)&&coord(p.y))||!coord(w.position.x)||!coord(w.position.y)||!num(w.rotation,-1e6,1e6)||!num(w.scale.x,-1000,1000)||!num(w.scale.y,-1000,1000))return null;
+  const r=w.rotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+  const pts=w.points.map(p=>({x:tenth(w.position.x+p.x*w.scale.x*c-p.y*w.scale.y*s),y:tenth(w.position.y+p.x*w.scale.x*s+p.y*w.scale.y*c)}));
+  if(pts.some(p=>!coord(p.x)||!coord(p.y)))return null;
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i];if(a.x===b.x&&a.y===b.y)continue;
+   result.push({a,b,oneSided:!w.doubleSided});
+   if(result.length>MAX_WALLS)return null;
+  }
+ }
+ return result;
+}
+function distanceToWall(p:LightPoint,w:LightWall){
+ const d=sub(w.b,w.a),n=dot(d,d);
+ const t=n?Math.max(0,Math.min(1,dot(sub(p,w.a),d)/n)):0;
+ return Math.hypot(p.x-w.a.x-d.x*t,p.y-w.a.y-d.y*t);
+}
+export function rayBlocked(source:LightPoint,target:LightPoint,w:LightWall){
+ const r=sub(target,source),s=sub(w.b,w.a),q=sub(w.a,source);
+ if(w.oneSided&&cross(s,sub(source,w.a))<=0)return false;
+ const d=cross(r,s);
+ if(Math.abs(d)<.00001)return false;
+ const t=cross(q,s)/d,u=cross(q,r)/d;
+ return t>.00001&&t<=1&&u>=0&&u<=1;
+}
+export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:RangeGridInfo,walls:LightWall[]|null):LightFrame{
+ const byId=new Map(carriers.map(c=>[c.id,c]));
+ const sources:ResolvedLight[]=[];let skipped=0;
+ for(const l of state.lights){
+  if(!l.enabled||l.intensity===0)continue;
+  const carrier=l.anchor.kind==="token"?byId.get(l.anchor.itemId):undefined;
+  const p=l.anchor.kind==="fixed"?{x:l.anchor.x,y:l.anchor.y}:carrier?.visible?carrier.position:undefined;
+  const bright=unitToPixels(l.bright,l.unit,grid),outer=unitToPixels(l.outer,l.unit,grid);
+  if(!p||!coord(p.x)||!coord(p.y)||bright===undefined||outer===undefined||!num(bright,0,1000000)||!num(outer,.01,1000000)||carrier&&!num(carrier.rotation,-1e6,1e6)||l.walls&&walls===null){skipped++;continue;}
+  const segments=l.walls?(walls??[]).filter(w=>distanceToWall(p,w)<=outer):[];
+  if(segments.length>MAX_NEAR_WALLS){skipped++;continue;}
+  sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments});
+ }
+ return {sources,skipped};
+}
+export function artificialLightAt(sources:ResolvedLight[],point:LightPoint):LightLevel{
+ let light:LightLevel="dark";
+ for(const l of sources){
+  const d=sub(point,l.position),distance=Math.hypot(d.x,d.y);
+  if(distance>l.outer)continue;
+  if(l.shape==="cone"&&distance>.00001){
+   const rad=l.direction*Math.PI/180;
+   if(dot(d,{x:Math.sin(rad),y:-Math.cos(rad)})/distance<Math.cos(l.coneAngle*Math.PI/360))continue;
+  }
+  if(l.segments.some(w=>rayBlocked(l.position,point,w)))continue;
+  if(l.bright>0&&distance<=l.bright)return "bright";
+  light="dim";
+ }
+ return light;
+}
+export function combineLight(ambient:LightLevel,artificial:LightLevel):LightLevel{
+ return ambient==="bright"||artificial==="bright"?"bright":ambient==="dim"||artificial==="dim"?"dim":"dark";
+}

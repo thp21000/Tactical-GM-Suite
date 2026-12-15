@@ -1,0 +1,44 @@
+import type {ResolvedLight,LightWall} from "./lightModel.ts";
+const f=(n:number)=>{const s=(Math.round(n*10)/10).toString();return s.includes(".")?s:s+".0";};
+const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
+const wallTest=(w:LightWall)=>"  if (rayWall(origin, p, "+vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0")+")) return 0.0;";
+export function lightShader(sources:ResolvedLight[]){
+ if(!sources.length)return {declarations:"",functions:"",apply:""};
+ const declarations="uniform float time;\n"+sources.map((_,i)=>"uniform vec4 lp"+i+"; uniform vec4 lc"+i+"; uniform vec4 la"+i+";").join("\n");
+ const functions=`float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
+bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
+ vec2 r=target-source; vec2 s=b-a; vec2 q=a-source;
+ if(one>0.5 && cross2(s,source-a)<=0.0) return false;
+ float det=cross2(r,s);
+ if(abs(det)<0.00001) return false;
+ float t=cross2(q,s)/det; float u=cross2(q,r)/det;
+ return t>0.00001 && t<=1.0 && u>=0.0 && u<=1.0;
+}
+`+sources.map((l,i)=>`float light${i}(vec2 p){
+ vec2 origin=lp${i}.xy; vec2 delta=p-origin; float d=length(delta);
+ float outer=lp${i}.w; float bright=lp${i}.z;
+ if(d>outer) return 0.0;
+ if(la${i}.z>-1.5 && d>0.00001 && dot(delta/d,la${i}.xy)<la${i}.z) return 0.0;
+${l.segments.map(wallTest).join("\n")}
+ float edge=min(0.1*outer,max(1.0,outer*0.04));
+ float inner=bright>0.0?1.0-smoothstep(max(0.0,bright-edge),bright+edge,d):0.0;
+ float strength=mix(0.48,1.0,inner)*(1.0-smoothstep(max(0.0,outer-edge),outer,d));
+ float clock=mod(time,1000.0);
+ float motion=la${i}.w<0.5?1.0:la${i}.w<1.5?0.94+0.04*sin(clock*4.0+${i}.0)+0.02*sin(clock*7.0):0.9+0.1*sin(clock*1.5+${i}.0);
+ return clamp(strength*lc${i}.a*motion,0.0,1.0);
+}`).join("\n");
+ const apply="  float lightSum=0.0; vec3 lightTint=vec3(0.0); float peak=0.0;\n"+sources.map((_,i)=>`  float l${i}=light${i}(coord); lightSum+=l${i}; peak=max(peak,l${i}); lightTint+=lc${i}.rgb*l${i};`).join("\n")+`
+ if(lightSum>0.001){
+  vec3 lit=rgb*mix(vec3(1.0),lightTint/lightSum,0.35);
+  graded=mix(graded,max(graded,lit),peak);
+ }`;
+ return {declarations,functions,apply};
+}
+export function lightUniformValues(sources:ResolvedLight[]){
+ return sources.flatMap((l,i)=>{
+  const rgb=Number.parseInt(l.color.slice(1),16),r=l.direction*Math.PI/180;
+  return [{name:"lp"+i,value:{x:l.position.x,y:l.position.y,z:l.bright,w:l.outer}},
+   {name:"lc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255,w:l.intensity/100}},
+   {name:"la"+i,value:{x:Math.sin(r),y:-Math.cos(r),z:l.shape==="cone"?Math.cos(l.coneAngle*Math.PI/360):-2,w:l.animation==="steady"?0:l.animation==="flicker"?1:2}}];
+ });
+}
