@@ -10,7 +10,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
  const [state,setState]=useState<ZoneScene>(emptyZones),[draft,setDraft]=useState<EnvironmentZone|null>(null);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [outlines,setOutlines]=useState(()=>localStorage.getItem(LOCAL_ZONE_OUTLINES)==="1");
- const generation=useRef(0),saved=useRef("");
+ const generation=useRef(0),saved=useRef(""),editBase=useRef<EnvironmentZone|null>(null);
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
   let active=true,revision=0;
@@ -24,7 +24,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
     if(sig!==saved.current){saved.current=sig;setState(next);}
    }catch{if(active)setStatus("failed");}
   };
-  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setState(emptyZones());setDraft(null);setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setState(emptyZones());editBase.current=null;setDraft(null);setStatus("");void refresh();});
   const offMeta=subscribeSceneMetadata(()=>void refresh());
   void refresh();return()=>{active=false;generation.current++;offReady();offMeta();};
  },[obr.isAvailable,obr.isReady]);
@@ -34,13 +34,13 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
   setBusy(true);setStatus("");
   try{
    const next=await writeZones(current,change);
-   if(current()){if(next){setState(next);saved.current=JSON.stringify(next);setDraft(null);setStatus("save");}else setStatus("conflict");}
+   if(current()){if(next){setState(next);saved.current=JSON.stringify(next);editBase.current=null;setDraft(null);setStatus("save");}else setStatus("conflict");}
   }catch{if(current())setStatus("failed");}finally{setBusy(false);}
  };
  const patch=(change:Partial<EnvironmentZone>)=>setDraft(old=>old?{...old,...change}:null);
  const commit=()=>{
   const edited=parseZone(draft);if(!edited){setStatus("failed");return;}
-  const original=state.zones.find(z=>z.id===edited.id);if(!original){setStatus("conflict");return;}
+  const original=editBase.current;if(!original||original.id!==edited.id){setStatus("conflict");return;}
   void save(old=>old.zones.some(z=>z.id===edited.id&&JSON.stringify(z)===JSON.stringify(original))?{...old,zones:old.zones.map(z=>z.id===edited.id?edited:z)}:null);
  };
  const toggleOutline=(checked:boolean)=>{try{localStorage.setItem(LOCAL_ZONE_OUTLINES,checked?"1":"0");setOutlines(checked);}catch{setStatus("failed");}};
@@ -57,9 +57,9 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
      <label>{tr("weather")} <select value={draft.weather} onChange={e=>patch({weather:e.target.value as ZoneWeather})}>{(["inherit","none","rain","snow","fog"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label>{tr("light")} <select value={draft.light} onChange={e=>patch({light:e.target.value as ZoneLight})}>{(["inherit","neutral","dim","dark"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label>{tr("feather")} <input type="number" min={0} max={200} step={1} value={Number.isFinite(draft.feather)?draft.feather:""} onChange={e=>patch({feather:e.target.valueAsNumber})}/></label>
-     <button type="button" disabled={busy} onClick={commit}>{tr("save")}</button> <button type="button" disabled={busy} onClick={()=>setDraft(null)}>×</button>
+     <button type="button" disabled={busy} onClick={commit}>{tr("save")}</button> <button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}>×</button>
     </>:<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-     <button type="button" disabled={busy} onClick={()=>setDraft({...zone})}>{t("environment.zones.name")} / {tr("weather")} / {tr("light")}</button>
+     <button type="button" disabled={busy} onClick={()=>{editBase.current=zone;setDraft({...zone});}}>{t("environment.zones.name")} / {tr("weather")} / {tr("light")}</button>
      <button type="button" disabled={busy||i===0} title={tr("up")} onClick={()=>void save(old=>moveZone(old,zone.id,-1))}>↑</button>
      <button type="button" disabled={busy||i===state.zones.length-1} title={tr("down")} onClick={()=>void save(old=>moveZone(old,zone.id,1))}>↓</button>
      <button type="button" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,zones:old.zones.filter(z=>z.id!==zone.id)}));}}>{tr("delete")}</button>
