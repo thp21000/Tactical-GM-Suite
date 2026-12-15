@@ -9,6 +9,8 @@ import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projec
 import {readCalendarClimate,type ClimatePreview} from "./calendarBridge";
 import {deriveEnvironment,evaluateVision,type LightLevel,type VisionSense} from "./environmentModel";
 import "../../shared/styles/coreWorkspace.css";
+import {EnvironmentSolarPanel} from "./EnvironmentSolarPanel";
+import {defaultSolarHours} from "./solarModel";
 import {EnvironmentWeatherPanel} from "./EnvironmentWeatherPanel";
 
 export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
@@ -42,7 +44,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
   const off=subscribeCalendarProjectUpdates(refresh);
   return()=>{active=false;off();if(timer!==undefined)clearTimeout(timer);};
  },[gm,enabled,language]);
- const derived=preview?deriveEnvironment(preview.climate):null;
+ const derived=preview?deriveEnvironment(preview.climate,defaultSolarHours(preview.climate.seasonId)):null;
  const light=manualLight==="auto"?derived?.light??"dark":manualLight;
  const senses:VisionSense[]=gameSystem==="PF2E"?["normal","lowLight","darkvision","greaterDarkvision"]:gameSystem==="DND5E"?["normal","darkvision"]:["normal"];
  const activeSense=senses.includes(sense)?sense:"normal";
@@ -52,6 +54,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  return <div className="core-ws">
   <header className="core-ws-heading"><div><h1>{t("dashboard.nav.environment")}</h1><p>{t("environment.preview")}</p></div></header>
   <EnvironmentWeatherPanel obr={obr} gm={gm} suggested={derived?.effects??[]} calendarEnabled={enabled}/>
+  <EnvironmentSolarPanel obr={obr} gm={gm} calendarEnabled={enabled} preview={preview}/>
   {!gm?<p role="status">{t("environment.gmOnly")}</p>:<>
   <section className="core-ws-surface core-ws-section"><h2>{t("environment.calendar")}</h2>
    {!enabled?<p>{t("environment.disabled")}</p>:!preview||!derived?<p role="status">{t("environment."+status)}</p>:<dl>

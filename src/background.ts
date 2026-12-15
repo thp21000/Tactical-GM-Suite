@@ -1,3 +1,4 @@
+import {setupEnvironmentSolarBackground} from "./features/environment/environmentSolarBackground";
 import {setupEnvironmentCalendarSync} from "./features/environment/environmentCalendarSync";
 import {setupEnvironmentBackground} from "./features/environment/environmentBackground";
 import {setupTavernBackground} from "./features/tavern/tavernBackground";
@@ -36,3 +37,5 @@ setupTavernBackground();
 
 setupEnvironmentBackground();
 setupEnvironmentCalendarSync();
+
+setupEnvironmentSolarBackground();

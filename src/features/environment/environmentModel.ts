@@ -2,7 +2,7 @@
 export type LightLevel="bright"|"dim"|"dark";
 export type DayPhase="dawn"|"day"|"dusk"|"night"|"indoor";
 export type WeatherEffect="rain"|"snow"|"wind"|"fog"|"clouds"|"sand"|"ash"|"lightning";
-export type CalendarClimate={absoluteDay:number;hour:number;minute:number;biomeId:string;seasonId?:string;weatherState?:string;temperature?:number;windSpeed?:number;windDirection?:string;rain?:number};
+export type CalendarClimate={absoluteDay:number;hour:number;minute:number;biomeId:string;seasonId?:string;weatherState?:string;temperature?:number;windSpeed?:number;windDirection?:string;rain?:number;moonIllumination?:number};
 const effects:Record<string,readonly WeatherEffect[]>={
  clear:[],cloudy:["clouds"],overcast:["clouds"],fog:["fog"],lightRain:["rain"],heavyRain:["rain"],storm:["rain","wind","lightning"],snow:["snow"],strongWind:["wind"],tempest:["rain","wind","lightning"],blizzard:["snow","wind"],sandstorm:["sand","wind"],monsoon:["rain","wind"],seaFog:["fog"],volcanicAsh:["ash"]
 };

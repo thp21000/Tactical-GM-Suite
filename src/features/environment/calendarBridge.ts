@@ -1,6 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import {getStorageScope} from "../calendar/vendor/obr/roomScope";
 import {sanitizeCalendarProject} from "../calendar/vendor/importExport/calendarImportExport";
+import {getCurrentMoonPhases} from "../calendar/vendor/calendar/moonLogic";
 import {getCurrentSeason} from "../calendar/vendor/calendar/seasonsLogic";
 import {getCurrentWeather} from "../calendar/vendor/calendar/weatherLogic";
 import {getWeatherStateLabel} from "../calendar/vendor/calendar/weatherAdvancedSettings";
@@ -18,6 +19,6 @@ export async function readCalendarClimate(locale:"fr"|"en"):Promise<ClimatePrevi
  if(!valid.ok)return null;
  const project=valid.project;
  const season=getCurrentSeason(project),biome=getCurrentWeatherBiomeDefinition(project),weather=getCurrentWeather(project);
- return {climate:{...project.currentTime,biomeId:biome.id,seasonId:season?.id,weatherState:weather?.state,temperature:weather?.temperature,windSpeed:weather?.windSpeed,windDirection:weather?.windDirection,rain:weather?.rain},
+ return {climate:{...project.currentTime,biomeId:biome.id,seasonId:season?.id,weatherState:weather?.state,temperature:weather?.temperature,windSpeed:weather?.windSpeed,windDirection:weather?.windDirection,rain:weather?.rain,moonIllumination:Math.min(100,getCurrentMoonPhases(project).reduce((sum,{phase})=>sum+phase.illumination,0))},
  season:season?.name,biome:t(locale,biome.nameKey),weather:weather?.state?getWeatherStateLabel(project,weather.state,locale):undefined};
 }

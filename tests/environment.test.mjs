@@ -65,3 +65,34 @@ test("local transitions fade while respecting the three-layer limit and keep mot
  assert.equal(blendWeatherFrames(from,to,.5).length,1);
  assert.equal(blendWeatherFrames(from,to,.5)[0].intensity,70);
 });
+
+import {emptySolar,parseSolar,defaultSolarHours,solarHours,deriveSolar,updateSolarHours,blendSolar} from "../src/features/environment/solarModel.ts";
+test("solar profiles use stable IDs and support bounded custom seasons",()=>{
+ assert.deepEqual(defaultSolarHours("winter"),{sunrise:8,sunset:16});
+ assert.deepEqual(defaultSolarHours("summer"),{sunrise:5,sunset:21});
+ assert.deepEqual(defaultSolarHours("my-season"),{sunrise:6,sunset:18});
+ const state=updateSolarHours(emptySolar(),"my-season",{sunrise:4,sunset:20});
+ assert.equal(solarHours(state,"my-season").sunrise,4);
+ assert.equal(updateSolarHours(state,"my-season",{sunrise:15,sunset:16}),null);
+ assert.deepEqual(parseSolar({...state,mode:"auto",owner:""}),emptySolar());
+ assert.deepEqual(parseSolar({...state,grade:{brightness:2}}),emptySolar());
+ assert.deepEqual(parseSolar(state),state);
+});
+test("solar illumination follows time, season, weather, moons and underground",()=>{
+ const state={...emptySolar(),mode:"auto",owner:"gm1"};
+ const day={...climate,weatherState:"clear",seasonId:"summer",hour:7,moonIllumination:0};
+ assert.equal(deriveSolar(state,day).phase,"day");
+ assert.equal(deriveSolar(state,{...day,seasonId:"winter"}).phase,"dawn");
+ const noon={...day,hour:12};
+ assert.equal(deriveSolar(state,noon).brightness,1);
+ assert.ok(deriveSolar(state,{...noon,weatherState:"storm"}).brightness<1);
+ const night={...day,hour:23};
+ assert.equal(deriveSolar(state,night).phase,"night");
+ assert.ok(deriveSolar(state,{...night,moonIllumination:100}).brightness>deriveSolar(state,night).brightness);
+ assert.equal(deriveSolar({...state,moons:false},{...night,moonIllumination:100}).brightness,deriveSolar(state,night).brightness);
+ assert.equal(deriveSolar(state,{...noon,biomeId:"cave"}).phase,"indoor");
+ assert.equal(deriveSolar({...state,indoor:true},noon).phase,"indoor");
+ const a=deriveSolar(state,night),b=deriveSolar(state,noon);
+ assert.ok(blendSolar(a,b,.5).brightness>a.brightness&&blendSolar(a,b,.5).brightness<b.brightness);
+ assert.ok([a,b].every(g=>g.tint.every(x=>x>=0&&x<=1)));
+});
