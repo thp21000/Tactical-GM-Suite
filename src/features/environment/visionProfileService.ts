@@ -11,6 +11,7 @@ import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
 import {readFogItems,nativeWallSegments} from "./fogCompatibilityService";
+import {effectiveEnvironment} from "./contextAmbienceModel";
 import {resolveSceneLights} from "./lightSceneService";
 export async function writeVisionProfile(id:string,system:VisionSystem,expected:VisionProfile,next:VisionProfile|null,current:()=>boolean){
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current()||await readGameSystem()!==system||!current())return false;
@@ -53,10 +54,11 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
   if(!gm)delete profile.temporary;
   return [{id:item.id,name:item.name,position:item.position,visible:item.visible,profile,configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions}];
  });
- if(!gm)return {gm,tokens,scene:null};
+ if(!gm){if(!current()||await OBR.player.getRole()!==role||!current())return null;return {gm,tokens,scene:null};}
  const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
  if(!current()||await OBR.player.getRole()!=="GM"||!current())return null;
- const scene={solar:parseSolar(meta[SOLAR_SCENE_KEY]),zones:parseZones(meta[ZONE_SCENE_KEY]),ambient:parseAmbient(meta[VISION_AMBIENT_KEY]),lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local),walls:nativeWallSegments(items,local),grid:{dpi,rawScale:scale.raw}};
+ const environment=effectiveEnvironment(meta);
+ const scene={solar:environment.solar,zones:parseZones(meta[ZONE_SCENE_KEY]),ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local),walls:nativeWallSegments(items,local),grid:{dpi,rawScale:scale.raw}};
  return {gm,tokens,scene};
 }
 export type VisionSnapshot=NonNullable<Awaited<ReturnType<typeof readVisionSnapshot>>>;

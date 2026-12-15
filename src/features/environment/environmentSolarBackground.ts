@@ -11,6 +11,8 @@ import {LIGHT_SCENE_KEY,emptyLights,parseLights,type LightScene} from "./lightMo
 import {resolveSceneLights,lightingItemSignature} from "./lightSceneService";
 import {FOG_COMPAT_KEY,parseFogCompatibility,protectFog} from "./fogCompatibilityModel";
 import {readFogItems,readFogFilled,fogIndicators,localFogSignature} from "./fogCompatibilityService";
+import {effectiveEnvironment,CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
+import {createContextExpiry} from "./contextAmbienceService";
 let initialized=false;
 export function setupEnvironmentSolarBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
@@ -26,7 +28,8 @@ export function setupEnvironmentSolarBackground(){
     const current=()=>scene===epoch&&room===OBR.room.id&&ticket===request;
     if(!current()||!await OBR.scene.isReady()||!current())return;
     const metadata=await OBR.scene.getMetadata();if(!current())return;
-    const state=parseSolar(metadata[SOLAR_SCENE_KEY]),zones=parseZones(metadata[ZONE_SCENE_KEY]);
+    expiry.update(metadata);
+    const state=effectiveEnvironment(metadata).solar,zones=parseZones(metadata[ZONE_SCENE_KEY]);
     lightState=parseLights(metadata[LIGHT_SCENE_KEY]);
     const requested=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
     const [shared,local,filled]=requested?await Promise.all([OBR.scene.items.getItems().catch(()=>null),readFogItems(),readFogFilled()]):[null,null,null];
@@ -78,8 +81,9 @@ export function setupEnvironmentSolarBackground(){
     });
    }).catch(error=>console.warn("[TGM solar sync]",error));},450);
   };
-  subscribeSceneReady(()=>{epoch++;seen="";zoneSeen="";lightSeen="";itemSeen="";localSeen="";fogSeen="";lightState=emptyLights();signature="";frame=null;frameScope="";render();sync();});
-  subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[SOLAR_SCENE_KEY]??null);const z=JSON.stringify(meta[ZONE_SCENE_KEY]??null);const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]);if(f!==fogSeen){fogSeen=f;render();}const l=JSON.stringify(meta[LIGHT_SCENE_KEY]??null);if(l!==lightSeen){lightSeen=l;lightState=parseLights(meta[LIGHT_SCENE_KEY]);render();}if(z!==zoneSeen){zoneSeen=z;render();}if(next!==seen){seen=next;render();sync();}});
+  const expiry=createContextExpiry(render);let contextSeen="";
+  subscribeSceneReady(()=>{expiry.clear();contextSeen="";epoch++;seen="";zoneSeen="";lightSeen="";itemSeen="";localSeen="";fogSeen="";lightState=emptyLights();signature="";frame=null;frameScope="";render();sync();});
+  subscribeSceneMetadata(meta=>{const context=JSON.stringify([meta[CONTEXT_CONFIG_KEY],meta[CONTEXT_ACTIVE_KEY]]);if(context!==contextSeen){contextSeen=context;render();}const next=JSON.stringify(meta[SOLAR_SCENE_KEY]??null);const z=JSON.stringify(meta[ZONE_SCENE_KEY]??null);const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]);if(f!==fogSeen){fogSeen=f;render();}const l=JSON.stringify(meta[LIGHT_SCENE_KEY]??null);if(l!==lightSeen){lightSeen=l;lightState=parseLights(meta[LIGHT_SCENE_KEY]);render();}if(z!==zoneSeen){zoneSeen=z;render();}if(next!==seen){seen=next;render();sync();}});
   let sharedFogSeen="";
   subscribeSceneItems(items=>{const f=localFogSignature(items),next=lightingItemSignature(items,lightState);if(f!==sharedFogSeen||next!==itemSeen){sharedFogSeen=f;itemSeen=next;render();}});
   OBR.scene.local.onChange(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;render();}});

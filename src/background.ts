@@ -1,3 +1,4 @@
+import {setupContextAmbienceBackground} from "./features/environment/contextAmbienceBackground";
 import {setupEnvironmentFxBackground} from "./features/environment/environmentFxBackground";
 import {setupEnvironmentLightTool} from "./features/environment/environmentLightTool";
 import {setupEnvironmentZoneTool} from "./features/environment/environmentZoneTool";
@@ -48,3 +49,5 @@ setupEnvironmentZoneTool();
 setupEnvironmentLightTool();
 
 setupEnvironmentFxBackground();
+
+setupContextAmbienceBackground();

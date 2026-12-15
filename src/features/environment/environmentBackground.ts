@@ -5,6 +5,8 @@ import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEven
 import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,parseWeather,qualityOf} from "./weatherSceneModel";
 import {blendWeatherFrames,weatherFrame,type WeatherRenderFrame} from "./weatherRenderFrame";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
+import {effectiveEnvironment,CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
+import {createContextExpiry} from "./contextAmbienceService";
 let initialized=false;
 export function setupEnvironmentBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
@@ -20,7 +22,8 @@ export function setupEnvironmentBackground(){
      if(!current()||!await OBR.scene.isReady()||!current())return;
      const metadata=await OBR.scene.getMetadata();if(!current())return;
      const quality=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
-     const state=parseWeather(metadata[WEATHER_SCENE_KEY]),zones=parseZones(metadata[ZONE_SCENE_KEY]);
+     expiry.update(metadata);
+     const state=effectiveEnvironment(metadata).weather,zones=parseZones(metadata[ZONE_SCENE_KEY]);
      const rawDpi=await OBR.scene.grid.getDpi();if(!current())return;
      const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
      const next=JSON.stringify([scene,room,state,quality,dpi,zones]);if(next===signature)return;
@@ -50,8 +53,9 @@ export function setupEnvironmentBackground(){
     }).catch(error=>{signature="";console.warn("[TGM Environment]",error);});
    },100);
   };
-  subscribeSceneReady(()=>{epoch++;signature="";frameScope="";frame=[];seen="";schedule();});
-  subscribeSceneMetadata(metadata=>{const next=JSON.stringify([metadata[WEATHER_SCENE_KEY]??null,metadata[ZONE_SCENE_KEY]??null]);if(next!==seen){seen=next;schedule();}});
+  const expiry=createContextExpiry(schedule);
+  subscribeSceneReady(()=>{expiry.clear();epoch++;signature="";frameScope="";frame=[];seen="";schedule();});
+  subscribeSceneMetadata(metadata=>{const next=JSON.stringify([metadata[WEATHER_SCENE_KEY]??null,metadata[ZONE_SCENE_KEY]??null,metadata[CONTEXT_CONFIG_KEY]??null,metadata[CONTEXT_ACTIVE_KEY]??null]);if(next!==seen){seen=next;schedule();}});
   OBR.scene.grid.onChange(schedule);
   window.addEventListener("storage",event=>{if(event.key===null||event.key===LOCAL_WEATHER_KEY||event.key===STORAGE_KEYS.PREFERENCES)schedule();});
   schedule();

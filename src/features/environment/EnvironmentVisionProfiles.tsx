@@ -44,7 +44,8 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
  const targetEffects=destination?visualConditions(system,destination.conditions):null;
  useEffect(()=>{setSeeInvisible(false);setApplyConcealment(false);},[observer,target]);
- const savedAmbient=scene?.ambient;
+ useEffect(()=>{const expires=scene?.contextExpiresAt;if(!expires)return;const tick=setTimeout(()=>refreshRef.current(),Math.max(1,expires-Date.now()+15));return()=>clearTimeout(tick);},[scene?.contextExpiresAt]);
+ const savedAmbient=scene?.baseAmbient;
  useEffect(()=>{setAmbientDraft(savedAmbient??"auto");},[savedAmbient]);
  const selectObserver=(id:string)=>{if(busy)return;setObserver(id);const item=tokens.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
  const chooseMap=async()=>{const generation=epoch.current,room=OBR.room.id;try{const selection=await OBR.player.getSelection();if(generation===epoch.current&&room===OBR.room.id&&selection?.length===1)selectObserver(selection[0]);}catch{setStatus("error");}};

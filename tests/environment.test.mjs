@@ -367,3 +367,29 @@ test("environment backup rejects malformed data and missing attached carriers",(
  assert.doesNotThrow(()=>validateEnvironmentScene({[prefix+"lights"]:lights},["token"]));
  assert.throws(()=>validateEnvironmentToken({[prefix+"vision/PF2E"]:{v:1,sense:"invalid"}}),/invalid/);
 });
+
+import {CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY,parseContextConfig,chooseContext,contextTimeline,effectiveEnvironment,CONTEXT_LEASE} from "../src/features/environment/contextAmbienceModel.ts";
+test("context priorities fall through missing presets and never mutate base",()=>{
+ const config={v:1,owner:"gm",revision:"r",slots:{bossVictory:"builtin-forestDawn",bossIntro:"missing",bossCombat:"builtin-volcano",combat:"builtin-forestRain",tavern:"builtin-dungeon"},tavernId:"inn"};
+ const signals={combat:true,boss:true,introUntil:2000,victoryUntil:0,combatEndUntil:0,tavern:true};
+ const selected=chooseContext(config,signals,BUILTIN_AMBIENCES,1000);
+ assert.equal(selected.slot,"bossCombat");
+ assert.equal(chooseContext(config,{...signals,victoryUntil:1500},BUILTIN_AMBIENCES,1000).slot,"bossVictory");
+ assert.equal(chooseContext(config,{...signals,boss:false},BUILTIN_AMBIENCES,1000).slot,"combat");
+ assert.equal(chooseContext(config,{...signals,combat:false,boss:false},BUILTIN_AMBIENCES,1000).slot,"tavern");
+ const meta={[CONTEXT_CONFIG_KEY]:config,[CONTEXT_ACTIVE_KEY]:{v:1,owner:"gm",revision:"r",slot:selected.slot,expiresAt:1000+CONTEXT_LEASE,...selected.visual}};
+ assert.equal(effectiveEnvironment(meta,1000).solar.indoor,true);
+ assert.equal(effectiveEnvironment(meta,1000+CONTEXT_LEASE).context,null);
+ assert.equal(effectiveEnvironment({...meta,[CONTEXT_CONFIG_KEY]:{...config,revision:"new"}},1000).context,null);
+ assert.equal(effectiveEnvironment(meta,1000+CONTEXT_LEASE).solar.mode,"off");
+ assert.equal(parseContextConfig({...config,tavernId:undefined}),null);
+});
+test("context timeline does not replay ended encounters on first load",()=>{
+ const idle=contextTimeline(null,"a",false,false,1000,4000);
+ assert.equal(idle.combatEndUntil,0);
+ const start=contextTimeline(idle,"a",true,false,2000,4000);
+ const end=contextTimeline(start,"a",false,true,3000,4000);
+ assert.equal(end.combatEndUntil,7000);assert.equal(end.victoryUntil,7000);
+ assert.deepEqual(contextTimeline(end,"a",false,false,3500,4000),end);
+ assert.equal(contextTimeline(end,"b",false,false,3500,4000).victoryUntil,0);
+});
