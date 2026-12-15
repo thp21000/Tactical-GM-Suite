@@ -1,3 +1,4 @@
+import {setupEnvironmentBackground} from "./features/environment/environmentBackground";
 import {setupTavernBackground} from "./features/tavern/tavernBackground";
 import {setupBossBackground} from "./features/boss/bossBackground";
 import {setupAutomaticBackup} from "./core/backup/automaticBackup";
@@ -31,3 +32,5 @@ setupAutomaticBackup();
 setupBossBackground();
 
 setupTavernBackground();
+
+setupEnvironmentBackground();

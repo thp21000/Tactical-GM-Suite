@@ -24,3 +24,6 @@ Version 0.5.46 (first increment 0.5.45; regression test updated). This first inc
 - SDK fog: https://docs.owlbear.rodeo/extensions/reference/dynamic-fog/
 - D&D 5e 2014: https://www.dndbeyond.com/sources/dnd/basic-rules-2014/adventuring
 - PF2e senses: https://pathdb.net/rules/senses
+
+## Phase 3 — 0.5.47
+Pinned Tempest! source: https://github.com/misterjj/tempest-/tree/aea550f2d26a527f5f31c832c0c9a96f3d615fd0. The original shader, mask, carrier geometry, state and compact helpers are isolated in `vendor/tempest`; MIT notice is distributed in `public/licenses/tempest-MIT.txt`. Only the weather shader path is activated. Scene metadata uses the suite namespace; maximum three effects, 0–100 intensity, per-client quality, no flashing lightning, no room metadata, no fog/visibility mutation. Calendar weather can populate the draft, with manual Apply. Continuous background Calendar automation, heat/post processing, zones and light/vision integration remain future phases. Native GPU rendering requires a real OBR room test.

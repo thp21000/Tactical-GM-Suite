@@ -29,3 +29,11 @@ test("D&D 5e 2014 darkvision has a range and treats darkness as dim",()=>{
  assert.equal(evaluateVision({...input,light:"dim",distance:61}).visibility,"obscured");
  assert.equal(evaluateVision({...input,distance:NaN}).visibility,"blocked");
 });
+
+import {parseWeather,emptyWeather,calendarWeather,qualityOf} from "../src/features/environment/weatherSceneModel.ts";
+test("weather projection is bounded, versioned and rejects untrusted input",()=>{
+ assert.deepEqual(parseWeather({v:1,kinds:["rain","wind"],intensity:80}),{v:1,kinds:["rain","wind"],intensity:80});
+ for(const value of [{v:2,kinds:["rain"],intensity:50},{v:1,kinds:["rain","rain"],intensity:50},{v:1,kinds:["heat"],intensity:50},{v:1,kinds:["rain"],intensity:101},{v:1,kinds:["rain","snow","wind","fog"],intensity:50}])assert.deepEqual(parseWeather(value),emptyWeather());
+ assert.deepEqual(calendarWeather(["rain","wind","lightning","ash"]),["rain","wind","embers"]);
+ assert.equal(qualityOf("bad"),"medium");
+});

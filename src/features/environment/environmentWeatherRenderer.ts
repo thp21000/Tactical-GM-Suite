@@ -1,0 +1,44 @@
+import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
+import {defaultEffect,optionsOf} from "./vendor/tempest/state";
+import {weatherSksl,NATURAL_TINTS} from "./vendor/tempest/render/shaders";
+import {maskFunction} from "./vendor/tempest/render/mask";
+import type {WeatherScene,WeatherQuality} from "./weatherSceneModel";
+const OWNER="fr.quentin.tactical-gm-suite/environment/localWeather";
+const MASK=maskFunction("mask",null,0);
+const factor={low:.25,medium:.6,high:1};
+const layers={low:1,medium:2,high:3};
+export async function reconcileWeather(state:WeatherScene,quality:WeatherQuality,dpi:number,current:()=>boolean){
+ const wanted=quality==="off"||!state.intensity?[]:state.kinds.map(kind=>{
+  const effect=defaultEffect(kind,"scene",kind);
+  const uniforms:Uniform[]=[
+   {name:"unit",value:dpi},{name:"angle",value:effect.direction},{name:"speed",value:effect.speed},
+   {name:"density",value:state.intensity/100*factor[quality]},{name:"drops",value:effect.scale},
+   {name:"opacity",value:effect.opacity},{name:"layers",value:layers[quality]},{name:"tint",value:NATURAL_TINTS[kind]},
+   {name:"turbulence",value:effect.turbulence},{name:"gusts",value:effect.gusts},{name:"variety",value:effect.variety},{name:"patches",value:effect.patches},
+   ...optionsOf(kind).map(key=>({name:"o_"+key,value:key==="lightning"?0:effect.options[key]??0}))
+  ];
+  const shape=kind+"/"+(quality==="low"?"low":"normal");
+  const sksl=weatherSksl(kind,MASK,{low:quality==="low",shape:effect.shape,turbulent:effect.turbulence>0,patchy:effect.patches>0});
+  return {kind,shape,sksl,uniforms};
+ });
+ if(!current())return;
+ const items=await OBR.scene.local.getItems(item=>item.metadata[OWNER]!==undefined);
+ if(!current())return;
+ const keep=new Set<string>(),add:ReturnType<ReturnType<typeof buildEffect>["build"]>[]=[],updates=new Map<string,Uniform[]>();
+ for(const plan of wanted){
+  const found=items.find(item=>isEffect(item)&&item.metadata[OWNER]===plan.shape);
+  if(found&&isEffect(found)){
+   keep.add(found.id);
+   if(JSON.stringify(found.uniforms)!==JSON.stringify(plan.uniforms))updates.set(found.id,plan.uniforms);
+  }else{
+   add.push(buildEffect().effectType("VIEWPORT").sksl(plan.sksl).position({x:0,y:0}).uniforms(plan.uniforms).blendMode(plan.kind==="sunrays"?"SCREEN":"SRC_OVER").layer("DRAWING").locked(true).disableHit(true).metadata({[OWNER]:plan.shape}).build());
+  }
+ }
+ const remove=items.filter(item=>!keep.has(item.id)).map(item=>item.id);
+ if(!current())return;
+ if(remove.length)await OBR.scene.local.deleteItems(remove);
+ if(!current())return;
+ if(add.length)await OBR.scene.local.addItems(add);
+ if(!current())return;
+ if(updates.size)await OBR.scene.local.updateItems([...updates.keys()],items=>{for(const item of items){const uniforms=updates.get(item.id);if(uniforms&&isEffect(item))item.uniforms=uniforms;}});
+}

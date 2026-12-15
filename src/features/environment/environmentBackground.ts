@@ -1,0 +1,38 @@
+import OBR from "@owlbear-rodeo/sdk";
+import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
+import {readPreferences} from "../../core/storage/preferences";
+import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
+import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,parseWeather,qualityOf} from "./weatherSceneModel";
+let initialized=false;
+export function setupEnvironmentBackground(){
+ if(initialized||!OBR.isAvailable)return;initialized=true;
+ OBR.onReady(()=>{
+  let epoch=0,request=0,signature="",timer:ReturnType<typeof setTimeout>|undefined,queue=Promise.resolve();
+  const schedule=()=>{
+   const ticket=++request;if(timer!==undefined)clearTimeout(timer);
+   timer=setTimeout(()=>{
+    queue=queue.catch(()=>undefined).then(async()=>{
+     const room=OBR.room.id,scene=epoch;
+     const current=()=>scene===epoch&&room===OBR.room.id&&ticket===request;
+     if(!current()||!await OBR.scene.isReady()||!current())return;
+     const metadata=await OBR.scene.getMetadata();if(!current())return;
+     const quality=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
+     const state=parseWeather(metadata[WEATHER_SCENE_KEY]);
+     const rawDpi=await OBR.scene.grid.getDpi();if(!current())return;
+     const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
+     const next=JSON.stringify([scene,room,state,quality,dpi]);if(next===signature)return;
+     // Lazy load the GPU code only when needed; also reconcile orphans on disabled reload.
+     const {reconcileWeather}=await import("./environmentWeatherRenderer");
+     if(!current())return;
+     await reconcileWeather(state,quality,dpi,current);
+     if(current())signature=next;
+    }).catch(error=>{signature="";console.warn("[TGM Environment]",error);});
+   },100);
+  };
+  subscribeSceneReady(()=>{epoch++;signature="";schedule();});
+  subscribeSceneMetadata(schedule);
+  OBR.scene.grid.onChange(schedule);
+  window.addEventListener("storage",event=>{if(event.key===null||event.key===LOCAL_WEATHER_KEY||event.key===STORAGE_KEYS.PREFERENCES)schedule();});
+  schedule();
+ });
+}
