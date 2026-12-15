@@ -27,6 +27,8 @@ export function resolveSceneLights(state:LightScene,items:Item[],dpi:number,rawS
  return resolveLights(state,carriers,{dpi,rawScale},walls);
 }
 export function lightingItemSignature(items:Item[],state:LightScene){
- const ids=new Set(state.lights.flatMap(l=>l.anchor.kind==="token"?[l.anchor.itemId]:[]));
- return JSON.stringify(items.flatMap(i=>isWall(i)?state.lights.some(l=>l.enabled&&l.walls)?[[i.id,i.visible,i.position,i.scale,i.rotation,i.doubleSided,i.points]]:[]:ids.has(i.id)?[[i.id,i.visible,i.position,i.rotation,i.type,i.layer]]:[]));
+ const enabled=state.lights.filter(l=>l.enabled&&l.intensity>0),walls=enabled.some(l=>l.walls);
+ const ids=new Set(enabled.flatMap(l=>l.anchor.kind==="token"?[l.anchor.itemId]:[]));
+ if(!walls&&!ids.size)return "[]";
+ return JSON.stringify(items.flatMap(i=>isWall(i)?walls?[[i.id,i.visible,i.position,i.scale,i.rotation,i.doubleSided,i.points]]:[]:ids.has(i.id)?[[i.id,i.visible,i.position,i.rotation,i.type,i.layer]]:[]));
 }

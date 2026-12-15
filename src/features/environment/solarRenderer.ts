@@ -6,6 +6,9 @@ import type {ZoneScene} from "./zoneModel";
 import {lightShader,lightUniformValues} from "./lightShader";
 import {protectedLightingShader} from "./protectedLightingShader";
 import type {ResolvedLight} from "./lightModel";
+import {boundedMemo} from "./environmentRenderQueue";
+import {solarZoneKey,lightGeometryKey} from "./environmentRenderInputs";
+const shaderMemo=boundedMemo<string>(8);
 const OWNER="fr.quentin.tactical-gm-suite/environment/localSolar";
 export function zoneSolarShader(zones:ZoneScene,lights:ResolvedLight[]=[]){
  const {zones:active,code,weights}=lightMasks(zones);
@@ -44,7 +47,7 @@ ${overrides}
 export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,lights:ResolvedLight[],enabled:boolean,current:()=>boolean,protectedMode=false){
  if(!current())return;
  const active=enabled&&(grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
- const shader=active?(protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights)):"";
+ const shader=active?shaderMemo(JSON.stringify([protectedMode,solarZoneKey(zones),lightGeometryKey(lights)]),()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights)):"";
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
  const items=await OBR.scene.local.getItems(item=>item.metadata[OWNER]===true);if(!current())return;
  const existing=items.find(item=>isEffect(item)&&item.sksl===shader&&item.layer===layer);

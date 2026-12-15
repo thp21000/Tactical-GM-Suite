@@ -393,3 +393,40 @@ test("context timeline does not replay ended encounters on first load",()=>{
  assert.deepEqual(contextTimeline(end,"a",false,false,3500,4000),end);
  assert.equal(contextTimeline(end,"b",false,false,3500,4000).victoryUntil,0);
 });
+
+import {createRenderQueue,boundedMemo} from "../src/features/environment/environmentRenderQueue.ts";
+import {renderEnvironment,weatherZoneKey,solarZoneKey,fxZoneKey,lightGeometryKey} from "../src/features/environment/environmentRenderInputs.ts";
+test("render inputs ignore names and irrelevant styles, but track geometry and effective projection",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:100,h:200});
+ zones.zones[0].light="dark";zones.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ const changed={...zones,zones:zones.zones.map(z=>({...z,name:"Renamed",ruleLight:"bright"}))};
+ assert.equal(weatherZoneKey(zones),weatherZoneKey(changed));assert.equal(solarZoneKey(zones),solarZoneKey(changed));assert.equal(fxZoneKey(zones),fxZoneKey(changed));
+ const moved={...zones,zones:zones.zones.map(z=>({...z,shape:{...z.shape,x:10}}))};
+ assert.notEqual(solarZoneKey(zones),solarZoneKey(moved));assert.notEqual(fxZoneKey(zones),fxZoneKey(moved));
+ const config={v:1,owner:"gm",revision:"r",slots:{combat:"builtin-forestRain"}};
+ const visual=chooseContext(config,{combat:true,boss:false,introUntil:0,victoryUntil:0,combatEndUntil:0,tavern:false},BUILTIN_AMBIENCES,1000).visual;
+ const active={v:1,owner:"gm",revision:"r",slot:"combat",expiresAt:30000,...visual};
+ const meta={[CONTEXT_CONFIG_KEY]:config,[CONTEXT_ACTIVE_KEY]:active};
+ assert.equal(renderEnvironment(meta,1000).weatherKey,renderEnvironment({...meta,[CONTEXT_ACTIVE_KEY]:{...active,expiresAt:40000}},1000).weatherKey);
+ assert.notEqual(renderEnvironment(meta,1000).weatherKey,renderEnvironment(meta,30000).weatherKey);
+});
+test("bounded shader memo keeps recent entries only",()=>{
+ let count=0;const memo=boundedMemo(2),build=()=>++count;
+ assert.equal(memo("a",build),1);assert.equal(memo("b",build),2);assert.equal(memo("a",build),1);assert.equal(memo("c",build),3);assert.equal(memo("b",build),4);
+ assert.equal(lightGeometryKey([]),"[]");
+});
+test("render queue coalesces updates without canceling movement, hard invalidation cancels stale work",async()=>{
+ const jobs=[];let finish;
+ const queue=createRenderQueue(async(current,pending)=>{jobs.push({current,pending});await new Promise(resolve=>{finish=resolve;});},error=>{throw error;},0);
+ const wait=()=>new Promise(resolve=>setTimeout(resolve,15));
+ queue.schedule();queue.schedule();await wait();assert.equal(jobs.length,1);
+ queue.schedule();queue.schedule();assert.equal(jobs[0].current(),true);assert.equal(jobs[0].pending(),true);
+ finish();await wait();assert.equal(jobs.length,2);
+ queue.schedule(true);assert.equal(jobs[1].current(),false);finish();await wait();assert.equal(jobs.length,3);
+ queue.invalidate();assert.equal(jobs[2].current(),false);finish();await wait();assert.equal(jobs.length,3);
+});
+test("oversized raw wall geometry fails closed before segment expansion",()=>{
+ const wall={points:Array.from({length:8193},()=>({x:0,y:0})),position:{x:0,y:0},scale:{x:1,y:1},rotation:0,visible:true,doubleSided:true};
+ assert.equal(sharedWallSegments([wall]),null);
+ assert.deepEqual(sharedWallSegments([{...wall,visible:false}]),[]);
+});

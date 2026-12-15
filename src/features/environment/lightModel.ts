@@ -2,7 +2,7 @@ import type {LightLevel} from "./environmentModel.ts";
 import {unitToPixels} from "../range/services/rangeUnits.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 export const LIGHT_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/lights";
-export const MAX_LIGHTS=12,LIGHT_BYTES=5000,MAX_WALLS=2048,MAX_NEAR_WALLS=24;
+export const MAX_LIGHTS=12,LIGHT_BYTES=5000,MAX_WALLS=2048,MAX_NEAR_WALLS=24,MAX_WALL_VERTICES=8192;
 export type LightPoint={x:number;y:number};
 export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:string};
 export type LightUnit="grid"|"feet"|"meters";
@@ -56,10 +56,12 @@ const cross=(a:LightPoint,b:LightPoint)=>a.x*b.y-a.y*b.x;
 const sub=(a:LightPoint,b:LightPoint)=>({x:a.x-b.x,y:a.y-b.y});
 const dot=(a:LightPoint,b:LightPoint)=>a.x*b.x+a.y*b.y;
 export function sharedWallSegments(walls:NativeWall[]):LightWall[]|null{
- const result:LightWall[]=[];
+ const result:LightWall[]=[];let vertices=0;
  for(const w of walls){
   if(!w.visible)continue;
-  if(!Array.isArray(w.points)||!w.points.every(p=>coord(p.x)&&coord(p.y))||!coord(w.position.x)||!coord(w.position.y)||!num(w.rotation,-1e6,1e6)||!num(w.scale.x,-1000,1000)||!num(w.scale.y,-1000,1000))return null;
+  if(!Array.isArray(w.points)||w.points.length>MAX_WALL_VERTICES-vertices)return null;
+  vertices+=w.points.length;
+  if(!Array.isArray(w.points)||!w.points.every(p=>p&&coord(p.x)&&coord(p.y))||!coord(w.position.x)||!coord(w.position.y)||!num(w.rotation,-1e6,1e6)||!num(w.scale.x,-1000,1000)||!num(w.scale.y,-1000,1000))return null;
   const r=w.rotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
   const pts=w.points.map(p=>({x:tenth(w.position.x+p.x*w.scale.x*c-p.y*w.scale.y*s),y:tenth(w.position.y+p.x*w.scale.x*s+p.y*w.scale.y*c)}));
   if(pts.some(p=>!coord(p.x)||!coord(p.y)))return null;
@@ -93,7 +95,10 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
   const p=l.anchor.kind==="fixed"?{x:l.anchor.x,y:l.anchor.y}:carrier?.visible?carrier.position:undefined;
   const bright=unitToPixels(l.bright,l.unit,grid),outer=unitToPixels(l.outer,l.unit,grid);
   if(!p||!coord(p.x)||!coord(p.y)||bright===undefined||outer===undefined||!num(bright,0,1000000)||!num(outer,.01,1000000)||carrier&&!num(carrier.rotation,-1e6,1e6)||l.walls&&walls===null){skipped++;continue;}
-  const segments=l.walls?(walls??[]).filter(w=>distanceToWall(p,w)<=outer):[];
+  const segments:LightWall[]=[];
+  if(l.walls)for(const w of walls??[]){
+   if(distanceToWall(p,w)<=outer){segments.push(w);if(segments.length>MAX_NEAR_WALLS)break;}
+  }
   if(segments.length>MAX_NEAR_WALLS){skipped++;continue;}
   sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments});
  }

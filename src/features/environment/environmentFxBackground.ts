@@ -4,6 +4,7 @@ import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones} from "./zoneModel";
+import {fxZoneKey} from "./environmentRenderInputs";
 import {FX_EVENT_KEY,LOCAL_FX_REDUCE,parseEvent,eventTime,futureEventDelay} from "./environmentFxModel";
 let initialized=false;
 export function setupEnvironmentFxBackground(){
@@ -34,7 +35,8 @@ export function setupEnvironmentFxBackground(){
     const zones=parseZones(meta[ZONE_SCENE_KEY]),event=parseEvent(meta[FX_EVENT_KEY]);
     const now=Date.now(),phase=eventTime(event,now),active=quality!=="off"&&!reduced&&phase.active?event:null;
     const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
-    const next=JSON.stringify([scene,room,zones,active,active?phase.alpha:0,quality,dpi,reduced]);
+    const eventZone=active?.zoneId?zones.zones.find(z=>z.id===active.zoneId&&z.enabled):undefined;
+    const next=JSON.stringify([scene,room,fxZoneKey(zones),active,eventZone?[eventZone.shape,eventZone.feather]:null,active?phase.alpha:0,quality,dpi,reduced]);
     if(next!==signature){
      const {reconcileFx}=await import("./environmentFxRenderer");if(!current())return;
      signature="";

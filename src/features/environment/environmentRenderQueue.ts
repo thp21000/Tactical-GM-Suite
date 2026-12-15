@@ -1,0 +1,24 @@
+// Latest-wins, bounded coalescing. Ordinary movement never cancels a whole
+// in-flight snapshot. Hard invalidation (scene/quality/fog change) does.
+export type RenderWork=(current:()=>boolean,pending:()=>boolean)=>Promise<void>;
+export function createRenderQueue(work:RenderWork,onError:(error:unknown)=>void,delay=80){
+ let running=false,dirty=false,generation=0,timer:ReturnType<typeof setTimeout>|undefined;
+ const arm=()=>{if(!running&&dirty&&timer===undefined)timer=setTimeout(()=>{timer=undefined;void flush();},delay);};
+ const flush=async()=>{
+  if(running||!dirty)return;
+  dirty=false;running=true;const ticket=generation;
+  try{await work(()=>ticket===generation,()=>dirty);}
+  catch(error){onError(error);}
+  finally{running=false;arm();}
+ };
+ return {schedule(hard=false){if(hard)generation++;dirty=true;arm();},invalidate(){generation++;dirty=false;if(timer!==undefined)clearTimeout(timer);timer=undefined;}};
+}
+export function boundedMemo<T>(limit:number){
+ const cache=new Map<string,T>();
+ return (key:string,build:()=>T):T=>{
+  if(cache.has(key)){const value=cache.get(key)!;cache.delete(key);cache.set(key,value);return value;}
+  const value=build();cache.set(key,value);
+  if(cache.size>limit)cache.delete(cache.keys().next().value!);
+  return value;
+ };
+}

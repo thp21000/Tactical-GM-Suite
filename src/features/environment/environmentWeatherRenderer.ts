@@ -5,6 +5,9 @@ import {weatherMask,hasLocalWeather,LOCAL_KINDS} from "./zoneMasks";
 import type {ZoneScene} from "./zoneModel";
 import type {WeatherQuality} from "./weatherSceneModel";
 import type {WeatherRenderFrame} from "./weatherRenderFrame";
+import {boundedMemo} from "./environmentRenderQueue";
+import {weatherZoneKey} from "./environmentRenderInputs";
+const shaderMemo=boundedMemo<string>(24);
 const OWNER="fr.quentin.tactical-gm-suite/environment/localWeather";
 
 const factor={low:.25,medium:.6,high:1};
@@ -22,9 +25,8 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
    {name:"turbulence",value:effect.turbulence},{name:"gusts",value:effect.gusts},{name:"variety",value:effect.variety},{name:"patches",value:effect.patches},
    ...optionsOf(kind).map(key=>({name:"o_"+key,value:key==="lightning"?0:effect.options[key]??0}))
   ];
-  const mask=weatherMask(zones,layer.local?kind as typeof LOCAL_KINDS[number]:undefined);
   const shape=JSON.stringify([kind,layer.local,quality==="low"]);
-  const sksl=weatherSksl(kind,mask,{low:quality==="low",shape:effect.shape,turbulent:effect.turbulence>0,patchy:effect.patches>0});
+  const sksl=shaderMemo(JSON.stringify([shape,weatherZoneKey(zones)]),()=>weatherSksl(kind,weatherMask(zones,layer.local?kind as typeof LOCAL_KINDS[number]:undefined),{low:quality==="low",shape:effect.shape,turbulent:effect.turbulence>0,patchy:effect.patches>0}));
   return {kind,shape,sksl,uniforms};
  });
  if(!current())return;
@@ -32,7 +34,7 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
  if(!current())return;
  const keep=new Set<string>(),add:ReturnType<ReturnType<typeof buildEffect>["build"]>[]=[],updates=new Map<string,Uniform[]>();
  for(const plan of wanted){
-  const found=items.find(item=>isEffect(item)&&item.metadata[OWNER]===plan.shape&&item.sksl===plan.sksl);
+  const found=items.find(item=>isEffect(item)&&item.metadata[OWNER]===plan.shape&&item.sksl===plan.sksl&&item.layer==="DRAWING");
   if(found&&isEffect(found)){
    keep.add(found.id);
    if(JSON.stringify(found.uniforms)!==JSON.stringify(plan.uniforms))updates.set(found.id,plan.uniforms);
