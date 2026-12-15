@@ -24,6 +24,9 @@ export function setupEnvironmentBackground(){
      // Lazy load the GPU code only when needed; also reconcile orphans on disabled reload.
      const {reconcileWeather}=await import("./environmentWeatherRenderer");
      if(!current())return;
+     // A canceled reconciliation may have partially changed the scene; do not
+     // let the last successful signature suppress repair on the next pass.
+     signature="";
      await reconcileWeather(state,quality,dpi,current);
      if(current())signature=next;
     }).catch(error=>{signature="";console.warn("[TGM Environment]",error);});

@@ -27,3 +27,5 @@ Version 0.5.46 (first increment 0.5.45; regression test updated). This first inc
 
 ## Phase 3 — 0.5.47
 Pinned Tempest! source: https://github.com/misterjj/tempest-/tree/aea550f2d26a527f5f31c832c0c9a96f3d615fd0. The original shader, mask, carrier geometry, state and compact helpers are isolated in `vendor/tempest`; MIT notice is distributed in `public/licenses/tempest-MIT.txt`. Only the weather shader path is activated. Scene metadata uses the suite namespace; maximum three effects, 0–100 intensity, per-client quality, no flashing lightning, no room metadata, no fog/visibility mutation. Calendar weather can populate the draft, with manual Apply. Continuous background Calendar automation, heat/post processing, zones and light/vision integration remain future phases. Native GPU rendering requires a real OBR room test.
+
+Version 0.5.48: invalidate the renderer signature before mutations, so an interrupted reconciliation cannot skip subsequent repair; scene metadata refresh always rechecks readiness.

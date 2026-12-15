@@ -23,7 +23,7 @@ export function EnvironmentWeatherPanel({obr,gm,suggested}:{obr:ObrReadyState;gm
    }catch{if(active)setStatus("error");}
   };
   const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setDraft(emptyWeather());setStatus("");void refresh();});
-  const offMetadata=subscribeSceneMetadata(metadata=>{revision++;if(active)apply(metadata[WEATHER_SCENE_KEY]);});
+  const offMetadata=subscribeSceneMetadata(()=>{if(active)void refresh();});
   void refresh();
   return()=>{active=false;generation.current++;offReady();offMetadata();};
  },[obr.isAvailable,obr.isReady]);
