@@ -9,6 +9,7 @@ import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projec
 import {readCalendarClimate,type ClimatePreview} from "./calendarBridge";
 import {deriveEnvironment,evaluateVision,type LightLevel,type VisionSense} from "./environmentModel";
 import "../../shared/styles/coreWorkspace.css";
+import {EnvironmentZonesPanel} from "./EnvironmentZonesPanel";
 import {EnvironmentSolarPanel} from "./EnvironmentSolarPanel";
 import {defaultSolarHours} from "./solarModel";
 import {EnvironmentWeatherPanel} from "./EnvironmentWeatherPanel";
@@ -55,6 +56,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
   <header className="core-ws-heading"><div><h1>{t("dashboard.nav.environment")}</h1><p>{t("environment.preview")}</p></div></header>
   <EnvironmentWeatherPanel obr={obr} gm={gm} suggested={derived?.effects??[]} calendarEnabled={enabled}/>
   <EnvironmentSolarPanel obr={obr} gm={gm} calendarEnabled={enabled} preview={preview}/>
+  {gm&&<EnvironmentZonesPanel obr={obr}/>}
   {!gm?<p role="status">{t("environment.gmOnly")}</p>:<>
   <section className="core-ws-surface core-ws-section"><h2>{t("environment.calendar")}</h2>
    {!enabled?<p>{t("environment.disabled")}</p>:!preview||!derived?<p role="status">{t("environment."+status)}</p>:<dl>

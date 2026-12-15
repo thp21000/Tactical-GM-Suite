@@ -1,17 +1,51 @@
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
-import {postSksl} from "./vendor/tempest/render/shaders";
-import type {SolarGrade} from "./solarModel";
+import {MASK_HELPERS} from "./vendor/tempest/render/mask";
+import {lightMasks} from "./zoneMasks";
+import {neutralSolarGrade,type SolarGrade} from "./solarModel";
+import type {ZoneScene} from "./zoneModel";
 const OWNER="fr.quentin.tactical-gm-suite/environment/localSolar";
-const SHADER=postSksl("",[],[{prefix:"sun_",mask:"float sun_mask(vec2 p) { return sun_weight; }",time:true,filters:[]}]);
-export async function reconcileSolar(grade:SolarGrade|null,current:()=>boolean){
+export function zoneSolarShader(zones:ZoneScene){
+ const {zones:active,code,weights}=lightMasks(zones);
+ const overrides=active.map((z,i)=>{
+  const brightness=z.light==="dark"?.32:z.light==="dim"?.6:1;
+  const tint=z.light==="dark"?"vec3(0.83,0.88,1.0)":"vec3(1.0)";
+  const saturation=z.light==="dark"?.6:z.light==="dim"?.85:1;
+  return "  float w"+i+" = "+weights[i].replace(/\(p\)/g,"(coord)")+";\n  graded += grade(rgb, "+brightness.toFixed(2)+", "+tint+", "+saturation.toFixed(2)+") * w"+i+";\n  total += w"+i+";";
+ }).join("\n");
+ return `uniform shader scene;
+uniform mat3 view;
+uniform float sun_bright;
+uniform vec3 sun_tint;
+uniform float sun_sat;
+${MASK_HELPERS}
+${code}
+vec3 grade(vec3 rgb, float bright, vec3 tint, float sat) {
+ return clamp(mix(vec3(dot(rgb, vec3(0.299,0.587,0.114))),rgb,sat)*tint*bright,0.0,1.0);
+}
+half4 main(float2 coord) {
+ vec2 screen = (vec3(coord,1.0)*view).xy;
+ half4 base = scene.eval(screen);
+ if (base.a <= 0.0) return base;
+ vec3 rgb = vec3(base.rgb)/float(base.a);
+ vec3 graded=vec3(0.0);
+ float total=0.0;
+${overrides}
+ graded += grade(rgb,sun_bright,sun_tint,sun_sat)*max(0.0,1.0-total);
+ return half4(half3(clamp(graded,0.0,1.0))*base.a,base.a);
+}`;
+}
+export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,enabled:boolean,current:()=>boolean){
  if(!current())return;
+ const active=enabled&&(grade!==null||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
+ const shader=active?zoneSolarShader(zones):"";
  const items=await OBR.scene.local.getItems(item=>item.metadata[OWNER]===true);if(!current())return;
- const existing=items.find(isEffect);
- const remove=items.filter(item=>!grade||item.id!==existing?.id).map(item=>item.id);
+ const existing=items.find(item=>isEffect(item)&&item.sksl===shader);
+ const remove=items.filter(item=>!active||item.id!==existing?.id).map(item=>item.id);
  if(remove.length)await OBR.scene.local.deleteItems(remove);
- if(!current()||!grade)return;
- const uniforms:Uniform[]=[{name:"sun_weight",value:1},{name:"sun_tint",value:{x:grade.tint[0],y:grade.tint[1],z:grade.tint[2]}},{name:"sun_bright",value:grade.brightness},{name:"sun_sat",value:grade.saturation},{name:"sun_contr",value:1}];
- if(existing){
+ if(!current()||!active)return;
+ const g=grade??neutralSolarGrade();
+ const uniforms:Uniform[]=[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_bright",value:g.brightness},{name:"sun_sat",value:g.saturation}];
+ if(existing&&isEffect(existing)){
   if(JSON.stringify(existing.uniforms)!==JSON.stringify(uniforms))await OBR.scene.local.updateItems([existing.id],items=>{for(const item of items)if(isEffect(item))item.uniforms=uniforms;});
- }else await OBR.scene.local.addItems([buildEffect().effectType("VIEWPORT").sksl(SHADER).position({x:0,y:0}).uniforms(uniforms).layer("POST_PROCESS").locked(true).disableHit(true).metadata({[OWNER]:true}).build()]);
+ }else await OBR.scene.local.addItems([buildEffect().effectType("VIEWPORT").sksl(shader).position({x:0,y:0}).uniforms(uniforms).layer("POST_PROCESS").locked(true).disableHit(true).metadata({[OWNER]:true}).build()]);
 }

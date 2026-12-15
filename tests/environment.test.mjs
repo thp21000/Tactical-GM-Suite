@@ -98,3 +98,32 @@ test("solar illumination follows time, season, weather, moons and underground",(
 });
 
 test("solar mode and phase reject non-string coercions",()=>{assert.deepEqual(parseSolar({...emptySolar(),mode:["manual"]}),emptySolar());assert.deepEqual(parseSolar({...emptySolar(),grade:{brightness:1,tint:[1,1,1],saturation:1,phase:["day"],moon:0}}),emptySolar());});
+
+import {emptyZones,parseZones,createZone,makeDragShape,makePolygon,moveZone,zoneAt,MAX_ZONES} from "../src/features/environment/zoneModel.ts";
+import {weatherMask,lightMasks} from "../src/features/environment/zoneMasks.ts";
+test("zones validate bounded geometry and reject invalid polygons",()=>{
+ assert.deepEqual(makeDragShape("rect",{x:10,y:15},{x:0,y:0}),{k:"rect",x:0,y:0,w:10,h:15});
+ assert.deepEqual(makeDragShape("circle",{x:0,y:0},{x:3,y:4}),{k:"circle",x:0,y:0,r:5});
+ assert.equal(makePolygon([{x:0,y:0},{x:1,y:1},{x:2,y:2}]),null);
+ assert.equal(makePolygon(Array.from({length:33},(_,i)=>({x:i,y:i*i}))),null);
+ let state=emptyZones();
+ for(let i=0;i<MAX_ZONES;i++)state=createZone(state,"id"+i,"Zone "+i,{k:"rect",x:0,y:0,w:10,h:10});
+ assert.equal(createZone(state,"extra","Extra",{k:"circle",x:0,y:0,r:4}),null);
+ assert.deepEqual(parseZones(state),state);
+ assert.deepEqual(parseZones({...state,zones:[...state.zones,state.zones[0]]}),emptyZones());
+});
+test("last explicit zone wins per dimension; shader masks use validated shapes only",()=>{
+ let state=createZone(emptyZones(),"a","A",{k:"rect",x:0,y:0,w:20,h:20});
+ state=createZone(state,"b","B",{k:"circle",x:10,y:10,r:4});
+ state.zones[0].light="dark";state.zones[1].weather="fog";
+ assert.deepEqual(zoneAt(state,{x:10,y:10}),{weather:"fog",light:"dark"});
+ assert.deepEqual(zoneAt(state,{x:1,y:1}),{weather:"none",light:"dark"});
+ assert.deepEqual(zoneAt(state,{x:50,y:50}),{weather:"inherit",light:"inherit"});
+ assert.equal(zoneAt(moveZone(state,"b",-1),{x:10,y:10}).weather,"none");
+ assert.match(weatherMask(state),/1\.0 - z0\(p\)/);
+ assert.match(weatherMask(state,"fog"),/z1\(p\)/);
+ assert.equal(lightMasks(state).zones.length,1);
+ state.zones[1].enabled=false;
+ assert.equal(zoneAt(state,{x:10,y:10}).weather,"none");
+ assert.match(weatherMask(state,"fog"),/return clamp\(0\.0/);
+});

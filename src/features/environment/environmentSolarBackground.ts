@@ -6,11 +6,12 @@ import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projec
 import {SOLAR_SCENE_KEY,parseSolar,deriveSolar,blendSolar,type SolarGrade} from "./solarModel";
 import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
 import {writeSolar} from "./solarSceneService";
+import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 let initialized=false;
 export function setupEnvironmentSolarBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
-  let epoch=0,request=0,seen="",signature="",frame:SolarGrade|null=null,frameScope="";
+  let epoch=0,request=0,seen="",zoneSeen="",signature="",frame:SolarGrade|null=null,frameScope="";
   let timer:ReturnType<typeof setTimeout>|undefined,queue=Promise.resolve();
   let syncRequest=0,syncTimer:ReturnType<typeof setTimeout>|undefined,syncQueue=Promise.resolve();
   const render=()=>{
@@ -20,22 +21,22 @@ export function setupEnvironmentSolarBackground(){
     const current=()=>scene===epoch&&room===OBR.room.id&&ticket===request;
     if(!current()||!await OBR.scene.isReady()||!current())return;
     const metadata=await OBR.scene.getMetadata();if(!current())return;
-    const state=parseSolar(metadata[SOLAR_SCENE_KEY]);
+    const state=parseSolar(metadata[SOLAR_SCENE_KEY]),zones=parseZones(metadata[ZONE_SCENE_KEY]);
     const enabled=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
     const target=enabled&&state.mode!=="off"?(state.mode==="manual"?deriveSolar(state):state.grade??null):null;
-    const next=JSON.stringify([scope,target]);if(next===signature)return;
+    const next=JSON.stringify([scope,target,zones,enabled]);if(next===signature)return;
     const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
     signature="";
     if(target&&frame&&frameScope===scope&&JSON.stringify(frame)!==JSON.stringify(target)){
      const start=frame;
      for(let i=1;i<=6;i++){
       if(!current())return;const intermediate=blendSolar(start,target,i/6);
-      await reconcileSolar(intermediate,current);
+      await reconcileSolar(intermediate,zones,enabled,current);
       if(scene===epoch&&room===OBR.room.id){frame=intermediate;frameScope=scope;}
       if(i<6)await new Promise<void>(resolve=>setTimeout(resolve,200));
      }
     }else{
-     await reconcileSolar(target,current);
+     await reconcileSolar(target,zones,enabled,current);
      if(scene===epoch&&room===OBR.room.id){frame=target;frameScope=scope;}
     }
     if(current())signature=next;
@@ -61,8 +62,8 @@ export function setupEnvironmentSolarBackground(){
     });
    }).catch(error=>console.warn("[TGM solar sync]",error));},450);
   };
-  subscribeSceneReady(()=>{epoch++;seen="";signature="";frame=null;frameScope="";render();sync();});
-  subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[SOLAR_SCENE_KEY]??null);if(next!==seen){seen=next;render();sync();}});
+  subscribeSceneReady(()=>{epoch++;seen="";zoneSeen="";signature="";frame=null;frameScope="";render();sync();});
+  subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[SOLAR_SCENE_KEY]??null);const z=JSON.stringify(meta[ZONE_SCENE_KEY]??null);if(z!==zoneSeen){zoneSeen=z;render();}if(next!==seen){seen=next;render();sync();}});
   let role:string|undefined;
   subscribePlayerChange(player=>{if(player.role!==role){role=player.role;sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});

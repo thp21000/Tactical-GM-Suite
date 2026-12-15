@@ -1,15 +1,18 @@
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
 import {defaultEffect,optionsOf} from "./vendor/tempest/state";
 import {weatherSksl,NATURAL_TINTS} from "./vendor/tempest/render/shaders";
-import {maskFunction} from "./vendor/tempest/render/mask";
+import {weatherMask,hasLocalWeather,LOCAL_KINDS} from "./zoneMasks";
+import type {ZoneScene} from "./zoneModel";
 import type {WeatherQuality} from "./weatherSceneModel";
 import type {WeatherRenderFrame} from "./weatherRenderFrame";
 const OWNER="fr.quentin.tactical-gm-suite/environment/localWeather";
-const MASK=maskFunction("mask",null,0);
+
 const factor={low:.25,medium:.6,high:1};
 const layers={low:1,medium:2,high:3};
-export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQuality,dpi:number,current:()=>boolean){
- const wanted=quality==="off"?[]:frame.map(layer=>{
+export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQuality,dpi:number,zones:ZoneScene,current:()=>boolean){
+ const localLayers=LOCAL_KINDS.filter(kind=>hasLocalWeather(zones,kind)).map(kind=>({kind,intensity:55,opacity:1,angle:undefined,speed:undefined,local:true}));
+ const inputs=[...frame.map(layer=>({...layer,local:false})),...localLayers];
+ const wanted=quality==="off"?[]:inputs.map(layer=>{
   const kind=layer.kind;
   const effect=defaultEffect(kind,"scene",kind);
   const uniforms:Uniform[]=[
@@ -19,8 +22,9 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
    {name:"turbulence",value:effect.turbulence},{name:"gusts",value:effect.gusts},{name:"variety",value:effect.variety},{name:"patches",value:effect.patches},
    ...optionsOf(kind).map(key=>({name:"o_"+key,value:key==="lightning"?0:effect.options[key]??0}))
   ];
-  const shape=kind+"/"+(quality==="low"?"low":"normal");
-  const sksl=weatherSksl(kind,MASK,{low:quality==="low",shape:effect.shape,turbulent:effect.turbulence>0,patchy:effect.patches>0});
+  const mask=weatherMask(zones,layer.local?kind as typeof LOCAL_KINDS[number]:undefined);
+  const shape=JSON.stringify([kind,layer.local,quality==="low"]);
+  const sksl=weatherSksl(kind,mask,{low:quality==="low",shape:effect.shape,turbulent:effect.turbulence>0,patchy:effect.patches>0});
   return {kind,shape,sksl,uniforms};
  });
  if(!current())return;
@@ -28,7 +32,7 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
  if(!current())return;
  const keep=new Set<string>(),add:ReturnType<ReturnType<typeof buildEffect>["build"]>[]=[],updates=new Map<string,Uniform[]>();
  for(const plan of wanted){
-  const found=items.find(item=>isEffect(item)&&item.metadata[OWNER]===plan.shape);
+  const found=items.find(item=>isEffect(item)&&item.metadata[OWNER]===plan.shape&&item.sksl===plan.sksl);
   if(found&&isEffect(found)){
    keep.add(found.id);
    if(JSON.stringify(found.uniforms)!==JSON.stringify(plan.uniforms))updates.set(found.id,plan.uniforms);

@@ -1,0 +1,72 @@
+import {useEffect,useRef,useState} from "react";
+import OBR from "@owlbear-rodeo/sdk";
+import {useI18n} from "../../i18n";
+import type {ObrReadyState} from "../../core/obr/obrReady";
+import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
+import {ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,emptyZones,parseZones,parseZone,moveZone,type ZoneScene,type EnvironmentZone,type ZoneWeather,type ZoneLight} from "./zoneModel";
+import {writeZones} from "./zoneSceneService";
+export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
+ const {t}=useI18n(),tr=(key:string)=>t("environment.zones."+key);
+ const [state,setState]=useState<ZoneScene>(emptyZones),[draft,setDraft]=useState<EnvironmentZone|null>(null);
+ const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+ const [outlines,setOutlines]=useState(()=>localStorage.getItem(LOCAL_ZONE_OUTLINES)==="1");
+ const generation=useRef(0),saved=useRef("");
+ useEffect(()=>{
+  if(!obr.isAvailable||!obr.isReady)return;
+  let active=true,revision=0;
+  const refresh=async()=>{
+   const ticket=++revision,scene=generation.current;
+   try{
+    const ok=await OBR.scene.isReady();if(!active||ticket!==revision||scene!==generation.current)return;
+    setReady(ok);if(!ok)return;
+    const meta=await OBR.scene.getMetadata();if(!active||ticket!==revision||scene!==generation.current)return;
+    const next=parseZones(meta[ZONE_SCENE_KEY]),sig=JSON.stringify(next);
+    if(sig!==saved.current){saved.current=sig;setState(next);}
+   }catch{if(active)setStatus("failed");}
+  };
+  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setState(emptyZones());setDraft(null);setStatus("");void refresh();});
+  const offMeta=subscribeSceneMetadata(()=>void refresh());
+  void refresh();return()=>{active=false;generation.current++;offReady();offMeta();};
+ },[obr.isAvailable,obr.isReady]);
+ const save=async(change:(old:ZoneScene)=>ZoneScene|null)=>{
+  if(!ready||busy)return;
+  const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
+  setBusy(true);setStatus("");
+  try{
+   const next=await writeZones(current,change);
+   if(current()){if(next){setState(next);saved.current=JSON.stringify(next);setDraft(null);setStatus("save");}else setStatus("conflict");}
+  }catch{if(current())setStatus("failed");}finally{setBusy(false);}
+ };
+ const patch=(change:Partial<EnvironmentZone>)=>setDraft(old=>old?{...old,...change}:null);
+ const commit=()=>{
+  const edited=parseZone(draft);if(!edited){setStatus("failed");return;}
+  const original=state.zones.find(z=>z.id===edited.id);if(!original){setStatus("conflict");return;}
+  void save(old=>old.zones.some(z=>z.id===edited.id&&JSON.stringify(z)===JSON.stringify(original))?{...old,zones:old.zones.map(z=>z.id===edited.id?edited:z)}:null);
+ };
+ const toggleOutline=(checked:boolean)=>{try{localStorage.setItem(LOCAL_ZONE_OUTLINES,checked?"1":"0");setOutlines(checked);}catch{setStatus("failed");}};
+ return <section className="core-ws-surface core-ws-section">
+  <h2>{tr("title")}</h2><p>{tr("help")}</p>
+  <label><input type="checkbox" checked={outlines} onChange={event=>toggleOutline(event.target.checked)}/> {tr("bounds")}</label>
+  {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
+   {!state.zones.length&&<p>{tr("empty")}</p>}
+   {state.zones.map((zone,i)=><div key={zone.id} style={{padding:8,border:"1px solid var(--border, #777)",borderRadius:6,marginBottom:6}}>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}><strong>{i+1}. {zone.name}</strong><small>{tr(zone.shape.k)} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}</small></div>
+    {draft?.id===zone.id?<>
+     <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
+     <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
+     <label>{tr("weather")} <select value={draft.weather} onChange={e=>patch({weather:e.target.value as ZoneWeather})}>{(["inherit","none","rain","snow","fog"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     <label>{tr("light")} <select value={draft.light} onChange={e=>patch({light:e.target.value as ZoneLight})}>{(["inherit","neutral","dim","dark"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     <label>{tr("feather")} <input type="number" min={0} max={200} step={1} value={Number.isFinite(draft.feather)?draft.feather:""} onChange={e=>patch({feather:e.target.valueAsNumber})}/></label>
+     <button type="button" disabled={busy} onClick={commit}>{tr("save")}</button> <button type="button" disabled={busy} onClick={()=>setDraft(null)}>×</button>
+    </>:<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+     <button type="button" disabled={busy} onClick={()=>setDraft({...zone})}>{t("environment.zones.name")} / {tr("weather")} / {tr("light")}</button>
+     <button type="button" disabled={busy||i===0} title={tr("up")} onClick={()=>void save(old=>moveZone(old,zone.id,-1))}>↑</button>
+     <button type="button" disabled={busy||i===state.zones.length-1} title={tr("down")} onClick={()=>void save(old=>moveZone(old,zone.id,1))}>↓</button>
+     <button type="button" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,zones:old.zones.filter(z=>z.id!==zone.id)}));}}>{tr("delete")}</button>
+    </div>}
+   </div>)}
+  </>}
+  {status&&<p role="status">{status==="save"?t("environment.render.saved"):tr(status)}</p>}
+  <small>{tr("limit")}</small><p className="core-ws-muted">{tr("note")}</p>
+ </section>;
+}

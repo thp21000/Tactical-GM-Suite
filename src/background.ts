@@ -1,3 +1,4 @@
+import {setupEnvironmentZoneTool} from "./features/environment/environmentZoneTool";
 import {setupEnvironmentSolarBackground} from "./features/environment/environmentSolarBackground";
 import {setupEnvironmentCalendarSync} from "./features/environment/environmentCalendarSync";
 import {setupEnvironmentBackground} from "./features/environment/environmentBackground";
@@ -39,3 +40,5 @@ setupEnvironmentBackground();
 setupEnvironmentCalendarSync();
 
 setupEnvironmentSolarBackground();
+
+setupEnvironmentZoneTool();
