@@ -1,3 +1,5 @@
+import {Shield,Check} from "lucide-react";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import type {ObrReadyState} from "../../core/obr/obrReady";
@@ -38,14 +40,15 @@ export function EnvironmentFogCompatibility({obr,gm}:{obr:ObrReadyState;gm:boole
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  return <section className="core-ws-surface core-ws-section">
-  <h2>{tr("title")}</h2><p>{tr("help")}</p>
+  <h2><Shield size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   {!ready?<p>{t("environment.render.noScene")}</p>:<>
    <p role="status">{tr(!signals.known?"unknown":protectFog(mode,signals)?"protected":"normal")}</p>
    {gm&&<>
     <label>{tr("mode")} <select value={draft} onChange={e=>setDraft(e.target.value as FogCompatibility)}><option value="auto">{tr("auto")}</option><option value="external">{tr("external")}</option></select></label>
-    <button type="button" disabled={busy} onClick={()=>void save()}>{tr("apply")}</button>
+    <button type="button" disabled={busy} className="env-primary" onClick={()=>void save()}><Check size={14}/>{tr("apply")}</button>
+    <EnvironmentDisclosure label={t("environment.ui.details")}>
     {signals.known&&<dl><dt>{tr("walls")}</dt><dd>{signals.walls}</dd><dt>{tr("lights")}</dt><dd>{signals.lights}</dd><dt>{tr("fog")}</dt><dd>{signals.fog?"✓":"—"}</dd></dl>}
-    <p>{tr("instructions")}</p><p>{tr("overlay")}</p>
+    <p>{tr("instructions")}</p><p>{tr("overlay")}</p></EnvironmentDisclosure>
    </>}
   </>}
   {status&&<p role="status">{tr(status)}</p>}<p className="core-ws-muted">{tr("note")}</p>

@@ -1,3 +1,10 @@
+import {CloudSun,Map,Eye,Library,Settings2,CalendarDays,ArrowRight} from "lucide-react";
+import {SectionTabs} from "../../shared/components/SectionTabs";
+import {useRememberedChoice} from "../../shared/hooks/useRememberedUi";
+import {EnvironmentOverview} from "./EnvironmentOverview";
+import {EnvironmentLocalSettings} from "./EnvironmentLocalSettings";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
+import "./environmentWorkspace.css";
 import {useEffect,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS} from "../../core/constants/ids";
@@ -20,11 +27,17 @@ import {EnvironmentSolarPanel} from "./EnvironmentSolarPanel";
 import {defaultSolarHours} from "./solarModel";
 import {EnvironmentWeatherPanel} from "./EnvironmentWeatherPanel";
 
+const VIEWS=["scene","map","vision","ambiences","settings"] as const;
+type View=typeof VIEWS[number];
+const TAB_ICONS={scene:CloudSun,map:Map,vision:Eye,ambiences:Library,settings:Settings2};
 export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const {t,language}=useI18n();
  const {moduleStates,gameSystem}=useAppPreferences();
  const enabled=moduleStates[MODULE_IDS.CALENDAR]===true;
- const [gm,setGm]=useState(!obr.isAvailable);
+ const [gm,setGm]=useState(!obr.isAvailable),[roleKnown,setRoleKnown]=useState(!obr.isAvailable);
+ const [savedView,setView]=useRememberedChoice<View>("environment/view","scene",VIEWS);
+ const views=gm?VIEWS:VIEWS.filter(v=>v==="scene"||v==="vision"||v==="settings");
+ const view=views.includes(savedView)?savedView:"scene";
  const [preview,setPreview]=useState<ClimatePreview|null>(null);
  const [status,setStatus]=useState("loading");
  const [sense,setSense]=useState<VisionSense>("normal");
@@ -32,16 +45,16 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const [distance,setDistance]=useState(30),[range,setRange]=useState(60);
  const [wall,setWall]=useState(false),[blind,setBlind]=useState(false),[magical,setMagical]=useState(false);
  useEffect(()=>{
-  if(!obr.isAvailable){setGm(true);return;}
-  setGm(false);if(!obr.isReady)return;
+  if(!obr.isAvailable){setGm(true);setRoleKnown(true);return;}
+  setGm(false);setRoleKnown(false);if(!obr.isReady)return;
   let active=true,revision=0;
-  const off=subscribePlayerChange(player=>{revision++;if(active)setGm(player.role==="GM");});
-  void OBR.player.getRole().then(role=>{if(active&&revision===0)setGm(role==="GM");}).catch(()=>undefined);
+  const off=subscribePlayerChange(player=>{revision++;if(active){setGm(player.role==="GM");setRoleKnown(true);}});
+  void OBR.player.getRole().then(role=>{if(active&&revision===0){setGm(role==="GM");setRoleKnown(true);}}).catch(()=>undefined);
   return()=>{active=false;off();};
  },[obr.isAvailable,obr.isReady]);
  useEffect(()=>{
   setPreview(null);
-  if(!gm||!enabled)return;
+  if(!gm||!enabled||(view!=="scene"&&view!=="vision"))return;
   let active=true,revision=0,timer:ReturnType<typeof setTimeout>|undefined;
   const refresh=()=>{
    const request=++revision;if(timer!==undefined)clearTimeout(timer);
@@ -50,7 +63,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
   setStatus("loading");refresh();
   const off=subscribeCalendarProjectUpdates(refresh);
   return()=>{active=false;off();if(timer!==undefined)clearTimeout(timer);};
- },[gm,enabled,language]);
+ },[gm,enabled,language,view]);
  const derived=preview?deriveEnvironment(preview.climate,defaultSolarHours(preview.climate.seasonId)):null;
  const light=manualLight==="auto"?derived?.light??"dark":manualLight;
  const senses:VisionSense[]=gameSystem==="PF2E"?["normal","lowLight","darkvision","greaterDarkvision"]:gameSystem==="DND5E"?["normal","darkvision"]:["normal"];
@@ -58,19 +71,18 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const result=evaluateVision({system:gameSystem,sense:activeSense,light,distance,range,blocked:wall,blinded:blind,magicalDarkness:magical});
  const clock=preview?String(preview.climate.hour).padStart(2,"0")+":"+String(preview.climate.minute).padStart(2,"0"):"";
  const unknown=t("environment.unknown");
- return <div className="core-ws">
-  <header className="core-ws-heading"><div><h1>{t("dashboard.nav.environment")}</h1><p>{t("environment.preview")}</p></div></header>
-  {gm&&<EnvironmentAmbiencePanel obr={obr} calendarEnabled={enabled}/>}
-  <EnvironmentContextPanel obr={obr} gm={gm}/>
-  <EnvironmentFogCompatibility obr={obr} gm={gm}/>
-  <EnvironmentWeatherPanel obr={obr} gm={gm} suggested={derived?.effects??[]} calendarEnabled={enabled}/>
-  <EnvironmentSolarPanel obr={obr} gm={gm} calendarEnabled={enabled} preview={preview}/>
-  {gm&&<EnvironmentZonesPanel obr={obr}/>}
-  <EnvironmentFxPanel obr={obr} gm={gm}/>
-  {gm&&<EnvironmentLightsPanel obr={obr}/> }
-  <EnvironmentVisionProfiles obr={obr} gm={gm} system={gameSystem}/>
-  {!gm?<p role="status">{t("environment.gmOnly")}</p>:<>
-  <section className="core-ws-surface core-ws-section"><h2>{t("environment.calendar")}</h2>
+ return <div className="core-ws environment-ws" data-ui-scroll-view={view}>
+  <header className="core-ws-heading"><div><h1>{t("dashboard.nav.environment")}</h1><p>{t("environment.ui.subtitle")}</p></div><CloudSun size={22} aria-hidden="true"/></header>
+  {!roleKnown?<p role="status">{t("environment.loading")}</p>:<>
+   <SectionTabs<View> className="env-tabs" label={t("environment.ui.sections")} value={view} items={views.map(id=>{const Icon=TAB_ICONS[id];return {id,label:t("environment.ui."+id),icon:<Icon size={15}/>};})} onChange={setView}/>
+   {view==="scene"&&<>
+    <EnvironmentOverview obr={obr} gm={gm}/>
+    {gm&&<>
+     <button type="button" className="core-ws-tool" onClick={()=>setView("ambiences")}><span className="core-ws-tool-icon"><Library size={19}/></span><span className="core-ws-tool-copy"><strong>{t("environment.ui.quickAmbience")}</strong><small>{t("environment.ui.quickAmbienceHelp")}</small></span><ArrowRight size={15} className="core-ws-arrow"/></button>
+     <EnvironmentWeatherPanel obr={obr} gm={gm} suggested={derived?.effects??[]} calendarEnabled={enabled}/>
+     <EnvironmentSolarPanel obr={obr} gm={gm} calendarEnabled={enabled} preview={preview}/>
+     <EnvironmentFxPanel obr={obr} gm={gm}/>
+  <section className="core-ws-surface core-ws-section"><h2><CalendarDays size={16} aria-hidden="true"/>{t("environment.calendar")}</h2>
    {!enabled?<p>{t("environment.disabled")}</p>:!preview||!derived?<p role="status">{t("environment."+status)}</p>:<dl>
     <dt>{t("environment.time")}</dt><dd>{clock}</dd>
     <dt>{t("environment.season")}</dt><dd>{preview.season??unknown}</dd>
@@ -83,7 +95,17 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
     <dt>{t("environment.effects")}</dt><dd>{derived.effects.map(effect=>t("environment.effect."+effect)).join(", ")||t("environment.none")}</dd>
    </dl>}
   </section>
-  <section className="core-ws-surface core-ws-section"><h2>{t("environment.vision")}</h2>
+
+    </>}
+   </>}
+   {view==="map"&&gm&&<>
+    <p className="env-page-help">{t("environment.ui.mapHelp")}</p>
+    <EnvironmentZonesPanel obr={obr}/>
+    <EnvironmentLightsPanel obr={obr}/>
+   </>}
+   {view==="vision"&&<>
+    <EnvironmentVisionProfiles obr={obr} gm={gm} system={gameSystem}/>
+    {gm&&<section className="core-ws-surface core-ws-section"><EnvironmentDisclosure label={t("environment.ui.simulator")}>
    {gameSystem==="GENERIC"&&<p>{t("environment.generic")}</p>}
    <label>{t("environment.sense")} <select value={activeSense} onChange={event=>setSense(event.target.value as VisionSense)}>{senses.map(value=><option key={value} value={value}>{t("environment.sense."+value)}</option>)}</select></label>
    <label>{t("environment.targetLight")} <select value={manualLight} onChange={event=>setManualLight(event.target.value as LightLevel|"auto")}><option value="auto" disabled={!derived}>{t("environment.calendar")}</option>{(["bright","dim","dark"] as const).map(value=><option key={value} value={value}>{t("environment.light."+value)}</option>)}</select></label>
@@ -94,8 +116,17 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
    <label><input type="checkbox" checked={magical} onChange={event=>setMagical(event.target.checked)}/> {t("environment.magical")}</label>
    <p role="status"><strong>{t("environment.result")} : {t("environment.result."+result.visibility)}</strong> · {t("environment."+result.render)}</p></>}
    <p className="core-ws-muted">{t("environment.override")}</p>
-  </section>
-  <p className="core-ws-muted">{t("environment.smoke")}</p>
+  </EnvironmentDisclosure></section>}
+   </>}
+   {view==="ambiences"&&gm&&<>
+    <EnvironmentAmbiencePanel obr={obr} calendarEnabled={enabled}/>
+    <EnvironmentContextPanel obr={obr} gm={gm}/>
+   </>}
+   {view==="settings"&&<>
+    <EnvironmentLocalSettings/>
+    <EnvironmentFogCompatibility obr={obr} gm={gm}/>
+   </>}
+   {gm&&<p className="env-footer-note">{t("environment.ui.saveBeforeTab")}</p>}
   </>}
  </div>;
 }

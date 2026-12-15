@@ -1,3 +1,6 @@
+import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload} from "lucide-react";
+import {SectionTabs} from "../../shared/components/SectionTabs";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
@@ -56,23 +59,25 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
  const download=()=>void run(async current=>{if(!current())return;const blob=new Blob([JSON.stringify(library,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="tgm-ambiances.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
  const upload=(file:File)=>void run(async current=>{if(file.size>MAX_AMBIENCE_BYTES)throw Error("size");const incoming=parseAmbienceLibrary(JSON.parse(await file.text()));if(!current()||!window.confirm(tr("importConfirm")))return;saveLocal(mergeAmbiences(library,incoming,()=>crypto.randomUUID()),current);});
  return <section className="core-ws-surface core-ws-section">
-  <h2>{tr("title")}</h2><p>{tr("help")}</p>
-  <div style={{display:"flex",gap:6}}>{(["builtin","personal"] as const).map(s=><button type="button" key={s} disabled={busy} aria-pressed={source===s} onClick={()=>{setSource(s);setId("");}}>{tr(s)} ({s==="builtin"?BUILTIN_AMBIENCES.length:library.presets.length})</button>)}</div>
+  <h2><Library size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
+  <SectionTabs<"builtin"|"personal"> label={tr("title")} value={source} items={([{id:"builtin",label:tr("builtin")+" ("+BUILTIN_AMBIENCES.length+")"},{id:"personal",label:tr("personal")+" ("+library.presets.length+")"}] as const)} onChange={s=>{if(!busy){setSource(s);setId("");}}}/> 
   <label>{tr("category")} <select value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value);setId("");}}><option value="">{tr("all")}</option>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
   <label>{tr("choose")} <select disabled={busy} value={preset?.id??""} onChange={e=>select(e.target.value)}><option value="">{tr("choose")}</option>{list.map(p=><option key={p.id} value={p.id}>{source==="builtin"?tr(p.name):p.name}</option>)}</select></label>
-  {preset&&<p>{preset.weather.kinds.map(k=>t("environment.effect."+k)).join(", ")||t("environment.none")} · {String(Math.floor(preset.solar.minute/60)).padStart(2,"0")}:{String(preset.solar.minute%60).padStart(2,"0")} {preset.zoneStyle?.fx?.fluid&&preset.zoneStyle.fx.fluid!=="none"?" · "+t("environment.fx."+preset.zoneStyle.fx.fluid):""}</p>}
+  {preset&&<p className="env-status">{preset.weather.kinds.map(k=>t("environment.effect."+k)).join(", ")||t("environment.none")} · {String(Math.floor(preset.solar.minute/60)).padStart(2,"0")}:{String(preset.solar.minute%60).padStart(2,"0")} {preset.zoneStyle?.fx?.fluid&&preset.zoneStyle.fx.fluid!=="none"?" · "+t("environment.fx."+preset.zoneStyle.fx.fluid):""}</p>}
   <label>{tr("zone")} <select value={zone} disabled={busy||!ready} onChange={e=>setZone(e.target.value)}><option value="">{tr("noZone")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
   <label><input type="checkbox" checked={follow&&calendarEnabled} disabled={!calendarEnabled||busy} onChange={e=>setFollow(e.target.checked)}/> {tr("follow")}</label>
-  <button type="button" disabled={busy||!ready||!preset} onClick={apply}>{tr("apply")}</button>
+  <button type="button" disabled={busy||!ready||!preset} className="env-primary" onClick={apply}><Check size={14}/>{tr("apply")}</button>
+  <EnvironmentDisclosure label={t("environment.ui.manageAmbiences")}>
   <label>{tr("name")} <input maxLength={80} disabled={busy} value={name} onChange={e=>setName(e.target.value)}/></label>
   <label>{tr("category")} <select value={category} disabled={busy} onChange={e=>setCategory(e.target.value as AmbienceCategory)}>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
-  <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-   <button type="button" disabled={busy||!ready||!name.trim()} onClick={capture}>{tr("capture")}</button>
-   <button type="button" disabled={busy||!preset||!room} onClick={copy}>{tr("copy")}</button>
-   {source==="personal"&&<><button type="button" disabled={busy||!preset||!name.trim()} onClick={rename}>{tr("rename")}</button><button type="button" disabled={busy||!preset} onClick={remove}>{tr("delete")}</button></>}
-   <button type="button" disabled={busy||!room} onClick={download}>{tr("export")}</button><button type="button" disabled={busy||!room} onClick={()=>input.current?.click()}>{tr("import")}</button>
+  <div className="core-ws-actions">
+   <button type="button" disabled={busy||!ready||!name.trim()} className="env-primary" onClick={capture}><Save size={14}/>{tr("capture")}</button>
+   <button type="button" disabled={busy||!preset||!room} onClick={copy}><Copy size={14}/>{tr("copy")}</button>
+   {source==="personal"&&<><button type="button" disabled={busy||!preset||!name.trim()} onClick={rename}><Pencil size={14}/>{tr("rename")}</button><button type="button" disabled={busy||!preset} className="core-ws-danger" onClick={remove}><Trash2 size={14}/>{tr("delete")}</button></>}
+  </div></EnvironmentDisclosure>
+  <div className="env-transfer core-ws-actions"><button type="button" className="core-ws-icon-button" disabled={busy||!room} title={tr("export")} aria-label={tr("export")} onClick={download}><Download size={16}/></button><button type="button" className="core-ws-icon-button" disabled={busy||!room} title={tr("import")} aria-label={tr("import")} onClick={()=>input.current?.click()}><Upload size={16}/></button>
    <input ref={input} hidden type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)upload(f);}}/>
   </div>
-  {status&&<p role="status">{tr(status)}</p>}<p className="core-ws-muted">{tr("note")}</p>
+  {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("note")}</p></EnvironmentDisclosure>
  </section>;
 }

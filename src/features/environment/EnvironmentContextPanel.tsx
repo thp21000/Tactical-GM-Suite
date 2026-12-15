@@ -1,3 +1,5 @@
+import {Workflow,Save} from "lucide-react";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
@@ -48,13 +50,15 @@ export function EnvironmentContextPanel({obr,gm}:{obr:ObrReadyState;gm:boolean})
   catch{if(current())setStatus("error");}finally{lock.current=false;setBusy(false);}
  };
  return <section className="core-ws-surface core-ws-section">
-  <h2>{tr("title")}</h2><p role="status">{active?tr("active")+" : "+tr(active.slot):tr("base")}</p>
+  <h2><Workflow size={16} aria-hidden="true"/>{tr("title")}</h2><p role="status">{active?tr("active")+" : "+tr(active.slot):tr("base")}</p>
   {active&&<small>{tr("baseSettings")}</small>}
   {gm&&<><p>{tr("help")}</p>{!ready?<p>{t("environment.render.noScene")}</p>:<>
    {config&&config.owner!==self&&<p>{tr("otherOwner")}</p>}
+   <EnvironmentDisclosure label={t("environment.ui.contextConfigure")}>
    {CONTEXT_SLOTS.map(slot=><label key={slot}>{tr(slot)} <select disabled={busy} value={slots[slot]??""} onChange={e=>{const value=e.target.value;setSlots(old=>{const next={...old};if(value)next[slot]=value;else delete next[slot];return next;});}}><option value="">{tr("none")}</option>{presets.map(p=><option key={p.id} value={p.id}>{p.id.startsWith("builtin-")?t("environment.ambiences."+p.name):p.name}</option>)}{slots[slot]&&!presets.some(p=>p.id===slots[slot])&&<option value={slots[slot]}>{tr("missing")}</option>}</select></label>)}
    <label>{tr("tavernSelect")} <select value={tavernId} disabled={busy} onChange={e=>setTavernId(e.target.value)}><option value="">{tr("none")}</option>{taverns.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}{tavernId&&!taverns.some(x=>x.id===tavernId)&&<option value={tavernId}>{tr("missing")}</option>}</select></label>
-   <button type="button" disabled={busy||!self||!!slots.tavern&&!tavernId} onClick={()=>void save()}>{tr("save")}</button>
-  </>}{status&&<p role="status">{tr(status)}</p>}<p className="core-ws-muted">{tr("note")}</p></>}
+   <button type="button" disabled={busy||!self||!!slots.tavern&&!tavernId} className="env-primary" onClick={()=>void save()}><Save size={14}/>{tr("save")}</button>
+   </EnvironmentDisclosure>
+  </>}{status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("note")}</p></EnvironmentDisclosure></>}
  </section>;
 }

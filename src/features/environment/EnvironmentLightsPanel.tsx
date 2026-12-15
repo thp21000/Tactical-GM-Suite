@@ -1,3 +1,5 @@
+import {Lightbulb,Link,Eye,Pencil,Save,Trash2,X} from "lucide-react";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
@@ -64,13 +66,13 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
  };
  const numeric=(key:"bright"|"outer"|"direction"|"coneAngle"|"intensity",min:number,max:number,step=1)=>draft?<label>{tr(key)} <input type="number" min={min} max={max} step={step} value={Number.isFinite(draft[key])?draft[key]:""} onChange={e=>patch({[key]:e.target.valueAsNumber})}/></label>:null;
  return <section className="core-ws-surface core-ws-section">
-  <h2>{tr("title")}</h2><p>{tr("help")}</p>
+  <h2><Lightbulb size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
-   <div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" disabled={busy} onClick={()=>void selected("attach")}>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}>{tr("probe")}</button></div>
+   <div className="core-ws-actions"><button type="button" disabled={busy} className="env-primary" onClick={()=>void selected("attach")}><Link size={14}/>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}><Eye size={14}/>{tr("probe")}</button></div>
    {probe&&<p role="status">{tr("probeResult")} : <strong>{probe.light==="dark"?tr("noArtificial"):t("environment.light."+probe.light)}</strong> · {tr("scale")}: {probe.scale} · {tr("probeSkipped")}: {probe.skipped}</p>}
    {!state.lights.length&&<p>{tr("empty")}</p>}
-   {state.lights.map(l=><div key={l.id} style={{padding:8,border:"1px solid var(--border,#777)",borderRadius:6,marginBottom:6}}>
-    <strong>{l.name}</strong> · <small>{tr(l.anchor.kind==="fixed"?"fixed":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}</small>
+   {state.lights.map(l=><div key={l.id} className="env-item" data-editing={draft?.id===l.id}>
+    <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}</small></div>
     {draft?.id===l.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label>{tr("preset")} <select value="" onChange={e=>{const key=e.target.value as LightPreset;if(Object.prototype.hasOwnProperty.call(LIGHT_PRESETS,key))setDraft(old=>old?applyLightPreset(old,key):null);}}><option value="">—</option>{Object.keys(LIGHT_PRESETS).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select></label>
@@ -83,10 +85,10 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
      {numeric("intensity",0,100)}
      <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>
-     <button type="button" disabled={busy} onClick={commit}>{tr("save")}</button> <button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}>{tr("cancel")}</button>
-    </>:<div style={{display:"flex",gap:6}}><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setDraft({...l});}}>{tr("edit")}</button><button type="button" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}>{tr("delete")}</button></div>}
+     <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={commit}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}><X size={14}/>{tr("cancel")}</button></div>
+    </>:<div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setDraft({...l});}}><Pencil size={14}/>{tr("edit")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
    </div>)}
   </>}
-  {status&&<p role="status">{tr(status)}</p>}<small>{tr("limit")}</small><p className="core-ws-muted">{tr("note")}</p>
+  {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("limit")}</p><p>{tr("note")}</p></EnvironmentDisclosure>
  </section>;
 }

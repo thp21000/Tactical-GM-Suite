@@ -1,3 +1,5 @@
+import {Eye,Save,MousePointer2} from "lucide-react";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
@@ -69,14 +71,14 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const patchTemporary=(p:Partial<TemporaryVision>)=>setDraft(old=>old?.temporary?{...old,temporary:{...old.temporary,...p}}:old);
  const conditionLabels=(ids:string[])=>ids.length?ids.map(id=>tr("conditions."+id)).join(", "):tr("noConditions");
  return <section className="core-ws-surface core-ws-section">
-  <h2>{tr("title")}</h2>
+  <h2><Eye size={16} aria-hidden="true"/>{tr("title")}</h2>
   {!gm?<><p>{tr("own")}</p>{!tokens.length&&<p>{tr("noOwn")}</p>}{tokens.map(token=><p key={token.id}><strong>{token.name}</strong> · {t("environment.sense."+token.profile.sense)}{system==="DND5E"&&token.profile.sense==="darkvision"?" · "+token.profile.range+" "+t("environment.lights."+token.profile.unit):""}{token.profile.blinded?" · "+tr("blind"):""}<small style={{display:"block"}}>{tr("statEffects")} : {conditionLabels(visualConditions(system,token.conditions).ids)}</small></p>)}</>:<>
    <p>{tr("help")}</p>
    {!scene?<p>{t("environment.render.noScene")}</p>:<>
     <label>{tr("ambient")} <select value={ambientDraft} onChange={e=>setAmbientDraft(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?tr(x):light(x)}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void saveAmbient()}>{tr("ambientSave")}</button>
     <label>{tr("observer")} <select disabled={busy} value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
-    <button type="button" disabled={busy} onClick={()=>void chooseMap()}>{tr("selected")}</button>
+    <button type="button" disabled={busy} onClick={()=>void chooseMap()}><MousePointer2 size={14}/>{tr("selected")}</button>
     {source&&draft&&<>
      {!source.configured&&<small>{tr("default")}</small>}
      <label>{t("environment.sense")} <select value={draft.sense} disabled={busy} onChange={e=>patch({sense:e.target.value as VisionProfile["sense"]})}>{sensesFor(system).map(x=><option key={x} value={x}>{t("environment.sense."+x)}</option>)}</select></label>
@@ -87,6 +89,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <label><input type="checkbox" checked={draft.blinded} onChange={e=>patch({blinded:e.target.checked})}/> {tr("blind")}</label>
      <p><strong>{tr("statEffects")}</strong> : {conditionLabels(sourceEffects?.state.ids??[])}</p>
      {sourceEffects&&<p>{tr("effectiveSense")} : {t("environment.sense."+sourceEffects.effective.sense)}{sourceEffects.effective.blinded?" · "+tr("conditions.blinded"):""}{source.profile.temporary?" · "+tr(sourceEffects.temporaryActive?"temporaryActive":"temporaryInactive"):""}</p>}
+     <EnvironmentDisclosure label={t("environment.ui.temporaryVision")}>
      <label><input type="checkbox" checked={!!draft.temporary} disabled={busy} onChange={e=>patch({temporary:e.target.checked?{sense:draft.sense,range:draft.range,unit:draft.unit}:undefined})}/> {tr("temporaryEnabled")}</label>
      {draft.temporary&&<>
       <label>{tr("temporary")} <select value={draft.temporary.sense} disabled={busy} onChange={e=>patchTemporary({sense:e.target.value as TemporaryVision["sense"]})}>{sensesFor(system).map(x=><option key={x} value={x}>{t("environment.sense."+x)}</option>)}</select></label>
@@ -97,7 +100,9 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
       <label>{tr("temporaryLink")} <select value={draft.temporary.conditionInstanceId??""} onChange={e=>patchTemporary({conditionInstanceId:e.target.value||undefined})}><option value="">{tr("temporaryManual")}</option>{draft.temporary.conditionInstanceId&&!source.conditions.some(c=>c.id===draft.temporary?.conditionInstanceId)&&<option value={draft.temporary.conditionInstanceId}>{tr("temporaryInactive")}</option>}{source.conditions.map(c=><option key={c.id} value={c.id}>{t("stats.conditions.catalog."+c.conditionId)}</option>)}</select></label>
       <small>{tr("temporaryHelp")}</small>
      </>}
-     <div style={{display:"flex",gap:6}}><button type="button" disabled={busy} onClick={()=>void save()}>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>void save(true)}>{tr("reset")}</button></div>
+     </EnvironmentDisclosure>
+     <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={()=>void save()}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>void save(true)}>{tr("reset")}</button></div>
+     <h3 className="env-subheading">{t("environment.ui.diagnosis")}</h3>
      <label>{tr("target")} <select value={destination?.id===source.id?"":destination?.id??""} onChange={e=>setTarget(e.target.value)}><option value="">{tr("choose")}</option>{tokens.filter(x=>x.id!==source.id).map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
      {targetEffects&&<p>{tr("conditionsTarget")} : {conditionLabels(targetEffects.ids)}</p>}
      {targetEffects?.invisible&&<label><input type="checkbox" checked={seeInvisible} onChange={e=>setSeeInvisible(e.target.checked)}/> {tr("seeInvisible")}</label>}
@@ -105,7 +110,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      {!!targetEffects?.relative.length&&<p>{tr("relativeNote")}</p>}
      <label><input type="checkbox" checked={magic} onChange={e=>setMagic(e.target.checked)}/> {tr("magic")}</label>
     </>}
-    {diagnosis&&<div role="status"><dl>
+    {diagnosis&&<div role="status" className="env-item"><dl>
      <dt>{tr("distance")}</dt><dd>{!Number.isFinite(diagnosis.distance)?tr("unknown"):feet===undefined?Math.round(diagnosis.distance)+" px":Math.round(feet*100)/100+" ft"}</dd>
      <dt>{tr("ambient")}</dt><dd>{light(diagnosis.ambient)}</dd>
      <dt>{tr("artificial")}</dt><dd>{light(diagnosis.artificial)}{diagnosis.skipped>0?" · "+tr("skipped")+": "+diagnosis.skipped:""}</dd>

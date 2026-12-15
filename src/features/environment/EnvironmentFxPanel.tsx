@@ -1,9 +1,11 @@
+import {Sparkles,Play,Square} from "lucide-react";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {FX_EVENT_KEY,LOCAL_FX_REDUCE,EVENT_KINDS,parseEvent,eventTime,type EnvironmentEvent} from "./environmentFxModel";
+import {FX_EVENT_KEY,EVENT_KINDS,parseEvent,eventTime,type EnvironmentEvent} from "./environmentFxModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
 import {writeEvent} from "./environmentFxService";
 export function EnvironmentFxPanel({obr,gm}:{obr:ObrReadyState;gm:boolean}){
@@ -11,13 +13,7 @@ export function EnvironmentFxPanel({obr,gm}:{obr:ObrReadyState;gm:boolean}){
  const [zones,setZones]=useState<ZoneScene>(emptyZones),[event,setEvent]=useState<EnvironmentEvent|null>(null);
  const [kind,setKind]=useState<EnvironmentEvent["kind"]>("mist"),[zone,setZone]=useState(""),[duration,setDuration]=useState(15),[intensity,setIntensity]=useState(60);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[now,setNow]=useState(Date.now);
- const [reduce,setReduce]=useState(()=>{try{return localStorage.getItem(LOCAL_FX_REDUCE)==="1";}catch{return false;}});
- const [systemReduce,setSystemReduce]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
  const epoch=useRef(0),role=useRef(gm);role.current=gm;
- useEffect(()=>{
-  const media=window.matchMedia("(prefers-reduced-motion: reduce)"),refresh=()=>setSystemReduce(media.matches);
-  media.addEventListener("change",refresh);return()=>media.removeEventListener("change",refresh);
- },[]);
  useEffect(()=>{
   if(!event)return;setNow(Date.now());const end=event.start+event.duration*1000;
   if(end<=Date.now()||event.start>Date.now()+5000)return;
@@ -47,11 +43,8 @@ export function EnvironmentFxPanel({obr,gm}:{obr:ObrReadyState;gm:boolean}){
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const phase=eventTime(event,now),activeZones=zones.zones.filter(z=>z.enabled),zoneMissing=!!event?.zoneId&&!activeZones.some(z=>z.id===event.zoneId);
- const toggleReduce=(value:boolean)=>{try{localStorage.setItem(LOCAL_FX_REDUCE,value?"1":"0");setReduce(value);}catch{setStatus("error");}};
  return <section className="core-ws-surface core-ws-section">
-  <h2>{tr("title")}</h2><p>{tr("help")}</p>
-  <label><input type="checkbox" checked={reduce} onChange={e=>toggleReduce(e.target.checked)}/> {tr("reduce")}</label>
-  {systemReduce&&<p>{tr("systemReduce")}</p>}
+  <h2><Sparkles size={16} aria-hidden="true"/>{t("environment.ui.events")}</h2>
   {!ready?<p>{t("environment.render.noScene")}</p>:<>
    <p role="status">{event&&phase.active?<><strong>{tr(event.kind)}</strong> · {tr("remaining")} : {Math.ceil(phase.remaining)} s {zoneMissing&&<small>{tr("disabledZone")}</small>}</>:tr("inactive")}</p>
    {gm&&<>
@@ -59,9 +52,9 @@ export function EnvironmentFxPanel({obr,gm}:{obr:ObrReadyState;gm:boolean}){
     <label>{tr("scope")} <select disabled={busy} value={zone} onChange={e=>setZone(e.target.value)}><option value="">{tr("scene")}</option>{activeZones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{zone&&!activeZones.some(z=>z.id===zone)&&<option value={zone} disabled>{tr("disabledZone")}</option>}</select></label>
     <label>{tr("duration")} <input type="number" min={3} max={60} step={1} value={Number.isFinite(duration)?duration:""} onChange={e=>setDuration(e.target.valueAsNumber)}/></label>
     <label>{tr("intensity")} <input type="range" min={0} max={100} value={intensity} onChange={e=>setIntensity(e.target.valueAsNumber)}/> {intensity}%</label>
-    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" disabled={busy||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}>{tr("launch")}</button><button type="button" disabled={busy||!event||!phase.active} onClick={()=>void send(true)}>{tr("stop")}</button></div>
+    <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}><Play size={14}/>{tr("launch")}</button><button type="button" disabled={busy||!event||!phase.active} onClick={()=>void send(true)}><Square size={14}/>{tr("stop")}</button></div>
    </>}
   </>}
-  {status&&<p role="status">{tr(status)}</p>}<p className="core-ws-muted">{tr("note")}</p>
+  {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("note")}</p></EnvironmentDisclosure>
  </section>;
 }

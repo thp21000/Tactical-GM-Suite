@@ -1,3 +1,5 @@
+import {Layers,Pencil,Trash2,ArrowUp,ArrowDown,Save,X} from "lucide-react";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
@@ -48,12 +50,12 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
  };
  const toggleOutline=(checked:boolean)=>{try{localStorage.setItem(LOCAL_ZONE_OUTLINES,checked?"1":"0");setOutlines(checked);}catch{setStatus("failed");}};
  return <section className="core-ws-surface core-ws-section">
-  <h2>{tr("title")}</h2><p>{tr("help")}</p>
+  <h2><Layers size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   <label><input type="checkbox" checked={outlines} onChange={event=>toggleOutline(event.target.checked)}/> {tr("bounds")}</label>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
    {!state.zones.length&&<p>{tr("empty")}</p>}
-   {state.zones.map((zone,i)=><div key={zone.id} style={{padding:8,border:"1px solid var(--border, #777)",borderRadius:6,marginBottom:6}}>
-    <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}><strong>{i+1}. {zone.name}</strong><small>{tr(zone.shape.k)} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
+   {state.zones.map((zone,i)=><div key={zone.id} className="env-item" data-editing={draft?.id===zone.id}>
+    <div className="env-item-heading"><strong>{i+1}. {zone.name}</strong><small>{tr(zone.shape.k)} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
     {draft?.id===zone.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
@@ -68,16 +70,16 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
       <label>{fxLabel("direction")} <input type="number" min={0} max={359} step={1} value={Number.isFinite(draft.fx.direction)?draft.fx.direction:""} onChange={e=>patchFx({direction:e.target.valueAsNumber})}/></label></>}
      </>}
      <label>{tr("feather")} <input type="number" min={0} max={200} step={1} value={Number.isFinite(draft.feather)?draft.feather:""} onChange={e=>patch({feather:e.target.valueAsNumber})}/></label>
-     <button type="button" disabled={busy} onClick={commit}>{tr("save")}</button> <button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}>×</button>
-    </>:<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-     <button type="button" disabled={busy} onClick={()=>{editBase.current=zone;setDraft({...zone});}}>{t("environment.zones.name")} / {tr("weather")} / {tr("light")}</button>
-     <button type="button" disabled={busy||i===0} title={tr("up")} onClick={()=>void save(old=>moveZone(old,zone.id,-1))}>↑</button>
-     <button type="button" disabled={busy||i===state.zones.length-1} title={tr("down")} onClick={()=>void save(old=>moveZone(old,zone.id,1))}>↓</button>
-     <button type="button" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,zones:old.zones.filter(z=>z.id!==zone.id)}));}}>{tr("delete")}</button>
+     <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={commit}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}><X size={14}/>{t("environment.lights.cancel")}</button></div>
+    </>:<div className="core-ws-actions">
+     <button type="button" disabled={busy} onClick={()=>{editBase.current=zone;setDraft({...zone});}}><Pencil size={14}/>{t("environment.lights.edit")}</button>
+     <button type="button" disabled={busy||i===0} className="core-ws-icon-button" aria-label={tr("up")} title={tr("up")} onClick={()=>void save(old=>moveZone(old,zone.id,-1))}><ArrowUp size={14}/></button>
+     <button type="button" disabled={busy||i===state.zones.length-1} className="core-ws-icon-button" aria-label={tr("down")} title={tr("down")} onClick={()=>void save(old=>moveZone(old,zone.id,1))}><ArrowDown size={14}/></button>
+     <button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,zones:old.zones.filter(z=>z.id!==zone.id)}));}}><Trash2 size={14}/>{tr("delete")}</button>
     </div>}
    </div>)}
   </>}
   {status&&<p role="status">{status==="save"?t("environment.render.saved"):tr(status)}</p>}
-  <small>{tr("limit")}</small><p className="core-ws-muted">{tr("note")}</p>
+  <EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("limit")}</p><p>{tr("note")}</p></EnvironmentDisclosure>
  </section>;
 }
