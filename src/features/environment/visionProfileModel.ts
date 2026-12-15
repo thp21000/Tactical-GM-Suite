@@ -1,0 +1,46 @@
+import {evaluateVision,type VisionSystem,type VisionSense,type LightLevel,type VisionResult} from "./environmentModel.ts";
+import {deriveSolar,type SolarScene} from "./solarModel.ts";
+import {zoneContains,type ZoneScene} from "./zoneModel.ts";
+import {artificialLightAt,combineLight,rayBlocked,type LightFrame,type LightPoint,type LightWall,type LightUnit} from "./lightModel.ts";
+import {unitToPixels} from "../range/services/rangeUnits.ts";
+import type {RangeGridInfo} from "../range/rangeTypes";
+export const VISION_AMBIENT_KEY="fr.quentin.tactical-gm-suite/environment/rulesAmbient";
+export const visionProfileKey=(system:VisionSystem)=>"fr.quentin.tactical-gm-suite/environment/vision/"+system;
+export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean};
+export type RulesAmbient="auto"|LightLevel;
+export const sensesFor=(system:VisionSystem):VisionSense[]=>system==="PF2E"?["normal","lowLight","darkvision","greaterDarkvision"]:system==="DND5E"?["normal","darkvision"]:["normal"];
+export const defaultVision=():VisionProfile=>({v:1,sense:"normal",range:60,unit:"feet",blinded:false});
+export function parseVision(value:unknown,system:VisionSystem):VisionProfile|null{
+ if(!value||typeof value!=="object"||Array.isArray(value))return null;
+ const x=value as Record<string,unknown>;
+ if(x.v!==1||typeof x.sense!=="string"||!sensesFor(system).includes(x.sense as VisionSense)||typeof x.range!=="number"||!Number.isFinite(x.range)||x.range<0||x.range>5000||typeof x.unit!=="string"||!["grid","feet","meters"].includes(x.unit)||typeof x.blinded!=="boolean")return null;
+ return {v:1,sense:x.sense as VisionSense,range:Math.round(x.range*100)/100,unit:x.unit as LightUnit,blinded:x.blinded};
+}
+export function readVision(meta:Record<string,unknown>,system:VisionSystem){return parseVision(meta[visionProfileKey(system)],system)??defaultVision();}
+export function parseAmbient(value:unknown):RulesAmbient{return value==="bright"||value==="dim"||value==="dark"?value:"auto";}
+export function rulesAmbientAt(mode:RulesAmbient,solar:SolarScene,zones:ZoneScene,target:LightPoint):LightLevel|null{
+ for(let i=zones.zones.length-1;i>=0;i--){
+  const z=zones.zones[i];
+  if(z.enabled&&z.ruleLight&&z.ruleLight!=="inherit"&&zoneContains(z.shape,target))return z.ruleLight;
+ }
+ if(mode!=="auto")return mode;
+ const grade=solar.mode==="manual"?deriveSolar(solar):solar.mode==="auto"?solar.grade:undefined;
+ if(!grade)return null;
+ return grade.phase==="day"?"bright":grade.phase==="dawn"||grade.phase==="dusk"?"dim":"dark";
+}
+export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:LightLevel;effective:LightLevel|null;blocked:boolean|null;result:VisionResult|null;skipped:number;rangeUnknown:boolean};
+export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;observer:LightPoint;target:LightPoint;grid:RangeGridInfo;solar:SolarScene;zones:ZoneScene;ambient:RulesAmbient;lights:LightFrame;walls:LightWall[]|null;magicalDarkness:boolean}):VisionDiagnosis{
+ const {system,profile,observer,target,grid,solar,zones,ambient:mode,lights,walls,magicalDarkness}=input;
+ const distance=Math.hypot(target.x-observer.x,target.y-observer.y);
+ const ambient=rulesAmbientAt(mode,solar,zones,target),artificial=artificialLightAt(lights.sources,target);
+ const knownBright=ambient==="bright"||artificial==="bright";
+ const effective=knownBright?"bright":ambient===null||lights.skipped>0?null:combineLight(ambient,artificial);
+ const blocked=walls===null?null:walls.some(w=>rayBlocked(observer,target,w));
+ const ranged=system==="DND5E"&&profile.sense==="darkvision";
+ const range=ranged?unitToPixels(profile.range,profile.unit,grid):0;
+ const rangeUnknown=ranged&&range===undefined&&effective!=="bright";
+ let result:VisionResult|null=null;
+ if(profile.blinded||blocked===true)result={visibility:"blocked",render:"uncolored"};
+ else if(Number.isFinite(distance)&&blocked!==null&&(magicalDarkness||effective!==null&&!rangeUnknown))result=evaluateVision({system,sense:profile.sense,light:effective??"dark",distance,range:range??0,blocked,blinded:profile.blinded,magicalDarkness});
+ return {distance,ambient,artificial,effective,blocked,result,skipped:lights.skipped,rangeUnknown};
+}

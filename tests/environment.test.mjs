@@ -173,3 +173,44 @@ test("native wall geometry stops rays, respects direction and fails closed at bu
  assert.equal(resolveLights(state,[],grid,Array.from({length:MAX_NEAR_WALLS+1},()=>walls[0])).skipped,1);
  assert.equal(resolveLights(state,[],grid,null).sources.length,0);
 });
+
+import {parseVision,defaultVision,readVision,visionProfileKey,rulesAmbientAt,diagnoseVision} from "../src/features/environment/visionProfileModel.ts";
+test("vision profiles are system scoped and validate inputs",()=>{
+ const dark={...defaultVision(),sense:"darkvision",range:60};
+ assert.deepEqual(parseVision(dark,"DND5E"),dark);
+ assert.equal(parseVision({...dark,sense:"greaterDarkvision"},"DND5E"),null);
+ assert.equal(parseVision({...dark,range:Infinity},"PF2E"),null);
+ assert.equal(parseVision({...dark,blinded:"true"},"PF2E"),null);
+ const meta={[visionProfileKey("PF2E")]:{...dark,sense:"greaterDarkvision"}};
+ assert.equal(readVision(meta,"PF2E").sense,"greaterDarkvision");
+ assert.equal(readVision(meta,"DND5E").sense,"normal");
+});
+test("rules light is independent of visual grades; explicit zone override wins",()=>{
+ const day={...emptySolar(),mode:"manual",minute:720};
+ const zones=createZone(emptyZones(),"z","room",{k:"rect",x:0,y:0,w:100,h:100});
+ zones.zones[0].light="dark";
+ const point={x:50,y:50};
+ assert.equal(rulesAmbientAt("auto",day,zones,point),"bright");
+ zones.zones[0].ruleLight="dim";
+ assert.equal(rulesAmbientAt("bright",day,zones,point),"dim");
+ assert.equal(parseZones(zones).zones[0].ruleLight,"dim");
+ assert.equal(rulesAmbientAt("auto",emptySolar(),emptyZones(),point),null);
+});
+test("real target diagnosis combines light and senses, refuses unknown inputs",()=>{
+ const base={system:"PF2E",profile:defaultVision(),observer:{x:0,y:0},target:{x:100,y:0},grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"dim",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ assert.equal(diagnoseVision(base).result.visibility,"concealed");
+ assert.equal(diagnoseVision({...base,profile:{...base.profile,sense:"lowLight"}}).result.visibility,"clear");
+ assert.equal(diagnoseVision({...base,ambient:"dark",profile:{...base.profile,sense:"darkvision"}}).result.render,"grey");
+ assert.equal(diagnoseVision({...base,ambient:"auto"}).result,null);
+ assert.equal(diagnoseVision({...base,walls:null}).result,null);
+ assert.equal(diagnoseVision({...base,lights:{sources:[],skipped:1}}).result,null);
+ const walls=[{a:{x:50,y:-50},b:{x:50,y:50},oneSided:false}];
+ assert.equal(diagnoseVision({...base,walls}).result.visibility,"blocked");
+ const lamp=resolveLights(appendLight(emptyLights(),newLight("a","Torch",{kind:"fixed",x:0,y:0})),[],base.grid,[]);
+ assert.equal(diagnoseVision({...base,ambient:"auto",lights:lamp}).result.visibility,"clear");
+ const dnd={...base,system:"DND5E",ambient:"dark",profile:{...base.profile,sense:"darkvision",range:5}};
+ assert.equal(diagnoseVision(dnd).result.visibility,"obscured");
+ assert.equal(diagnoseVision({...dnd,target:{x:101,y:0}}).result.visibility,"blocked");
+ assert.equal(diagnoseVision({...dnd,grid:{dpi:100,rawScale:"unknown"}}).result,null);
+ assert.equal(diagnoseVision({...base,profile:{...base.profile,blinded:true},walls:null}).result.visibility,"blocked");
+});

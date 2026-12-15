@@ -5,7 +5,8 @@ export type ZonePoint={x:number;y:number};
 export type ZoneShape={k:"rect";x:number;y:number;w:number;h:number}|{k:"circle";x:number;y:number;r:number}|{k:"poly";p:number[]};
 export type ZoneWeather="inherit"|"none"|"rain"|"snow"|"fog";
 export type ZoneLight="inherit"|"neutral"|"dim"|"dark";
-export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;weather:ZoneWeather;light:ZoneLight;feather:number};
+export type ZoneRuleLight="inherit"|"bright"|"dim"|"dark";
+export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;weather:ZoneWeather;light:ZoneLight;ruleLight?:ZoneRuleLight;feather:number};
 export type ZoneScene={v:1;zones:EnvironmentZone[]};
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const num=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -34,7 +35,8 @@ export function parseZoneShape(x:unknown):ZoneShape|null{
 export function parseZone(x:unknown):EnvironmentZone|null{
  if(!record(x)||typeof x.id!=="string"||!x.id||x.id.length>64||typeof x.name!=="string"||!x.name.trim()||x.name.length>80||typeof x.enabled!=="boolean"||typeof x.weather!=="string"||!(weather as readonly string[]).includes(x.weather)||typeof x.light!=="string"||!(light as readonly string[]).includes(x.light)||!num(x.feather,0,200))return null;
  const shape=parseZoneShape(x.shape);if(!shape)return null;
- return {id:x.id,name:x.name,enabled:x.enabled,shape,weather:x.weather as ZoneWeather,light:x.light as ZoneLight,feather:round(x.feather)};
+ if(x.ruleLight!==undefined&&(typeof x.ruleLight!=="string"||!["inherit","bright","dim","dark"].includes(x.ruleLight)))return null;
+ return {id:x.id,name:x.name,enabled:x.enabled,shape,weather:x.weather as ZoneWeather,light:x.light as ZoneLight,...(x.ruleLight===undefined?{}:{ruleLight:x.ruleLight as ZoneRuleLight}),feather:round(x.feather)};
 }
 export function parseZones(x:unknown):ZoneScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.zones)||x.zones.length>MAX_ZONES)return emptyZones();

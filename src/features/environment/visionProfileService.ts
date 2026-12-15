@@ -1,0 +1,51 @@
+import OBR,{isWall,type Item} from "@owlbear-rodeo/sdk";
+import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
+import {isTokenAssignedToPlayerId} from "../../core/tokens/tokenPlayerAssignment";
+import {readGameSystem} from "../../core/preferences/roomGameSystem";
+import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
+import type {VisionSystem} from "./environmentModel";
+import {VISION_AMBIENT_KEY,visionProfileKey,parseVision,parseAmbient,readVision,type VisionProfile,type RulesAmbient} from "./visionProfileModel";
+import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel";
+import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
+import {LIGHT_SCENE_KEY,parseLights,sharedWallSegments} from "./lightModel";
+import {resolveSceneLights} from "./lightSceneService";
+export async function writeVisionProfile(id:string,system:VisionSystem,expected:VisionProfile,next:VisionProfile|null,current:()=>boolean){
+ if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current()||await readGameSystem()!==system||!current())return false;
+ const value=next===null?null:parseVision(next,system);if(next&&!value)return false;
+ let updated=false;
+ await OBR.scene.items.updateItems([id],items=>{
+  const item=items[0];if(!current()||!item||!isSupportedTacticalTokenItem(item)||JSON.stringify(readVision(item.metadata,system))!==JSON.stringify(expected))return;
+  const key=visionProfileKey(system),metadata={...item.metadata};
+  if(value)metadata[key]=value;else delete metadata[key];
+  if(jsonBytes(metadata)>=ROOM_LIMIT_BYTES)return;
+  if(value)item.metadata[key]=value;else delete item.metadata[key];
+  updated=true;
+ });
+ return updated&&current();
+}
+export async function writeRulesAmbient(mode:RulesAmbient,current:()=>boolean){
+ if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return false;
+ const meta=await OBR.scene.getMetadata();if(!current())return false;
+ if(parseAmbient(meta[VISION_AMBIENT_KEY])===mode)return true;
+ if(jsonBytes({...meta,[VISION_AMBIENT_KEY]:mode})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
+ if(await OBR.player.getRole()!=="GM"||!current())return false;
+ const fresh=await OBR.scene.getMetadata();
+ if(!current()||fresh[VISION_AMBIENT_KEY]!==meta[VISION_AMBIENT_KEY])return false;
+ await OBR.scene.setMetadata({[VISION_AMBIENT_KEY]:mode});return current();
+}
+export function ownVisionTokens(items:Item[],id:string){return items.filter(item=>item.visible===true&&isSupportedTacticalTokenItem(item)&&isTokenAssignedToPlayerId(item,id));}
+export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean){
+ if(!current()||!await OBR.scene.isReady()||!current())return null;
+ const [role,self]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
+ if(!current())return null;
+ const items=await OBR.scene.items.getItems();if(!current())return null;
+ const gm=role==="GM";
+ const allowed=gm?items.filter(isSupportedTacticalTokenItem):role==="PLAYER"?ownVisionTokens(items,self):[];
+ const tokens=allowed.map(item=>({id:item.id,name:item.name,position:item.position,visible:item.visible,profile:readVision(item.metadata,system),configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null}));
+ if(!gm)return {gm,tokens,scene:null};
+ const [meta,dpi,scale]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+ if(!current()||await OBR.player.getRole()!=="GM"||!current())return null;
+ const scene={solar:parseSolar(meta[SOLAR_SCENE_KEY]),zones:parseZones(meta[ZONE_SCENE_KEY]),ambient:parseAmbient(meta[VISION_AMBIENT_KEY]),lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw),walls:sharedWallSegments(items.filter(isWall)),grid:{dpi,rawScale:scale.raw}};
+ return {gm,tokens,scene};
+}
+export type VisionSnapshot=NonNullable<Awaited<ReturnType<typeof readVisionSnapshot>>>;
