@@ -4,6 +4,7 @@ import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,emptyZones,parseZones,parseZone,moveZone,type ZoneScene,type EnvironmentZone,type ZoneWeather,type ZoneLight,type ZoneRuleLight} from "./zoneModel";
+import {defaultZoneFx,FLUID_KINDS,FILTER_KINDS,type ZoneFx} from "./environmentFxModel";
 import {writeZones} from "./zoneSceneService";
 export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.zones."+key);
@@ -38,6 +39,8 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
   }catch{if(current())setStatus("failed");}finally{setBusy(false);}
  };
  const patch=(change:Partial<EnvironmentZone>)=>setDraft(old=>old?{...old,...change}:null);
+ const patchFx=(change:Partial<ZoneFx>)=>setDraft(old=>old?{...old,fx:{...defaultZoneFx(),...old.fx,...change}}:null);
+ const fxLabel=(key:string)=>t("environment.fx."+key);
  const commit=()=>{
   const edited=parseZone(draft);if(!edited){setStatus("failed");return;}
   const original=editBase.current;if(!original||original.id!==edited.id){setStatus("conflict");return;}
@@ -50,13 +53,20 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
    {!state.zones.length&&<p>{tr("empty")}</p>}
    {state.zones.map((zone,i)=><div key={zone.id} style={{padding:8,border:"1px solid var(--border, #777)",borderRadius:6,marginBottom:6}}>
-    <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}><strong>{i+1}. {zone.name}</strong><small>{tr(zone.shape.k)} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}</small></div>
+    <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}><strong>{i+1}. {zone.name}</strong><small>{tr(zone.shape.k)} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
     {draft?.id===zone.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
      <label>{tr("weather")} <select value={draft.weather} onChange={e=>patch({weather:e.target.value as ZoneWeather})}>{(["inherit","none","rain","snow","fog"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label>{tr("light")} <select value={draft.light} onChange={e=>patch({light:e.target.value as ZoneLight})}>{(["inherit","neutral","dim","dark"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label>{tr("ruleLight")} <select value={draft.ruleLight??"inherit"} onChange={e=>patch({ruleLight:e.target.value as ZoneRuleLight})}>{(["inherit","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="inherit"?tr(x):t("environment.light."+x)}</option>)}</select></label>
+     <label>{fxLabel("fluid")} <select value={draft.fx?.fluid??"none"} onChange={e=>patchFx({fluid:e.target.value as ZoneFx["fluid"]})}>{FLUID_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
+     <label>{fxLabel("filter")} <select value={draft.fx?.filter??"none"} onChange={e=>patchFx({filter:e.target.value as ZoneFx["filter"]})}>{FILTER_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
+     {draft.fx&&(draft.fx.fluid!=="none"||draft.fx.filter!=="none")&&<>
+      <label>{fxLabel("intensity")} <input type="range" min={0} max={100} value={draft.fx.intensity} onChange={e=>patchFx({intensity:e.target.valueAsNumber})}/> {draft.fx.intensity}%</label>
+      {draft.fx.fluid!=="none"&&<><label>{fxLabel("speed")} <input type="range" min={0} max={200} value={draft.fx.speed} onChange={e=>patchFx({speed:e.target.valueAsNumber})}/> {draft.fx.speed}%</label>
+      <label>{fxLabel("direction")} <input type="number" min={0} max={359} step={1} value={Number.isFinite(draft.fx.direction)?draft.fx.direction:""} onChange={e=>patchFx({direction:e.target.valueAsNumber})}/></label></>}
+     </>}
      <label>{tr("feather")} <input type="number" min={0} max={200} step={1} value={Number.isFinite(draft.feather)?draft.feather:""} onChange={e=>patch({feather:e.target.valueAsNumber})}/></label>
      <button type="button" disabled={busy} onClick={commit}>{tr("save")}</button> <button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}>×</button>
     </>:<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>

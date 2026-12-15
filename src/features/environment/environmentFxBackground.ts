@@ -1,0 +1,49 @@
+import OBR from "@owlbear-rodeo/sdk";
+import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
+import {readPreferences} from "../../core/storage/preferences";
+import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
+import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
+import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
+import {FX_EVENT_KEY,LOCAL_FX_REDUCE,parseEvent,eventTime,futureEventDelay} from "./environmentFxModel";
+let initialized=false;
+export function setupEnvironmentFxBackground(){
+ if(initialized||!OBR.isAvailable)return;initialized=true;
+ OBR.onReady(()=>{
+  const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+  let epoch=0,revision=0,seen="",signature="",running=false,dirty=false;
+  let timer:ReturnType<typeof setTimeout>|undefined,tick:ReturnType<typeof setTimeout>|undefined;
+  const schedule=()=>{
+   revision++;dirty=true;if(tick!==undefined){clearTimeout(tick);tick=undefined;}
+   if(running)return;if(timer!==undefined)clearTimeout(timer);
+   timer=setTimeout(()=>{timer=undefined;void flush();},80);
+  };
+  const flush=async()=>{
+   if(running||!dirty)return;dirty=false;running=true;
+   const scene=epoch,room=OBR.room.id,request=revision,current=()=>scene===epoch&&room===OBR.room.id&&request===revision;
+   try{
+    if(!await OBR.scene.isReady()||!current())return;
+    const [meta,rawDpi]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi()]);if(!current())return;
+    const quality=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
+    const reduced=media.matches||localStorage.getItem(LOCAL_FX_REDUCE)==="1";
+    const zones=parseZones(meta[ZONE_SCENE_KEY]),event=parseEvent(meta[FX_EVENT_KEY]);
+    const now=Date.now(),phase=eventTime(event,now),active=quality!=="off"&&!reduced&&phase.active?event:null;
+    const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
+    const next=JSON.stringify([scene,room,zones,active,active?phase.alpha:0,quality,dpi,reduced]);
+    if(next!==signature){
+     const {reconcileFx}=await import("./environmentFxRenderer");if(!current())return;
+     signature="";
+     await reconcileFx(zones,active,phase.alpha,quality,dpi,reduced,current);
+     if(!current())return;signature=next;
+    }
+    const future=quality!=="off"&&!reduced?futureEventDelay(event,now):0;
+    if(active||future)tick=setTimeout(()=>{tick=undefined;if(current())schedule();},active?Math.min(250,Math.max(1,phase.remaining*1000)):Math.max(1,future));
+   }catch(error){signature="";console.warn("[TGM environmental effects]",error);}
+   finally{running=false;if(dirty){if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;void flush();},80);}}
+  };
+  subscribeSceneReady(()=>{epoch++;seen="";signature="";schedule();});
+  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[FX_EVENT_KEY]??null]);if(next!==seen){seen=next;schedule();}});
+  OBR.scene.grid.onChange(schedule);
+  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY||e.key===LOCAL_FX_REDUCE)schedule();});
+  media.addEventListener("change",schedule);schedule();
+ });
+}

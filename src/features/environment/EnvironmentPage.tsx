@@ -9,6 +9,7 @@ import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projec
 import {readCalendarClimate,type ClimatePreview} from "./calendarBridge";
 import {deriveEnvironment,evaluateVision,type LightLevel,type VisionSense} from "./environmentModel";
 import "../../shared/styles/coreWorkspace.css";
+import {EnvironmentFxPanel} from "./EnvironmentFxPanel";
 import {EnvironmentFogCompatibility} from "./EnvironmentFogCompatibility";
 import {EnvironmentVisionProfiles} from "./EnvironmentVisionProfiles";
 import {EnvironmentLightsPanel} from "./EnvironmentLightsPanel";
@@ -61,6 +62,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
   <EnvironmentWeatherPanel obr={obr} gm={gm} suggested={derived?.effects??[]} calendarEnabled={enabled}/>
   <EnvironmentSolarPanel obr={obr} gm={gm} calendarEnabled={enabled} preview={preview}/>
   {gm&&<EnvironmentZonesPanel obr={obr}/>}
+  <EnvironmentFxPanel obr={obr} gm={gm}/>
   {gm&&<EnvironmentLightsPanel obr={obr}/> }
   <EnvironmentVisionProfiles obr={obr} gm={gm} system={gameSystem}/>
   {!gm?<p role="status">{t("environment.gmOnly")}</p>:<>

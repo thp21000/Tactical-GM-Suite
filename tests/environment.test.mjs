@@ -290,3 +290,45 @@ test("real diagnosis applies current stats conditions and recovers after removal
  assert.equal(diagnoseVision({...base,targetConditions:[{id:"i",conditionId:"invisible"}],seeInvisible:true}).result.visibility,"clear");
  assert.equal(diagnoseVision(base).result.visibility,"clear");
 });
+
+import {defaultZoneFx,parseZoneFx,parseEvent,eventTime,futureEventDelay} from "../src/features/environment/environmentFxModel.ts";
+import {fxPlan} from "../src/features/environment/environmentFxShader.ts";
+test("environment effects validate and survive legacy zone roundtrip",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:100,h:200});
+ assert.equal(parseZones(zones).zones[0].fx,undefined);
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",filter:"frost"};
+ assert.deepEqual(parseZones(zones),zones);
+ assert.equal(parseZoneFx({...defaultZoneFx(),direction:360}),null);
+ assert.equal(parseZoneFx({...defaultZoneFx(),speed:201}),null);
+ assert.equal(parseZoneFx({...defaultZoneFx(),fluid:"bad"}),null);
+});
+test("environment events fade locally and expire, malformed records rejected",()=>{
+ const event={v:1,id:"e",kind:"lightning",start:100000,duration:6,intensity:80};
+ assert.deepEqual(parseEvent(event),event);
+ assert.equal(parseEvent({...event,duration:61}),null);
+ assert.equal(parseEvent({...event,zoneId:""}),null);
+ assert.equal(eventTime(event,100000).alpha,0);
+ assert.equal(eventTime(event,103000).alpha,.8);
+ assert.equal(eventTime(event,105250).alpha,.4);
+ assert.equal(eventTime(event,106000).active,false);
+ assert.equal(eventTime(event,99000).active,false);
+ assert.equal(futureEventDelay(event,99000),1000);
+ assert.equal(futureEventDelay(event,90000),0);
+});
+test("FX shader never samples map or fog and respects quality and reduced motion",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:100,h:200});
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",filter:"frost"};
+ const event={v:1,id:"e",kind:"lightning",start:100000,duration:6,intensity:80,zoneId:"z"};
+ const plan=fxPlan(zones,event,"medium",false);
+ assert.doesNotMatch(plan.shader,/uniform shader|scene\.eval/);
+ assert.match(plan.shader,/eventMask\(coord\)/);
+ assert.match(plan.shader,/eventAlpha\*0\.18/);
+ assert.equal(plan.hasEvent,true);
+ assert.equal(fxPlan(zones,event,"off",false),null);
+ const reduced=fxPlan(zones,event,"medium",true);
+ assert.equal(reduced.hasEvent,false);
+ assert.equal(reduced.uniforms[0].value.y,0);
+ assert.equal(fxPlan(zones,{...event,zoneId:"absent"},"medium",false).hasEvent,false);
+ zones.zones[0].enabled=false;
+ assert.equal(fxPlan(zones,event,"medium",false),null);
+});
