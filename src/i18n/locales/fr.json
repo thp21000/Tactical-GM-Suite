@@ -3590,9 +3590,9 @@
   "environment.compat.mode": "Mode de protection",
   "environment.compat.auto": "Détection automatique",
   "environment.compat.external": "Forcer la protection (Smoke & Spectre! / autre brouillard)",
-  "environment.compat.protected": "Post-traitement lumineux suspendu : protection du brouillard active.",
+  "environment.compat.protected": "Mode protégé : assombrissement de la carte sous le brouillard, sans post-traitement ni modification de la visibilité.",
   "environment.compat.normal": "Aucun indice de brouillard dynamique détecté sur ce client ; rendu normal.",
-  "environment.compat.unknown": "État du brouillard non disponible : post-traitement suspendu par précaution.",
+  "environment.compat.unknown": "État du brouillard non disponible : rendu lumineux suspendu par précaution.",
   "environment.compat.walls": "Murs locaux visibles",
   "environment.compat.lights": "Lumières natives locales",
   "environment.compat.fog": "Brouillard rempli ou objets de brouillard",
@@ -3600,5 +3600,6 @@
   "environment.compat.saved": "Mode enregistré",
   "environment.compat.error": "Impossible d'enregistrer le mode.",
   "environment.compat.note": "La détection concerne les objets du client, pas la présence certaine d'une extension. Portes et fenêtres suivent les murs effectivement générés. Les réglages de portée, propriétaire et niveaux de gris restent dans Smoke & Spectre!. Aucune écriture de métadonnée tierce, aucun token Spectre manipulé. Les diagnostics ne représentent pas la visibilité garantie d'un autre joueur.",
-  "environment.compat.instructions": "Dans Smoke & Spectre! : activer la vision du token, vérifier son propriétaire, sa portée et son éventuelle vision désactivée. Le profil de règles Tactical GM Suite est indépendant ; ne pas assimiler un rayon unique à toutes les règles de lumière."
+  "environment.compat.instructions": "Dans Smoke & Spectre! : activer la vision du token, vérifier son propriétaire, sa portée et son éventuelle vision désactivée. Le profil de règles Tactical GM Suite est indépendant ; ne pas assimiler un rayon unique à toutes les règles de lumière.",
+  "environment.compat.overlay": "En mode protégé, les zones et lumières modulent un voile noir sur la carte. Pas de teinte, désaturation ni modification individuelle des tokens."
 }

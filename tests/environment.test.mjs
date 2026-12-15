@@ -235,3 +235,14 @@ test("local wall records take precedence without importing unrelated items",()=>
  assert.deepEqual(mergeById(shared,local),[{id:"w1",visible:false},{id:"w2",visible:true},{id:"w3",visible:true}]);
  assert.equal(shared[0].visible,true);
 });
+
+import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
+test("protected lighting only draws a black overlay, never samples scene pixels",()=>{
+ const zones=createZone(emptyZones(),"z","Room",{k:"rect",x:0,y:0,w:100,h:100});zones.zones[0].light="dark";
+ const lights=resolveLights(appendLight(emptyLights(),newLight("a","Torch",{kind:"fixed",x:0,y:0})),[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ const shader=protectedLightingShader(zones,lights);
+ assert.doesNotMatch(shader,/uniform shader|scene\.eval/);
+ assert.match(shader,/return half4\(0\.0,0\.0,0\.0,darkness\)/);
+ assert.match(shader,/peak = max\(peak, light0\(coord\)\)/);
+ assert.match(shader,/brightness \+= 0\.32/);
+});

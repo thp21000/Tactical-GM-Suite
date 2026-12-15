@@ -3590,9 +3590,9 @@
   "environment.compat.mode": "Protection mode",
   "environment.compat.auto": "Automatic detection",
   "environment.compat.external": "Force protection (Smoke & Spectre! / other fog)",
-  "environment.compat.protected": "Lighting post-process suspended: fog protection active.",
+  "environment.compat.protected": "Protected mode: map darkening beneath fog, without post-processing or visibility changes.",
   "environment.compat.normal": "No dynamic fog indicators detected on this client; normal rendering.",
-  "environment.compat.unknown": "Fog state unavailable: post-process suspended as a precaution.",
+  "environment.compat.unknown": "Fog state unavailable: lighting rendering suspended as a precaution.",
   "environment.compat.walls": "Visible local walls",
   "environment.compat.lights": "Local native lights",
   "environment.compat.fog": "Fog fill or fog items",
@@ -3600,5 +3600,6 @@
   "environment.compat.saved": "Mode saved",
   "environment.compat.error": "Unable to save mode.",
   "environment.compat.note": "Detection concerns this client's items, not confirmed extension installation. Doors and windows follow the actual generated walls. Range, ownership and grayscale remain configured in Smoke & Spectre!. No third-party metadata writes or Spectre token manipulation. Diagnostics do not guarantee another player's visibility.",
-  "environment.compat.instructions": "In Smoke & Spectre!: enable token vision, verify ownership, range and any disabled vision setting. Tactical GM Suite's rules profile is independent; a single radius cannot represent all light rules."
+  "environment.compat.instructions": "In Smoke & Spectre!: enable token vision, verify ownership, range and any disabled vision setting. Tactical GM Suite's rules profile is independent; a single radius cannot represent all light rules.",
+  "environment.compat.overlay": "In protected mode, zones and lights modulate a black map overlay. No tint, desaturation or individual token modification."
 }

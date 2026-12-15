@@ -29,8 +29,10 @@ export function setupEnvironmentSolarBackground(){
     const state=parseSolar(metadata[SOLAR_SCENE_KEY]),zones=parseZones(metadata[ZONE_SCENE_KEY]);
     lightState=parseLights(metadata[LIGHT_SCENE_KEY]);
     const requested=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
-    const [items,local,filled]=requested?await Promise.all([OBR.scene.items.getItems(),readFogItems(),readFogFilled()]):[[],null,null];if(!current())return;
-    const enabled=requested&&!protectFog(parseFogCompatibility(metadata[FOG_COMPAT_KEY]),fogIndicators(items,local,filled));
+    const [shared,local,filled]=requested?await Promise.all([OBR.scene.items.getItems().catch(()=>null),readFogItems(),readFogFilled()]):[null,null,null];
+    const items=shared??[];if(!current())return;
+    const signals=fogIndicators(items,shared===null?null:local,filled),protectedMode=protectFog(parseFogCompatibility(metadata[FOG_COMPAT_KEY]),signals);
+    const enabled=requested&&signals.known;
     if(local!==null)localSeen=localFogSignature(local);
     const target=enabled&&state.mode!=="off"?(state.mode==="manual"?deriveSolar(state):state.grade??null):null;
     let lights:ReturnType<typeof resolveSceneLights>["sources"]=[];
@@ -38,19 +40,19 @@ export function setupEnvironmentSolarBackground(){
      const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return;
      itemSeen=lightingItemSignature(items,lightState);lights=resolveSceneLights(lightState,items,dpi,scale.raw,local).sources;
     }
-    const next=JSON.stringify([scope,target,zones,enabled,lights]);if(next===signature)return;
+    const next=JSON.stringify([scope,target,zones,enabled,protectedMode,lights]);if(next===signature)return;
     const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
     signature="";
     if(enabled&&target&&frame&&frameScope===scope&&JSON.stringify(frame)!==JSON.stringify(target)){
      const start=frame;
      for(let i=1;i<=6;i++){
       if(!current())return;const intermediate=blendSolar(start,target,i/6);
-      await reconcileSolar(intermediate,zones,lights,enabled,current);
+      await reconcileSolar(intermediate,zones,lights,enabled,current,protectedMode);
       if(scene===epoch&&room===OBR.room.id){frame=intermediate;frameScope=scope;}
       if(i<6)await new Promise<void>(resolve=>setTimeout(resolve,200));
      }
     }else{
-     await reconcileSolar(target,zones,lights,enabled,current);
+     await reconcileSolar(target,zones,lights,enabled,current,protectedMode);
      if(scene===epoch&&room===OBR.room.id){frame=target;frameScope=scope;}
     }
     if(current())signature=next;

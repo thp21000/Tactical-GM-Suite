@@ -45,7 +45,7 @@ export function EnvironmentFogCompatibility({obr,gm}:{obr:ObrReadyState;gm:boole
     <label>{tr("mode")} <select value={draft} onChange={e=>setDraft(e.target.value as FogCompatibility)}><option value="auto">{tr("auto")}</option><option value="external">{tr("external")}</option></select></label>
     <button type="button" disabled={busy} onClick={()=>void save()}>{tr("apply")}</button>
     {signals.known&&<dl><dt>{tr("walls")}</dt><dd>{signals.walls}</dd><dt>{tr("lights")}</dt><dd>{signals.lights}</dd><dt>{tr("fog")}</dt><dd>{signals.fog?"✓":"—"}</dd></dl>}
-    <p>{tr("instructions")}</p>
+    <p>{tr("instructions")}</p><p>{tr("overlay")}</p>
    </>}
   </>}
   {status&&<p role="status">{tr(status)}</p>}<p className="core-ws-muted">{tr("note")}</p>
