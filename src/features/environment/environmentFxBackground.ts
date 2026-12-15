@@ -1,9 +1,9 @@
-import OBR from "@owlbear-rodeo/sdk";
+import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
-import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
+import {ZONE_SCENE_KEY,parseZones,emptyZones} from "./zoneModel";
 import {FX_EVENT_KEY,LOCAL_FX_REDUCE,parseEvent,eventTime,futureEventDelay} from "./environmentFxModel";
 let initialized=false;
 export function setupEnvironmentFxBackground(){
@@ -11,8 +11,10 @@ export function setupEnvironmentFxBackground(){
  OBR.onReady(()=>{
   const media=window.matchMedia("(prefers-reduced-motion: reduce)");
   let epoch=0,revision=0,seen="",signature="",running=false,dirty=false;
+  let cached:{scene:number;room:string;meta:Metadata;rawDpi:number}|null=null;
   let timer:ReturnType<typeof setTimeout>|undefined,tick:ReturnType<typeof setTimeout>|undefined;
-  const schedule=()=>{
+  const schedule=(invalidate=true)=>{
+   if(invalidate)cached=null;
    revision++;dirty=true;if(tick!==undefined){clearTimeout(tick);tick=undefined;}
    if(running)return;if(timer!==undefined)clearTimeout(timer);
    timer=setTimeout(()=>{timer=undefined;void flush();},80);
@@ -21,8 +23,12 @@ export function setupEnvironmentFxBackground(){
    if(running||!dirty)return;dirty=false;running=true;
    const scene=epoch,room=OBR.room.id,request=revision,current=()=>scene===epoch&&room===OBR.room.id&&request===revision;
    try{
-    if(!await OBR.scene.isReady()||!current())return;
-    const [meta,rawDpi]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi()]);if(!current())return;
+    if(!cached||cached.scene!==scene||cached.room!==room){
+     if(!await OBR.scene.isReady()||!current())return;
+     const [meta,rawDpi]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi()]);if(!current())return;
+     cached={scene,room,meta,rawDpi};
+    }
+    const {meta,rawDpi}=cached;
     const quality=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
     const reduced=media.matches||localStorage.getItem(LOCAL_FX_REDUCE)==="1";
     const zones=parseZones(meta[ZONE_SCENE_KEY]),event=parseEvent(meta[FX_EVENT_KEY]);
@@ -36,14 +42,18 @@ export function setupEnvironmentFxBackground(){
      if(!current())return;signature=next;
     }
     const future=quality!=="off"&&!reduced?futureEventDelay(event,now):0;
-    if(active||future)tick=setTimeout(()=>{tick=undefined;if(current())schedule();},active?Math.min(250,Math.max(1,phase.remaining*1000)):Math.max(1,future));
-   }catch(error){signature="";console.warn("[TGM environmental effects]",error);}
+    if(active||future)tick=setTimeout(()=>{tick=undefined;if(current())schedule(false);},active?Math.min(250,Math.max(1,phase.remaining*1000)):Math.max(1,future));
+   }catch(error){
+    signature="";cached=null;console.warn("[TGM environmental effects]",error);
+    // Best-effort cleanup: do not leave a previously rendered temporary effect indefinitely.
+    if(current())try{if(await OBR.scene.isReady()&&current()){const {reconcileFx}=await import("./environmentFxRenderer");if(current())await reconcileFx(emptyZones(),null,0,"off",150,true,current);}}catch(cleanupError){console.warn("[TGM environmental effects cleanup]",cleanupError);}
+   }
    finally{running=false;if(dirty){if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;void flush();},80);}}
   };
   subscribeSceneReady(()=>{epoch++;seen="";signature="";schedule();});
   subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[FX_EVENT_KEY]??null]);if(next!==seen){seen=next;schedule();}});
-  OBR.scene.grid.onChange(schedule);
+  OBR.scene.grid.onChange(()=>schedule());
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY||e.key===LOCAL_FX_REDUCE)schedule();});
-  media.addEventListener("change",schedule);schedule();
+  media.addEventListener("change",()=>schedule());schedule();
  });
 }

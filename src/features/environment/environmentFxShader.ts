@@ -22,7 +22,6 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
   const [a,b]=fluidColors[kind];
   const pattern=kind==="waterfall"?"clamp(0.35+0.65*n,0.0,1.0)":kind==="lava"?"smoothstep(0.35,0.8,n)":kind==="smoke"?"smoothstep(0.18,0.85,n)":kind==="heat"?"smoothstep(0.55,0.95,n)":"smoothstep(0.28,0.85,n)";
   const opacity=kind==="heat"?".14":kind==="smoke"?".42":kind==="lava"?".82":".55";
-  const motion=kind==="pool"?"vec2(0.12,0.07)":kind==="waterfall"?"dir*2.0":"dir";
   return `{float w=${weight(i,"fluid")}*fx${i}.x;
   if(w>0.001){
    vec2 dir=fx${i}.zw; vec2 p=coord/max(unit,1.0);
