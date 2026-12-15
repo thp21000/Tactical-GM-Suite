@@ -36,7 +36,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const enabled=moduleStates[MODULE_IDS.CALENDAR]===true;
  const [gm,setGm]=useState(!obr.isAvailable),[roleKnown,setRoleKnown]=useState(!obr.isAvailable);
  const [savedView,setView]=useRememberedChoice<View>("environment/view","scene",VIEWS);
- const views=gm?VIEWS:VIEWS.filter(v=>v==="scene"||v==="vision"||v==="settings");
+ const views:readonly View[]=gm?VIEWS:VIEWS.filter(v=>v==="scene"||v==="vision"||v==="settings");
  const view=views.includes(savedView)?savedView:"scene";
  const [preview,setPreview]=useState<ClimatePreview|null>(null);
  const [status,setStatus]=useState("loading");
