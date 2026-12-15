@@ -10,11 +10,13 @@ const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&
 const phases=["dawn","day","dusk","night","indoor"];
 export const validSolarHours=(x:unknown):x is SolarHours=>record(x)&&finite(x.sunrise,1,11)&&finite(x.sunset,13,23);
 export function parseSolar(value:unknown):SolarScene{
- if(!record(value)||value.v!==1||!["off","manual","auto"].includes(String(value.mode))||!finite(value.minute,0,1439)||!Number.isInteger(value.minute)||typeof value.moons!=="boolean"||typeof value.weather!=="boolean"||typeof value.indoor!=="boolean"||!Array.isArray(value.profiles)||value.profiles.length>13)return emptySolar();
+ if(!record(value)||value.v!==1||typeof value.mode!=="string"||!["off","manual","auto"].includes(value.mode)||!finite(value.minute,0,1439)||!Number.isInteger(value.minute)||typeof value.moons!=="boolean"||typeof value.weather!=="boolean"||typeof value.indoor!=="boolean"||!Array.isArray(value.profiles)||value.profiles.length>13)return emptySolar();
  const profiles:SolarScene["profiles"]=[];
  for(const p of value.profiles){
-  if(!record(p)||typeof p.id!=="string"||!p.id||p.id.length>128||!validSolarHours(p)||profiles.some(x=>x.id===p.id))return emptySolar();
-  profiles.push({id:p.id,sunrise:p.sunrise,sunset:p.sunset});
+  if(!record(p)||typeof p.id!=="string"||!p.id||p.id.length>128)return emptySolar();
+  const id=p.id;
+  if(!validSolarHours(p)||profiles.some(x=>x.id===id))return emptySolar();
+  profiles.push({id,sunrise:p.sunrise,sunset:p.sunset});
  }
  if(profiles.filter(p=>p.id!=="*").length>12)return emptySolar();
  const mode=value.mode as SolarScene["mode"],owner=value.owner;
@@ -23,7 +25,7 @@ export function parseSolar(value:unknown):SolarScene{
  if(mode==="auto")result.owner=owner as string;
  const g=value.grade;
  if(g!==undefined){
-  if(!record(g)||!finite(g.brightness,0,1)||!finite(g.saturation,0,1)||!finite(g.moon,0,100)||!phases.includes(String(g.phase))||!Array.isArray(g.tint)||g.tint.length!==3||!g.tint.every(x=>finite(x,0,1)))return emptySolar();
+  if(!record(g)||!finite(g.brightness,0,1)||!finite(g.saturation,0,1)||!finite(g.moon,0,100)||typeof g.phase!=="string"||!phases.includes(g.phase)||!Array.isArray(g.tint)||g.tint.length!==3||!g.tint.every(x=>finite(x,0,1)))return emptySolar();
   result.grade={brightness:g.brightness,tint:[g.tint[0],g.tint[1],g.tint[2]],saturation:g.saturation,phase:g.phase as DayPhase,moon:g.moon};
  }
  return result;

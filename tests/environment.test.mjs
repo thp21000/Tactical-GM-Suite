@@ -96,3 +96,5 @@ test("solar illumination follows time, season, weather, moons and underground",(
  assert.ok(blendSolar(a,b,.5).brightness>a.brightness&&blendSolar(a,b,.5).brightness<b.brightness);
  assert.ok([a,b].every(g=>g.tint.every(x=>x>=0&&x<=1)));
 });
+
+test("solar mode and phase reject non-string coercions",()=>{assert.deepEqual(parseSolar({...emptySolar(),mode:["manual"]}),emptySolar());assert.deepEqual(parseSolar({...emptySolar(),grade:{brightness:1,tint:[1,1,1],saturation:1,phase:["day"],moon:0}}),emptySolar());});
