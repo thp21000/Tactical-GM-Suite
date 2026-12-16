@@ -1,3 +1,4 @@
+import {containsZone,type EnvironmentZone,type ZoneScene} from "./zoneModel.ts";
 import type {LightLevel} from "./environmentModel.ts";
 import {unitToPixels} from "../range/services/rangeUnits.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
@@ -6,13 +7,13 @@ export const MAX_LIGHTS=12,LIGHT_BYTES=5000,MAX_WALLS=2048,MAX_NEAR_WALLS=24,MAX
 export type LightPoint={x:number;y:number};
 export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:string};
 export type LightUnit="grid"|"feet"|"meters";
-export type LightAnimation="steady"|"flicker"|"pulse";
-export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean};
+export type LightAnimation="steady"|"flicker"|"pulse"|"breathe";
+export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;zoneId?:string};
 export type LightScene={v:1;lights:LightSource[]};
 export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean};
 export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean};
 export type NativeWall={points:LightPoint[];position:LightPoint;scale:LightPoint;rotation:number;visible:boolean;doubleSided:boolean};
-export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[]};
+export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[];clipZone?:EnvironmentZone};
 export type LightFrame={sources:ResolvedLight[];skipped:number};
 export const emptyLights=():LightScene=>({v:1,lights:[]});
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
@@ -23,11 +24,12 @@ const oneOf=<T extends string>(x:unknown,values:readonly T[]):x is T=>typeof x==
 const tenth=(x:number)=>Math.round(x*10)/10;
 const angle=(x:number)=>(x%360+360)%360;
 export function parseLight(x:unknown):LightSource|null{
- if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.enabled!=="boolean"||!record(x.anchor)||!oneOf(x.unit,["grid","feet","meters"] as const)||!num(x.bright,0,500)||!num(x.outer,0.1,500)||x.bright>x.outer||!oneOf(x.shape,["circle","cone"] as const)||!num(x.direction,0,360)||!num(x.coneAngle,5,180)||typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color)||!num(x.intensity,0,100)||!oneOf(x.animation,["steady","flicker","pulse"] as const)||typeof x.walls!=="boolean")return null;
+ if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.enabled!=="boolean"||!record(x.anchor)||!oneOf(x.unit,["grid","feet","meters"] as const)||!num(x.bright,0,500)||!num(x.outer,0.1,500)||x.bright>x.outer||!oneOf(x.shape,["circle","cone"] as const)||!num(x.direction,0,360)||!num(x.coneAngle,5,180)||typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color)||!num(x.intensity,0,100)||!oneOf(x.animation,["steady","flicker","pulse","breathe"] as const)||typeof x.walls!=="boolean")return null;
+ if(x.animationStrength!==undefined&&!num(x.animationStrength,0,100)||x.animationSpeed!==undefined&&!num(x.animationSpeed,.25,3)||x.zoneId!==undefined&&!text(x.zoneId,64))return null;
  const a=x.anchor;
  const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y)}:a.kind==="token"&&text(a.itemId,128)?{kind:"token",itemId:a.itemId}:null;
  if(!anchor)return null;
- return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls};
+ return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{})};
 }
 export function parseLights(x:unknown):LightScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.lights)||x.lights.length>MAX_LIGHTS)return emptyLights();
@@ -41,10 +43,16 @@ export const LIGHT_PRESETS={
  lantern:{bright:6,outer:12,color:"#ffdb94",shape:"circle",animation:"steady",coneAngle:60},
  campfire:{bright:4,outer:8,color:"#ff8844",shape:"circle",animation:"flicker",coneAngle:60},
  magic:{bright:4,outer:8,color:"#a6ccff",shape:"circle",animation:"pulse",coneAngle:60},
- beam:{bright:6,outer:12,color:"#f3f5ff",shape:"cone",animation:"steady",coneAngle:60}
+ beam:{bright:6,outer:12,color:"#f3f5ff",shape:"cone",animation:"steady",coneAngle:60},
+ candle:{bright:1,outer:2,color:"#ffc27a",shape:"circle",animation:"flicker",coneAngle:60},
+ hooded:{bright:12,outer:24,color:"#ffd59a",shape:"cone",animation:"flicker",coneAngle:53},
+ spotlight:{bright:18,outer:30,color:"#fff4dc",shape:"cone",animation:"steady",coneAngle:30},
+ window:{bright:.5,outer:3,color:"#ffcf8a",shape:"circle",animation:"steady",coneAngle:60},
+ glow:{bright:.5,outer:2,color:"#b48cff",shape:"circle",animation:"pulse",coneAngle:60},
+ embers:{bright:.5,outer:2,color:"#ff6a2a",shape:"circle",animation:"breathe",coneAngle:60}
 } as const;
 export type LightPreset=keyof typeof LIGHT_PRESETS;
-export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{return {...source,...LIGHT_PRESETS[preset],unit:"grid"};}
+export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{return {...source,...LIGHT_PRESETS[preset],unit:"grid",animationStrength:undefined,animationSpeed:undefined};}
 export function newLight(id:string,name:string,anchor:LightAnchor):LightSource{
  return {id,name,anchor,enabled:true,unit:"grid",...LIGHT_PRESETS.torch,direction:0,intensity:85,walls:true};
 }
@@ -86,11 +94,13 @@ export function rayBlocked(source:LightPoint,target:LightPoint,w:LightWall){
  const t=cross(q,s)/d,u=cross(q,r)/d;
  return t>.00001&&t<=1&&u>=0&&u<=1;
 }
-export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:RangeGridInfo,walls:LightWall[]|null):LightFrame{
+export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:RangeGridInfo,walls:LightWall[]|null,zones?:ZoneScene):LightFrame{
  const byId=new Map(carriers.map(c=>[c.id,c]));
  const sources:ResolvedLight[]=[];let skipped=0;
  for(const l of state.lights){
   if(!l.enabled||l.intensity===0)continue;
+  const clipZone=l.zoneId?zones?.zones.find(z=>z.id===l.zoneId&&z.enabled):undefined;
+  if(l.zoneId&&!clipZone){skipped++;continue;}
   const carrier=l.anchor.kind==="token"?byId.get(l.anchor.itemId):undefined;
   const p=l.anchor.kind==="fixed"?{x:l.anchor.x,y:l.anchor.y}:carrier?.visible?carrier.position:undefined;
   const bright=unitToPixels(l.bright,l.unit,grid),outer=unitToPixels(l.outer,l.unit,grid);
@@ -100,13 +110,14 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
    if(distanceToWall(p,w)<=outer){segments.push(w);if(segments.length>MAX_NEAR_WALLS)break;}
   }
   if(segments.length>MAX_NEAR_WALLS){skipped++;continue;}
-  sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments});
+  sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments,...(clipZone?{clipZone}:{})});
  }
  return {sources,skipped};
 }
 export function artificialLightAt(sources:ResolvedLight[],point:LightPoint):LightLevel{
  let light:LightLevel="dark";
  for(const l of sources){
+  if(l.clipZone&&!containsZone(l.clipZone,point))continue;
   const d=sub(point,l.position),distance=Math.hypot(d.x,d.y);
   if(distance>l.outer)continue;
   if(l.shape==="cone"&&distance>.00001){

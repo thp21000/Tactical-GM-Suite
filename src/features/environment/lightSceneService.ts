@@ -1,3 +1,4 @@
+import {ZONE_SCENE_KEY,parseZones,type ZoneScene} from "./zoneModel";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{isWall,type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
@@ -15,16 +16,16 @@ export async function writeLights(current:()=>boolean,change:(old:LightScene)=>L
  const fresh=await OBR.scene.getMetadata();
  if(!current()||JSON.stringify(fresh[LIGHT_SCENE_KEY])!==JSON.stringify(raw))return null;
  if(jsonBytes({...fresh,[LIGHT_SCENE_KEY]:value})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
- return await commitEnvironmentScene({[LIGHT_SCENE_KEY]:raw},{[LIGHT_SCENE_KEY]:value},current)?value:null;
+ return await commitEnvironmentScene({[LIGHT_SCENE_KEY]:raw},{[LIGHT_SCENE_KEY]:value},current,meta=>value.lights.every(l=>!l.zoneId||parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.id===l.zoneId)||parseLights(raw).lights.some(old=>old.id===l.id&&old.zoneId===l.zoneId)))?value:null;
 }
 export function selectedVisibleToken(items:Item[],selection:string[]|undefined){
  return selection?.length===1?items.find(i=>i.id===selection[0]&&i.visible===true&&isSupportedTacticalTokenItem(i)):undefined;
 }
-export function resolveSceneLights(state:LightScene,items:Item[],dpi:number,rawScale:string,local:Item[]|null=null){
+export function resolveSceneLights(state:LightScene,items:Item[],dpi:number,rawScale:string,local:Item[]|null=null,zones?:ZoneScene){
  const ids=new Set(state.lights.flatMap(l=>l.anchor.kind==="token"?[l.anchor.itemId]:[]));
  const carriers=items.filter(i=>ids.has(i.id)&&isSupportedTacticalTokenItem(i)).map(i=>({id:i.id,position:i.position,rotation:i.rotation,visible:i.visible===true}));
  const walls=state.lights.some(l=>l.enabled&&l.walls)?nativeWallSegments(items,local):[];
- return resolveLights(state,carriers,{dpi,rawScale},walls);
+ return resolveLights(state,carriers,{dpi,rawScale},walls,zones);
 }
 export function lightingItemSignature(items:Item[],state:LightScene){
  const enabled=state.lights.filter(l=>l.enabled&&l.intensity>0),walls=enabled.some(l=>l.walls);

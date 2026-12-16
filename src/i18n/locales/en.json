@@ -3834,5 +3834,19 @@
   "environment.zones.customWeather": "Configure local weather",
   "environment.zones.weatherGroups": "Local weather groups used",
   "environment.zones.weatherGroupHelp": "Up to three distinct local effect configurations per scene. Zones with identical effect settings share a group.",
-  "environment.zones.weatherBudget": "Local weather budget exceeded. Reduce distinct configurations or reuse matching settings."
+  "environment.zones.weatherBudget": "Local weather budget exceeded. Reduce distinct configurations or reuse matching settings.",
+  "environment.lights.candle": "Candle",
+  "environment.lights.hooded": "Directional lantern",
+  "environment.lights.spotlight": "Spotlight",
+  "environment.lights.window": "Window (point source)",
+  "environment.lights.glow": "Magical glow",
+  "environment.lights.embers": "Embers",
+  "environment.lights.breathe": "Breathe",
+  "environment.lights.advanced": "Advanced animation and limits",
+  "environment.lights.animationStrength": "Animation strength",
+  "environment.lights.animationSpeed": "Animation speed",
+  "environment.lights.zoneLimit": "Limit to zone",
+  "environment.lights.wholeScene": "Entire scene",
+  "environment.lights.missingZone": "Missing zone",
+  "environment.lights.zoneHelp": "The light does not extend outside this zone even if its range is greater. A disabled or missing zone deactivates the source. Animations are visual only."
 }

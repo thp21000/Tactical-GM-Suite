@@ -3834,5 +3834,19 @@
   "environment.zones.customWeather": "Configurer la météo locale",
   "environment.zones.weatherGroups": "Groupes météo locaux utilisés",
   "environment.zones.weatherGroupHelp": "Jusqu’à trois configurations d’effets locales distinctes par scène. Les zones avec un effet et des réglages identiques partagent un groupe.",
-  "environment.zones.weatherBudget": "Budget météo locale dépassé. Réduisez le nombre de configurations distinctes ou réutilisez les mêmes réglages."
+  "environment.zones.weatherBudget": "Budget météo locale dépassé. Réduisez le nombre de configurations distinctes ou réutilisez les mêmes réglages.",
+  "environment.lights.candle": "Bougie",
+  "environment.lights.hooded": "Lanterne à faisceau",
+  "environment.lights.spotlight": "Projecteur",
+  "environment.lights.window": "Fenêtre (source ponctuelle)",
+  "environment.lights.glow": "Lueur magique",
+  "environment.lights.embers": "Braises",
+  "environment.lights.breathe": "Respiration",
+  "environment.lights.advanced": "Animation et limites avancées",
+  "environment.lights.animationStrength": "Amplitude de l’animation",
+  "environment.lights.animationSpeed": "Vitesse de l’animation",
+  "environment.lights.zoneLimit": "Limiter à une zone",
+  "environment.lights.wholeScene": "Toute la scène",
+  "environment.lights.missingZone": "Zone absente",
+  "environment.lights.zoneHelp": "La lumière ne traverse pas les limites de cette zone, même si sa portée est supérieure. Une zone désactivée ou supprimée rend la source inactive. Les animations restent purement visuelles."
 }

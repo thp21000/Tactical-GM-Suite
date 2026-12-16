@@ -557,3 +557,18 @@ test("custom zone weather remains in captured ambiance without geometry replacem
  assert.deepEqual(applied.zones.zones[0].weatherProfile,z.zones[0].weatherProfile);
  assert.deepEqual(applied.zones.zones[0].shape,target.zones[0].shape);
 });
+
+test("zone-clipped lights preserve mechanical range regardless of animation and fail closed",()=>{
+ const z=createZone(emptyZones(),"z","Room",{k:"rect",x:0,y:0,w:100,h:100});
+ const source={...newLight("l","L",{kind:"fixed",x:50,y:50}),zoneId:"z",animation:"breathe",animationStrength:75,animationSpeed:1.5};
+ const state={v:1,lights:[source]};assert.deepEqual(parseLights(state),state);
+ const grid={dpi:100,rawScale:"5 ft"};
+ const frame=resolveLights(state,[],grid,[],z);
+ assert.equal(artificialLightAt(frame.sources,{x:60,y:50}),"bright");
+ assert.equal(artificialLightAt(frame.sources,{x:150,y:50}),"dark");
+ assert.equal(resolveLights(state,[],grid,[],emptyZones()).skipped,1);
+ const shader=protectedLightingShader(z,frame.sources);assert.match(shader,/lightClip0\(p\)/);assert.doesNotMatch(shader,/scene\.eval/);
+ assert.equal(parseLight({...source,animationStrength:101}),null);
+ assert.equal(parseLight({...source,animationSpeed:0}),null);
+ assert.equal(parseLight({...source,zoneId:""}),null);
+});

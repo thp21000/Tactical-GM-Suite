@@ -59,7 +59,7 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
  const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
  if(!current()||await OBR.player.getRole()!=="GM"||!current())return null;
  const environment=effectiveEnvironment(meta);
- const scene={solar:environment.solar,zones:parseZones(meta[ZONE_SCENE_KEY]),ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local),walls:nativeWallSegments(items,local),grid:{dpi,rawScale:scale.raw}};
+ const scene={solar:environment.solar,zones:parseZones(meta[ZONE_SCENE_KEY]),ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,parseZones(meta[ZONE_SCENE_KEY])),walls:nativeWallSegments(items,local),grid:{dpi,rawScale:scale.raw}};
  return {gm,tokens,scene};
 }
 export type VisionSnapshot=NonNullable<Awaited<ReturnType<typeof readVisionSnapshot>>>;

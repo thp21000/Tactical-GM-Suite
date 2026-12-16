@@ -48,7 +48,7 @@ export function setupEnvironmentSolarBackground(){
     enabled=signals.known;
     if(enabled&&lightState.lights.some(l=>l.enabled&&l.intensity>0)){
      if(!grid){const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return;grid??={dpi,raw:scale.raw};}
-     lights=resolveSceneLights(lightState,shared??[],grid.dpi,grid.raw,local).sources.map(l=>animate?l:{...l,animation:"steady" as const});
+     lights=resolveSceneLights(lightState,shared??[],grid.dpi,grid.raw,local,zones).sources.map(l=>animate?l:{...l,animation:"steady" as const});
     }
    }
    const target=enabled?grade:null;
@@ -104,7 +104,7 @@ export function setupEnvironmentSolarBackground(){
    const raw=JSON.stringify(meta[SOLAR_SCENE_KEY]??null);if(raw!==seen){seen=raw;sync();}
    const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta)]),hard=mode!==fogMode;fogMode=mode;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
-   const next=JSON.stringify([renderEnvironment(meta).solarKey,lightState,mode]);
+   const next=JSON.stringify([renderEnvironment(meta).solarKey,lightState,mode,lightState.lights.some(l=>l.zoneId)?renderEnvironment(meta).zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]):null]);
    if(next!==renderSeen){renderSeen=next;if(requested())queue.schedule(hard);}
   });
   subscribeSceneItems(items=>{

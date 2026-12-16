@@ -1,3 +1,4 @@
+import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
 import {Lightbulb,Link,Eye,Pencil,Save,Trash2,X} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
@@ -12,6 +13,7 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.lights."+key);
  const [state,setState]=useState<LightScene>(emptyLights),[draft,setDraft]=useState<LightSource|null>(null);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+ const [zones,setZones]=useState<ZoneScene>(emptyZones);
  const [probe,setProbe]=useState<{light:string;skipped:number;scale:string}|null>(null);
  const generation=useRef(0),saved=useRef(""),editBase=useRef<LightSource|null>(null);
  useEffect(()=>{
@@ -23,11 +25,12 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
     const ok=await OBR.scene.isReady();if(!active||ticket!==revision||scene!==generation.current)return;
     setReady(ok);if(!ok)return;
     const meta=await OBR.scene.getMetadata();if(!active||ticket!==revision||scene!==generation.current)return;
+    setZones(parseZones(meta[ZONE_SCENE_KEY]));
     const next=parseLights(meta[LIGHT_SCENE_KEY]),sig=JSON.stringify(next);
     if(sig!==saved.current){saved.current=sig;setState(next);setProbe(null);}
    }catch{if(active)setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setState(emptyLights());setDraft(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setState(emptyLights());setZones(emptyZones());setDraft(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
   const offMeta=subscribeSceneMetadata(()=>void refresh());
   void refresh();return()=>{active=false;generation.current++;offReady();offMeta();};
  },[obr.isAvailable,obr.isReady]);
@@ -53,7 +56,7 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
    }else{
     const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
     if(!current())return;
-    const frame=resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local);
+    const frame=resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,parseZones(meta[ZONE_SCENE_KEY]));
     setProbe({light:artificialLightAt(frame.sources,token.position),skipped:frame.skipped,scale:scale.raw});setStatus("");
    }
   }catch{if(current())setStatus("error");}
@@ -72,7 +75,7 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
    {probe&&<p role="status">{tr("probeResult")} : <strong>{probe.light==="dark"?tr("noArtificial"):t("environment.light."+probe.light)}</strong> · {tr("scale")}: {probe.scale} · {tr("probeSkipped")}: {probe.skipped}</p>}
    {!state.lights.length&&<p>{tr("empty")}</p>}
    {state.lights.map(l=><div key={l.id} className="env-item" data-editing={draft?.id===l.id}>
-    <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}</small></div>
+    <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
     {draft?.id===l.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label>{tr("preset")} <select value="" onChange={e=>{const key=e.target.value as LightPreset;if(Object.prototype.hasOwnProperty.call(LIGHT_PRESETS,key))setDraft(old=>old?applyLightPreset(old,key):null);}}><option value="">—</option>{Object.keys(LIGHT_PRESETS).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select></label>
@@ -83,7 +86,13 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
      {draft.shape==="cone"&&<>{numeric("direction",0,360)}{numeric("coneAngle",5,180)}</>}
      <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
      {numeric("intensity",0,100)}
-     <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse","breathe"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     <EnvironmentDisclosure label={tr("advanced")}>
+      {draft.animation!=="steady"&&<><label>{tr("animationStrength")} · {draft.animationStrength??100}%<input type="range" min={0} max={100} step={5} value={draft.animationStrength??100} onChange={e=>patch({animationStrength:e.target.valueAsNumber})}/></label>
+      <label>{tr("animationSpeed")} · ×{draft.animationSpeed??1}<input type="range" min={.25} max={3} step={.25} value={draft.animationSpeed??1} onChange={e=>patch({animationSpeed:e.target.valueAsNumber})}/></label></>}
+      <label>{tr("zoneLimit")}<select value={draft.zoneId??""} onChange={e=>patch({zoneId:e.target.value||undefined})}><option value="">{tr("wholeScene")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.enabled?"":" · "+t("environment.solar.off")}</option>)}{draft.zoneId&&!zones.zones.some(z=>z.id===draft.zoneId)&&<option value={draft.zoneId}>{tr("missingZone")}</option>}</select></label>
+      <small>{tr("zoneHelp")}</small>
+     </EnvironmentDisclosure>
      <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>
      <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={commit}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}><X size={14}/>{tr("cancel")}</button></div>
     </>:<div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setDraft({...l});}}><Pencil size={14}/>{tr("edit")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
