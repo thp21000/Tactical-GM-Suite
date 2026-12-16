@@ -165,14 +165,14 @@ export function magicalDarknessAt(state:ZoneScene,point:ZonePoint):boolean{
 /** Partition the ray at shape boundaries; evaluate actual composite/priority membership
  * between consecutive cuts. A tangent alone does not block unless an endpoint is inside.
  * Brush capsules are split at end circles and their parallel sides. No fixed sampling step. */
-export function magicalDarknessAlong(state:ZoneScene,a:ZonePoint,b:ZonePoint):boolean{
- if(![a.x,a.y,b.x,b.y].every(Number.isFinite))return false;
+export function firstMagicalDarknessDistance(state:ZoneScene,a:ZonePoint,b:ZonePoint):number|null{
+ if(![a.x,a.y,b.x,b.y].every(Number.isFinite))return null;
  const active=state.zones.filter(z=>z.enabled&&z.darkness);
- if(!active.some(z=>z.darkness==="block"))return false;
+ if(!active.some(z=>z.darkness==="block"))return null;
  const local:ZoneScene={v:1,zones:active};
- if(magicalDarknessAt(local,a)||magicalDarknessAt(local,b))return true;
+ if(magicalDarknessAt(local,a))return 0;
  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
- if(!Number.isFinite(len)||len===0)return false;
+ if(!Number.isFinite(len)||len===0)return null;
  const ux=dx/len,uy=dy/len,cuts=[0,len];
  const cut=(s:number)=>{if(Number.isFinite(s)&&s>0&&s<len)cuts.push(s);};
  const circle=(x:number,y:number,r:number)=>{
@@ -209,7 +209,10 @@ export function magicalDarknessAlong(state:ZoneScene,a:ZonePoint,b:ZonePoint):bo
  for(let i=1;i<cuts.length;i++){
   if(cuts[i]<=cuts[i-1])continue;
   const mid=cuts[i-1]+(cuts[i]-cuts[i-1])/2;
-  if(magicalDarknessAt(local,{x:a.x+ux*mid,y:a.y+uy*mid}))return true;
+  if(magicalDarknessAt(local,{x:a.x+ux*mid,y:a.y+uy*mid}))return cuts[i-1];
  }
- return false;
+ return magicalDarknessAt(local,b)?len:null;
+}
+export function magicalDarknessAlong(state:ZoneScene,a:ZonePoint,b:ZonePoint):boolean{
+ return firstMagicalDarknessDistance(state,a,b)!==null;
 }

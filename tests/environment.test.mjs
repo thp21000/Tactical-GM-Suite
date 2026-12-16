@@ -785,7 +785,7 @@ import {buildVisionSurface,SURFACE_SIDE} from "../src/features/environment/visio
 test("estimated vision surface obeys walls, field and sample budget",()=>{
  const base={system:"PF2E",profile:{...defaultVision(),field:{angle:360,offset:0,limit:{value:8,unit:"grid"}}},observer:{x:0,y:0},observerRotation:0,grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
  const open=buildVisionSurface(base);
- assert.ok(open.samples.length>0&&open.samples.length<=SURFACE_SIDE**2);
+ assert.ok(open.samples.length>0&&open.samples.length<=SURFACE_MAX_PROBES);
  assert.ok(open.samples.every(s=>s.color==="bright"&&Math.hypot(s.point.x,s.point.y)<=800));
  const wall={a:{x:0,y:-1000},b:{x:0,y:1000},oneSided:false};
  // Use a wall away from the observer, because the rules ignore self intersections.
@@ -809,4 +809,36 @@ test("surface samples separate light and visual sense, including darkness zones"
  assert.equal(buildVisionSurface({...base,zones:emptyZones(),ambient:"dark"}).samples.length,0);
  assert.deepEqual(parseVisionPreview('{"room":"r","token":"t","surface":true}'),{room:"r",token:"t",surface:true});
  assert.equal(parseVisionPreview('{"room":"r","token":"t","surface":"true"}'),null);
+});
+
+import {firstMagicalDarknessDistance} from "../src/features/environment/zoneModel.ts";
+import {rayWallFraction} from "../src/features/environment/lightModel.ts";
+import {buildOcclusionOutline,SURFACE_MAX_PROBES,OCCLUSION_MAX_RAYS} from "../src/features/environment/visionPreviewModel.ts";
+test("first wall and darkness intersections retain directional and composite semantics",()=>{
+ const a={x:0,y:0},b={x:100,y:0},w={a:{x:40,y:-20},b:{x:40,y:20},oneSided:false};
+ assert.equal(rayWallFraction(a,b,w),.4);
+ assert.equal(rayWallFraction(a,b,{...w,oneSided:true,a:w.b,b:w.a}),null);
+ const zones=createZone(emptyZones(),"z","Dark",{k:"rect",x:20,y:-10,w:40,h:20});
+ zones.zones[0].darkness="block";zones.zones[0].operations=[{shape:{k:"rect",x:19,y:-11,w:11,h:22},erase:true}];
+ assert.equal(firstMagicalDarknessDistance(zones,a,b),30);
+ assert.equal(firstMagicalDarknessDistance(zones,a,{x:10,y:0}),null);
+});
+test("occlusion outline clips sampled rays at walls and darkness and handles unknown walls",()=>{
+ const base={system:"PF2E",profile:{...defaultVision(),field:{angle:90,offset:90,limit:{value:8,unit:"grid"}}},observer:{x:0,y:0},observerRotation:0,grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[{a:{x:200,y:-1000},b:{x:200,y:1000},oneSided:false}],magicalDarkness:false};
+ const outline=buildOcclusionOutline(base);
+ assert.ok(outline.points.length<=OCCLUSION_MAX_RAYS+2);
+ assert.ok(outline.points.slice(1,-1).every(p=>Math.abs(p.x-200)<1e-6));
+ const zones=createZone(emptyZones(),"z","Dark",{k:"rect",x:100,y:-1000,w:50,h:2000});zones.zones[0].darkness="block";
+ assert.ok(buildOcclusionOutline({...base,zones}).points.slice(1,-1).every(p=>Math.abs(p.x-100)<1e-6));
+ assert.ok(buildOcclusionOutline({...base,zones,profile:{...base.profile,sense:"greaterDarkvision"}}).points.slice(1,-1).every(p=>Math.abs(p.x-200)<1e-6));
+ assert.equal(buildOcclusionOutline({...base,walls:null}),null);
+});
+test("adaptive perception samples refine detected lighting transitions and stay bounded",()=>{
+ const zones=createZone(emptyZones(),"z","Dim",{k:"rect",x:0,y:-1000,w:1000,h:2000});zones.zones[0].ruleLight="dim";
+ const base={system:"PF2E",profile:{...defaultVision(),sense:"lowLight",field:{angle:360,offset:0,limit:{value:8,unit:"grid"}}},observer:{x:0,y:0},observerRotation:0,grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones,ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ const surface=buildVisionSurface(base);
+ assert.ok(surface.samples.length<=SURFACE_MAX_PROBES);
+ assert.ok(surface.samples.some(s=>s.size!==undefined&&s.size<surface.size&&s.color==="dim"));
+ assert.ok(surface.samples.some(s=>s.color==="bright"));
+ assert.ok(surface.samples.every(s=>s.color===(s.point.x>=0?"dim":"bright")));
 });

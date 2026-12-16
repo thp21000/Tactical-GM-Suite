@@ -89,13 +89,16 @@ function distanceToWall(p:LightPoint,w:LightWall){
  const t=n?Math.max(0,Math.min(1,dot(sub(p,w.a),d)/n)):0;
  return Math.hypot(p.x-w.a.x-d.x*t,p.y-w.a.y-d.y*t);
 }
-export function rayBlocked(source:LightPoint,target:LightPoint,w:LightWall){
+export function rayWallFraction(source:LightPoint,target:LightPoint,w:LightWall):number|null{
  const r=sub(target,source),s=sub(w.b,w.a),q=sub(w.a,source);
- if(w.oneSided&&cross(s,sub(source,w.a))<=0)return false;
+ if(w.oneSided&&cross(s,sub(source,w.a))<=0)return null;
  const d=cross(r,s);
- if(Math.abs(d)<.00001)return false;
+ if(Math.abs(d)<.00001)return null;
  const t=cross(q,s)/d,u=cross(q,r)/d;
- return t>.00001&&t<=1&&u>=0&&u<=1;
+ return t>.00001&&t<=1&&u>=0&&u<=1?t:null;
+}
+export function rayBlocked(source:LightPoint,target:LightPoint,w:LightWall){
+ return rayWallFraction(source,target,w)!==null;
 }
 export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:RangeGridInfo,walls:LightWall[]|null,zones?:ZoneScene):LightFrame{
  const byId=new Map(carriers.map(c=>[c.id,c]));

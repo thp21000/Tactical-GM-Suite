@@ -2,7 +2,8 @@ import {unitToPixels,validDpi} from "../range/services/rangeUnits.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {diagnoseVision,diagnoseVisionOverview,visionFieldAt,type VisionProfile,type VisionOverviewTarget} from "./visionProfileModel.ts";
 import {effectiveVisionProfile} from "./visionConditionModel.ts";
-import type {LightPoint} from "./lightModel.ts";
+import {rayWallFraction,type LightPoint} from "./lightModel.ts";
+import {firstMagicalDarknessDistance} from "./zoneModel.ts";
 
 export const VISION_PREVIEW_KEY="fr.quentin.tactical-gm-suite/environment/visionPreview";
 export const VISION_PREVIEW_OWNER="fr.quentin.tactical-gm-suite/environment/localVisionPreview";
@@ -10,7 +11,7 @@ export type VisionPreviewRequest={room:string;token:string;surface?:true};
 export function parseVisionPreview(raw:string|null):VisionPreviewRequest|null{
  try{const x=JSON.parse(raw??"null");return x&&typeof x.room==="string"&&x.room.length>0&&x.room.length<=128&&typeof x.token==="string"&&x.token.length>0&&x.token.length<=128&&(x.surface===undefined||x.surface===true)?{room:x.room,token:x.token,...(x.surface===true?{surface:true as const}:{})}:null;}catch{return null;}
 }
-export type PreviewColor="field"|"clear"|"impaired"|"blocked"|"unknown";
+export type PreviewColor="occlusion"|"field"|"clear"|"impaired"|"blocked"|"unknown";
 export type PreviewLine={color:PreviewColor;points:LightPoint[]};
 export const PREVIEW_MAX_CELLS=30,PREVIEW_DEFAULT_CELLS=12;
 export function previewRadius(profile:VisionProfile,grid:RangeGridInfo):number|null{
@@ -50,9 +51,9 @@ export function buildVisionPreview(input:Input,observerId:string,targets:readonl
 }
 
 export type SurfaceColor="bright"|"dim"|"dark"|"grey"|"impaired"|"unknown";
-export type SurfaceSample={point:LightPoint;color:SurfaceColor};
+export type SurfaceSample={point:LightPoint;color:SurfaceColor;size?:number};
 export type VisionSurface={size:number;samples:SurfaceSample[]};
-export const SURFACE_SIDE=16;
+export const SURFACE_SIDE=16,SURFACE_REFINEMENT_LIMIT=48,SURFACE_MAX_PROBES=SURFACE_SIDE**2+4*SURFACE_REFINEMENT_LIMIT;
 // Sample only; never a fog polygon. Each inset square represents its center,
 // not the whole cell. Blocked locations have no mark. No target conditions.
 export function buildVisionSurface(input:Input):VisionSurface{
@@ -62,16 +63,63 @@ export function buildVisionSurface(input:Input):VisionSurface{
  if(source.blinded||radius===null||![input.observer.x,input.observer.y].every(Number.isFinite))return empty;
  if((source.field?.angle??360)<360&&!Number.isFinite(input.observerRotation))return empty;
  const step=2*radius/SURFACE_SIDE,samples:SurfaceSample[]=[];
- for(let y=0;y<SURFACE_SIDE;y++)for(let x=0;x<SURFACE_SIDE;x++){
-  const dx=(x+.5-SURFACE_SIDE/2)*step,dy=(y+.5-SURFACE_SIDE/2)*step;
-  if(Math.hypot(dx,dy)>radius)continue;
+ type Probe={point:LightPoint;color:SurfaceColor|"blocked"|"outside"};
+ const probe=(dx:number,dy:number):Probe=>{
   const point={x:input.observer.x+dx,y:input.observer.y+dy};
+  if(Math.hypot(dx,dy)>radius)return {point,color:"outside"};
   const field=visionFieldAt(source.field,input.observer,point,input.observerRotation,input.grid);
-  if(field==="outsideRange"||field==="outsideAngle")continue;
+  if(field==="outsideRange"||field==="outsideAngle")return {point,color:"outside"};
   const d=diagnoseVision({...input,target:point});
-  if(d.result?.visibility==="blocked")continue;
+  if(d.result?.visibility==="blocked")return {point,color:"blocked"};
   const color:SurfaceColor=!d.result?"unknown":d.result.visibility!=="clear"?"impaired":d.result.render==="grey"?"grey":d.effective==="bright"?"bright":d.effective==="dim"?"dim":d.effective==="dark"?"dark":"unknown";
-  samples.push({point,color});
- }
+  return {point,color};
+ };
+ const grid=Array.from({length:SURFACE_SIDE**2},(_,i)=>probe((i%SURFACE_SIDE+.5-SURFACE_SIDE/2)*step,(Math.floor(i/SURFACE_SIDE)+.5-SURFACE_SIDE/2)*step));
+ const candidates=grid.map((p,i)=>{
+  const x=i%SURFACE_SIDE,y=Math.floor(i/SURFACE_SIDE);
+  const neighbors=[...(x>0?[i-1]:[]),...(x<SURFACE_SIDE-1?[i+1]:[]),...(y>0?[i-SURFACE_SIDE]:[]),...(y<SURFACE_SIDE-1?[i+SURFACE_SIDE]:[])];
+  // Prefer occlusion and light transitions over the outer radius boundary.
+  const score=neighbors.reduce((n,j)=>n+(grid[j].color===p.color?0:grid[j].color==="outside"||p.color==="outside"?1:4),0);
+  return {i,score};
+ }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.i-b.i).slice(0,SURFACE_REFINEMENT_LIMIT);
+ const refine=new Set(candidates.map(x=>x.i));
+ const add=(p:Probe,size?:number)=>{if(p.color!=="blocked"&&p.color!=="outside")samples.push({point:p.point,color:p.color,...(size===undefined?{}:{size})});};
+ grid.forEach((p,i)=>{
+  if(!refine.has(i)){add(p);return;}
+  const dx=p.point.x-input.observer.x,dy=p.point.y-input.observer.y;
+  for(const x of [-.25,.25])for(const y of [-.25,.25])add(probe(dx+x*step,dy+y*step),step*.36);
+ });
  return {size:step*.72,samples};
+}
+
+export const OCCLUSION_BASE_RAYS=72,OCCLUSION_ENDPOINTS=24,OCCLUSION_MAX_RAYS=OCCLUSION_BASE_RAYS+1+OCCLUSION_ENDPOINTS*3;
+/** Obstacle-only contour. Exact intersection distance on each sampled ray;
+ * interpolation between rays remains approximate and lighting is shown separately. */
+export function buildOcclusionOutline(input:Input):PreviewLine|null{
+ const source=effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective;
+ const radius=previewRadius(source,input.grid),origin=input.observer;
+ const angle=source.field?.angle??360;
+ if(source.blinded||radius===null||input.walls===null||![origin.x,origin.y].every(Number.isFinite)||angle<360&&!Number.isFinite(input.observerRotation))return null;
+ const direction=angle===360?0:(input.observerRotation??0)+(source.field?.offset??0);
+ const start=(direction-angle/2)*Math.PI/180,span=angle*Math.PI/180;
+ const n=Math.max(2,Math.ceil(OCCLUSION_BASE_RAYS*angle/360));
+ const offsets=Array.from({length:n+1},(_,i)=>span*i/n);
+ const endpoints=input.walls.flatMap(w=>[w.a,w.b]).map(p=>({p,d:Math.hypot(p.x-origin.x,p.y-origin.y)})).filter(e=>e.d>0&&e.d<=radius).sort((a,b)=>a.d-b.d).slice(0,OCCLUSION_ENDPOINTS);
+ for(const {p} of endpoints){
+  const bearing=Math.atan2(p.x-origin.x,-(p.y-origin.y));
+  const relative=((bearing-start)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+  for(const delta of [-.0001,0,.0001]){let t=relative+delta;if(angle===360)t=(t+span)%span;if(t>=0&&t<=span)offsets.push(t);}
+ }
+ const points=[...new Set(offsets)].sort((a,b)=>a-b).map(t=>{
+  const theta=start+t,dx=Math.sin(theta),dy=-Math.cos(theta);
+  const target={x:origin.x+dx*radius,y:origin.y+dy*radius};
+  let distance=radius;
+  for(const wall of input.walls!){const fraction=rayWallFraction(origin,target,wall);if(fraction!==null)distance=Math.min(distance,fraction*radius);}
+  if(!(input.system==="PF2E"&&source.sense==="greaterDarkvision")){
+   const dark=firstMagicalDarknessDistance(input.zones,origin,{x:origin.x+dx*distance,y:origin.y+dy*distance});
+   if(dark!==null)distance=Math.min(distance,dark);
+  }
+  return {x:origin.x+dx*distance,y:origin.y+dy*distance};
+ });
+ return {color:"occlusion",points:angle===360?points:[origin,...points,origin]};
 }
