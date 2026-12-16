@@ -3848,5 +3848,9 @@
   "environment.lights.zoneLimit": "Limit to zone",
   "environment.lights.wholeScene": "Entire scene",
   "environment.lights.missingZone": "Missing zone",
-  "environment.lights.zoneHelp": "The light does not extend outside this zone even if its range is greater. A disabled or missing zone deactivates the source. Animations are visual only."
+  "environment.lights.zoneHelp": "The light does not extend outside this zone even if its range is greater. A disabled or missing zone deactivates the source. Animations are visual only.",
+  "environment.lights.openTool": "Place light",
+  "environment.lights.mapEdit": "Edit on map",
+  "environment.lights.handleHelp": "Select Edit on map in the light toolbar. Drag white (fixed position), pale yellow (bright radius), orange (outer radius) or blue (cone direction).",
+  "environment.lights.handleConflict": "Light, carrier or grid changed: edit cancelled."
 }

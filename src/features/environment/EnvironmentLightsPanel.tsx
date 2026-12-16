@@ -1,5 +1,6 @@
+import {lightEditKey} from "./lightHandleModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
-import {Lightbulb,Link,Eye,Pencil,Save,Trash2,X} from "lucide-react";
+import {Lightbulb,Link,Eye,Pencil,Save,Trash2,X,MousePointer2} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -61,6 +62,7 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
    }
   }catch{if(current())setStatus("error");}
  };
+ const openMap=async(id?:string)=>{const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;try{if(!ready||await OBR.player.getRole()!=="GM"||!current())return;if(id)localStorage.setItem(lightEditKey(room),id);await OBR.tool.activateTool("fr.quentin.tactical-gm-suite/environment/lightTool");if(current()&&id)setStatus("handleHelp");}catch{if(current())setStatus("error");}};
  const patch=(change:Partial<LightSource>)=>setDraft(old=>old?{...old,...change}:null);
  const commit=()=>{
   const edited=parseLight(draft),original=editBase.current;
@@ -71,7 +73,7 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
  return <section className="core-ws-surface core-ws-section">
   <h2><Lightbulb size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
-   <div className="core-ws-actions"><button type="button" disabled={busy} className="env-primary" onClick={()=>void selected("attach")}><Link size={14}/>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}><Eye size={14}/>{tr("probe")}</button></div>
+   <div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>void openMap()}><Lightbulb size={14}/>{tr("openTool")}</button><button type="button" disabled={busy} className="env-primary" onClick={()=>void selected("attach")}><Link size={14}/>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}><Eye size={14}/>{tr("probe")}</button></div>
    {probe&&<p role="status">{tr("probeResult")} : <strong>{probe.light==="dark"?tr("noArtificial"):t("environment.light."+probe.light)}</strong> · {tr("scale")}: {probe.scale} · {tr("probeSkipped")}: {probe.skipped}</p>}
    {!state.lights.length&&<p>{tr("empty")}</p>}
    {state.lights.map(l=><div key={l.id} className="env-item" data-editing={draft?.id===l.id}>
@@ -95,7 +97,7 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
      </EnvironmentDisclosure>
      <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>
      <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={commit}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}><X size={14}/>{tr("cancel")}</button></div>
-    </>:<div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setDraft({...l});}}><Pencil size={14}/>{tr("edit")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
+    </>:<div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>void openMap(l.id)}><MousePointer2 size={14}/>{tr("mapEdit")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setDraft({...l});}}><Pencil size={14}/>{tr("edit")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
    </div>)}
   </>}
   {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("limit")}</p><p>{tr("note")}</p></EnvironmentDisclosure>

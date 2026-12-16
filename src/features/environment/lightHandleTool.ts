@@ -1,0 +1,88 @@
+import OBR,{buildShape,type Item} from "@owlbear-rodeo/sdk";
+import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
+import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
+import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
+import {unitToPixels} from "../range/services/rangeUnits";
+import {lightEditKey,lightHandles,editLightHandle,type LightEditSnapshot,type LightHandle} from "./lightHandleModel";
+import {writeLights} from "./lightSceneService";
+type Options={tool:string;valid:()=>boolean;scope:()=>()=>boolean;cleanupScope:()=>()=>boolean;notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void};
+export function createLightHandleTool(options:Options){
+ const id=options.tool+"/edit",owner=id+"/handle";
+ let active=false,epoch=0,registered=false,queue=Promise.resolve(),snapshot:LightEditSnapshot|null=null,scale=1,signature="",lastCheck=0,seen="",dirty=false,queued=false;
+ let drag:{snapshot:LightEditSnapshot;kind:LightHandle;current:()=>boolean;done?:boolean;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void}|null=null;
+ const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(e=>console.warn("[TGM light handles]",e));return queue;};
+ const selected=()=>{try{return localStorage.getItem(lightEditKey(OBR.room.id))??"";}catch{return "";}};
+ const clear=async(current:()=>boolean)=>{
+  if(!current()||!await OBR.scene.isReady()||!current())return;
+  const items=await OBR.scene.local.getItems(i=>i.metadata[owner]===true);if(current()&&items.length)await OBR.scene.local.deleteItems(items.map(i=>i.id));
+ };
+ const read=async(current:()=>boolean):Promise<LightEditSnapshot|null>=>{
+  if(!current()||!await OBR.scene.isReady()||!current())return null;
+  const target=selected(),meta=await OBR.scene.getMetadata();if(!current()||target!==selected())return null;
+  const source=parseLights(meta[LIGHT_SCENE_KEY]).lights.find(l=>l.id===target);if(!source)return null;
+  const [dpi,gridScale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return null;
+  const grid={dpi,rawScale:gridScale.raw};
+  if(source.anchor.kind==="fixed")return {source,position:{x:source.anchor.x,y:source.anchor.y},rotation:0,grid};
+  const itemId=source.anchor.itemId,items=await OBR.scene.items.getItems([itemId]);if(!current())return null;
+  const item=items.find(i=>i.id===itemId&&i.visible&&isSupportedTacticalTokenItem(i));return item?{source,position:item.position,rotation:item.rotation,grid}:null;
+ };
+ const shape=(point:{x:number;y:number},size:number,color:string,fill:number)=>buildShape().shapeType("CIRCLE").width(size).height(size).position(point).fillColor(color).fillOpacity(fill).strokeColor(color).strokeOpacity(.9).strokeWidth(2/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build();
+ const refresh=()=>{
+  if(!active)return;dirty=true;if(queued)return;queued=true;
+  void enqueue(async()=>{
+   try{
+    dirty=false;const ticket=epoch,guard=options.scope(),current=()=>active&&epoch===ticket&&guard();
+    if(!current()||drag)return;
+    const [next,zoom]=await Promise.all([read(current),OBR.viewport.getScale()]);if(!current()||drag)return;
+    scale=Number.isFinite(zoom)&&zoom>0?Math.max(.01,zoom):1;snapshot=next;
+    const sig=JSON.stringify([next,Math.round(scale*100)]);if(signature===sig)return;
+    signature="";await clear(current);if(!current()||drag)return;
+    if(next){
+     const handles=lightHandles(next),bright=unitToPixels(next.source.bright,next.source.unit,next.grid),outer=unitToPixels(next.source.outer,next.source.unit,next.grid);
+     const items:Item[]=[];
+     if(handles.length){
+      if(outer)items.push(shape(next.position,outer*2,"#e8a24d",0));
+      if(bright)items.push(shape(next.position,bright*2,"#ffe4a8",0));
+      for(const h of handles)items.push(shape(h.point,12/scale,h.kind==="move"?"#ffffff":h.kind==="bright"?"#ffe4a8":h.kind==="outer"?"#e8a24d":"#3994d8",1));
+     }
+     if(items.length)await OBR.scene.local.addItems(items);
+    }
+    if(current())signature=sig;
+   }finally{queued=false;if(dirty&&active)refresh();}
+  });
+ };
+ const cancel=()=>{const d=drag;drag=null;if(d){d.done=true;d.stop?.();}};
+ const stop=()=>{active=false;epoch++;cancel();snapshot=null;signature="";dirty=false;const current=options.cleanupScope();void enqueue(()=>clear(current));};
+ subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[LIGHT_SCENE_KEY]??null);if(next!==seen){seen=next;refresh();}});
+ subscribeSceneItems(items=>{if(active&&snapshot?.source.anchor.kind==="token"){const anchor=snapshot.source.anchor;const item=items.find(i=>i.id===anchor.itemId);if(!item||!item.visible||JSON.stringify(item.position)!==JSON.stringify(snapshot.position)||item.rotation!==snapshot.rotation)refresh();}});
+ subscribeSceneReady(()=>{seen="";stop();});
+ OBR.scene.grid.onChange(()=>refresh());
+ OBR.tool.onToolChange(tool=>{if(tool!==options.tool&&active)stop();});
+ window.addEventListener("storage",e=>{if(active&&(e.key===null||e.key===lightEditKey(OBR.room.id))){cancel();epoch++;snapshot=null;signature="";refresh();}});
+ return {stop,async remove(){stop();if(registered){await OBR.tool.removeMode(id).catch(()=>undefined);registered=false;}},async register(icon:string,label:string){
+  await OBR.tool.createMode({id,icons:[{icon,label,filter:{activeTools:[options.tool],roles:["GM"]}}],cursors:[{cursor:"pointer"}],
+   onActivate(){active=true;epoch++;signature="";options.notify("handleHelp");refresh();},onDeactivate:stop,
+   onToolMove(){if(active&&!drag&&Date.now()-lastCheck>500){lastCheck=Date.now();void OBR.viewport.getScale().then(v=>{if(active&&Math.abs(v-scale)/scale>.15)refresh();}).catch(()=>undefined);}},
+   onToolDragStart(_,event){
+    if(!active||!options.valid()||!snapshot||drag)return;
+    const p=event.pointerPosition,handles=lightHandles(snapshot).map(h=>({...h,d:Math.hypot(h.point.x-p.x,h.point.y-p.y)})).filter(h=>h.d<=14/scale).sort((a,b)=>a.d-b.d||(a.kind==="move"?-1:b.kind==="move"?1:0));
+    const hit=handles[0];if(!hit)return;
+    const ticket=epoch,guard=options.scope(),target=selected(),current=()=>active&&ticket===epoch&&target===selected()&&guard();
+    const d:NonNullable<typeof drag>={snapshot,kind:hit.kind,current};drag=d;
+    void OBR.interaction.startItemInteraction(shape(hit.point,16/scale,"#3994d8",.7)).then(([update,stopInteraction])=>{if(d.done||drag!==d||!d.current()){stopInteraction();return;}d.update=update as typeof d.update;d.stop=stopInteraction;}).catch(console.warn);
+   },
+   onToolDragMove(_,event){const d=drag;if(d&&d.current())d.update?.(item=>{item.position=event.pointerPosition;});},
+   onToolDragEnd(_,event){
+    const d=drag;cancel();if(!d||!d.current())return;
+    const next=editLightHandle(d.snapshot,d.kind,event.pointerPosition);
+    if(!next){options.notify("error","ERROR");refresh();return;}
+    void enqueue(async()=>{try{
+     const fresh=await read(d.current);if(!fresh||JSON.stringify(fresh)!==JSON.stringify(d.snapshot)){if(d.current())options.notify("handleConflict","ERROR");return;}
+     const saved=await writeLights(d.current,old=>old.lights.some(l=>l.id===next.id&&JSON.stringify(l)===JSON.stringify(d.snapshot.source))?{...old,lights:old.lights.map(l=>l.id===next.id?next:l)}:null);
+     if(d.current())options.notify(saved?"saved":"handleConflict",saved?"SUCCESS":"ERROR");
+    }catch{if(d.current())options.notify("error","ERROR");}finally{signature="";refresh();}});
+   },
+   onToolDragCancel(){cancel();refresh();},onKeyDown(_,e){if(e.key==="Escape"){cancel();refresh();}}
+  });registered=true;
+ }};
+}

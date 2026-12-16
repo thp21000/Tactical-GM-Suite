@@ -3848,5 +3848,9 @@
   "environment.lights.zoneLimit": "Limiter à une zone",
   "environment.lights.wholeScene": "Toute la scène",
   "environment.lights.missingZone": "Zone absente",
-  "environment.lights.zoneHelp": "La lumière ne traverse pas les limites de cette zone, même si sa portée est supérieure. Une zone désactivée ou supprimée rend la source inactive. Les animations restent purement visuelles."
+  "environment.lights.zoneHelp": "La lumière ne traverse pas les limites de cette zone, même si sa portée est supérieure. Une zone désactivée ou supprimée rend la source inactive. Les animations restent purement visuelles.",
+  "environment.lights.openTool": "Placer une lumière",
+  "environment.lights.mapEdit": "Modifier sur la carte",
+  "environment.lights.handleHelp": "Sélectionnez le mode Modifier sur la carte dans la barre des lumières. Glissez le point blanc (position fixe), jaune clair (rayon vif), orange (rayon total) ou bleu (direction du cône).",
+  "environment.lights.handleConflict": "La source, le porteur ou la grille a changé : modification annulée."
 }

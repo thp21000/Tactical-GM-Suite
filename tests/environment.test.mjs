@@ -128,7 +128,7 @@ test("last explicit zone wins per dimension; shader masks use validated shapes o
  assert.match(weatherMask(state,"fog"),/return clamp\(0\.0/);
 });
 
-import {emptyLights,parseLights,newLight,appendLight,resolveLights,artificialLightAt,combineLight,sharedWallSegments,rayBlocked,MAX_LIGHTS,MAX_NEAR_WALLS} from "../src/features/environment/lightModel.ts";
+import {emptyLights,parseLights,parseLight,newLight,appendLight,resolveLights,artificialLightAt,combineLight,sharedWallSegments,rayBlocked,MAX_LIGHTS,MAX_NEAR_WALLS} from "../src/features/environment/lightModel.ts";
 import {lightShader,lightUniformValues} from "../src/features/environment/lightShader.ts";
 test("light sources validate radii and units; physical units require a known scale",()=>{
  const torch={...newLight("a","Torch",{kind:"fixed",x:0,y:0}),unit:"feet",bright:20,outer:40,walls:false};
@@ -571,4 +571,18 @@ test("zone-clipped lights preserve mechanical range regardless of animation and 
  assert.equal(parseLight({...source,animationStrength:101}),null);
  assert.equal(parseLight({...source,animationSpeed:0}),null);
  assert.equal(parseLight({...source,zoneId:""}),null);
+});
+
+import {lightHandles,editLightHandle} from "../src/features/environment/lightHandleModel.ts";
+test("light handles edit physical units, preserve attached anchors and cone relative angle",()=>{
+ const source={...newLight("l","L",{kind:"fixed",x:0,y:0}),unit:"feet",bright:20,outer:40,shape:"cone"};
+ const s={source,position:{x:0,y:0},rotation:0,grid:{dpi:100,rawScale:"5 ft"}};
+ assert.equal(lightHandles(s).length,4);
+ assert.equal(editLightHandle(s,"bright",{x:1000,y:0}).bright,40);
+ assert.equal(editLightHandle(s,"outer",{x:5,y:0}).outer,20);
+ assert.deepEqual(editLightHandle(s,"move",{x:12,y:14}).anchor,{kind:"fixed",x:12,y:14});
+ const attached={...s,source:{...source,anchor:{kind:"token",itemId:"t"}},rotation:90};
+ assert.equal(lightHandles(attached).length,3);assert.equal(editLightHandle(attached,"move",{x:2,y:4}),null);
+ assert.equal(editLightHandle(attached,"direction",{x:0,y:100}).direction,90);
+ assert.equal(editLightHandle({...s,grid:{dpi:100,rawScale:"unknown"}},"outer",{x:10,y:0}),null);
 });
