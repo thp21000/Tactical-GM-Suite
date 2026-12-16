@@ -1,6 +1,6 @@
 import {evaluateVision,type VisionSystem,type VisionSense,type LightLevel,type VisionResult} from "./environmentModel.ts";
 import {deriveSolar,type SolarScene} from "./solarModel.ts";
-import {containsZone,type ZoneScene} from "./zoneModel.ts";
+import {containsZone,magicalDarknessAt,type ZoneScene} from "./zoneModel.ts";
 import {artificialLightAt,combineLight,rayBlocked,type LightFrame,type LightPoint,type LightWall,type LightUnit} from "./lightModel.ts";
 import {unitToPixels} from "../range/services/rangeUnits.ts";
 import {effectiveVisionProfile,visualConditions,applyVisualConditions,type VisionConditionRef} from "./visionConditionModel.ts";
@@ -37,25 +37,27 @@ export function rulesAmbientAt(mode:RulesAmbient,solar:SolarScene,zones:ZoneScen
  if(!grade)return null;
  return grade.phase==="day"?"bright":grade.phase==="dawn"||grade.phase==="dusk"?"dim":"dark";
 }
-export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:LightLevel;effective:LightLevel|null;blocked:boolean|null;result:VisionResult|null;skipped:number;rangeUnknown:boolean};
+export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:LightLevel;effective:LightLevel|null;blocked:boolean|null;result:VisionResult|null;skipped:number;rangeUnknown:boolean;darkness:"none"|"zone"|"manual"};
 export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;observer:LightPoint;target:LightPoint;grid:RangeGridInfo;solar:SolarScene;zones:ZoneScene;ambient:RulesAmbient;lights:LightFrame;walls:LightWall[]|null;magicalDarkness:boolean;observerConditions?:VisionConditionRef[];targetConditions?:VisionConditionRef[];seeInvisible?:boolean;applyConcealment?:boolean}):VisionDiagnosis{
- const {system,observer,target,grid,solar,zones,ambient:mode,lights,walls,magicalDarkness}=input;
+ const {system,observer,target,grid,solar,zones,ambient:mode,lights,walls}=input;
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],system),profile=source.effective;
  const targetState=visualConditions(system,input.targetConditions??[]);
  const distance=Math.hypot(target.x-observer.x,target.y-observer.y);
- if(![observer.x,observer.y,target.x,target.y,distance].every(Number.isFinite))return {distance:NaN,ambient:null,artificial:"dark",effective:null,blocked:null,result:null,skipped:lights.skipped,rangeUnknown:false};
+ if(![observer.x,observer.y,target.x,target.y,distance].every(Number.isFinite))return {distance:NaN,ambient:null,artificial:"dark",effective:null,blocked:null,result:null,skipped:lights.skipped,rangeUnknown:false,darkness:"none"};
+ const darkness=input.magicalDarkness?"manual":magicalDarknessAt(zones,target)?"zone":"none";
+ const magicalDarkness=darkness!=="none";
  const ambient=rulesAmbientAt(mode,solar,zones,target),artificial=artificialLightAt(lights.sources,target);
  const knownBright=ambient==="bright"||artificial==="bright";
- const effective=knownBright?"bright":ambient===null||lights.skipped>0?null:combineLight(ambient,artificial);
+ const effective=magicalDarkness?"dark":knownBright?"bright":ambient===null||lights.skipped>0?null:combineLight(ambient,artificial);
  const blocked=walls===null?null:walls.some(w=>rayBlocked(observer,target,w));
  const ranged=system==="DND5E"&&profile.sense==="darkvision";
  const range=ranged?unitToPixels(profile.range,profile.unit,grid):0;
- const rangeUnknown=ranged&&range===undefined&&effective!=="bright";
+ const rangeUnknown=!magicalDarkness&&ranged&&range===undefined&&effective!=="bright";
  let result:VisionResult|null=null;
  if(profile.blinded||blocked===true)result={visibility:"blocked",render:"uncolored"};
  else if(Number.isFinite(distance)&&blocked!==null&&(magicalDarkness||effective!==null&&!rangeUnknown))result=evaluateVision({system,sense:profile.sense,light:effective??"dark",distance,range:range??0,blocked,blinded:profile.blinded,magicalDarkness});
  result=applyVisualConditions(result,system,source.state,targetState,{seeInvisible:input.seeInvisible,applyConcealment:input.applyConcealment});
- return {distance,ambient,artificial,effective,blocked,result,skipped:lights.skipped,rangeUnknown};
+ return {distance,ambient,artificial,effective,blocked,result,skipped:lights.skipped,rangeUnknown,darkness};
 }
 
 // Bounded GM-only diagnostic batch. It deliberately does not infer a player's fog.

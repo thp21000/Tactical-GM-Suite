@@ -127,7 +127,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      {showOverview&&<p className="core-ws-muted">{tr("overviewHelp")}</p>}
      {showOverview&&!source.visible&&<p>{tr("overviewHidden")}</p>}
      {overview&&<div className="env-item"><p>{tr("overviewCount")} : {overview.rows.length}/{overview.total}</p>
-      {overview.rows.map(row=><p key={row.id}><strong>{tokens.find(x=>x.id===row.id)?.name}</strong> · {light(row.diagnosis.effective)} · {row.diagnosis.result?t("environment.result."+row.diagnosis.result.visibility)+" · "+t("environment."+row.diagnosis.result.render):tr("unknown")}</p>)}
+      {overview.rows.map(row=><p key={row.id}><strong>{tokens.find(x=>x.id===row.id)?.name}</strong> · {light(row.diagnosis.effective)}{row.diagnosis.darkness!=="none"?" · "+tr("darkness."+row.diagnosis.darkness):""} · {row.diagnosis.result?t("environment.result."+row.diagnosis.result.visibility)+" · "+t("environment."+row.diagnosis.result.render):tr("unknown")}</p>)}
      </div>}
      <h3 className="env-subheading">{t("environment.ui.diagnosis")}</h3>
      <label>{tr("target")} <select value={destination?.id===source.id?"":destination?.id??""} onChange={e=>setTarget(e.target.value)}><option value="">{tr("choose")}</option>{tokens.filter(x=>x.id!==source.id).map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
@@ -142,9 +142,10 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <dt>{tr("ambient")}</dt><dd>{light(diagnosis.ambient)}</dd>
      <dt>{tr("artificial")}</dt><dd>{light(diagnosis.artificial)}{diagnosis.skipped>0?" · "+tr("skipped")+": "+diagnosis.skipped:""}</dd>
      <dt>{tr("combined")}</dt><dd>{light(diagnosis.effective)}</dd>
+     <dt>{tr("darknessTitle")}</dt><dd>{tr("darkness."+diagnosis.darkness)}</dd>
      <dt>{tr("line")}</dt><dd>{tr(diagnosis.blocked===null?"unknown":diagnosis.blocked?"blocked":"open")}</dd>
      <dt>{t("environment.result")}</dt><dd><strong>{diagnosis.result?t("environment.result."+diagnosis.result.visibility)+" · "+t("environment."+diagnosis.result.render):tr("unknown")}</strong></dd>
-    </dl>{diagnosis.ambient===null&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}
+    </dl>{diagnosis.darkness!=="none"&&<p>{tr("darknessNote")}</p>}{diagnosis.ambient===null&&diagnosis.darkness==="none"&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}
     {diagnosis.result?.visibility==="concealed"&&system==="PF2E"&&<p>{tr("concealCheck")}</p>}
     {targetEffects?.invisible&&!seeInvisible&&<p>{tr("invisibleNote")}</p>}
     {diagnosis.result?.visibility==="obscured"&&system==="DND5E"&&<p>{tr("disadvantage")}</p>}

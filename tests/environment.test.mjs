@@ -653,3 +653,36 @@ test("Smoke setup advice uses saved effective rules but never invents a radius",
  assert.equal(smokeVisionAdvice({...p,sense:"lowLight"},[],"PF2E").mode,"lowLight");
  assert.equal(smokeVisionAdvice(p,[{id:"d",conditionId:"dazzled"}],"PF2E").dazzled,true);
 });
+
+import {magicalDarknessAt} from "../src/features/environment/zoneModel.ts";
+test("magical darkness zones preserve old saves, explicit priority, disabled areas and cutouts",()=>{
+ const z=createZone(emptyZones(),"z","Dark",{k:"rect",x:0,y:0,w:100,h:100});
+ assert.equal(magicalDarknessAt(z,{x:50,y:50}),false);
+ z.zones[0].darkness="block";
+ z.zones[0].operations=[{shape:{k:"circle",x:50,y:50,r:10},erase:true}];
+ assert.equal(parseZones(z).zones[0].darkness,"block");
+ assert.equal(magicalDarknessAt(z,{x:20,y:20}),true);
+ assert.equal(magicalDarknessAt(z,{x:50,y:50}),false);
+ const top=createZone(z,"clear","Clear",{k:"rect",x:0,y:0,w:40,h:40});
+ top.zones[1].darkness="clear";
+ assert.equal(magicalDarknessAt(top,{x:20,y:20}),false);
+ top.zones[1].enabled=false;
+ assert.equal(magicalDarknessAt(top,{x:20,y:20}),true);
+ assert.equal(parseZones({...z,zones:[{...z.zones[0],darkness:"bad"}]}).zones.length,0);
+});
+test("zone darkness suppresses ordinary light in diagnosis, without changing visual light or fog",()=>{
+ const zones=createZone(emptyZones(),"z","Dark",{k:"rect",x:50,y:-50,w:100,h:100});
+ zones.zones[0].darkness="block";
+ const grid={dpi:100,rawScale:"5 ft"};
+ const lights=resolveLights(appendLight(emptyLights(),newLight("lamp","Torch",{kind:"fixed",x:100,y:0})),[],grid,[]);
+ const base={system:"PF2E",profile:{...defaultVision(),sense:"darkvision"},observer:{x:0,y:0},target:{x:100,y:0},grid,solar:emptySolar(),zones,ambient:"bright",lights,walls:[],magicalDarkness:false};
+ const result=diagnoseVision(base);
+ assert.equal(result.darkness,"zone");assert.equal(result.artificial,"bright");assert.equal(result.effective,"dark");assert.equal(result.result.visibility,"blocked");
+ assert.equal(diagnoseVision({...base,profile:{...base.profile,sense:"greaterDarkvision"}}).result.visibility,"clear");
+ assert.equal(diagnoseVision({...base,system:"DND5E",grid:{dpi:100,rawScale:"unknown"}}).result.visibility,"blocked");
+ assert.equal(diagnoseVision({...base,walls:null}).result,null);
+ assert.equal(diagnoseVision({...base,target:{x:200,y:0}}).darkness,"none");
+ assert.equal(diagnoseVision({...base,target:{x:200,y:0},magicalDarkness:true}).darkness,"manual");
+ assert.equal(diagnoseVisionOverview(base,"self",[{id:"target",position:base.target,visible:true}]).rows[0].diagnosis.darkness,"zone");
+ assert.equal(zones.zones[0].light,"inherit");
+});

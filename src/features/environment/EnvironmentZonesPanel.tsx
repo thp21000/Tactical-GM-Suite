@@ -11,7 +11,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,emptyZones,parseZones,parseZone,moveZone,type ZoneScene,type EnvironmentZone,type ZoneWeather,type ZoneLight,type ZoneRuleLight} from "./zoneModel";
+import {ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,emptyZones,parseZones,parseZone,moveZone,type ZoneScene,type EnvironmentZone,type ZoneWeather,type ZoneLight,type ZoneRuleLight,type ZoneDarkness} from "./zoneModel";
 import {defaultZoneFx,FLUID_KINDS,FILTER_KINDS,type ZoneFx} from "./environmentFxModel";
 import {writeZones} from "./zoneSceneService";
 export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
@@ -75,7 +75,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
    <small>{tr("weatherGroups")} : {localWeatherGroups(state.zones).length}/{MAX_LOCAL_WEATHER_GROUPS}</small>
    {!state.zones.length&&<p>{tr("empty")}</p>}
    {state.zones.map((zone,i)=><div key={zone.id} className="env-item" data-editing={draft?.id===zone.id}>
-    <div className="env-item-heading"><strong>{i+1}. {zone.name}</strong><small>{zoneOperations(zone).length} {tr("operations")} · {zoneCost(zone)}/{MAX_ZONE_SEGMENTS} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
+    <div className="env-item-heading"><strong>{i+1}. {zone.name}</strong><small>{zoneOperations(zone).length} {tr("operations")} · {zoneCost(zone)}/{MAX_ZONE_SEGMENTS} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.darkness==="block"?" · "+tr("magicBlock"):zone.darkness==="clear"?" · "+tr("magicClear"):""}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
     {draft?.id===zone.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
@@ -88,6 +88,8 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
      </EnvironmentDisclosure>}
      <label>{tr("light")} <select value={draft.light} onChange={e=>patch({light:e.target.value as ZoneLight})}>{(["inherit","neutral","dim","dark"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label>{tr("ruleLight")} <select value={draft.ruleLight??"inherit"} onChange={e=>patch({ruleLight:e.target.value as ZoneRuleLight})}>{(["inherit","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="inherit"?tr(x):t("environment.light."+x)}</option>)}</select></label>
+     <label>{tr("magicDarkness")} <select value={draft.darkness??"inherit"} onChange={e=>patch({darkness:e.target.value==="inherit"?undefined:e.target.value as ZoneDarkness})}><option value="inherit">{tr("inherit")}</option><option value="block">{tr("magicBlock")}</option><option value="clear">{tr("magicClear")}</option></select></label>
+     <small>{tr("magicHelp")}</small>
      <label>{fxLabel("fluid")} <select value={draft.fx?.fluid??"none"} onChange={e=>patchFx({fluid:e.target.value as ZoneFx["fluid"]})}>{FLUID_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
      <label>{fxLabel("filter")} <select value={draft.fx?.filter??"none"} onChange={e=>patchFx({filter:e.target.value as ZoneFx["filter"]})}>{FILTER_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
      {draft.fx&&(draft.fx.fluid!=="none"||draft.fx.filter!=="none")&&<>

@@ -3497,7 +3497,7 @@
   "environment.zones.confirm": "Supprimer cette zone ?",
   "environment.zones.bounds": "Afficher les contours (MJ uniquement)",
   "environment.zones.limit": "8 zones, 24 formes supplémentaires et 96 segments par zone, 240 segments par scène ; budget de stockage de 7 Kio.",
-  "environment.zones.note": "Zones visuelles uniquement : elles ne modifient ni les murs, ni le brouillard de guerre, ni la visibilité des tokens. Les contours et les réglages de qualité sont locaux ; la géométrie des zones est partagée avec les joueurs.",
+  "environment.zones.note": "Les réglages visuels et de règles sont indépendants. Les zones ne modifient ni les murs, ni le brouillard de guerre, ni la visibilité des tokens. La géométrie et les réglages des zones sont partagés avec les joueurs.",
   "environment.zones.conflict": "La zone a changé ou la scène n'est plus disponible. Rechargez les réglages.",
   "environment.zones.cancelled": "Tracé annulé.",
   "environment.lights.title": "Éclairages dynamiques",
@@ -3868,7 +3868,7 @@
   "environment.lights.noOrphans": "Aucune source orpheline.",
   "environment.profiles.overviewTitle": "Vue d’ensemble de la perception",
   "environment.profiles.overviewToggle": "Analyser les cibles visibles de la scène",
-  "environment.profiles.overviewHelp": "Diagnostic MJ uniquement : 24 cibles visibles au maximum, les plus proches en premier. Ne reproduit pas le brouillard individuel de Smoke & Spectre. Les exceptions et ténèbres magiques se testent séparément.",
+  "environment.profiles.overviewHelp": "Diagnostic MJ uniquement : 24 cibles visibles au maximum, les plus proches en premier. Les ténèbres des zones sont prises en compte au centre de la cible. Les exceptions manuelles se testent séparément. Ne reproduit pas le brouillard individuel de Smoke & Spectre.",
   "environment.profiles.overviewHidden": "Sélectionnez un observateur visible pour cette analyse.",
   "environment.profiles.overviewCount": "Cibles analysées / disponibles",
   "environment.profiles.knownState": "État visuel connu",
@@ -3890,5 +3890,14 @@
   "environment.profiles.smokeDazzled": "Ébloui : appliquer la pénalité des règles, sans désactiver toute la vision.",
   "environment.profiles.smokeOwnership": "Vérifier le propriétaire du token dans Smoke, le remplissage du brouillard et les groupes de vision.",
   "environment.profiles.smokeLimits": "Aucune modification automatique de Smoke. Le rayon et les niveaux de gris ne reproduisent pas à eux seuls les règles de lumière. L’absence de lumière attachée ne signifie pas que le token ne voit rien.",
-  "environment.profiles.smokeDocs": "Documentation officielle Smoke & Spectre"
+  "environment.profiles.smokeDocs": "Documentation officielle Smoke & Spectre",
+  "environment.zones.magicDarkness": "Ténèbres magiques (règles)",
+  "environment.zones.magicBlock": "Ténèbres bloquant la vision dans le noir ordinaire",
+  "environment.zones.magicClear": "Exclure les ténèbres magiques des zones inférieures",
+  "environment.zones.magicHelp": "Cas simplifié bloquant la lumière ordinaire et la vision dans le noir ordinaire. Le diagnostic utilise le centre de la cible, pas le trajet du regard. Réglez séparément l’ambiance visuelle ; aucun changement du brouillard.",
+  "environment.profiles.darknessTitle": "Ténèbres magiques",
+  "environment.profiles.darkness.none": "Aucune",
+  "environment.profiles.darkness.zone": "Zone active",
+  "environment.profiles.darkness.manual": "Simulation manuelle",
+  "environment.profiles.darknessNote": "La lumière calculée avant les ténèbres est indicative ; dans ce cas elle est neutralisée pour les règles. Les exceptions propres aux sorts et le trajet du regard restent à arbitrer."
 }

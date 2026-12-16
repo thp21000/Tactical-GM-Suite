@@ -13,7 +13,8 @@ export type ZoneOperation={shape:PaintedShape;erase?:true;feather?:number};
 export type ZoneWeather="inherit"|"none"|"rain"|"snow"|"fog"|"custom";
 export type ZoneLight="inherit"|"neutral"|"dim"|"dark";
 export type ZoneRuleLight="inherit"|"bright"|"dim"|"dark";
-export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;operations?:ZoneOperation[];weather:ZoneWeather;weatherProfile?:WeatherScene;light:ZoneLight;ruleLight?:ZoneRuleLight;fx?:ZoneFx;feather:number};
+export type ZoneDarkness="block"|"clear";
+export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;operations?:ZoneOperation[];weather:ZoneWeather;weatherProfile?:WeatherScene;light:ZoneLight;ruleLight?:ZoneRuleLight;darkness?:ZoneDarkness;fx?:ZoneFx;feather:number};
 export type ZoneScene={v:1;zones:EnvironmentZone[]};
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const num=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -78,6 +79,7 @@ export function parseZone(x:unknown):EnvironmentZone|null{
  if(weatherProfile===null||x.weather!=="custom"&&x.weatherProfile!==undefined)return null;
  const fx=x.fx===undefined?undefined:parseZoneFx(x.fx);if(fx===null)return null;
  if(x.ruleLight!==undefined&&(typeof x.ruleLight!=="string"||!["inherit","bright","dim","dark"].includes(x.ruleLight)))return null;
+ if(x.darkness!==undefined&&x.darkness!=="block"&&x.darkness!=="clear")return null;
  let operations:ZoneOperation[]|undefined;
  if(x.operations!==undefined){
   if(!Array.isArray(x.operations)||x.operations.length>MAX_ZONE_OPERATIONS)return null;
@@ -85,7 +87,7 @@ export function parseZone(x:unknown):EnvironmentZone|null{
   operations=parsed as ZoneOperation[];
  }
  if(shapeCost(shape)+(operations??[]).reduce((n,o)=>n+shapeCost(o.shape),0)>MAX_ZONE_SEGMENTS)return null;
- return {id:x.id,name:x.name,enabled:x.enabled,shape,...(operations?.length?{operations}:{}),weather:x.weather as ZoneWeather,...(weatherProfile?{weatherProfile}:{}),light:x.light as ZoneLight,...(x.ruleLight===undefined?{}:{ruleLight:x.ruleLight as ZoneRuleLight}),...(fx?{fx}:{}),feather:round(x.feather)};
+ return {id:x.id,name:x.name,enabled:x.enabled,shape,...(operations?.length?{operations}:{}),weather:x.weather as ZoneWeather,...(weatherProfile?{weatherProfile}:{}),light:x.light as ZoneLight,...(x.ruleLight===undefined?{}:{ruleLight:x.ruleLight as ZoneRuleLight}),...(x.darkness!==undefined?{darkness:x.darkness as ZoneDarkness}:{}),...(fx?{fx}:{}),feather:round(x.feather)};
 }
 export function parseZones(x:unknown):ZoneScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.zones)||x.zones.length>MAX_ZONES)return emptyZones();
@@ -148,4 +150,14 @@ export function replaceZoneOperation(state:ZoneScene,id:string,index:number,shap
 export function zoneAt(state:ZoneScene,point:ZonePoint){
  const hits=state.zones.filter(z=>z.enabled&&containsZone(z,point)).reverse();
  return {weather:hits.find(z=>z.weather!=="inherit")?.weather??"inherit",light:hits.find(z=>z.light!=="inherit")?.light??"inherit"};
+}
+
+/** Last enabled explicit darkness override wins at the tested point, including painted cutouts. */
+export function magicalDarknessAt(state:ZoneScene,point:ZonePoint):boolean{
+ if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return false;
+ for(let i=state.zones.length-1;i>=0;i--){
+  const z=state.zones[i];
+  if(z.enabled&&z.darkness&&containsZone(z,point))return z.darkness==="block";
+ }
+ return false;
 }
