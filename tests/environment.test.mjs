@@ -780,3 +780,33 @@ test("local vision preview draws only bounded visible targets with diagnostic co
  assert.equal(buildVisionPreview({...base,walls:null},"self",targets).filter(l=>l.color==="unknown").length,1);
  assert.equal(buildVisionPreview({...base,profile:{...base.profile,blinded:true}},"self",targets).every(l=>l.color==="blocked"),true);
 });
+
+import {buildVisionSurface,SURFACE_SIDE} from "../src/features/environment/visionPreviewModel.ts";
+test("estimated vision surface obeys walls, field and sample budget",()=>{
+ const base={system:"PF2E",profile:{...defaultVision(),field:{angle:360,offset:0,limit:{value:8,unit:"grid"}}},observer:{x:0,y:0},observerRotation:0,grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ const open=buildVisionSurface(base);
+ assert.ok(open.samples.length>0&&open.samples.length<=SURFACE_SIDE**2);
+ assert.ok(open.samples.every(s=>s.color==="bright"&&Math.hypot(s.point.x,s.point.y)<=800));
+ const wall={a:{x:0,y:-1000},b:{x:0,y:1000},oneSided:false};
+ // Use a wall away from the observer, because the rules ignore self intersections.
+ wall.a.x=100;wall.b.x=100;
+ const blocked=buildVisionSurface({...base,walls:[wall]});
+ assert.ok(blocked.samples.length<open.samples.length);
+ assert.ok(blocked.samples.every(s=>s.point.x<100));
+ const cone=buildVisionSurface({...base,profile:{...base.profile,field:{angle:90,offset:0,limit:{value:8,unit:"grid"}}}});
+ assert.ok(cone.samples.length>0&&cone.samples.every(s=>s.point.y<0&&Math.abs(s.point.x)<=-s.point.y+1e-8));
+ assert.equal(buildVisionSurface({...base,profile:{...base.profile,blinded:true}}).samples.length,0);
+ assert.ok(buildVisionSurface({...base,walls:null}).samples.every(s=>s.color==="unknown"));
+});
+test("surface samples separate light and visual sense, including darkness zones",()=>{
+ const zones=createZone(emptyZones(),"z","Dark",{k:"rect",x:100,y:-1000,w:800,h:2000});zones.zones[0].darkness="block";
+ const base={system:"PF2E",profile:{...defaultVision(),field:{angle:360,offset:0,limit:{value:8,unit:"grid"}}},observer:{x:0,y:0},observerRotation:0,grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones,ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ assert.ok(buildVisionSurface(base).samples.every(s=>s.point.x<100));
+ const greater=buildVisionSurface({...base,profile:{...base.profile,sense:"greaterDarkvision"}});
+ assert.ok(greater.samples.some(s=>s.point.x>100&&s.color==="grey"));
+ assert.ok(greater.samples.some(s=>s.point.x<0&&s.color==="bright"));
+ assert.ok(buildVisionSurface({...base,zones:emptyZones(),ambient:"dim"}).samples.every(s=>s.color==="impaired"));
+ assert.equal(buildVisionSurface({...base,zones:emptyZones(),ambient:"dark"}).samples.length,0);
+ assert.deepEqual(parseVisionPreview('{"room":"r","token":"t","surface":true}'),{room:"r",token:"t",surface:true});
+ assert.equal(parseVisionPreview('{"room":"r","token":"t","surface":"true"}'),null);
+});

@@ -3927,5 +3927,8 @@
   "environment.profiles.previewStart": "Show vision on map (GM)",
   "environment.profiles.previewLegend": "Map preview legend",
   "environment.profiles.previewHelp": "Outline of the saved field, not an actual visible area. Without a limit, the outline is illustrative (12 cells); display capped at 30 cells and 24 nearby visible targets. Lines use automatic diagnosis without manual exceptions. Preview persists after closing the panel and stops on scene or role change or module disable.",
-  "environment.profiles.previewColors": "Blue: geometric field · Green: clear vision · Orange: impaired perception · Red: blocked · Gray: unknown."
+  "environment.profiles.previewColors": "Blue: geometric field · Green: clear vision · Orange: impaired perception · Red: blocked · Gray: unknown.",
+  "environment.profiles.previewSurface": "Show estimated perception area",
+  "environment.profiles.previewSurfaceHelp": "Optional grid of up to 16 × 16 samples within the preview radius. Each square indicates the result at its center, not an exact visible area. Fine boundaries and small light sources may be missed. Blocked areas are not marked; this is not a fog mask.",
+  "environment.profiles.previewSurfaceColors": "Squares: green = bright light, teal = clearly perceived dim light, purple = clearly perceived darkness, light gray = grayscale vision, orange = impaired perception, gray = unknown. Lines retain their own legend."
 }

@@ -3927,5 +3927,8 @@
   "environment.profiles.previewStart": "Afficher la vision sur la carte (MJ)",
   "environment.profiles.previewLegend": "Légende de l’aperçu carte",
   "environment.profiles.previewHelp": "Contour du champ enregistré, pas une surface réellement visible. Sans limite, le contour est indicatif (12 cases) ; affichage plafonné à 30 cases et 24 cibles visibles proches. Les lignes utilisent le diagnostic automatique, sans exceptions manuelles. L’aperçu reste actif après fermeture du panneau et s’arrête au changement de scène, de rôle ou à la désactivation du module.",
-  "environment.profiles.previewColors": "Bleu : champ géométrique · Vert : vision claire · Orange : perception dégradée · Rouge : bloquée · Gris : indéterminée."
+  "environment.profiles.previewColors": "Bleu : champ géométrique · Vert : vision claire · Orange : perception dégradée · Rouge : bloquée · Gris : indéterminée.",
+  "environment.profiles.previewSurface": "Afficher la surface de perception estimée",
+  "environment.profiles.previewSurfaceHelp": "Grille facultative de 16 × 16 échantillons maximum dans le rayon d’aperçu. Chaque carré indique le résultat en son centre, sans prétendre représenter une zone visible exacte. Les limites fines et les petites sources peuvent être manquées. Les zones bloquées ne sont pas marquées ; ce n’est pas un masque de brouillard.",
+  "environment.profiles.previewSurfaceColors": "Carrés : vert = lumière vive, bleu-vert = pénombre perçue clairement, violet = obscurité perçue clairement, gris clair = vision en niveaux de gris, orange = perception dégradée, gris = résultat inconnu. Les lignes conservent leur propre légende."
 }
