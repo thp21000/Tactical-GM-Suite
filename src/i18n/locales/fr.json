@@ -3921,5 +3921,11 @@
   "environment.profiles.field.open": "Dans le champ de vision",
   "environment.profiles.field.outsideRange": "Hors portée maximale",
   "environment.profiles.field.outsideAngle": "Hors angle de vision",
-  "environment.profiles.field.unknown": "Champ indéterminé (échelle ou rotation inconnue)"
+  "environment.profiles.field.unknown": "Champ indéterminé (échelle ou rotation inconnue)",
+  "environment.profiles.previewRequested": "Aperçu carte demandé",
+  "environment.profiles.previewStop": "Masquer l’aperçu carte",
+  "environment.profiles.previewStart": "Afficher la vision sur la carte (MJ)",
+  "environment.profiles.previewLegend": "Légende de l’aperçu carte",
+  "environment.profiles.previewHelp": "Contour du champ enregistré, pas une surface réellement visible. Sans limite, le contour est indicatif (12 cases) ; affichage plafonné à 30 cases et 24 cibles visibles proches. Les lignes utilisent le diagnostic automatique, sans exceptions manuelles. L’aperçu reste actif après fermeture du panneau et s’arrête au changement de scène, de rôle ou à la désactivation du module.",
+  "environment.profiles.previewColors": "Bleu : champ géométrique · Vert : vision claire · Orange : perception dégradée · Rouge : bloquée · Gris : indéterminée."
 }

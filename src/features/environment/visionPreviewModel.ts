@@ -1,0 +1,47 @@
+import {unitToPixels,validDpi} from "../range/services/rangeUnits.ts";
+import type {RangeGridInfo} from "../range/rangeTypes";
+import {diagnoseVisionOverview,type VisionProfile,type VisionOverviewTarget} from "./visionProfileModel.ts";
+import {effectiveVisionProfile} from "./visionConditionModel.ts";
+import type {LightPoint} from "./lightModel.ts";
+
+export const VISION_PREVIEW_KEY="fr.quentin.tactical-gm-suite/environment/visionPreview";
+export const VISION_PREVIEW_OWNER="fr.quentin.tactical-gm-suite/environment/localVisionPreview";
+export type VisionPreviewRequest={room:string;token:string};
+export function parseVisionPreview(raw:string|null):VisionPreviewRequest|null{
+ try{const x=JSON.parse(raw??"null");return x&&typeof x.room==="string"&&x.room.length>0&&x.room.length<=128&&typeof x.token==="string"&&x.token.length>0&&x.token.length<=128?{room:x.room,token:x.token}:null;}catch{return null;}
+}
+export type PreviewColor="field"|"clear"|"impaired"|"blocked"|"unknown";
+export type PreviewLine={color:PreviewColor;points:LightPoint[]};
+export const PREVIEW_MAX_CELLS=30,PREVIEW_DEFAULT_CELLS=12;
+export function fieldOutline(profile:VisionProfile,origin:LightPoint,rotation:number,grid:RangeGridInfo):PreviewLine|null{
+ if(profile.blinded||!validDpi(grid.dpi)||![origin.x,origin.y].every(Number.isFinite))return null;
+ const field=profile.field,angle=field?.angle??360;
+ if(angle<360&&!Number.isFinite(rotation))return null;
+ const radius=field?.limit?unitToPixels(field.limit.value,field.limit.unit,grid):grid.dpi*PREVIEW_DEFAULT_CELLS;
+ if(radius===undefined||!Number.isFinite(radius)||radius<=0)return null;
+ const r=Math.min(radius,grid.dpi*PREVIEW_MAX_CELLS,100000);
+ const direction=angle===360?0:rotation+(field?.offset??0);
+ const count=Math.max(2,Math.ceil(angle/6));
+ const arc=Array.from({length:count+1},(_,i)=>{
+  const theta=(direction-angle/2+angle*i/count)*Math.PI/180;
+  return {x:origin.x+Math.sin(theta)*r,y:origin.y-Math.cos(theta)*r};
+ });
+ return {color:"field",points:angle===360?arc:[origin,...arc,origin]};
+}
+type Input=Parameters<typeof diagnoseVisionOverview>[0];
+export function buildVisionPreview(input:Input,observerId:string,targets:readonly VisionOverviewTarget[]):PreviewLine[]{
+ if(!validDpi(input.grid.dpi)||![input.observer.x,input.observer.y].every(Number.isFinite))return [];
+ const source=effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective;
+ const outline=fieldOutline(source,input.observer,input.observerRotation??NaN,input.grid);
+ const max=Math.min(input.grid.dpi*PREVIEW_MAX_CELLS,100000);
+ const near=targets.filter(t=>t.visible&&Math.hypot(t.position.x-input.observer.x,t.position.y-input.observer.y)<=max);
+ const byId=new Map(near.map(t=>[t.id,t]));
+ const overview=diagnoseVisionOverview(input,observerId,near);
+ const rays:PreviewLine[]=overview.rows.flatMap(row=>{
+  const target=byId.get(row.id);if(!target||row.diagnosis.distance===0)return [];
+  const result=row.diagnosis.result?.visibility;
+  const color:PreviewColor=result==="clear"?"clear":result==="blocked"?"blocked":result?"impaired":"unknown";
+  return [{color,points:[input.observer,target.position]}];
+ });
+ return [...(outline?[outline]:[]),...rays];
+}

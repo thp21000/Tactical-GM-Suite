@@ -10,6 +10,7 @@ import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visio
 import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,type VisionProfile,type VisionField,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
+import {parseVisionPreview,VISION_PREVIEW_KEY} from "./visionPreviewModel";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
 export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:boolean;system:VisionSystem}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.profiles."+key);
@@ -17,6 +18,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const [draft,setDraft]=useState<VisionProfile|null>(null),[ambientDraft,setAmbientDraft]=useState<RulesAmbient>("auto");
  const [status,setStatus]=useState(""),[busy,setBusy]=useState(false),[magic,setMagic]=useState(false),[seeInvisible,setSeeInvisible]=useState(false),[applyConcealment,setApplyConcealment]=useState(false);
  const [showOverview,setShowOverview]=useState(false),[ignoreZoneDarkness,setIgnoreZoneDarkness]=useState(false);
+ const [previewToken,setPreviewToken]=useState("");
  const epoch=useRef(0),editing=useRef<{id:string;profile:VisionProfile}|null>(null),refreshRef=useRef<()=>void>(()=>{});
  const roleRef=useRef(gm);roleRef.current=gm;
  useEffect(()=>{
@@ -41,9 +43,17 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   refreshRef.current=refresh;refresh();
   return()=>{live=false;epoch.current++;rev++;if(timer!==undefined)clearTimeout(timer);offs.forEach(off=>off());refreshRef.current=()=>{};};
  },[obr.isAvailable,obr.isReady,gm,system]);
+ useEffect(()=>{
+  if(!gm||!obr.isAvailable||!obr.isReady){setPreviewToken("");return;}
+  const sync=()=>{try{const p=parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));setPreviewToken(p?.room===OBR.room.id?p.token:"");}catch{setPreviewToken("");}};
+  const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===VISION_PREVIEW_KEY)sync();};
+  window.addEventListener("storage",onStorage);const off=subscribeSceneReady(()=>setPreviewToken(""));sync();
+  return()=>{window.removeEventListener("storage",onStorage);off();};
+ },[gm,obr.isAvailable,obr.isReady]);
  const scene=gm&&snapshot?.gm?snapshot.scene:null;
  const tokens=snapshot&&snapshot.gm===gm?snapshot.tokens:[];
  const source=tokens.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
+ const togglePreview=(id:string)=>{if(!gm||!scene)return;try{if(id){localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id}));}else localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewToken(id);}catch{setStatus("error");}};
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
  const advice=source?smokeVisionAdvice(source.profile,source.conditions,system):null;
  const targetEffects=destination?visualConditions(system,destination.conditions):null;
@@ -92,7 +102,10 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     <button type="button" disabled={busy} onClick={()=>void saveAmbient()}>{tr("ambientSave")}</button>
     <label>{tr("observer")} <select disabled={busy} value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void chooseMap()}><MousePointer2 size={14}/>{tr("selected")}</button>
+    {previewToken&&<div className="env-item"><p role="status">{tr("previewRequested")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
     {source&&draft&&<>
+     <button type="button" disabled={busy||!source.visible} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
+     <EnvironmentDisclosure label={tr("previewLegend")}><p>{tr("previewHelp")}</p><p>{tr("previewColors")}</p></EnvironmentDisclosure>
      {!source.configured&&<small>{tr("default")}</small>}
      <label>{t("environment.sense")} <select value={draft.sense} disabled={busy} onChange={e=>patch({sense:e.target.value as VisionProfile["sense"]})}>{sensesFor(system).map(x=><option key={x} value={x}>{t("environment.sense."+x)}</option>)}</select></label>
      {system==="DND5E"&&draft.sense==="darkvision"?<>

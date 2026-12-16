@@ -1,3 +1,4 @@
+import {setupVisionPreviewBackground} from "./features/environment/visionPreviewBackground";
 import {setupContextAmbienceBackground} from "./features/environment/contextAmbienceBackground";
 import {setupEnvironmentFxBackground} from "./features/environment/environmentFxBackground";
 import {setupEnvironmentLightTool} from "./features/environment/environmentLightTool";
@@ -51,3 +52,5 @@ setupEnvironmentLightTool();
 setupEnvironmentFxBackground();
 
 setupContextAmbienceBackground();
+
+setupVisionPreviewBackground();

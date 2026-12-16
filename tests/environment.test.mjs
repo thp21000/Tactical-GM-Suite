@@ -757,3 +757,26 @@ test("custom field gates ordinary and greater senses without replacing darkvisio
  assert.equal(diagnoseVision({...base,system:"PF2E",profile:{...base.profile,sense:"greaterDarkvision"},target:{x:0,y:100}}).field,"outsideAngle");
  assert.equal(diagnoseVisionOverview(base,"self",[{id:"t",position:{x:0,y:100},visible:true}]).rows[0].diagnosis.field,"outsideAngle");
 });
+
+import {fieldOutline,buildVisionPreview,parseVisionPreview} from "../src/features/environment/visionPreviewModel.ts";
+test("local vision preview validates requests and bounds outlines",()=>{
+ assert.equal(parseVisionPreview("bad"),null);
+ assert.deepEqual(parseVisionPreview('{"room":"r","token":"t"}'),{room:"r",token:"t"});
+ const origin={x:0,y:0},grid={dpi:100,rawScale:"5 ft"},base=defaultVision();
+ const ring=fieldOutline(base,origin,0,grid);
+ assert.equal(ring.points.length,61);assert.ok(Math.abs(Math.hypot(ring.points[0].x,ring.points[0].y)-1200)<1e-6);
+ const cone=fieldOutline({...base,field:{angle:90,offset:0,limit:{value:500,unit:"grid"}}},origin,90,grid);
+ assert.deepEqual(cone.points[0],origin);
+ assert.ok(Math.abs(Math.hypot(cone.points[1].x,cone.points[1].y)-3000)<1e-6);
+ assert.ok(cone.points[1].x>0);
+ assert.equal(fieldOutline({...base,blinded:true},origin,0,grid),null);
+ assert.equal(fieldOutline({...base,field:{angle:90,offset:0,limit:{value:10,unit:"feet"}}},origin,0,{...grid,rawScale:"unknown"}),null);
+});
+test("local vision preview draws only bounded visible targets with diagnostic colors",()=>{
+ const base={system:"PF2E",profile:{...defaultVision(),field:{angle:90,offset:0}},observer:{x:0,y:0},observerRotation:0,grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ const targets=[{id:"front",position:{x:0,y:-100},visible:true},{id:"back",position:{x:0,y:100},visible:true},{id:"hidden",position:{x:0,y:-10},visible:false},{id:"far",position:{x:0,y:-3100},visible:true}];
+ const lines=buildVisionPreview(base,"self",targets);
+ assert.deepEqual(lines.map(l=>l.color).sort(),["blocked","clear","field"]);
+ assert.equal(buildVisionPreview({...base,walls:null},"self",targets).filter(l=>l.color==="unknown").length,1);
+ assert.equal(buildVisionPreview({...base,profile:{...base.profile,blinded:true}},"self",targets).every(l=>l.color==="blocked"),true);
+});

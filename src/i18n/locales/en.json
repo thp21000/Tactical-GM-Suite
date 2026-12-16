@@ -3921,5 +3921,11 @@
   "environment.profiles.field.open": "Within field of view",
   "environment.profiles.field.outsideRange": "Beyond maximum distance",
   "environment.profiles.field.outsideAngle": "Outside viewing angle",
-  "environment.profiles.field.unknown": "Field unknown (missing scale or rotation)"
+  "environment.profiles.field.unknown": "Field unknown (missing scale or rotation)",
+  "environment.profiles.previewRequested": "Map preview requested",
+  "environment.profiles.previewStop": "Hide map preview",
+  "environment.profiles.previewStart": "Show vision on map (GM)",
+  "environment.profiles.previewLegend": "Map preview legend",
+  "environment.profiles.previewHelp": "Outline of the saved field, not an actual visible area. Without a limit, the outline is illustrative (12 cells); display capped at 30 cells and 24 nearby visible targets. Lines use automatic diagnosis without manual exceptions. Preview persists after closing the panel and stops on scene or role change or module disable.",
+  "environment.profiles.previewColors": "Blue: geometric field · Green: clear vision · Orange: impaired perception · Red: blocked · Gray: unknown."
 }
