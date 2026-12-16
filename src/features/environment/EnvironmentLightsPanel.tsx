@@ -59,7 +59,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
     const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
     if(!current())return;
     const frame=resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,parseZones(meta[ZONE_SCENE_KEY]));
-    setProbe({light:artificialLightAt(frame.sources,token.position),skipped:frame.skipped,scale:scale.raw});setStatus("");
+    setProbe({light:artificialLightAt(frame.sources,token.position),skipped:frame.skippedRules??frame.skipped,scale:scale.raw});setStatus("");
    }
   }catch{if(current())setStatus("error");}
  };
@@ -88,7 +88,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
    {state.lights.some(l=>l.anchor.kind!=="fixed")&&<button type="button" disabled={busy} onClick={()=>void removeOrphans()}><Trash2 size={14}/>{tr("removeOrphans")}</button>}
    {!state.lights.length&&<p>{tr("empty")}</p>}
    {state.lights.map(l=><div key={l.id} className="env-item" data-editing={draft?.id===l.id}>
-    <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
+    <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.decorative?" · "+tr("decorative"):""}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
     {draft?.id===l.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label>{tr("preset")} <select value="" onChange={e=>{const key=e.target.value as LightPreset;if(Object.prototype.hasOwnProperty.call(LIGHT_PRESETS,key))setDraft(old=>old?applyLightPreset(old,key):null);}}><option value="">—</option>{Object.keys(LIGHT_PRESETS).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select></label>
@@ -100,6 +100,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      {draft.shape==="cone"&&<>{numeric("direction",0,360)}{numeric("coneAngle",5,180)}</>}
      <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
      {numeric("intensity",0,100)}
+     <label><input type="checkbox" checked={draft.decorative===true} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>
      <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse","breathe"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label><input type="checkbox" checked={draft.day===true} onChange={e=>patch({day:e.target.checked})}/>{tr("day")}</label><small>{tr("dayHelp")}</small>
      <EnvironmentDisclosure label={tr("advanced")}>

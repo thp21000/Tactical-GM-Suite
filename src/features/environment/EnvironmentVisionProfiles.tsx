@@ -16,7 +16,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const [snapshot,setSnapshot]=useState<VisionSnapshot|null>(null),[observer,setObserver]=useState(""),[target,setTarget]=useState("");
  const [draft,setDraft]=useState<VisionProfile|null>(null),[ambientDraft,setAmbientDraft]=useState<RulesAmbient>("auto");
  const [status,setStatus]=useState(""),[busy,setBusy]=useState(false),[magic,setMagic]=useState(false),[seeInvisible,setSeeInvisible]=useState(false),[applyConcealment,setApplyConcealment]=useState(false);
- const [showOverview,setShowOverview]=useState(false);
+ const [showOverview,setShowOverview]=useState(false),[ignoreZoneDarkness,setIgnoreZoneDarkness]=useState(false);
  const epoch=useRef(0),editing=useRef<{id:string;profile:VisionProfile}|null>(null),refreshRef=useRef<()=>void>(()=>{});
  const roleRef=useRef(gm);roleRef.current=gm;
  useEffect(()=>{
@@ -47,7 +47,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
  const advice=source?smokeVisionAdvice(source.profile,source.conditions,system):null;
  const targetEffects=destination?visualConditions(system,destination.conditions):null;
- useEffect(()=>{setSeeInvisible(false);setApplyConcealment(false);},[observer,target]);
+ useEffect(()=>{setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);},[observer,target]);
  useEffect(()=>{const expires=scene?.contextExpiresAt;if(!expires)return;const tick=setTimeout(()=>refreshRef.current(),Math.max(1,expires-Date.now()+15));return()=>clearTimeout(tick);},[scene?.contextExpiresAt]);
  const savedAmbient=scene?.baseAmbient;
  useEffect(()=>{setAmbientDraft(savedAmbient??"auto");},[savedAmbient]);
@@ -66,7 +66,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   if(!gm||busy||!scene)return;const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
   setBusy(true);try{const ok=await writeRulesAmbient(ambientDraft,current);if(current()){setStatus(ok?"ambientSaved":"error");refreshRef.current();}}catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
- const diagnosis=scene&&source&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,target:destination.position,magicalDarkness:magic,observerConditions:source.conditions,targetConditions:destination.conditions,seeInvisible,applyConcealment,...scene}):null;
+ const diagnosis=scene&&source&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,target:destination.position,magicalDarkness:magic,ignoreZoneDarkness,observerConditions:source.conditions,targetConditions:destination.conditions,seeInvisible,applyConcealment,...scene}):null;
  const overview=useMemo(()=>gm&&showOverview&&scene&&source&&source.visible?diagnoseVisionOverview({system,profile:source.profile,observer:source.position,magicalDarkness:false,observerConditions:source.conditions,...scene},source.id,tokens):null,[gm,showOverview,scene,source,system,tokens]);
  const light=(value:string|null)=>value===null?tr("unknown"):t("environment.light."+value);
  const feet=diagnosis&&Number.isFinite(diagnosis.distance)&&scene&&scene.grid.dpi>0?convertGridToFeet(diagnosis.distance/scene.grid.dpi,parseGridScale(scene.grid.rawScale)):undefined;
@@ -135,6 +135,8 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      {targetEffects?.invisible&&<label><input type="checkbox" checked={seeInvisible} onChange={e=>setSeeInvisible(e.target.checked)}/> {tr("seeInvisible")}</label>}
      {system==="PF2E"&&targetEffects?.concealed&&<label><input type="checkbox" checked={applyConcealment} onChange={e=>setApplyConcealment(e.target.checked)}/> {tr("relative")}</label>}
      {!!targetEffects?.relative.length&&<p>{tr("relativeNote")}</p>}
+     <label><input type="checkbox" checked={ignoreZoneDarkness} disabled={magic} onChange={e=>setIgnoreZoneDarkness(e.target.checked)}/> {tr("darknessException")}</label>
+     <small>{tr("darknessExceptionHelp")}</small>
      <label><input type="checkbox" checked={magic} onChange={e=>setMagic(e.target.checked)}/> {tr("magic")}</label>
     </>}
     {diagnosis&&<div role="status" className="env-item"><dl>
@@ -145,7 +147,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <dt>{tr("darknessTitle")}</dt><dd>{tr("darkness."+diagnosis.darkness)}</dd>
      <dt>{tr("line")}</dt><dd>{tr(diagnosis.blocked===null?"unknown":diagnosis.blocked?"blocked":"open")}</dd>
      <dt>{t("environment.result")}</dt><dd><strong>{diagnosis.result?t("environment.result."+diagnosis.result.visibility)+" · "+t("environment."+diagnosis.result.render):tr("unknown")}</strong></dd>
-    </dl>{diagnosis.darkness!=="none"&&<p>{tr("darknessNote")}</p>}{diagnosis.ambient===null&&diagnosis.darkness==="none"&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}
+    </dl>{diagnosis.darkness!=="none"&&<p>{tr(diagnosis.darkness==="path"?"darknessPathNote":diagnosis.darkness==="exception"?"darknessExceptionNote":"darknessNote")}</p>}{diagnosis.ambient===null&&diagnosis.darkness!=="zone"&&diagnosis.darkness!=="manual"&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}
     {diagnosis.result?.visibility==="concealed"&&system==="PF2E"&&<p>{tr("concealCheck")}</p>}
     {targetEffects?.invisible&&!seeInvisible&&<p>{tr("invisibleNote")}</p>}
     {diagnosis.result?.visibility==="obscured"&&system==="DND5E"&&<p>{tr("disadvantage")}</p>}

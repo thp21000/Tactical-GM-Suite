@@ -681,8 +681,47 @@ test("zone darkness suppresses ordinary light in diagnosis, without changing vis
  assert.equal(diagnoseVision({...base,profile:{...base.profile,sense:"greaterDarkvision"}}).result.visibility,"clear");
  assert.equal(diagnoseVision({...base,system:"DND5E",grid:{dpi:100,rawScale:"unknown"}}).result.visibility,"blocked");
  assert.equal(diagnoseVision({...base,walls:null}).result,null);
- assert.equal(diagnoseVision({...base,target:{x:200,y:0}}).darkness,"none");
+ assert.equal(diagnoseVision({...base,target:{x:200,y:0}}).darkness,"path");
  assert.equal(diagnoseVision({...base,target:{x:200,y:0},magicalDarkness:true}).darkness,"manual");
  assert.equal(diagnoseVisionOverview(base,"self",[{id:"target",position:base.target,visible:true}]).rows[0].diagnosis.darkness,"zone");
  assert.equal(zones.zones[0].light,"inherit");
+});
+
+import {magicalDarknessAlong} from "../src/features/environment/zoneModel.ts";
+test("darkness rays detect narrow zones, priority, cutouts, polygons and brush capsules",()=>{
+ const a={x:0,y:0},b={x:1000,y:0};
+ const z=createZone(emptyZones(),"z","Dark",{k:"rect",x:501,y:-1,w:2,h:2});z.zones[0].darkness="block";
+ assert.equal(magicalDarknessAlong(z,a,b),true);
+ z.zones[0].operations=[{shape:{k:"rect",x:500,y:-2,w:4,h:4},erase:true}];
+ assert.equal(magicalDarknessAlong(z,a,b),false);
+ z.zones[0].operations=[{shape:{k:"brush",p:[400,-20,400,20],r:2}}];
+ assert.equal(magicalDarknessAlong(z,a,b),true);
+ const top=createZone(z,"clear","Clear",{k:"rect",x:390,y:-30,w:130,h:60});top.zones[1].darkness="clear";
+ assert.equal(magicalDarknessAlong(top,a,b),false);
+ const p=createZone(emptyZones(),"p","Polygon",{k:"poly",p:[90,-10,110,-10,100,10]});p.zones[0].darkness="block";
+ assert.equal(magicalDarknessAlong(p,a,b),true);
+ const c=createZone(emptyZones(),"c","Circle",{k:"circle",x:100,y:1,r:1});c.zones[0].darkness="block";
+ assert.equal(magicalDarknessAlong(c,a,b),false);
+});
+test("crossed darkness blocks sight independently of target illumination; manual exception preserves walls",()=>{
+ const zones=createZone(emptyZones(),"z","Dark",{k:"rect",x:40,y:-10,w:20,h:20});zones.zones[0].darkness="block";
+ const base={system:"PF2E",profile:{...defaultVision(),sense:"darkvision"},observer:{x:0,y:0},target:{x:100,y:0},grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones,ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ const d=diagnoseVision(base);assert.equal(d.darkness,"path");assert.equal(d.effective,"bright");assert.equal(d.result.visibility,"blocked");
+ assert.deepEqual(diagnoseVision({...base,profile:{...base.profile,sense:"greaterDarkvision"}}).result,{visibility:"clear",render:"color"});
+ assert.equal(diagnoseVision({...base,ignoreZoneDarkness:true}).darkness,"exception");
+ assert.equal(diagnoseVision({...base,ignoreZoneDarkness:true}).result.visibility,"clear");
+ assert.equal(diagnoseVision({...base,ignoreZoneDarkness:true,walls:[{a:{x:50,y:-10},b:{x:50,y:10},oneSided:false}]}).result.visibility,"blocked");
+ assert.equal(diagnoseVision({...base,ignoreZoneDarkness:true,magicalDarkness:true}).darkness,"manual");
+});
+test("decorative lights render but do not illuminate rules or make skipped rules unknown",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},point={x:0,y:0};
+ const l={...newLight("d","Decor",{kind:"fixed",...point}),decorative:true};
+ assert.equal(parseLight(l).decorative,true);assert.equal(parseLight({...l,decorative:"yes"}),null);
+ const state=appendLight(emptyLights(),l),frame=resolveLights(state,[],grid,[]);
+ assert.equal(frame.sources.length,1);assert.equal(artificialLightAt(frame.sources,point),"dark");
+ const missing=resolveLights({...state,lights:[{...l,anchor:{kind:"token",itemId:"missing"}}]},[],grid,[]);
+ assert.equal(missing.skipped,1);assert.equal(missing.skippedRules,0);
+ const d=diagnoseVision({system:"PF2E",profile:defaultVision(),observer:{x:-10,y:0},target:point,grid,solar:emptySolar(),zones:emptyZones(),ambient:"dark",lights:missing,walls:[],magicalDarkness:false});
+ assert.equal(d.effective,"dark");assert.equal(d.skipped,0);
+ assert.equal(applyRuleLightPreset(l,"PF2E","ruleTorch").decorative,undefined);
 });

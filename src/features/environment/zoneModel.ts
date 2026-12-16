@@ -161,3 +161,55 @@ export function magicalDarknessAt(state:ZoneScene,point:ZonePoint):boolean{
  }
  return false;
 }
+
+/** Partition the ray at shape boundaries; evaluate actual composite/priority membership
+ * between consecutive cuts. A tangent alone does not block unless an endpoint is inside.
+ * Brush capsules are split at end circles and their parallel sides. No fixed sampling step. */
+export function magicalDarknessAlong(state:ZoneScene,a:ZonePoint,b:ZonePoint):boolean{
+ if(![a.x,a.y,b.x,b.y].every(Number.isFinite))return false;
+ const active=state.zones.filter(z=>z.enabled&&z.darkness);
+ if(!active.some(z=>z.darkness==="block"))return false;
+ const local:ZoneScene={v:1,zones:active};
+ if(magicalDarknessAt(local,a)||magicalDarknessAt(local,b))return true;
+ const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+ if(!Number.isFinite(len)||len===0)return false;
+ const ux=dx/len,uy=dy/len,cuts=[0,len];
+ const cut=(s:number)=>{if(Number.isFinite(s)&&s>0&&s<len)cuts.push(s);};
+ const circle=(x:number,y:number,r:number)=>{
+  const cx=x-a.x,cy=y-a.y,along=cx*ux+cy*uy,perp=cx*uy-cy*ux;
+  const h=r*r-perp*perp;if(h<0)return;
+  const d=Math.sqrt(h);cut(along-d);cut(along+d);
+ };
+ const edge=(x:number,y:number,X:number,Y:number)=>{
+  const ex=X-x,ey=Y-y,den=ux*ey-uy*ex;
+  if(den===0){ // Collinear overlap: vertex projections are sufficient.
+   if((x-a.x)*uy-(y-a.y)*ux===0){cut((x-a.x)*ux+(y-a.y)*uy);cut((X-a.x)*ux+(Y-a.y)*uy);}
+   return;
+  }
+  const qx=x-a.x,qy=y-a.y;
+  const t=(qx*uy-qy*ux)/den;
+  if(t>=0&&t<=1)cut((qx*ey-qy*ex)/den);
+ };
+ for(const z of active)for(const {shape:s} of zoneOperations(z)){
+  if(s.k==="circle"){circle(s.x,s.y,s.r);continue;}
+  if(s.k==="rect"){
+   edge(s.x,s.y,s.x+s.w,s.y);edge(s.x+s.w,s.y,s.x+s.w,s.y+s.h);
+   edge(s.x+s.w,s.y+s.h,s.x,s.y+s.h);edge(s.x,s.y+s.h,s.x,s.y);continue;
+  }
+  if(s.k==="poly"){for(let i=0;i<s.p.length;i+=2){const j=(i+2)%s.p.length;edge(s.p[i],s.p[i+1],s.p[j],s.p[j+1]);}continue;}
+  for(let i=0;i<s.p.length;i+=2){
+   const x=s.p[i],y=s.p[i+1];circle(x,y,s.r);
+   if(i+2>=s.p.length)continue;
+   const X=s.p[i+2],Y=s.p[i+3],n=Math.hypot(X-x,Y-y);if(!n)continue;
+   const ox=-(Y-y)/n*s.r,oy=(X-x)/n*s.r;
+   edge(x+ox,y+oy,X+ox,Y+oy);edge(x-ox,y-oy,X-ox,Y-oy);
+  }
+ }
+ cuts.sort((x,y)=>x-y);
+ for(let i=1;i<cuts.length;i++){
+  if(cuts[i]<=cuts[i-1])continue;
+  const mid=cuts[i-1]+(cuts[i]-cuts[i-1])/2;
+  if(magicalDarknessAt(local,{x:a.x+ux*mid,y:a.y+uy*mid}))return true;
+ }
+ return false;
+}

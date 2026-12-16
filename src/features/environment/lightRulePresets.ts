@@ -15,5 +15,5 @@ export function ruleLightPresets(system:string):Record<string,RulePreset>{
 export function applyRuleLightPreset(source:LightSource,system:string,key:string):LightSource|null{
  const presets=ruleLightPresets(system);if(!Object.prototype.hasOwnProperty.call(presets,key))return null;
  const p=presets[key],next=applyLightPreset(source,p.visual);
- return {...next,unit:"feet",bright:p.bright,outer:p.outer,...(p.coneAngle===undefined?{}:{coneAngle:p.coneAngle})};
+ return {...next,decorative:undefined,unit:"feet",bright:p.bright,outer:p.outer,...(p.coneAngle===undefined?{}:{coneAngle:p.coneAngle})};
 }
