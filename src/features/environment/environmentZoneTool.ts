@@ -1,5 +1,5 @@
 import {createZoneVertexController} from "./zoneVertexTool";
-import {writeZoneTool,zoneToolKey} from "./zoneToolSettings";
+import {zoneToolKey} from "./zoneToolSettings";
 import {readZoneTool,type ZoneToolSettings} from "./zoneToolSettings";
 import {createZoneHistory,type ZoneHistoryEntry} from "./zoneHistory";
 import OBR,{buildShape,buildCurve,type Item} from "@owlbear-rodeo/sdk";
@@ -89,7 +89,7 @@ export function setupEnvironmentZoneTool(){
     else if(current())notify("historyUnavailable","INFO");
    }catch{if(valid(scene,room))notify("failed","ERROR");}});
   };
-  const vertices=createZoneVertexController({tool:TOOL,icon:"",label:"",valid:()=>valid(epoch,OBR.room.id),scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>valid(scene,room);},notify,record:(before,after)=>history.record(before,after),travel});
+  const vertices=createZoneVertexController({tool:TOOL,valid:()=>valid(epoch,OBR.room.id),scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>valid(scene,room);},cleanupScope:()=>{const scene=epoch,room=OBR.room.id;return ()=>scene===epoch&&room===OBR.room.id;},notify,record:(before,after)=>history.record(before,after),travel});
   const outline=()=>{
    const ticket=++outlineTicket;
    enqueue(async()=>{

@@ -5,11 +5,11 @@ import {editablePolygons,hitPolygon,midpoints,insertZoneVertex,moveZoneVertex,re
 import {writeZones} from "./zoneSceneService";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {zoneToolKey} from "./zoneToolSettings";
-type Options={tool:string;icon:string;label:string;valid:()=>boolean;scope:()=>()=>boolean;notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void;record:(before:ZoneScene,after:ZoneScene)=>void;travel:(direction:"undo"|"redo")=>void};
+type Options={tool:string;valid:()=>boolean;scope:()=>()=>boolean;cleanupScope:()=>()=>boolean;notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void;record:(before:ZoneScene,after:ZoneScene)=>void;travel:(direction:"undo"|"redo")=>void};
 const MODE_SUFFIX="/vertices",OWNER_SUFFIX="/vertexHandle";
 export function createZoneVertexController(options:Options){
  const modeId=options.tool+MODE_SUFFIX,owner=options.tool+OWNER_SUFFIX;
- let active=false,epoch=0,polygons:PolygonRef[]=[],scale=1,signature="",lastZoom=0,queue=Promise.resolve(),registered=false;
+ let active=false,epoch=0,polygons:PolygonRef[]=[],scale=1,signature="",lastZoom=0,lastDragEnd=0,seen="",queue=Promise.resolve(),registered=false;
  type Drag={polygon:PolygonRef;index:number;base:number[];points:number[];current:()=>boolean;done?:boolean;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
  let drag:Drag|undefined;
  const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(error=>console.warn("[TGM zone vertices]",error));return queue;};
@@ -28,7 +28,7 @@ export function createZoneVertexController(options:Options){
    polygons=editablePolygons(parseZones(meta[ZONE_SCENE_KEY]).zones.find(z=>z.id===settings.target));
    const next=JSON.stringify([polygons.map(p=>[p.operation,p.points]),Math.round(scale*100),settings.target]);
    if(next===signature)return;
-   await clear(current);if(!current()||drag)return;
+   signature="";await clear(current);if(!current()||drag)return;
    const handles:Item[]=polygons.flatMap(p=>{
     const pointList=Array.from({length:p.points.length/2},(_,i)=>({x:p.points[i*2],y:p.points[i*2+1]}));
     return [...midpoints(p.points).map(point=>({point,mid:true})),...pointList.map(point=>({point,mid:false}))].map(({point,mid})=>buildShape().shapeType("CIRCLE").width((mid?7:11)/scale).height((mid?7:11)/scale).position(point).fillColor(mid?"#3994d8":"#ffffff").fillOpacity(mid?.65:1).strokeColor("#3994d8").strokeOpacity(1).strokeWidth(2/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build());
@@ -38,7 +38,7 @@ export function createZoneVertexController(options:Options){
   });
  };
  const cancel=()=>{const d=drag;drag=undefined;if(d){d.done=true;d.stop?.();}};
- const stop=()=>{active=false;epoch++;cancel();polygons=[];signature="";const current=options.scope();void enqueue(()=>clear(current));};
+ const stop=()=>{active=false;epoch++;cancel();polygons=[];signature="";const current=options.cleanupScope();void enqueue(()=>clear(current));};
  const save=(polygon:PolygonRef,points:number[],current:()=>boolean)=>{
   const shape=validatePolygon(points);if(!shape){options.notify("vertexInvalid","ERROR");void refresh();return;}
   void enqueue(async()=>{
@@ -74,12 +74,12 @@ export function createZoneVertexController(options:Options){
  };
  const end=(point?:ZonePoint)=>{
   const d=drag;if(!d)return;cancel();
-  if(point&&d.current()){const points=moveZoneVertex(d.base,d.index,point);if(points)save(d.polygon,points,d.current);}
+  if(point&&d.current()){lastDragEnd=Date.now();const points=moveZoneVertex(d.base,d.index,point);if(points)save(d.polygon,points,d.current);}
   else void refresh();
  };
  // Subscriptions are created only once, not each tool registration/language change.
- subscribeSceneMetadata(()=>{if(active)void refresh();});
- subscribeSceneReady(()=>stop());
+ subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[ZONE_SCENE_KEY]??null);if(next!==seen){seen=next;if(active)void refresh();}});
+ subscribeSceneReady(()=>{seen="";stop();});
  window.addEventListener("storage",e=>{if(active&&(e.key===null||e.key===zoneToolKey(OBR.room.id))){cancel();epoch++;polygons=[];signature="";void refresh();}});
  OBR.tool.onToolChange(id=>{if(id!==options.tool&&active)stop();});
  return {stop,async remove(){stop();if(registered){await OBR.tool.removeMode(modeId).catch(()=>undefined);registered=false;}},async register(icon:string,label:string){
@@ -89,7 +89,7 @@ export function createZoneVertexController(options:Options){
    onToolMove(){if(active&&!drag&&Date.now()-lastZoom>400){lastZoom=Date.now();void OBR.viewport.getScale().then(s=>{if(active&&Number.isFinite(s)&&Math.abs(s-scale)/scale>.15)void refresh();}).catch(()=>undefined);}},
    onToolDragStart(_,event){start(event.pointerPosition);},onToolDragMove(_,event){move(event.pointerPosition);},onToolDragEnd(_,event){end(event.pointerPosition);},onToolDragCancel(){end();},
    onToolClick(_,event){
-    if(!active||!options.valid()||drag)return false;
+    if(!active||!options.valid()||drag||Date.now()-lastDragEnd<180)return false;
     const hit=hitPolygon(polygons,event.pointerPosition,10/scale);if(!hit)return false;
     const points=hit.kind==="edge"&&!event.altKey?insertZoneVertex(hit.polygon.points,hit.index,hit.point):hit.kind==="vertex"&&event.altKey?removeZoneVertex(hit.polygon.points,hit.index):null;
     if(points)save(hit.polygon,points,options.scope());else if(event.altKey||hit.kind==="edge")options.notify("vertexLimit","ERROR");
