@@ -872,3 +872,26 @@ test("player overview distinguishes known penalties and local native light signa
  const c=playerVisionCard("c","C",{...defaultVision(),blinded:true},[],"PF2E");
  assert.deepEqual(summarizePlayerVision([{...a,nativeSignal:"detected"},{...b,nativeSignal:"unknown"},{...c,nativeSignal:"notDetected"}],"PF2E"),{total:3,blind:1,dazzled:1,noKnownPenalty:1,localLightDetected:1,localLightUnknown:1});
 });
+
+import {nearbyVisionWalls,reconcileVisionPreview} from "../src/features/environment/visionPreviewModel.ts";
+import {visionCompatibilityStatus} from "../src/features/environment/fogCompatibilityModel.ts";
+test("vision wall culling preserves crossing segments and unknown state",()=>{
+ const crossing={a:{x:-1000,y:20},b:{x:1000,y:20},oneSided:false};
+ const distant={a:{x:200,y:-500},b:{x:200,y:500},oneSided:true};
+ const boundary={a:{x:100,y:-100},b:{x:100,y:100},oneSided:false};
+ assert.deepEqual(nearbyVisionWalls([crossing,distant,boundary],{x:0,y:0},100),[crossing,boundary]);
+ assert.equal(nearbyVisionWalls(null,{x:0,y:0},100),null);
+});
+test("vision preview reconciliation retains unchanged paths and removes duplicates",()=>{
+ const existing=[{id:"a",key:"surface/bright",signature:"1"},{id:"dup",key:"surface/bright",signature:"1"},{id:"b",key:"ray/0",signature:"old"},{id:"legacy",key:"",signature:""}];
+ assert.deepEqual(reconcileVisionPreview(existing,[{key:"surface/bright",signature:"1"},{key:"ray/0",signature:"new"},{key:"field",signature:"2"}]),{remove:["dup","b","legacy"],add:["ray/0","field"]});
+ assert.deepEqual(reconcileVisionPreview([],[]),{remove:[],add:[]});
+});
+test("compatibility status is conservative about unknown native data",()=>{
+ const unknown={known:false,walls:0,lights:0,fog:false};
+ const clear={known:true,walls:0,lights:0,fog:false};
+ assert.deepEqual(visionCompatibilityStatus("auto",unknown,false),{mode:"auto",signalsKnown:false,wallsKnown:false,protected:true,walls:null,lights:null,fog:null});
+ assert.equal(visionCompatibilityStatus("auto",clear,true).protected,false);
+ assert.equal(visionCompatibilityStatus("external",clear,true).protected,true);
+ assert.equal(visionCompatibilityStatus("auto",{...clear,lights:1},true).protected,true);
+});

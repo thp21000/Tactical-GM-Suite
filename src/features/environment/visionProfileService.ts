@@ -11,9 +11,10 @@ import {VISION_AMBIENT_KEY,visionProfileKey,parseVision,parseAmbient,readVision,
 import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
-import {readFogItems,nativeWallSegments} from "./fogCompatibilityService";
+import {readFogItems,readFogFilled,fogIndicators,nativeWallSegments} from "./fogCompatibilityService";
 import {effectiveEnvironment} from "./contextAmbienceModel";
 import {resolveSceneLights} from "./lightSceneService";
+import {FOG_COMPAT_KEY,parseFogCompatibility,visionCompatibilityStatus} from "./fogCompatibilityModel";
 import {nativeLightSignal} from "./visionConditionModel";
 import {playerVisionCard} from "./playerVisionModel";
 export async function writeVisionProfile(id:string,system:VisionSystem,expected:VisionProfile,next:VisionProfile|null,current:()=>boolean){
@@ -72,10 +73,12 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
   const conditions=(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId}));
   return {id:item.id,name:item.name,position:item.position,rotation:item.rotation,visible:item.visible,profile:readVision(item.metadata,system),configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions};
  });
- const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
+ const [meta,dpi,scale,local,filled]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems(),readFogFilled()]);
  if(!current()||await OBR.player.getRole()!=="GM"||!current())return null;
  const environment=effectiveEnvironment(meta);
- const scene={solar:environment.solar,zones:parseZones(meta[ZONE_SCENE_KEY]),ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,parseZones(meta[ZONE_SCENE_KEY])),walls:nativeWallSegments(items,local),grid:{dpi,rawScale:scale.raw}};
- return {gm:true as const,tokens:tokens.map(t=>({...t,nativeSignal:nativeLightSignal(t.id,local)})),scene};
+ const zones=parseZones(meta[ZONE_SCENE_KEY]),walls=nativeWallSegments(items,local);
+ const compatibility=visionCompatibilityStatus(parseFogCompatibility(meta[FOG_COMPAT_KEY]),fogIndicators(items,local,filled),walls!==null);
+ const scene={solar:environment.solar,zones,ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,zones),walls,grid:{dpi,rawScale:scale.raw}};
+ return {gm:true as const,compatibility,tokens:tokens.map(t=>({...t,nativeSignal:nativeLightSignal(t.id,local)})),scene};
 }
 export type VisionSnapshot=NonNullable<Awaited<ReturnType<typeof readVisionSnapshot>>>;

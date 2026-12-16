@@ -2,7 +2,7 @@ import {unitToPixels,validDpi} from "../range/services/rangeUnits.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {diagnoseVision,diagnoseVisionOverview,visionFieldAt,type VisionProfile,type VisionOverviewTarget} from "./visionProfileModel.ts";
 import {effectiveVisionProfile} from "./visionConditionModel.ts";
-import {rayWallFraction,type LightPoint} from "./lightModel.ts";
+import {rayWallFraction,type LightWall,type LightPoint} from "./lightModel.ts";
 import {firstMagicalDarknessDistance} from "./zoneModel.ts";
 
 export const VISION_PREVIEW_KEY="fr.quentin.tactical-gm-suite/environment/visionPreview";
@@ -33,6 +33,16 @@ export function fieldOutline(profile:VisionProfile,origin:LightPoint,rotation:nu
  return {color:"field",points:angle===360?arc:[origin,...arc,origin]};
 }
 type Input=Parameters<typeof diagnoseVisionOverview>[0];
+// Bounding-box rejection only: keep every segment that could intersect a ray.
+// Do not filter the light-source wall lists, which have different origins.
+export function nearbyVisionWalls(walls:LightWall[]|null,origin:LightPoint,radius:number):LightWall[]|null{
+ if(walls===null||!Number.isFinite(radius)||radius<0||![origin.x,origin.y].every(Number.isFinite))return walls;
+ return walls.filter(w=>Math.max(w.a.x,w.b.x)>=origin.x-radius&&Math.min(w.a.x,w.b.x)<=origin.x+radius&&Math.max(w.a.y,w.b.y)>=origin.y-radius&&Math.min(w.a.y,w.b.y)<=origin.y+radius);
+}
+export function localVisionInput(input:Input,radius:number):Input{
+ return {...input,walls:nearbyVisionWalls(input.walls,input.observer,radius)};
+}
+
 export function buildVisionPreview(input:Input,observerId:string,targets:readonly VisionOverviewTarget[]):PreviewLine[]{
  if(!validDpi(input.grid.dpi)||![input.observer.x,input.observer.y].every(Number.isFinite))return [];
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective;
@@ -40,7 +50,7 @@ export function buildVisionPreview(input:Input,observerId:string,targets:readonl
  const max=Math.min(input.grid.dpi*PREVIEW_MAX_CELLS,100000);
  const near=targets.filter(t=>t.visible&&Math.hypot(t.position.x-input.observer.x,t.position.y-input.observer.y)<=max);
  const byId=new Map(near.map(t=>[t.id,t]));
- const overview=diagnoseVisionOverview(input,observerId,near);
+ const overview=diagnoseVisionOverview(localVisionInput(input,max),observerId,near);
  const rays:PreviewLine[]=overview.rows.flatMap(row=>{
   const target=byId.get(row.id);if(!target||row.diagnosis.distance===0)return [];
   const result=row.diagnosis.result?.visibility;
@@ -62,6 +72,7 @@ export function buildVisionSurface(input:Input):VisionSurface{
  const radius=previewRadius(source,input.grid);
  if(source.blinded||radius===null||![input.observer.x,input.observer.y].every(Number.isFinite))return empty;
  if((source.field?.angle??360)<360&&!Number.isFinite(input.observerRotation))return empty;
+ const local=localVisionInput(input,radius);
  const step=2*radius/SURFACE_SIDE,samples:SurfaceSample[]=[];
  type Probe={point:LightPoint;color:SurfaceColor|"blocked"|"outside"};
  const probe=(dx:number,dy:number):Probe=>{
@@ -69,7 +80,7 @@ export function buildVisionSurface(input:Input):VisionSurface{
   if(Math.hypot(dx,dy)>radius)return {point,color:"outside"};
   const field=visionFieldAt(source.field,input.observer,point,input.observerRotation,input.grid);
   if(field==="outsideRange"||field==="outsideAngle")return {point,color:"outside"};
-  const d=diagnoseVision({...input,target:point});
+  const d=diagnoseVision({...local,target:point});
   if(d.result?.visibility==="blocked")return {point,color:"blocked"};
   const color:SurfaceColor=!d.result?"unknown":d.result.visibility!=="clear"?"impaired":d.result.render==="grey"?"grey":d.effective==="bright"?"bright":d.effective==="dim"?"dim":d.effective==="dark"?"dark":"unknown";
   return {point,color};
@@ -104,7 +115,8 @@ export function buildOcclusionOutline(input:Input):PreviewLine|null{
  const start=(direction-angle/2)*Math.PI/180,span=angle*Math.PI/180;
  const n=Math.max(2,Math.ceil(OCCLUSION_BASE_RAYS*angle/360));
  const offsets=Array.from({length:n+1},(_,i)=>span*i/n);
- const endpoints=input.walls.flatMap(w=>[w.a,w.b]).map(p=>({p,d:Math.hypot(p.x-origin.x,p.y-origin.y)})).filter(e=>e.d>0&&e.d<=radius).sort((a,b)=>a.d-b.d).slice(0,OCCLUSION_ENDPOINTS);
+ const walls=nearbyVisionWalls(input.walls,origin,radius)??[];
+ const endpoints=walls.flatMap(w=>[w.a,w.b]).map(p=>({p,d:Math.hypot(p.x-origin.x,p.y-origin.y)})).filter(e=>e.d>0&&e.d<=radius).sort((a,b)=>a.d-b.d).slice(0,OCCLUSION_ENDPOINTS);
  for(const {p} of endpoints){
   const bearing=Math.atan2(p.x-origin.x,-(p.y-origin.y));
   const relative=((bearing-start)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
@@ -114,7 +126,7 @@ export function buildOcclusionOutline(input:Input):PreviewLine|null{
   const theta=start+t,dx=Math.sin(theta),dy=-Math.cos(theta);
   const target={x:origin.x+dx*radius,y:origin.y+dy*radius};
   let distance=radius;
-  for(const wall of input.walls!){const fraction=rayWallFraction(origin,target,wall);if(fraction!==null)distance=Math.min(distance,fraction*radius);}
+  for(const wall of walls){const fraction=rayWallFraction(origin,target,wall);if(fraction!==null)distance=Math.min(distance,fraction*radius);}
   if(!(input.system==="PF2E"&&source.sense==="greaterDarkvision")){
    const dark=firstMagicalDarknessDistance(input.zones,origin,{x:origin.x+dx*distance,y:origin.y+dy*distance});
    if(dark!==null)distance=Math.min(distance,dark);
@@ -122,4 +134,17 @@ export function buildOcclusionOutline(input:Input):PreviewLine|null{
   return {x:origin.x+dx*distance,y:origin.y+dy*distance};
  });
  return {color:"occlusion",points:angle===360?points:[origin,...points,origin]};
+}
+
+export type PreviewPlanEntry={key:string;signature:string};
+export type ExistingPreviewEntry={id:string;key:string;signature:string};
+// Pure reconciliation. Duplicate and legacy items are removed, unchanged
+// items are preserved. A failed operation can be retried from actual items.
+export function reconcileVisionPreview(existing:readonly ExistingPreviewEntry[],desired:readonly PreviewPlanEntry[]){
+ const want=new Map(desired.map(d=>[d.key,d.signature])),keep=new Set<string>(),remove:string[]=[];
+ for(const item of existing){
+  if(want.get(item.key)===item.signature&&want.has(item.key)&&!keep.has(item.key))keep.add(item.key);
+  else remove.push(item.id);
+ }
+ return {remove,add:desired.filter(d=>!keep.has(d.key)).map(d=>d.key)};
 }

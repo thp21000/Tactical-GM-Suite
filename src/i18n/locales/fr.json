@@ -3935,5 +3935,15 @@
   "environment.profiles.playerFocus": "Personnage consulté",
   "environment.profiles.playerAll": "Tous mes personnages",
   "environment.profiles.playerSelectOwn": "Sélectionnez un seul de vos personnages visibles sur la carte.",
-  "environment.profiles.playerFocusHelp": "La sélection concerne uniquement cet affichage. Elle ne modifie ni la vision réelle, ni les permissions, ni Smoke & Spectre. Seuls le profil de base et les conditions autorisées sont affichés ; les effets temporaires privés ne sont pas déduits."
+  "environment.profiles.playerFocusHelp": "La sélection concerne uniquement cet affichage. Elle ne modifie ni la vision réelle, ni les permissions, ni Smoke & Spectre. Seuls le profil de base et les conditions autorisées sont affichés ; les effets temporaires privés ne sont pas déduits.",
+  "environment.profiles.compatStatus": "Diagnostic de compatibilité (lecture seule)",
+  "environment.profiles.compatProtection": "Politique de protection du rendu",
+  "environment.profiles.compatProtected": "Protection requise",
+  "environment.profiles.compatStandard": "Rendu standard autorisé",
+  "environment.profiles.compatWalls": "Murs natifs visibles détectés",
+  "environment.profiles.compatLights": "Sources lumineuses natives détectées",
+  "environment.profiles.compatFog": "Signal de brouillard",
+  "environment.profiles.compatDetected": "Détecté",
+  "environment.profiles.compatNotDetected": "Non détecté",
+  "environment.profiles.compatCaution": "Ces indicateurs concernent le client MJ. Ils ne permettent pas d’identifier Smoke & Spectre, de confirmer la vision d’un joueur ou de garantir que le rendu est actif. Aucune synchronisation automatique."
 }

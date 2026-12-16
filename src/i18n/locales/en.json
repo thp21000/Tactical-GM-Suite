@@ -3935,5 +3935,15 @@
   "environment.profiles.playerFocus": "Character in focus",
   "environment.profiles.playerAll": "All my characters",
   "environment.profiles.playerSelectOwn": "Select exactly one of your visible characters on the map.",
-  "environment.profiles.playerFocusHelp": "Selection affects this display only. It does not change actual sight, permissions or Smoke & Spectre. Only the base profile and authorized conditions are shown; private temporary effects are not inferred."
+  "environment.profiles.playerFocusHelp": "Selection affects this display only. It does not change actual sight, permissions or Smoke & Spectre. Only the base profile and authorized conditions are shown; private temporary effects are not inferred.",
+  "environment.profiles.compatStatus": "Compatibility diagnostic (read-only)",
+  "environment.profiles.compatProtection": "Render protection policy",
+  "environment.profiles.compatProtected": "Protection required",
+  "environment.profiles.compatStandard": "Standard rendering allowed",
+  "environment.profiles.compatWalls": "Visible native walls detected",
+  "environment.profiles.compatLights": "Native lights detected",
+  "environment.profiles.compatFog": "Fog signal",
+  "environment.profiles.compatDetected": "Detected",
+  "environment.profiles.compatNotDetected": "Not detected",
+  "environment.profiles.compatCaution": "These indicators concern the GM client. They do not identify Smoke & Spectre, confirm player sight or guarantee rendering is active. No automatic synchronization."
 }
