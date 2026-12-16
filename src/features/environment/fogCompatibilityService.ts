@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{isWall,type Item} from "@owlbear-rodeo/sdk";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {FOG_COMPAT_KEY,parseFogCompatibility,unknownFog,mergeById,type FogCompatibility,type FogIndicators} from "./fogCompatibilityModel";
@@ -31,5 +32,5 @@ export async function writeFogCompatibility(mode:FogCompatibility,current:()=>bo
  if(await OBR.player.getRole()!=="GM"||!current())return false;
  const fresh=await OBR.scene.getMetadata();
  if(!current()||fresh[FOG_COMPAT_KEY]!==meta[FOG_COMPAT_KEY])return false;
- await OBR.scene.setMetadata({[FOG_COMPAT_KEY]:mode});return current();
+ return commitEnvironmentScene({[FOG_COMPAT_KEY]:meta[FOG_COMPAT_KEY]},{[FOG_COMPAT_KEY]:mode},current);
 }

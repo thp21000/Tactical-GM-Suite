@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {isTokenAssignedToPlayerId} from "../../core/tokens/tokenPlayerAssignment";
@@ -35,7 +36,7 @@ export async function writeRulesAmbient(mode:RulesAmbient,current:()=>boolean){
  if(await OBR.player.getRole()!=="GM"||!current())return false;
  const fresh=await OBR.scene.getMetadata();
  if(!current()||fresh[VISION_AMBIENT_KEY]!==meta[VISION_AMBIENT_KEY])return false;
- await OBR.scene.setMetadata({[VISION_AMBIENT_KEY]:mode});return current();
+ return commitEnvironmentScene({[VISION_AMBIENT_KEY]:meta[VISION_AMBIENT_KEY]},{[VISION_AMBIENT_KEY]:mode},current);
 }
 export function ownVisionTokens(items:Item[],id:string){return items.filter(item=>item.visible===true&&isSupportedTacticalTokenItem(item)&&isTokenAssignedToPlayerId(item,id));}
 export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean){

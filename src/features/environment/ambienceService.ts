@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR from "@owlbear-rodeo/sdk";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {WEATHER_SCENE_KEY,parseWeather} from "./weatherSceneModel";
@@ -29,5 +30,5 @@ export async function applySceneAmbience(preset:Ambience,follow:boolean,target:s
  const fresh=await OBR.scene.getMetadata();
  if(!current()||Object.keys(changes).some(key=>!equalCanonical(meta[key],fresh[key])))return false;
  if(jsonBytes({...fresh,...changes})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
- await OBR.scene.setMetadata(changes);return current();
+ return commitEnvironmentScene(Object.fromEntries(Object.keys(changes).map(key=>[key,meta[key]])),changes,current);
 }

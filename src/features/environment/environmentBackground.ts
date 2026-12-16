@@ -14,7 +14,7 @@ export function setupEnvironmentBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
   let frame:WeatherRenderFrame=[],frameScope="",seen="",signature="",epoch=0;
-  let qualitySeen="";
+  let qualitySeen="",pauseSeen=false;
   const quality=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
   const queue=createRenderQueue(async(valid,pending)=>{
    const room=OBR.room.id,scene=epoch,current=()=>valid()&&scene===epoch&&room===OBR.room.id;
@@ -49,8 +49,9 @@ export function setupEnvironmentBackground(){
   const expiry=createContextExpiry(()=>queue.schedule());
   subscribeSceneReady(()=>{queue.invalidate();expiry.clear();epoch++;signature="";frameScope="";frame=[];seen="";queue.schedule();});
   subscribeSceneMetadata(meta=>{
-   expiry.update(meta);const next=JSON.stringify([isPaused(meta),renderEnvironment(meta).weatherKey]);
-   if(next!==seen){seen=next;if(quality()!=="off")queue.schedule(true);}
+   expiry.update(meta);const paused=isPaused(meta),hard=paused!==pauseSeen;pauseSeen=paused;
+   const next=JSON.stringify([paused,renderEnvironment(meta).weatherKey]);
+   if(next!==seen){seen=next;if(quality()!=="off")queue.schedule(hard);}
   });
   OBR.scene.grid.onChange(()=>{if(quality()!=="off")queue.schedule();});
   window.addEventListener("storage",e=>{if(e.key===null||e.key===LOCAL_WEATHER_KEY||e.key===STORAGE_KEYS.PREFERENCES){const q=quality();if(q!==qualitySeen){qualitySeen=q;queue.schedule(true);}}});

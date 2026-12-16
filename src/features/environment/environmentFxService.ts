@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR from "@owlbear-rodeo/sdk";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {FX_EVENT_KEY,parseEvent,type EnvironmentEvent} from "./environmentFxModel";
@@ -16,5 +17,5 @@ export async function writeEvent(event:EnvironmentEvent|null,expected:Environmen
  if(!current()||JSON.stringify(fresh[FX_EVENT_KEY])!==JSON.stringify(raw))return false;
  if(value?.zoneId&&!parseZones(fresh[ZONE_SCENE_KEY]).zones.some(z=>z.id===value.zoneId&&z.enabled))return false;
  if(jsonBytes({...fresh,[FX_EVENT_KEY]:next})>=ROOM_LIMIT_BYTES)return false;
- await OBR.scene.setMetadata({[FX_EVENT_KEY]:next});return current();
+ return commitEnvironmentScene({[FX_EVENT_KEY]:raw},{[FX_EVENT_KEY]:next},current,fresh=>!value?.zoneId||parseZones(fresh[ZONE_SCENE_KEY]).zones.some(z=>z.id===value.zoneId&&z.enabled));
 }

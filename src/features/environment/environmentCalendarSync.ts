@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -33,7 +34,7 @@ export function setupEnvironmentCalendarSync(){
      const latest=await OBR.scene.getMetadata();
      if(!current()||JSON.stringify(latest[WEATHER_SCENE_KEY])!==JSON.stringify(raw))return;
      if(jsonBytes({...latest,[WEATHER_SCENE_KEY]:next})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
-     if(current())await OBR.scene.setMetadata({[WEATHER_SCENE_KEY]:next});
+     if(current())await commitEnvironmentScene({[WEATHER_SCENE_KEY]:raw},{[WEATHER_SCENE_KEY]:next},current);
     }).catch(error=>console.warn("[TGM Environment Calendar]",error));
    },450);
   };

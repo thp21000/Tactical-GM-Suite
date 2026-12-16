@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import {CloudRain,Check,Trash2,CalendarDays} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
@@ -37,13 +38,14 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
   try{
    if(!current()||await OBR.player.getRole()!=="GM"||!current()||!await OBR.scene.isReady()||!current())throw Error("scope");
    const metadata=await OBR.scene.getMetadata();if(!current())throw Error("scope");
+   if(!follow&&saved.current!==JSON.stringify(parseWeather(metadata[WEATHER_SCENE_KEY])))throw Error("conflict");
    const self=follow?await OBR.player.getId():undefined;
    if(!current())throw Error("scope");
    const value=parseWeather(follow?{...parseWeather(metadata[WEATHER_SCENE_KEY]),auto:{owner:self}}:next);
    if(jsonBytes({...metadata,[WEATHER_SCENE_KEY]:value})>=ROOM_LIMIT_BYTES)throw Error("quota");
    if(JSON.stringify(metadata[WEATHER_SCENE_KEY])!==JSON.stringify(value)){
     if(await OBR.player.getRole()!=="GM"||!current())throw Error("scope");
-    await OBR.scene.setMetadata({[WEATHER_SCENE_KEY]:value});
+    if(!await commitEnvironmentScene({[WEATHER_SCENE_KEY]:metadata[WEATHER_SCENE_KEY]},{[WEATHER_SCENE_KEY]:value},current))throw Error("conflict");
    }
    if(current()){saved.current=JSON.stringify(value);setDraft(value);setStatus("saved");}
   }catch{if(current())setStatus("error");}finally{setBusy(false);}

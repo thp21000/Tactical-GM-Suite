@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -50,7 +51,7 @@ export function setupContextAmbienceBackground(){
      if(!current()||!equalCanonical(fresh[CONTEXT_CONFIG_KEY],meta[CONTEXT_CONFIG_KEY])||!equalCanonical(fresh[CONTEXT_ACTIVE_KEY],meta[CONTEXT_ACTIVE_KEY])){if(current())schedule();return;}
      const changes={[CONTEXT_ACTIVE_KEY]:next??{v:1}};
      if(jsonBytes({...fresh,...changes})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
-     await OBR.scene.setMetadata(changes);if(!current())return;
+     if(!await commitEnvironmentScene({[CONTEXT_CONFIG_KEY]:meta[CONTEXT_CONFIG_KEY],[CONTEXT_ACTIVE_KEY]:meta[CONTEXT_ACTIVE_KEY]},changes,current)){if(current())schedule();return;}if(!current())return;
     }
     if(selection){
      const boundary=selection.boundary;
