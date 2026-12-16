@@ -57,3 +57,12 @@ export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;
  result=applyVisualConditions(result,system,source.state,targetState,{seeInvisible:input.seeInvisible,applyConcealment:input.applyConcealment});
  return {distance,ambient,artificial,effective,blocked,result,skipped:lights.skipped,rangeUnknown};
 }
+
+// Bounded GM-only diagnostic batch. It deliberately does not infer a player's fog.
+export const VISION_OVERVIEW_LIMIT=24;
+export type VisionOverviewTarget={id:string;position:LightPoint;visible:boolean;conditions?:VisionConditionRef[]};
+export function diagnoseVisionOverview(input:Omit<Parameters<typeof diagnoseVision>[0],"target"|"targetConditions"|"seeInvisible"|"applyConcealment">,observerId:string,targets:readonly VisionOverviewTarget[]){
+ const candidates=targets.filter(t=>t.id!==observerId&&t.visible===true&&Number.isFinite(t.position.x)&&Number.isFinite(t.position.y));
+ const nearest=candidates.map(t=>({t,d:Math.hypot(t.position.x-input.observer.x,t.position.y-input.observer.y)})).sort((a,b)=>a.d-b.d||a.t.id.localeCompare(b.t.id));
+ return {total:candidates.length,rows:nearest.slice(0,VISION_OVERVIEW_LIMIT).map(({t})=>({id:t.id,diagnosis:diagnoseVision({...input,target:t.position,targetConditions:t.conditions})}))};
+}

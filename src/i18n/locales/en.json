@@ -3865,5 +3865,10 @@
   "environment.lights.ruleHoodedClosed": "Lowered hood — 0/5 ft",
   "environment.lights.removeOrphans": "Clean up lights without carriers",
   "environment.lights.confirmOrphans": "Delete lights whose carrier is missing from the scene?",
-  "environment.lights.noOrphans": "No orphaned lights."
+  "environment.lights.noOrphans": "No orphaned lights.",
+  "environment.profiles.overviewTitle": "Perception overview",
+  "environment.profiles.overviewToggle": "Analyze visible scene targets",
+  "environment.profiles.overviewHelp": "GM diagnostic only: up to 24 visible targets, nearest first. Does not reproduce individual Smoke & Spectre fog. Test exceptions and magical darkness separately.",
+  "environment.profiles.overviewHidden": "Select a visible observer for this analysis.",
+  "environment.profiles.overviewCount": "Targets analyzed / available"
 }

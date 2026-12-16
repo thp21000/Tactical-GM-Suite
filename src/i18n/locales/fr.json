@@ -3865,5 +3865,10 @@
   "environment.lights.ruleHoodedClosed": "Lanterne à capuchon abaissé — 0/5 ft",
   "environment.lights.removeOrphans": "Nettoyer les sources sans porteur",
   "environment.lights.confirmOrphans": "Supprimer les sources dont le porteur est absent de la scène ?",
-  "environment.lights.noOrphans": "Aucune source orpheline."
+  "environment.lights.noOrphans": "Aucune source orpheline.",
+  "environment.profiles.overviewTitle": "Vue d’ensemble de la perception",
+  "environment.profiles.overviewToggle": "Analyser les cibles visibles de la scène",
+  "environment.profiles.overviewHelp": "Diagnostic MJ uniquement : 24 cibles visibles au maximum, les plus proches en premier. Ne reproduit pas le brouillard individuel de Smoke & Spectre. Les exceptions et ténèbres magiques se testent séparément.",
+  "environment.profiles.overviewHidden": "Sélectionnez un observateur visible pour cette analyse.",
+  "environment.profiles.overviewCount": "Cibles analysées / disponibles"
 }

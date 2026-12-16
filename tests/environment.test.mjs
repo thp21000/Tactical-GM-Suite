@@ -627,3 +627,13 @@ test("system rules light presets use feet and total radius, orphan cleanup only 
  assert.deepEqual(orphanLightIds(state,new Set(["token"])),["s"]);
  assert.deepEqual(orphanLightIds(state,new Set(["token","shape"])),[]);
 });
+
+import {diagnoseVisionOverview,VISION_OVERVIEW_LIMIT} from "../src/features/environment/visionProfileModel.ts";
+test("GM perception overview bounds visible targets, excludes self and sorts nearest first",()=>{
+ const input={system:"PF2E",profile:defaultVision(),observer:{x:0,y:0},grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:{v:1,zones:[]},ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ const targets=[...Array.from({length:30},(_,i)=>({id:String(i),position:{x:30-i,y:0},visible:true})),{id:"self",position:{x:0,y:0},visible:true},{id:"hidden",position:{x:0,y:0},visible:false},{id:"invalid",position:{x:NaN,y:0},visible:true}];
+ const overview=diagnoseVisionOverview(input,"self",targets);
+ assert.equal(overview.total,30);assert.equal(overview.rows.length,VISION_OVERVIEW_LIMIT);assert.equal(overview.rows[0].id,"29");assert.equal(overview.rows[0].diagnosis.result.visibility,"clear");
+ assert.ok(overview.rows.every(row=>!["self","hidden","invalid"].includes(row.id)));
+ const unknown=diagnoseVisionOverview({...input,walls:null},"self",targets);assert.equal(unknown.rows[0].diagnosis.result,null);
+});

@@ -1,13 +1,13 @@
 import {Eye,Save,MousePointer2} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import type {VisionSystem} from "./environmentModel";
 import {effectiveVisionProfile,visualConditions} from "./visionConditionModel";
-import {sensesFor,defaultVision,parseVision,diagnoseVision,type VisionProfile,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
+import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,type VisionProfile,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
@@ -16,6 +16,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const [snapshot,setSnapshot]=useState<VisionSnapshot|null>(null),[observer,setObserver]=useState(""),[target,setTarget]=useState("");
  const [draft,setDraft]=useState<VisionProfile|null>(null),[ambientDraft,setAmbientDraft]=useState<RulesAmbient>("auto");
  const [status,setStatus]=useState(""),[busy,setBusy]=useState(false),[magic,setMagic]=useState(false),[seeInvisible,setSeeInvisible]=useState(false),[applyConcealment,setApplyConcealment]=useState(false);
+ const [showOverview,setShowOverview]=useState(false);
  const epoch=useRef(0),editing=useRef<{id:string;profile:VisionProfile}|null>(null),refreshRef=useRef<()=>void>(()=>{});
  const roleRef=useRef(gm);roleRef.current=gm;
  useEffect(()=>{
@@ -65,6 +66,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   setBusy(true);try{const ok=await writeRulesAmbient(ambientDraft,current);if(current()){setStatus(ok?"ambientSaved":"error");refreshRef.current();}}catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const diagnosis=scene&&source&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,target:destination.position,magicalDarkness:magic,observerConditions:source.conditions,targetConditions:destination.conditions,seeInvisible,applyConcealment,...scene}):null;
+ const overview=useMemo(()=>gm&&showOverview&&scene&&source&&source.visible?diagnoseVisionOverview({system,profile:source.profile,observer:source.position,magicalDarkness:false,observerConditions:source.conditions,...scene},source.id,tokens):null,[gm,showOverview,scene,source,system,tokens]);
  const light=(value:string|null)=>value===null?tr("unknown"):t("environment.light."+value);
  const feet=diagnosis&&Number.isFinite(diagnosis.distance)&&scene&&scene.grid.dpi>0?convertGridToFeet(diagnosis.distance/scene.grid.dpi,parseGridScale(scene.grid.rawScale)):undefined;
  const patch=(p:Partial<VisionProfile>)=>setDraft(old=>old?{...old,...p}:null);
@@ -102,6 +104,13 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      </>}
      </EnvironmentDisclosure>
      <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={()=>void save()}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>void save(true)}>{tr("reset")}</button></div>
+     <h3 className="env-subheading">{tr("overviewTitle")}</h3>
+     <label><input type="checkbox" checked={showOverview} onChange={e=>setShowOverview(e.target.checked)}/> {tr("overviewToggle")}</label>
+     {showOverview&&<p className="core-ws-muted">{tr("overviewHelp")}</p>}
+     {showOverview&&!source.visible&&<p>{tr("overviewHidden")}</p>}
+     {overview&&<div className="env-item"><p>{tr("overviewCount")} : {overview.rows.length}/{overview.total}</p>
+      {overview.rows.map(row=><p key={row.id}><strong>{tokens.find(x=>x.id===row.id)?.name}</strong> · {light(row.diagnosis.effective)} · {row.diagnosis.result?t("environment.result."+row.diagnosis.result.visibility)+" · "+t("environment."+row.diagnosis.result.render):tr("unknown")}</p>)}
+     </div>}
      <h3 className="env-subheading">{t("environment.ui.diagnosis")}</h3>
      <label>{tr("target")} <select value={destination?.id===source.id?"":destination?.id??""} onChange={e=>setTarget(e.target.value)}><option value="">{tr("choose")}</option>{tokens.filter(x=>x.id!==source.id).map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
      {targetEffects&&<p>{tr("conditionsTarget")} : {conditionLabels(targetEffects.ids)}</p>}
