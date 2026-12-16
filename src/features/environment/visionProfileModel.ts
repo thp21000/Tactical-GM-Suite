@@ -8,7 +8,8 @@ import type {RangeGridInfo} from "../range/rangeTypes";
 export const VISION_AMBIENT_KEY="fr.quentin.tactical-gm-suite/environment/rulesAmbient";
 export const visionProfileKey=(system:VisionSystem)=>"fr.quentin.tactical-gm-suite/environment/vision/"+system;
 export type TemporaryVision={sense:VisionSense;range:number;unit:LightUnit;conditionInstanceId?:string};
-export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;temporary?:TemporaryVision};
+export type VisionField={angle:number;offset:number;limit?:{value:number;unit:LightUnit}};
+export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;field?:VisionField;temporary?:TemporaryVision};
 export type RulesAmbient="auto"|LightLevel;
 export const sensesFor=(system:VisionSystem):VisionSense[]=>system==="PF2E"?["normal","lowLight","darkvision","greaterDarkvision"]:system==="DND5E"?["normal","darkvision"]:["normal"];
 export const defaultVision=():VisionProfile=>({v:1,sense:"normal",range:60,unit:"feet",blinded:false});
@@ -17,6 +18,19 @@ export function parseVision(value:unknown,system:VisionSystem):VisionProfile|nul
  const x=value as Record<string,unknown>;
  if(x.v!==1||typeof x.sense!=="string"||!sensesFor(system).includes(x.sense as VisionSense)||typeof x.range!=="number"||!Number.isFinite(x.range)||x.range<0||x.range>5000||typeof x.unit!=="string"||!["grid","feet","meters"].includes(x.unit)||typeof x.blinded!=="boolean")return null;
  const profile:VisionProfile={v:1,sense:x.sense as VisionSense,range:Math.round(x.range*100)/100,unit:x.unit as LightUnit,blinded:x.blinded};
+ if(x.field!==undefined){
+  if(!x.field||typeof x.field!=="object"||Array.isArray(x.field))return null;
+  const f=x.field as Record<string,unknown>;
+  if(typeof f.angle!=="number"||!Number.isFinite(f.angle)||f.angle<5||f.angle>360||typeof f.offset!=="number"||!Number.isFinite(f.offset)||f.offset<0||f.offset>360)return null;
+  const field:VisionField={angle:Math.round(f.angle*10)/10,offset:(Math.round(f.offset*10)/10)%360};
+  if(f.limit!==undefined){
+   if(!f.limit||typeof f.limit!=="object"||Array.isArray(f.limit))return null;
+   const l=f.limit as Record<string,unknown>;
+   if(typeof l.value!=="number"||!Number.isFinite(l.value)||l.value<0||l.value>5000||typeof l.unit!=="string"||!["grid","feet","meters"].includes(l.unit))return null;
+   field.limit={value:Math.round(l.value*100)/100,unit:l.unit as LightUnit};
+  }
+  profile.field=field;
+ }
  if(x.temporary!==undefined){
   if(!x.temporary||typeof x.temporary!=="object"||Array.isArray(x.temporary))return null;
   const a=x.temporary as Record<string,unknown>;
@@ -37,13 +51,35 @@ export function rulesAmbientAt(mode:RulesAmbient,solar:SolarScene,zones:ZoneScen
  if(!grade)return null;
  return grade.phase==="day"?"bright":grade.phase==="dawn"||grade.phase==="dusk"?"dim":"dark";
 }
-export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:LightLevel;effective:LightLevel|null;blocked:boolean|null;result:VisionResult|null;skipped:number;rangeUnknown:boolean;darkness:"none"|"zone"|"path"|"manual"|"exception"};
-export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;observer:LightPoint;target:LightPoint;grid:RangeGridInfo;solar:SolarScene;zones:ZoneScene;ambient:RulesAmbient;lights:LightFrame;walls:LightWall[]|null;magicalDarkness:boolean;ignoreZoneDarkness?:boolean;observerConditions?:VisionConditionRef[];targetConditions?:VisionConditionRef[];seeInvisible?:boolean;applyConcealment?:boolean}):VisionDiagnosis{
+export type VisionFieldStatus="open"|"outsideRange"|"outsideAngle"|"unknown";
+export function visionFieldAt(field:VisionField|undefined,observer:LightPoint,target:LightPoint,rotation:number|undefined,grid:RangeGridInfo):VisionFieldStatus{
+ const dx=target.x-observer.x,dy=target.y-observer.y,distance=Math.hypot(dx,dy);
+ if(!Number.isFinite(distance))return "unknown";
+ if(!field||distance===0)return "open";
+ let unknown=false;
+ if(field.limit){
+  const limit=unitToPixels(field.limit.value,field.limit.unit,grid);
+  if(limit===undefined||!Number.isFinite(limit))unknown=true;
+  else if(distance>limit+1e-8)return "outsideRange";
+ }
+ if(field.angle<360){
+  if(rotation===undefined||!Number.isFinite(rotation))unknown=true;
+  else{
+   const radians=((rotation+field.offset)%360)*Math.PI/180;
+   const dot=(dx*Math.sin(radians)-dy*Math.cos(radians))/distance;
+   if(dot<Math.cos(field.angle*Math.PI/360)-1e-10)return "outsideAngle";
+  }
+ }
+ return unknown?"unknown":"open";
+}
+export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:LightLevel;effective:LightLevel|null;blocked:boolean|null;result:VisionResult|null;skipped:number;rangeUnknown:boolean;field:VisionFieldStatus;darkness:"none"|"zone"|"path"|"manual"|"exception"};
+export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;observer:LightPoint;observerRotation?:number;target:LightPoint;grid:RangeGridInfo;solar:SolarScene;zones:ZoneScene;ambient:RulesAmbient;lights:LightFrame;walls:LightWall[]|null;magicalDarkness:boolean;ignoreZoneDarkness?:boolean;observerConditions?:VisionConditionRef[];targetConditions?:VisionConditionRef[];seeInvisible?:boolean;applyConcealment?:boolean}):VisionDiagnosis{
  const {system,observer,target,grid,solar,zones,ambient:mode,lights,walls}=input;
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],system),profile=source.effective;
  const targetState=visualConditions(system,input.targetConditions??[]);
  const distance=Math.hypot(target.x-observer.x,target.y-observer.y);
- if(![observer.x,observer.y,target.x,target.y,distance].every(Number.isFinite))return {distance:NaN,ambient:null,artificial:"dark",effective:null,blocked:null,result:null,skipped:lights.skipped,rangeUnknown:false,darkness:"none"};
+ if(![observer.x,observer.y,target.x,target.y,distance].every(Number.isFinite))return {distance:NaN,ambient:null,artificial:"dark",effective:null,blocked:null,result:null,skipped:lights.skipped,rangeUnknown:false,field:"unknown",darkness:"none"};
+ const field=visionFieldAt(profile.field,observer,target,input.observerRotation,grid);
  const targetDark=magicalDarknessAt(zones,target);
  const crossed=targetDark||magicalDarknessAlong(zones,observer,target);
  const darkness=input.magicalDarkness?"manual":crossed&&input.ignoreZoneDarkness?"exception":targetDark?"zone":crossed?"path":"none";
@@ -58,10 +94,10 @@ export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;
  const range=ranged?unitToPixels(profile.range,profile.unit,grid):0;
  const rangeUnknown=!magicalDarkness&&!pathBlocked&&ranged&&range===undefined&&effective!=="bright";
  let result:VisionResult|null=null;
- if(profile.blinded||blocked===true||pathBlocked)result={visibility:"blocked",render:"uncolored"};
- else if(Number.isFinite(distance)&&blocked!==null&&(magicalDarkness||effective!==null&&!rangeUnknown))result=evaluateVision({system,sense:profile.sense,light:effective??"dark",distance,range:range??0,blocked,blinded:profile.blinded,magicalDarkness});
+ if(profile.blinded||blocked===true||pathBlocked||field==="outsideAngle"||field==="outsideRange")result={visibility:"blocked",render:"uncolored"};
+ else if(field==="open"&&Number.isFinite(distance)&&blocked!==null&&(magicalDarkness||effective!==null&&!rangeUnknown))result=evaluateVision({system,sense:profile.sense,light:effective??"dark",distance,range:range??0,blocked,blinded:profile.blinded,magicalDarkness});
  result=applyVisualConditions(result,system,source.state,targetState,{seeInvisible:input.seeInvisible,applyConcealment:input.applyConcealment});
- return {distance,ambient,artificial,effective,blocked,result,skipped,rangeUnknown,darkness};
+ return {distance,ambient,artificial,effective,blocked,result,skipped,rangeUnknown,field,darkness};
 }
 
 // Bounded GM-only diagnostic batch. It deliberately does not infer a player's fog.

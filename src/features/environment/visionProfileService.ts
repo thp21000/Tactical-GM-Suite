@@ -54,7 +54,7 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
   const profile=readVision(item.metadata,system);
   // Player UI shows base profile and only authorized conditions. Do not expose a private link or infer its expiry.
   if(!gm)delete profile.temporary;
-  return [{id:item.id,name:item.name,position:item.position,visible:item.visible,profile,configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions}];
+  return [{id:item.id,name:item.name,position:item.position,rotation:item.rotation,visible:item.visible,profile,configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions}];
  });
  if(!gm){
   const ids=new Set(tokens.map(t=>t.id));

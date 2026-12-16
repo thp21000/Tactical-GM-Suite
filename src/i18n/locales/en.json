@@ -3907,5 +3907,19 @@
   "environment.profiles.darknessPathNote": "The path blocks ordinary senses in this model. Target illumination remains independent; PF2e greater darkvision can see through.",
   "environment.profiles.darknessException": "GM-confirmed darkness exception",
   "environment.profiles.darknessExceptionHelp": "For this diagnosis only: check if a spell or magical light neutralizes all crossed darkness under the effect’s rules. Does not change the scene.",
-  "environment.profiles.darknessExceptionNote": "Manual exception applied to the path; other rules and obstacles remain active."
+  "environment.profiles.darknessExceptionNote": "Manual exception applied to the path; other rules and obstacles remain active.",
+  "environment.profiles.fieldTitle": "Custom field of view",
+  "environment.profiles.fieldHelp": "Optional GM setting, independent of senses and darkvision range. The angle follows token rotation; a 0° offset points to the top of the unrotated image. Does not change fog.",
+  "environment.profiles.fieldAngle": "Angle preset",
+  "environment.profiles.fieldCustomAngle": "Custom angle (°)",
+  "environment.profiles.fieldOffset": "Offset from token (°)",
+  "environment.profiles.fieldLimit": "Limit all visual sight distances",
+  "environment.profiles.fieldDistance": "Maximum distance",
+  "environment.profiles.fieldUnlimited": "No additional limit",
+  "environment.profiles.fieldReset": "Restore default field",
+  "environment.profiles.fieldSmoke": "Custom field to check manually in Smoke:",
+  "environment.profiles.field.open": "Within field of view",
+  "environment.profiles.field.outsideRange": "Beyond maximum distance",
+  "environment.profiles.field.outsideAngle": "Outside viewing angle",
+  "environment.profiles.field.unknown": "Field unknown (missing scale or rotation)"
 }

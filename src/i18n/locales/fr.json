@@ -3907,5 +3907,19 @@
   "environment.profiles.darknessPathNote": "Le trajet est bloqué pour les sens ordinaires dans ce modèle. La lumière de la cible reste calculée indépendamment ; la vision supérieure PF2e peut traverser.",
   "environment.profiles.darknessException": "Exception de ténèbres confirmée par le MJ",
   "environment.profiles.darknessExceptionHelp": "Seulement pour cette analyse : cochez si un sort ou une lumière magique neutralise toutes les ténèbres traversées, selon les règles de l’effet. Ne modifie pas la scène.",
-  "environment.profiles.darknessExceptionNote": "Exception manuelle appliquée au trajet ; les autres règles et obstacles restent actifs."
+  "environment.profiles.darknessExceptionNote": "Exception manuelle appliquée au trajet ; les autres règles et obstacles restent actifs.",
+  "environment.profiles.fieldTitle": "Champ de vision personnalisé",
+  "environment.profiles.fieldHelp": "Option facultative du MJ, indépendante des sens et de la portée de vision dans le noir. L’angle suit la rotation du token ; 0° de décalage pointe vers le haut de l’image non tournée. Ne modifie pas le brouillard.",
+  "environment.profiles.fieldAngle": "Angle prédéfini",
+  "environment.profiles.fieldCustomAngle": "Angle personnalisé (°)",
+  "environment.profiles.fieldOffset": "Décalage par rapport au token (°)",
+  "environment.profiles.fieldLimit": "Limiter la distance de toute vision",
+  "environment.profiles.fieldDistance": "Distance maximale",
+  "environment.profiles.fieldUnlimited": "Sans limite supplémentaire",
+  "environment.profiles.fieldReset": "Rétablir le champ par défaut",
+  "environment.profiles.fieldSmoke": "Champ personnalisé à vérifier manuellement dans Smoke :",
+  "environment.profiles.field.open": "Dans le champ de vision",
+  "environment.profiles.field.outsideRange": "Hors portée maximale",
+  "environment.profiles.field.outsideAngle": "Hors angle de vision",
+  "environment.profiles.field.unknown": "Champ indéterminé (échelle ou rotation inconnue)"
 }

@@ -7,7 +7,7 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import type {VisionSystem} from "./environmentModel";
 import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visionConditionModel";
-import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,type VisionProfile,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
+import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,type VisionProfile,type VisionField,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
@@ -66,11 +66,12 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   if(!gm||busy||!scene)return;const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
   setBusy(true);try{const ok=await writeRulesAmbient(ambientDraft,current);if(current()){setStatus(ok?"ambientSaved":"error");refreshRef.current();}}catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
- const diagnosis=scene&&source&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,target:destination.position,magicalDarkness:magic,ignoreZoneDarkness,observerConditions:source.conditions,targetConditions:destination.conditions,seeInvisible,applyConcealment,...scene}):null;
- const overview=useMemo(()=>gm&&showOverview&&scene&&source&&source.visible?diagnoseVisionOverview({system,profile:source.profile,observer:source.position,magicalDarkness:false,observerConditions:source.conditions,...scene},source.id,tokens):null,[gm,showOverview,scene,source,system,tokens]);
+ const diagnosis=scene&&source&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,target:destination.position,magicalDarkness:magic,ignoreZoneDarkness,observerConditions:source.conditions,targetConditions:destination.conditions,seeInvisible,applyConcealment,...scene}):null;
+ const overview=useMemo(()=>gm&&showOverview&&scene&&source&&source.visible?diagnoseVisionOverview({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,magicalDarkness:false,observerConditions:source.conditions,...scene},source.id,tokens):null,[gm,showOverview,scene,source,system,tokens]);
  const light=(value:string|null)=>value===null?tr("unknown"):t("environment.light."+value);
  const feet=diagnosis&&Number.isFinite(diagnosis.distance)&&scene&&scene.grid.dpi>0?convertGridToFeet(diagnosis.distance/scene.grid.dpi,parseGridScale(scene.grid.rawScale)):undefined;
  const patch=(p:Partial<VisionProfile>)=>setDraft(old=>old?{...old,...p}:null);
+ const patchField=(p:Partial<VisionField>)=>setDraft(old=>old?{...old,field:{angle:360,offset:0,...old.field,...p}}:null);
  const patchTemporary=(p:Partial<TemporaryVision>)=>setDraft(old=>old?.temporary?{...old,temporary:{...old.temporary,...p}}:old);
  const conditionLabels=(ids:string[])=>ids.length?ids.map(id=>tr("conditions."+id)).join(", "):tr("noConditions");
  return <section className="core-ws-surface core-ws-section">
@@ -79,6 +80,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
    const known=effectiveVisionProfile(token.profile,token.conditions,system);
    return <div className="env-item" key={token.id}><strong>{token.name}</strong><dl>
     <dt>{t("environment.sense")}</dt><dd>{t("environment.sense."+token.profile.sense)}{system==="DND5E"&&token.profile.sense==="darkvision"?" · "+token.profile.range+" "+t("environment.lights."+token.profile.unit):""}</dd>
+    {token.profile.field&&<><dt>{tr("fieldTitle")}</dt><dd>{token.profile.field.angle}° · {token.profile.field.limit?token.profile.field.limit.value+" "+t("environment.lights."+token.profile.field.limit.unit):tr("fieldUnlimited")}</dd></>}
     <dt>{tr("knownState")}</dt><dd>{tr(known.effective.blinded?"knownBlind":known.state.dazzled?"knownDazzled":"knownNoPenalty")}</dd>
     <dt>{tr("statEffects")}</dt><dd>{conditionLabels(known.state.ids)}</dd>
     <dt>{tr("nativeSignal")}</dt><dd>{tr("native."+token.nativeSignal)}</dd>
@@ -100,6 +102,18 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <label><input type="checkbox" checked={draft.blinded} onChange={e=>patch({blinded:e.target.checked})}/> {tr("blind")}</label>
      <p><strong>{tr("statEffects")}</strong> : {conditionLabels(sourceEffects?.state.ids??[])}</p>
      {sourceEffects&&<p>{tr("effectiveSense")} : {t("environment.sense."+sourceEffects.effective.sense)}{sourceEffects.effective.blinded?" · "+tr("conditions.blinded"):""}{source.profile.temporary?" · "+tr(sourceEffects.temporaryActive?"temporaryActive":"temporaryInactive"):""}</p>}
+     <EnvironmentDisclosure label={tr("fieldTitle")}>
+      <p>{tr("fieldHelp")}</p>
+      <label>{tr("fieldAngle")} <select disabled={busy} value={draft.field?.angle??360} onChange={e=>patchField({angle:Number(e.target.value)})}>{Array.from(new Set([360,270,180,120,90,60,draft.field?.angle??360])).sort((a,b)=>b-a).map(n=><option key={n} value={n}>{n}°</option>)}</select></label>
+      <label>{tr("fieldCustomAngle")} <input disabled={busy} type="number" min={5} max={360} step={.5} value={draft.field?Number.isFinite(draft.field.angle)?draft.field.angle:"":360} onChange={e=>patchField({angle:e.target.valueAsNumber})}/></label>
+      {(draft.field?.angle??360)<360&&<label>{tr("fieldOffset")} <input disabled={busy} type="number" min={0} max={360} step={1} value={Number.isFinite(draft.field?.offset)?draft.field?.offset:""} onChange={e=>patchField({offset:e.target.valueAsNumber})}/></label>}
+      <label><input disabled={busy} type="checkbox" checked={!!draft.field?.limit} onChange={e=>patchField({limit:e.target.checked?{value:60,unit:"feet"}:undefined})}/> {tr("fieldLimit")}</label>
+      {draft.field?.limit&&<>
+       <label>{tr("fieldDistance")} <input disabled={busy} type="number" min={0} max={5000} step={.5} value={Number.isFinite(draft.field.limit.value)?draft.field.limit.value:""} onChange={e=>patchField({limit:{...draft.field!.limit!,value:e.target.valueAsNumber}})}/></label>
+       <label>{tr("rangeUnit")} <select disabled={busy} value={draft.field.limit.unit} onChange={e=>patchField({limit:{...draft.field!.limit!,unit:e.target.value as VisionProfile["unit"]}})}>{(["feet","meters","grid"] as const).map(x=><option key={x} value={x}>{t("environment.lights."+x)}</option>)}</select></label>
+      </>}
+      <button type="button" disabled={busy||!draft.field} onClick={()=>patch({field:undefined})}>{tr("fieldReset")}</button>
+     </EnvironmentDisclosure>
      <EnvironmentDisclosure label={t("environment.ui.temporaryVision")}>
      <label><input type="checkbox" checked={!!draft.temporary} disabled={busy} onChange={e=>patch({temporary:e.target.checked?{sense:draft.sense,range:draft.range,unit:draft.unit}:undefined})}/> {tr("temporaryEnabled")}</label>
      {draft.temporary&&<>
@@ -118,6 +132,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
       <dl><dt>{tr("nativeSignal")}</dt><dd>{tr("native."+source.nativeSignal)}</dd>
        {advice&&<><dt>{tr("smokeAdvice")}</dt><dd>{tr("smoke."+advice.mode)}{advice.range?" · "+advice.range.value+" "+t("environment.lights."+advice.range.unit):""}</dd></>}
       </dl>
+      {source.profile.field&&<p>{tr("fieldSmoke")} {source.profile.field.angle}°{source.profile.field.limit?" · "+source.profile.field.limit.value+" "+t("environment.lights."+source.profile.field.limit.unit):""}</p>}
       {advice?.dazzled&&<p>{tr("smokeDazzled")}</p>}
       <p>{tr("smokeOwnership")}</p><p>{tr("smokeLimits")}</p>
       <a href="https://extensions.owlbear.rodeo/smoke" target="_blank" rel="noreferrer">{tr("smokeDocs")}</a>
@@ -127,7 +142,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      {showOverview&&<p className="core-ws-muted">{tr("overviewHelp")}</p>}
      {showOverview&&!source.visible&&<p>{tr("overviewHidden")}</p>}
      {overview&&<div className="env-item"><p>{tr("overviewCount")} : {overview.rows.length}/{overview.total}</p>
-      {overview.rows.map(row=><p key={row.id}><strong>{tokens.find(x=>x.id===row.id)?.name}</strong> · {light(row.diagnosis.effective)}{row.diagnosis.darkness!=="none"?" · "+tr("darkness."+row.diagnosis.darkness):""} · {row.diagnosis.result?t("environment.result."+row.diagnosis.result.visibility)+" · "+t("environment."+row.diagnosis.result.render):tr("unknown")}</p>)}
+      {overview.rows.map(row=><p key={row.id}><strong>{tokens.find(x=>x.id===row.id)?.name}</strong> · {light(row.diagnosis.effective)}{row.diagnosis.field!=="open"?" · "+tr("field."+row.diagnosis.field):""}{row.diagnosis.darkness!=="none"?" · "+tr("darkness."+row.diagnosis.darkness):""} · {row.diagnosis.result?t("environment.result."+row.diagnosis.result.visibility)+" · "+t("environment."+row.diagnosis.result.render):tr("unknown")}</p>)}
      </div>}
      <h3 className="env-subheading">{t("environment.ui.diagnosis")}</h3>
      <label>{tr("target")} <select value={destination?.id===source.id?"":destination?.id??""} onChange={e=>setTarget(e.target.value)}><option value="">{tr("choose")}</option>{tokens.filter(x=>x.id!==source.id).map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
@@ -145,6 +160,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <dt>{tr("artificial")}</dt><dd>{light(diagnosis.artificial)}{diagnosis.skipped>0?" · "+tr("skipped")+": "+diagnosis.skipped:""}</dd>
      <dt>{tr("combined")}</dt><dd>{light(diagnosis.effective)}</dd>
      <dt>{tr("darknessTitle")}</dt><dd>{tr("darkness."+diagnosis.darkness)}</dd>
+     <dt>{tr("fieldTitle")}</dt><dd>{tr("field."+diagnosis.field)}</dd>
      <dt>{tr("line")}</dt><dd>{tr(diagnosis.blocked===null?"unknown":diagnosis.blocked?"blocked":"open")}</dd>
      <dt>{t("environment.result")}</dt><dd><strong>{diagnosis.result?t("environment.result."+diagnosis.result.visibility)+" · "+t("environment."+diagnosis.result.render):tr("unknown")}</strong></dd>
     </dl>{diagnosis.darkness!=="none"&&<p>{tr(diagnosis.darkness==="path"?"darknessPathNote":diagnosis.darkness==="exception"?"darknessExceptionNote":"darknessNote")}</p>}{diagnosis.ambient===null&&diagnosis.darkness!=="zone"&&diagnosis.darkness!=="manual"&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}

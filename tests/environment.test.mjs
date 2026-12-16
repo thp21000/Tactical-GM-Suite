@@ -725,3 +725,35 @@ test("decorative lights render but do not illuminate rules or make skipped rules
  assert.equal(d.effective,"dark");assert.equal(d.skipped,0);
  assert.equal(applyRuleLightPreset(l,"PF2E","ruleTorch").decorative,undefined);
 });
+
+import {visionFieldAt} from "../src/features/environment/visionProfileModel.ts";
+test("custom field validates and preserves legacy profiles",()=>{
+ const base=defaultVision(),field={angle:90,offset:360,limit:{value:30,unit:"feet"}};
+ assert.deepEqual(parseVision(base,"PF2E"),base);
+ assert.deepEqual(parseVision({...base,field},"PF2E").field,{...field,offset:0});
+ for(const bad of [{...field,angle:0},{...field,offset:NaN},{...field,limit:{value:-1,unit:"grid"}},{...field,limit:{value:10,unit:"pixels"}}])assert.equal(parseVision({...base,field:bad},"PF2E"),null);
+});
+test("field geometry follows token rotation, offset, boundary and unknown scale",()=>{
+ const a={x:0,y:0},grid={dpi:100,rawScale:"5 ft"},f={angle:90,offset:0,limit:{value:5,unit:"feet"}};
+ assert.equal(visionFieldAt(f,a,{x:0,y:-100},0,grid),"open");
+ assert.equal(visionFieldAt(f,a,{x:0,y:-101},0,grid),"outsideRange");
+ assert.equal(visionFieldAt(f,a,{x:100,y:0},0,grid),"outsideAngle");
+ assert.equal(visionFieldAt(f,a,{x:100,y:0},90,grid),"open");
+ assert.equal(visionFieldAt({...f,offset:90},a,{x:100,y:0},0,grid),"open");
+ assert.equal(visionFieldAt(f,a,{x:50,y:-50},0,grid),"open");
+ assert.equal(visionFieldAt(f,a,{x:0,y:-50},undefined,grid),"unknown");
+ assert.equal(visionFieldAt(f,a,{x:0,y:-50},0,{...grid,rawScale:"unknown"}),"unknown");
+ assert.equal(visionFieldAt(f,a,{x:0,y:50},0,{...grid,rawScale:"unknown"}),"outsideAngle");
+ assert.equal(visionFieldAt(undefined,a,{x:0,y:500},undefined,grid),"open");
+});
+test("custom field gates ordinary and greater senses without replacing darkvision range",()=>{
+ const base={system:"DND5E",profile:{...defaultVision(),sense:"darkvision",range:5,field:{angle:90,offset:0,limit:{value:3,unit:"grid"}}},observer:{x:0,y:0},observerRotation:0,target:{x:0,y:-200},grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ assert.equal(diagnoseVision(base).result.visibility,"clear");
+ assert.equal(diagnoseVision({...base,ambient:"dark"}).result.visibility,"blocked");
+ assert.equal(diagnoseVision({...base,target:{x:0,y:-301}}).field,"outsideRange");
+ assert.equal(diagnoseVision({...base,target:{x:0,y:100}}).result.visibility,"blocked");
+ assert.equal(diagnoseVision({...base,observerRotation:undefined}).result,null);
+ assert.equal(diagnoseVision({...base,observerRotation:undefined,profile:{...base.profile,blinded:true}}).result.visibility,"blocked");
+ assert.equal(diagnoseVision({...base,system:"PF2E",profile:{...base.profile,sense:"greaterDarkvision"},target:{x:0,y:100}}).field,"outsideAngle");
+ assert.equal(diagnoseVisionOverview(base,"self",[{id:"t",position:{x:0,y:100},visible:true}]).rows[0].diagnosis.field,"outsideAngle");
+});
