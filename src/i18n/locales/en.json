@@ -3855,5 +3855,15 @@
   "environment.lights.handleConflict": "Light, carrier or grid changed: edit cancelled.",
   "environment.lights.day": "Also illuminate in daylight",
   "environment.lights.dayHelp": "Additional colored glow in normal rendering. Disabled in fog-protection mode; no rules impact.",
-  "environment.lights.shapeAttached": "Drawn shape"
+  "environment.lights.shapeAttached": "Drawn shape",
+  "environment.lights.rulePreset": "Rules preset",
+  "environment.lights.rulePresetHelp": "Ranges in feet: bright radius, then total radius. Cone angle is an adjustable approximation; fuel is not tracked.",
+  "environment.lights.ruleTorch": "Torch — 20/40 ft",
+  "environment.lights.ruleHooded": "Hooded lantern — 30/60 ft",
+  "environment.lights.ruleBullseye": "Bullseye lantern — 60/120 ft",
+  "environment.lights.ruleLamp": "Lamp — 15/45 ft",
+  "environment.lights.ruleHoodedClosed": "Lowered hood — 0/5 ft",
+  "environment.lights.removeOrphans": "Clean up lights without carriers",
+  "environment.lights.confirmOrphans": "Delete lights whose carrier is missing from the scene?",
+  "environment.lights.noOrphans": "No orphaned lights."
 }

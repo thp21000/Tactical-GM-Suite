@@ -1,3 +1,4 @@
+import {applyRuleLightPreset,ruleLightPresets} from "./lightRulePresets";
 import {lightEditKey} from "./lightHandleModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
 import {Lightbulb,Link,Eye,Pencil,Save,Trash2,X,MousePointer2} from "lucide-react";
@@ -7,10 +8,10 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,applyLightPreset,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
+import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,applyLightPreset,orphanLightIds,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
-export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
+export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:string}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.lights."+key);
  const [state,setState]=useState<LightScene>(emptyLights),[draft,setDraft]=useState<LightSource|null>(null);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
@@ -62,6 +63,15 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
    }
   }catch{if(current())setStatus("error");}
  };
+ const removeOrphans=async()=>{
+  if(!ready||busy)return;const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
+  try{if(await OBR.player.getRole()!=="GM"||!current())return;const items=await OBR.scene.items.getItems();if(!current())return;
+   const ids=orphanLightIds(state,new Set(items.map(i=>i.id)));if(!ids.length){setStatus("noOrphans");return;}
+   if(!window.confirm(tr("confirmOrphans")+" ("+ids.length+")")||!current())return;
+   const fresh=await OBR.scene.items.getItems();if(!current())return;const existing=new Set(fresh.map(i=>i.id));
+   await save(old=>{const missing=new Set(orphanLightIds(old,existing).filter(id=>ids.includes(id)));return missing.size?{...old,lights:old.lights.filter(l=>!missing.has(l.id))}:null;});
+  }catch{if(current())setStatus("error");}
+ };
  const openMap=async(id?:string)=>{const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;try{if(!ready||await OBR.player.getRole()!=="GM"||!current())return;if(id)localStorage.setItem(lightEditKey(room),id);await OBR.tool.activateTool("fr.quentin.tactical-gm-suite/environment/lightTool");if(current()&&id)setStatus("handleHelp");}catch{if(current())setStatus("error");}};
  const patch=(change:Partial<LightSource>)=>setDraft(old=>old?{...old,...change}:null);
  const commit=()=>{
@@ -75,12 +85,14 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
    <div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>void openMap()}><Lightbulb size={14}/>{tr("openTool")}</button><button type="button" disabled={busy} className="env-primary" onClick={()=>void selected("attach")}><Link size={14}/>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}><Eye size={14}/>{tr("probe")}</button></div>
    {probe&&<p role="status">{tr("probeResult")} : <strong>{probe.light==="dark"?tr("noArtificial"):t("environment.light."+probe.light)}</strong> · {tr("scale")}: {probe.scale} · {tr("probeSkipped")}: {probe.skipped}</p>}
+   {state.lights.some(l=>l.anchor.kind!=="fixed")&&<button type="button" disabled={busy} onClick={()=>void removeOrphans()}><Trash2 size={14}/>{tr("removeOrphans")}</button>}
    {!state.lights.length&&<p>{tr("empty")}</p>}
    {state.lights.map(l=><div key={l.id} className="env-item" data-editing={draft?.id===l.id}>
     <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
     {draft?.id===l.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label>{tr("preset")} <select value="" onChange={e=>{const key=e.target.value as LightPreset;if(Object.prototype.hasOwnProperty.call(LIGHT_PRESETS,key))setDraft(old=>old?applyLightPreset(old,key):null);}}><option value="">—</option>{Object.keys(LIGHT_PRESETS).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select></label>
+     {Object.keys(ruleLightPresets(system)).length>0&&<label>{tr("rulePreset")}<select value="" onChange={e=>{const key=e.target.value;setDraft(old=>old?applyRuleLightPreset(old,system,key)??old:null);}}><option value="">—</option>{Object.keys(ruleLightPresets(system)).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select><small>{tr("rulePresetHelp")}</small></label>}
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
      <label>{tr("unit")} <select value={draft.unit} onChange={e=>patch({unit:e.target.value as LightSource["unit"]})}>{(["grid","feet","meters"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      {numeric("bright",0,500,.5)}{numeric("outer",.1,500,.5)}

@@ -128,7 +128,7 @@ test("last explicit zone wins per dimension; shader masks use validated shapes o
  assert.match(weatherMask(state,"fog"),/return clamp\(0\.0/);
 });
 
-import {emptyLights,parseLights,parseLight,newLight,appendLight,resolveLights,artificialLightAt,combineLight,sharedWallSegments,rayBlocked,MAX_LIGHTS,MAX_NEAR_WALLS} from "../src/features/environment/lightModel.ts";
+import {LIGHT_SCENE_KEY,orphanLightIds,emptyLights,parseLights,parseLight,newLight,appendLight,resolveLights,artificialLightAt,combineLight,sharedWallSegments,rayBlocked,MAX_LIGHTS,MAX_NEAR_WALLS} from "../src/features/environment/lightModel.ts";
 import {lightShader,lightUniformValues} from "../src/features/environment/lightShader.ts";
 test("light sources validate radii and units; physical units require a known scale",()=>{
  const torch={...newLight("a","Torch",{kind:"fixed",x:0,y:0}),unit:"feet",bright:20,outer:40,walls:false};
@@ -612,4 +612,18 @@ test("shape lights measure distance from rotated outline and retain conservative
  assert.doesNotMatch(protectedLightingShader(emptyZones(),frame.sources),/dayGlow|scene\.eval/);
  assert.doesNotThrow(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:state},[],["shape"]));
  assert.throws(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:state},[]),/sceneMismatch/);
+});
+
+import {ruleLightPresets,applyRuleLightPreset} from "../src/features/environment/lightRulePresets.ts";
+test("system rules light presets use feet and total radius, orphan cleanup only targets missing carriers",()=>{
+ const l=newLight("t","Torch",{kind:"token",itemId:"token"});
+ assert.equal(applyRuleLightPreset(l,"PF2E","ruleTorch").unit,"feet");
+ assert.equal(applyRuleLightPreset(l,"PF2E","ruleTorch").outer,40);
+ assert.equal(applyRuleLightPreset(l,"DND5E","ruleLamp").outer,45);
+ assert.equal(applyRuleLightPreset(l,"DND5E","ruleHoodedClosed").bright,0);
+ assert.equal(applyRuleLightPreset(l,"PF2E","ruleLamp"),null);
+ assert.deepEqual(ruleLightPresets("GENERIC"),{});
+ const state={v:1,lights:[l,{...l,id:"s",anchor:{kind:"shape",itemId:"shape"}},{...l,id:"f",anchor:{kind:"fixed",x:0,y:0}}]};
+ assert.deepEqual(orphanLightIds(state,new Set(["token"])),["s"]);
+ assert.deepEqual(orphanLightIds(state,new Set(["token","shape"])),[]);
 });

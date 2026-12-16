@@ -6,7 +6,7 @@ import type {RangeGridInfo} from "../range/rangeTypes";
 export const LIGHT_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/lights";
 export const MAX_LIGHTS=12,LIGHT_BYTES=5000,MAX_WALLS=2048,MAX_NEAR_WALLS=24,MAX_WALL_VERTICES=8192;
 export type LightPoint={x:number;y:number};
-export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token"|"shape";itemId:string};
+export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:string}|{kind:"shape";itemId:string};
 export type LightUnit="grid"|"feet"|"meters";
 export type LightAnimation="steady"|"flicker"|"pulse"|"breathe";
 export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;zoneId?:string;day?:boolean};
@@ -105,6 +105,7 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
   if(l.zoneId&&!clipZone){skipped++;continue;}
   const carrier=l.anchor.kind!=="fixed"?byId.get(l.anchor.itemId):undefined;
   const emitter=l.anchor.kind==="shape"?carrier?.emitter:undefined;
+  if(l.anchor.kind==="token"&&carrier?.emitter){skipped++;continue;}
   if(l.anchor.kind==="shape"&&!emitter){skipped++;continue;}
   const p=l.anchor.kind==="fixed"?{x:l.anchor.x,y:l.anchor.y}:carrier?.visible?carrier.position:undefined;
   const bright=unitToPixels(l.bright,l.unit,grid),outer=unitToPixels(l.outer,l.unit,grid);
@@ -134,6 +135,7 @@ export function artificialLightAt(sources:ResolvedLight[],point:LightPoint):Ligh
  }
  return light;
 }
+export function orphanLightIds(state:LightScene,existingIds:ReadonlySet<string>){return state.lights.flatMap(l=>l.anchor.kind!=="fixed"&&!existingIds.has(l.anchor.itemId)?[l.id]:[]);}
 export function combineLight(ambient:LightLevel,artificial:LightLevel):LightLevel{
  return ambient==="bright"||artificial==="bright"?"bright":ambient==="dim"||artificial==="dim"?"dim":"dark";
 }

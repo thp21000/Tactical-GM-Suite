@@ -101,7 +101,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
    {view==="map"&&gm&&<>
     <p className="env-page-help">{t("environment.ui.mapHelp")}</p>
     <EnvironmentZonesPanel obr={obr}/>
-    <EnvironmentLightsPanel obr={obr}/>
+    <EnvironmentLightsPanel obr={obr} system={gameSystem}/>
    </>}
    {view==="vision"&&<>
     <EnvironmentVisionProfiles obr={obr} gm={gm} system={gameSystem}/>

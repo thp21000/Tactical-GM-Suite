@@ -3855,5 +3855,15 @@
   "environment.lights.handleConflict": "La source, le porteur ou la grille a changé : modification annulée.",
   "environment.lights.day": "Éclairer aussi en plein jour",
   "environment.lights.dayHelp": "Halo coloré supplémentaire en mode graphique normal. Désactivé en mode de protection du brouillard ; sans effet sur les règles.",
-  "environment.lights.shapeAttached": "Forme dessinée"
+  "environment.lights.shapeAttached": "Forme dessinée",
+  "environment.lights.rulePreset": "Préréglage de règles",
+  "environment.lights.rulePresetHelp": "Portées en pieds : lumière vive puis rayon total. L’ouverture du cône est une approximation réglable ; pas de gestion du combustible.",
+  "environment.lights.ruleTorch": "Torche — 20/40 ft",
+  "environment.lights.ruleHooded": "Lanterne à capuchon — 30/60 ft",
+  "environment.lights.ruleBullseye": "Lanterne à faisceau — 60/120 ft",
+  "environment.lights.ruleLamp": "Lampe — 15/45 ft",
+  "environment.lights.ruleHoodedClosed": "Lanterne à capuchon abaissé — 0/5 ft",
+  "environment.lights.removeOrphans": "Nettoyer les sources sans porteur",
+  "environment.lights.confirmOrphans": "Supprimer les sources dont le porteur est absent de la scène ?",
+  "environment.lights.noOrphans": "Aucune source orpheline."
 }
