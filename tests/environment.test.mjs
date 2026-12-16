@@ -512,3 +512,20 @@ test("vertex mode prioritizes existing vertices, inserts edges and preserves ope
  assert.equal(edit.zones[0].operations[0].erase,true);assert.equal(edit.zones[0].operations[0].feather,5);
  assert.equal(hitPolygon(polys,{x:200,y:200},5),null);
 });
+
+import {parseEffectSettings,keepOverrides,tintOf} from "../src/features/environment/weatherEffectSettings.ts";
+test("weather overrides validate per-kind controls and preserve legacy defaults",()=>{
+ const old={v:1,kinds:["rain","leaves"],intensity:50};
+ assert.deepEqual(parseWeather(old),old);
+ const state=parseWeather({...old,style:"cartoon",effects:{rain:{intensity:80,opacity:35,direction:90,speed:150,options:{splashes:50}},leaves:{shape:"maple",enabled:false}}});
+ assert.equal(state.style,"cartoon");assert.equal(weatherFrame(state).length,1);
+ assert.equal(weatherFrame(state)[0].intensity,80);assert.equal(weatherFrame(state)[0].angle,90);assert.equal(weatherFrame(state)[0].speed,1.5);
+ assert.equal(weatherFrame({...state,auto:{owner:"gm"}})[0].intensity,50);
+ assert.equal(parseEffectSettings("rain",{options:{lightning:100}}),null);
+ assert.equal(parseEffectSettings("snow",{shape:"leaf"}),null);
+ assert.equal(parseEffectSettings("rain",{speed:301}),null);
+ assert.equal(parseEffectSettings("rain",{color:"url(x)"}),null);
+ assert.deepEqual(keepOverrides(state.effects,["leaves"]),{leaves:{shape:"maple",enabled:false}});
+ assert.deepEqual(tintOf("#ff8000"),{x:1,y:128/255,z:0});
+ assert.deepEqual(parseWeather(state),state);
+});

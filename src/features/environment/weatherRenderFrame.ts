@@ -1,13 +1,15 @@
+import type {EffectSettings,WeatherStyle} from "./weatherEffectSettings.ts";
 import type {WeatherKind,WeatherScene} from "./weatherSceneModel.ts";
-export type WeatherLayer={kind:WeatherKind;intensity:number;opacity:number;angle?:number;speed?:number};
+export type WeatherLayer={kind:WeatherKind;intensity:number;opacity:number;angle?:number;speed?:number;settings?:EffectSettings;style?:WeatherStyle};
 export type WeatherRenderFrame=WeatherLayer[];
 const horizontal=new Set<WeatherKind>(["wind","sand","fog","clouds","leaves","embers"]);
 const falling=new Set<WeatherKind>(["rain","snow","hail"]);
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 export function weatherFrame(state:WeatherScene):WeatherRenderFrame{
  return state.kinds.flatMap(kind=>{
-  const intensity=state.levels?.[kind]??state.intensity;
-  if(!intensity)return [];
+  const settings=state.effects?.[kind];
+  const intensity=(!state.auto?settings?.intensity:undefined)??state.levels?.[kind]??state.intensity;
+  if(!intensity||settings?.enabled===false)return [];
   const wind=state.wind;
   const drift=wind!==undefined&&state.direction!==undefined&&wind>0;
   let angle:number|undefined,speed:number|undefined;
@@ -18,7 +20,7 @@ export function weatherFrame(state:WeatherScene):WeatherRenderFrame{
    angle=(180-tilt+360)%360;
   }
   if(wind!==undefined&&(horizontal.has(kind)||falling.has(kind)))speed=clamp((falling.has(kind)?1:.5)+wind/65,.25,3);
-  return [{kind,intensity,opacity:1,angle,speed}];
+  return [{kind,intensity,opacity:1,angle:(!state.auto?settings?.direction:undefined)??angle,speed:(!state.auto&&settings?.speed!==undefined?settings.speed/100:undefined)??speed,...(settings?{settings}:{}),...(state.style?{style:state.style}:{})}];
  });
 }
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;

@@ -1,3 +1,4 @@
+import {keepOverrides} from "./weatherEffectSettings";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
@@ -28,7 +29,8 @@ export function setupEnvironmentCalendarSync(){
      // Load the private Calendar reader only for an active, authorized controller.
      const {readCalendarClimate}=await import("./calendarBridge");if(!current())return;
      const preview=await readCalendarClimate(readPreferences().language);if(!current()||!preview?.climate.weatherState)return;
-     const next=projectCalendarWeather(preview.climate,self);
+     const projected=projectCalendarWeather(preview.climate,self);
+     const next=parseWeather({...projected,effects:keepOverrides(state.effects,projected.kinds),style:state.style});
      if(JSON.stringify(state)===JSON.stringify(next))return;
      if(await OBR.player.getRole()!=="GM"||!current()||!await OBR.scene.isReady()||!current())return;
      const latest=await OBR.scene.getMetadata();

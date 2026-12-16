@@ -1,10 +1,11 @@
+import {tintOf} from "./weatherEffectSettings";
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
 import {defaultEffect,optionsOf} from "./vendor/tempest/state";
-import {weatherSksl,NATURAL_TINTS} from "./vendor/tempest/render/shaders";
+import {weatherSksl,NATURAL_TINTS,SHAPE_TINTS} from "./vendor/tempest/render/shaders";
 import {weatherMask,hasLocalWeather,LOCAL_KINDS} from "./zoneMasks";
 import type {ZoneScene} from "./zoneModel";
 import type {WeatherQuality} from "./weatherSceneModel";
-import type {WeatherRenderFrame} from "./weatherRenderFrame";
+import type {WeatherLayer,WeatherRenderFrame} from "./weatherRenderFrame";
 import {boundedMemo} from "./environmentRenderQueue";
 import {weatherZoneKey} from "./environmentRenderInputs";
 const shaderMemo=boundedMemo<string>(24);
@@ -13,21 +14,26 @@ const OWNER="fr.quentin.tactical-gm-suite/environment/localWeather";
 const factor={low:.25,medium:.6,high:1};
 const layers={low:1,medium:2,high:3};
 export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQuality,dpi:number,zones:ZoneScene,current:()=>boolean){
- const localLayers=LOCAL_KINDS.filter(kind=>hasLocalWeather(zones,kind)).map(kind=>({kind,intensity:55,opacity:1,angle:undefined,speed:undefined,local:true}));
+ const localLayers:(WeatherLayer&{local:boolean})[]=LOCAL_KINDS.filter(kind=>hasLocalWeather(zones,kind)).map(kind=>({kind,intensity:55,opacity:1,angle:undefined,speed:undefined,local:true}));
  const inputs=[...frame.map(layer=>({...layer,local:false})),...localLayers];
  const wanted=quality==="off"?[]:inputs.map(layer=>{
   const kind=layer.kind;
-  const effect=defaultEffect(kind,"scene",kind);
+  const effect=defaultEffect(kind,"scene",kind),settings=layer.settings;
+  const shape=kind==="leaves"?settings?.shape??effect.shape:undefined;
+  const turbulence=settings?.turbulence!==undefined?settings.turbulence/100:effect.turbulence,patches=settings?.patches!==undefined?settings.patches/100:effect.patches;
+  const cartoon=layer.style==="cartoon";
+  const tint=settings?.color?tintOf(settings.color):shape?SHAPE_TINTS[shape]:NATURAL_TINTS[kind];
   const uniforms:Uniform[]=[
    {name:"unit",value:dpi},{name:"angle",value:layer.angle??effect.direction},{name:"speed",value:layer.speed??effect.speed},
-   {name:"density",value:layer.intensity/100*factor[quality]},{name:"drops",value:effect.scale},
-   {name:"opacity",value:effect.opacity*layer.opacity},{name:"layers",value:layers[quality]},{name:"tint",value:NATURAL_TINTS[kind]},
-   {name:"turbulence",value:effect.turbulence},{name:"gusts",value:effect.gusts},{name:"variety",value:effect.variety},{name:"patches",value:effect.patches},
-   ...optionsOf(kind).map(key=>({name:"o_"+key,value:key==="lightning"?0:effect.options[key]??0}))
+   {name:"density",value:layer.intensity/100*factor[quality]},{name:"drops",value:settings?.scale!==undefined?settings.scale/100:effect.scale},
+   {name:"opacity",value:(settings?.opacity!==undefined?settings.opacity/100:effect.opacity)*layer.opacity},{name:"layers",value:layers[quality]},{name:"tint",value:tint},
+   {name:"turbulence",value:turbulence},{name:"gusts",value:settings?.gusts!==undefined?settings.gusts/100:effect.gusts},{name:"variety",value:settings?.variety!==undefined?settings.variety/100:effect.variety},{name:"patches",value:patches},
+   ...optionsOf(kind).map(key=>({name:"o_"+key,value:key==="lightning"?0:settings?.options?.[key]!==undefined?settings.options[key]/100:effect.options[key]??0})),
+   ...(shape==="confetti"?[{name:"multi",value:settings?.color?0:1}]:[])
   ];
-  const shape=JSON.stringify([kind,layer.local,quality==="low"]);
-  const sksl=shaderMemo(JSON.stringify([shape,weatherZoneKey(zones)]),()=>weatherSksl(kind,weatherMask(zones,layer.local?kind as typeof LOCAL_KINDS[number]:undefined),{low:quality==="low",shape:effect.shape,turbulent:effect.turbulence>0,patchy:effect.patches>0}));
-  return {kind,shape,sksl,uniforms};
+  const signature=JSON.stringify([kind,layer.local,quality==="low",shape,cartoon,turbulence>0,patches>0]);
+  const sksl=shaderMemo(JSON.stringify([signature,weatherZoneKey(zones)]),()=>weatherSksl(kind,weatherMask(zones,layer.local?kind as typeof LOCAL_KINDS[number]:undefined),{low:quality==="low",shape,cartoon,turbulent:turbulence>0,patchy:patches>0}));
+  return {kind,shape:signature,sksl,uniforms};
  });
  if(!current())return;
  const items=await OBR.scene.local.getItems(item=>item.metadata[OWNER]!==undefined);

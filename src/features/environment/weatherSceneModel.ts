@@ -1,9 +1,10 @@
+import {parseEffectOverrides,type EffectSettings,type WeatherStyle} from "./weatherEffectSettings.ts";
 export const WEATHER_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/weather";
 export const LOCAL_WEATHER_KEY="fr.quentin.tactical-gm-suite/environment/weatherQuality";
 export const WEATHER_KINDS=["rain","snow","hail","fog","sand","wind","embers","leaves","fireflies","clouds","sunrays","stars","bubbles"] as const;
 export type WeatherKind=typeof WEATHER_KINDS[number];
 export type WeatherQuality="off"|"low"|"medium"|"high";
-export type WeatherScene={v:1;kinds:WeatherKind[];intensity:number;auto?:{owner:string};levels?:Partial<Record<WeatherKind,number>>;wind?:number;direction?:number};
+export type WeatherScene={v:1;kinds:WeatherKind[];intensity:number;auto?:{owner:string};levels?:Partial<Record<WeatherKind,number>>;wind?:number;direction?:number;effects?:Partial<Record<WeatherKind,EffectSettings>>;style?:WeatherStyle};
 export const MAX_EFFECTS=3;
 export const emptyWeather=():WeatherScene=>({v:1,kinds:[],intensity:50});
 const boundedInt=(value:unknown,min:number,max:number):value is number=>typeof value==="number"&&Number.isInteger(value)&&value>=min&&value<=max;
@@ -27,6 +28,8 @@ export function parseWeather(value:unknown):WeatherScene{
  }
  if(x.wind!==undefined){if(!boundedInt(x.wind,0,150))return emptyWeather();result.wind=x.wind;}
  if(x.direction!==undefined){if(!boundedInt(x.direction,0,359))return emptyWeather();result.direction=x.direction;}
+ if(x.effects!==undefined){const effects=parseEffectOverrides(x.effects,kinds);if(!effects)return emptyWeather();if(Object.keys(effects).length)result.effects=effects;}
+ if(x.style!==undefined){if(x.style!=="realistic"&&x.style!=="cartoon")return emptyWeather();result.style=x.style;}
  return result;
 }
 export function qualityOf(value:unknown):WeatherQuality{
