@@ -155,7 +155,8 @@ test("attached cone follows visible token rotation and ignores hidden or missing
  assert.equal(artificialLightAt(frame.sources,{x:100,y:0}),"dark");
  assert.equal(resolveLights(state,[{...carrier,visible:false}],grid,[]).sources.length,0);
  assert.equal(resolveLights(state,[],grid,[]).sources.length,0);
- assert.equal(lightUniformValues(frame.sources).length,3);
+ assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lc0","la0","lm0"]);
+ assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:1,y:1});
  assert.match(lightShader(frame.sources).functions,/float light0/);
 });
 test("native wall geometry stops rays, respects direction and fails closed at budget",()=>{
