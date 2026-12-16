@@ -9,7 +9,7 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,applyLightPreset,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
-import {writeLights,selectedVisibleToken,resolveSceneLights} from "./lightSceneService";
+import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
 export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.lights."+key);
  const [state,setState]=useState<LightScene>(emptyLights),[draft,setDraft]=useState<LightSource|null>(null);
@@ -51,9 +51,9 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
    if(await OBR.player.getRole()!=="GM"||!current())return;
    const [items,selection]=await Promise.all([OBR.scene.items.getItems(),OBR.player.getSelection()]);
    if(!current())return;
-   const token=selectedVisibleToken(items,selection);if(!token){setStatus("select");return;}
+   const token=action==="attach"?selectedLightCarrier(items,selection):selectedVisibleToken(items,selection);if(!token){setStatus("select");return;}
    if(action==="attach"){
-    await save(old=>appendLight(old,newLight(crypto.randomUUID(),tr("torch")+" "+(old.lights.length+1),{kind:"token",itemId:token.id})));
+    await save(old=>{const shape=token.type==="SHAPE",source=newLight(crypto.randomUUID(),tr(shape?"window":"torch")+" "+(old.lights.length+1),{kind:shape?"shape":"token",itemId:token.id});return appendLight(old,shape?applyLightPreset(source,"window"):source);});
    }else{
     const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
     if(!current())return;
@@ -77,7 +77,7 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
    {probe&&<p role="status">{tr("probeResult")} : <strong>{probe.light==="dark"?tr("noArtificial"):t("environment.light."+probe.light)}</strong> · {tr("scale")}: {probe.scale} · {tr("probeSkipped")}: {probe.skipped}</p>}
    {!state.lights.length&&<p>{tr("empty")}</p>}
    {state.lights.map(l=><div key={l.id} className="env-item" data-editing={draft?.id===l.id}>
-    <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
+    <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
     {draft?.id===l.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label>{tr("preset")} <select value="" onChange={e=>{const key=e.target.value as LightPreset;if(Object.prototype.hasOwnProperty.call(LIGHT_PRESETS,key))setDraft(old=>old?applyLightPreset(old,key):null);}}><option value="">—</option>{Object.keys(LIGHT_PRESETS).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select></label>
@@ -89,6 +89,7 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
      <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
      {numeric("intensity",0,100)}
      <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse","breathe"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     <label><input type="checkbox" checked={draft.day===true} onChange={e=>patch({day:e.target.checked})}/>{tr("day")}</label><small>{tr("dayHelp")}</small>
      <EnvironmentDisclosure label={tr("advanced")}>
       {draft.animation!=="steady"&&<><label>{tr("animationStrength")} · {draft.animationStrength??100}%<input type="range" min={0} max={100} step={5} value={draft.animationStrength??100} onChange={e=>patch({animationStrength:e.target.valueAsNumber})}/></label>
       <label>{tr("animationSpeed")} · ×{draft.animationSpeed??1}<input type="range" min={.25} max={3} step={.25} value={draft.animationSpeed??1} onChange={e=>patch({animationSpeed:e.target.valueAsNumber})}/></label></>}
@@ -97,7 +98,7 @@ export function EnvironmentLightsPanel({obr}:{obr:ObrReadyState}){
      </EnvironmentDisclosure>
      <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>
      <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={commit}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}><X size={14}/>{tr("cancel")}</button></div>
-    </>:<div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>void openMap(l.id)}><MousePointer2 size={14}/>{tr("mapEdit")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setDraft({...l});}}><Pencil size={14}/>{tr("edit")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
+    </>:<div className="core-ws-actions"><button type="button" disabled={busy||l.anchor.kind==="shape"} onClick={()=>void openMap(l.id)}><MousePointer2 size={14}/>{tr("mapEdit")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setDraft({...l});}}><Pencil size={14}/>{tr("edit")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
    </div>)}
   </>}
   {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("limit")}</p><p>{tr("note")}</p></EnvironmentDisclosure>

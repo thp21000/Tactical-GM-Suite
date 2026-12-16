@@ -1,3 +1,4 @@
+import {emitterDistance,type ShapeEmitter} from "./lightCarrierGeometry.ts";
 import {containsZone,type EnvironmentZone,type ZoneScene} from "./zoneModel.ts";
 import type {LightLevel} from "./environmentModel.ts";
 import {unitToPixels} from "../range/services/rangeUnits.ts";
@@ -5,15 +6,15 @@ import type {RangeGridInfo} from "../range/rangeTypes";
 export const LIGHT_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/lights";
 export const MAX_LIGHTS=12,LIGHT_BYTES=5000,MAX_WALLS=2048,MAX_NEAR_WALLS=24,MAX_WALL_VERTICES=8192;
 export type LightPoint={x:number;y:number};
-export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:string};
+export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token"|"shape";itemId:string};
 export type LightUnit="grid"|"feet"|"meters";
 export type LightAnimation="steady"|"flicker"|"pulse"|"breathe";
-export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;zoneId?:string};
+export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;zoneId?:string;day?:boolean};
 export type LightScene={v:1;lights:LightSource[]};
-export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean};
+export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean;emitter?:ShapeEmitter};
 export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean};
 export type NativeWall={points:LightPoint[];position:LightPoint;scale:LightPoint;rotation:number;visible:boolean;doubleSided:boolean};
-export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[];clipZone?:EnvironmentZone};
+export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[];clipZone?:EnvironmentZone;emitter?:ShapeEmitter;emitterRotation?:number};
 export type LightFrame={sources:ResolvedLight[];skipped:number};
 export const emptyLights=():LightScene=>({v:1,lights:[]});
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
@@ -25,11 +26,12 @@ const tenth=(x:number)=>Math.round(x*10)/10;
 const angle=(x:number)=>(x%360+360)%360;
 export function parseLight(x:unknown):LightSource|null{
  if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.enabled!=="boolean"||!record(x.anchor)||!oneOf(x.unit,["grid","feet","meters"] as const)||!num(x.bright,0,500)||!num(x.outer,0.1,500)||x.bright>x.outer||!oneOf(x.shape,["circle","cone"] as const)||!num(x.direction,0,360)||!num(x.coneAngle,5,180)||typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color)||!num(x.intensity,0,100)||!oneOf(x.animation,["steady","flicker","pulse","breathe"] as const)||typeof x.walls!=="boolean")return null;
+ if(x.day!==undefined&&typeof x.day!=="boolean")return null;
  if(x.animationStrength!==undefined&&!num(x.animationStrength,0,100)||x.animationSpeed!==undefined&&!num(x.animationSpeed,.25,3)||x.zoneId!==undefined&&!text(x.zoneId,64))return null;
  const a=x.anchor;
- const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y)}:a.kind==="token"&&text(a.itemId,128)?{kind:"token",itemId:a.itemId}:null;
+ const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y)}:(a.kind==="token"||a.kind==="shape")&&text(a.itemId,128)?{kind:a.kind,itemId:a.itemId}:null;
  if(!anchor)return null;
- return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{})};
+ return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{})};
 }
 export function parseLights(x:unknown):LightScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.lights)||x.lights.length>MAX_LIGHTS)return emptyLights();
@@ -101,16 +103,18 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
   if(!l.enabled||l.intensity===0)continue;
   const clipZone=l.zoneId?zones?.zones.find(z=>z.id===l.zoneId&&z.enabled):undefined;
   if(l.zoneId&&!clipZone){skipped++;continue;}
-  const carrier=l.anchor.kind==="token"?byId.get(l.anchor.itemId):undefined;
+  const carrier=l.anchor.kind!=="fixed"?byId.get(l.anchor.itemId):undefined;
+  const emitter=l.anchor.kind==="shape"?carrier?.emitter:undefined;
+  if(l.anchor.kind==="shape"&&!emitter){skipped++;continue;}
   const p=l.anchor.kind==="fixed"?{x:l.anchor.x,y:l.anchor.y}:carrier?.visible?carrier.position:undefined;
   const bright=unitToPixels(l.bright,l.unit,grid),outer=unitToPixels(l.outer,l.unit,grid);
   if(!p||!coord(p.x)||!coord(p.y)||bright===undefined||outer===undefined||!num(bright,0,1000000)||!num(outer,.01,1000000)||carrier&&!num(carrier.rotation,-1e6,1e6)||l.walls&&walls===null){skipped++;continue;}
   const segments:LightWall[]=[];
   if(l.walls)for(const w of walls??[]){
-   if(distanceToWall(p,w)<=outer){segments.push(w);if(segments.length>MAX_NEAR_WALLS)break;}
+   if(distanceToWall(p,w)<=outer+(emitter?.radius??0)){segments.push(w);if(segments.length>MAX_NEAR_WALLS)break;}
   }
   if(segments.length>MAX_NEAR_WALLS){skipped++;continue;}
-  sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments,...(clipZone?{clipZone}:{})});
+  sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments,...(clipZone?{clipZone}:{}),...(emitter?{emitter,emitterRotation:carrier!.rotation}:{})});
  }
  return {sources,skipped};
 }
@@ -118,11 +122,11 @@ export function artificialLightAt(sources:ResolvedLight[],point:LightPoint):Ligh
  let light:LightLevel="dark";
  for(const l of sources){
   if(l.clipZone&&!containsZone(l.clipZone,point))continue;
-  const d=sub(point,l.position),distance=Math.hypot(d.x,d.y);
+  const d=sub(point,l.position),centerDistance=Math.hypot(d.x,d.y),distance=l.emitter?emitterDistance(l.emitter,d,l.emitterRotation??0):centerDistance;
   if(distance>l.outer)continue;
-  if(l.shape==="cone"&&distance>.00001){
+  if(l.shape==="cone"&&centerDistance>.00001){
    const rad=l.direction*Math.PI/180;
-   if(dot(d,{x:Math.sin(rad),y:-Math.cos(rad)})/distance<Math.cos(l.coneAngle*Math.PI/360))continue;
+   if(dot(d,{x:Math.sin(rad),y:-Math.cos(rad)})/centerDistance<Math.cos(l.coneAngle*Math.PI/360))continue;
   }
   if(l.segments.some(w=>rayBlocked(l.position,point,w)))continue;
   if(l.bright>0&&distance<=l.bright)return "bright";

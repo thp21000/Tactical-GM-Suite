@@ -8,12 +8,12 @@ import {VISION_AMBIENT_KEY,parseAmbient,parseVision,visionProfileKey} from "./vi
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel.ts";
 import {CONTEXT_CONFIG_KEY,parseContextConfig} from "./contextAmbienceModel.ts";
 export {ambienceLibraryKey,parseAmbienceLibrary};
-export function validateEnvironmentScene(scene:Record<string,unknown>,tokenIds:readonly string[]){
+export function validateEnvironmentScene(scene:Record<string,unknown>,tokenIds:readonly string[],shapeIds:readonly string[]=[]){
  for(const [key,parse] of [[PAUSE_KEY,parsePause],[CONTEXT_CONFIG_KEY,parseContextConfig],[WEATHER_SCENE_KEY,parseWeather],[SOLAR_SCENE_KEY,parseSolar],[ZONE_SCENE_KEY,parseZones],[LIGHT_SCENE_KEY,parseLights],[VISION_AMBIENT_KEY,parseAmbient],[FOG_COMPAT_KEY,parseFogCompatibility]] as const){
   const value=scene[key];if(value==null)continue;
   if(!equalCanonical(value,parse(value)))throw Error("invalid");
  }
- if(scene[LIGHT_SCENE_KEY]!=null&&parseLights(scene[LIGHT_SCENE_KEY]).lights.some(l=>l.anchor.kind==="token"&&!tokenIds.includes(l.anchor.itemId)))throw Error("sceneMismatch");
+ if(scene[LIGHT_SCENE_KEY]!=null&&parseLights(scene[LIGHT_SCENE_KEY]).lights.some(l=>l.anchor.kind==="token"&&!tokenIds.includes(l.anchor.itemId)||l.anchor.kind==="shape"&&!shapeIds.includes(l.anchor.itemId)))throw Error("sceneMismatch");
 }
 export function validateEnvironmentToken(metadata:Record<string,unknown>){
  for(const system of ["PF2E","DND5E","GENERIC"] as const){

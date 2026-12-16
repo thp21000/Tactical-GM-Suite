@@ -12,7 +12,7 @@ export const solarZoneKey=(zones:ZoneScene)=>JSON.stringify(zones.zones.filter(z
 export const fxZoneKey=(zones:ZoneScene)=>JSON.stringify(zones.zones.filter(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none")).map(z=>[z.shape,z.operations??[],z.feather,z.fx]));
 export const gradeKey=(grade:SolarGrade|null)=>JSON.stringify(grade&&[grade.brightness,grade.tint,grade.saturation]);
 export const weatherFrameKey=(frame:WeatherRenderFrame)=>JSON.stringify(frame);
-export const lightGeometryKey=(lights:ResolvedLight[])=>JSON.stringify(lights.map(l=>[l.segments,l.clipZone?[l.clipZone.shape,l.clipZone.operations??[],l.clipZone.feather]:null]));
+export const lightGeometryKey=(lights:ResolvedLight[])=>JSON.stringify(lights.map(l=>[l.segments,l.clipZone?[l.clipZone.shape,l.clipZone.operations??[],l.clipZone.feather]:null,l.emitter?.points??null]));
 export function renderEnvironment(meta:Record<string,unknown>,now=Date.now()){
  const {weather,solar}=effectiveEnvironment(meta,now);
  const zones=parseZones(meta[ZONE_SCENE_KEY]);

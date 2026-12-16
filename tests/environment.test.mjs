@@ -156,7 +156,7 @@ test("attached cone follows visible token rotation and ignores hidden or missing
  assert.equal(resolveLights(state,[{...carrier,visible:false}],grid,[]).sources.length,0);
  assert.equal(resolveLights(state,[],grid,[]).sources.length,0);
  assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lc0","la0","lm0"]);
- assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:1,y:1});
+ assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:1,y:1,z:0});
  assert.match(lightShader(frame.sources).functions,/float light0/);
 });
 test("native wall geometry stops rays, respects direction and fails closed at budget",()=>{
@@ -586,4 +586,30 @@ test("light handles edit physical units, preserve attached anchors and cone rela
  assert.equal(lightHandles(attached).length,3);assert.equal(editLightHandle(attached,"move",{x:2,y:4}),null);
  assert.equal(editLightHandle(attached,"direction",{x:0,y:100}).direction,90);
  assert.equal(editLightHandle({...s,grid:{dpi:100,rawScale:"unknown"}},"outer",{x:10,y:0}),null);
+});
+
+import {shapeEmitter,emitterDistance} from "../src/features/environment/lightCarrierGeometry.ts";
+test("shape lights measure distance from rotated outline and retain conservative walls",()=>{
+ const emitter=shapeEmitter({type:"SHAPE",shapeType:"RECTANGLE",width:200,height:100,scale:{x:1,y:1}});
+ assert.ok(emitter);assert.equal(emitterDistance(emitter,{x:110,y:0},0),10);
+ assert.equal(emitterDistance(emitter,{x:0,y:110},90),10);
+ assert.equal(emitterDistance(emitter,{x:10,y:10},0),0);
+ assert.equal(shapeEmitter({type:"SHAPE",shapeType:"RECTANGLE",width:200,height:100,scale:{x:-1,y:1}}),null);
+ const source={...newLight("s","Window",{kind:"shape",itemId:"shape"}),bright:.2,outer:.4,day:true};
+ const state={v:1,lights:[source]};assert.deepEqual(parseLights(state),state);
+ const carrier={id:"shape",position:{x:0,y:0},rotation:0,visible:true,emitter};
+ const grid={dpi:100,rawScale:"5 ft"};
+ const frame=resolveLights(state,[carrier],grid,[]);
+ assert.equal(artificialLightAt(frame.sources,{x:110,y:0}),"bright");
+ assert.equal(artificialLightAt(frame.sources,{x:130,y:0}),"dim");
+ assert.equal(artificialLightAt(frame.sources,{x:150,y:0}),"dark");
+ assert.equal(resolveLights(state,[{...carrier,emitter:undefined}],grid,[]).skipped,1);
+ const walls=[{a:{x:120,y:-100},b:{x:120,y:100},oneSided:false}];
+ assert.equal(artificialLightAt(resolveLights(state,[carrier],grid,walls).sources,{x:130,y:0}),"dark");
+ assert.match(lightShader(frame.sources).functions,/emitter0_poly0/);
+ assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value.z,1);
+ assert.match(lightShader(frame.sources).apply,/dayGlow/);
+ assert.doesNotMatch(protectedLightingShader(emptyZones(),frame.sources),/dayGlow|scene\.eval/);
+ assert.doesNotThrow(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:state},[],["shape"]));
+ assert.throws(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:state},[]),/sceneMismatch/);
 });

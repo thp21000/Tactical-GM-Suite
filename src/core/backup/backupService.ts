@@ -1,3 +1,4 @@
+import {isSupportedLightShape} from "../../features/environment/lightSceneService";
 import {ambienceLibraryKey,parseAmbienceLibrary,validateEnvironmentScene,validateEnvironmentToken} from "../../features/environment/environmentBackup";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../storage/roomBudget";
 import {calendarStorageKey,normalizeCampaignClock} from "../../features/tavern/tavernBookingStorage";
@@ -136,7 +137,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  assertBackupTarget(backup,ctx.roomId,ctx.gameSystem,ctx.items.filter(anchor).map(i=>i.id));
  if(isCombatActive(await readInitiativeState()))throw Error("activeCombat");
  if(backup.tokens.length&&(!ctx.sceneReady||backup.tokens.some(t=>!ctx.items.some(i=>i.id===t.id&&isSupportedTacticalTokenItem(i)))))throw Error("sceneMismatch");
- validateEnvironmentScene(backup.scene,ctx.items.filter(isSupportedTacticalTokenItem).map(i=>i.id));
+ validateEnvironmentScene(backup.scene,ctx.items.filter(isSupportedTacticalTokenItem).map(i=>i.id),ctx.items.filter(isSupportedLightShape).map(i=>i.id));
  if(ctx.sceneReady&&Object.keys(backup.scene).length){const meta=await OBR.scene.getMetadata();const merged={...meta,...backup.scene};for(const [k,v] of Object.entries(backup.scene))if(v===null)delete merged[k];if(jsonBytes(merged)>=ROOM_LIMIT_BYTES)throw Error("roomQuota");}
  const room=backup.room;
  const notesKey=privateNotesKey(ctx.roomId);
@@ -248,7 +249,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  assertBackupTarget(previous,fresh.roomId,fresh.gameSystem,freshAnchors);
  if(isCombatActive(await readInitiativeState()))throw Error("activeCombat");
  await guard.check();
- if(fresh.sceneReady&&Object.keys(backup.scene).length){const meta=await OBR.scene.getMetadata();await guard.check();validateEnvironmentScene(backup.scene,fresh.items.filter(isSupportedTacticalTokenItem).map(i=>i.id));const merged={...meta,...backup.scene};for(const [k,v] of Object.entries(backup.scene))if(v===null)delete merged[k];if(jsonBytes(merged)>=ROOM_LIMIT_BYTES)throw Error("roomQuota");}
+ if(fresh.sceneReady&&Object.keys(backup.scene).length){const meta=await OBR.scene.getMetadata();await guard.check();validateEnvironmentScene(backup.scene,fresh.items.filter(isSupportedTacticalTokenItem).map(i=>i.id),fresh.items.filter(isSupportedLightShape).map(i=>i.id));const merged={...meta,...backup.scene};for(const [k,v] of Object.entries(backup.scene))if(v===null)delete merged[k];if(jsonBytes(merged)>=ROOM_LIMIT_BYTES)throw Error("roomQuota");}
  if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  started=true;
  const tavernKeys=[tavernStorageKey(fresh.roomId),bookingStorageKey(fresh.roomId),lifeStorageKey(fresh.roomId),orderStorageKey(fresh.roomId)];

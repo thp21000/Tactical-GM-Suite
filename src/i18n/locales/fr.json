@@ -3504,8 +3504,8 @@
   "environment.lights.help": "Placez une source fixe avec l'outil Lumières de la carte, ou sélectionnez un token puis attachez-lui une source. Les rayons sont exprimés en unités de jeu.",
   "environment.lights.tool": "Placer une lumière",
   "environment.lights.place": "Cliquez sur la carte pour placer une torche.",
-  "environment.lights.attach": "Attacher une lumière au token sélectionné",
-  "environment.lights.select": "Sélectionnez un seul token visible.",
+  "environment.lights.attach": "Attacher à la sélection",
+  "environment.lights.select": "Sélectionnez un token visible (diagnostic) ou une forme compatible (attache).",
   "environment.lights.fixed": "Fixe",
   "environment.lights.attached": "Attachée",
   "environment.lights.name": "Nom",
@@ -3838,7 +3838,7 @@
   "environment.lights.candle": "Bougie",
   "environment.lights.hooded": "Lanterne à faisceau",
   "environment.lights.spotlight": "Projecteur",
-  "environment.lights.window": "Fenêtre (source ponctuelle)",
+  "environment.lights.window": "Fenêtre",
   "environment.lights.glow": "Lueur magique",
   "environment.lights.embers": "Braises",
   "environment.lights.breathe": "Respiration",
@@ -3852,5 +3852,8 @@
   "environment.lights.openTool": "Placer une lumière",
   "environment.lights.mapEdit": "Modifier sur la carte",
   "environment.lights.handleHelp": "Sélectionnez le mode Modifier sur la carte dans la barre des lumières. Glissez le point blanc (position fixe), jaune clair (rayon vif), orange (rayon total) ou bleu (direction du cône).",
-  "environment.lights.handleConflict": "La source, le porteur ou la grille a changé : modification annulée."
+  "environment.lights.handleConflict": "La source, le porteur ou la grille a changé : modification annulée.",
+  "environment.lights.day": "Éclairer aussi en plein jour",
+  "environment.lights.dayHelp": "Halo coloré supplémentaire en mode graphique normal. Désactivé en mode de protection du brouillard ; sans effet sur les règles.",
+  "environment.lights.shapeAttached": "Forme dessinée"
 }

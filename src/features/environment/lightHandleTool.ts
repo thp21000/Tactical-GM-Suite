@@ -24,6 +24,7 @@ export function createLightHandleTool(options:Options){
   const [dpi,gridScale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return null;
   const grid={dpi,rawScale:gridScale.raw};
   if(source.anchor.kind==="fixed")return {source,position:{x:source.anchor.x,y:source.anchor.y},rotation:0,grid};
+  if(source.anchor.kind==="shape")return null;
   const itemId=source.anchor.itemId,items=await OBR.scene.items.getItems([itemId]);if(!current())return null;
   const item=items.find(i=>i.id===itemId&&i.visible&&isSupportedTacticalTokenItem(i));return item?{source,position:item.position,rotation:item.rotation,grid}:null;
  };
