@@ -1,3 +1,7 @@
+import {EnvironmentWeatherEffectEditor} from "./EnvironmentWeatherEffectEditor";
+import {emptyWeather,WEATHER_KINDS,MAX_EFFECTS,type WeatherScene} from "./weatherSceneModel";
+import {keepOverrides} from "./weatherEffectSettings";
+import {localWeatherGroups,MAX_LOCAL_WEATHER_GROUPS,zoneWeatherProfile} from "./zoneWeatherModel";
 import {readZoneTool,writeZoneTool,defaultZoneTool,type ZoneToolSettings} from "./zoneToolSettings";
 import {zoneOperations,zoneCost,MAX_ZONE_SEGMENTS} from "./zoneModel";
 import {Layers,Pencil,Trash2,ArrowUp,ArrowDown,Save,X,MousePointer2} from "lucide-react";
@@ -45,10 +49,12 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
   }catch{if(current())setStatus("failed");}finally{setBusy(false);}
  };
  const patch=(change:Partial<EnvironmentZone>)=>setDraft(old=>old?{...old,...change}:null);
+ const patchWeather=(change:Partial<WeatherScene>)=>setDraft(old=>old?{...old,weatherProfile:{...zoneWeatherProfile(old),...change}}:null);
  const patchFx=(change:Partial<ZoneFx>)=>setDraft(old=>old?{...old,fx:{...defaultZoneFx(),...old.fx,...change}}:null);
  const fxLabel=(key:string)=>t("environment.fx."+key);
  const commit=()=>{
   const edited=parseZone(draft);if(!edited){setStatus("failed");return;}
+  const candidate=state.zones.map(z=>z.id===edited.id?edited:z);if(localWeatherGroups(candidate).length>MAX_LOCAL_WEATHER_GROUPS){setStatus("weatherBudget");return;}
   const original=editBase.current;if(!original||original.id!==edited.id){setStatus("conflict");return;}
   void save(old=>old.zones.some(z=>z.id===edited.id&&JSON.stringify(z)===JSON.stringify(original))?{...old,zones:old.zones.map(z=>z.id===edited.id?edited:z)}:null);
  };
@@ -66,13 +72,20 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
   <label><input type="checkbox" checked={outlines} onChange={event=>toggleOutline(event.target.checked)}/> {tr("bounds")}</label>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
    <div className="env-item"><strong>{tr("drawTarget")}</strong><label>{tr("drawTarget")}<select value={tool.target} onChange={e=>changeTool({target:e.target.value})}><option value="">{tr("newZone")}</option>{state.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{tool.target&&!state.zones.some(z=>z.id===tool.target)&&<option value={tool.target}>{tr("missingTarget")}</option>}</select></label><label><input type="checkbox" checked={tool.erase} disabled={!tool.target} onChange={e=>changeTool({erase:e.target.checked})}/>{tr("erase")}</label><label>{tr("brushRadius")} ({tool.radius} {t("environment.lights.grid")})<input type="range" min={.1} max={4} step={.1} value={tool.radius} onChange={e=>changeTool({radius:e.target.valueAsNumber})}/></label><button type="button" className="env-primary" disabled={busy} onClick={()=>void openTool()}><MousePointer2 size={14}/>{tr("openTool")}</button><small>{tr("drawHelp")}</small></div>
+   <small>{tr("weatherGroups")} : {localWeatherGroups(state.zones).length}/{MAX_LOCAL_WEATHER_GROUPS}</small>
    {!state.zones.length&&<p>{tr("empty")}</p>}
    {state.zones.map((zone,i)=><div key={zone.id} className="env-item" data-editing={draft?.id===zone.id}>
     <div className="env-item-heading"><strong>{i+1}. {zone.name}</strong><small>{zoneOperations(zone).length} {tr("operations")} · {zoneCost(zone)}/{MAX_ZONE_SEGMENTS} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
     {draft?.id===zone.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
-     <label>{tr("weather")} <select value={draft.weather} onChange={e=>patch({weather:e.target.value as ZoneWeather})}>{(["inherit","none","rain","snow","fog"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     <label>{tr("weather")} <select value={draft.weather} onChange={e=>{const weather=e.target.value as ZoneWeather;patch({weather,weatherProfile:weather==="custom"?zoneWeatherProfile(draft):undefined});}}>{(["inherit","none","rain","snow","fog","custom"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     {draft.weather==="custom"&&draft.weatherProfile&&<EnvironmentDisclosure label={tr("customWeather")}>
+      <div className="env-weather-grid">{WEATHER_KINDS.map(kind=><label className="env-weather-option" key={kind}><input type="checkbox" checked={draft.weatherProfile!.kinds.includes(kind)} disabled={busy||!draft.weatherProfile!.kinds.includes(kind)&&draft.weatherProfile!.kinds.length>=MAX_EFFECTS} onChange={()=>{const old=draft.weatherProfile!,kinds=old.kinds.includes(kind)?old.kinds.filter(k=>k!==kind):[...old.kinds,kind];patchWeather({kinds,levels:undefined,effects:keepOverrides(old.effects,kinds)});}}/>{t("environment.render.kind."+kind)}</label>)}</div>
+      <label>{t("environment.weatherAdvanced.style")}<select value={draft.weatherProfile.style??"realistic"} onChange={e=>patchWeather({style:e.target.value as WeatherScene["style"]})}><option value="realistic">{t("environment.weatherAdvanced.realistic")}</option><option value="cartoon">{t("environment.weatherAdvanced.cartoon")}</option></select></label>
+      {draft.weatherProfile.kinds.map(kind=><EnvironmentWeatherEffectEditor key={kind} kind={kind} settings={draft.weatherProfile!.effects?.[kind]} intensity={draft.weatherProfile!.levels?.[kind]??draft.weatherProfile!.intensity} disabled={busy} onChange={settings=>{const effects={...draft.weatherProfile!.effects,[kind]:settings};if(!Object.keys(settings).length)delete effects[kind];patchWeather({effects:Object.keys(effects).length?effects:undefined});}}/>)}
+      <small>{tr("weatherGroupHelp")}</small>
+     </EnvironmentDisclosure>}
      <label>{tr("light")} <select value={draft.light} onChange={e=>patch({light:e.target.value as ZoneLight})}>{(["inherit","neutral","dim","dark"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label>{tr("ruleLight")} <select value={draft.ruleLight??"inherit"} onChange={e=>patch({ruleLight:e.target.value as ZoneRuleLight})}>{(["inherit","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="inherit"?tr(x):t("environment.light."+x)}</option>)}</select></label>
      <label>{fxLabel("fluid")} <select value={draft.fx?.fluid??"none"} onChange={e=>patchFx({fluid:e.target.value as ZoneFx["fluid"]})}>{FLUID_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>

@@ -529,3 +529,31 @@ test("weather overrides validate per-kind controls and preserve legacy defaults"
  assert.deepEqual(tintOf("#ff8000"),{x:1,y:128/255,z:0});
  assert.deepEqual(parseWeather(state),state);
 });
+
+import {localWeatherGroups,parseZoneWeatherProfile} from "../src/features/environment/zoneWeatherModel.ts";
+import {localWeatherMask} from "../src/features/environment/zoneMasks.ts";
+test("custom local weather groups share equal effects, preserve priority and reject excess budget",()=>{
+ let s=createZone(emptyZones(),"a","A",{k:"rect",x:0,y:0,w:100,h:100});
+ s=createZone(s,"b","B",{k:"circle",x:25,y:25,r:10});
+ s.zones[0].weather="custom";s.zones[0].weatherProfile={v:1,kinds:["rain","stars"],intensity:55};
+ s.zones[1].weather="rain";
+ assert.deepEqual(parseZones(s),s);
+ const groups=localWeatherGroups(s.zones);assert.equal(groups.length,2);
+ assert.deepEqual(groups.find(g=>g.layer.kind==="rain").indices,[0,1]);
+ assert.match(localWeatherMask(s,[0]),/z0\(p\) \* \(1\.0 - z1\(p\)\)/);
+ assert.match(weatherMask(s),/1\.0 - z1\(p\)/);
+ s.zones[1].weather="custom";s.zones[1].weatherProfile={v:1,kinds:["fog","snow"],intensity:40};
+ assert.equal(localWeatherGroups(s.zones).length,4);assert.deepEqual(parseZones(s),emptyZones());
+ assert.equal(parseZoneWeatherProfile({v:1,kinds:["rain"],intensity:50,auto:{owner:"gm"}}),null);
+ assert.equal(parseZoneWeatherProfile({v:1,kinds:["rain"],intensity:101}),null);
+});
+test("custom zone weather remains in captured ambiance without geometry replacement",()=>{
+ const z=createZone(emptyZones(),"z","Z",{k:"rect",x:0,y:0,w:100,h:100});
+ z.zones[0].weather="custom";z.zones[0].weatherProfile={v:1,kinds:["stars"],intensity:70,style:"cartoon"};
+ const p=captureAmbience("custom","Custom","custom",emptyWeather(),emptySolar(),"auto",z.zones[0]);
+ assert.ok(p);assert.deepEqual(p.zoneStyle.weatherProfile,z.zones[0].weatherProfile);
+ const target=createZone(emptyZones(),"t","T",{k:"circle",x:0,y:0,r:10});
+ const applied=applyAmbience(p,"gm",false,target,"t");
+ assert.deepEqual(applied.zones.zones[0].weatherProfile,z.zones[0].weatherProfile);
+ assert.deepEqual(applied.zones.zones[0].shape,target.zones[0].shape);
+});

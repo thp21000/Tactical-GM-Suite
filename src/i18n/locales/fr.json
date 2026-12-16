@@ -3829,5 +3829,10 @@
   "environment.weatherAdvanced.style": "Style graphique",
   "environment.weatherAdvanced.realistic": "Réaliste",
   "environment.weatherAdvanced.cartoon": "Dessin animé",
-  "environment.weatherAdvanced.reset": "Réinitialiser cet effet"
+  "environment.weatherAdvanced.reset": "Réinitialiser cet effet",
+  "environment.zones.custom": "Personnalisée",
+  "environment.zones.customWeather": "Configurer la météo locale",
+  "environment.zones.weatherGroups": "Groupes météo locaux utilisés",
+  "environment.zones.weatherGroupHelp": "Jusqu’à trois configurations d’effets locales distinctes par scène. Les zones avec un effet et des réglages identiques partagent un groupe.",
+  "environment.zones.weatherBudget": "Budget météo locale dépassé. Réduisez le nombre de configurations distinctes ou réutilisez les mêmes réglages."
 }

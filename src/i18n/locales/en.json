@@ -3829,5 +3829,10 @@
   "environment.weatherAdvanced.style": "Visual style",
   "environment.weatherAdvanced.realistic": "Realistic",
   "environment.weatherAdvanced.cartoon": "Cartoon",
-  "environment.weatherAdvanced.reset": "Reset this effect"
+  "environment.weatherAdvanced.reset": "Reset this effect",
+  "environment.zones.custom": "Custom",
+  "environment.zones.customWeather": "Configure local weather",
+  "environment.zones.weatherGroups": "Local weather groups used",
+  "environment.zones.weatherGroupHelp": "Up to three distinct local effect configurations per scene. Zones with identical effect settings share a group.",
+  "environment.zones.weatherBudget": "Local weather budget exceeded. Reduce distinct configurations or reuse matching settings."
 }

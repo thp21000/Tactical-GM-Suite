@@ -1,3 +1,5 @@
+import {parseZoneWeatherProfile,localWeatherGroups,MAX_LOCAL_WEATHER_GROUPS} from "./zoneWeatherModel.ts";
+import type {WeatherScene} from "./weatherSceneModel.ts";
 import {simplifyStroke,type Stroke} from "./vendor/tempest/render/mask.ts";
 import {parseZoneFx,type ZoneFx} from "./environmentFxModel.ts";
 export const ZONE_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/zones";
@@ -8,16 +10,16 @@ export type ZoneShape={k:"rect";x:number;y:number;w:number;h:number}|{k:"circle"
 export type BrushShape={k:"brush";p:number[];r:number};
 export type PaintedShape=ZoneShape|BrushShape;
 export type ZoneOperation={shape:PaintedShape;erase?:true;feather?:number};
-export type ZoneWeather="inherit"|"none"|"rain"|"snow"|"fog";
+export type ZoneWeather="inherit"|"none"|"rain"|"snow"|"fog"|"custom";
 export type ZoneLight="inherit"|"neutral"|"dim"|"dark";
 export type ZoneRuleLight="inherit"|"bright"|"dim"|"dark";
-export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;operations?:ZoneOperation[];weather:ZoneWeather;light:ZoneLight;ruleLight?:ZoneRuleLight;fx?:ZoneFx;feather:number};
+export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;operations?:ZoneOperation[];weather:ZoneWeather;weatherProfile?:WeatherScene;light:ZoneLight;ruleLight?:ZoneRuleLight;fx?:ZoneFx;feather:number};
 export type ZoneScene={v:1;zones:EnvironmentZone[]};
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const num=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
 const coord=(x:unknown):x is number=>num(x,-1000000,1000000);
 const round=(x:number)=>Math.round(x*10)/10;
-const weather=["inherit","none","rain","snow","fog"] as const;
+const weather=["inherit","none","rain","snow","fog","custom"] as const;
 const light=["inherit","neutral","dim","dark"] as const;
 export const emptyZones=():ZoneScene=>({v:1,zones:[]});
 function polygonArea(p:number[]){
@@ -72,6 +74,8 @@ export function makeBrush(points:ZonePoint[],radius:number):BrushShape|null{
 export function parseZone(x:unknown):EnvironmentZone|null{
  if(!record(x)||typeof x.id!=="string"||!x.id||x.id.length>64||typeof x.name!=="string"||!x.name.trim()||x.name.length>80||typeof x.enabled!=="boolean"||typeof x.weather!=="string"||!(weather as readonly string[]).includes(x.weather)||typeof x.light!=="string"||!(light as readonly string[]).includes(x.light)||!num(x.feather,0,200))return null;
  const shape=parseZoneShape(x.shape);if(!shape)return null;
+ const weatherProfile=x.weather==="custom"?parseZoneWeatherProfile(x.weatherProfile):undefined;
+ if(weatherProfile===null||x.weather!=="custom"&&x.weatherProfile!==undefined)return null;
  const fx=x.fx===undefined?undefined:parseZoneFx(x.fx);if(fx===null)return null;
  if(x.ruleLight!==undefined&&(typeof x.ruleLight!=="string"||!["inherit","bright","dim","dark"].includes(x.ruleLight)))return null;
  let operations:ZoneOperation[]|undefined;
@@ -81,14 +85,14 @@ export function parseZone(x:unknown):EnvironmentZone|null{
   operations=parsed as ZoneOperation[];
  }
  if(shapeCost(shape)+(operations??[]).reduce((n,o)=>n+shapeCost(o.shape),0)>MAX_ZONE_SEGMENTS)return null;
- return {id:x.id,name:x.name,enabled:x.enabled,shape,...(operations?.length?{operations}:{}),weather:x.weather as ZoneWeather,light:x.light as ZoneLight,...(x.ruleLight===undefined?{}:{ruleLight:x.ruleLight as ZoneRuleLight}),...(fx?{fx}:{}),feather:round(x.feather)};
+ return {id:x.id,name:x.name,enabled:x.enabled,shape,...(operations?.length?{operations}:{}),weather:x.weather as ZoneWeather,...(weatherProfile?{weatherProfile}:{}),light:x.light as ZoneLight,...(x.ruleLight===undefined?{}:{ruleLight:x.ruleLight as ZoneRuleLight}),...(fx?{fx}:{}),feather:round(x.feather)};
 }
 export function parseZones(x:unknown):ZoneScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.zones)||x.zones.length>MAX_ZONES)return emptyZones();
  const zones=x.zones.map(parseZone);
  if(zones.some(z=>!z)||new Set(zones.map(z=>z?.id)).size!==zones.length)return emptyZones();
  const result:ZoneScene={v:1,zones:zones as EnvironmentZone[]};
- return result.zones.reduce((n,z)=>n+zoneCost(z),0)<=MAX_SCENE_SEGMENTS&&new TextEncoder().encode(JSON.stringify(result)).length<=ZONE_BYTES?result:emptyZones();
+ return localWeatherGroups(result.zones).length<=MAX_LOCAL_WEATHER_GROUPS&&result.zones.reduce((n,z)=>n+zoneCost(z),0)<=MAX_SCENE_SEGMENTS&&new TextEncoder().encode(JSON.stringify(result)).length<=ZONE_BYTES?result:emptyZones();
 }
 export function makeDragShape(kind:"rect"|"circle",a:ZonePoint,b:ZonePoint):ZoneShape|null{
  return parseZoneShape(kind==="rect"?{k:"rect",x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)}:{k:"circle",x:a.x,y:a.y,r:Math.hypot(b.x-a.x,b.y-a.y)});

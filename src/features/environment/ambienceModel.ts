@@ -1,3 +1,4 @@
+import {parseZoneWeatherProfile} from "./zoneWeatherModel.ts";
 import {emptyWeather,parseWeather,manualWeather,type WeatherScene,type WeatherKind} from "./weatherSceneModel.ts";
 import {emptySolar,parseSolar,type SolarScene} from "./solarModel.ts";
 import {parseZoneFx,defaultZoneFx,type ZoneFx} from "./environmentFxModel.ts";
@@ -8,7 +9,7 @@ export const ambienceLibraryKey=(roomId:string)=>"fr.quentin.tactical-gm-suite/e
 export const MAX_AMBIENCES=64,MAX_AMBIENCE_BYTES=128*1024;
 export const AMBIENCE_CATEGORIES=["forest","mountain","sea","desert","underground","urban","magic","custom"] as const;
 export type AmbienceCategory=typeof AMBIENCE_CATEGORIES[number];
-export type ZoneStyle=Pick<EnvironmentZone,"weather"|"light"|"ruleLight"|"fx"|"feather">;
+export type ZoneStyle=Pick<EnvironmentZone,"weather"|"weatherProfile"|"light"|"ruleLight"|"fx"|"feather">;
 export type Ambience={id:string;name:string;category:AmbienceCategory;weather:WeatherScene;solar:SolarScene;followWeather:boolean;followSolar:boolean;ambient:RulesAmbient;zoneStyle?:ZoneStyle};
 export type AmbienceLibrary={format:typeof AMBIENCE_FORMAT;version:1;presets:Ambience[]};
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
@@ -20,11 +21,12 @@ export function canonical(value:unknown):unknown{
 }
 export const equalCanonical=(a:unknown,b:unknown)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 export const emptyAmbiences=():AmbienceLibrary=>({format:AMBIENCE_FORMAT,version:1,presets:[]});
-export function zoneStyleOf(z:EnvironmentZone):ZoneStyle{return {weather:z.weather,light:z.light,ruleLight:z.ruleLight??"inherit",feather:z.feather,...(z.fx?{fx:{...z.fx}}:{})};}
+export function zoneStyleOf(z:EnvironmentZone):ZoneStyle{return {weather:z.weather,...(z.weatherProfile?{weatherProfile:structuredClone(z.weatherProfile)}:{}),light:z.light,ruleLight:z.ruleLight??"inherit",feather:z.feather,...(z.fx?{fx:{...z.fx}}:{})};}
 function parseStyle(x:unknown):ZoneStyle|null{
- if(!record(x)||typeof x.weather!=="string"||!["inherit","none","rain","snow","fog"].includes(x.weather)||typeof x.light!=="string"||!["inherit","neutral","dim","dark"].includes(x.light)||typeof x.ruleLight!=="string"||!["inherit","bright","dim","dark"].includes(x.ruleLight)||typeof x.feather!=="number"||!Number.isFinite(x.feather)||x.feather<0||x.feather>200)return null;
+ if(!record(x)||typeof x.weather!=="string"||!["inherit","none","rain","snow","fog","custom"].includes(x.weather)||typeof x.light!=="string"||!["inherit","neutral","dim","dark"].includes(x.light)||typeof x.ruleLight!=="string"||!["inherit","bright","dim","dark"].includes(x.ruleLight)||typeof x.feather!=="number"||!Number.isFinite(x.feather)||x.feather<0||x.feather>200)return null;
  const fx=x.fx===undefined?undefined:parseZoneFx(x.fx);if(fx===null)return null;
- return {weather:x.weather as ZoneStyle["weather"],light:x.light as ZoneStyle["light"],ruleLight:x.ruleLight as ZoneStyle["ruleLight"],feather:x.feather,...(fx?{fx}:{})};
+ const weatherProfile=x.weather==="custom"?parseZoneWeatherProfile(x.weatherProfile):undefined;if(weatherProfile===null||x.weather!=="custom"&&x.weatherProfile!==undefined)return null;
+ return {weather:x.weather as ZoneStyle["weather"],...(weatherProfile?{weatherProfile}:{}),light:x.light as ZoneStyle["light"],ruleLight:x.ruleLight as ZoneStyle["ruleLight"],feather:x.feather,...(fx?{fx}:{})};
 }
 export function parseAmbience(x:unknown):Ambience|null{
  if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.category!=="string"||!(AMBIENCE_CATEGORIES as readonly string[]).includes(x.category)||typeof x.followWeather!=="boolean"||typeof x.followSolar!=="boolean"||!["auto","bright","dim","dark"].includes(String(x.ambient)))return null;
@@ -55,7 +57,7 @@ export function applyAmbience(p:Ambience,owner:string,follow:boolean,zones:ZoneS
  let nextZones:ZoneScene|undefined;
  if(targetId){
   if(!preset.zoneStyle||!zones.zones.some(z=>z.id===targetId))return null;
-  nextZones=parseZones({...zones,zones:zones.zones.map(z=>z.id===targetId?{...z,...preset.zoneStyle,fx:preset.zoneStyle!.fx}:z)});
+  nextZones=parseZones({...zones,zones:zones.zones.map(z=>z.id===targetId?{...z,...preset.zoneStyle,weatherProfile:preset.zoneStyle!.weatherProfile,fx:preset.zoneStyle!.fx}:z)});
   if(nextZones.zones.length!==zones.zones.length)return null;
  }
  return {weather,solar,ambient:preset.ambient,zones:nextZones};
