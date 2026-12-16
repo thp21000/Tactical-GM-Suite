@@ -1,6 +1,6 @@
 import {readZoneTool,writeZoneTool,defaultZoneTool,type ZoneToolSettings} from "./zoneToolSettings";
-import {zoneOperations,zoneCost,MAX_ZONE_SEGMENTS,replaceZoneOperation} from "./zoneModel";
-import {Layers,Pencil,Trash2,ArrowUp,ArrowDown,Save,X} from "lucide-react";
+import {zoneOperations,zoneCost,MAX_ZONE_SEGMENTS} from "./zoneModel";
+import {Layers,Pencil,Trash2,ArrowUp,ArrowDown,Save,X,MousePointer2} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -53,12 +53,19 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
   void save(old=>old.zones.some(z=>z.id===edited.id&&JSON.stringify(z)===JSON.stringify(original))?{...old,zones:old.zones.map(z=>z.id===edited.id?edited:z)}:null);
  };
  const changeTool=(change:Partial<ZoneToolSettings>)=>{try{const next={...tool,...change};if(!next.target)next.erase=false;writeZoneTool(OBR.room.id,next);setTool(next);}catch{setStatus("failed");}};
+ const openTool=async(target?:string)=>{
+  const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
+  try{if(!ready||await OBR.player.getRole()!=="GM"||!current())return;
+   if(target){const next={...tool,target,erase:false};writeZoneTool(room,next);setTool(next);}
+   await OBR.tool.activateTool("fr.quentin.tactical-gm-suite/environment/zoneTool");
+  }catch{if(current())setStatus("failed");}
+ };
  const toggleOutline=(checked:boolean)=>{try{localStorage.setItem(LOCAL_ZONE_OUTLINES,checked?"1":"0");setOutlines(checked);}catch{setStatus("failed");}};
  return <section className="core-ws-surface core-ws-section">
   <h2><Layers size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   <label><input type="checkbox" checked={outlines} onChange={event=>toggleOutline(event.target.checked)}/> {tr("bounds")}</label>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
-   <div className="env-item"><strong>{tr("drawTarget")}</strong><label>{tr("drawTarget")}<select value={tool.target} onChange={e=>changeTool({target:e.target.value})}><option value="">{tr("newZone")}</option>{state.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{tool.target&&!state.zones.some(z=>z.id===tool.target)&&<option value={tool.target}>{tr("missingTarget")}</option>}</select></label><label><input type="checkbox" checked={tool.erase} disabled={!tool.target} onChange={e=>changeTool({erase:e.target.checked})}/>{tr("erase")}</label><label>{tr("brushRadius")} ({tool.radius} {t("environment.lights.grid")})<input type="range" min={.1} max={4} step={.1} value={tool.radius} onChange={e=>changeTool({radius:e.target.valueAsNumber})}/></label><small>{tr("drawHelp")}</small></div>
+   <div className="env-item"><strong>{tr("drawTarget")}</strong><label>{tr("drawTarget")}<select value={tool.target} onChange={e=>changeTool({target:e.target.value})}><option value="">{tr("newZone")}</option>{state.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{tool.target&&!state.zones.some(z=>z.id===tool.target)&&<option value={tool.target}>{tr("missingTarget")}</option>}</select></label><label><input type="checkbox" checked={tool.erase} disabled={!tool.target} onChange={e=>changeTool({erase:e.target.checked})}/>{tr("erase")}</label><label>{tr("brushRadius")} ({tool.radius} {t("environment.lights.grid")})<input type="range" min={.1} max={4} step={.1} value={tool.radius} onChange={e=>changeTool({radius:e.target.valueAsNumber})}/></label><button type="button" className="env-primary" disabled={busy} onClick={()=>void openTool()}><MousePointer2 size={14}/>{tr("openTool")}</button><small>{tr("drawHelp")}</small></div>
    {!state.zones.length&&<p>{tr("empty")}</p>}
    {state.zones.map((zone,i)=><div key={zone.id} className="env-item" data-editing={draft?.id===zone.id}>
     <div className="env-item-heading"><strong>{i+1}. {zone.name}</strong><small>{zoneOperations(zone).length} {tr("operations")} · {zoneCost(zone)}/{MAX_ZONE_SEGMENTS} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
@@ -83,6 +90,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
      <label>{tr("feather")} <input type="number" min={0} max={200} step={1} value={Number.isFinite(draft.feather)?draft.feather:""} onChange={e=>patch({feather:e.target.valueAsNumber})}/></label>
      <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={commit}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}><X size={14}/>{t("environment.lights.cancel")}</button></div>
     </>:<div className="core-ws-actions">
+     <button type="button" disabled={busy} onClick={()=>void openTool(zone.id)}><MousePointer2 size={14}/>{tr("drawHere")}</button>
      <button type="button" disabled={busy} onClick={()=>{editBase.current=zone;setOperation(0);setDraft({...zone});}}><Pencil size={14}/>{t("environment.lights.edit")}</button>
      <button type="button" disabled={busy||i===0} className="core-ws-icon-button" aria-label={tr("up")} title={tr("up")} onClick={()=>void save(old=>moveZone(old,zone.id,-1))}><ArrowUp size={14}/></button>
      <button type="button" disabled={busy||i===state.zones.length-1} className="core-ws-icon-button" aria-label={tr("down")} title={tr("down")} onClick={()=>void save(old=>moveZone(old,zone.id,1))}><ArrowDown size={14}/></button>

@@ -3775,7 +3775,7 @@
   "environment.zones.missingTarget": "Zone absente : choisissez une zone",
   "environment.zones.erase": "Gomme / découpe",
   "environment.zones.brushRadius": "Rayon du pinceau (cases)",
-  "environment.zones.drawHelp": "Choisissez une zone puis utilisez rectangle, cercle, polygone ou pinceau dans la barre de la carte. Ctrl+Z / Ctrl+Maj+Z pour annuler / rétablir les tracés avec l’outil actif.",
+  "environment.zones.drawHelp": "Choisissez la zone puis ouvrez les outils : rectangle, cercle, polygone, pinceau, gomme et sommets. Annuler / rétablir disponibles dans la barre native.",
   "environment.zones.operations": "formes",
   "environment.zones.geometry": "Géométrie et sommets",
   "environment.zones.operation": "Forme",
@@ -3784,5 +3784,13 @@
   "environment.zones.updated": "Zone modifiée.",
   "environment.zones.undone": "Tracé annulé.",
   "environment.zones.redone": "Tracé rétabli.",
-  "environment.zones.historyUnavailable": "Aucun tracé disponible ou la zone a changé depuis."
+  "environment.zones.historyUnavailable": "Aucun tracé disponible ou la zone a changé depuis.",
+  "environment.zones.vertices": "Sommets",
+  "environment.zones.vertexHelp": "Choisissez une zone dans le module. Glissez un sommet ou un côté, Alt+clic sur un sommet pour le retirer.",
+  "environment.zones.vertexInvalid": "Contour invalide : modification annulée.",
+  "environment.zones.vertexLimit": "Limite de sommets atteinte (3 à 32).",
+  "environment.zones.undo": "Annuler le tracé",
+  "environment.zones.redo": "Rétablir le tracé",
+  "environment.zones.openTool": "Ouvrir les outils de dessin",
+  "environment.zones.drawHere": "Dessiner ici"
 }

@@ -493,3 +493,22 @@ test("zone history only restores an exact drawing snapshot and supports redo",()
  const redo=h.prepare("redo",a);assert.deepEqual(redo.value,b);assert.equal(h.accept("redo",redo.entry),true);h.clear();assert.equal(h.prepare("undo",b),null);
  assert.deepEqual(parseZoneTool({target:"z",erase:true,radius:999}),{target:"z",erase:true,radius:4});
 });
+
+import {editablePolygons,hitPolygon,midpoints,insertZoneVertex,moveZoneVertex,removeZoneVertex,validatePolygon} from "../src/features/environment/zoneVertexModel.ts";
+test("vertex mode prioritizes existing vertices, inserts edges and preserves operation flags",()=>{
+ let s=createZone(emptyZones(),"z","Courtyard",{k:"poly",p:[0,0,100,0,100,100,0,100]});
+ s=appendZoneOperation(s,"z",{shape:{k:"poly",p:[20,20,40,20,40,40,20,40]},erase:true,feather:5});
+ const polys=editablePolygons(s.zones[0]);assert.equal(polys.length,2);
+ assert.equal(hitPolygon(polys,{x:1,y:1},5).kind,"vertex");
+ const hit=hitPolygon(polys,{x:50,y:1},5);assert.equal(hit.kind,"edge");assert.equal(hit.index,0);
+ assert.deepEqual(midpoints(polys[0].points)[0],{x:50,y:0});
+ const points=insertZoneVertex(hit.polygon.points,hit.index,hit.point);
+ assert.equal(points.length,10);
+ const moved=moveZoneVertex(points,1,{x:50,y:-10});assert.deepEqual(moved.slice(2,4),[50,-10]);
+ assert.deepEqual(removeZoneVertex(moved,1),polys[0].points);
+ assert.equal(removeZoneVertex([0,0,10,0,0,10],0),null);
+ assert.equal(validatePolygon([0,0,0,0,1,1]),null);
+ const edit=replaceZoneOperation(s,"z",1,validatePolygon([20,20,50,20,40,40,20,40]));
+ assert.equal(edit.zones[0].operations[0].erase,true);assert.equal(edit.zones[0].operations[0].feather,5);
+ assert.equal(hitPolygon(polys,{x:200,y:200},5),null);
+});

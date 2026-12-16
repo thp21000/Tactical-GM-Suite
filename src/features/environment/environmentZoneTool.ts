@@ -1,3 +1,5 @@
+import {createZoneVertexController} from "./zoneVertexTool";
+import {writeZoneTool,zoneToolKey} from "./zoneToolSettings";
 import {readZoneTool,type ZoneToolSettings} from "./zoneToolSettings";
 import {createZoneHistory,type ZoneHistoryEntry} from "./zoneHistory";
 import OBR,{buildShape,buildCurve,type Item} from "@owlbear-rodeo/sdk";
@@ -8,7 +10,8 @@ import {translate} from "../../i18n/translate";
 import {createZone,appendZoneOperation,makeBrush,zoneOperations,makeDragShape,makePolygon,MAX_VERTICES,ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,parseZones,type ZonePoint,type PaintedShape,type ZoneScene} from "./zoneModel";
 import {writeZones} from "./zoneSceneService";
 const TOOL="fr.quentin.tactical-gm-suite/environment/zoneTool",OUTLINE=TOOL+"/outline";
-const modes=["rect","circle","poly","brush"] as const;
+const modes=["rect","circle","poly","brush","erase"] as const;
+const actions=["undo","redo"] as const;
 type Mode=typeof modes[number];
 let initialized=false;
 export function setupEnvironmentZoneTool(){
@@ -17,16 +20,17 @@ export function setupEnvironmentZoneTool(){
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
   const tr=(key:string)=>translate(readPreferences().language,"environment.zones."+key);
   const notify=(key:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>void OBR.notification.show(tr(key),variant).catch(()=>undefined);
+  let lastDragEnd=0;
   let epoch=0,role:string|undefined,queue=Promise.resolve(),registered="",outlineSignature="",outlineTicket=0;
   const history=createZoneHistory();
-  let drawing:{mode:Mode;points:ZonePoint[];epoch:number;room:string;settings:ZoneToolSettings;radius:number;overflow?:boolean;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void}|null=null;
+  let drawing:{mode:Mode;points:ZonePoint[];epoch:number;room:string;settings:ZoneToolSettings;radius:number;radiusReady?:Promise<number|null>;overflow?:boolean;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void}|null=null;
   const cancel=()=>{const old=drawing;drawing=null;old?.stop?.();};
   const valid=(scene:number,room:string)=>enabled()&&role==="GM"&&scene===epoch&&room===OBR.room.id;
   const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(error=>console.warn("[TGM zones]",error));};
   const preview=(d:NonNullable<typeof drawing>)=>{
    const a=d.points[0];
    const color=d.settings.erase?"#e66a66":"#3994d8";
-   if(d.mode==="brush")return buildCurve().points([{x:0,y:0},{x:0.1,y:0}]).position(a).tension(0).closed(false).fillOpacity(0).strokeColor(color).strokeOpacity(.45).strokeWidth(d.radius*2).layer("CONTROL").locked(true).disableHit(true).build();
+   if((d.mode==="brush"||d.mode==="erase"))return buildCurve().points([{x:0,y:0},{x:0.1,y:0}]).position(a).tension(0).closed(false).fillOpacity(0).strokeColor(color).strokeOpacity(.45).strokeWidth(d.radius*2).layer("CONTROL").locked(true).disableHit(true).build();
    return (d.mode==="poly"?buildCurve().points([{x:0,y:0}]).position(a).tension(0).closed(false):buildShape().shapeType(d.mode==="rect"?"RECTANGLE":"CIRCLE").width(0).height(0).position(a)).fillColor(color).fillOpacity(.16).strokeColor(color).strokeOpacity(.9).strokeWidth(3).layer("CONTROL").locked(true).disableHit(true).build();
   };
   const updatePreview=(d:NonNullable<typeof drawing>,p:ZonePoint)=>{
@@ -40,31 +44,36 @@ export function setupEnvironmentZoneTool(){
   };
   const start=(mode:Mode,p:ZonePoint)=>{
    cancel();if(!valid(epoch,OBR.room.id))return;
-   const settings=readZoneTool(OBR.room.id);
+   const settings=readZoneTool(OBR.room.id);if(mode==="erase")settings.erase=true;
    if(settings.erase&&!settings.target){notify("selectZone","ERROR");return;}
    const d:NonNullable<typeof drawing>={mode,points:[p],epoch,room:OBR.room.id,settings,radius:75};drawing=d;
-   if(mode==="brush"){void OBR.scene.grid.getDpi().then(dpi=>{if(drawing===d&&Number.isFinite(dpi)&&dpi>0){d.radius=Math.max(1,Math.min(10000,dpi*settings.radius));d.update?.(item=>{(item as Item&{strokeWidth:number}).strokeWidth=d.radius*2;});}}).catch(()=>{if(drawing===d){cancel();notify("failed","ERROR");}});}
+   if(mode==="brush"||mode==="erase"){
+    d.radiusReady=OBR.scene.grid.getDpi().then(dpi=>{if(!Number.isFinite(dpi)||dpi<=0)return null;const r=Math.max(1,Math.min(10000,dpi*settings.radius));d.radius=r;if(drawing===d)d.update?.(item=>{(item as Item&{strokeWidth:number}).strokeWidth=r*2;});return r;}).catch(()=>null);
+   }
    void OBR.interaction.startItemInteraction(preview(d)).then(([update,stop])=>{
     if(drawing!==d||!valid(d.epoch,d.room)){stop();return;}
     d.update=update as typeof d.update;d.stop=stop;
+    if(d.radiusReady)d.update?.(item=>{(item as Item&{strokeWidth:number}).strokeWidth=d.radius*2;});
    }).catch(error=>console.warn("[TGM zone preview]",error));
   };
-  const finish=(shape:PaintedShape|null)=>{
+  const finish=(shape:PaintedShape|null,brushEnd?:ZonePoint)=>{
    const d=drawing;cancel();if(!d||!valid(d.epoch,d.room))return;
-   if(!shape||d.overflow){notify("failed","ERROR");return;}
+   if((!shape&&!brushEnd)||d.overflow){notify("failed","ERROR");return;}
    enqueue(async()=>{
     try{
      const current=()=>valid(d.epoch,d.room);
      if(!current())return;
+     if(brushEnd){const radius=await d.radiusReady;if(!current())return;shape=radius?makeBrush([...d.points,brushEnd],radius):null;}
+     if(!shape){notify("failed","ERROR");return;}const painted=shape;
      let before:ZoneScene|undefined;
      const next=await writeZones(current,old=>{
       before=old;
-      if(d.settings.target)return appendZoneOperation(old,d.settings.target,{shape,...(d.settings.erase?{erase:true as const}:{})});
+      if(d.settings.target)return appendZoneOperation(old,d.settings.target,{shape:painted,...(d.settings.erase?{erase:true as const}:{})});
       if(d.settings.erase)return null;
       const id=crypto.randomUUID(),name=tr("defaultName")+" "+(old.zones.length+1);
-      if(shape.k!=="brush")return createZone(old,id,name,shape);
-      const created=createZone(old,id,name,{k:"circle",x:shape.p[0],y:shape.p[1],r:shape.r});
-      return created?appendZoneOperation(created,id,{shape}):null;
+      if(painted.k!=="brush")return createZone(old,id,name,painted);
+      const created=createZone(old,id,name,{k:"circle",x:painted.p[0],y:painted.p[1],r:painted.r});
+      return created?appendZoneOperation(created,id,{shape:painted}):null;
      });
      if(current()&&next&&before)history.record(before,next);
      if(current())notify(next?(d.settings.target?"updated":"created"):"failed",next?"SUCCESS":"ERROR");
@@ -80,6 +89,7 @@ export function setupEnvironmentZoneTool(){
     else if(current())notify("historyUnavailable","INFO");
    }catch{if(valid(scene,room))notify("failed","ERROR");}});
   };
+  const vertices=createZoneVertexController({tool:TOOL,icon:"",label:"",valid:()=>valid(epoch,OBR.room.id),scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>valid(scene,room);},notify,record:(before,after)=>history.record(before,after),travel});
   const outline=()=>{
    const ticket=++outlineTicket;
    enqueue(async()=>{
@@ -101,7 +111,7 @@ export function setupEnvironmentZoneTool(){
     if(current())outlineSignature=signature;
    });
   };
-  const remove=async()=>{for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
+  const remove=async()=>{await vertices.remove();for(const action of actions)await OBR.tool.removeAction(TOOL+"/"+action).catch(()=>undefined);for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
   const refresh=()=>{
    cancel();outline();
    enqueue(async()=>{
@@ -116,11 +126,13 @@ export function setupEnvironmentZoneTool(){
        onActivate(){if(enabled()&&role==="GM")notify(mode==="poly"?"polygonHelp":"drag");},
        onDeactivate:cancel,
        onToolDragStart(_,event){if(mode!=="poly")start(mode,event.pointerPosition);},
-       onToolDragMove(_,event){if(drawing?.mode===mode&&mode!=="poly"){if(mode==="brush"){const d=drawing,last=d.points[d.points.length-1],p=event.pointerPosition;if(Math.hypot(p.x-last.x,p.y-last.y)>=Math.max(1,d.radius*.12)){if(d.points.length>=511)d.overflow=true;else d.points.push(p);}}updatePreview(drawing,event.pointerPosition);}},
-       onToolDragEnd(_,event){if(drawing?.mode===mode&&mode!=="poly")finish(mode==="brush"?makeBrush([...drawing.points,event.pointerPosition],drawing.radius):makeDragShape(mode,drawing.points[0],event.pointerPosition));},
+       onToolDragMove(_,event){if(drawing?.mode===mode&&mode!=="poly"){if(mode==="brush"||mode==="erase"){const d=drawing,last=d.points[d.points.length-1],p=event.pointerPosition;if(Math.hypot(p.x-last.x,p.y-last.y)>=Math.max(1,d.radius*.12)){if(d.points.length>=511)d.overflow=true;else d.points.push(p);}}updatePreview(drawing,event.pointerPosition);}},
+       onToolDragEnd(_,event){if(drawing?.mode===mode&&mode!=="poly"){lastDragEnd=Date.now();if(mode==="brush"||mode==="erase")finish(null,event.pointerPosition);else finish(makeDragShape(mode,drawing.points[0],event.pointerPosition));}},
        onToolDragCancel:cancel,
        onToolClick(_,event){
-        if(mode!=="poly"||!valid(epoch,OBR.room.id))return false;
+        if(!valid(epoch,OBR.room.id))return false;
+        if(mode==="brush"||mode==="erase"){if(Date.now()-lastDragEnd<180)return false;start(mode,event.pointerPosition);if(drawing?.mode===mode)finish(null,event.pointerPosition);return false;}
+        if(mode!=="poly")return false;
         if(drawing?.mode!=="poly")start(mode,event.pointerPosition);
         else if(drawing.points.length<MAX_VERTICES){drawing.points.push(event.pointerPosition);updatePreview(drawing,event.pointerPosition);}
         return false;
@@ -136,16 +148,18 @@ export function setupEnvironmentZoneTool(){
        }
       });
      }
+     await vertices.register(icon("vertices"),tr("vertices"));
+     for(const action of actions)await OBR.tool.createAction({id:TOOL+"/"+action,icons:[{icon:icon(action),label:tr(action),filter:{activeTools:[TOOL],roles:["GM"]}}],onClick(){if(valid(epoch,OBR.room.id))travel(action);}});
      registered=signature;
     }catch(error){await remove();throw error;}
    });
   };
-  subscribeSceneReady(()=>{epoch++;history.clear();cancel();outlineSignature="";outline();});
+  subscribeSceneReady(()=>{epoch++;history.clear();cancel();vertices.stop();outlineSignature="";outline();});
   let seen="";
   subscribeSceneMetadata(meta=>{const sig=JSON.stringify(meta[ZONE_SCENE_KEY]??null);if(sig!==seen){seen=sig;outline();}});
-  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;history.clear();refresh();}});
+  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;history.clear();vertices.stop();refresh();}});
   void OBR.player.getRole().then(next=>{if(role===undefined){role=next;refresh();}}).catch(console.warn);
-  window.addEventListener("storage",event=>{if(event.key===LOCAL_ZONE_OUTLINES)outline();else if(event.key===STORAGE_KEYS.PREFERENCES||event.key===null)refresh();});
+  window.addEventListener("storage",event=>{if(event.key===LOCAL_ZONE_OUTLINES)outline();else if(event.key===zoneToolKey(OBR.room.id)){cancel();outline();}else if(event.key===STORAGE_KEYS.PREFERENCES||event.key===null)refresh();});
   refresh();
  });
 }
