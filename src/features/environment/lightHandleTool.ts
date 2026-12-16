@@ -9,7 +9,8 @@ type Options={tool:string;valid:()=>boolean;scope:()=>()=>boolean;cleanupScope:(
 export function createLightHandleTool(options:Options){
  const id=options.tool+"/edit",owner=id+"/handle";
  let active=false,epoch=0,registered=false,queue=Promise.resolve(),snapshot:LightEditSnapshot|null=null,scale=1,signature="",lastCheck=0,seen="",dirty=false,queued=false;
- let drag:{snapshot:LightEditSnapshot;kind:LightHandle;current:()=>boolean;done?:boolean;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void}|null=null;
+ type Drag={snapshot:LightEditSnapshot;kind:LightHandle;current:()=>boolean;done?:boolean;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
+ let drag:Drag|null=null;
  const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(e=>console.warn("[TGM light handles]",e));return queue;};
  const selected=()=>{try{return localStorage.getItem(lightEditKey(OBR.room.id))??"";}catch{return "";}};
  const clear=async(current:()=>boolean)=>{
@@ -68,7 +69,7 @@ export function createLightHandleTool(options:Options){
     const p=event.pointerPosition,handles=lightHandles(snapshot).map(h=>({...h,d:Math.hypot(h.point.x-p.x,h.point.y-p.y)})).filter(h=>h.d<=14/scale).sort((a,b)=>a.d-b.d||(a.kind==="move"?-1:b.kind==="move"?1:0));
     const hit=handles[0];if(!hit)return;
     const ticket=epoch,guard=options.scope(),target=selected(),current=()=>active&&ticket===epoch&&target===selected()&&guard();
-    const d:NonNullable<typeof drag>={snapshot,kind:hit.kind,current};drag=d;
+    const d:Drag={snapshot,kind:hit.kind,current};drag=d;
     void OBR.interaction.startItemInteraction(shape(hit.point,16/scale,"#3994d8",.7)).then(([update,stopInteraction])=>{if(d.done||drag!==d||!d.current()){stopInteraction();return;}d.update=update as typeof d.update;d.stop=stopInteraction;}).catch(console.warn);
    },
    onToolDragMove(_,event){const d=drag;if(d&&d.current())d.update?.(item=>{item.position=event.pointerPosition;});},
