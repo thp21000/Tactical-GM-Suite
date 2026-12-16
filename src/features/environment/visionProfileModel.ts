@@ -1,6 +1,6 @@
 import {evaluateVision,type VisionSystem,type VisionSense,type LightLevel,type VisionResult} from "./environmentModel.ts";
 import {deriveSolar,type SolarScene} from "./solarModel.ts";
-import {zoneContains,type ZoneScene} from "./zoneModel.ts";
+import {containsZone,type ZoneScene} from "./zoneModel.ts";
 import {artificialLightAt,combineLight,rayBlocked,type LightFrame,type LightPoint,type LightWall,type LightUnit} from "./lightModel.ts";
 import {unitToPixels} from "../range/services/rangeUnits.ts";
 import {effectiveVisionProfile,visualConditions,applyVisualConditions,type VisionConditionRef} from "./visionConditionModel.ts";
@@ -30,7 +30,7 @@ export function parseAmbient(value:unknown):RulesAmbient{return value==="bright"
 export function rulesAmbientAt(mode:RulesAmbient,solar:SolarScene,zones:ZoneScene,target:LightPoint):LightLevel|null{
  for(let i=zones.zones.length-1;i>=0;i--){
   const z=zones.zones[i];
-  if(z.enabled&&z.ruleLight&&z.ruleLight!=="inherit"&&zoneContains(z.shape,target))return z.ruleLight;
+  if(z.enabled&&z.ruleLight&&z.ruleLight!=="inherit"&&containsZone(z,target))return z.ruleLight;
  }
  if(mode!=="auto")return mode;
  const grade=solar.mode==="manual"?deriveSolar(solar):solar.mode==="auto"?solar.grade:undefined;

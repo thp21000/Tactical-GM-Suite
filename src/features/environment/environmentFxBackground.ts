@@ -37,7 +37,7 @@ export function setupEnvironmentFxBackground(){
     const now=Date.now(),phase=eventTime(event,now),active=quality!=="off"&&!reduced&&phase.active?event:null;
     const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
     const eventZone=active?.zoneId?zones.zones.find(z=>z.id===active.zoneId&&z.enabled):undefined;
-    const next=JSON.stringify([scene,room,fxZoneKey(zones),active,eventZone?[eventZone.shape,eventZone.feather]:null,active?phase.alpha:0,quality,dpi,reduced]);
+    const next=JSON.stringify([scene,room,fxZoneKey(zones),active,eventZone?[eventZone.shape,eventZone.operations??[],eventZone.feather]:null,active?phase.alpha:0,quality,dpi,reduced]);
     if(next!==signature){
      const {reconcileFx}=await import("./environmentFxRenderer");if(!current())return;
      signature="";

@@ -450,3 +450,36 @@ test("scene write executor serializes tasks and recovers after rejection",async(
  const second=run(async()=>{order.push("next");return 2;});
  await Promise.resolve();assert.deepEqual(order,["start"]);release();await assert.rejects(first,/failed/);assert.equal(await second,2);assert.deepEqual(order,["start","end","next"]);
 });
+
+import {appendZoneOperation,replaceZoneOperation,containsZone,makeBrush,zoneStrokes,MAX_ZONE_OPERATIONS} from "../src/features/environment/zoneModel.ts";
+test("composite zones preserve ordered paint, erase and repaint for rule light and shaders",()=>{
+ let s=createZone(emptyZones(),"z","Courtyard",{k:"rect",x:0,y:0,w:100,h:100});
+ s.zones[0].ruleLight="dark";s.zones[0].light="dark";
+ const initial=structuredClone(s);
+ s=appendZoneOperation(s,"z",{shape:{k:"circle",x:50,y:50,r:20},erase:true});
+ assert.equal(containsZone(s.zones[0],{x:50,y:50}),false);
+ assert.equal(rulesAmbientAt("bright",emptySolar(),s,{x:50,y:50}),"bright");
+ assert.equal(rulesAmbientAt("bright",emptySolar(),s,{x:10,y:10}),"dark");
+ assert.match(lightMasks(s).code,/m = min\(m, 1\.0 -/);
+ s=appendZoneOperation(s,"z",{shape:{k:"circle",x:50,y:50,r:5},feather:0});
+ assert.equal(containsZone(s.zones[0],{x:50,y:50}),true);
+ assert.equal(containsZone(s.zones[0],{x:65,y:50}),false);
+ assert.deepEqual(parseZones(s),s);assert.equal(initial.zones[0].operations,undefined);
+ assert.notEqual(solarZoneKey(initial),solarZoneKey(s));
+});
+test("brush segments have capsule containment and bounded geometry",()=>{
+ const brush=makeBrush([{x:0,y:0},{x:50,y:0},{x:100,y:0}],5);
+ assert.equal(brush.p.length,4);
+ let s=createZone(emptyZones(),"z","Path",{k:"rect",x:0,y:0,w:2,h:2});
+ s=appendZoneOperation(s,"z",{shape:brush});
+ assert.equal(containsZone(s.zones[0],{x:50,y:4}),true);
+ assert.equal(containsZone(s.zones[0],{x:50,y:6}),false);
+ assert.equal(zoneStrokes(s.zones[0])[1].k,"line");
+ assert.equal(makeBrush(Array.from({length:513},()=>({x:0,y:0})),5),null);
+ assert.equal(appendZoneOperation(s,"z",{shape:{k:"brush",p:[0,0],r:-1}}),null);
+ for(let i=1;i<MAX_ZONE_OPERATIONS;i++)s=appendZoneOperation(s,"z",{shape:{k:"circle",x:i,y:0,r:2}});
+ assert.equal(appendZoneOperation(s,"z",{shape:{k:"circle",x:0,y:0,r:2}}),null);
+ const edited=replaceZoneOperation(s,"z",0,{k:"rect",x:200,y:200,w:20,h:20});
+ assert.equal(edited.zones[0].shape.x,200);
+ assert.equal(replaceZoneOperation(s,"z",999,s.zones[0].shape),null);
+});

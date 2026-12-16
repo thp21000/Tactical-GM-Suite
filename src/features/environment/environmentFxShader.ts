@@ -1,5 +1,5 @@
 import {MASK_HELPERS,maskFunction} from "./vendor/tempest/render/mask.ts";
-import type {ZoneScene} from "./zoneModel.ts";
+import {zoneStrokes,type ZoneScene} from "./zoneModel.ts";
 import type {EnvironmentEvent,ZoneFx} from "./environmentFxModel.ts";
 import type {WeatherQuality} from "./weatherSceneModel.ts";
 const f=(n:number)=>{const v=n.toFixed(5);return v;};
@@ -11,8 +11,8 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
  const eventZone=event?.zoneId?zones.zones.find(z=>z.id===event.zoneId&&z.enabled):undefined;
  const visibleEvent=quality!=="off"&&!reduced&&event&&(!event.zoneId||eventZone)?event:null;
  if(!active.length&&!visibleEvent)return null;
- const masks=active.map((z,i)=>maskFunction("fxmask"+i,[z.shape],z.feather)).join("\n");
- const eventMask=visibleEvent?maskFunction("eventMask",eventZone?[eventZone.shape]:null,eventZone?.feather??0):"";
+ const masks=active.map((z,i)=>maskFunction("fxmask"+i,zoneStrokes(z),z.feather)).join("\n");
+ const eventMask=visibleEvent?maskFunction("eventMask",eventZone?zoneStrokes(eventZone):null,eventZone?.feather??0):"";
  const declarations=active.map((z,i)=>"uniform vec4 fx"+i+";").join("\n");
  const uniforms=active.map((z,i)=>{const fx=z.fx!,angle=fx.direction*Math.PI/180;return {name:"fx"+i,value:{x:fx.intensity/100,y:reduced?0:fx.speed/100,z:Math.sin(angle),w:-Math.cos(angle)}};});
  const maskReads=active.map((_,i)=>"float m"+i+" = fxmask"+i+"(coord);").join("\n");

@@ -1,13 +1,17 @@
+import {simplifyStroke,type Stroke} from "./vendor/tempest/render/mask.ts";
 import {parseZoneFx,type ZoneFx} from "./environmentFxModel.ts";
 export const ZONE_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/zones";
 export const LOCAL_ZONE_OUTLINES="fr.quentin.tactical-gm-suite/environment/zoneOutlines";
-export const MAX_ZONES=8,MAX_VERTICES=32,ZONE_BYTES=7000;
+export const MAX_ZONES=8,MAX_VERTICES=32,ZONE_BYTES=7000,MAX_ZONE_OPERATIONS=24,MAX_ZONE_SEGMENTS=96,MAX_SCENE_SEGMENTS=240,MAX_BRUSH_POINTS=33;
 export type ZonePoint={x:number;y:number};
 export type ZoneShape={k:"rect";x:number;y:number;w:number;h:number}|{k:"circle";x:number;y:number;r:number}|{k:"poly";p:number[]};
+export type BrushShape={k:"brush";p:number[];r:number};
+export type PaintedShape=ZoneShape|BrushShape;
+export type ZoneOperation={shape:PaintedShape;erase?:true;feather?:number};
 export type ZoneWeather="inherit"|"none"|"rain"|"snow"|"fog";
 export type ZoneLight="inherit"|"neutral"|"dim"|"dark";
 export type ZoneRuleLight="inherit"|"bright"|"dim"|"dark";
-export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;weather:ZoneWeather;light:ZoneLight;ruleLight?:ZoneRuleLight;fx?:ZoneFx;feather:number};
+export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;operations?:ZoneOperation[];weather:ZoneWeather;light:ZoneLight;ruleLight?:ZoneRuleLight;fx?:ZoneFx;feather:number};
 export type ZoneScene={v:1;zones:EnvironmentZone[]};
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const num=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -33,19 +37,58 @@ export function parseZoneShape(x:unknown):ZoneShape|null{
  }
  return null;
 }
+export function parsePaintedShape(x:unknown):PaintedShape|null{
+ if(record(x)&&x.k==="brush"){
+  if(!num(x.r,1,10000)||!Array.isArray(x.p)||x.p.length<2||x.p.length>MAX_BRUSH_POINTS*2||x.p.length%2!==0||!x.p.every(coord))return null;
+  const r=round(x.r),p=x.p.map(round);
+  if(p.some(v=>!coord(v-r)||!coord(v+r)))return null;
+  return {k:"brush",p,r};
+ }
+ return parseZoneShape(x);
+}
+export function shapeCost(shape:PaintedShape){return shape.k==="poly"?shape.p.length/2:shape.k==="brush"?Math.max(1,shape.p.length/2-1):1;}
+export function zoneCost(zone:EnvironmentZone){return shapeCost(zone.shape)+(zone.operations??[]).reduce((n,o)=>n+shapeCost(o.shape),0);}
+export function zoneOperations(zone:EnvironmentZone):ZoneOperation[]{return [{shape:zone.shape},...(zone.operations??[])];}
+function parseOperation(x:unknown):ZoneOperation|null{
+ if(!record(x)||x.erase!==undefined&&x.erase!==true||x.feather!==undefined&&!num(x.feather,0,200))return null;
+ const shape=parsePaintedShape(x.shape);if(!shape)return null;
+ return {shape,...(x.erase===true?{erase:true as const}:{}),...(typeof x.feather==="number"?{feather:round(x.feather)}:{})};
+}
+export function zoneStrokes(zone:EnvironmentZone):Stroke[]{
+ return zoneOperations(zone).flatMap((op):Stroke[]=>{
+  const s=op.shape,flags={...(op.erase?{erase:true}:{}),...(op.feather!==undefined?{feather:op.feather}:{})};
+  if(s.k!=="brush")return [{...s,...flags}];
+  if(s.p.length===2)return [{k:"circle",x:s.p[0],y:s.p[1],r:s.r,...flags}];
+  return Array.from({length:s.p.length/2-1},(_,i)=>({k:"line",x1:s.p[i*2],y1:s.p[i*2+1],x2:s.p[i*2+2],y2:s.p[i*2+3],r:s.r,...flags}));
+ });
+}
+export function makeBrush(points:ZonePoint[],radius:number):BrushShape|null{
+ if(!points.length||points.length>512||!num(radius,1,10000)||!points.every(p=>coord(p.x)&&coord(p.y)))return null;
+ const simple=simplifyStroke(points,Math.max(1,radius*.12));
+ // Reject complex gestures instead of silently cutting off part of the path.
+ const parsed=parsePaintedShape({k:"brush",r:radius,p:simple.flatMap(p=>[p.x,p.y])});
+ return parsed?.k==="brush"?parsed:null;
+}
 export function parseZone(x:unknown):EnvironmentZone|null{
  if(!record(x)||typeof x.id!=="string"||!x.id||x.id.length>64||typeof x.name!=="string"||!x.name.trim()||x.name.length>80||typeof x.enabled!=="boolean"||typeof x.weather!=="string"||!(weather as readonly string[]).includes(x.weather)||typeof x.light!=="string"||!(light as readonly string[]).includes(x.light)||!num(x.feather,0,200))return null;
  const shape=parseZoneShape(x.shape);if(!shape)return null;
  const fx=x.fx===undefined?undefined:parseZoneFx(x.fx);if(fx===null)return null;
  if(x.ruleLight!==undefined&&(typeof x.ruleLight!=="string"||!["inherit","bright","dim","dark"].includes(x.ruleLight)))return null;
- return {id:x.id,name:x.name,enabled:x.enabled,shape,weather:x.weather as ZoneWeather,light:x.light as ZoneLight,...(x.ruleLight===undefined?{}:{ruleLight:x.ruleLight as ZoneRuleLight}),...(fx?{fx}:{}),feather:round(x.feather)};
+ let operations:ZoneOperation[]|undefined;
+ if(x.operations!==undefined){
+  if(!Array.isArray(x.operations)||x.operations.length>MAX_ZONE_OPERATIONS)return null;
+  const parsed=x.operations.map(parseOperation);if(parsed.some(o=>!o))return null;
+  operations=parsed as ZoneOperation[];
+ }
+ if(shapeCost(shape)+(operations??[]).reduce((n,o)=>n+shapeCost(o.shape),0)>MAX_ZONE_SEGMENTS)return null;
+ return {id:x.id,name:x.name,enabled:x.enabled,shape,...(operations?.length?{operations}:{}),weather:x.weather as ZoneWeather,light:x.light as ZoneLight,...(x.ruleLight===undefined?{}:{ruleLight:x.ruleLight as ZoneRuleLight}),...(fx?{fx}:{}),feather:round(x.feather)};
 }
 export function parseZones(x:unknown):ZoneScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.zones)||x.zones.length>MAX_ZONES)return emptyZones();
  const zones=x.zones.map(parseZone);
  if(zones.some(z=>!z)||new Set(zones.map(z=>z?.id)).size!==zones.length)return emptyZones();
  const result:ZoneScene={v:1,zones:zones as EnvironmentZone[]};
- return new TextEncoder().encode(JSON.stringify(result)).length<=ZONE_BYTES?result:emptyZones();
+ return result.zones.reduce((n,z)=>n+zoneCost(z),0)<=MAX_SCENE_SEGMENTS&&new TextEncoder().encode(JSON.stringify(result)).length<=ZONE_BYTES?result:emptyZones();
 }
 export function makeDragShape(kind:"rect"|"circle",a:ZonePoint,b:ZonePoint):ZoneShape|null{
  return parseZoneShape(kind==="rect"?{k:"rect",x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)}:{k:"circle",x:a.x,y:a.y,r:Math.hypot(b.x-a.x,b.y-a.y)});
@@ -54,7 +97,7 @@ export const makePolygon=(points:ZonePoint[])=>parseZoneShape({k:"poly",p:points
 export function createZone(state:ZoneScene,id:string,name:string,shape:ZoneShape):ZoneScene|null{
  if(state.zones.length>=MAX_ZONES||state.zones.some(z=>z.id===id))return null;
  const zone=parseZone({id,name,shape,enabled:true,weather:"none",light:"inherit",feather:8});if(!zone)return null;
- return {...state,zones:[...state.zones,zone]};
+ const next=parseZones({...state,zones:[...state.zones,zone]});return next.zones.length===state.zones.length+1?next:null;
 }
 export function moveZone(state:ZoneScene,id:string,offset:-1|1):ZoneScene{
  const zones=[...state.zones],i=zones.findIndex(z=>z.id===id),j=i+offset;
@@ -72,7 +115,33 @@ export function zoneContains(shape:ZoneShape,p:ZonePoint){
  }
  return inside;
 }
+export function paintedContains(shape:PaintedShape,p:ZonePoint){
+ if(shape.k!=="brush")return zoneContains(shape,p);
+ for(let i=0;i<shape.p.length;i+=2){
+  const ax=shape.p[i],ay=shape.p[i+1],j=Math.min(i+2,shape.p.length-2),dx=shape.p[j]-ax,dy=shape.p[j+1]-ay;
+  const d=dx*dx+dy*dy,t=d?Math.max(0,Math.min(1,((p.x-ax)*dx+(p.y-ay)*dy)/d)):0;
+  if(Math.hypot(p.x-ax-t*dx,p.y-ay-t*dy)<=shape.r)return true;
+ }
+ return false;
+}
+export function containsZone(zone:EnvironmentZone,p:ZonePoint){
+ let inside=false;
+ for(const op of zoneOperations(zone))if(paintedContains(op.shape,p))inside=!op.erase;
+ return inside;
+}
+export function appendZoneOperation(state:ZoneScene,id:string,operation:ZoneOperation):ZoneScene|null{
+ const op=parseOperation(operation);if(!op||!state.zones.some(z=>z.id===id))return null;
+ const next=parseZones({...state,zones:state.zones.map(z=>z.id===id?{...z,operations:[...(z.operations??[]),op]}:z)});
+ return next.zones.length===state.zones.length?next:null;
+}
+export function replaceZoneOperation(state:ZoneScene,id:string,index:number,shape:ZoneShape):ZoneScene|null{
+ const z=state.zones.find(z=>z.id===id),parsed=parseZoneShape(shape);
+ if(!z||!parsed||!Number.isInteger(index)||index<0||index>(z.operations?.length??0))return null;
+ const edited=index===0?{...z,shape:parsed}:{...z,operations:z.operations!.map((op,i)=>i===index-1?{...op,shape:parsed}:op)};
+ const next=parseZones({...state,zones:state.zones.map(old=>old.id===id?edited:old)});
+ return next.zones.length===state.zones.length?next:null;
+}
 export function zoneAt(state:ZoneScene,point:ZonePoint){
- const hits=state.zones.filter(z=>z.enabled&&zoneContains(z.shape,point)).reverse();
+ const hits=state.zones.filter(z=>z.enabled&&containsZone(z,point)).reverse();
  return {weather:hits.find(z=>z.weather!=="inherit")?.weather??"inherit",light:hits.find(z=>z.light!=="inherit")?.light??"inherit"};
 }
