@@ -14,6 +14,7 @@ import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
 import {readFogItems,nativeWallSegments} from "./fogCompatibilityService";
 import {effectiveEnvironment} from "./contextAmbienceModel";
 import {resolveSceneLights} from "./lightSceneService";
+import {nativeLightSignal} from "./visionConditionModel";
 export async function writeVisionProfile(id:string,system:VisionSystem,expected:VisionProfile,next:VisionProfile|null,current:()=>boolean){
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current()||await readGameSystem()!==system||!current())return false;
  const value=next===null?null:parseVision(next,system);if(next&&!value)return false;
@@ -55,11 +56,17 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
   if(!gm)delete profile.temporary;
   return [{id:item.id,name:item.name,position:item.position,visible:item.visible,profile,configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions}];
  });
- if(!gm){if(!current()||await OBR.player.getRole()!==role||!current())return null;return {gm,tokens,scene:null};}
+ if(!gm){
+  const ids=new Set(tokens.map(t=>t.id));
+  let local:Item[]|null=null;
+  if(ids.size)try{local=await OBR.scene.local.getItems(i=>i.type==="LIGHT"&&typeof i.attachedTo==="string"&&ids.has(i.attachedTo));}catch{/* unknown */}
+  if(!current()||await OBR.player.getRole()!==role||!current()||await OBR.player.getId()!==self||!current())return null;
+  return {gm,tokens:tokens.map(t=>({...t,nativeSignal:nativeLightSignal(t.id,local)})),scene:null};
+ }
  const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
  if(!current()||await OBR.player.getRole()!=="GM"||!current())return null;
  const environment=effectiveEnvironment(meta);
  const scene={solar:environment.solar,zones:parseZones(meta[ZONE_SCENE_KEY]),ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,parseZones(meta[ZONE_SCENE_KEY])),walls:nativeWallSegments(items,local),grid:{dpi,rawScale:scale.raw}};
- return {gm,tokens,scene};
+ return {gm,tokens:tokens.map(t=>({...t,nativeSignal:nativeLightSignal(t.id,local)})),scene};
 }
 export type VisionSnapshot=NonNullable<Awaited<ReturnType<typeof readVisionSnapshot>>>;

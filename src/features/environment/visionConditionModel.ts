@@ -22,3 +22,14 @@ export function applyVisualConditions(result:VisionResult|null,system:VisionSyst
  if(system==="PF2E"&&(observer.dazzled||target.concealed&&options.applyConcealment))return {...result,visibility:"concealed"};
  return result;
 }
+
+// Only direct, visible, local native lights can be confirmed. Absence is not proof of no vision.
+export type NativeLightSignal="detected"|"notDetected"|"unknown";
+export function nativeLightSignal(tokenId:string,items:readonly {type:string;visible:boolean;attachedTo?:string}[]|null):NativeLightSignal{
+ if(items===null)return "unknown";
+ return items.some(item=>item.type==="LIGHT"&&item.visible===true&&item.attachedTo===tokenId)?"detected":"notDetected";
+}
+export function smokeVisionAdvice(profile:VisionProfile,conditions:readonly VisionConditionRef[],system:VisionSystem){
+ const {effective,state}=effectiveVisionProfile(profile,conditions,system);
+ return {mode:effective.blinded?"disable":effective.sense==="darkvision"||effective.sense==="greaterDarkvision"?"darkvision":effective.sense==="lowLight"?"lowLight":"normal",range:system==="DND5E"&&effective.sense==="darkvision"&&!effective.blinded?{value:effective.range,unit:effective.unit}:null,dazzled:state.dazzled} as const;
+}

@@ -16,7 +16,7 @@ export function fogIndicators(shared:Item[],local:Item[]|null,filled:boolean|nul
 }
 // Only external fog signals/geometry; own effects never invalidate this signature.
 export function localFogSignature(items:Item[]){
- return JSON.stringify(items.flatMap(i=>isWall(i)?[[i.id,i.visible,i.position,i.scale,i.rotation,i.doubleSided,i.points]]:i.type==="LIGHT"||i.layer==="FOG"?[[i.id,i.type,i.layer,i.visible]]:[]));
+ return JSON.stringify(items.flatMap(i=>isWall(i)?[[i.id,i.visible,i.position,i.scale,i.rotation,i.doubleSided,i.points]]:i.type==="LIGHT"||i.layer==="FOG"?[[i.id,i.type,i.layer,i.visible,i.attachedTo??""]]:[]));
 }
 export async function readFogItems(){
  try{return await OBR.scene.local.getItems(i=>isWall(i)||i.type==="LIGHT"||i.layer==="FOG");}catch{return null;}

@@ -637,3 +637,19 @@ test("GM perception overview bounds visible targets, excludes self and sorts nea
  assert.ok(overview.rows.every(row=>!["self","hidden","invalid"].includes(row.id)));
  const unknown=diagnoseVisionOverview({...input,walls:null},"self",targets);assert.equal(unknown.rows[0].diagnosis.result,null);
 });
+
+import {nativeLightSignal,smokeVisionAdvice} from "../src/features/environment/visionConditionModel.ts";
+test("native light observation is limited to direct visible attachments",()=>{
+ const items=[{type:"LIGHT",visible:true,attachedTo:"other"},{type:"LIGHT",visible:false,attachedTo:"own"},{type:"IMAGE",visible:true,attachedTo:"own"}];
+ assert.equal(nativeLightSignal("own",items),"notDetected");
+ assert.equal(nativeLightSignal("own",null),"unknown");
+ assert.equal(nativeLightSignal("own",[...items,{type:"LIGHT",visible:true,attachedTo:"own"}]),"detected");
+});
+test("Smoke setup advice uses saved effective rules but never invents a radius",()=>{
+ const p={...defaultVision(),sense:"darkvision",range:60,unit:"feet"};
+ assert.deepEqual(smokeVisionAdvice(p,[],"DND5E").range,{value:60,unit:"feet"});
+ assert.equal(smokeVisionAdvice(p,[],"PF2E").range,null);
+ assert.equal(smokeVisionAdvice(p,[{id:"b",conditionId:"blinded"}],"PF2E").mode,"disable");
+ assert.equal(smokeVisionAdvice({...p,sense:"lowLight"},[],"PF2E").mode,"lowLight");
+ assert.equal(smokeVisionAdvice(p,[{id:"d",conditionId:"dazzled"}],"PF2E").dazzled,true);
+});

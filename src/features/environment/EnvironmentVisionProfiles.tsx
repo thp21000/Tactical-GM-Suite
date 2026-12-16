@@ -6,7 +6,7 @@ import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import type {VisionSystem} from "./environmentModel";
-import {effectiveVisionProfile,visualConditions} from "./visionConditionModel";
+import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visionConditionModel";
 import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,type VisionProfile,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
@@ -45,6 +45,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const tokens=snapshot&&snapshot.gm===gm?snapshot.tokens:[];
  const source=tokens.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
+ const advice=source?smokeVisionAdvice(source.profile,source.conditions,system):null;
  const targetEffects=destination?visualConditions(system,destination.conditions):null;
  useEffect(()=>{setSeeInvisible(false);setApplyConcealment(false);},[observer,target]);
  useEffect(()=>{const expires=scene?.contextExpiresAt;if(!expires)return;const tick=setTimeout(()=>refreshRef.current(),Math.max(1,expires-Date.now()+15));return()=>clearTimeout(tick);},[scene?.contextExpiresAt]);
@@ -74,7 +75,15 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const conditionLabels=(ids:string[])=>ids.length?ids.map(id=>tr("conditions."+id)).join(", "):tr("noConditions");
  return <section className="core-ws-surface core-ws-section">
   <h2><Eye size={16} aria-hidden="true"/>{tr("title")}</h2>
-  {!gm?<><p>{tr("own")}</p>{!tokens.length&&<p>{tr("noOwn")}</p>}{tokens.map(token=><p key={token.id}><strong>{token.name}</strong> · {t("environment.sense."+token.profile.sense)}{system==="DND5E"&&token.profile.sense==="darkvision"?" · "+token.profile.range+" "+t("environment.lights."+token.profile.unit):""}{token.profile.blinded?" · "+tr("blind"):""}<small style={{display:"block"}}>{tr("statEffects")} : {conditionLabels(visualConditions(system,token.conditions).ids)}</small></p>)}</>:<>
+  {!gm?<><p>{tr("own")}</p>{!snapshot?<p role="status">{t("environment.loading")}</p>:!tokens.length?<p>{tr("noOwn")}</p>:tokens.map(token=>{
+   const known=effectiveVisionProfile(token.profile,token.conditions,system);
+   return <div className="env-item" key={token.id}><strong>{token.name}</strong><dl>
+    <dt>{t("environment.sense")}</dt><dd>{t("environment.sense."+token.profile.sense)}{system==="DND5E"&&token.profile.sense==="darkvision"?" · "+token.profile.range+" "+t("environment.lights."+token.profile.unit):""}</dd>
+    <dt>{tr("knownState")}</dt><dd>{tr(known.effective.blinded?"knownBlind":known.state.dazzled?"knownDazzled":"knownNoPenalty")}</dd>
+    <dt>{tr("statEffects")}</dt><dd>{conditionLabels(known.state.ids)}</dd>
+    <dt>{tr("nativeSignal")}</dt><dd>{tr("native."+token.nativeSignal)}</dd>
+   </dl></div>;
+  })}<p className="core-ws-muted">{tr("playerNativeHelp")}</p></>:<>
    <p>{tr("help")}</p>
    {!scene?<p>{t("environment.render.noScene")}</p>:<>
     <label>{tr("ambient")} <select value={ambientDraft} onChange={e=>setAmbientDraft(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?tr(x):light(x)}</option>)}</select></label>
@@ -104,6 +113,15 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      </>}
      </EnvironmentDisclosure>
      <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={()=>void save()}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>void save(true)}>{tr("reset")}</button></div>
+     <EnvironmentDisclosure label={tr("smokeTitle")}>
+      <p>{tr("smokeHelp")}</p>
+      <dl><dt>{tr("nativeSignal")}</dt><dd>{tr("native."+source.nativeSignal)}</dd>
+       {advice&&<><dt>{tr("smokeAdvice")}</dt><dd>{tr("smoke."+advice.mode)}{advice.range?" · "+advice.range.value+" "+t("environment.lights."+advice.range.unit):""}</dd></>}
+      </dl>
+      {advice?.dazzled&&<p>{tr("smokeDazzled")}</p>}
+      <p>{tr("smokeOwnership")}</p><p>{tr("smokeLimits")}</p>
+      <a href="https://extensions.owlbear.rodeo/smoke" target="_blank" rel="noreferrer">{tr("smokeDocs")}</a>
+     </EnvironmentDisclosure>
      <h3 className="env-subheading">{tr("overviewTitle")}</h3>
      <label><input type="checkbox" checked={showOverview} onChange={e=>setShowOverview(e.target.checked)}/> {tr("overviewToggle")}</label>
      {showOverview&&<p className="core-ws-muted">{tr("overviewHelp")}</p>}
