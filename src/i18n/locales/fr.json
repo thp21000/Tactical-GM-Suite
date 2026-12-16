@@ -3930,5 +3930,10 @@
   "environment.profiles.previewColors": "Bleu : champ géométrique · Violet (contour) : limites d’occultation estimées · Vert : vision claire · Orange : perception dégradée · Rouge : bloquée · Gris : indéterminée.",
   "environment.profiles.previewSurface": "Afficher la surface de perception estimée",
   "environment.profiles.previewSurfaceHelp": "Grille de 16 × 16 centres, affinée autour des transitions détectées (448 calculs au maximum). Le contour violet s’arrête aux murs et aux ténèbres bloquantes sur les rayons calculés ; absent si les murs sont inconnus. Le contour ne tient pas compte de la lumière. Les petites sources et ouvertures peuvent encore être manquées. Ce n’est pas un masque de brouillard.",
-  "environment.profiles.previewSurfaceColors": "Carrés : vert = lumière vive, bleu-vert = pénombre perçue clairement, violet = obscurité perçue clairement, gris clair = vision en niveaux de gris, orange = perception dégradée, gris = résultat inconnu. Les lignes conservent leur propre légende."
+  "environment.profiles.previewSurfaceColors": "Carrés : vert = lumière vive, bleu-vert = pénombre perçue clairement, violet = obscurité perçue clairement, gris clair = vision en niveaux de gris, orange = perception dégradée, gris = résultat inconnu. Les lignes conservent leur propre légende.",
+  "environment.profiles.playerSummary": "Synthèse de mes personnages",
+  "environment.profiles.playerFocus": "Personnage consulté",
+  "environment.profiles.playerAll": "Tous mes personnages",
+  "environment.profiles.playerSelectOwn": "Sélectionnez un seul de vos personnages visibles sur la carte.",
+  "environment.profiles.playerFocusHelp": "La sélection concerne uniquement cet affichage. Elle ne modifie ni la vision réelle, ni les permissions, ni Smoke & Spectre. Seuls le profil de base et les conditions autorisées sont affichés ; les effets temporaires privés ne sont pas déduits."
 }

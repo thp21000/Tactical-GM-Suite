@@ -59,7 +59,7 @@ export function setupVisionPreviewBackground(){
     const observer=snapshot?.gm?snapshot.tokens.find(t=>t.id===wanted.token&&t.visible):undefined;
     const data=snapshot?.gm?snapshot.scene:null;
     const input=observer&&data?{system,profile:observer.profile,observer:observer.position,observerRotation:observer.rotation,observerConditions:observer.conditions,magicalDarkness:false,...data}:null;
-    const lines=input&&observer?buildVisionPreview(input,observer.id,snapshot!.tokens):[];
+    const lines=input&&observer&&snapshot?.gm?buildVisionPreview(input,observer.id,snapshot.tokens):[];
     // Cache one surface; unrelated target movements can update rays without resampling terrain.
     const key=wanted.surface&&input?JSON.stringify(input):"";
     if(key!==surfaceKey){surfaceCache=key&&input?buildVisionSurface(input):{size:0,samples:[]};occlusionCache=key&&input?buildOcclusionOutline(input):null;surfaceKey=key;}

@@ -9,7 +9,8 @@ import type {VisionSystem} from "./environmentModel";
 import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visionConditionModel";
 import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,type VisionProfile,type VisionField,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
-import {readVisionSnapshot,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
+import {readVisionSnapshot,playerVisionCards,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
+import {playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "./playerVisionModel";
 import {parseVisionPreview,VISION_PREVIEW_KEY} from "./visionPreviewModel";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
 export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:boolean;system:VisionSystem}){
@@ -18,12 +19,14 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const [draft,setDraft]=useState<VisionProfile|null>(null),[ambientDraft,setAmbientDraft]=useState<RulesAmbient>("auto");
  const [status,setStatus]=useState(""),[busy,setBusy]=useState(false),[magic,setMagic]=useState(false),[seeInvisible,setSeeInvisible]=useState(false),[applyConcealment,setApplyConcealment]=useState(false);
  const [showOverview,setShowOverview]=useState(false),[ignoreZoneDarkness,setIgnoreZoneDarkness]=useState(false);
+ const [playerFocus,setPlayerFocus]=useState("");
  const [previewToken,setPreviewToken]=useState(""),[previewSurface,setPreviewSurface]=useState(false);
  const epoch=useRef(0),editing=useRef<{id:string;profile:VisionProfile}|null>(null),refreshRef=useRef<()=>void>(()=>{});
  const roleRef=useRef(gm);roleRef.current=gm;
  useEffect(()=>{
-  setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setStatus("");
+  setSnapshot(null);setPlayerFocus("");setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setStatus("");
   if(!obr.isAvailable||!obr.isReady)return;
+  let playerIdentity="",cardSignature="";
   let live=true,rev=0,timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false;
   const refresh=()=>{
    dirty=true;if(running)return;if(timer!==undefined)clearTimeout(timer);
@@ -32,14 +35,25 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   const flush=async()=>{
    if(!live||running||!dirty)return;dirty=false;running=true;
    const scene=epoch.current,room=OBR.room.id,request=++rev,current=()=>live&&scene===epoch.current&&room===OBR.room.id&&request===rev;
-   try{const next=await readVisionSnapshot(system,current);if(current())setSnapshot(next&&next.gm===roleRef.current?next:null);}
+   try{
+    const next=await readVisionSnapshot(system,current);
+    if(current()){
+     if(next&&!next.gm){playerIdentity=next.playerId;cardSignature=JSON.stringify(next.tokens.map(({nativeSignal,...card})=>card));}
+     setSnapshot(next&&next.gm===roleRef.current?next:null);
+    }
+   }
    catch{if(current()){setSnapshot(null);setStatus("error");}}
    finally{running=false;if(dirty&&live)refresh();}
   };
-  const reset=()=>{epoch.current++;rev++;setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);refresh();};
+  const reset=()=>{epoch.current++;rev++;playerIdentity="";cardSignature="";setPlayerFocus("");setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);refresh();};
   let playerRole:string|undefined,playerId:string|undefined;
   let localSeen="";
-  const offs=[OBR.scene.local.onChange(items=>{const sig=localFogSignature(items);if(sig!==localSeen){localSeen=sig;refresh();}}),subscribeSceneReady(reset),subscribeSceneMetadata(refresh),subscribeSceneItems(refresh),OBR.scene.grid.onChange(refresh),subscribePlayerChange(player=>{if(player.role!==playerRole||player.id!==playerId){playerRole=player.role;playerId=player.id;reset();}})];
+  const offs=[OBR.scene.local.onChange(items=>{const sig=localFogSignature(items);if(sig!==localSeen){localSeen=sig;refresh();}}),subscribeSceneReady(reset),subscribeSceneMetadata(refresh),subscribeSceneItems(items=>{
+   if(gm){refresh();return;}
+   if(!playerIdentity){rev++;setSnapshot(null);refresh();return;}
+   const next=JSON.stringify(playerVisionCards(items,playerIdentity,system));
+   if(next!==cardSignature){cardSignature=next;rev++;setSnapshot(null);refresh();}
+  }),OBR.scene.grid.onChange(refresh),subscribePlayerChange(player=>{if(player.role!==playerRole||player.id!==playerId){playerRole=player.role;playerId=player.id;reset();}})];
   refreshRef.current=refresh;refresh();
   return()=>{live=false;epoch.current++;rev++;if(timer!==undefined)clearTimeout(timer);offs.forEach(off=>off());refreshRef.current=()=>{};};
  },[obr.isAvailable,obr.isReady,gm,system]);
@@ -51,7 +65,17 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   return()=>{window.removeEventListener("storage",onStorage);off();};
  },[gm,obr.isAvailable,obr.isReady]);
  const scene=gm&&snapshot?.gm?snapshot.scene:null;
- const tokens=snapshot&&snapshot.gm===gm?snapshot.tokens:[];
+ const tokens=gm&&snapshot?.gm?snapshot.tokens:[];
+ const playerTokens=!gm&&snapshot&&!snapshot.gm?snapshot.tokens:[];
+ const activePlayerId=playerVisionFocus(playerTokens,playerFocus);
+ const playerSummary=summarizePlayerVision(playerTokens,system);
+ const choosePlayerMap=async()=>{const generation=epoch.current,room=OBR.room.id;try{
+  const selection=await OBR.player.getSelection();
+  if(generation!==epoch.current||room!==OBR.room.id||roleRef.current)return;
+  const id=playerVisionMapFocus(playerTokens,selection);if(id){setPlayerFocus(id);setStatus("");}else setStatus("playerSelectOwn");
+ }catch{setStatus("error");}};
+ // Focus never grants access; it is intersected with the current allowed cards on every render.
+ useEffect(()=>{if(playerFocus&&snapshot&&!snapshot.gm&&!playerTokens.some(t=>t.id===playerFocus))setPlayerFocus("");},[playerFocus,snapshot,playerTokens]);
  const source=tokens.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
  const togglePreview=(id:string,surface=previewSurface)=>{if(!gm||!scene)return;try{if(id){localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id,...(surface?{surface:true}:{})}));}else localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewToken(id);setPreviewSurface(!!id&&surface);}catch{setStatus("error");}};
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
@@ -86,7 +110,16 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const conditionLabels=(ids:string[])=>ids.length?ids.map(id=>tr("conditions."+id)).join(", "):tr("noConditions");
  return <section className="core-ws-surface core-ws-section">
   <h2><Eye size={16} aria-hidden="true"/>{tr("title")}</h2>
-  {!gm?<><p>{tr("own")}</p>{!snapshot?<p role="status">{t("environment.loading")}</p>:!tokens.length?<p>{tr("noOwn")}</p>:tokens.map(token=>{
+  {!gm?<><p>{tr("own")}</p>{!snapshot?<p role="status">{t("environment.loading")}</p>:!playerTokens.length?<p>{tr("noOwn")}</p>:<>
+   <div className="env-item"><strong>{tr("playerSummary")} ({playerSummary.total})</strong><dl>
+    <dt>{tr("knownBlind")}</dt><dd>{playerSummary.blind}</dd>
+    <dt>{tr("knownDazzled")}</dt><dd>{playerSummary.dazzled}</dd>
+    <dt>{tr("knownNoPenalty")}</dt><dd>{playerSummary.noKnownPenalty}</dd>
+    <dt>{tr("native.detected")}</dt><dd>{playerSummary.localLightDetected}</dd>
+    <dt>{tr("native.unknown")}</dt><dd>{playerSummary.localLightUnknown}</dd>
+   </dl></div>
+   {playerTokens.length>1&&<><label>{tr("playerFocus")} <select value={activePlayerId} onChange={e=>{setPlayerFocus(e.target.value);setStatus("");}}><option value="">{tr("playerAll")}</option>{playerTokens.map(token=><option key={token.id} value={token.id}>{token.name}</option>)}</select></label><button type="button" onClick={()=>void choosePlayerMap()}><MousePointer2 size={14}/>{tr("selected")}</button></>}
+   {playerTokens.filter(token=>!activePlayerId||token.id===activePlayerId).map(token=>{
    const known=effectiveVisionProfile(token.profile,token.conditions,system);
    return <div className="env-item" key={token.id}><strong>{token.name}</strong><dl>
     <dt>{t("environment.sense")}</dt><dd>{t("environment.sense."+token.profile.sense)}{system==="DND5E"&&token.profile.sense==="darkvision"?" · "+token.profile.range+" "+t("environment.lights."+token.profile.unit):""}</dd>
@@ -95,7 +128,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     <dt>{tr("statEffects")}</dt><dd>{conditionLabels(known.state.ids)}</dd>
     <dt>{tr("nativeSignal")}</dt><dd>{tr("native."+token.nativeSignal)}</dd>
    </dl></div>;
-  })}<p className="core-ws-muted">{tr("playerNativeHelp")}</p></>:<>
+  })}<p className="core-ws-muted">{tr("playerFocusHelp")}</p></>}<p className="core-ws-muted">{tr("playerNativeHelp")}</p></>:<>
    <p>{tr("help")}</p>
    {!scene?<p>{t("environment.render.noScene")}</p>:<>
     <label>{tr("ambient")} <select value={ambientDraft} onChange={e=>setAmbientDraft(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?tr(x):light(x)}</option>)}</select></label>

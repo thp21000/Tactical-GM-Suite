@@ -3930,5 +3930,10 @@
   "environment.profiles.previewColors": "Blue: geometric field · Purple outline: estimated occlusion limits · Green: clear vision · Orange: impaired perception · Red: blocked · Gray: unknown.",
   "environment.profiles.previewSurface": "Show estimated perception area",
   "environment.profiles.previewSurfaceHelp": "Grid of 16 × 16 centers, refined around detected transitions (up to 448 evaluations). The purple outline stops at walls and blocking darkness on sampled rays; omitted when walls are unknown. The outline does not account for illumination. Small sources and openings may still be missed. This is not a fog mask.",
-  "environment.profiles.previewSurfaceColors": "Squares: green = bright light, teal = clearly perceived dim light, purple = clearly perceived darkness, light gray = grayscale vision, orange = impaired perception, gray = unknown. Lines retain their own legend."
+  "environment.profiles.previewSurfaceColors": "Squares: green = bright light, teal = clearly perceived dim light, purple = clearly perceived darkness, light gray = grayscale vision, orange = impaired perception, gray = unknown. Lines retain their own legend.",
+  "environment.profiles.playerSummary": "My characters overview",
+  "environment.profiles.playerFocus": "Character in focus",
+  "environment.profiles.playerAll": "All my characters",
+  "environment.profiles.playerSelectOwn": "Select exactly one of your visible characters on the map.",
+  "environment.profiles.playerFocusHelp": "Selection affects this display only. It does not change actual sight, permissions or Smoke & Spectre. Only the base profile and authorized conditions are shown; private temporary effects are not inferred."
 }

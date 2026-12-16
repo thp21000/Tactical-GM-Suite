@@ -842,3 +842,33 @@ test("adaptive perception samples refine detected lighting transitions and stay 
  assert.ok(surface.samples.some(s=>s.color==="bright"));
  assert.ok(surface.samples.every(s=>s.color===(s.point.x>=0?"dim":"bright")));
 });
+
+import {playerVisionCard,playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "../src/features/environment/playerVisionModel.ts";
+test("player vision projection uses an allowlist and never returns private temporary links or geometry",()=>{
+ const profile={...defaultVision(),sense:"darkvision",field:{angle:90,offset:0,limit:{value:20,unit:"feet"}},temporary:{sense:"greaterDarkvision",range:60,unit:"feet",conditionInstanceId:"private-link"},extra:"secret"};
+ const card=playerVisionCard("own","Own",profile,[{id:"private-instance",conditionId:"dazzled"},{id:"other",conditionId:"unrelated"}],"PF2E");
+ assert.deepEqual(Object.keys(card).sort(),["conditions","id","name","profile"]);
+ assert.equal(card.profile.temporary,undefined);
+ assert.equal(card.profile.extra,undefined);
+ assert.equal(card.profile.sense,"darkvision");
+ assert.deepEqual(card.conditions,[{id:"dazzled",conditionId:"dazzled"}]);
+ assert.ok(!JSON.stringify(card).includes("private"));
+ assert.deepEqual(card.profile.field,profile.field);
+});
+test("player focus never selects unassigned characters and supports multiple characters",()=>{
+ const cards=[{id:"a"},{id:"b"}];
+ assert.equal(playerVisionFocus(cards,""),"");
+ assert.equal(playerVisionFocus(cards,"b"),"b");
+ assert.equal(playerVisionFocus(cards,"enemy"),"");
+ assert.equal(playerVisionFocus([{id:"a"}],"b"),"a");
+ assert.equal(playerVisionFocus([],"a"),"");
+ assert.equal(playerVisionMapFocus(cards,["enemy"]),"");
+ assert.equal(playerVisionMapFocus(cards,["a","b"]),"");
+ assert.equal(playerVisionMapFocus(cards,["a"]),"a");
+});
+test("player overview distinguishes known penalties and local native light signals",()=>{
+ const a=playerVisionCard("a","A",defaultVision(),[],"PF2E");
+ const b=playerVisionCard("b","B",defaultVision(),[{id:"x",conditionId:"dazzled"}],"PF2E");
+ const c=playerVisionCard("c","C",{...defaultVision(),blinded:true},[],"PF2E");
+ assert.deepEqual(summarizePlayerVision([{...a,nativeSignal:"detected"},{...b,nativeSignal:"unknown"},{...c,nativeSignal:"notDetected"}],"PF2E"),{total:3,blind:1,dazzled:1,noKnownPenalty:1,localLightDetected:1,localLightUnknown:1});
+});
