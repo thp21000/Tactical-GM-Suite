@@ -1,3 +1,4 @@
+import {isPaused,renderPolicy} from "./environmentSafetyModel";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -30,7 +31,7 @@ export function setupEnvironmentFxBackground(){
      cached={scene,room,meta,rawDpi};
     }
     const {meta,rawDpi}=cached;
-    const quality=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
+    const quality=renderPolicy(readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off",isPaused(meta),false).fx;
     const reduced=media.matches||localStorage.getItem(LOCAL_FX_REDUCE)==="1";
     const zones=parseZones(meta[ZONE_SCENE_KEY]),event=parseEvent(meta[FX_EVENT_KEY]);
     const now=Date.now(),phase=eventTime(event,now),active=quality!=="off"&&!reduced&&phase.active?event:null;
@@ -53,7 +54,7 @@ export function setupEnvironmentFxBackground(){
    finally{running=false;if(dirty){if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;void flush();},80);}}
   };
   subscribeSceneReady(()=>{epoch++;seen="";signature="";schedule();});
-  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[FX_EVENT_KEY]??null]);if(next!==seen){seen=next;schedule();}});
+  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[FX_EVENT_KEY]??null,isPaused(meta)]);if(next!==seen){seen=next;schedule();}});
   OBR.scene.grid.onChange(()=>schedule());
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY||e.key===LOCAL_FX_REDUCE)schedule();});
   media.addEventListener("change",()=>schedule());schedule();

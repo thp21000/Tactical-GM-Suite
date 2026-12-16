@@ -430,3 +430,23 @@ test("oversized raw wall geometry fails closed before segment expansion",()=>{
  assert.equal(sharedWallSegments([wall]),null);
  assert.deepEqual(sharedWallSegments([{...wall,visible:false}]),[]);
 });
+
+import {PAUSE_KEY,parsePause,isPaused,renderPolicy,serialExecutor} from "../src/features/environment/environmentSafetyModel.ts";
+test("scene pause preserves underlying environment and rules while stopping all rendering",()=>{
+ const meta={[PAUSE_KEY]:{v:1,paused:true}};
+ assert.equal(isPaused(meta),true);
+ assert.equal(parsePause({v:1,paused:"true"}),null);
+ assert.equal(isPaused({}),false);
+ assert.deepEqual(renderPolicy("high",true,false),{weather:"off",solar:false,fx:"off",animate:false});
+ assert.deepEqual(renderPolicy("medium",false,true),{weather:"off",solar:true,fx:"medium",animate:false});
+ assert.deepEqual(renderPolicy("medium",false,false),{weather:"medium",solar:true,fx:"medium",animate:true});
+ assert.equal(effectiveEnvironment(meta).solar.mode,"off");
+ assert.doesNotThrow(()=>validateEnvironmentScene(meta,[]));
+ assert.throws(()=>validateEnvironmentScene({[PAUSE_KEY]:{v:1,paused:1}},[]),/invalid/);
+});
+test("scene write executor serializes tasks and recovers after rejection",async()=>{
+ const run=serialExecutor(),order=[];let release;
+ const first=run(async()=>{order.push("start");await new Promise(r=>release=r);order.push("end");throw Error("failed");});
+ const second=run(async()=>{order.push("next");return 2;});
+ await Promise.resolve();assert.deepEqual(order,["start"]);release();await assert.rejects(first,/failed/);assert.equal(await second,2);assert.deepEqual(order,["start","end","next"]);
+});

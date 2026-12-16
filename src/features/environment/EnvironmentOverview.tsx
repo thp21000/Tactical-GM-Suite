@@ -1,3 +1,7 @@
+import {Pause,Play} from "lucide-react";
+import {useRef} from "react";
+import {PAUSE_KEY,isPaused} from "./environmentSafetyModel";
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import {useEffect,useState} from "react";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {CloudSun,Sun,Eye,Layers,Lightbulb,Timer} from "lucide-react";
@@ -12,6 +16,7 @@ import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
 export function EnvironmentOverview({obr,gm}:{obr:ObrReadyState;gm:boolean}){
  const {t}=useI18n();
  const [meta,setMeta]=useState<Metadata|null>(null),[failed,setFailed]=useState(false),[now,setNow]=useState(Date.now);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(false);const epoch=useRef(0),lock=useRef(false),role=useRef(gm);role.current=gm;
  useEffect(()=>{
   setMeta(null);setFailed(false);
   if(!obr.isAvailable||!obr.isReady)return;
@@ -23,16 +28,26 @@ export function EnvironmentOverview({obr,gm}:{obr:ObrReadyState;gm:boolean}){
    try{const ok=await OBR.scene.isReady();if(!current())return;ready=ok;if(!ok){setMeta(null);return;}const value=await OBR.scene.getMetadata();if(current())publish(value);}
    catch{if(current()){setMeta(null);setFailed(true);}}
   };
-  const offReady=subscribeSceneReady(()=>{rev++;ready=false;latest=null;expiry.clear();setMeta(null);void load();});
+  const offReady=subscribeSceneReady(()=>{epoch.current++;rev++;ready=false;latest=null;expiry.clear();setMeta(null);void load();});
   const offMeta=subscribeSceneMetadata(value=>{if(live&&ready){rev++;publish(value);}});
-  void load();return()=>{live=false;rev++;expiry.clear();offReady();offMeta();};
+  void load();return()=>{live=false;epoch.current++;rev++;expiry.clear();offReady();offMeta();};
  },[obr.isAvailable,obr.isReady,gm]);
  if(!meta)return <section className="core-ws-surface"><p role="status">{t(failed?"environment.render.error":"environment.ui.sceneUnavailable")}</p></section>;
+ const paused=isPaused(meta);
+ const togglePause=async()=>{
+  if(!gm||lock.current)return;const generation=epoch.current,room=OBR.room.id,current=()=>role.current&&epoch.current===generation&&room===OBR.room.id;
+  lock.current=true;setBusy(true);setError(false);
+  try{const ok=await commitEnvironmentScene({[PAUSE_KEY]:meta[PAUSE_KEY]},{[PAUSE_KEY]:{v:1,paused:!paused}},current);if(current()&&!ok)setError(true);}
+  catch{if(current())setError(true);}finally{lock.current=false;setBusy(false);}
+ };
  const {weather,solar,ambient,context}=effectiveEnvironment(meta,now);
  const grade=solar.mode==="manual"?deriveSolar(solar):solar.mode==="auto"?solar.grade:null;
  const solarText=grade?t("environment.phase."+grade.phase)+" · "+Math.round(grade.brightness*100)+" %":t(solar.mode==="off"?"environment.solar.off":"environment.unknown");
  return <section className="core-ws-surface core-ws-section env-overview">
   <h2><CloudSun size={16} aria-hidden="true"/>{t("environment.ui.current")}</h2>
+  {paused&&<p role="status" className="env-status"><Pause size={14}/>{t("environment.safety.paused")}</p>}
+  {gm&&<button type="button" className="env-primary" disabled={busy} onClick={()=>void togglePause()}>{paused?<Play size={14}/>:<Pause size={14}/>} {t(paused?"environment.safety.resume":"environment.safety.pause")}</button>}
+  {error&&<p role="alert">{t("environment.render.error")}</p>}
   {context&&<p className="env-status"><Timer size={14} aria-hidden="true"/>{t("environment.context.active")} : <strong>{t("environment.context."+context.slot)}</strong></p>}
   <div className="env-summary-grid">
    <div><span><CloudSun size={14} aria-hidden="true"/>{t("environment.weather")}</span><strong>{weather.kinds.filter(k=>(weather.levels?.[k]??weather.intensity)>0).map(k=>t("environment.render.kind."+k)).join(", ")||t("environment.none")}</strong><small>{t(weather.auto?"environment.ui.automatic":"environment.ui.manual")}</small></div>
@@ -40,6 +55,6 @@ export function EnvironmentOverview({obr,gm}:{obr:ObrReadyState;gm:boolean}){
    <div><span><Eye size={14} aria-hidden="true"/>{t("environment.profiles.ambient")}</span><strong>{ambient==="auto"?(grade?t("environment.light."+(grade.phase==="day"?"bright":grade.phase==="dawn"||grade.phase==="dusk"?"dim":"dark")):t("environment.unknown")):t("environment.light."+ambient)}</strong><small>{t("environment.ui.zoneOverrides")}</small></div>
    {gm&&<div><span><Layers size={14} aria-hidden="true"/>{t("environment.ui.map")}</span><strong>{parseZones(meta[ZONE_SCENE_KEY]).zones.filter(z=>z.enabled).length} {t("environment.ui.zoneCount")}</strong><small><Lightbulb size={12} aria-hidden="true"/>{parseLights(meta[LIGHT_SCENE_KEY]).lights.filter(l=>l.enabled).length} {t("environment.ui.lightCount")}</small></div>}
   </div>
-  <p>{t("environment.ui.sceneSummaryHelp")}</p>
+  <p>{t("environment.ui.sceneSummaryHelp")}</p>{gm&&<small>{t("environment.safety.pauseHelp")}</small>}
  </section>;
 }

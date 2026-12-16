@@ -1,3 +1,5 @@
+import {isPaused,renderPolicy} from "./environmentSafetyModel";
+import {reducedMotion,watchMotion,cleanupRender} from "./environmentLocalSafety";
 import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -16,10 +18,11 @@ export function setupEnvironmentBackground(){
   const quality=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
   const queue=createRenderQueue(async(valid,pending)=>{
    const room=OBR.room.id,scene=epoch,current=()=>valid()&&scene===epoch&&room===OBR.room.id;
+   try{
    if(!current()||!await OBR.scene.isReady()||!current())return;
    const metadata=await OBR.scene.getMetadata();if(!current())return;
    expiry.update(metadata);
-   const {frame:target,zones,weatherKey}=renderEnvironment(metadata),q=quality();
+   const {frame:target,zones,weatherKey}=renderEnvironment(metadata),q=renderPolicy(quality(),isPaused(metadata),reducedMotion()).weather;
    const rawDpi=q==="off"?150:await OBR.scene.grid.getDpi();if(!current())return;
    const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
    const next=JSON.stringify([scene,room,q,q==="off"?null:[weatherKey,dpi]]);if(next===signature)return;
@@ -41,15 +44,16 @@ export function setupEnvironmentBackground(){
     if(!current())return;frame=target;frameScope=scope;
    }
    if(current())signature=next;
+   }catch(error){signature="";frameScope="";frame=[];await cleanupRender("localWeather",current);throw error;}
   },error=>{signature="";console.warn("[TGM Environment]",error);});
   const expiry=createContextExpiry(()=>queue.schedule());
   subscribeSceneReady(()=>{queue.invalidate();expiry.clear();epoch++;signature="";frameScope="";frame=[];seen="";queue.schedule();});
   subscribeSceneMetadata(meta=>{
-   expiry.update(meta);const next=renderEnvironment(meta).weatherKey;
-   if(next!==seen){seen=next;if(quality()!=="off")queue.schedule();}
+   expiry.update(meta);const next=JSON.stringify([isPaused(meta),renderEnvironment(meta).weatherKey]);
+   if(next!==seen){seen=next;if(quality()!=="off")queue.schedule(true);}
   });
   OBR.scene.grid.onChange(()=>{if(quality()!=="off")queue.schedule();});
   window.addEventListener("storage",e=>{if(e.key===null||e.key===LOCAL_WEATHER_KEY||e.key===STORAGE_KEYS.PREFERENCES){const q=quality();if(q!==qualitySeen){qualitySeen=q;queue.schedule(true);}}});
-  qualitySeen=quality();queue.schedule();
+  watchMotion(()=>queue.schedule(true));qualitySeen=quality();queue.schedule();
  });
 }

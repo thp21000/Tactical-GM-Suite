@@ -3663,7 +3663,7 @@
   "environment.fx.inactive": "No active event",
   "environment.fx.saved": "Event saved",
   "environment.fx.error": "Unable to save event (scene changed, quota or invalid configuration).",
-  "environment.fx.reduce": "Reduce animations for these graphics (static fluids, events disabled)",
+  "environment.fx.reduce": "Reduce motion: animated weather and events hidden, static lights and fluids.",
   "environment.fx.note": "Decorative effects only, below fog of war. Filters are color overlays, not map color grading. Heat is a shimmer without image distortion. Fluids follow zone boundaries and a uniform direction, not physical simulation. One active event per scene, maximum 60 seconds. Quality and reduced motion settings are local.",
   "environment.fx.systemReduce": "System reduced motion preference is active.",
   "environment.fx.disabledZone": "Zone disabled or missing: event not rendered.",
@@ -3764,5 +3764,9 @@
   "environment.ui.localTitle": "Display on this device",
   "environment.ui.localHelp": "These settings do not change the scene or other players’ display.",
   "environment.ui.qualityOff": "Weather, lighting and decorative effects are disabled on this device.",
-  "environment.ui.saveBeforeTab": "Save changes before switching sections."
+  "environment.ui.saveBeforeTab": "Save changes before switching sections.",
+  "environment.safety.pause": "Pause scene effects",
+  "environment.safety.resume": "Resume scene effects",
+  "environment.safety.paused": "Scene effects paused",
+  "environment.safety.pauseHelp": "Visual pause for all players: Calendar, vision rules and settings are preserved. Temporary events still expire."
 }

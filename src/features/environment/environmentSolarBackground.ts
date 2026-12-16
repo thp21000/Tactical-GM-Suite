@@ -1,3 +1,5 @@
+import {isPaused} from "./environmentSafetyModel";
+import {reducedMotion,watchMotion,cleanupRender} from "./environmentLocalSafety";
 import OBR,{type Item,type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -25,6 +27,7 @@ export function setupEnvironmentSolarBackground(){
   let wasRequested=requested();
   const queue=createRenderQueue(async(valid,pending)=>{
    const scene=epoch,room=OBR.room.id,scope=JSON.stringify([scene,room]),current=()=>valid()&&scene===epoch&&room===OBR.room.id;
+   try{
    if(!current()||!await OBR.scene.isReady()||!current())return;
    // Event payloads are authoritative snapshots within this scene. The
    // fallback read never overwrites a newer event received during the await.
@@ -33,7 +36,8 @@ export function setupEnvironmentSolarBackground(){
    expiry.update(sceneMeta);
    const {grade,zones}=renderEnvironment(sceneMeta);
    lightState=parseLights(sceneMeta[LIGHT_SCENE_KEY]);
-   const wanted=requested()&&(grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
+   const animate=!reducedMotion();
+   const wanted=requested()&&!isPaused(sceneMeta)&&(grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
    let protectedMode=false,enabled=false,lights:ReturnType<typeof resolveSceneLights>["sources"]=[];
    if(wanted){
     const [items,walls,fog]=await Promise.all([shared??OBR.scene.items.getItems().catch(()=>null),local??readFogItems(),filled??readFogFilled()]);
@@ -44,7 +48,7 @@ export function setupEnvironmentSolarBackground(){
     enabled=signals.known;
     if(enabled&&lightState.lights.some(l=>l.enabled&&l.intensity>0)){
      if(!grid){const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return;grid??={dpi,raw:scale.raw};}
-     lights=resolveSceneLights(lightState,shared??[],grid.dpi,grid.raw,local).sources;
+     lights=resolveSceneLights(lightState,shared??[],grid.dpi,grid.raw,local).sources.map(l=>animate?l:{...l,animation:"steady" as const});
     }
    }
    const target=enabled?grade:null;
@@ -53,7 +57,7 @@ export function setupEnvironmentSolarBackground(){
    signature="";
    const modeScope=JSON.stringify([scope,protectedMode]);
    // Switching fog mode must never interpolate using the old post-process.
-   if(enabled&&target&&frame&&frameScope===modeScope&&gradeKey(frame)!==gradeKey(target)){
+   if(animate&&enabled&&target&&frame&&frameScope===modeScope&&gradeKey(frame)!==gradeKey(target)){
     const start=frame;
     for(let i=1;i<=6;i++){
      if(!current())return;const intermediate=blendSolar(start,target,i/6);
@@ -68,6 +72,7 @@ export function setupEnvironmentSolarBackground(){
     if(!current())return;frame=target;frameScope=modeScope;
    }
    if(current())signature=next;
+   }catch(error){signature="";frame=null;frameScope="";await cleanupRender("localSolar",current);throw error;}
   },error=>{signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);});
   const render=()=>queue.schedule();
   const sync=()=>{
@@ -97,9 +102,9 @@ export function setupEnvironmentSolarBackground(){
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
    const raw=JSON.stringify(meta[SOLAR_SCENE_KEY]??null);if(raw!==seen){seen=raw;sync();}
-   const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),hard=f!==fogMode;fogMode=f;
+   const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta)]),hard=mode!==fogMode;fogMode=mode;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
-   const next=JSON.stringify([renderEnvironment(meta).solarKey,lightState,f]);
+   const next=JSON.stringify([renderEnvironment(meta).solarKey,lightState,mode]);
    if(next!==renderSeen){renderSeen=next;if(requested())queue.schedule(hard);}
   });
   subscribeSceneItems(items=>{
@@ -117,6 +122,6 @@ export function setupEnvironmentSolarBackground(){
   subscribePlayerChange(player=>{if(player.role!==role){role=player.role;shared=null;local=null;filled=null;grid=null;queue.schedule(true);sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});
   window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=requested();if(next!==wasRequested){wasRequested=next;queue.schedule(true);}sync();}});
-  render();sync();
+  watchMotion(()=>queue.schedule(true));render();sync();
  });
 }

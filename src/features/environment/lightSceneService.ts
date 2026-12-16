@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{isWall,type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
@@ -14,8 +15,7 @@ export async function writeLights(current:()=>boolean,change:(old:LightScene)=>L
  const fresh=await OBR.scene.getMetadata();
  if(!current()||JSON.stringify(fresh[LIGHT_SCENE_KEY])!==JSON.stringify(raw))return null;
  if(jsonBytes({...fresh,[LIGHT_SCENE_KEY]:value})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
- await OBR.scene.setMetadata({[LIGHT_SCENE_KEY]:value});
- return current()?value:null;
+ return await commitEnvironmentScene({[LIGHT_SCENE_KEY]:raw},{[LIGHT_SCENE_KEY]:value},current)?value:null;
 }
 export function selectedVisibleToken(items:Item[],selection:string[]|undefined){
  return selection?.length===1?items.find(i=>i.id===selection[0]&&i.visible===true&&isSupportedTacticalTokenItem(i)):undefined;

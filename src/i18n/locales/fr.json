@@ -3663,7 +3663,7 @@
   "environment.fx.inactive": "Aucun événement actif",
   "environment.fx.saved": "Événement enregistré",
   "environment.fx.error": "Impossible d’enregistrer l’événement (scène modifiée, quota ou configuration invalide).",
-  "environment.fx.reduce": "Réduire les animations de ce module graphique (fluides statiques, événements désactivés)",
+  "environment.fx.reduce": "Réduire les animations : météo animée et événements masqués, lumières et fluides statiques.",
   "environment.fx.note": "Effets uniquement décoratifs, sous le brouillard de guerre. Les filtres sont des voiles colorés, pas des corrections de couleur de la carte. La chaleur est un miroitement sans distorsion de l’image. Les fluides suivent les contours des zones et une direction uniforme, sans simulation physique. Un événement actif par scène, durée maximale 60 s. Les réglages de qualité et de réduction des animations restent locaux.",
   "environment.fx.systemReduce": "La préférence système de réduction des animations est active.",
   "environment.fx.disabledZone": "Zone désactivée ou absente : événement non rendu.",
@@ -3764,5 +3764,9 @@
   "environment.ui.localTitle": "Affichage sur cet appareil",
   "environment.ui.localHelp": "Ces réglages ne changent pas la scène ni l’affichage des autres joueurs.",
   "environment.ui.qualityOff": "Météo, éclairage et effets décoratifs désactivés sur cet appareil.",
-  "environment.ui.saveBeforeTab": "Enregistrez les modifications avant de changer d’onglet."
+  "environment.ui.saveBeforeTab": "Enregistrez les modifications avant de changer d’onglet.",
+  "environment.safety.pause": "Mettre les effets en pause",
+  "environment.safety.resume": "Reprendre les effets",
+  "environment.safety.paused": "Effets de scène en pause",
+  "environment.safety.pauseHelp": "Pause graphique pour tous les joueurs : le Calendrier, les règles de vision et les réglages sont conservés. Les événements temporaires continuent à expirer."
 }

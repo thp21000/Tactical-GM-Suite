@@ -1,0 +1,18 @@
+import OBR from "@owlbear-rodeo/sdk";
+import {LOCAL_FX_REDUCE} from "./environmentFxModel";
+export function reducedMotion(){
+ return window.matchMedia("(prefers-reduced-motion: reduce)").matches||localStorage.getItem(LOCAL_FX_REDUCE)==="1";
+}
+export function watchMotion(change:()=>void){
+ const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+ media.addEventListener("change",change);
+ window.addEventListener("storage",e=>{if(e.key===null||e.key===LOCAL_FX_REDUCE)change();});
+}
+const prefix="fr.quentin.tactical-gm-suite/environment/";
+export async function cleanupRender(kind:"localWeather"|"localSolar"|"localFx",current:()=>boolean){
+ try{
+  if(!current()||!await OBR.scene.isReady()||!current())return;
+  const key=prefix+kind,items=await OBR.scene.local.getItems(i=>i.metadata[key]!==undefined);
+  if(current()&&items.length)await OBR.scene.local.deleteItems(items.map(i=>i.id));
+ }catch(error){console.warn("[TGM render cleanup]",kind,error);}
+}

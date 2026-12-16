@@ -8,7 +8,7 @@ export const roomKeys={stats:[prefix+"stat-tracker-state",prefix+"stats-room-set
 export const tokenKeys={stats:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment"],range:[prefix+"range-token-profile",prefix+"range-token-profile-dnd5e"],initiative:[prefix+"initiative-profile",prefix+"initiative-visibility"],all:[prefix+"stats-token-link",prefix+"stats-private-note",prefix+"token-player-assignment",prefix+"range-token-profile",prefix+"range-token-profile-dnd5e",prefix+"initiative-profile",prefix+"initiative-visibility",prefix+"boss-profile",prefix+"tavern-npc",...["PF2E","DND5E","GENERIC"].map(system=>prefix+"environment/vision/"+system)]} as const;
 export const sceneWeatherKey=prefix+"calendar/sceneWeather";
 export const sceneInitiativeKey=prefix+"initiative-state";
-export const environmentSceneKeys=[prefix+"environment/weather",prefix+"environment/solar",prefix+"environment/zones",prefix+"environment/lights",prefix+"environment/rulesAmbient",prefix+"environment/fogCompatibility",prefix+"environment/contextConfig"] as const;
+export const environmentSceneKeys=[prefix+"environment/weather",prefix+"environment/solar",prefix+"environment/zones",prefix+"environment/lights",prefix+"environment/rulesAmbient",prefix+"environment/fogCompatibility",prefix+"environment/contextConfig",prefix+"environment/pause"] as const;
 export const sceneKeys={stats:[],range:[],initiative:[sceneInitiativeKey],all:[sceneWeatherKey,sceneInitiativeKey,...environmentSceneKeys]} as const;
 export const uiPrefix=prefix+"ui-v1/";
 export function localKeys(scope:BackupScope,roomId:string){

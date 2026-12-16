@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR from "@owlbear-rodeo/sdk";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {SOLAR_SCENE_KEY,parseSolar,type SolarScene} from "./solarModel";
@@ -12,6 +13,5 @@ export async function writeSolar(current:()=>boolean,change:(old:SolarScene)=>So
  const fresh=await OBR.scene.getMetadata();
  if(!current()||JSON.stringify(fresh[SOLAR_SCENE_KEY])!==JSON.stringify(raw))return null;
  if(jsonBytes({...fresh,[SOLAR_SCENE_KEY]:value})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
- await OBR.scene.setMetadata({[SOLAR_SCENE_KEY]:value});
- return current()?value:null;
+ return await commitEnvironmentScene({[SOLAR_SCENE_KEY]:raw},{[SOLAR_SCENE_KEY]:value},current)?value:null;
 }

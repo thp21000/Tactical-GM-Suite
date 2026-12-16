@@ -1,3 +1,4 @@
+import {PAUSE_KEY,parsePause} from "./environmentSafetyModel.ts";
 import {equalCanonical,parseAmbienceLibrary,ambienceLibraryKey} from "./ambienceModel.ts";
 import {WEATHER_SCENE_KEY,parseWeather} from "./weatherSceneModel.ts";
 import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel.ts";
@@ -8,7 +9,7 @@ import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel.ts";
 import {CONTEXT_CONFIG_KEY,parseContextConfig} from "./contextAmbienceModel.ts";
 export {ambienceLibraryKey,parseAmbienceLibrary};
 export function validateEnvironmentScene(scene:Record<string,unknown>,tokenIds:readonly string[]){
- for(const [key,parse] of [[CONTEXT_CONFIG_KEY,parseContextConfig],[WEATHER_SCENE_KEY,parseWeather],[SOLAR_SCENE_KEY,parseSolar],[ZONE_SCENE_KEY,parseZones],[LIGHT_SCENE_KEY,parseLights],[VISION_AMBIENT_KEY,parseAmbient],[FOG_COMPAT_KEY,parseFogCompatibility]] as const){
+ for(const [key,parse] of [[PAUSE_KEY,parsePause],[CONTEXT_CONFIG_KEY,parseContextConfig],[WEATHER_SCENE_KEY,parseWeather],[SOLAR_SCENE_KEY,parseSolar],[ZONE_SCENE_KEY,parseZones],[LIGHT_SCENE_KEY,parseLights],[VISION_AMBIENT_KEY,parseAmbient],[FOG_COMPAT_KEY,parseFogCompatibility]] as const){
   const value=scene[key];if(value==null)continue;
   if(!equalCanonical(value,parse(value)))throw Error("invalid");
  }

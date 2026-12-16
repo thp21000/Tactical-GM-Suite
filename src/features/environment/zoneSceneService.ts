@@ -1,3 +1,4 @@
+import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR from "@owlbear-rodeo/sdk";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {ZONE_SCENE_KEY,ZONE_BYTES,parseZones,type ZoneScene} from "./zoneModel";
@@ -12,6 +13,5 @@ export async function writeZones(current:()=>boolean,change:(old:ZoneScene)=>Zon
  const fresh=await OBR.scene.getMetadata();
  if(!current()||JSON.stringify(fresh[ZONE_SCENE_KEY])!==JSON.stringify(raw))return null;
  if(jsonBytes({...fresh,[ZONE_SCENE_KEY]:value})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
- await OBR.scene.setMetadata({[ZONE_SCENE_KEY]:value});
- return current()?value:null;
+ return await commitEnvironmentScene({[ZONE_SCENE_KEY]:raw},{[ZONE_SCENE_KEY]:value},current)?value:null;
 }
