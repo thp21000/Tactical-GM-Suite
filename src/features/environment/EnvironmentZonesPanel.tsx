@@ -1,3 +1,5 @@
+import {readZoneTool,writeZoneTool,defaultZoneTool,type ZoneToolSettings} from "./zoneToolSettings";
+import {zoneOperations,zoneCost,MAX_ZONE_SEGMENTS,replaceZoneOperation} from "./zoneModel";
 import {Layers,Pencil,Trash2,ArrowUp,ArrowDown,Save,X} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
@@ -13,6 +15,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
  const [state,setState]=useState<ZoneScene>(emptyZones),[draft,setDraft]=useState<EnvironmentZone|null>(null);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [outlines,setOutlines]=useState(()=>localStorage.getItem(LOCAL_ZONE_OUTLINES)==="1");
+ const [tool,setTool]=useState<ZoneToolSettings>(defaultZoneTool),[operation,setOperation]=useState(0);
  const generation=useRef(0),saved=useRef(""),editBase=useRef<EnvironmentZone|null>(null);
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
@@ -22,6 +25,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
    try{
     const ok=await OBR.scene.isReady();if(!active||ticket!==revision||scene!==generation.current)return;
     setReady(ok);if(!ok)return;
+    setTool(readZoneTool(OBR.room.id));
     const meta=await OBR.scene.getMetadata();if(!active||ticket!==revision||scene!==generation.current)return;
     const next=parseZones(meta[ZONE_SCENE_KEY]),sig=JSON.stringify(next);
     if(sig!==saved.current){saved.current=sig;setState(next);}
@@ -48,14 +52,16 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
   const original=editBase.current;if(!original||original.id!==edited.id){setStatus("conflict");return;}
   void save(old=>old.zones.some(z=>z.id===edited.id&&JSON.stringify(z)===JSON.stringify(original))?{...old,zones:old.zones.map(z=>z.id===edited.id?edited:z)}:null);
  };
+ const changeTool=(change:Partial<ZoneToolSettings>)=>{try{const next={...tool,...change};if(!next.target)next.erase=false;writeZoneTool(OBR.room.id,next);setTool(next);}catch{setStatus("failed");}};
  const toggleOutline=(checked:boolean)=>{try{localStorage.setItem(LOCAL_ZONE_OUTLINES,checked?"1":"0");setOutlines(checked);}catch{setStatus("failed");}};
  return <section className="core-ws-surface core-ws-section">
   <h2><Layers size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   <label><input type="checkbox" checked={outlines} onChange={event=>toggleOutline(event.target.checked)}/> {tr("bounds")}</label>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
+   <div className="env-item"><strong>{tr("drawTarget")}</strong><label>{tr("drawTarget")}<select value={tool.target} onChange={e=>changeTool({target:e.target.value})}><option value="">{tr("newZone")}</option>{state.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{tool.target&&!state.zones.some(z=>z.id===tool.target)&&<option value={tool.target}>{tr("missingTarget")}</option>}</select></label><label><input type="checkbox" checked={tool.erase} disabled={!tool.target} onChange={e=>changeTool({erase:e.target.checked})}/>{tr("erase")}</label><label>{tr("brushRadius")} ({tool.radius} {t("environment.lights.grid")})<input type="range" min={.1} max={4} step={.1} value={tool.radius} onChange={e=>changeTool({radius:e.target.valueAsNumber})}/></label><small>{tr("drawHelp")}</small></div>
    {!state.zones.length&&<p>{tr("empty")}</p>}
    {state.zones.map((zone,i)=><div key={zone.id} className="env-item" data-editing={draft?.id===zone.id}>
-    <div className="env-item-heading"><strong>{i+1}. {zone.name}</strong><small>{tr(zone.shape.k)} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
+    <div className="env-item-heading"><strong>{i+1}. {zone.name}</strong><small>{zoneOperations(zone).length} {tr("operations")} · {zoneCost(zone)}/{MAX_ZONE_SEGMENTS} · {tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
     {draft?.id===zone.id?<>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
@@ -69,10 +75,15 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
       {draft.fx.fluid!=="none"&&<><label>{fxLabel("speed")} <input type="range" min={0} max={200} value={draft.fx.speed} onChange={e=>patchFx({speed:e.target.valueAsNumber})}/> {draft.fx.speed}%</label>
       <label>{fxLabel("direction")} <input type="number" min={0} max={359} step={1} value={Number.isFinite(draft.fx.direction)?draft.fx.direction:""} onChange={e=>patchFx({direction:e.target.valueAsNumber})}/></label></>}
      </>}
+     <EnvironmentDisclosure label={tr("geometry")}>
+      <label>{tr("operation")}<select value={operation} onChange={e=>setOperation(Number(e.target.value))}>{zoneOperations(draft).map((op,i)=><option key={i} value={i}>{i+1}. {tr(op.shape.k)}{op.erase?" – "+tr("erase"):""}</option>)}</select></label>
+      {operation>0&&draft.operations?.[operation-1]&&<><label>{tr("feather")}<input type="number" min={0} max={200} value={draft.operations[operation-1].feather??draft.feather} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n))patch({operations:draft.operations!.map((op,i)=>i===operation-1?{...op,feather:n}:op)});}}/></label><button type="button" className="core-ws-danger" onClick={()=>{patch({operations:draft.operations!.filter((_,i)=>i!==operation-1)});setOperation(0);}}>{tr("removeOperation")}</button></>}
+      {zoneOperations(draft)[operation]?.shape.k==="poly"&&(()=>{const shape=zoneOperations(draft)[operation].shape;if(shape.k!=="poly")return null;return <div className="env-item">{Array.from({length:shape.p.length/2},(_,i)=><div className="core-ws-actions" key={i}><small>{i+1}</small>{([0,1] as const).map(axis=><label key={axis}>{axis===0?"X":"Y"}<input type="number" step={.1} value={shape.p[i*2+axis]} onChange={e=>{const n=e.target.valueAsNumber;if(!Number.isFinite(n))return;const p=[...shape.p];p[i*2+axis]=n;const updated={k:"poly" as const,p};if(operation===0)patch({shape:updated});else patch({operations:draft.operations!.map((op,j)=>j===operation-1?{...op,shape:updated}:op)});}}/></label>)}</div>)}</div>;})()}
+     </EnvironmentDisclosure>
      <label>{tr("feather")} <input type="number" min={0} max={200} step={1} value={Number.isFinite(draft.feather)?draft.feather:""} onChange={e=>patch({feather:e.target.valueAsNumber})}/></label>
      <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={commit}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}><X size={14}/>{t("environment.lights.cancel")}</button></div>
     </>:<div className="core-ws-actions">
-     <button type="button" disabled={busy} onClick={()=>{editBase.current=zone;setDraft({...zone});}}><Pencil size={14}/>{t("environment.lights.edit")}</button>
+     <button type="button" disabled={busy} onClick={()=>{editBase.current=zone;setOperation(0);setDraft({...zone});}}><Pencil size={14}/>{t("environment.lights.edit")}</button>
      <button type="button" disabled={busy||i===0} className="core-ws-icon-button" aria-label={tr("up")} title={tr("up")} onClick={()=>void save(old=>moveZone(old,zone.id,-1))}><ArrowUp size={14}/></button>
      <button type="button" disabled={busy||i===state.zones.length-1} className="core-ws-icon-button" aria-label={tr("down")} title={tr("down")} onClick={()=>void save(old=>moveZone(old,zone.id,1))}><ArrowDown size={14}/></button>
      <button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,zones:old.zones.filter(z=>z.id!==zone.id)}));}}><Trash2 size={14}/>{tr("delete")}</button>

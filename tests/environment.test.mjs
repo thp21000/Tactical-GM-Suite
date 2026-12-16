@@ -483,3 +483,13 @@ test("brush segments have capsule containment and bounded geometry",()=>{
  assert.equal(edited.zones[0].shape.x,200);
  assert.equal(replaceZoneOperation(s,"z",999,s.zones[0].shape),null);
 });
+
+import {createZoneHistory} from "../src/features/environment/zoneHistory.ts";
+import {parseZoneTool} from "../src/features/environment/zoneToolSettings.ts";
+test("zone history only restores an exact drawing snapshot and supports redo",()=>{
+ const h=createZoneHistory(),a=emptyZones(),b=createZone(a,"z","Z",{k:"rect",x:0,y:0,w:10,h:10});
+ h.record(a,b);assert.equal(h.prepare("undo",{...b,zones:[{...b.zones[0],name:"Changed"}]}),null);
+ const undo=h.prepare("undo",b);assert.deepEqual(undo.value,a);assert.equal(h.accept("undo",undo.entry),true);
+ const redo=h.prepare("redo",a);assert.deepEqual(redo.value,b);assert.equal(h.accept("redo",redo.entry),true);h.clear();assert.equal(h.prepare("undo",b),null);
+ assert.deepEqual(parseZoneTool({target:"z",erase:true,radius:999}),{target:"z",erase:true,radius:4});
+});
