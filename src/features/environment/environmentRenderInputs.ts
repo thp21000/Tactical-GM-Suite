@@ -5,6 +5,7 @@ import type {WeatherRenderFrame} from "./weatherRenderFrame.ts";
 import {effectiveEnvironment} from "./contextAmbienceModel.ts";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel.ts";
 import {weatherFrame} from "./weatherRenderFrame.ts";
+import {zoneColorKey} from "./zoneColorGrade.ts";
 import {deriveSolar} from "./solarModel.ts";
 export const weatherMaskGeometryKey=(zones:ZoneScene)=>JSON.stringify(zones.zones.filter(z=>z.enabled&&z.weather!=="inherit").map(z=>[z.shape,z.operations??[],z.feather]));
 export const weatherZoneKey=(zones:ZoneScene)=>JSON.stringify(zones.zones.filter(z=>z.enabled&&z.weather!=="inherit").map(z=>[z.shape,z.operations??[],z.feather,z.weather,z.weatherProfile]));
@@ -18,5 +19,5 @@ export function renderEnvironment(meta:Record<string,unknown>,now=Date.now()){
  const zones=parseZones(meta[ZONE_SCENE_KEY]);
  const frame=weatherFrame(weather);
  const grade=solar.mode==="off"?null:solar.mode==="manual"?deriveSolar(solar):solar.grade??null;
- return {zones,frame,grade,colorGrade:solar.colorGrade,weatherKey:JSON.stringify([frame,weatherZoneKey(zones)]),solarKey:JSON.stringify([gradeKey(grade),solar.colorGrade??null,solarZoneKey(zones)])};
+ return {zones,frame,grade,colorGrade:solar.colorGrade,weatherKey:JSON.stringify([frame,weatherZoneKey(zones)]),solarKey:JSON.stringify([gradeKey(grade),solar.colorGrade??null,solarZoneKey(zones),zoneColorKey(zones)])};
 }

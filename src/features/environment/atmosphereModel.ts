@@ -27,3 +27,13 @@ export function atmosphereShader(a:Atmosphere,i:number,weight:string){
   outColor=c+outColor*(1.0-opacity);
  }}`;
 }
+
+// Portable atmospheric looks, independent of the fluid and filter settings.
+export const ATMOSPHERE_PRESETS:readonly {id:string;atmosphere:Atmosphere}[]=[
+ {id:"enchanted",atmosphere:{kind:"arcaneMist",color:"#a68cff",opacity:35,speed:30,scale:100}},
+ {id:"haunted",atmosphere:{kind:"arcaneMist",color:"#a0bdc9",opacity:45,speed:15,scale:180}},
+ {id:"toxic",atmosphere:{kind:"arcaneMist",color:"#92c951",opacity:45,speed:25,scale:125}},
+ {id:"forge",atmosphere:{kind:"embers",color:"#ffb25e",opacity:45,speed:45,scale:75}},
+ {id:"volcano",atmosphere:{kind:"embers",color:"#ff7040",opacity:55,speed:60,scale:125}},
+ {id:"desert",atmosphere:{kind:"heatHaze",color:"#efbe81",opacity:20,speed:30,scale:150}}
+];

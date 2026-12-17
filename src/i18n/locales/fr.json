@@ -4028,5 +4028,16 @@
   "environment.fx.atmosphere.opacity": "Opacité",
   "environment.fx.atmosphere.speed": "Vitesse",
   "environment.fx.atmosphere.scale": "Échelle",
-  "environment.fx.atmosphereHelp": "Effet décoratif indépendant du fluide et du filtre, limité à la zone peinte. Opacité plafonnée, réduction des mouvements respectée. Le miroitement ne déforme pas l’image de la carte."
+  "environment.fx.atmosphereHelp": "Effet décoratif indépendant du fluide et du filtre, limité à la zone peinte. Opacité plafonnée, réduction des mouvements respectée. Le miroitement ne déforme pas l’image de la carte.",
+  "environment.grade.hue": "Rotation chromatique",
+  "environment.grade.grain": "Grain statique",
+  "environment.grade.zoneTitle": "Correction graphique de la zone",
+  "environment.grade.zoneHelp": "Appliquée après la correction globale, avant le vignettage. La dernière zone peinte prioritaire l’emporte, même avec une correction neutre. Suspendue en mode de protection du brouillard. Aucun effet sur les règles de vision.",
+  "environment.fx.atmospherePreset": "Préréglage atmosphérique",
+  "environment.fx.atmospherePreset.enchanted": "Forêt enchantée",
+  "environment.fx.atmospherePreset.haunted": "Brume spectrale",
+  "environment.fx.atmospherePreset.toxic": "Nuage toxique",
+  "environment.fx.atmospherePreset.forge": "Forge",
+  "environment.fx.atmospherePreset.volcano": "Volcan",
+  "environment.fx.atmospherePreset.desert": "Chaleur désertique"
 }

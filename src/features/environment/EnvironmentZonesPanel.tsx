@@ -13,7 +13,8 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,emptyZones,parseZones,parseZone,moveZone,type ZoneScene,type EnvironmentZone,type ZoneWeather,type ZoneLight,type ZoneRuleLight,type ZoneDarkness} from "./zoneModel";
 import {defaultZoneFx,FLUID_KINDS,FILTER_KINDS,isLiquid,isWeatherWater,supportsFlow,surfaceDefaults,defaultFluidShore,type FluidSurface,type FluidShore,type FluidAppearance,type ZoneFx} from "./environmentFxModel";
-import {ATMOSPHERE_KINDS,defaultAtmosphere,type AtmosphereKind} from "./atmosphereModel";
+import {COLOR_GRADE_PRESETS,defaultColorGrade,type ZoneColorGrade} from "./colorGradeModel";
+import {ATMOSPHERE_KINDS,defaultAtmosphere,ATMOSPHERE_PRESETS,type AtmosphereKind} from "./atmosphereModel";
 import {FLUID_PRESETS,applyFluidPreset,defaultFluidAppearance} from "./fluidPresets";
 import {flowFromBrush,reverseFlow,parseFlowPath} from "./fluidFlowModel";
 import {writeZones} from "./zoneSceneService";
@@ -96,11 +97,21 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
      <label>{tr("ruleLight")} <select value={draft.ruleLight??"inherit"} onChange={e=>patch({ruleLight:e.target.value as ZoneRuleLight})}>{(["inherit","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="inherit"?tr(x):t("environment.light."+x)}</option>)}</select></label>
      <label>{tr("magicDarkness")} <select value={draft.darkness??"inherit"} onChange={e=>patch({darkness:e.target.value==="inherit"?undefined:e.target.value as ZoneDarkness})}><option value="inherit">{tr("inherit")}</option><option value="block">{tr("magicBlock")}</option><option value="clear">{tr("magicClear")}</option></select></label>
      <small>{tr("magicHelp")}</small>
+     <EnvironmentDisclosure label={t("environment.grade.zoneTitle")}>
+      <label><input type="checkbox" checked={!!draft.colorGrade} onChange={e=>patch({colorGrade:e.target.checked?defaultColorGrade():undefined})}/> {t("environment.grade.enable")}</label>
+      {draft.colorGrade&&<>
+       <label>{t("environment.grade.preset")}<select value="" onChange={e=>{const p=COLOR_GRADE_PRESETS.find(p=>p.id===e.target.value);if(p){const {vignette,transitionMs,...grade}=p.grade;patch({colorGrade:grade});}}}><option value="">{t("environment.grade.choose")}</option>{COLOR_GRADE_PRESETS.map(p=><option key={p.id} value={p.id}>{t("environment.grade.preset."+p.id)}</option>)}</select></label>
+       {(["brightness","contrast","saturation","strength","hue","grain"] as const).map(key=><label key={key}>{t("environment.grade."+key)} <input type="range" min={key==="hue"?-180:0} max={key==="brightness"?150:key==="contrast"||key==="saturation"?200:key==="hue"?180:key==="grain"?25:100} step={5} value={draft.colorGrade![key]??0} onChange={e=>patch({colorGrade:{...draft.colorGrade!,[key]:e.target.valueAsNumber} as ZoneColorGrade})}/> {draft.colorGrade![key]??0}{key==="hue"?"°":"%"}</label>)}
+       <label>{t("environment.grade.tint")} <input type="color" value={draft.colorGrade.tint} onChange={e=>patch({colorGrade:{...draft.colorGrade!,tint:e.target.value}})}/></label>
+      </>}
+      <small>{t("environment.grade.zoneHelp")}</small>
+     </EnvironmentDisclosure>
      <label>{fxLabel("fluidPreset")} <select value="" disabled={busy} onChange={e=>{const fx=applyFluidPreset(draft.fx,e.target.value);if(fx)patch({fx});}}><option value="">{fxLabel("chooseFluidPreset")}</option>{FLUID_PRESETS.map(p=><option key={p.id} value={p.id}>{fxLabel("preset."+p.id)}</option>)}</select></label>
      <label>{fxLabel("fluid")} <select value={draft.fx?.fluid??"none"} onChange={e=>{const fluid=e.target.value as ZoneFx["fluid"];patchFx({fluid,surface:undefined,weatherResponse:undefined,flow:undefined,shore:undefined,appearance:undefined});}}>{FLUID_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
      <label>{fxLabel("filter")} <select value={draft.fx?.filter??"none"} onChange={e=>{const filter=e.target.value as ZoneFx["filter"];patchFx({filter,filterStyle:filter==="custom"?{color:"#7090b0",opacity:30}:undefined});}}>{FILTER_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
      {draft.fx?.filterStyle&&<><label>{fxLabel("filterColor")} <input type="color" value={draft.fx.filterStyle.color} onChange={e=>patchFx({filterStyle:{...draft.fx!.filterStyle!,color:e.target.value}})}/></label><label>{fxLabel("filterOpacity")} <input type="range" min={0} max={100} step={5} value={draft.fx.filterStyle.opacity} onChange={e=>patchFx({filterStyle:{...draft.fx!.filterStyle!,opacity:e.target.valueAsNumber}})}/> {draft.fx.filterStyle.opacity}%</label></>}
      <EnvironmentDisclosure label={fxLabel("atmosphereTitle")}>
+      <label>{fxLabel("atmospherePreset")} <select value="" onChange={e=>{const p=ATMOSPHERE_PRESETS.find(p=>p.id===e.target.value);if(p)patchFx({atmosphere:{...p.atmosphere}});}}><option value="">{fxLabel("chooseFluidPreset")}</option>{ATMOSPHERE_PRESETS.map(p=><option key={p.id} value={p.id}>{fxLabel("atmospherePreset."+p.id)}</option>)}</select></label>
       <label>{fxLabel("atmosphereKind")} <select value={draft.fx?.atmosphere?.kind??""} onChange={e=>patchFx({atmosphere:e.target.value?defaultAtmosphere(e.target.value as AtmosphereKind):undefined})}><option value="">{fxLabel("none")}</option>{ATMOSPHERE_KINDS.map(k=><option key={k} value={k}>{fxLabel("atmosphere."+k)}</option>)}</select></label>
       {draft.fx?.atmosphere&&<>
        <label>{fxLabel("atmosphereColor")} <input type="color" value={draft.fx.atmosphere.color} onChange={e=>patchFx({atmosphere:{...draft.fx!.atmosphere!,color:e.target.value}})}/></label>

@@ -1189,3 +1189,50 @@ test("atmosphere can coexist with liquid and overlay and settings use uniforms",
  assert.equal(a.shader,b.shader);
  assert.equal(b.uniforms.find(u=>u.name==="atmosphereColor0").value.w,.5);
 });
+
+import {parseZoneColorGrade,COLOR_GRADE_HELPER} from "../src/features/environment/colorGradeModel.ts";
+import {zoneColorPlan,zoneColorGeometryKey,zoneColorKey} from "../src/features/environment/zoneColorGrade.ts";
+import {ATMOSPHERE_PRESETS} from "../src/features/environment/atmosphereModel.ts";
+test("hue and static grain are bounded and transition locally",()=>{
+ const g={...defaultColorGrade(),hue:90,grain:20};
+ assert.deepEqual(parseColorGrade(g),g);
+ assert.equal(parseColorGrade({...g,hue:181}),null);
+ assert.equal(parseColorGrade({...g,grain:26}),null);
+ assert.ok(activeColorGrade(g,false));
+ assert.equal(activeColorGrade(g,true),null);
+ assert.equal(blendColorGrade(null,g,.5).hue,45);
+ assert.equal(blendColorGrade(null,g,.5).grain,10);
+ assert.deepEqual(colorGradeUniforms(g).find(u=>u.name==="colorDetail").value,{x:Math.PI/2,y:.2});
+ assert.doesNotMatch(COLOR_GRADE_HELPER,/scene\.eval|clock\(|uniform float time/);
+});
+test("local color grades use composite masks, stable geometry and protected bypass",()=>{
+ const zones=createZone(emptyZones(),"a","A",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].colorGrade={...defaultColorGrade(),saturation:0};
+ zones.zones[0].operations=[{shape:{k:"circle",x:50,y:50,r:10},erase:true}];
+ const second=createZone(zones,"b","B",{k:"rect",x:100,y:0,w:200,h:200});
+ second.zones[1].colorGrade=defaultColorGrade();
+ const a=zoneColorPlan(second);
+ assert.match(a.masks,/zoneColorMask0/);
+ assert.match(a.masks,/m = min\(m, 1.0 -/);
+ assert.ok(a.apply.indexOf("zoneColorMask0")<a.apply.indexOf("zoneColorMask1"));
+ assert.match(a.apply,/applyColorGrade\(localBase/);
+ assert.equal(zoneColorPlan(second,true).active,false);
+ assert.equal(zoneColorPlan(second,true).uniforms.length,0);
+ assert.equal(parseZoneColorGrade({...defaultColorGrade(),vignette:20}),null);
+ const changed=structuredClone(second);changed.zones[0].colorGrade.saturation=80;
+ assert.equal(zoneColorGeometryKey(second),zoneColorGeometryKey(changed));
+ assert.notEqual(zoneColorKey(second),zoneColorKey(changed));
+ assert.deepEqual(parseZones(second),second);
+ assert.doesNotMatch(protectedLightingShader(second,[]),/zoneGrade|scene\.eval/);
+});
+test("zone color grade and atmospheric presets are portable",()=>{
+ const zones=createZone(emptyZones(),"a","A",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].colorGrade={...defaultColorGrade(),hue:-40,grain:5};
+ assert.equal(ATMOSPHERE_PRESETS.length,6);
+ for(const p of ATMOSPHERE_PRESETS)assert.deepEqual(parseAtmosphere(p.atmosphere),p.atmosphere);
+ zones.zones[0].fx={...defaultZoneFx(),atmosphere:ATMOSPHERE_PRESETS[0].atmosphere};
+ assert.doesNotThrow(()=>validateEnvironmentScene({["fr.quentin.tactical-gm-suite/environment/zones"]:zones},[]));
+ const captured=captureAmbience("local","Local","magic",emptyWeather(),emptySolar(),"auto",zones.zones[0]);
+ assert.deepEqual(captured.zoneStyle.colorGrade,zones.zones[0].colorGrade);
+ assert.deepEqual(captured.zoneStyle.fx.atmosphere,zones.zones[0].fx.atmosphere);
+});

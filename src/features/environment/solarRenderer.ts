@@ -7,13 +7,14 @@ import {lightShader,lightUniformValues} from "./lightShader";
 import {protectedLightingShader} from "./protectedLightingShader";
 import type {ResolvedLight} from "./lightModel";
 import {boundedMemo} from "./environmentRenderQueue";
-import {activeColorGrade,colorGradeUniforms,COLOR_GRADE_SHADER,type ColorGrade} from "./colorGradeModel";
+import {activeColorGrade,colorGradeUniforms,COLOR_GRADE_SHADER,COLOR_GRADE_HELPER,type ColorGrade} from "./colorGradeModel";
+import {zoneColorPlan,zoneColorGeometryKey,colorZones,zoneColorUniforms} from "./zoneColorGrade";
 import {solarZoneKey,lightGeometryKey} from "./environmentRenderInputs";
 const shaderMemo=boundedMemo<string>(8);
 const OWNER="fr.quentin.tactical-gm-suite/environment/localSolar";
 export function zoneSolarShader(zones:ZoneScene,lights:ResolvedLight[]=[],color=false){
  const {zones:active,code,weights}=lightMasks(zones);
- const lighting=lightShader(lights);
+ const lighting=lightShader(lights),localColor=zoneColorPlan(zones);
  const overrides=active.map((z,i)=>{
   const brightness=z.light==="dark"?.32:z.light==="dim"?.6:1;
   const tint=z.light==="dark"?"vec3(0.83,0.88,1.0)":"vec3(1.0)";
@@ -25,11 +26,14 @@ uniform mat3 view;
 uniform float sun_bright;
 uniform vec3 sun_tint;
 uniform float sun_sat;
-${color?"uniform vec4 colorControls;\nuniform vec3 colorTint;\nuniform float colorVignette;\nuniform vec2 size;":""}
+${color?"uniform vec4 colorControls;\nuniform vec3 colorTint;\nuniform float colorVignette;\nuniform vec2 colorDetail;\nuniform vec2 size;":""}
 ${lighting.declarations}
+${localColor.declarations}
 ${MASK_HELPERS}
 ${code}
 ${lighting.functions}
+${localColor.masks}
+${color||localColor.active?COLOR_GRADE_HELPER:""}
 ${color?COLOR_GRADE_SHADER:""}
 vec3 grade(vec3 rgb, float bright, vec3 tint, float sat) {
  return clamp(mix(vec3(dot(rgb, vec3(0.299,0.587,0.114))),rgb,sat)*tint*bright,0.0,1.0);
@@ -44,15 +48,17 @@ half4 main(float2 coord) {
 ${overrides}
  graded += grade(rgb,sun_bright,sun_tint,sun_sat)*max(0.0,1.0-total);
  ${lighting.apply}
- ${color?"graded=finalColorGrade(graded); vec2 uv=screen/max(size,vec2(1.0))-vec2(0.5); graded*=1.0-colorVignette*smoothstep(0.25,0.70,length(uv));":""}
+ ${color?"graded=finalColorGrade(graded,screen);":""}
+ ${localColor.apply}
+ ${color?"vec2 uv=screen/max(size,vec2(1.0))-vec2(0.5); graded*=1.0-colorVignette*smoothstep(0.25,0.70,length(uv));":""}
  return half4(half3(clamp(graded,0.0,1.0))*base.a,base.a);
 }`;
 }
 export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,lights:ResolvedLight[],enabled:boolean,current:()=>boolean,protectedMode=false,colorGrade?:ColorGrade){
  if(!current())return;
  const color=activeColorGrade(colorGrade,protectedMode);
- const active=enabled&&(color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
- const shader=active?shaderMemo(JSON.stringify([protectedMode,!!color,solarZoneKey(zones),lightGeometryKey(lights)]),()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color)):"";
+ const active=enabled&&(colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
+ const shader=active?shaderMemo(JSON.stringify([protectedMode,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode)]),()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color)):"";
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
  const items=await OBR.scene.local.getItems(item=>item.metadata[OWNER]===true);if(!current())return;
  const existing=items.find(item=>isEffect(item)&&item.sksl===shader&&item.layer===layer);
@@ -60,7 +66,7 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  if(remove.length)await OBR.scene.local.deleteItems(remove);
  if(!current()||!active)return;
  const g=grade??neutralSolarGrade();
- const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniformValues(lights),...(color?colorGradeUniforms(color):[])];
+ const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniformValues(lights),...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode)];
  if(existing&&isEffect(existing)){
   if(JSON.stringify(existing.uniforms)!==JSON.stringify(uniforms))await OBR.scene.local.updateItems([existing.id],items=>{for(const item of items)if(isEffect(item))item.uniforms=uniforms;});
  }else await OBR.scene.local.addItems([buildEffect().effectType("VIEWPORT").sksl(shader).position({x:0,y:0}).uniforms(uniforms).layer(layer).blendMode("SRC_OVER").locked(true).disableHit(true).metadata({[OWNER]:true}).build()]);

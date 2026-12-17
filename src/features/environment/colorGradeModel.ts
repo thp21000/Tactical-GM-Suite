@@ -1,4 +1,4 @@
-export type ColorGrade={brightness:number;contrast:number;saturation:number;tint:string;strength:number;vignette?:number;transitionMs?:number};
+export type ColorGrade={brightness:number;contrast:number;saturation:number;tint:string;strength:number;vignette?:number;transitionMs?:number;hue?:number;grain?:number};
 export const defaultColorGrade=():ColorGrade=>({brightness:100,contrast:100,saturation:100,tint:"#ffffff",strength:0});
 const int=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isInteger(x)&&x>=min&&x<=max;
 export const validHex=(x:unknown):x is string=>typeof x==="string"&&/^#[0-9a-f]{6}$/.test(x);
@@ -6,15 +6,16 @@ export function parseColorGrade(raw:unknown):ColorGrade|null{
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
  const x=raw as Record<string,unknown>;
  if(!int(x.brightness,0,150)||!int(x.contrast,0,200)||!int(x.saturation,0,200)||!validHex(x.tint)||!int(x.strength,0,100))return null;
+ if(x.hue!==undefined&&!int(x.hue,-180,180)||x.grain!==undefined&&!int(x.grain,0,25))return null;
  if(x.vignette!==undefined&&!int(x.vignette,0,60)||x.transitionMs!==undefined&&!int(x.transitionMs,0,2000))return null;
- return {brightness:x.brightness,contrast:x.contrast,saturation:x.saturation,tint:x.tint,strength:x.strength,...(typeof x.vignette==="number"?{vignette:x.vignette}:{}),...(typeof x.transitionMs==="number"?{transitionMs:x.transitionMs}:{})};
+ return {brightness:x.brightness,contrast:x.contrast,saturation:x.saturation,tint:x.tint,strength:x.strength,...(typeof x.vignette==="number"?{vignette:x.vignette}:{}),...(typeof x.transitionMs==="number"?{transitionMs:x.transitionMs}:{}),...(typeof x.hue==="number"?{hue:x.hue}:{}),...(typeof x.grain==="number"?{grain:x.grain}:{})};
 }
 export function activeColorGrade(grade:ColorGrade|undefined,protectedMode:boolean):ColorGrade|null{
- return !protectedMode&&grade&&(grade.brightness!==100||grade.contrast!==100||grade.saturation!==100||grade.strength>0&&grade.tint!=="#ffffff"||(grade.vignette??0)>0)?grade:null;
+ return !protectedMode&&grade&&(grade.brightness!==100||grade.contrast!==100||grade.saturation!==100||grade.strength>0&&grade.tint!=="#ffffff"||(grade.vignette??0)>0||(grade.hue??0)!==0||(grade.grain??0)>0)?grade:null;
 }
 export function colorChannels(hex:string){return {x:parseInt(hex.slice(1,3),16)/255,y:parseInt(hex.slice(3,5),16)/255,z:parseInt(hex.slice(5,7),16)/255};}
 export function colorGradeUniforms(g:ColorGrade){
- return [{name:"colorControls",value:{x:g.brightness/100,y:g.contrast/100,z:g.saturation/100,w:g.strength/100}},{name:"colorTint",value:colorChannels(g.tint)},{name:"colorVignette",value:(g.vignette??0)/100}];
+ return [{name:"colorControls",value:{x:g.brightness/100,y:g.contrast/100,z:g.saturation/100,w:g.strength/100}},{name:"colorTint",value:colorChannels(g.tint)},{name:"colorVignette",value:(g.vignette??0)/100},{name:"colorDetail",value:{x:(g.hue??0)*Math.PI/180,y:(g.grain??0)/100}}];
 }
 export const COLOR_GRADE_PRESETS:readonly {id:string;grade:ColorGrade}[]=[
  {id:"neutral",grade:defaultColorGrade()},
@@ -34,10 +35,24 @@ export function blendColorGrade(from:ColorGrade|null,to:ColorGrade|null,t:number
  const effective=(g:ColorGrade)=>{const c=colorChannels(g.tint);return [c.x,c.y,c.z].map(x=>1+(x-1)*g.strength/100);};
  const ac=effective(a),bc=effective(b);
  const tint="#"+ac.map((x,i)=>Math.round(mix(x,bc[i])*255).toString(16).padStart(2,"0")).join("");
- return {brightness:mix(a.brightness,b.brightness),contrast:mix(a.contrast,b.contrast),saturation:mix(a.saturation,b.saturation),tint,strength:100,vignette:mix(a.vignette??0,b.vignette??0),transitionMs:colorTransitionMs(from,to)};
+ return {brightness:mix(a.brightness,b.brightness),contrast:mix(a.contrast,b.contrast),saturation:mix(a.saturation,b.saturation),tint,strength:100,vignette:mix(a.vignette??0,b.vignette??0),transitionMs:colorTransitionMs(from,to),hue:mix(a.hue??0,b.hue??0),grain:mix(a.grain??0,b.grain??0)};
 }
-export const COLOR_GRADE_SHADER=`vec3 finalColorGrade(vec3 rgb){
- vec3 c=mix(vec3(dot(rgb,vec3(0.299,0.587,0.114))),rgb,colorControls.z);
- c=(c-vec3(0.5))*colorControls.y+vec3(0.5);
- return clamp(c*colorControls.x*mix(vec3(1.0),colorTint,colorControls.w),0.0,1.0);
+export type ZoneColorGrade=Omit<ColorGrade,"vignette"|"transitionMs">;
+export function parseZoneColorGrade(raw:unknown):ZoneColorGrade|null{
+ const g=parseColorGrade(raw);if(!g||g.vignette!==undefined||g.transitionMs!==undefined)return null;return g;
+}
+export const COLOR_GRADE_HELPER=`vec3 applyColorGrade(vec3 rgb,vec4 controls,vec3 tint,vec2 detail,vec2 screen){
+ vec3 c=mix(vec3(dot(rgb,vec3(0.299,0.587,0.114))),rgb,controls.z);
+ if(abs(detail.x)>0.00001){
+  vec3 axis=vec3(0.577350269);
+  c=c*cos(detail.x)+cross(axis,c)*sin(detail.x)+axis*dot(axis,c)*(1.0-cos(detail.x));
+ }
+ c=(c-vec3(0.5))*controls.y+vec3(0.5);
+ c=c*controls.x*mix(vec3(1.0),tint,controls.w);
+ // Static screen-space grain, independent of clock and motion settings.
+ if(detail.y>0.0)c+=(fract(sin(dot(mod(floor(screen),1024.0),vec2(12.9898,78.233)))*43758.5453)-0.5)*detail.y*0.25;
+ return clamp(c,0.0,1.0);
+}`;
+export const COLOR_GRADE_SHADER=`vec3 finalColorGrade(vec3 rgb,vec2 screen){
+ return applyColorGrade(rgb,colorControls,colorTint,colorDetail,screen);
 }`;

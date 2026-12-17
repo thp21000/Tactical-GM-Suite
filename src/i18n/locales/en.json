@@ -4028,5 +4028,16 @@
   "environment.fx.atmosphere.opacity": "Opacity",
   "environment.fx.atmosphere.speed": "Speed",
   "environment.fx.atmosphere.scale": "Scale",
-  "environment.fx.atmosphereHelp": "Decorative effect independent of fluid and filter, clipped to painted zone. Bounded opacity and reduced motion respected. Shimmer does not distort the map image."
+  "environment.fx.atmosphereHelp": "Decorative effect independent of fluid and filter, clipped to painted zone. Bounded opacity and reduced motion respected. Shimmer does not distort the map image.",
+  "environment.grade.hue": "Hue rotation",
+  "environment.grade.grain": "Static grain",
+  "environment.grade.zoneTitle": "Zone color grading",
+  "environment.grade.zoneHelp": "Applied after global grading and before vignette. The last priority painted zone wins, even with a neutral grade. Suspended in fog protection mode. No effect on vision rules.",
+  "environment.fx.atmospherePreset": "Atmosphere preset",
+  "environment.fx.atmospherePreset.enchanted": "Enchanted forest",
+  "environment.fx.atmospherePreset.haunted": "Spectral mist",
+  "environment.fx.atmospherePreset.toxic": "Toxic cloud",
+  "environment.fx.atmospherePreset.forge": "Forge",
+  "environment.fx.atmospherePreset.volcano": "Volcano",
+  "environment.fx.atmospherePreset.desert": "Desert heat"
 }
