@@ -98,3 +98,23 @@
 .env-quality-bars i[data-active=true]{background:var(--tgm-obr-accent)}
 @media(max-width:350px){.env-weather-tiles,.env-day-presets,.env-quality-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:290px){.env-shortcuts,.env-library-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Editor ergonomics: isolated draft and grouped controls; no new renderer or storage. */
+.environment-ws .env-editor-group{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.environment-ws .env-editor-group[hidden]{display:none}
+#root .environment-ws .env-editor-tabs{grid-template-columns:repeat(auto-fit,minmax(min(100%,65px),1fr));gap:4px}
+.environment-ws .env-editor-tabs button{min-height:36px}
+.environment-ws .env-item[data-editing=true]{padding:10px;gap:12px}
+.environment-ws .env-editor-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border-top:1px solid var(--tgm-obr-border);padding-top:9px}
+.env-field-pair,.env-preset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.app-shell .environment-ws .env-preset-grid button{display:flex;flex-direction:column;min-height:48px;gap:5px;border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-md);background:var(--tgm-ui-glass-soft)}
+.app-shell .environment-ws .env-preset-grid button[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active)}
+.environment-ws .env-preset-grid button svg{color:var(--tgm-obr-accent)}
+.env-light-swatch{display:block;width:24px;height:24px;border-radius:50%;border:1px solid var(--tgm-obr-border)}
+.env-diagram-card{display:grid;grid-template-columns:minmax(0,105px) minmax(0,1fr);align-items:center;gap:9px;padding:8px;border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-md);background:var(--tgm-ui-glass-soft)}
+.env-angle-diagram{display:block;width:100%;height:auto;color:var(--tgm-obr-accent)}
+.env-diagram-card>div,.env-character-card>div{display:grid;gap:4px;min-width:0}
+.env-character-card,.env-result-summary{display:flex;align-items:center;gap:9px;padding:9px;border-radius:var(--tgm-ui-radius-md);background:var(--tgm-obr-overlay-active)}
+.env-character-card svg,.env-result-summary svg{flex:none;color:var(--tgm-obr-accent)}
+.env-character-card strong,.env-result-summary strong{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:290px){.env-diagram-card{grid-template-columns:minmax(0,1fr)}.env-angle-diagram{max-width:95px;justify-self:center}}

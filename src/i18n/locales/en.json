@@ -4254,5 +4254,22 @@
   "environment.ui.celestialAdvanced": "Advanced cycles and moons",
   "environment.ui.zoneRules": "Lighting and darkness rules",
   "environment.ui.zoneEffects": "Fluids and visual effects",
-  "environment.ui.noAmbiences": "No matching ambiences."
+  "environment.ui.noAmbiences": "No matching ambiences.",
+  "environment.editor.sections": "Editor sections",
+  "environment.editor.general": "General",
+  "environment.editor.zoneWeather": "Weather",
+  "environment.editor.zoneLighting": "Lighting",
+  "environment.editor.effects": "Effects",
+  "environment.editor.geometry": "Shape",
+  "environment.editor.beam": "Range",
+  "environment.editor.appearance": "Appearance",
+  "environment.editor.rules": "Rules",
+  "environment.editor.profile": "Profile",
+  "environment.editor.perception": "Perception",
+  "environment.editor.integration": "Compatibility",
+  "environment.editor.back": "Cancel / back",
+  "environment.editor.save": "Save",
+  "environment.editor.diagram": "Setting diagram, not a scene render.",
+  "environment.editor.discard": "Discard unsaved changes to this profile?",
+  "environment.editor.savedPerception": "Tests use the saved profile and actual conditions known to the GM, not the draft."
 }

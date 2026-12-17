@@ -1,4 +1,4 @@
-import {CloudSun,Map,Eye,Library,Settings2,CalendarDays,ArrowRight,CloudRain,Sun,Sparkles,Layers,Lightbulb,Workflow,Monitor,Shield,Activity,LayoutDashboard,Clock,Wind,Thermometer} from "lucide-react";
+import {CloudSun,Map,Eye,Library,Settings2,CalendarDays,ArrowRight,CloudRain,Sun,Sparkles,Layers,Lightbulb,Workflow,Monitor,Shield,Activity,LayoutDashboard,Clock,Wind,Thermometer,type LucideIcon} from "lucide-react";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {useRememberedChoice} from "../../shared/hooks/useRememberedUi";
 import {EnvironmentOverview} from "./EnvironmentOverview";
@@ -51,7 +51,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const activeSceneView=gm?sceneView:"overview",activeSettingsView=gm?settingsView:settingsView==="diagnostic"?"display":settingsView;
  const subView=view==="scene"?activeSceneView:view==="map"?mapView:view==="ambiences"?ambienceView:view==="settings"?activeSettingsView:"profiles";
  const tr=(key:string)=>t("environment.ui."+key);
- const subItems=<T extends keyof typeof SUB_ICONS,>(items:readonly T[])=>items.map(id=>{const Icon=SUB_ICONS[id];return {id,label:tr("nav."+id),icon:<Icon size={16}/>};});
+ const subItems=<T extends keyof typeof SUB_ICONS,>(items:readonly T[])=>items.map(id=>{const Icon:LucideIcon=SUB_ICONS[id];return {id,label:tr("nav."+id),icon:<Icon size={16}/>};});
  const [preview,setPreview]=useState<ClimatePreview|null>(null);
  const [status,setStatus]=useState("loading");
  const [sense,setSense]=useState<VisionSense>("normal");

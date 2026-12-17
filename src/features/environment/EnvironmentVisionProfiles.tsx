@@ -1,4 +1,5 @@
-import {Eye,Save,MousePointer2} from "lucide-react";
+import {Eye,Save,MousePointer2,Sun,Moon,EyeOff,Stars,UserRound} from "lucide-react";
+import {EditorTabs,EditorGroup,AngleDiagram} from "./EnvironmentEditorUi";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useMemo,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -13,8 +14,11 @@ import {readVisionSnapshot,playerVisionCards,writeVisionProfile,writeRulesAmbien
 import {playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "./playerVisionModel";
 import {parseVisionPreview,VISION_PREVIEW_KEY} from "./visionPreviewModel";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
+const VISION_EDITOR_TABS=["profile","perception","integration"] as const;
+const SENSE_ICONS={normal:Sun,lowLight:Eye,darkvision:Moon,greaterDarkvision:Stars} as const;
 export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:boolean;system:VisionSystem}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.profiles."+key);
+ const [editorTab,setEditorTab]=useState<typeof VISION_EDITOR_TABS[number]>("profile");
  const [snapshot,setSnapshot]=useState<VisionSnapshot|null>(null),[observer,setObserver]=useState(""),[target,setTarget]=useState("");
  const [draft,setDraft]=useState<VisionProfile|null>(null),[ambientDraft,setAmbientDraft]=useState<RulesAmbient>("auto");
  const [status,setStatus]=useState(""),[busy,setBusy]=useState(false),[magic,setMagic]=useState(false),[seeInvisible,setSeeInvisible]=useState(false),[applyConcealment,setApplyConcealment]=useState(false);
@@ -86,7 +90,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  useEffect(()=>{const expires=scene?.contextExpiresAt;if(!expires)return;const tick=setTimeout(()=>refreshRef.current(),Math.max(1,expires-Date.now()+15));return()=>clearTimeout(tick);},[scene?.contextExpiresAt]);
  const savedAmbient=scene?.baseAmbient;
  useEffect(()=>{setAmbientDraft(savedAmbient??"auto");},[savedAmbient]);
- const selectObserver=(id:string)=>{if(busy)return;setObserver(id);const item=tokens.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
+ const selectObserver=(id:string)=>{if(busy)return;if(draft&&editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)&&!window.confirm(t("environment.editor.discard")))return;setObserver(id);setEditorTab("profile");const item=tokens.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
  const chooseMap=async()=>{const generation=epoch.current,room=OBR.room.id;try{const selection=await OBR.player.getSelection();if(generation===epoch.current&&room===OBR.room.id&&selection?.length===1)selectObserver(selection[0]);}catch{setStatus("error");}};
  const save=async(reset=false)=>{
   if(!gm||busy||!source||!draft||editing.current?.id!==source.id)return;
@@ -102,7 +106,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   setBusy(true);try{const ok=await writeRulesAmbient(ambientDraft,current);if(current()){setStatus(ok?"ambientSaved":"error");refreshRef.current();}}catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const diagnosis=scene&&source&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,target:destination.position,magicalDarkness:magic,ignoreZoneDarkness,observerConditions:source.conditions,targetConditions:destination.conditions,seeInvisible,applyConcealment,...scene}):null;
- const overview=useMemo(()=>gm&&showOverview&&scene&&source&&source.visible?diagnoseVisionOverview({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,magicalDarkness:false,observerConditions:source.conditions,...scene},source.id,tokens):null,[gm,showOverview,scene,source,system,tokens]);
+ const overview=useMemo(()=>gm&&editorTab==="perception"&&showOverview&&scene&&source&&source.visible?diagnoseVisionOverview({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,magicalDarkness:false,observerConditions:source.conditions,...scene},source.id,tokens):null,[gm,editorTab,showOverview,scene,source,system,tokens]);
  const light=(value:string|null)=>value===null?tr("unknown"):t("environment.light."+value);
  const feet=diagnosis&&Number.isFinite(diagnosis.distance)&&scene&&scene.grid.dpi>0?convertGridToFeet(diagnosis.distance/scene.grid.dpi,parseGridScale(scene.grid.rawScale)):undefined;
  const patch=(p:Partial<VisionProfile>)=>setDraft(old=>old?{...old,...p}:null);
@@ -132,16 +136,22 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   })}<p className="core-ws-muted">{tr("playerFocusHelp")}</p></>}<p className="core-ws-muted">{tr("playerNativeHelp")}</p></>:<>
    <p>{tr("help")}</p>
    {!scene?<p>{t("environment.render.noScene")}</p>:<>
+    <EnvironmentDisclosure label={tr("ambient")}>
     <label>{tr("ambient")} <select value={ambientDraft} onChange={e=>setAmbientDraft(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?tr(x):light(x)}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void saveAmbient()}>{tr("ambientSave")}</button>
-    <label>{tr("observer")} <select disabled={busy} value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
-    <button type="button" disabled={busy} onClick={()=>void chooseMap()}><MousePointer2 size={14}/>{tr("selected")}</button>
+    </EnvironmentDisclosure>
+    <div className="env-item env-observer-picker"><label>{tr("observer")} <select disabled={busy} value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
+    <button type="button" disabled={busy} onClick={()=>void chooseMap()}><MousePointer2 size={14}/>{tr("selected")}</button></div>
     {previewToken&&<div className="env-item"><p role="status">{tr("previewRequested")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><label><input type="checkbox" checked={previewSurface} onChange={e=>togglePreview(previewToken,e.target.checked)}/> {tr("previewSurface")}</label><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
     {source&&draft&&<>
+     <div className="env-character-card"><UserRound size={25} aria-hidden="true"/><div><strong>{source.name}</strong><small>{sourceEffects?t("environment.sense."+sourceEffects.effective.sense):t("environment.sense."+source.profile.sense)}</small></div></div>
+     <EditorTabs items={VISION_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
+     <EditorGroup show={editorTab==="profile"}>
      <button type="button" disabled={busy||!source.visible} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
      <EnvironmentDisclosure label={tr("previewLegend")}><p>{tr("previewHelp")}</p><p>{tr("previewColors")}</p><p>{tr("previewSurfaceHelp")}</p><p>{tr("previewSurfaceColors")}</p></EnvironmentDisclosure>
      {!source.configured&&<small>{tr("default")}</small>}
-     <label>{t("environment.sense")} <select value={draft.sense} disabled={busy} onChange={e=>patch({sense:e.target.value as VisionProfile["sense"]})}>{sensesFor(system).map(x=><option key={x} value={x}>{t("environment.sense."+x)}</option>)}</select></label>
+     <strong>{t("environment.sense")}</strong>
+     <div className="env-preset-grid" role="group" aria-label={t("environment.sense")}>{sensesFor(system).map(sense=>{const Icon=SENSE_ICONS[sense];return <button type="button" key={sense} disabled={busy} aria-pressed={draft.sense===sense} onClick={()=>patch({sense})}><Icon size={20}/>{t("environment.sense."+sense)}</button>;})}</div>
      {system==="DND5E"&&draft.sense==="darkvision"?<>
       <label>{t("environment.range")} <input type="number" min={0} max={5000} step={.5} value={Number.isFinite(draft.range)?draft.range:""} onChange={e=>patch({range:e.target.valueAsNumber})}/></label>
       <label>{tr("rangeUnit")} <select value={draft.unit} onChange={e=>patch({unit:e.target.value as VisionProfile["unit"]})}>{(["feet","meters","grid"] as const).map(x=><option key={x} value={x}>{t("environment.lights."+x)}</option>)}</select></label>
@@ -150,7 +160,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <p><strong>{tr("statEffects")}</strong> : {conditionLabels(sourceEffects?.state.ids??[])}</p>
      {sourceEffects&&<p>{tr("effectiveSense")} : {t("environment.sense."+sourceEffects.effective.sense)}{sourceEffects.effective.blinded?" · "+tr("conditions.blinded"):""}{source.profile.temporary?" · "+tr(sourceEffects.temporaryActive?"temporaryActive":"temporaryInactive"):""}</p>}
      <EnvironmentDisclosure label={tr("fieldTitle")}>
-      <p>{tr("fieldHelp")}</p>
+      <div className="env-diagram-card"><AngleDiagram angle={draft.field?.angle??360} offset={draft.field?.offset??0} ratio={0}/><div><strong>{Number.isFinite(draft.field?.angle??360)?draft.field?.angle??360:"—"}°</strong><small>{t("environment.editor.diagram")}</small><small>{tr("fieldHelp")}</small></div></div>
       <label>{tr("fieldAngle")} <select disabled={busy} value={draft.field?.angle??360} onChange={e=>patchField({angle:Number(e.target.value)})}>{Array.from(new Set([360,270,180,120,90,60,draft.field?.angle??360])).sort((a,b)=>b-a).map(n=><option key={n} value={n}>{n}°</option>)}</select></label>
       <label>{tr("fieldCustomAngle")} <input disabled={busy} type="number" min={5} max={360} step={.5} value={draft.field?Number.isFinite(draft.field.angle)?draft.field.angle:"":360} onChange={e=>patchField({angle:e.target.valueAsNumber})}/></label>
       {(draft.field?.angle??360)<360&&<label>{tr("fieldOffset")} <input disabled={busy} type="number" min={0} max={360} step={1} value={Number.isFinite(draft.field?.offset)?draft.field?.offset:""} onChange={e=>patchField({offset:e.target.valueAsNumber})}/></label>}
@@ -174,6 +184,8 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      </>}
      </EnvironmentDisclosure>
      <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={()=>void save()}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>void save(true)}>{tr("reset")}</button></div>
+     </EditorGroup>
+     <EditorGroup show={editorTab==="integration"}>
      <EnvironmentDisclosure label={tr("smokeTitle")}>
       <p>{tr("smokeHelp")}</p>
       {compatibility&&<div className="env-item"><strong>{tr("compatStatus")}</strong><dl><dt>{tr("compatProtection")}</dt><dd>{tr(compatibility.protected?"compatProtected":"compatStandard")}</dd><dt>{tr("compatWalls")}</dt><dd>{compatibility.wallsKnown?compatibility.walls??tr("unknown"):tr("unknown")}</dd><dt>{tr("compatLights")}</dt><dd>{compatibility.lights??tr("unknown")}</dd><dt>{tr("compatFog")}</dt><dd>{tr(compatibility.fog===null?"unknown":compatibility.fog?"compatDetected":"compatNotDetected")}</dd></dl><p>{tr("compatCaution")}</p></div>}
@@ -185,6 +197,10 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
       <p>{tr("smokeOwnership")}</p><p>{tr("smokeLimits")}</p>
       <a href="https://extensions.owlbear.rodeo/smoke" target="_blank" rel="noreferrer">{tr("smokeDocs")}</a>
      </EnvironmentDisclosure>
+     </EditorGroup>
+     <EditorGroup show={editorTab==="perception"}>
+     <p>{t("environment.editor.savedPerception")}</p>
+     <button type="button" disabled={busy||!source.visible} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
      <h3 className="env-subheading">{tr("overviewTitle")}</h3>
      <label><input type="checkbox" checked={showOverview} onChange={e=>setShowOverview(e.target.checked)}/> {tr("overviewToggle")}</label>
      {showOverview&&<p className="core-ws-muted">{tr("overviewHelp")}</p>}
@@ -201,8 +217,9 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <label><input type="checkbox" checked={ignoreZoneDarkness} disabled={magic} onChange={e=>setIgnoreZoneDarkness(e.target.checked)}/> {tr("darknessException")}</label>
      <small>{tr("darknessExceptionHelp")}</small>
      <label><input type="checkbox" checked={magic} onChange={e=>setMagic(e.target.checked)}/> {tr("magic")}</label>
+     </EditorGroup>
     </>}
-    {diagnosis&&<div role="status" className="env-item"><dl>
+    {editorTab==="perception"&&diagnosis&&<div role="status" className="env-item"><div className="env-result-summary"><Eye size={21}/><strong>{diagnosis.result?t("environment.result."+diagnosis.result.visibility):tr("unknown")}</strong></div><dl>
      <dt>{tr("distance")}</dt><dd>{!Number.isFinite(diagnosis.distance)?tr("unknown"):feet===undefined?Math.round(diagnosis.distance)+" px":Math.round(feet*100)/100+" ft"}</dd>
      <dt>{tr("ambient")}</dt><dd>{light(diagnosis.ambient)}</dd>
      <dt>{tr("artificial")}</dt><dd>{light(diagnosis.artificial)}{diagnosis.skipped>0?" · "+tr("skipped")+": "+diagnosis.skipped:""}</dd>

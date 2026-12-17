@@ -1,3 +1,4 @@
+import {EditorTabs,EditorGroup,EditorActions,AngleDiagram} from "./EnvironmentEditorUi";
 import {applyRuleLightPreset,ruleLightPresets} from "./lightRulePresets";
 import {lightEditKey} from "./lightHandleModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
@@ -11,9 +12,11 @@ import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEven
 import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,applyLightPreset,orphanLightIds,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
+const LIGHT_EDITOR_TABS=["general","beam","appearance","rules"] as const;
 export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:string}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.lights."+key);
  const [state,setState]=useState<LightScene>(emptyLights),[draft,setDraft]=useState<LightSource|null>(null);
+ const [editorTab,setEditorTab]=useState<typeof LIGHT_EDITOR_TABS[number]>("general");
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [zones,setZones]=useState<ZoneScene>(emptyZones);
  const [probe,setProbe]=useState<{light:string;skipped:number;scale:string}|null>(null);
@@ -81,37 +84,50 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  };
  const numeric=(key:"bright"|"outer"|"direction"|"coneAngle"|"intensity",min:number,max:number,step=1)=>draft?<label>{tr(key)} <input type="number" min={min} max={max} step={step} value={Number.isFinite(draft[key])?draft[key]:""} onChange={e=>patch({[key]:e.target.valueAsNumber})}/></label>:null;
  return <section className="core-ws-surface core-ws-section">
-  <h2><Lightbulb size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
+  <h2><Lightbulb size={19} aria-hidden="true"/>{tr("title")}</h2>{!draft&&<p>{tr("help")}</p>}
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
-   <div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>void openMap()}><Lightbulb size={14}/>{tr("openTool")}</button><button type="button" disabled={busy} className="env-primary" onClick={()=>void selected("attach")}><Link size={14}/>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}><Eye size={14}/>{tr("probe")}</button></div>
+   {!draft&&<><div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>void openMap()}><Lightbulb size={14}/>{tr("openTool")}</button><button type="button" disabled={busy} className="env-primary" onClick={()=>void selected("attach")}><Link size={14}/>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}><Eye size={14}/>{tr("probe")}</button></div>
    {probe&&<p role="status">{tr("probeResult")} : <strong>{probe.light==="dark"?tr("noArtificial"):t("environment.light."+probe.light)}</strong> · {tr("scale")}: {probe.scale} · {tr("probeSkipped")}: {probe.skipped}</p>}
    {state.lights.some(l=>l.anchor.kind!=="fixed")&&<button type="button" disabled={busy} onClick={()=>void removeOrphans()}><Trash2 size={14}/>{tr("removeOrphans")}</button>}
-   {!state.lights.length&&<p>{tr("empty")}</p>}
-   {state.lights.map(l=><div key={l.id} className="env-item" data-editing={draft?.id===l.id}>
+   {!state.lights.length&&<p>{tr("empty")}</p>}</>}
+   {draft&&!state.lights.some(l=>l.id===draft.id)&&<div className="env-item"><p role="status">{tr("error")}</p><button type="button" onClick={()=>{editBase.current=null;setDraft(null);}}>{t("environment.editor.back")}</button></div>}
+   {state.lights.map(l=>draft&&draft.id!==l.id?null:<div key={l.id} className="env-item" data-editing={draft?.id===l.id}>
     <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.decorative?" · "+tr("decorative"):""}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
     {draft?.id===l.id?<>
+     <EditorTabs items={LIGHT_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
+     <EditorGroup show={editorTab==="general"}>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
-     <label>{tr("preset")} <select value="" onChange={e=>{const key=e.target.value as LightPreset;if(Object.prototype.hasOwnProperty.call(LIGHT_PRESETS,key))setDraft(old=>old?applyLightPreset(old,key):null);}}><option value="">—</option>{Object.keys(LIGHT_PRESETS).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select></label>
+     <strong>{tr("preset")}</strong>
+     <div className="env-preset-grid" role="group" aria-label={tr("preset")}>{(Object.keys(LIGHT_PRESETS) as LightPreset[]).map(key=><button type="button" disabled={busy} key={key} onClick={()=>setDraft(old=>old?applyLightPreset(old,key):null)}><span className="env-light-swatch" style={{background:LIGHT_PRESETS[key].color}}/><span>{tr(key)}</span></button>)}</div>
      {Object.keys(ruleLightPresets(system)).length>0&&<label>{tr("rulePreset")}<select value="" onChange={e=>{const key=e.target.value;setDraft(old=>old?applyRuleLightPreset(old,system,key)??old:null);}}><option value="">—</option>{Object.keys(ruleLightPresets(system)).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select><small>{tr("rulePresetHelp")}</small></label>}
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
+     </EditorGroup>
+     <EditorGroup show={editorTab==="beam"}>
+     <div className="env-diagram-card"><AngleDiagram angle={draft.shape==="circle"?360:draft.coneAngle} offset={draft.direction} ratio={draft.outer>0?draft.bright/draft.outer:0} color={draft.color}/><div><strong>{tr(draft.shape)}</strong><small>{tr("bright")} : {Number.isFinite(draft.bright)?draft.bright:"—"} {tr(draft.unit)}</small><small>{tr("outer")} : {Number.isFinite(draft.outer)?draft.outer:"—"} {tr(draft.unit)}</small><small>{t("environment.editor.diagram")}</small></div></div>
      <label>{tr("unit")} <select value={draft.unit} onChange={e=>patch({unit:e.target.value as LightSource["unit"]})}>{(["grid","feet","meters"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
-     {numeric("bright",0,500,.5)}{numeric("outer",.1,500,.5)}
+     <div className="env-field-pair">{numeric("bright",0,500,.5)}{numeric("outer",.1,500,.5)}</div>
      <label>{tr("shape")} <select value={draft.shape} onChange={e=>patch({shape:e.target.value as LightSource["shape"]})}><option value="circle">{tr("circle")}</option><option value="cone">{tr("cone")}</option></select></label>
      {draft.shape==="cone"&&<>{numeric("direction",0,360)}{numeric("coneAngle",5,180)}</>}
+     </EditorGroup>
+     <EditorGroup show={editorTab==="appearance"}>
      <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
      {numeric("intensity",0,100)}
-     <label><input type="checkbox" checked={draft.decorative===true} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>
+
      <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse","breathe"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label><input type="checkbox" checked={draft.day===true} onChange={e=>patch({day:e.target.checked})}/>{tr("day")}</label><small>{tr("dayHelp")}</small>
      <EnvironmentDisclosure label={tr("advanced")}>
       {draft.animation!=="steady"&&<><label>{tr("animationStrength")} · {draft.animationStrength??100}%<input type="range" min={0} max={100} step={5} value={draft.animationStrength??100} onChange={e=>patch({animationStrength:e.target.valueAsNumber})}/></label>
       <label>{tr("animationSpeed")} · ×{draft.animationSpeed??1}<input type="range" min={.25} max={3} step={.25} value={draft.animationSpeed??1} onChange={e=>patch({animationSpeed:e.target.valueAsNumber})}/></label></>}
+     </EnvironmentDisclosure>
+     </EditorGroup>
+     <EditorGroup show={editorTab==="rules"}>
+     <label><input type="checkbox" checked={draft.decorative===true} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>
       <label>{tr("zoneLimit")}<select value={draft.zoneId??""} onChange={e=>patch({zoneId:e.target.value||undefined})}><option value="">{tr("wholeScene")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.enabled?"":" · "+t("environment.solar.off")}</option>)}{draft.zoneId&&!zones.zones.some(z=>z.id===draft.zoneId)&&<option value={draft.zoneId}>{tr("missingZone")}</option>}</select></label>
       <small>{tr("zoneHelp")}</small>
-     </EnvironmentDisclosure>
      <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>
-     <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={commit}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=null;setDraft(null);}}><X size={14}/>{tr("cancel")}</button></div>
-    </>:<div className="core-ws-actions"><button type="button" disabled={busy||l.anchor.kind==="shape"} onClick={()=>void openMap(l.id)}><MousePointer2 size={14}/>{tr("mapEdit")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setDraft({...l});}}><Pencil size={14}/>{tr("edit")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
+     </EditorGroup>
+     <EditorActions busy={busy} onSave={commit} onCancel={()=>{editBase.current=null;setDraft(null);}}/>
+    </>:<div className="core-ws-actions"><button type="button" disabled={busy||l.anchor.kind==="shape"} onClick={()=>void openMap(l.id)}><MousePointer2 size={14}/>{tr("mapEdit")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setEditorTab("general");setDraft({...l});setStatus("");}}><Pencil size={14}/>{tr("edit")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
    </div>)}
   </>}
   {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("limit")}</p><p>{tr("note")}</p></EnvironmentDisclosure>

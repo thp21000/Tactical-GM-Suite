@@ -4254,5 +4254,22 @@
   "environment.ui.celestialAdvanced": "Cycles et lunes avancés",
   "environment.ui.zoneRules": "Règles de lumière et ténèbres",
   "environment.ui.zoneEffects": "Fluides et effets visuels",
-  "environment.ui.noAmbiences": "Aucune ambiance correspondante."
+  "environment.ui.noAmbiences": "Aucune ambiance correspondante.",
+  "environment.editor.sections": "Sections de la fiche",
+  "environment.editor.general": "Général",
+  "environment.editor.zoneWeather": "Météo",
+  "environment.editor.zoneLighting": "Lumière",
+  "environment.editor.effects": "Effets",
+  "environment.editor.geometry": "Forme",
+  "environment.editor.beam": "Portée",
+  "environment.editor.appearance": "Aspect",
+  "environment.editor.rules": "Règles",
+  "environment.editor.profile": "Profil",
+  "environment.editor.perception": "Perception",
+  "environment.editor.integration": "Compatibilité",
+  "environment.editor.back": "Annuler / retour",
+  "environment.editor.save": "Enregistrer",
+  "environment.editor.diagram": "Schéma du réglage, pas un rendu de la scène.",
+  "environment.editor.discard": "Abandonner les modifications non enregistrées de ce profil ?",
+  "environment.editor.savedPerception": "Les tests utilisent le profil enregistré et les conditions réelles connues du MJ, pas le brouillon."
 }
