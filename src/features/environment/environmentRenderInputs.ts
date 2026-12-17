@@ -18,5 +18,5 @@ export function renderEnvironment(meta:Record<string,unknown>,now=Date.now()){
  const zones=parseZones(meta[ZONE_SCENE_KEY]);
  const frame=weatherFrame(weather);
  const grade=solar.mode==="off"?null:solar.mode==="manual"?deriveSolar(solar):solar.grade??null;
- return {zones,frame,grade,weatherKey:JSON.stringify([frame,weatherZoneKey(zones)]),solarKey:JSON.stringify([gradeKey(grade),solarZoneKey(zones)])};
+ return {zones,frame,grade,colorGrade:solar.colorGrade,weatherKey:JSON.stringify([frame,weatherZoneKey(zones)]),solarKey:JSON.stringify([gradeKey(grade),solar.colorGrade??null,solarZoneKey(zones)])};
 }

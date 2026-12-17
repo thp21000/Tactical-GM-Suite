@@ -1097,3 +1097,47 @@ test("fluid appearance survives scene backup and portable ambience capture",()=>
  assert.deepEqual(captured.zoneStyle.fx.appearance,zones.zones[0].fx.appearance);
  assert.equal(captured.zoneStyle.fx.flow,undefined);
 });
+
+import {defaultColorGrade,parseColorGrade,activeColorGrade,COLOR_GRADE_PRESETS,colorGradeUniforms} from "../src/features/environment/colorGradeModel.ts";
+test("global color grade is optional, bounded and disabled in protected mode",()=>{
+ const neutral=defaultColorGrade();assert.equal(activeColorGrade(neutral,false),null);
+ for(const p of COLOR_GRADE_PRESETS)assert.deepEqual(parseColorGrade(p.grade),p.grade);
+ const colorGrade={...neutral,contrast:150,saturation:0,tint:"#ff0000",strength:50};
+ assert.equal(parseColorGrade({...colorGrade,brightness:151}),null);
+ assert.equal(parseColorGrade({...colorGrade,tint:"#abc"}),null);
+ assert.equal(activeColorGrade(colorGrade,true),null);
+ assert.deepEqual(activeColorGrade(colorGrade,false),colorGrade);
+ const solar={...emptySolar(),colorGrade};assert.deepEqual(parseSolar(solar),solar);
+ assert.deepEqual(colorGradeUniforms(colorGrade)[0].value,{x:1,y:1.5,z:0,w:.5});
+ assert.deepEqual(deriveSolar(solar),deriveSolar(emptySolar()));
+ assert.doesNotThrow(()=>validateEnvironmentScene({["fr.quentin.tactical-gm-suite/environment/solar"]:solar},[]));
+ assert.doesNotMatch(protectedLightingShader(emptyZones(),[]),/colorControls|scene\.eval/);
+});
+test("color grade remains independent of solar mode and survives ambience capture",()=>{
+ const solar={...emptySolar(),colorGrade:{...defaultColorGrade(),saturation:0}};
+ const meta={["fr.quentin.tactical-gm-suite/environment/solar"]:solar};
+ const result=renderEnvironment(meta);
+ assert.equal(result.grade,null);
+ assert.deepEqual(result.colorGrade,solar.colorGrade);
+ assert.notEqual(result.solarKey,renderEnvironment({}).solarKey);
+ const preset=captureAmbience("grade","Grade","custom",emptyWeather(),solar,"auto");
+ assert.deepEqual(preset.solar.colorGrade,solar.colorGrade);
+});
+test("custom zone overlay has validated color and independent opacity uniforms",()=>{
+ const fx={...defaultZoneFx(),filter:"custom",filterStyle:{color:"#123456",opacity:80}};
+ assert.deepEqual(parseZoneFx(fx),fx);
+ assert.equal(parseZoneFx({...fx,filterStyle:undefined}),null);
+ assert.equal(parseZoneFx({...fx,filterStyle:{color:"#bad",opacity:80}}),null);
+ assert.equal(parseZoneFx({...fx,filterStyle:{color:"#123456",opacity:101}}),null);
+ const zones=createZone(emptyZones(),"z","Tint",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].fx=fx;
+ const a=fxPlan(zones,null,"medium",false);
+ assert.match(a.shader,/uniform vec4 overlay0/);
+ assert.match(a.shader,/overlay0.w/);
+ assert.doesNotMatch(a.shader,/uniform shader|scene\.eval/);
+ assert.deepEqual(parseZones(zones),zones);
+ zones.zones[0].fx={...fx,filterStyle:{color:"#ffffff",opacity:20}};
+ const b=fxPlan(zones,null,"medium",false);
+ assert.equal(a.shader,b.shader);
+ assert.deepEqual(b.uniforms.find(u=>u.name==="overlay0").value,{x:1,y:1,z:1,w:.2});
+});

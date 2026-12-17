@@ -1,8 +1,9 @@
 import type {CalendarClimate,DayPhase} from "./environmentModel.ts";
+import {parseColorGrade,type ColorGrade} from "./colorGradeModel.ts";
 export const SOLAR_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/solar";
 export type SolarHours={sunrise:number;sunset:number};
 export type SolarGrade={brightness:number;tint:[number,number,number];saturation:number;phase:DayPhase;moon:number};
-export type SolarScene={v:1;mode:"off"|"manual"|"auto";owner?:string;minute:number;moons:boolean;weather:boolean;indoor:boolean;profiles:Array<{id:string;sunrise:number;sunset:number}>;grade?:SolarGrade};
+export type SolarScene={v:1;mode:"off"|"manual"|"auto";owner?:string;minute:number;moons:boolean;weather:boolean;indoor:boolean;profiles:Array<{id:string;sunrise:number;sunset:number}>;grade?:SolarGrade;colorGrade?:ColorGrade};
 export const defaultSolarHours=(id?:string):SolarHours=>id==="summer"?{sunrise:5,sunset:21}:id==="winter"?{sunrise:8,sunset:16}:id==="autumn"?{sunrise:7,sunset:18}:{sunrise:6,sunset:18};
 export const emptySolar=():SolarScene=>({v:1,mode:"off",minute:720,moons:true,weather:true,indoor:false,profiles:[]});
 const finite=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -23,6 +24,7 @@ export function parseSolar(value:unknown):SolarScene{
  if(mode==="auto"&&(typeof owner!=="string"||!owner.trim()||owner.length>128))return emptySolar();
  const result:SolarScene={v:1,mode,minute:value.minute,moons:value.moons,weather:value.weather,indoor:value.indoor,profiles};
  if(mode==="auto")result.owner=owner as string;
+ if(value.colorGrade!==undefined){const colorGrade=parseColorGrade(value.colorGrade);if(!colorGrade)return emptySolar();result.colorGrade=colorGrade;}
  const g=value.grade;
  if(g!==undefined){
   if(!record(g)||!finite(g.brightness,0,1)||!finite(g.saturation,0,1)||!finite(g.moon,0,100)||typeof g.phase!=="string"||!phases.includes(g.phase)||!Array.isArray(g.tint)||g.tint.length!==3||!g.tint.every(x=>finite(x,0,1)))return emptySolar();

@@ -14,6 +14,7 @@ import {FOG_COMPAT_KEY,parseFogCompatibility,protectFog} from "./fogCompatibilit
 import {readFogItems,readFogFilled,fogIndicators,localFogSignature} from "./fogCompatibilityService";
 import {createContextExpiry} from "./contextAmbienceService";
 import {createRenderQueue} from "./environmentRenderQueue";
+import {activeColorGrade} from "./colorGradeModel";
 import {renderEnvironment,gradeKey,solarZoneKey} from "./environmentRenderInputs";
 let initialized=false;
 export function setupEnvironmentSolarBackground(){
@@ -34,10 +35,10 @@ export function setupEnvironmentSolarBackground(){
    const metadata=sceneMeta??await OBR.scene.getMetadata();if(!current())return;
    if(sceneMeta===null)sceneMeta=metadata;
    expiry.update(sceneMeta);
-   const {grade,zones}=renderEnvironment(sceneMeta);
+   const {grade,zones,colorGrade}=renderEnvironment(sceneMeta);
    lightState=parseLights(sceneMeta[LIGHT_SCENE_KEY]);
    const animate=!reducedMotion();
-   const wanted=requested()&&!isPaused(sceneMeta)&&(grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
+   const wanted=requested()&&!isPaused(sceneMeta)&&(activeColorGrade(colorGrade,false)!==null||grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
    let protectedMode=false,enabled=false,lights:ReturnType<typeof resolveSceneLights>["sources"]=[];
    if(wanted){
     const [items,walls,fog]=await Promise.all([shared??OBR.scene.items.getItems().catch(()=>null),local??readFogItems(),filled??readFogFilled()]);
@@ -52,7 +53,7 @@ export function setupEnvironmentSolarBackground(){
     }
    }
    const target=enabled?grade:null;
-   const next=JSON.stringify([scope,enabled,protectedMode,enabled?[gradeKey(target),solarZoneKey(zones),lights]:null]);if(next===signature)return;
+   const next=JSON.stringify([scope,enabled,protectedMode,enabled?[gradeKey(target),activeColorGrade(colorGrade,protectedMode),solarZoneKey(zones),lights]:null]);if(next===signature)return;
    const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
    signature="";
    const modeScope=JSON.stringify([scope,protectedMode]);
@@ -61,14 +62,14 @@ export function setupEnvironmentSolarBackground(){
     const start=frame;
     for(let i=1;i<=6;i++){
      if(!current())return;const intermediate=blendSolar(start,target,i/6);
-     await reconcileSolar(intermediate,zones,lights,enabled,current,protectedMode);
+     await reconcileSolar(intermediate,zones,lights,enabled,current,protectedMode,colorGrade);
      if(!current())return;frame=intermediate;frameScope=modeScope;
      if(pending())return;
      if(i<6)await new Promise<void>(resolve=>setTimeout(resolve,200));
      if(pending())return;
     }
    }else{
-    await reconcileSolar(target,zones,lights,enabled,current,protectedMode);
+    await reconcileSolar(target,zones,lights,enabled,current,protectedMode,colorGrade);
     if(!current())return;frame=target;frameScope=modeScope;
    }
    if(current())signature=next;

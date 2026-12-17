@@ -7,6 +7,7 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import type {ClimatePreview} from "./calendarBridge";
 import {SOLAR_SCENE_KEY,emptySolar,parseSolar,deriveSolar,solarHours,updateSolarHours,type SolarScene} from "./solarModel";
+import {COLOR_GRADE_PRESETS,defaultColorGrade,parseColorGrade,type ColorGrade} from "./colorGradeModel";
 import {writeSolar} from "./solarSceneService";
 const clock=(minute:number)=>String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
 export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrReadyState;gm:boolean;calendarEnabled:boolean;preview:ClimatePreview|null}){
@@ -14,6 +15,9 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
  const [state,setState]=useState<SolarScene>(emptySolar);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [minute,setMinute]=useState(720),[rise,setRise]=useState(6),[fall,setFall]=useState(18),[defaultProfile,setDefaultProfile]=useState(false);
+ const [colorDraft,setColorDraft]=useState<ColorGrade>(defaultColorGrade),[colorOn,setColorOn]=useState(false);
+ const colorKey=JSON.stringify(state.colorGrade??null);
+ useEffect(()=>{const g=parseColorGrade(JSON.parse(colorKey));setColorOn(!!g);setColorDraft(g??defaultColorGrade());},[colorKey]);
  const generation=useRef(0);
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
@@ -75,6 +79,17 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
     <label>{t("environment.solar.sunset")} <input type="number" min={13} max={23} step={.5} value={Number.isFinite(fall)?fall:""} onChange={event=>setFall(event.target.valueAsNumber)}/></label>
     <div className="core-ws-actions"><button type="button" disabled={busy} onClick={profile}>{t("environment.solar.saveProfile")}</button><button type="button" disabled={busy} onClick={()=>void save(old=>updateSolarHours(old,id,null))}>{t("environment.solar.resetProfile")}</button></div>
     <small>{t("environment.solar.limit")}</small>
+    </EnvironmentDisclosure>
+    <EnvironmentDisclosure label={t("environment.grade.title")}>
+     <p>{t("environment.grade.help")}</p>
+     <label><input type="checkbox" checked={colorOn} onChange={e=>setColorOn(e.target.checked)}/> {t("environment.grade.enable")}</label>
+     {colorOn&&<>
+      <label>{t("environment.grade.preset")}<select value="" onChange={e=>{const p=COLOR_GRADE_PRESETS.find(x=>x.id===e.target.value);if(p)setColorDraft({...p.grade});}}><option value="">{t("environment.grade.choose")}</option>{COLOR_GRADE_PRESETS.map(p=><option key={p.id} value={p.id}>{t("environment.grade.preset."+p.id)}</option>)}</select></label>
+      {(["brightness","contrast","saturation","strength"] as const).map(key=><label key={key}>{t("environment.grade."+key)} <input type="range" min={0} max={key==="brightness"?150:key==="strength"?100:200} step={5} value={colorDraft[key]} onChange={e=>setColorDraft(old=>({...old,[key]:e.target.valueAsNumber}))}/> {colorDraft[key]}%</label>)}
+      <label>{t("environment.grade.tint")} <input type="color" value={colorDraft.tint} onChange={e=>setColorDraft(old=>({...old,tint:e.target.value}))}/></label>
+     </>}
+     <button type="button" className="env-primary" disabled={busy} onClick={()=>void save(old=>({...old,colorGrade:colorOn?parseColorGrade(colorDraft)??undefined:undefined}))}><Check size={14}/>{t("environment.grade.apply")}</button>
+     <small>{t("environment.grade.protected")}</small>
     </EnvironmentDisclosure>
     {state.mode==="auto"&&!calendarEnabled&&<p>{t("environment.solar.retain")}</p>}
    </>}
