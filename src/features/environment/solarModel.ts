@@ -1,10 +1,11 @@
 import type {CalendarClimate,DayPhase} from "./environmentModel.ts";
 import {parseColorGrade,type ColorGrade} from "./colorGradeModel.ts";
 import {parseSolarCycles,selectSolarCycle,advancedSolarGrade,type SolarCycleProfile} from "./solarCycleModel.ts";
+import {parseMoonProfiles,combineMoonLight,tintMoonlight,type MoonProfile} from "./moonLightModel.ts";
 export const SOLAR_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/solar";
 export type SolarHours={sunrise:number;sunset:number};
 export type SolarGrade={brightness:number;tint:[number,number,number];saturation:number;phase:DayPhase;moon:number};
-export type SolarScene={v:1;mode:"off"|"manual"|"auto";owner?:string;minute:number;moons:boolean;weather:boolean;indoor:boolean;profiles:Array<{id:string;sunrise:number;sunset:number}>;grade?:SolarGrade;colorGrade?:ColorGrade;cycles?:SolarCycleProfile[]};
+export type SolarScene={v:1;mode:"off"|"manual"|"auto";owner?:string;minute:number;moons:boolean;weather:boolean;indoor:boolean;profiles:Array<{id:string;sunrise:number;sunset:number}>;grade?:SolarGrade;colorGrade?:ColorGrade;cycles?:SolarCycleProfile[];moonProfiles?:MoonProfile[]};
 export const defaultSolarHours=(id?:string):SolarHours=>id==="summer"?{sunrise:5,sunset:21}:id==="winter"?{sunrise:8,sunset:16}:id==="autumn"?{sunrise:7,sunset:18}:{sunrise:6,sunset:18};
 export const emptySolar=():SolarScene=>({v:1,mode:"off",minute:720,moons:true,weather:true,indoor:false,profiles:[]});
 const finite=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -27,6 +28,7 @@ export function parseSolar(value:unknown):SolarScene{
  if(mode==="auto")result.owner=owner as string;
  if(value.colorGrade!==undefined){const colorGrade=parseColorGrade(value.colorGrade);if(!colorGrade)return emptySolar();result.colorGrade=colorGrade;}
  if(value.cycles!==undefined){const cycles=parseSolarCycles(value.cycles);if(!cycles)return emptySolar();result.cycles=cycles;}
+ if(value.moonProfiles!==undefined){const moonProfiles=parseMoonProfiles(value.moonProfiles);if(!moonProfiles)return emptySolar();result.moonProfiles=moonProfiles;}
  const g=value.grade;
  if(g!==undefined){
   if(!record(g)||!finite(g.brightness,0,1)||!finite(g.saturation,0,1)||!finite(g.moon,0,100)||typeof g.phase!=="string"||!phases.includes(g.phase)||!Array.isArray(g.tint)||g.tint.length!==3||!g.tint.every(x=>finite(x,0,1)))return emptySolar();
@@ -57,10 +59,12 @@ export function deriveSolar(state:SolarScene,climate?:CalendarClimate):SolarGrad
  const h=Number.isFinite(hour)?clamp(hour,0,24):12;
  const {sunrise,sunset}=solarHours(state,auto?climate.seasonId:undefined);
  const indoor=state.indoor||(auto&&(climate.biomeId==="cave"||climate.biomeId==="underground"));
- const moon=auto&&state.moons&&finite(climate.moonIllumination,0,100)?climate.moonIllumination:0;
+ const legacyMoon=auto&&state.moons&&finite(climate.moonIllumination,0,100)?climate.moonIllumination:0;
  const cloud=auto&&state.weather?(sky[climate.weatherState??""]??1):1;
+ const moonLight=auto&&state.moons&&!indoor&&state.moonProfiles!==undefined?combineMoonLight(climate.moonSignals,state.moonProfiles,h*60,cloud):undefined;
+ const moon=moonLight?.illumination??legacyMoon;
  const cycle=selectSolarCycle(state.cycles??[],auto?climate.seasonId:undefined,auto?climate.biomeId:undefined);
- if(cycle)return advancedSolarGrade(cycle,h,indoor,moon,cloud);
+ if(cycle)return advancedSolarGrade(cycle,h,indoor,moon,cloud,moonLight);
  if(indoor)return {brightness:.36,tint:[.83,.88,1],saturation:.65,phase:"indoor",moon:0};
  const sunlight=h<sunrise?ease((h-(sunrise-1))/1):h<sunrise+1?mix(.55,1,ease(h-sunrise)):h<=sunset-1?1:h<sunset?mix(1,.55,ease(h-(sunset-1))):.55*(1-ease(h-sunset));
  // Match the mechanical preview periods; smooth artistic brightness is independent.
@@ -72,7 +76,7 @@ export function deriveSolar(state:SolarScene,climate?:CalendarClimate):SolarGrad
  const twilight=clamp(1-Math.abs(h-sunrise))*.65+clamp(1-Math.abs(h-sunset))*.65;
  const cold=1-sun;
  const tint:[number,number,number]=[round(clamp(1-.24*cold+.12*twilight)),round(clamp(1-.14*cold-.12*twilight)),round(clamp(1-.28*twilight))];
- return {brightness,tint,saturation:round(mix(.52,1,sun)),phase,moon};
+ return {brightness,tint:tintMoonlight(tint,moonLight,1-sun),saturation:round(mix(.52,1,sun)),phase,moon};
 }
 export function blendSolar(a:SolarGrade,b:SolarGrade,t:number):SolarGrade{
  const p=clamp(t);

@@ -1,5 +1,6 @@
 import type {DayPhase} from "./environmentModel.ts";
 import {validHex,colorChannels} from "./colorGradeModel.ts";
+import {tintMoonlight,type MoonLight} from "./moonLightModel.ts";
 export const SOLAR_LOOK_PHASES=["dawn","day","dusk","night","indoor"] as const;
 export type SolarLook={brightness:number;tint:string;saturation:number};
 export type SolarCycle={sunrise:number;sunset:number;dawnMinutes:number;duskMinutes:number;looks:Record<DayPhase,SolarLook>};
@@ -45,7 +46,7 @@ export function updateSolarCycles(profiles:readonly SolarCycleProfile[],scope:Pi
 }
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 const round=(x:number)=>Math.round(clamp(x)*100)/100;
-export function advancedSolarGrade(c:SolarCycle,h:number,indoor:boolean,moon:number,cloud:number){
+export function advancedSolarGrade(c:SolarCycle,h:number,indoor:boolean,moon:number,cloud:number,moonLight?:MoonLight){
  const rise=c.sunrise,set=c.sunset,dawn=c.dawnMinutes/60,dusk=c.duskMinutes/60;
  const phase:DayPhase=indoor?"indoor":h>=rise-dawn&&h<rise?"dawn":h>=rise&&h<set?"day":h>=set&&h<set+dusk?"dusk":"night";
  let a:DayPhase=phase,b:DayPhase=phase,t=0;
@@ -58,5 +59,7 @@ export function advancedSolarGrade(c:SolarCycle,h:number,indoor:boolean,moon:num
  const p=clamp(t),ease=p*p*(3-2*p),mix=(x:number,y:number)=>x+(y-x)*ease;
  const l=c.looks[a],r=c.looks[b],lc=colorChannels(l.tint),rc=colorChannels(r.tint);
  const light=(k:DayPhase)=>clamp(c.looks[k].brightness/100+(k==="night"?0.27*moon/100:0))*(k==="indoor"?1:k==="night"?.65+.35*cloud:cloud);
- return {phase,moon:indoor?0:moon,brightness:round(mix(light(a),light(b))),tint:[round(mix(lc.x,rc.x)),round(mix(lc.y,rc.y)),round(mix(lc.z,rc.z))] as [number,number,number],saturation:round(mix(l.saturation,r.saturation)/100)};
+ const nightWeight=mix(a==="night"?1:0,b==="night"?1:0);
+ const tint:[number,number,number]=[round(mix(lc.x,rc.x)),round(mix(lc.y,rc.y)),round(mix(lc.z,rc.z))];
+ return {phase,moon:indoor?0:moon,brightness:round(mix(light(a),light(b))),tint:tintMoonlight(tint,moonLight,nightWeight),saturation:round(mix(l.saturation,r.saturation)/100)};
 }

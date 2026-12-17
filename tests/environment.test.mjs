@@ -1276,3 +1276,42 @@ test("advanced cycles survive scene backup and strip calendar scopes from portab
  const captured=captureAmbience("cycle","Cycle","custom",emptyWeather(),state,"auto");
  assert.deepEqual(captured.solar.cycles,[{cycle}]);
 });
+
+import {defaultMoonProfile,parseMoonProfiles,moonWindowFactor,combineMoonLight,updateMoonProfiles} from "../src/features/environment/moonLightModel.ts";
+test("individual moon profiles validate daily windows including midnight",()=>{
+ const profile={...defaultMoonProfile("a"),window:{rise:1080,set:360}};
+ assert.deepEqual(parseMoonProfiles([profile]),[profile]);
+ assert.equal(parseMoonProfiles([profile,profile]),null);
+ assert.equal(parseMoonProfiles([{...profile,intensity:101}]),null);
+ assert.equal(parseMoonProfiles([{...profile,window:{rise:360,set:360}}]),null);
+ assert.equal(moonWindowFactor(profile.window,0),1);
+ assert.equal(moonWindowFactor(profile.window,720),0);
+ assert.equal(moonWindowFactor(profile.window,1080),0);
+ assert.equal(moonWindowFactor(profile.window,1095),.5);
+ assert.equal(moonWindowFactor(profile.window,345),.5);
+ assert.deepEqual(updateMoonProfiles([profile],"a",null),[]);
+});
+test("multiple moons combine weighted color, capped illumination and weather",()=>{
+ const signals=[{id:"a",illumination:100},{id:"b",illumination:100}];
+ const profiles=[{...defaultMoonProfile("a"),color:"#ff0000",intensity:50},{...defaultMoonProfile("b"),color:"#0000ff",intensity:50}];
+ assert.deepEqual(combineMoonLight(signals,profiles,0),{illumination:100,tint:[.5,0,.5]});
+ assert.equal(combineMoonLight(signals,profiles,0,.5).illumination,50);
+ assert.equal(combineMoonLight(signals,[{...profiles[0],enabled:false},profiles[1]],0).illumination,50);
+ assert.equal(combineMoonLight(signals,[],0).illumination,100);
+ assert.equal(combineMoonLight(undefined,profiles,0).illumination,0);
+ assert.equal(combineMoonLight([{id:"a",illumination:25},{id:"a",illumination:25}],[],0).illumination,25);
+});
+test("lunar visual contribution follows Calendar without changing rules phase or portable scope",()=>{
+ const state={...emptySolar(),mode:"auto",owner:"gm",moonProfiles:[{...defaultMoonProfile("a"),color:"#ff0000"}]};
+ const climate={absoluteDay:1,hour:0,minute:0,biomeId:"forest",moonIllumination:100,moonSignals:[{id:"a",illumination:100}]};
+ const night=deriveSolar(state,climate),none=deriveSolar({...state,moons:false},climate);
+ assert.equal(night.phase,none.phase);assert.equal(night.phase,"night");
+ assert.ok(night.brightness>none.brightness);assert.ok(night.tint[0]>none.tint[0]);
+ assert.ok(deriveSolar(state,{...climate,weatherState:"storm"}).brightness<night.brightness);
+ assert.equal(deriveSolar(state,{...climate,biomeId:"cave"}).moon,0);
+ assert.deepEqual(deriveSolar({...state,mode:"manual",minute:0},climate),deriveSolar({...state,mode:"manual",minute:0,moonProfiles:undefined},climate));
+ assert.deepEqual(parseSolar(state),state);
+ assert.doesNotThrow(()=>validateEnvironmentScene({["fr.quentin.tactical-gm-suite/environment/solar"]:state},[]));
+ const captured=captureAmbience("moon","Moon","magic",emptyWeather(),state,"auto");
+ assert.equal(captured.solar.moonProfiles,undefined);
+});
