@@ -4273,7 +4273,7 @@
   "environment.editor.discard": "Discard unsaved changes to this profile?",
   "environment.editor.savedPerception": "Tests use the saved profile and actual conditions known to the GM, not the draft.",
   "environment.recovery.qualityOff": "Display disabled on this device. Choose a quality in Settings > Display.",
-  "environment.recovery.reduced": "Reduced motion: weather and animated events hidden on this device (local or system preference).",
+  "environment.recovery.reduced": "Reduced motion: weather and animated events hidden. Change this in Settings > Display > Animations.",
   "environment.recovery.noSolarGrade": "Automatic lighting awaiting Calendar data.",
   "environment.recovery.refresh": "Refresh effects on this device",
   "environment.recovery.help": "Reads the scene again and rebuilds local effects if needed. Does not change settings or fog protection.",
@@ -4283,5 +4283,13 @@
   "environment.recovery.missingHelp": "This may be temporary or due to protection, an unavailable source or a render error. Refresh and check the map.",
   "environment.recovery.localWeather": "Weather",
   "environment.recovery.localSolar": "Lighting",
-  "environment.recovery.localFx": "Special effects"
+  "environment.recovery.localFx": "Special effects",
+  "environment.motion.title": "Animations",
+  "environment.motion.system": "Follow system",
+  "environment.motion.full": "Full",
+  "environment.motion.reduced": "Reduced",
+  "environment.motion.effective": "Effective animations",
+  "environment.motion.override": "System reduced motion is active but overridden for this module’s effects.",
+  "environment.motion.systemAlso": "System reduced motion is also active.",
+  "environment.motion.help": "This choice only affects Environment effects on this device. Scene pause and disabled quality still take priority."
 }

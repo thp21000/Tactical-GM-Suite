@@ -15,3 +15,13 @@ export function serialExecutor(){
   const result=tail.then(work,work);tail=result.catch(()=>undefined);return result;
  };
 }
+
+// Explicit per-device override. Preserve legacy checkbox values: "1" reduces,
+// "0" enables full effects; an absent or unknown preference follows the OS.
+export type MotionMode="system"|"full"|"reduced";
+export function motionModeOf(raw:unknown):MotionMode{
+ return raw==="1"||raw==="reduced"?"reduced":raw==="0"||raw==="full"?"full":"system";
+}
+export function effectiveReducedMotion(mode:MotionMode,systemReduced:boolean):boolean{
+ return mode==="reduced"||mode==="system"&&systemReduced;
+}

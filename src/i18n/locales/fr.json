@@ -4273,7 +4273,7 @@
   "environment.editor.discard": "Abandonner les modifications non enregistrées de ce profil ?",
   "environment.editor.savedPerception": "Les tests utilisent le profil enregistré et les conditions réelles connues du MJ, pas le brouillon.",
   "environment.recovery.qualityOff": "Affichage désactivé sur cet appareil. Choisissez une qualité dans Réglages > Affichage.",
-  "environment.recovery.reduced": "Animations réduites : météo et événements animés masqués sur cet appareil (préférence locale ou système).",
+  "environment.recovery.reduced": "Animations réduites : météo et événements animés masqués. Pour modifier ce comportement, utilisez Réglages > Affichage > Animations.",
   "environment.recovery.noSolarGrade": "Éclairage automatique en attente des données du Calendrier.",
   "environment.recovery.refresh": "Réactualiser les effets sur cet appareil",
   "environment.recovery.help": "Relit la scène et reconstruit les effets locaux si nécessaire. Ne modifie ni les réglages ni la protection du brouillard.",
@@ -4283,5 +4283,13 @@
   "environment.recovery.missingHelp": "Cela peut être temporaire ou dû à une protection, une source indisponible ou une erreur de rendu. Réactualisez puis contrôlez la carte.",
   "environment.recovery.localWeather": "Météo",
   "environment.recovery.localSolar": "Éclairage",
-  "environment.recovery.localFx": "Effets spéciaux"
+  "environment.recovery.localFx": "Effets spéciaux",
+  "environment.motion.title": "Animations",
+  "environment.motion.system": "Suivre le système",
+  "environment.motion.full": "Complètes",
+  "environment.motion.reduced": "Réduites",
+  "environment.motion.effective": "Animations effectives",
+  "environment.motion.override": "La réduction des animations du système est active, mais ignorée pour les effets de ce module.",
+  "environment.motion.systemAlso": "La réduction des animations du système est également active.",
+  "environment.motion.help": "Ce choix concerne uniquement les effets Environnement sur cet appareil. La pause de scène et la qualité désactivée restent prioritaires."
 }

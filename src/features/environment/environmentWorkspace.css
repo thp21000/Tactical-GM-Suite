@@ -118,3 +118,6 @@
 .env-character-card svg,.env-result-summary svg{flex:none;color:var(--tgm-obr-accent)}
 .env-character-card strong,.env-result-summary strong{font-size:14px;overflow-wrap:anywhere}
 @media(max-width:290px){.env-diagram-card{grid-template-columns:minmax(0,1fr)}.env-angle-diagram{max-width:95px;justify-self:center}}
+
+#root .environment-ws .env-motion-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:260px){#root .environment-ws .env-motion-grid{grid-template-columns:minmax(0,1fr)}}

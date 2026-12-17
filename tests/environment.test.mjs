@@ -1555,3 +1555,18 @@ test("diagnostics identify missing configured weather only when local rendering 
  assert.deepEqual(environmentDiagnostics(meta,null,"high",false,true,1000).missing,[]);
  assert.deepEqual(environmentDiagnostics(meta,[{metadata:{[ENVIRONMENT_PREFIX+"localWeather"]:"rain"}}],"high",false,true,1000).missing,[]);
 });
+
+import {motionModeOf,effectiveReducedMotion} from "../src/features/environment/environmentSafetyModel.ts";
+test("motion mode supports system, explicit full and explicit reduced, including legacy preferences",()=>{
+ for(const raw of [null,undefined,"system","unexpected"])assert.equal(motionModeOf(raw),"system");
+ for(const raw of ["0","full"])assert.equal(motionModeOf(raw),"full");
+ for(const raw of ["1","reduced"])assert.equal(motionModeOf(raw),"reduced");
+ for(const system of [true,false]){
+  assert.equal(effectiveReducedMotion("full",system),false);
+  assert.equal(effectiveReducedMotion("reduced",system),true);
+  assert.equal(effectiveReducedMotion("system",system),system);
+ }
+ assert.equal(renderPolicy("high",false,effectiveReducedMotion("full",true)).weather,"high");
+ assert.equal(renderPolicy("high",true,effectiveReducedMotion("full",true)).weather,"off");
+ assert.equal(renderPolicy("off",false,effectiveReducedMotion("full",true)).weather,"off");
+});

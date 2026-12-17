@@ -1,7 +1,9 @@
 import OBR from "@owlbear-rodeo/sdk";
 import {LOCAL_FX_REDUCE} from "./environmentFxModel";
+import {motionModeOf,effectiveReducedMotion,type MotionMode} from "./environmentSafetyModel";
+export function readMotionMode():MotionMode{try{return motionModeOf(localStorage.getItem(LOCAL_FX_REDUCE));}catch{return "system";}}
 export function reducedMotion(){
- return window.matchMedia("(prefers-reduced-motion: reduce)").matches||localStorage.getItem(LOCAL_FX_REDUCE)==="1";
+ return effectiveReducedMotion(readMotionMode(),window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 }
 export function watchMotion(change:()=>void){
  const media=window.matchMedia("(prefers-reduced-motion: reduce)");

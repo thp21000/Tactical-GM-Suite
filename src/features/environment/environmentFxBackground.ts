@@ -1,4 +1,4 @@
-import {watchRenderRefresh} from "./environmentLocalSafety";
+import {watchRenderRefresh,reducedMotion,watchMotion} from "./environmentLocalSafety";
 import {createRenderRecovery} from "./environmentRenderQueue";
 import {startEventScheduleBackground} from "./eventScheduleBackground";
 import {isPaused,renderPolicy} from "./environmentSafetyModel";
@@ -12,13 +12,12 @@ import {fxZoneKey} from "./environmentRenderInputs";
 import {effectiveEnvironment,CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
 import {createContextExpiry} from "./contextAmbienceService";
 import {weatherDrivenZones} from "./fluidWeatherModel";
-import {FX_EVENT_KEY,LOCAL_FX_REDUCE,parseEvent,eventPlayback,futureEventDelay} from "./environmentFxModel";
+import {FX_EVENT_KEY,parseEvent,eventPlayback,futureEventDelay} from "./environmentFxModel";
 let initialized=false;
 export function setupEnvironmentFxBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
   startEventScheduleBackground();
-  const media=window.matchMedia("(prefers-reduced-motion: reduce)");
   let epoch=0,revision=0,seen="",signature="",running=false,dirty=false;
   let cached:{scene:number;room:string;meta:Metadata;rawDpi:number}|null=null;
   let timer:ReturnType<typeof setTimeout>|undefined,tick:ReturnType<typeof setTimeout>|undefined;
@@ -39,7 +38,7 @@ export function setupEnvironmentFxBackground(){
     }
     const {meta,rawDpi}=cached;
     const quality=renderPolicy(readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off",isPaused(meta),false).fx;
-    const reduced=media.matches||localStorage.getItem(LOCAL_FX_REDUCE)==="1";
+    const reduced=reducedMotion();
     const now=Date.now();
     const baseZones=parseZones(meta[ZONE_SCENE_KEY]),event=parseEvent(meta[FX_EVENT_KEY]);
     const follows=baseZones.zones.some(z=>z.enabled&&z.fx?.weatherResponse);
@@ -72,7 +71,7 @@ export function setupEnvironmentFxBackground(){
   subscribeSceneMetadata(meta=>{const zones=parseZones(meta[ZONE_SCENE_KEY]),follows=zones.zones.some(z=>z.enabled&&z.fx?.weatherResponse);
    const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[FX_EVENT_KEY]??null,isPaused(meta),follows?[meta[WEATHER_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]:null]);if(next!==seen){seen=next;schedule();}});
   OBR.scene.grid.onChange(()=>schedule());
-  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY||e.key===LOCAL_FX_REDUCE)schedule();});
-  media.addEventListener("change",()=>schedule());schedule();
+  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY)schedule();});
+  watchMotion(()=>schedule());schedule();
  });
 }
