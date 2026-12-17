@@ -2,6 +2,7 @@ import {CloudSun,Map,Eye,Library,Settings2,CalendarDays,ArrowRight} from "lucide
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {useRememberedChoice} from "../../shared/hooks/useRememberedUi";
 import {EnvironmentOverview} from "./EnvironmentOverview";
+import {EnvironmentDiagnostics} from "./EnvironmentDiagnostics";
 import {EnvironmentLocalSettings} from "./EnvironmentLocalSettings";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import "./environmentWorkspace.css";
@@ -125,6 +126,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
    {view==="settings"&&<>
     <EnvironmentLocalSettings/>
     <EnvironmentFogCompatibility obr={obr} gm={gm}/>
+    {gm&&<EnvironmentDiagnostics obr={obr}/> }
    </>}
    {gm&&<p className="env-footer-note">{t("environment.ui.saveBeforeTab")}</p>}
   </>}

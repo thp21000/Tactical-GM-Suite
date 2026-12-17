@@ -1,0 +1,35 @@
+# Environnement — matrice de parité Tempest! et recette réelle
+Révision de comparaison : Tactical GM Suite 0.6.10 et [Tempest! aea550f](https://github.com/misterjj/tempest-/tree/aea550f2d26a527f5f31c832c0c9a96f3d615fd0), révision épinglée lors de l'intégration. Audit statique, pas une comparaison visuelle exécutée ni une affirmation sur la dernière version de Tempest.
+
+| Domaine | État dans TGM | Écart / priorité |
+|---|---|---|
+| Météo, styles, paramètres par effet | 13 types météo, 3 globaux + 3 groupes locaux, profils manuels et Calendrier | Tempest possède 14 types dont heat, limite dure 12 effets par zone ; chaleur TGM décorative seulement. Conserver les quotas tant que les coûts ne sont pas mesurés. |
+| Zones peintes | Rectangle, cercle, polygone, pinceau, effacement, historique, sommets, plume | Tempest dispose aussi de palettes flottantes et de supports carte/forme ; TGM zone géométrique de scène, pas équivalence complète des supports. |
+| Éclairage | Fixe, token, forme, cône, animations, masques, rayons de règles, murs natifs | Tempest limite dure 64 lampes contre 12 TGM ; marqueurs et édition de formes non équivalents. Ne pas augmenter sans mesures. |
+| Fluides | Eau, bassin, cascade, océan, lave, fumée, magie, trajectoire, bords, météo | Tempest possède type shore, rochers, sources et masques fluides dédiés. TGM découpe par zones, pas déviation réelle autour d'obstacles ni sources dédiées. Priorité P2. |
+| Filtres | Luminosité, contraste, saturation, teinte, grain, vignette, superpositions, atmosphère | Flou, glitch, vraie distorsion thermique et réfraction non implémentés ; pas de sampling voisin sous protection. Priorité P3 après validation fog/accessibilité. |
+| Jour/nuit et lunes | Calendrier, saison, biome, courbes, profils lunaires et prévisualisation | Tempest avance l'heure par rythme propre ; TGM choisit Calendrier, pas un deuxième moteur. Calendrier 24 h. |
+| Ambiances, événements | Bibliothèques, export, séquences, déclencheurs contextuels et horaires | Pas de flash rapide ni de remplacement automatique des événements ; choix conservateur accessibilité. |
+| Vision réelle | Diagnostic PF2e/D&D, conditions, murs, lumière, aperçu local GM | Pas de masque de vision par joueur, ni de synchronisation automatique Smoke & Spectre. Priorité P1 ; contrat et recette avant écritures externes. |
+| Qualité et performance | Qualité locale, pause, mouvement réduit, file de rendu coalescée, quotas | Mesures GPU/latence et validation réelle manquantes ; diagnostic 0.6.10 uniquement ponctuel. P0. |
+
+Sources amont : [README](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/README.md), [state.ts](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/state.ts), [fluids.ts](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/fluids.ts), [palette](https://github.com/misterjj/tempest-/tree/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/tool). Sources TGM : modèles et services sous src/features/environment ; [historique](ENVIRONMENT.md).
+
+## Protocole P0 — salle de test, MJ + deux joueurs + Cast si disponible
+Toutes les lignes sont à exécuter. Ne pas utiliser la campagne principale. Noter version/SHA, navigateur, rôle, scène, qualité, scénario, résultat attendu/réel. Pour chaque changement, relever le diagnostic local GM avant/après, attendre la stabilisation visuelle puis actualiser manuellement. Les mesures d'un GM ne décrivent pas les clients joueurs.
+
+| Cas | Attendu à vérifier en réel |
+|---|---|
+| Vide / qualité off / pause | Pas d'effets TGM résiduels après stabilisation ; réglages conservés ; pause n'arrête pas l'écoulement de la séquence. |
+| Météo 1 puis 3 globales et 3 groupes locaux | Effets visibles dans les zones attendues, pas de duplication durable ; changement qualité par client indépendant. |
+| Lumière + zone + FX | Couleurs, masques et opacité corrects ; pas de shader SkSL en erreur ; objets locaux cohérents. |
+| Fog natif / Smoke & Spectre avec protection forcée | Ne pas révéler de token ou zone cachée ; vérifier séparément chaque joueur et Cast ; pas de mutation du fournisseur externe. |
+| PF2e vision normale, nocturne, supérieure et conditions / D&D portée | Résultats diagnostic cohérents ; comparer au rendu externe configuré manuellement ; aucune prétention de vision imposée par TGM. |
+| Déplacements, portes, masquage, révocation d'assignation | Données et diagnostics actualisés, aucun affichage d'un token caché non autorisé dans UI TGM. |
+| Calendrier, combat/boss/taverne, simultanéité avec manuel | Une séquence au plus ; aucun rattrapage d'occurrence consommée ; contrôler retour des ambiances. |
+| Rechargement, scène A/B, désactivation, perte de rôle | Pas d'objets résiduels, pas de replay, diagnostic réinitialisé ; vérification indépendante des clients. |
+| Deux MJ, conflit et quota | Pas de remplacement automatique ; vérifier état final, noter toute divergence ; ne pas saturer artificiellement le serveur. |
+| Session prolongée / qualité basse vs haute | Relever FPS et temps de frame via outils navigateur si disponibles, observer erreurs/latence ; relevés ponctuels JSON et objets locaux ne sont pas des mesures GPU ou réseau. |
+
+## Suite recommandée
+P0 : exécuter cette recette et traiter les échecs de sécurité/composition avant les effets avancés. P1 : contrat d'intégration Smoke supporté ou solution native validée par client, avec séparation stricte de l'information privée. P2 : obstacles et sources fluides, interactions et géométrie bornées. P3 : filtres avancés seulement avec validation de composition, performance et accessibilité ; ne pas activer de flash rapide par défaut.

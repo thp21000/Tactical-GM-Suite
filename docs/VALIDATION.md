@@ -93,3 +93,6 @@ Tester le choix de type initial, l'annulation, le réajout d'un profil conservé
 ## Mode Boss
 
 Voir [guide et recette Boss](features/BOSS.md). Tester l'inscription initiale et existante, révélation au lancement du combat, conservation des participants masqués ordinaires, expiration 10–15 secondes, barre persistante et retrait à la fin, changement de PV, image inaccessible, réouverture client et changement de scène, interactions avec annonces de tour, modales et Cast.
+
+## Recette Environnement — 0.6.10
+Voir [la matrice Tempest et le protocole de recette multiclient](features/ENVIRONMENT_PARITY.md). Exécuter également `npm run test:environment`. Le diagnostic dans Environnement > Paramètres est un relevé ponctuel local et non un benchmark GPU ou réseau. Les cases de recette restent non exécutées tant que les résultats réels ne sont pas consignés.

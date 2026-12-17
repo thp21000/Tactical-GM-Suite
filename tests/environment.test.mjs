@@ -1517,3 +1517,25 @@ test("event reservations match the bounded renderer start window and expire at s
  assert.equal(eventReserved(event,21000),false);
  assert.equal(eventReserved(event,NaN),false);
 });
+
+import {environmentDiagnostics,localRenderCounts,ENVIRONMENT_PREFIX} from "../src/features/environment/environmentDiagnosticsModel.ts";
+test("environment diagnostics measure UTF-8 scene data without exposing values or other extension IDs",()=>{
+ const key=ENVIRONMENT_PREFIX+"custom",meta={[key]:{name:"éclair"},"other/private":"secret"};
+ const snapshot=environmentDiagnostics(meta,[], "medium",false,true,1000);
+ assert.equal(snapshot.total,new TextEncoder().encode(JSON.stringify(meta)).length);
+ assert.equal(snapshot.environment,new TextEncoder().encode(JSON.stringify({[key]:meta[key]})).length);
+ assert.equal(snapshot.nearLimit,false);
+ assert.equal(snapshot.local.localWeather,0);
+ assert.equal(JSON.stringify(snapshot).includes("secret"),false);
+ assert.equal(environmentDiagnostics({"other":"x".repeat(13000)},null,"off",false,true,1000).nearLimit,true);
+ assert.equal(environmentDiagnostics({},null,"off",false,true,1000).environment,0);
+});
+test("diagnostics separate unavailable local reads from zero and report effective local render policy",()=>{
+ assert.equal(localRenderCounts(null),null);
+ assert.deepEqual(localRenderCounts([{metadata:{[ENVIRONMENT_PREFIX+"localWeather"]:"rain"}},{metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true}},{metadata:{other:true}}]),{localWeather:1,localSolar:1,localFx:0});
+ const paused=environmentDiagnostics({[ENVIRONMENT_PREFIX+"pause"]:{v:1,paused:true}},null,"high",false,true,1000);
+ assert.equal(paused.paused,true);assert.equal(paused.policy.weather,"off");assert.equal(paused.policy.solar,false);assert.equal(paused.local,null);
+ const reduced=environmentDiagnostics({},[],"medium",true,true,1000);
+ assert.equal(reduced.policy.animate,false);assert.equal(reduced.policy.weather,"off");
+ assert.equal(environmentDiagnostics({},[],"high",false,false,1000).policy.solar,false);
+});

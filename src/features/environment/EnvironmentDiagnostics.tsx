@@ -1,0 +1,70 @@
+import {Activity,RefreshCw} from "lucide-react";
+import {useEffect,useRef,useState} from "react";
+import OBR from "@owlbear-rodeo/sdk";
+import {useI18n} from "../../i18n";
+import type {ObrReadyState} from "../../core/obr/obrReady";
+import {subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
+import {MODULE_IDS} from "../../core/constants/ids";
+import {readPreferences} from "../../core/storage/preferences";
+import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
+import {reducedMotion} from "./environmentLocalSafety";
+import {environmentDiagnostics,ENVIRONMENT_PREFIX,RENDER_TAGS,type EnvironmentDiagnostic} from "./environmentDiagnosticsModel";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
+export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
+ const {t,language}=useI18n(),tr=(key:string)=>t("environment.diagnostics."+key);
+ const [data,setData]=useState<EnvironmentDiagnostic|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[stamp,setStamp]=useState(0);
+ const epoch=useRef(0),lock=useRef(false);
+ useEffect(()=>{
+  if(!obr.isAvailable||!obr.isReady)return;
+  const reset=()=>{epoch.current++;lock.current=false;setBusy(false);setData(null);setStamp(0);setStatus("");};
+  const offScene=subscribeSceneReady(reset),offPlayer=subscribePlayerChange(p=>{if(p.role!=="GM")reset();});
+  return()=>{epoch.current++;lock.current=false;offScene();offPlayer();};
+ },[obr.isAvailable,obr.isReady]);
+ const refresh=async()=>{
+  if(lock.current||!obr.isAvailable||!obr.isReady)return;
+  const ticket=++epoch.current,room=OBR.room.id,current=()=>ticket===epoch.current&&room===OBR.room.id;
+  lock.current=true;setBusy(true);setStatus("");setData(null);setStamp(0);
+  try{
+   if(!await OBR.scene.isReady()||!current())return;
+   if(await OBR.player.getRole()!=="GM"||!current())return;
+   const [meta,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.local.getItems(i=>RENDER_TAGS.some(tag=>i.metadata[ENVIRONMENT_PREFIX+tag]!==undefined)).catch(()=>null)]);
+   if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
+   const now=Date.now(),enabled=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
+   setData(environmentDiagnostics(meta,local,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion(),enabled,now));setStamp(now);
+  }catch{if(current())setStatus("error");}
+  finally{if(current()){lock.current=false;setBusy(false);}}
+ };
+ const fmt=(n:number)=>new Intl.NumberFormat(language).format(n);
+ const pair=(n:number,max:number)=>fmt(n)+" / "+fmt(max);
+ return <section className="core-ws-surface core-ws-section">
+  <h2><Activity size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
+  <button type="button" disabled={busy||!obr.isAvailable||!obr.isReady} onClick={()=>void refresh()}><RefreshCw size={14}/>{tr(busy?"reading":"refresh")}</button>
+  {status&&<p role="status">{tr(status)}</p>}
+  {data&&<>
+   <small>{tr("snapshot")} : {new Date(stamp).toLocaleTimeString(language)}</small>
+   <dl>
+    <dt>{tr("sceneBytes")}</dt><dd>{pair(data.total,data.limit)} B</dd>
+    <dt>{tr("environmentBytes")}</dt><dd>{fmt(data.environment)} B</dd>
+    <dt>{tr("localEffects")}</dt><dd>{data.local?fmt(data.local.localWeather+data.local.localSolar+data.local.localFx):tr("unknown")}</dd>
+    <dt>{tr("quality")}</dt><dd>{t("environment.render."+data.quality)} · {tr(data.paused?"paused":data.enabled?"enabled":"disabled")}</dd>
+    <dt>{tr("reduced")}</dt><dd>{tr(data.reduced?"yes":"no")}</dd>
+   </dl>
+   {data.nearLimit&&<p role="status">{tr("nearLimit")}</p>}
+   <EnvironmentDisclosure label={t("environment.ui.details")}>
+    <dl>
+     <dt>{tr("zones")}</dt><dd>{pair(data.zones,data.maxZones)} · {fmt(data.enabledZones)} {tr("active")}</dd>
+     <dt>{tr("segments")}</dt><dd>{pair(data.segments,data.maxSegments)}</dd>
+     <dt>{tr("zoneBytes")}</dt><dd>{pair(data.zoneBytes,data.maxZoneBytes)} B</dd>
+     <dt>{tr("lights")}</dt><dd>{pair(data.lights,data.maxLights)} · {fmt(data.enabledLights)} {tr("active")}</dd>
+     <dt>{tr("lightBytes")}</dt><dd>{pair(data.lightBytes,data.maxLightBytes)} B</dd>
+     <dt>{tr("weather")}</dt><dd>{pair(data.weather,data.maxWeather)}</dd>
+     <dt>{tr("localWeather")}</dt><dd>{pair(data.localWeather,data.maxLocalWeather)}</dd>
+     <dt>{tr("localCounts")}</dt><dd>{data.local?[data.local.localWeather,data.local.localSolar,data.local.localFx].map(fmt).join(" / "):tr("unknown")}</dd>
+     <dt>{tr("schedules")}</dt><dd>{pair(data.schedules,data.maxSchedules)}</dd>
+     <dt>{tr("event")}</dt><dd>{tr(data.eventReserved?"yes":"no")}</dd>
+    </dl>
+   </EnvironmentDisclosure>
+   <p className="core-ws-muted">{tr("note")}</p>
+  </>}
+ </section>;
+}
