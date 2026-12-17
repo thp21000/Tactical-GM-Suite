@@ -1,6 +1,6 @@
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
-import {FX_EVENT_KEY,parseEvent,eventDuration} from "./environmentFxModel";
+import {FX_EVENT_KEY,parseEvent,eventReserved} from "./environmentFxModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {isPaused} from "./environmentSafetyModel";
 import {readCalendarClock} from "./calendarBridge";
@@ -35,16 +35,25 @@ export async function editEventSchedule(expected:EventSchedule|null,action:{kind
  return commitEnvironmentScene({[EVENT_SCHEDULE_KEY]:raw},{[EVENT_SCHEDULE_KEY]:checked},current,fresh=>action.kind!=="add"||!action.entry.zoneId||zoneEnabled(fresh,action.entry.zoneId));
 }
 export async function runEventSchedule(current:()=>boolean){
- const ctx=await readContext(current);if(!ctx?.config||ctx.config.owner!==ctx.owner||!ctx.config.entries.length)return;
- const time=await readCalendarClock();if(!time||!current())return;
- const minute=calendarEventMinute(time);if(minute===null)return;
- const {meta,raw,config}=ctx,now=Date.now(),event=parseEvent(meta[FX_EVENT_KEY]);
- const busy=!!event&&now<event.start+eventDuration(event)*1000;
- const plan=planScheduledEvents(config,minute,isPaused(meta)||busy,id=>zoneEnabled(meta,id));if(!plan)return;
- const next=parseEventSchedule(plan.config);if(!next)return;
- const launch=plan.launch?scheduledPlayback(plan.launch.entry,plan.launch.due,Date.now()):null;
- if(plan.launch&&!launch)return;
- // Persist the consumed occurrence and launch in the same scene write.
- // The existing optimistic check also prevents replacing a manual event.
- await commitEnvironmentScene({[EVENT_SCHEDULE_KEY]:raw,[FX_EVENT_KEY]:meta[FX_EVENT_KEY]},{[EVENT_SCHEDULE_KEY]:next,...(launch?{[FX_EVENT_KEY]:launch}:{})},current,fresh=>!launch||!isPaused(fresh)&&(!launch.zoneId||zoneEnabled(fresh,launch.zoneId)));
+ // A competing writer can invalidate the final optimistic check. Re-read
+ // boundedly and consume reached occurrences without replaying the lost cue.
+ // Never retry across a stale scene, role or Calendar revision.
+ let suppressLaunch=false;
+ for(let attempt=0;attempt<3&&current();attempt++){
+  const ctx=await readContext(current);if(!ctx?.config||ctx.config.owner!==ctx.owner||!ctx.config.entries.length)return;
+  const time=await readCalendarClock();if(!time||!current())return;
+  const minute=calendarEventMinute(time);if(minute===null)return;
+  const {meta,raw,config}=ctx,now=Date.now();
+  const blocked=suppressLaunch||isPaused(meta)||eventReserved(parseEvent(meta[FX_EVENT_KEY]),now);
+  const plan=planScheduledEvents(config,minute,blocked,id=>zoneEnabled(meta,id));if(!plan)return;
+  const next=parseEventSchedule(plan.config);if(!next)return;
+  const launch=plan.launch?scheduledPlayback(plan.launch.entry,plan.launch.due,Date.now()):null;
+  if(plan.launch&&!launch)return;
+  const expected:Record<string,unknown>={[EVENT_SCHEDULE_KEY]:raw};
+  if(launch)expected[FX_EVENT_KEY]=meta[FX_EVENT_KEY];
+  // When consuming only, do not contend on the unrelated active event key.
+  const ok=await commitEnvironmentScene(expected,{[EVENT_SCHEDULE_KEY]:next,...(launch?{[FX_EVENT_KEY]:launch}:{})},current,fresh=>!launch||!isPaused(fresh)&&!eventReserved(parseEvent(fresh[FX_EVENT_KEY]),Date.now())&&(!launch.zoneId||zoneEnabled(fresh,launch.zoneId)));
+  if(ok||!current())return;
+  suppressLaunch=true;
+ }
 }

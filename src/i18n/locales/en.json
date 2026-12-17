@@ -4190,5 +4190,16 @@
   "environment.events.cancelConfirm": "Cancel this schedule without interrupting an already launched sequence?",
   "environment.context.eventTitle": "Contextual events",
   "environment.context.eventHelp": "Launch a copied sequence when a context begins (top-to-bottom priority when several begin together). No launch on loading or editing rules, while an event is active, or while effects are paused. No replacement or queue.",
-  "environment.context.eventCopied": "Saved sequence (copy)"
+  "environment.context.eventCopied": "Saved sequence (copy)",
+  "environment.fx.origin": "Source",
+  "environment.fx.origin.manual": "Manual (GM)",
+  "environment.fx.origin.calendar": "Calendar",
+  "environment.fx.origin.context": "Context",
+  "environment.fx.origin.unknown": "Not recorded (legacy event)",
+  "environment.fx.starting": "Event about to start",
+  "environment.fx.pausedEvents": "Effects paused: launching is blocked. An already started event continues to elapse.",
+  "environment.events.schedulePaused": "Occurrences reached while paused are skipped without catch-up.",
+  "environment.events.scheduleBusy": "Occurrences reached during another event are skipped without queuing.",
+  "environment.events.scheduleZoneDisabled": "Zone unavailable: the next occurrence will be skipped if it remains disabled.",
+  "environment.events.scheduleDue": "Occurrence due: waiting for the responsible GM to process it."
 }

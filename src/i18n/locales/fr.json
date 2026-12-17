@@ -4190,5 +4190,16 @@
   "environment.events.cancelConfirm": "Annuler cette programmation sans interrompre une séquence déjà lancée ?",
   "environment.context.eventTitle": "Événements contextuels",
   "environment.context.eventHelp": "Déclenche une séquence copiée au début d’un contexte (priorité du haut vers le bas si plusieurs commencent ensemble). Aucun lancement lors du chargement ou de la modification des règles, ni si un événement est déjà actif ou si les effets sont en pause. Aucun remplacement ni mise en attente.",
-  "environment.context.eventCopied": "Séquence enregistrée (copie)"
+  "environment.context.eventCopied": "Séquence enregistrée (copie)",
+  "environment.fx.origin": "Origine",
+  "environment.fx.origin.manual": "Manuel (MJ)",
+  "environment.fx.origin.calendar": "Calendrier",
+  "environment.fx.origin.context": "Contexte",
+  "environment.fx.origin.unknown": "Non enregistrée (ancien événement)",
+  "environment.fx.starting": "Événement sur le point de démarrer",
+  "environment.fx.pausedEvents": "Effets en pause : le lancement est bloqué. Un événement déjà lancé continue à s’écouler.",
+  "environment.events.schedulePaused": "Les échéances atteintes pendant la pause sont ignorées, sans rattrapage.",
+  "environment.events.scheduleBusy": "Les échéances atteintes pendant un autre événement sont ignorées, sans mise en attente.",
+  "environment.events.scheduleZoneDisabled": "Zone indisponible : la prochaine occurrence sera ignorée si elle reste désactivée.",
+  "environment.events.scheduleDue": "Échéance atteinte : attend le traitement par le MJ responsable."
 }

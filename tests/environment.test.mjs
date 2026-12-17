@@ -1492,3 +1492,28 @@ test("context events consume simultaneous edges and do not replay on hydration o
  assert.equal(end.slot,"bossVictory");
  assert.equal(planContextEvent(end.state,config,{...idle,victoryUntil:5000,combatEndUntil:5000},3500).slot,undefined);
 });
+
+import {eventReserved} from "../src/features/environment/environmentFxModel.ts";
+test("event source is optional, validated and preserved across sequence playback",()=>{
+ const steps=[{kind:"mist",duration:5,intensity:50},{kind:"gust",duration:6,intensity:60}];
+ const legacy={v:1,id:"e",start:10000,...steps[0]};
+ assert.deepEqual(parseEvent(legacy),legacy);
+ for(const origin of ["manual","calendar","context"]){
+  const event=parseEvent({...legacy,origin,steps:steps.slice(1)});
+  assert.equal(event.origin,origin);
+  assert.equal(eventPlayback(event,16000).event.origin,origin);
+ }
+ assert.equal(parseEvent({...legacy,origin:"other"}),null);
+ assert.equal(contextEventPlayback(steps,"e",10000).origin,"context");
+ assert.equal(scheduledPlayback({id:"e",nextMinute:10,repeat:"once",steps},10,10000).origin,"calendar");
+});
+test("event reservations match the bounded renderer start window and expire at sequence end",()=>{
+ const event={v:1,id:"e",start:10000,kind:"mist",duration:5,intensity:50,steps:[{kind:"gust",duration:6,intensity:60}]};
+ assert.equal(eventReserved(null,10000),false);
+ assert.equal(eventReserved(event,4999),false);
+ assert.equal(eventReserved(event,5000),true);
+ assert.equal(eventReserved(event,9999),true);
+ assert.equal(eventReserved(event,20999),true);
+ assert.equal(eventReserved(event,21000),false);
+ assert.equal(eventReserved(event,NaN),false);
+});

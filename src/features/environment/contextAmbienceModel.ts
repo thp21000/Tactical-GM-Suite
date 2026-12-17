@@ -81,5 +81,5 @@ export function planContextEvent(previous:ContextEventState|null,config:ContextC
 }
 export function contextEventPlayback(steps:EventStep[],id:string,start:number){
  const valid=validateEventSteps(steps);if(!valid)return null;
- return parseEvent({v:1,id,start,...valid[0],...(valid.length>1?{steps:valid.slice(1)}:{})});
+ return parseEvent({v:1,id,start,origin:"context",...valid[0],...(valid.length>1?{steps:valid.slice(1)}:{})});
 }

@@ -45,5 +45,5 @@ export function planScheduledEvents(config:EventSchedule,nowMinute:number,blocke
  return {config:{...config,entries},launch:eligible[0]??null};
 }
 export function scheduledPlayback(entry:ScheduledEvent,due:number,start:number):EnvironmentEvent|null{
- return parseEvent({v:1,id:"s-"+entry.id+"-"+due,...entry.steps[0],start,...(entry.zoneId?{zoneId:entry.zoneId}:{}),...(entry.steps.length>1?{steps:entry.steps.slice(1)}:{})});
+ return parseEvent({v:1,id:"s-"+entry.id+"-"+due,origin:"calendar",...entry.steps[0],start,...(entry.zoneId?{zoneId:entry.zoneId}:{}),...(entry.steps.length>1?{steps:entry.steps.slice(1)}:{})});
 }

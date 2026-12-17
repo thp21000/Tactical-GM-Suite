@@ -9,7 +9,7 @@ import type {EventStep} from "./environmentFxModel";
 import type {ClimatePreview} from "./calendarBridge";
 import type {EnvironmentZone} from "./zoneModel";
 const pad=(n:number)=>String(n).padStart(2,"0");
-export function EnvironmentEventSchedule({config,preview,calendarEnabled,zone,zones,steps,busy,current}:{config:EventSchedule|null;preview:ClimatePreview|null;calendarEnabled:boolean;zone:string;zones:EnvironmentZone[];steps:EventStep[];busy:boolean;current:()=>boolean}){
+export function EnvironmentEventSchedule({config,preview,calendarEnabled,zone,zones,steps,paused,reserved,busy,current}:{config:EventSchedule|null;preview:ClimatePreview|null;calendarEnabled:boolean;zone:string;zones:EnvironmentZone[];steps:EventStep[];paused:boolean;reserved:boolean;busy:boolean;current:()=>boolean}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.events."+key);
  const [self,setSelf]=useState(""),[days,setDays]=useState(0),[time,setTime]=useState("18:00"),[repeat,setRepeat]=useState<ScheduledEvent["repeat"]>("once"),[saving,setSaving]=useState(false),[status,setStatus]=useState("");
  useEffect(()=>{let active=true;void OBR.player.getId().then(id=>{if(active)setSelf(id);}).catch(()=>undefined);return()=>{active=false;};},[]);
@@ -25,6 +25,7 @@ export function EnvironmentEventSchedule({config,preview,calendarEnabled,zone,zo
  const label=(n:number)=>{const d=scheduleClock(n);return tr("absoluteDay")+" "+d.day+" · "+pad(d.hour)+":"+pad(d.minute);};
  return <EnvironmentDisclosure label={tr("scheduleTitle")}>
   <small>{tr("scheduleHelp")}</small>
+  {(paused||reserved)&&<p role="status">{tr(paused?"schedulePaused":"scheduleBusy")}</p>}
   {!calendarEnabled||now===null?<p>{tr("calendarUnavailable")}</p>:<small>{tr("calendarNow")} : {label(now)}</small>}
   {!mine&&<><p>{tr("otherOwner")}</p><button type="button" disabled={disabled} onClick={()=>{if(window.confirm(tr("takeoverConfirm")))void run({kind:"takeover"});}}>{tr("takeover")}</button></>}
   <label>{tr("days")} <input type="number" min={0} max={3650} step={1} value={Number.isFinite(days)?days:""} disabled={disabled||!mine||!calendarEnabled} onChange={e=>setDays(e.target.valueAsNumber)}/></label>
@@ -37,6 +38,8 @@ export function EnvironmentEventSchedule({config,preview,calendarEnabled,zone,zo
    <strong>{label(e.nextMinute)} · {tr(e.repeat)}</strong>
    <small>{e.steps.map(s=>t("environment.fx."+s.kind)).join(" → ")} · {e.steps.reduce((n,s)=>n+s.duration,0)} s</small>
    <small>{e.zoneId?zones.find(z=>z.id===e.zoneId)?.name??t("environment.fx.disabledZone"):t("environment.fx.scene")}</small>
+   {e.zoneId&&!zones.some(z=>z.id===e.zoneId&&z.enabled)&&<small>{tr("scheduleZoneDisabled")}</small>}
+   {now!==null&&e.nextMinute<=now&&<small>{tr("scheduleDue")}</small>}
    <button type="button" disabled={disabled||!mine} onClick={()=>{if(window.confirm(tr("cancelConfirm")))void run({kind:"remove",id:e.id});}}>{tr("cancel")}</button>
   </div>)}
   {status&&<p role="status">{tr(status)}</p>}

@@ -1,4 +1,4 @@
-import {FX_EVENT_KEY,parseEvent,eventDuration} from "./environmentFxModel";
+import {FX_EVENT_KEY,parseEvent,eventReserved} from "./environmentFxModel";
 import {isPaused} from "./environmentSafetyModel";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR from "@owlbear-rodeo/sdk";
@@ -34,7 +34,8 @@ export function setupContextAmbienceBackground(){
    try{
     if(!await OBR.scene.isReady()||!current())return;
     const [role,self]=await Promise.all([OBR.player.getRole(),OBR.player.getId()]);
-    if(role!=="GM"||!current()){eventState=null;return;}
+    if(!current())return;
+    if(role!=="GM"){eventState=null;return;}
     const meta=await OBR.scene.getMetadata();if(!current())return;
     const config=parseContextConfig(meta[CONTEXT_CONFIG_KEY]),previous=parseContextActive(meta[CONTEXT_ACTIVE_KEY]);
     if(!config||config.owner!==self){eventState=null;return;}
@@ -48,9 +49,9 @@ export function setupContextAmbienceBackground(){
     if(enabled&&snapshot?.ready&&config.events){
      const planned=planContextEvent(eventState,config,signals,now);eventState=planned.state;
      const steps=planned.slot?config.events[planned.slot]:undefined,existing=parseEvent(meta[FX_EVENT_KEY]);
-     if(steps&&!isPaused(meta)&&(!existing||now>=existing.start+eventDuration(existing)*1000)){
+     if(steps&&!isPaused(meta)&&!eventReserved(existing,now)){
       const event=contextEventPlayback(steps,crypto.randomUUID(),Date.now());
-      if(event)await commitEnvironmentScene({[CONTEXT_CONFIG_KEY]:meta[CONTEXT_CONFIG_KEY],[FX_EVENT_KEY]:meta[FX_EVENT_KEY]},{[FX_EVENT_KEY]:event},current,fresh=>!isPaused(fresh));
+      if(event)await commitEnvironmentScene({[CONTEXT_CONFIG_KEY]:meta[CONTEXT_CONFIG_KEY],[FX_EVENT_KEY]:meta[FX_EVENT_KEY]},{[FX_EVENT_KEY]:event},current,fresh=>!isPaused(fresh)&&!eventReserved(parseEvent(fresh[FX_EVENT_KEY]),Date.now()));
       if(!current())return;
      }
     }else eventState=null;
@@ -66,9 +67,12 @@ export function setupContextAmbienceBackground(){
      if(jsonBytes({...fresh,...changes})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
      if(!await commitEnvironmentScene({[CONTEXT_CONFIG_KEY]:meta[CONTEXT_CONFIG_KEY],[CONTEXT_ACTIVE_KEY]:meta[CONTEXT_ACTIVE_KEY]},changes,current)){if(current())schedule();return;}if(!current())return;
     }
-    if(selection){
-     const boundary=selection.boundary;
-     const remaining=keep?previous!.expiresAt-Date.now()-(Number.isFinite(boundary)?0:CONTEXT_LEASE-CONTEXT_RENEW):CONTEXT_RENEW;
+    // Even an event-only configuration must observe short-lived signals falling
+    // back to false, so a later distinct rising edge is not lost.
+    const cueBoundary=enabled&&config.events?Math.min(...[signals.introUntil,signals.victoryUntil,signals.combatEndUntil].filter(n=>n>now)):Infinity;
+    if(selection||Number.isFinite(cueBoundary)){
+     const boundary=Math.min(selection?.boundary??Infinity,cueBoundary);
+     const remaining=keep?previous!.expiresAt-Date.now()-(Number.isFinite(selection?.boundary)?0:CONTEXT_LEASE-CONTEXT_RENEW):CONTEXT_RENEW;
      const delay=Math.max(50,Math.min(CONTEXT_RENEW,remaining,boundary-Date.now()+20));
      tick=setTimeout(()=>{tick=undefined;if(current())schedule();},delay);
     }
