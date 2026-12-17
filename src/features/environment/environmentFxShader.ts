@@ -1,6 +1,7 @@
 import {MASK_HELPERS,maskFunction} from "./vendor/tempest/render/mask.ts";
 import {zoneStrokes,type ZoneScene} from "./zoneModel.ts";
 import {surfaceDefaults,type EnvironmentEvent,type ZoneFx} from "./environmentFxModel.ts";
+import {fluidColorUniform} from "./fluidPresets.ts";
 import {flowSegments,flowSpeedEnds,type FlowPath} from "./fluidFlowModel.ts";
 import type {WeatherQuality} from "./weatherSceneModel.ts";
 const f=(n:number)=>{const v=n.toFixed(5);return v;};
@@ -35,13 +36,13 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
  if(!active.length&&!visibleEvent)return null;
  const masks=active.map((z,i)=>maskFunction("fxmask"+i,zoneStrokes(z),z.feather)).join("\n");
  const eventMask=visibleEvent?maskFunction("eventMask",eventZone?zoneStrokes(eventZone):null,eventZone?.feather??0):"";
- const enhanced=(fx:ZoneFx)=>!!fx.shore||!!fx.flow||!!fx.surface||fx.fluid==="ocean"||fx.fluid==="magicFluid";
- const declarations=active.map((z,i)=>"uniform vec4 fx"+i+";"+(enhanced(z.fx!)&&z.fx!.fluid!=="none"?"\nuniform vec4 surface"+i+";":"")+(z.fx!.shore?"\nuniform vec4 shore"+i+";":"")).join("\n");
+ const enhanced=(fx:ZoneFx)=>!!fx.appearance||!!fx.shore||!!fx.flow||!!fx.surface||fx.fluid==="ocean"||fx.fluid==="magicFluid";
+ const declarations=active.map((z,i)=>"uniform vec4 fx"+i+";"+(enhanced(z.fx!)&&z.fx!.fluid!=="none"?"\nuniform vec4 surface"+i+";":"")+(z.fx!.shore?"\nuniform vec4 shore"+i+";":"")+(z.fx!.appearance?"\nuniform vec4 baseColor"+i+";\nuniform vec4 highlightColor"+i+";\nuniform vec4 crestColor"+i+";":"")).join("\n");
  const uniforms=active.flatMap((z,i)=>{const fx=z.fx!,angle=fx.direction*Math.PI/180;
   const base={name:"fx"+i,value:{x:fx.intensity/100,y:reduced?0:fx.speed/100,z:Math.sin(angle),w:-Math.cos(angle)}};
   if(!enhanced(fx)||fx.fluid==="none")return [base];
   const s=fx.surface??surfaceDefaults(fx.fluid);
-  return [base,{name:"surface"+i,value:{x:s.scale/100,y:s.waves/100,z:s.foam/100,w:0}},...(fx.shore?[{name:"shore"+i,value:{x:fx.shore.width/100,y:fx.shore.foam/100,z:fx.shore.slow/100,w:0}}]:[])];
+  return [base,{name:"surface"+i,value:{x:s.scale/100,y:s.waves/100,z:s.foam/100,w:0}},...(fx.shore?[{name:"shore"+i,value:{x:fx.shore.width/100,y:fx.shore.foam/100,z:fx.shore.slow/100,w:0}}]:[]),...(fx.appearance?[{name:"baseColor"+i,value:fluidColorUniform(fx.appearance.base,fx.appearance.depth/100)},{name:"highlightColor"+i,value:fluidColorUniform(fx.appearance.highlight,fx.appearance.opacity/100)},{name:"crestColor"+i,value:fluidColorUniform(fx.appearance.crest,0)}]:[])];
  });
  const flows=active.map((z,i)=>z.fx!.flow?flowFunction(z.fx!.flow,i):"").join("\n");
  const maskReads=active.map((_,i)=>"float m"+i+" = fxmask"+i+"(coord);").join("\n");
@@ -49,6 +50,7 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
  const fluidCode=active.map((z,i)=>{
   const kind=z.fx!.fluid;if(kind==="none")return "";
   const [a,b]=fluidColors[kind];
+  const custom=z.fx!.appearance;
   if(enhanced(z.fx!)){
    const motion=kind==="pool"?"vec2(0.12,0.07)":kind==="waterfall"?"vec2(2.0,0.0)":kind==="lava"?"vec2(0.24,0.0)":kind==="ocean"?"vec2(0.45,0.0)":kind==="magicFluid"?"vec2(0.38,0.16)":"vec2(1.0,0.0)";
    const stretch=kind==="waterfall"?"vec2(1.1,5.0)":kind==="water"?"vec2(0.75,2.4)":kind==="ocean"?"vec2(0.8,1.2)":kind==="lava"?"vec2(1.1,1.3)":"vec2(1.0,1.0)";
@@ -58,9 +60,11 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
    // Probe the same painted mask, not the underlying map. The low tier uses
    // the existing feather only; higher tiers add at most four mask reads.
    const shoreCode=z.fx!.shore?`float edge=0.0;
+    if(shore${i}.y>0.0||(shore${i}.z>0.0&&localSpeed>0.0)){
     ${quality==="low"?`edge=clamp(4.0*m${i}*(1.0-m${i}),0.0,1.0);`:`float reach=max(unit,1.0)*shore${i}.x;
     float inside=min(min(fxmask${i}(coord+vec2(reach,0.0)),fxmask${i}(coord-vec2(reach,0.0))),min(fxmask${i}(coord+vec2(0.0,reach)),fxmask${i}(coord-vec2(0.0,reach))));
     edge=smoothstep(0.0,1.0,clamp(m${i}-inside,0.0,1.0));`}
+    }
     localSpeed*=1.0-edge*shore${i}.z;`:"";
    const shoreFoam=z.fx!.shore?`foam=max(foam,edge*shore${i}.y*(0.45+0.55*n));`:"";
    return `{float w=${weight(i,"fluid")}*fx${i}.x;
@@ -74,8 +78,10 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
     float q=mix(n,wave,surface${i}.y*0.75);
     float foam=smoothstep(0.84,0.98,q)*surface${i}.z;
     ${shoreFoam}
-    float a=w*${opacity}*(0.6+0.4*q);
-    vec3 col=mix(mix(${a},${b},q),${crest},foam);
+    ${custom?`float shade=mix(q,q*q,baseColor${i}.w);
+    float a=w*${opacity}*highlightColor${i}.w*(0.6+0.4*shade);
+    vec3 col=mix(mix(baseColor${i}.xyz,highlightColor${i}.xyz,shade),crestColor${i}.xyz,foam);`:`float a=w*${opacity}*(0.6+0.4*q);
+    vec3 col=mix(mix(${a},${b},q),${crest},foam);`}
     outColor+=vec4(col*a,a);
    }}`;
   }

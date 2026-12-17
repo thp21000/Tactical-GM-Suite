@@ -1056,3 +1056,44 @@ test("shore shader uses painted mask including erasures and bounded quality vari
  assert.equal(fxPlan(zones,null,"medium",false).shader,plan.shader);
  assert.equal(fxPlan(zones,null,"off",false),null);
 });
+
+import {FLUID_PRESETS,applyFluidPreset,defaultFluidAppearance} from "../src/features/environment/fluidPresets.ts";
+test("fluid appearance and presets are validated and retain compatible authored settings",()=>{
+ const base={...defaultZoneFx(),fluid:"water",filter:"frost",intensity:45,direction:120,weatherResponse:50,flow:{p:[0,0,100,0],speeds:[90]}};
+ const appearance=defaultFluidAppearance("water");
+ assert.deepEqual(parseZoneFx({...base,appearance}).appearance,appearance);
+ assert.equal(parseZoneFx({...base,appearance:{...appearance,base:"#bad"}}),null);
+ assert.equal(parseZoneFx({...base,appearance:{...appearance,depth:101}}),null);
+ assert.equal(parseZoneFx({...defaultZoneFx(),fluid:"smoke",appearance}),null);
+ assert.equal(FLUID_PRESETS.length,9);
+ for(const p of FLUID_PRESETS){const fx=applyFluidPreset(base,p.id);assert.ok(fx);assert.deepEqual(parseZoneFx(fx),fx);assert.equal(fx.filter,"frost");assert.equal(fx.intensity,45);assert.equal(fx.direction,120);}
+ assert.deepEqual(applyFluidPreset(base,"rapids").flow,base.flow);
+ assert.equal(applyFluidPreset(base,"stillLake").flow,undefined);
+ assert.equal(applyFluidPreset(base,"molten").weatherResponse,undefined);
+ assert.equal(applyFluidPreset(base,"unknown"),null);
+});
+test("fluid color and depth uniforms change without shader recompilation",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].fx=applyFluidPreset(undefined,"clearStream");
+ const first=fxPlan(zones,null,"medium",false);
+ assert.match(first.shader,/uniform vec4 baseColor0/);
+ assert.match(first.shader,/shade=mix\(q,q\*q,baseColor0.w\)/);
+ assert.match(first.shader,/highlightColor0.w/);
+ assert.doesNotMatch(first.shader,/uniform shader|scene\.eval/);
+ zones.zones[0].fx.appearance={base:"#ff0000",highlight:"#00ff00",crest:"#0000ff",depth:75,opacity:0};
+ const second=fxPlan(zones,null,"medium",false);
+ assert.equal(first.shader,second.shader);
+ assert.deepEqual(second.uniforms.find(u=>u.name==="baseColor0").value,{x:1,y:0,z:0,w:.75});
+ assert.deepEqual(second.uniforms.find(u=>u.name==="highlightColor0").value,{x:0,y:1,z:0,w:0});
+ assert.deepEqual(second.uniforms.find(u=>u.name==="crestColor0").value,{x:0,y:0,z:1,w:0});
+ assert.equal(fxPlan(zones,null,"medium",true).uniforms[0].value.y,0);
+});
+test("fluid appearance survives scene backup and portable ambience capture",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].fx=applyFluidPreset(undefined,"rapids");
+ assert.deepEqual(parseZones(zones),zones);
+ assert.doesNotThrow(()=>validateEnvironmentScene({["fr.quentin.tactical-gm-suite/environment/zones"]:zones},[]));
+ const captured=captureAmbience("fluid","Fluid","custom",emptyWeather(),emptySolar(),"auto",zones.zones[0]);
+ assert.deepEqual(captured.zoneStyle.fx.appearance,zones.zones[0].fx.appearance);
+ assert.equal(captured.zoneStyle.fx.flow,undefined);
+});
