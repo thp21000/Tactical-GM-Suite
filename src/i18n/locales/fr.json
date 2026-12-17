@@ -3957,5 +3957,6 @@
   "environment.fx.surfaceReset": "Rétablir les réglages du fluide",
   "environment.fx.weatherFollow": "Adapter la surface à la météo",
   "environment.fx.weatherResponse": "Influence météorologique",
-  "environment.fx.weatherFollowHelp": "Utilise la météo effective de la scène (Calendrier si synchronisé) ou la météo explicitement réglée dans cette zone. Vent : courant et ondulations, pluie/grêle : ondulations et écume. Le courant de la rivière reste principalement manuel et la cascade conserve sa direction. Une autre zone superposée ne modifie pas cette surface. Les valeurs enregistrées restent inchangées ; aucun effet mécanique."
+  "environment.fx.weatherFollowHelp": "Utilise la météo effective de la scène (Calendrier si synchronisé) ou la météo explicitement réglée dans cette zone. Vent : courant et ondulations, pluie/grêle : ondulations et écume. Le courant de la rivière reste principalement manuel et la cascade conserve sa direction. Une autre zone superposée ne modifie pas cette surface. Les valeurs enregistrées restent inchangées ; aucun effet mécanique.",
+  "environment.fx.weatherSheltered": "Cette zone est réglée sur « Aucune météo ». Pour suivre la météo de la scène et du Calendrier, sélectionnez « Hériter » dans le réglage Météo de cette zone."
 }

@@ -953,6 +953,9 @@ test("fluid weather respects local zone override and actual enabled weather laye
  const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:100,h:200});
  zones.zones[0].fx=base;
  const storm={v:1,kinds:["rain","wind"],intensity:100,wind:150,direction:0};
+ assert.equal(zones.zones[0].weather,"none");
+ assert.deepEqual(weatherDrivenZones(zones,storm),zones);
+ zones.zones[0].weather="inherit";
  assert.ok(weatherDrivenZones(zones,storm).zones[0].fx.surface.waves>55);
  const sheltered={...zones,zones:[{...zones.zones[0],weather:"none"}]};
  assert.deepEqual(weatherDrivenZones(sheltered,storm),sheltered);
@@ -965,6 +968,7 @@ test("fluid weather respects local zone override and actual enabled weather laye
 test("weather-derived fluid uses existing shader and motion reduction",()=>{
  const zones=createZone(emptyZones(),"z","Ocean",{k:"rect",x:0,y:0,w:100,h:200});
  zones.zones[0].fx={...defaultZoneFx(),fluid:"ocean",weatherResponse:100};
+ zones.zones[0].weather="inherit";
  const storm={v:1,kinds:["rain"],intensity:100,wind:150,direction:180};
  const a=fxPlan(zones,null,"medium",false),changed=weatherDrivenZones(zones,storm),b=fxPlan(changed,null,"medium",false);
  assert.equal(a.shader,b.shader);

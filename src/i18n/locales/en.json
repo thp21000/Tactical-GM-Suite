@@ -3957,5 +3957,6 @@
   "environment.fx.surfaceReset": "Restore fluid defaults",
   "environment.fx.weatherFollow": "Adapt surface to weather",
   "environment.fx.weatherResponse": "Weather influence",
-  "environment.fx.weatherFollowHelp": "Uses effective scene weather (Calendar when synchronized) or the weather explicitly set in this zone. Wind affects flow and ripples; rain/hail affect ripples and foam. River flow remains primarily manual and waterfall direction is preserved. A separate overlapping zone does not change this surface. Saved values remain unchanged; no mechanical effect."
+  "environment.fx.weatherFollowHelp": "Uses effective scene weather (Calendar when synchronized) or the weather explicitly set in this zone. Wind affects flow and ripples; rain/hail affect ripples and foam. River flow remains primarily manual and waterfall direction is preserved. A separate overlapping zone does not change this surface. Saved values remain unchanged; no mechanical effect.",
+  "environment.fx.weatherSheltered": "This zone is set to “No weather”. To follow scene and Calendar weather, select “Inherit” in this zone’s Weather setting."
 }
