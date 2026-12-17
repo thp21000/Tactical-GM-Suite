@@ -5,17 +5,21 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {FX_EVENT_KEY,EVENT_KINDS,parseEvent,eventTime,type EnvironmentEvent} from "./environmentFxModel";
+import {FX_EVENT_KEY,EVENT_KINDS,parseEvent,eventPlayback,eventDuration,MAX_EVENT_SECONDS,MAX_EVENT_STEPS,type EventStep,type EnvironmentEvent} from "./environmentFxModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
+import {EVENT_PRESETS,eventPreset,validateEventSteps} from "./eventPresets";
 import {writeEvent} from "./environmentFxService";
 export function EnvironmentFxPanel({obr,gm}:{obr:ObrReadyState;gm:boolean}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.fx."+key);
  const [zones,setZones]=useState<ZoneScene>(emptyZones),[event,setEvent]=useState<EnvironmentEvent|null>(null);
- const [kind,setKind]=useState<EnvironmentEvent["kind"]>("mist"),[zone,setZone]=useState(""),[duration,setDuration]=useState(15),[intensity,setIntensity]=useState(60);
+ const [zone,setZone]=useState(""),[steps,setSteps]=useState<EventStep[]>([{kind:"mist",duration:15,intensity:60}]);
+ const validSteps=validateEventSteps(steps),total=steps.reduce((n,s)=>n+(Number.isFinite(s.duration)?s.duration:0),0);
+ const patchStep=(i:number,change:Partial<EventStep>)=>setSteps(old=>old.map((s,j)=>i===j?{...s,...change}:s));
+ const moveStep=(i:number,delta:number)=>setSteps(old=>{const j=i+delta;if(j<0||j>=old.length)return old;const next=[...old];[next[i],next[j]]=[next[j],next[i]];return next;});
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[now,setNow]=useState(Date.now);
  const epoch=useRef(0),role=useRef(gm);role.current=gm;
  useEffect(()=>{
-  if(!event)return;setNow(Date.now());const end=event.start+event.duration*1000;
+  if(!event)return;setNow(Date.now());const end=event.start+eventDuration(event)*1000;
   if(end<=Date.now()||event.start>Date.now()+5000)return;
   const tick=setInterval(()=>{const n=Date.now();setNow(n);if(n>=end)clearInterval(tick);},250);
   return()=>clearInterval(tick);
@@ -36,23 +40,36 @@ export function EnvironmentFxPanel({obr,gm}:{obr:ObrReadyState;gm:boolean}){
  },[obr.isAvailable,obr.isReady]);
  const send=async(stop=false)=>{
   if(!gm||busy||!ready)return;const generation=epoch.current,room=OBR.room.id,current=()=>role.current&&epoch.current===generation&&OBR.room.id===room;
-  const value=stop?null:parseEvent({v:1,id:crypto.randomUUID(),kind,start:Date.now(),duration,intensity,...(zone?{zoneId:zone}:{})});
+  if(!stop&&!validSteps)return;
+  if(!stop&&eventPlayback(event,Date.now()).active&&!window.confirm(tr("replaceEvent")))return;
+  const value=stop?null:parseEvent({v:1,id:crypto.randomUUID(),...validSteps![0],start:Date.now(),...(zone?{zoneId:zone}:{}),...(validSteps!.length>1?{steps:validSteps!.slice(1)}:{})});
   if(!stop&&!value){setStatus("error");return;}
   setBusy(true);setStatus("");
   try{const ok=await writeEvent(value,event,current);if(current()){setStatus(ok?"saved":"error");if(ok){setEvent(value);setNow(Date.now());}}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
- const phase=eventTime(event,now),activeZones=zones.zones.filter(z=>z.enabled),zoneMissing=!!event?.zoneId&&!activeZones.some(z=>z.id===event.zoneId);
+ const phase=eventPlayback(event,now),activeZones=zones.zones.filter(z=>z.enabled),zoneMissing=!!event?.zoneId&&!activeZones.some(z=>z.id===event.zoneId);
  return <section className="core-ws-surface core-ws-section">
   <h2><Sparkles size={16} aria-hidden="true"/>{t("environment.ui.events")}</h2>
   {!ready?<p>{t("environment.render.noScene")}</p>:<>
-   <p role="status">{event&&phase.active?<><strong>{tr(event.kind)}</strong> · {tr("remaining")} : {Math.ceil(phase.remaining)} s {zoneMissing&&<small>{tr("disabledZone")}</small>}</>:tr("inactive")}</p>
+   <p role="status">{event&&phase.active?<><strong>{tr(phase.event!.kind)}</strong> · {tr("step")} {phase.index+1}/{phase.count} · {tr("remaining")} : {Math.ceil(phase.remaining)} s {zoneMissing&&<small>{tr("disabledZone")}</small>}</>:tr("inactive")}</p>
    {gm&&<>
-    <label>{tr("event")} <select disabled={busy} value={kind} onChange={e=>setKind(e.target.value as EnvironmentEvent["kind"])}>{EVENT_KINDS.map(k=><option key={k} value={k}>{tr(k)}</option>)}</select></label>
+    <label>{tr("eventPreset")} <select value="" disabled={busy} onChange={e=>{const p=eventPreset(e.target.value);if(p)setSteps(p);}}><option value="">{tr("chooseEventPreset")}</option>{EVENT_PRESETS.map(p=><option key={p.id} value={p.id}>{tr("eventPreset."+p.id)}</option>)}</select></label>
     <label>{tr("scope")} <select disabled={busy} value={zone} onChange={e=>setZone(e.target.value)}><option value="">{tr("scene")}</option>{activeZones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{zone&&!activeZones.some(z=>z.id===zone)&&<option value={zone} disabled>{tr("disabledZone")}</option>}</select></label>
-    <label>{tr("duration")} <input type="number" min={3} max={60} step={1} value={Number.isFinite(duration)?duration:""} onChange={e=>setDuration(e.target.valueAsNumber)}/></label>
-    <label>{tr("intensity")} <input type="range" min={0} max={100} value={intensity} onChange={e=>setIntensity(e.target.valueAsNumber)}/> {intensity}%</label>
-    <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}><Play size={14}/>{tr("launch")}</button><button type="button" disabled={busy||!event||!phase.active} onClick={()=>void send(true)}><Square size={14}/>{tr("stop")}</button></div>
+    {steps.map((s,i)=><div className="env-item" key={i}>
+     <strong>{tr("step")} {i+1}</strong>
+     <label>{tr("event")} <select disabled={busy} value={s.kind} onChange={e=>patchStep(i,{kind:e.target.value as EventStep["kind"]})}>{EVENT_KINDS.map(k=><option key={k} value={k}>{tr(k)}</option>)}</select></label>
+     <label>{tr("duration")} <input disabled={busy} type="number" min={3} max={60} step={1} value={Number.isFinite(s.duration)?s.duration:""} onChange={e=>{const duration=e.target.valueAsNumber;patchStep(i,{duration,...(s.fadeMs!==undefined&&Number.isFinite(duration)?{fadeMs:Math.min(s.fadeMs,Math.max(500,duration*500))}:{})});}}/></label>
+     <label>{tr("intensity")} <input disabled={busy} type="range" min={0} max={100} value={s.intensity} onChange={e=>patchStep(i,{intensity:e.target.valueAsNumber})}/> {s.intensity}%</label>
+     <label><input disabled={busy} type="checkbox" checked={s.fadeMs!==undefined} onChange={e=>patchStep(i,{fadeMs:e.target.checked?1000:undefined})}/> {tr("customFade")}</label>
+     {s.fadeMs!==undefined&&<label>{tr("fadeSeconds")} <input disabled={busy} type="number" min={.5} max={Math.min(5,Math.max(.5,s.duration/2))} step={.5} value={Number.isFinite(s.fadeMs)?s.fadeMs/1000:""} onChange={e=>patchStep(i,{fadeMs:Math.round(e.target.valueAsNumber*1000)})}/></label>}
+     {steps.length>1&&<div className="core-ws-actions"><button type="button" disabled={busy||i===0} onClick={()=>moveStep(i,-1)}>{tr("moveEarlier")}</button><button type="button" disabled={busy||i===steps.length-1} onClick={()=>moveStep(i,1)}>{tr("moveLater")}</button><button type="button" disabled={busy} onClick={()=>setSteps(old=>old.filter((_,j)=>j!==i))}>{tr("removeStep")}</button></div>}
+    </div>)}
+    <button type="button" disabled={busy||steps.length>=MAX_EVENT_STEPS||total+3>MAX_EVENT_SECONDS} onClick={()=>setSteps(old=>[...old,{kind:"mist",duration:Math.min(15,MAX_EVENT_SECONDS-total),intensity:60}])}>{tr("addStep")}</button>
+    <small>{tr("totalDuration")} : {total}/{MAX_EVENT_SECONDS} s · {steps.length}/{MAX_EVENT_STEPS}</small>
+    {!validSteps&&<p role="status">{tr("invalidSequence")}</p>}
+    <small>{tr("sequenceHelp")}</small>
+    <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||!validSteps||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}><Play size={14}/>{tr("launch")}</button><button type="button" disabled={busy||!event||!phase.active} onClick={()=>void send(true)}><Square size={14}/>{tr("stop")}</button></div>
    </>}
   </>}
   {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("note")}</p></EnvironmentDisclosure>

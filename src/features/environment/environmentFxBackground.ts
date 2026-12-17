@@ -9,7 +9,7 @@ import {fxZoneKey} from "./environmentRenderInputs";
 import {effectiveEnvironment,CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
 import {createContextExpiry} from "./contextAmbienceService";
 import {weatherDrivenZones} from "./fluidWeatherModel";
-import {FX_EVENT_KEY,LOCAL_FX_REDUCE,parseEvent,eventTime,futureEventDelay} from "./environmentFxModel";
+import {FX_EVENT_KEY,LOCAL_FX_REDUCE,parseEvent,eventPlayback,futureEventDelay} from "./environmentFxModel";
 let initialized=false;
 export function setupEnvironmentFxBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
@@ -41,7 +41,7 @@ export function setupEnvironmentFxBackground(){
     const follows=baseZones.zones.some(z=>z.enabled&&z.fx?.weatherResponse);
     const zones=follows?weatherDrivenZones(baseZones,effectiveEnvironment(meta,now).weather):baseZones;
     if(follows&&quality!=="off")expiry.update(meta);else expiry.clear();
-    const phase=eventTime(event,now),active=quality!=="off"&&!reduced&&phase.active?event:null;
+    const phase=eventPlayback(event,now),active=quality!=="off"&&!reduced&&phase.active?phase.event:null;
     const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
     const eventZone=active?.zoneId?zones.zones.find(z=>z.id===active.zoneId&&z.enabled):undefined;
     const next=JSON.stringify([scene,room,fxZoneKey(zones),active,eventZone?[eventZone.shape,eventZone.operations??[],eventZone.feather]:null,active?phase.alpha:0,quality,dpi,reduced]);
@@ -52,7 +52,7 @@ export function setupEnvironmentFxBackground(){
      if(!current())return;signature=next;
     }
     const future=quality!=="off"&&!reduced?futureEventDelay(event,now):0;
-    if(active||future)tick=setTimeout(()=>{tick=undefined;if(current())schedule(false);},active?Math.min(250,Math.max(1,phase.remaining*1000)):Math.max(1,future));
+    if(active||future)tick=setTimeout(()=>{tick=undefined;if(current())schedule(false);},active?Math.min(250,Math.max(1,phase.stepRemaining*1000)):Math.max(1,future));
    }catch(error){
     signature="";cached=null;console.warn("[TGM environmental effects]",error);
     // Best-effort cleanup: do not leave a previously rendered temporary effect indefinitely.

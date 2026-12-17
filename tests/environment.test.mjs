@@ -1377,3 +1377,42 @@ test("selective ambience application leaves unselected zone untouched and reject
  assert.equal(applyAmbience(p,"gm",false,zones,undefined,onlyZone),null);
  assert.deepEqual(selectedAmbienceParts(defaultAmbienceParts(),false),{weather:true,solar:true,ambient:true,zone:false});
 });
+
+import {eventPlayback,eventDuration,parseEventStep,MAX_EVENT_SECONDS} from "../src/features/environment/environmentFxModel.ts";
+import {EVENT_PRESETS,eventPreset,validateEventSteps} from "../src/features/environment/eventPresets.ts";
+test("event sequences validate bounded steps and preserve legacy format",()=>{
+ const base={v:1,id:"e",kind:"mist",start:100000,duration:6,intensity:80};
+ assert.deepEqual(parseEvent(base),base);
+ const event={...base,fadeMs:2000,zoneId:"z",steps:[{kind:"magic",duration:10,intensity:50,fadeMs:3000}]};
+ assert.deepEqual(parseEvent(event),event);
+ assert.equal(eventDuration(event),16);
+ assert.equal(parseEvent({...event,fadeMs:3001}),null);
+ assert.equal(parseEvent({...event,steps:[]}),null);
+ assert.equal(parseEvent({...event,duration:60,steps:Array.from({length:3},()=>({kind:"mist",duration:60,intensity:50}))}),null);
+ assert.equal(parseEventStep({kind:"mist",duration:5,intensity:50,fadeMs:499}),null);
+ assert.equal(MAX_EVENT_SECONDS,180);
+});
+test("event playback reconstructs current step after late join and stops at expiry",()=>{
+ const event={v:1,id:"e",kind:"mist",start:100000,duration:6,intensity:80,fadeMs:2000,zoneId:"z",steps:[{kind:"magic",duration:10,intensity:50,fadeMs:3000}]};
+ assert.equal(eventPlayback(event,99000).active,false);
+ assert.equal(eventPlayback(event,101000).alpha,.4);
+ assert.equal(eventPlayback(event,105000).alpha,.4);
+ const next=eventPlayback(event,106000);
+ assert.equal(next.index,1);assert.equal(next.event.kind,"magic");assert.equal(next.event.zoneId,"z");assert.equal(next.alpha,0);
+ assert.equal(eventPlayback(event,109000).alpha,.5);
+ assert.equal(eventPlayback(event,115000).remaining,1);
+ assert.equal(eventPlayback(event,116000).active,false);
+ const zones=createZone(emptyZones(),"z","Zone",{k:"rect",x:0,y:0,w:100,h:200});
+ const plan=fxPlan(zones,next.event,"medium",false);
+ assert.equal(plan.hasEvent,true);assert.doesNotMatch(plan.shader,/scene\.eval|uniform shader/);
+ assert.equal(fxPlan(zones,next.event,"medium",true),null);
+});
+test("event catalogue returns validated independent editable drafts",()=>{
+ assert.equal(EVENT_PRESETS.length,6);
+ for(const p of EVENT_PRESETS)assert.deepEqual(eventPreset(p.id),p.steps);
+ const draft=eventPreset("stormFront");draft[0].intensity=0;
+ assert.notEqual(eventPreset("stormFront")[0].intensity,0);
+ assert.equal(eventPreset("unknown"),null);
+ assert.equal(validateEventSteps([]),null);
+ assert.equal(validateEventSteps(Array.from({length:5},()=>({kind:"mist",duration:3,intensity:50}))),null);
+});

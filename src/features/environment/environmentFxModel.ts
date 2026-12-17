@@ -11,7 +11,9 @@ export type FluidShore={width:number;foam:number;slow:number};
 export const defaultFluidShore=():FluidShore=>({width:25,foam:60,slow:35});
 export type FluidAppearance={base:string;highlight:string;crest:string;depth:number;opacity:number};
 export type ZoneFx={fluid:typeof FLUID_KINDS[number];filter:typeof FILTER_KINDS[number];intensity:number;speed:number;direction:number;surface?:FluidSurface;weatherResponse?:number;flow?:FlowPath;shore?:FluidShore;appearance?:FluidAppearance;filterStyle?:{color:string;opacity:number};atmosphere?:Atmosphere};
-export type EnvironmentEvent={v:1;id:string;kind:typeof EVENT_KINDS[number];zoneId?:string;start:number;duration:number;intensity:number};
+export type EventStep={kind:typeof EVENT_KINDS[number];duration:number;intensity:number;fadeMs?:number};
+export type EnvironmentEvent=EventStep&{v:1;id:string;zoneId?:string;start:number;steps?:EventStep[]};
+export const MAX_EVENT_STEPS=4,MAX_EVENT_SECONDS=180;
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isInteger(v)&&v>=min&&v<=max;
 const oneOf=<T extends string>(v:unknown,values:readonly T[]):v is T=>typeof v==="string"&&(values as readonly string[]).includes(v);
@@ -59,15 +61,49 @@ export function parseZoneFx(value:unknown):ZoneFx|null{
  }
  return {fluid:value.fluid,filter:value.filter,intensity:value.intensity,speed:value.speed,direction:value.direction,...(surface?{surface}:{}),...(flow?{flow}:{}),...(shore?{shore}:{}),...(appearance?{appearance}:{}),...(filterStyle?{filterStyle}:{}),...(atmosphere?{atmosphere}:{}),...(typeof value.weatherResponse==="number"&&value.weatherResponse>0?{weatherResponse:value.weatherResponse}:{})};
 }
+export function parseEventStep(value:unknown):EventStep|null{
+ if(!record(value)||!oneOf(value.kind,EVENT_KINDS)||!int(value.duration,3,60)||!int(value.intensity,0,100))return null;
+ if(value.fadeMs!==undefined&&!int(value.fadeMs,500,Math.min(5000,value.duration*500)))return null;
+ return {kind:value.kind,duration:value.duration,intensity:value.intensity,...(typeof value.fadeMs==="number"?{fadeMs:value.fadeMs}:{})};
+}
 export function parseEvent(value:unknown):EnvironmentEvent|null{
- if(!record(value)||value.v!==1||typeof value.id!=="string"||!value.id.trim()||value.id.length>64||!oneOf(value.kind,EVENT_KINDS)||!int(value.start,0,Number.MAX_SAFE_INTEGER-60000)||!int(value.duration,3,60)||!int(value.intensity,0,100)||value.zoneId!==undefined&&(typeof value.zoneId!=="string"||!value.zoneId.trim()||value.zoneId.length>64))return null;
- return {v:1,id:value.id,kind:value.kind,start:value.start,duration:value.duration,intensity:value.intensity,...(typeof value.zoneId==="string"?{zoneId:value.zoneId}:{})};
+ if(!record(value)||value.v!==1||typeof value.id!=="string"||!value.id.trim()||value.id.length>64||!int(value.start,0,Number.MAX_SAFE_INTEGER-MAX_EVENT_SECONDS*1000)||value.zoneId!==undefined&&(typeof value.zoneId!=="string"||!value.zoneId.trim()||value.zoneId.length>64))return null;
+ const first=parseEventStep(value);if(!first)return null;
+ let steps:EventStep[]|undefined;
+ if(value.steps!==undefined){
+  if(!Array.isArray(value.steps)||value.steps.length<1||value.steps.length>=MAX_EVENT_STEPS)return null;
+  steps=[];for(const raw of value.steps){const s=parseEventStep(raw);if(!s)return null;steps.push(s);}
+  if(first.duration+steps.reduce((n,s)=>n+s.duration,0)>MAX_EVENT_SECONDS)return null;
+ }
+ return {v:1,id:value.id,...first,start:value.start,...(typeof value.zoneId==="string"?{zoneId:value.zoneId}:{}),...(steps?{steps}:{})};
+}
+export function eventSteps(event:EnvironmentEvent):EventStep[]{
+ const {kind,duration,intensity,fadeMs}=event;
+ return [{kind,duration,intensity,...(fadeMs!==undefined?{fadeMs}:{})},...(event.steps??[])];
+}
+export function eventDuration(event:EnvironmentEvent){return eventSteps(event).reduce((n,s)=>n+s.duration,0);}
+export function eventPlayback(event:EnvironmentEvent|null,now:number){
+ const inactive={event:null as EnvironmentEvent|null,index:-1,count:0,remaining:0,stepRemaining:0,alpha:0,active:false};
+ if(!event||!Number.isFinite(now)||now<event.start)return inactive;
+ const steps=eventSteps(event),end=event.start+eventDuration(event)*1000;
+ if(now>=end)return inactive;
+ let start=event.start;
+ for(let index=0;index<steps.length;index++){
+  const step=steps[index],next=start+step.duration*1000;
+  if(now<next){
+   const active:EnvironmentEvent={v:1,id:event.id,...step,start,...(event.zoneId?{zoneId:event.zoneId}:{})};
+   const phase=eventTime(active,now);
+   return {event:active,index,count:steps.length,remaining:(end-now)/1000,stepRemaining:phase.remaining,alpha:phase.alpha,active:phase.active};
+  }
+  start=next;
+ }
+ return inactive;
 }
 export function eventTime(event:EnvironmentEvent|null,now:number){
  if(!event||!Number.isFinite(now))return {remaining:0,alpha:0,active:false};
  const elapsed=(now-event.start)/1000,remaining=Math.max(0,event.duration-Math.max(0,elapsed));
  if(elapsed<0||elapsed>=event.duration)return {remaining:0,alpha:0,active:false};
- const fade=Math.min(1.5,event.duration/3);
+ const fade=event.fadeMs!==undefined?event.fadeMs/1000:Math.min(1.5,event.duration/3);
  const envelope=Math.min(1,elapsed/fade,remaining/fade);
  return {remaining,alpha:Math.round(envelope*event.intensity)/100,active:true};
 }
