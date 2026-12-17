@@ -3954,5 +3954,8 @@
   "environment.fx.surface.scale": "Échelle des motifs",
   "environment.fx.surface.waves": "Ondulations",
   "environment.fx.surface.foam": "Écume / crêtes lumineuses",
-  "environment.fx.surfaceReset": "Rétablir les réglages du fluide"
+  "environment.fx.surfaceReset": "Rétablir les réglages du fluide",
+  "environment.fx.weatherFollow": "Adapter la surface à la météo",
+  "environment.fx.weatherResponse": "Influence météorologique",
+  "environment.fx.weatherFollowHelp": "Utilise la météo effective de la scène (Calendrier si synchronisé) ou la météo explicitement réglée dans cette zone. Vent : courant et ondulations, pluie/grêle : ondulations et écume. Le courant de la rivière reste principalement manuel et la cascade conserve sa direction. Une autre zone superposée ne modifie pas cette surface. Les valeurs enregistrées restent inchangées ; aucun effet mécanique."
 }

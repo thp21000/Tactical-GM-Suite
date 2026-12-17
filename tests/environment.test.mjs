@@ -931,3 +931,44 @@ test("enhanced fluid shader has stable uniforms and respects reduced motion",()=
  zones.zones[0].fx={...defaultZoneFx(),fluid:"magicFluid"};
  assert.match(fxPlan(zones,null,"medium",false).shader,/vec3\(0.78,0.65,1.0\)/);
 });
+
+import {fluidWeatherSignals,weatherDrivenFluid,weatherDrivenZones} from "../src/features/environment/fluidWeatherModel.ts";
+test("weather-responsive fluids preserve saved settings and bound artistic modulation",()=>{
+ const base={...defaultZoneFx(),fluid:"ocean",direction:350,speed:150,weatherResponse:100,surface:{scale:125,waves:40,foam:30}};
+ const storm={v:1,kinds:["rain","wind"],intensity:100,wind:150,direction:10};
+ const changed=weatherDrivenFluid(base,storm);
+ assert.equal(changed.direction,10);
+ assert.equal(changed.speed,200);
+ assert.deepEqual(changed.surface,{scale:125,waves:100,foam:85});
+ assert.equal(base.direction,350);assert.equal(base.speed,150);assert.equal(base.surface.waves,40);
+ assert.equal(weatherDrivenFluid(base,emptyWeather()),base);
+ assert.equal(weatherDrivenFluid({...base,fluid:"waterfall"},storm).direction,350);
+ assert.equal(weatherDrivenFluid({...base,weatherResponse:undefined},storm).direction,350);
+ assert.equal(parseZoneFx({...base,weatherResponse:101}),null);
+ assert.equal(parseZoneFx({...base,fluid:"lava"}),null);
+ assert.equal(parseZoneFx(base).weatherResponse,100);
+});
+test("fluid weather respects local zone override and actual enabled weather layers",()=>{
+ const base={...defaultZoneFx(),fluid:"water",weatherResponse:100};
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:100,h:200});
+ zones.zones[0].fx=base;
+ const storm={v:1,kinds:["rain","wind"],intensity:100,wind:150,direction:0};
+ assert.ok(weatherDrivenZones(zones,storm).zones[0].fx.surface.waves>55);
+ const sheltered={...zones,zones:[{...zones.zones[0],weather:"none"}]};
+ assert.deepEqual(weatherDrivenZones(sheltered,storm),sheltered);
+ const rain={...sheltered,zones:[{...sheltered.zones[0],weather:"rain"}]};
+ assert.ok(weatherDrivenZones(rain,emptyWeather()).zones[0].fx.surface.foam>25);
+ assert.equal(zones.zones[0].fx.surface,undefined);
+ assert.equal(fluidWeatherSignals({v:1,kinds:["rain"],intensity:100,effects:{rain:{enabled:false}}}).precipitation,0);
+ assert.equal(fluidWeatherSignals({v:1,kinds:["wind"],intensity:50}).wind,.5);
+});
+test("weather-derived fluid uses existing shader and motion reduction",()=>{
+ const zones=createZone(emptyZones(),"z","Ocean",{k:"rect",x:0,y:0,w:100,h:200});
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"ocean",weatherResponse:100};
+ const storm={v:1,kinds:["rain"],intensity:100,wind:150,direction:180};
+ const a=fxPlan(zones,null,"medium",false),changed=weatherDrivenZones(zones,storm),b=fxPlan(changed,null,"medium",false);
+ assert.equal(a.shader,b.shader);
+ assert.notDeepEqual(a.uniforms,b.uniforms);
+ assert.equal(fxPlan(changed,null,"medium",true).uniforms[0].value.y,0);
+ assert.deepEqual(parseZones(zones),zones);
+});

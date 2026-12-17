@@ -3,9 +3,12 @@ import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
+import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,qualityOf} from "./weatherSceneModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones} from "./zoneModel";
 import {fxZoneKey} from "./environmentRenderInputs";
+import {effectiveEnvironment,CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
+import {createContextExpiry} from "./contextAmbienceService";
+import {weatherDrivenZones} from "./fluidWeatherModel";
 import {FX_EVENT_KEY,LOCAL_FX_REDUCE,parseEvent,eventTime,futureEventDelay} from "./environmentFxModel";
 let initialized=false;
 export function setupEnvironmentFxBackground(){
@@ -33,8 +36,12 @@ export function setupEnvironmentFxBackground(){
     const {meta,rawDpi}=cached;
     const quality=renderPolicy(readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off",isPaused(meta),false).fx;
     const reduced=media.matches||localStorage.getItem(LOCAL_FX_REDUCE)==="1";
-    const zones=parseZones(meta[ZONE_SCENE_KEY]),event=parseEvent(meta[FX_EVENT_KEY]);
-    const now=Date.now(),phase=eventTime(event,now),active=quality!=="off"&&!reduced&&phase.active?event:null;
+    const now=Date.now();
+    const baseZones=parseZones(meta[ZONE_SCENE_KEY]),event=parseEvent(meta[FX_EVENT_KEY]);
+    const follows=baseZones.zones.some(z=>z.enabled&&z.fx?.weatherResponse);
+    const zones=follows?weatherDrivenZones(baseZones,effectiveEnvironment(meta,now).weather):baseZones;
+    if(follows&&quality!=="off")expiry.update(meta);else expiry.clear();
+    const phase=eventTime(event,now),active=quality!=="off"&&!reduced&&phase.active?event:null;
     const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
     const eventZone=active?.zoneId?zones.zones.find(z=>z.id===active.zoneId&&z.enabled):undefined;
     const next=JSON.stringify([scene,room,fxZoneKey(zones),active,eventZone?[eventZone.shape,eventZone.operations??[],eventZone.feather]:null,active?phase.alpha:0,quality,dpi,reduced]);
@@ -53,8 +60,10 @@ export function setupEnvironmentFxBackground(){
    }
    finally{running=false;if(dirty){if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;void flush();},80);}}
   };
-  subscribeSceneReady(()=>{epoch++;seen="";signature="";schedule();});
-  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[FX_EVENT_KEY]??null,isPaused(meta)]);if(next!==seen){seen=next;schedule();}});
+  const expiry=createContextExpiry(()=>schedule(false));
+  subscribeSceneReady(()=>{expiry.clear();epoch++;seen="";signature="";schedule();});
+  subscribeSceneMetadata(meta=>{const zones=parseZones(meta[ZONE_SCENE_KEY]),follows=zones.zones.some(z=>z.enabled&&z.fx?.weatherResponse);
+   const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[FX_EVENT_KEY]??null,isPaused(meta),follows?[meta[WEATHER_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]:null]);if(next!==seen){seen=next;schedule();}});
   OBR.scene.grid.onChange(()=>schedule());
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY||e.key===LOCAL_FX_REDUCE)schedule();});
   media.addEventListener("change",()=>schedule());schedule();
