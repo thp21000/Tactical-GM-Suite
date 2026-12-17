@@ -1,5 +1,7 @@
 import {useEffect,useState} from "react";
-import {Monitor,SlidersHorizontal} from "lucide-react";
+import OBR from "@owlbear-rodeo/sdk";
+import {requestRenderRefresh} from "./environmentLocalSafety";
+import {Monitor,SlidersHorizontal,RefreshCw} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {LOCAL_WEATHER_KEY,qualityOf,type WeatherQuality} from "./weatherSceneModel";
 import {LOCAL_FX_REDUCE} from "./environmentFxModel";
@@ -8,7 +10,7 @@ export function EnvironmentLocalSettings(){
  const [quality,setQuality]=useState<WeatherQuality>(()=>{try{return qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));}catch{return "medium";}});
  const [reduce,setReduce]=useState(()=>{try{return localStorage.getItem(LOCAL_FX_REDUCE)==="1";}catch{return false;}});
  const [systemReduce,setSystemReduce]=useState(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches);
- const [error,setError]=useState(false);
+ const [error,setError]=useState(false),[repair,setRepair]=useState("");
  useEffect(()=>{
   const media=window.matchMedia("(prefers-reduced-motion: reduce)"),refresh=()=>setSystemReduce(media.matches);
   media.addEventListener("change",refresh);
@@ -24,6 +26,9 @@ export function EnvironmentLocalSettings(){
   <label className="env-check"><input type="checkbox" checked={reduce} onChange={e=>toggle(e.target.checked)}/>{t("environment.fx.reduce")}</label>
   {systemReduce&&<p>{t("environment.fx.systemReduce")}</p>}
   {quality==="off"&&<p className="env-status"><SlidersHorizontal size={14} aria-hidden="true"/>{t("environment.ui.qualityOff")}</p>}
+  <button type="button" disabled={!OBR.isAvailable||!OBR.isReady} onClick={()=>setRepair(requestRenderRefresh(OBR.room.id)?"requested":"failed")}><RefreshCw size={14}/>{t("environment.recovery.refresh")}</button>
+  <small>{t("environment.recovery.help")}</small>
+  {repair&&<p role="status">{t("environment.recovery."+repair)}</p>}
   {error&&<p role="alert" className="core-ws-error">{t("environment.render.error")}</p>}
  </section>;
 }

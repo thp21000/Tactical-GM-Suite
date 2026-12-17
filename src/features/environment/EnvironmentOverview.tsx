@@ -1,5 +1,8 @@
-import {Pause,Play} from "lucide-react";
+import {Pause,Play,AlertTriangle} from "lucide-react";
 import {useRef} from "react";
+import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
+import {reducedMotion} from "./environmentLocalSafety";
+import {LOCAL_FX_REDUCE} from "./environmentFxModel";
 import {PAUSE_KEY,isPaused} from "./environmentSafetyModel";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import {useEffect,useState} from "react";
@@ -16,6 +19,8 @@ import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
 export function EnvironmentOverview({obr,gm}:{obr:ObrReadyState;gm:boolean}){
  const {t}=useI18n();
+ const [local,setLocal]=useState(()=>({quality:qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reduced:reducedMotion()}));
+ useEffect(()=>{const media=window.matchMedia("(prefers-reduced-motion: reduce)");const update=()=>setLocal({quality:qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reduced:reducedMotion()});const storage=(e:StorageEvent)=>{if(e.key===null||e.key===LOCAL_WEATHER_KEY||e.key===LOCAL_FX_REDUCE)update();};window.addEventListener("storage",storage);media.addEventListener("change",update);return()=>{window.removeEventListener("storage",storage);media.removeEventListener("change",update);};},[]);
  const [meta,setMeta]=useState<Metadata|null>(null),[failed,setFailed]=useState(false),[now,setNow]=useState(Date.now);
  const [busy,setBusy]=useState(false),[error,setError]=useState(false);const epoch=useRef(0),lock=useRef(false),role=useRef(gm);role.current=gm;
  useEffect(()=>{
@@ -49,6 +54,9 @@ export function EnvironmentOverview({obr,gm}:{obr:ObrReadyState;gm:boolean}){
   <h2><CloudSun size={19} aria-hidden="true"/>{t("environment.ui.current")}</h2>
   {paused&&<p role="status" className="env-status"><Pause size={14}/>{t("environment.safety.paused")}</p>}
   {gm&&<button type="button" className="env-primary" disabled={busy} onClick={()=>void togglePause()}>{paused?<Play size={14}/>:<Pause size={14}/>} {t(paused?"environment.safety.resume":"environment.safety.pause")}</button>}
+  {local.quality==="off"&&<p role="status" className="env-status"><AlertTriangle size={14}/>{t("environment.recovery.qualityOff")}</p>}
+  {local.quality!=="off"&&local.reduced&&<p role="status" className="env-status"><AlertTriangle size={14}/>{t("environment.recovery.reduced")}</p>}
+  {solar.mode==="auto"&&!grade&&<p role="status">{t("environment.recovery.noSolarGrade")}</p>}
   {error&&<p role="alert">{t("environment.render.error")}</p>}
   {context&&<p className="env-status"><Timer size={14} aria-hidden="true"/>{t("environment.context.active")} : <strong>{t("environment.context."+context.slot)}</strong></p>}
   <div className="env-summary-grid">

@@ -49,6 +49,7 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
     <dt>{tr("quality")}</dt><dd>{t("environment.render."+data.quality)} · {tr(data.paused?"paused":data.enabled?"enabled":"disabled")}</dd>
     <dt>{tr("reduced")}</dt><dd>{tr(data.reduced?"yes":"no")}</dd>
    </dl>
+   {data.missing.length>0&&<p role="status">{t("environment.recovery.missing")} : {data.missing.map(tag=>t("environment.recovery."+tag)).join(", ")}. {t("environment.recovery.missingHelp")}</p>}
    {data.nearLimit&&<p role="status">{tr("nearLimit")}</p>}
    <EnvironmentDisclosure label={t("environment.ui.details")}>
     <dl>

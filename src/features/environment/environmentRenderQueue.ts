@@ -22,3 +22,12 @@ export function boundedMemo<T>(limit:number){
   return value;
  };
 }
+
+export function createRenderRecovery(request:()=>void,delays:readonly number[]=[500,1500]){
+ let attempts=0,timer:ReturnType<typeof setTimeout>|undefined;
+ const reset=()=>{attempts=0;if(timer!==undefined)clearTimeout(timer);timer=undefined;};
+ return {reset,fail(){
+  if(timer!==undefined||attempts>=delays.length)return;
+  timer=setTimeout(()=>{timer=undefined;request();},delays[attempts++]);
+ }};
+}

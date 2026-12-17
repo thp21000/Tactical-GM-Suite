@@ -5,7 +5,8 @@ import {effectiveEnvironment} from "./contextAmbienceModel.ts";
 import {weatherFrame} from "./weatherRenderFrame.ts";
 import {localWeatherGroups,MAX_LOCAL_WEATHER_GROUPS} from "./zoneWeatherModel.ts";
 import {MAX_EFFECTS,type WeatherQuality} from "./weatherSceneModel.ts";
-import {FX_EVENT_KEY,parseEvent,eventReserved} from "./environmentFxModel.ts";
+import {FX_EVENT_KEY,parseEvent,eventReserved,eventPlayback} from "./environmentFxModel.ts";
+import {renderEnvironment} from "./environmentRenderInputs.ts";
 import {isPaused,renderPolicy} from "./environmentSafetyModel.ts";
 import {EVENT_SCHEDULE_KEY,parseEventSchedule,MAX_EVENT_SCHEDULES} from "./eventScheduleModel.ts";
 export const ENVIRONMENT_PREFIX=SUITE_PREFIX+"environment/";
@@ -25,11 +26,16 @@ export function environmentDiagnostics(meta:Record<string,unknown>,items:readonl
  const total=jsonBytes(meta),environment=Object.keys(own).length?jsonBytes(own):0;
  const schedule=parseEventSchedule(meta[EVENT_SCHEDULE_KEY]);
  const event=parseEvent(meta[FX_EVENT_KEY]);
- return {total,environment,limit:ROOM_LIMIT_BYTES,nearLimit:total>=ROOM_LIMIT_BYTES*.8,
+ const render=renderEnvironment(meta,now),local=localRenderCounts(items),active=eventPlayback(event,now);
+ const wanted={localWeather:policy.weather!=="off"&&(render.frame.length>0||localWeatherGroups(zones.zones).length>0),
+  localSolar:policy.solar&&(render.grade!==null||!!render.colorGrade||lights.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&(z.light!=="inherit"||!!z.colorGrade))),
+  localFx:policy.fx!=="off"&&(zones.zones.some(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"||!!z.fx.atmosphere))||!reduced&&active.active&&(!event?.zoneId||zones.zones.some(z=>z.id===event.zoneId&&z.enabled)))};
+ const missing=local?RENDER_TAGS.filter(tag=>wanted[tag]&&local[tag]===0):[];
+ return {total,environment,limit:ROOM_LIMIT_BYTES,nearLimit:total>=ROOM_LIMIT_BYTES*.8,wanted,missing,
   zones:zones.zones.length,enabledZones:zones.zones.filter(z=>z.enabled).length,maxZones:MAX_ZONES,segments:zones.zones.reduce((n,z)=>n+zoneCost(z),0),maxSegments:MAX_SCENE_SEGMENTS,
   zoneBytes:jsonBytes(meta[ZONE_SCENE_KEY]),maxZoneBytes:ZONE_BYTES,
   lights:lights.lights.length,enabledLights:lights.lights.filter(l=>l.enabled).length,maxLights:MAX_LIGHTS,lightBytes:jsonBytes(meta[LIGHT_SCENE_KEY]),maxLightBytes:LIGHT_BYTES,
   weather:weatherFrame(effective.weather).length,localWeather:localWeatherGroups(zones.zones).length,maxWeather:MAX_EFFECTS,maxLocalWeather:MAX_LOCAL_WEATHER_GROUPS,
-  schedules:schedule?.entries.length??0,maxSchedules:MAX_EVENT_SCHEDULES,eventReserved:eventReserved(event,now),paused,enabled,quality,reduced,policy,local:localRenderCounts(items)};
+  schedules:schedule?.entries.length??0,maxSchedules:MAX_EVENT_SCHEDULES,eventReserved:eventReserved(event,now),paused,enabled,quality,reduced,policy,local};
 }
 export type EnvironmentDiagnostic=ReturnType<typeof environmentDiagnostics>;

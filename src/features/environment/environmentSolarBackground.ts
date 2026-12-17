@@ -1,5 +1,5 @@
 import {isPaused} from "./environmentSafetyModel";
-import {reducedMotion,watchMotion,cleanupRender} from "./environmentLocalSafety";
+import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./environmentLocalSafety";
 import OBR,{type Item,type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -13,7 +13,7 @@ import {resolveSceneLights,lightingItemSignature} from "./lightSceneService";
 import {FOG_COMPAT_KEY,parseFogCompatibility,protectFog} from "./fogCompatibilityModel";
 import {readFogItems,readFogFilled,fogIndicators,localFogSignature} from "./fogCompatibilityService";
 import {createContextExpiry} from "./contextAmbienceService";
-import {createRenderQueue} from "./environmentRenderQueue";
+import {createRenderQueue,createRenderRecovery} from "./environmentRenderQueue";
 import {zoneColorKey,colorZones} from "./zoneColorGrade";
 import {activeColorGrade,blendColorGrade,colorTransitionMs,type ColorGrade} from "./colorGradeModel";
 import {renderEnvironment,gradeKey,solarZoneKey} from "./environmentRenderInputs";
@@ -56,7 +56,9 @@ export function setupEnvironmentSolarBackground(){
    }
    const target=enabled?grade:null;
    const targetColor=enabled?activeColorGrade(colorGrade,protectedMode):null;
-   const next=JSON.stringify([scope,enabled,protectedMode,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights]:null]);if(next===signature)return;
+   const next=JSON.stringify([scope,enabled,protectedMode,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights]:null]);
+   if(wanted&&!enabled)recovery.fail();
+   if(next===signature){if(!wanted||enabled)recovery.reset();return;}
    const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
    signature="";
    const modeScope=JSON.stringify([scope,protectedMode]);
@@ -82,9 +84,11 @@ export function setupEnvironmentSolarBackground(){
     await reconcileSolar(target,zones,lights,enabled,current,protectedMode,targetColor??undefined);
     if(!current())return;frame=target;colorFrame=targetColor;frameScope=modeScope;
    }
-   if(current())signature=next;
-   }catch(error){signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);throw error;}
+   if(current()){signature=next;if(!wanted||enabled)recovery.reset();}
+   }catch(error){if(current()){signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);if(current())recovery.fail();}throw error;}
   },error=>{signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);});
+  const recovery=createRenderRecovery(()=>{sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";queue.schedule();});
+  watchRenderRefresh(()=>{recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
   const render=()=>queue.schedule();
   const sync=()=>{
    const ticket=++syncRequest;if(syncTimer!==undefined)clearTimeout(syncTimer);
@@ -108,7 +112,7 @@ export function setupEnvironmentSolarBackground(){
   };
 
   const expiry=createContextExpiry(render);
-  subscribeSceneReady(()=>{queue.invalidate();expiry.clear();epoch++;seen="";renderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
+  subscribeSceneReady(()=>{recovery.reset();queue.invalidate();expiry.clear();epoch++;seen="";renderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
   let fogMode:string|undefined;
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
@@ -133,7 +137,7 @@ export function setupEnvironmentSolarBackground(){
   let role:string|undefined;
   subscribePlayerChange(player=>{if(player.role!==role){role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;filled=null;grid=null;queue.schedule(true);sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});
-  window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=requested();if(next!==wasRequested){wasRequested=next;queue.schedule(true);}sync();}});
+  window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=requested();if(next!==wasRequested){wasRequested=next;recovery.reset();queue.schedule(true);}sync();}});
   watchMotion(()=>queue.schedule(true));render();sync();
  });
 }

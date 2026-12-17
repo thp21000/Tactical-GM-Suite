@@ -1,3 +1,5 @@
+import {watchRenderRefresh} from "./environmentLocalSafety";
+import {createRenderRecovery} from "./environmentRenderQueue";
 import {startEventScheduleBackground} from "./eventScheduleBackground";
 import {isPaused,renderPolicy} from "./environmentSafetyModel";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
@@ -23,7 +25,7 @@ export function setupEnvironmentFxBackground(){
   const schedule=(invalidate=true)=>{
    if(invalidate)cached=null;
    revision++;dirty=true;if(tick!==undefined){clearTimeout(tick);tick=undefined;}
-   if(running)return;if(timer!==undefined)clearTimeout(timer);
+   if(running||timer!==undefined)return;
    timer=setTimeout(()=>{timer=undefined;void flush();},80);
   };
   const flush=async()=>{
@@ -51,7 +53,7 @@ export function setupEnvironmentFxBackground(){
      const {reconcileFx}=await import("./environmentFxRenderer");if(!current())return;
      signature="";
      await reconcileFx(zones,active,phase.alpha,quality,dpi,reduced,current);
-     if(!current())return;signature=next;
+     if(!current())return;signature=next;recovery.reset();
     }
     const future=quality!=="off"&&!reduced?futureEventDelay(event,now):0;
     if(active||future)tick=setTimeout(()=>{tick=undefined;if(current())schedule(false);},active?Math.min(250,Math.max(1,phase.stepRemaining*1000)):Math.max(1,future));
@@ -59,11 +61,14 @@ export function setupEnvironmentFxBackground(){
     signature="";cached=null;console.warn("[TGM environmental effects]",error);
     // Best-effort cleanup: do not leave a previously rendered temporary effect indefinitely.
     if(current())try{if(await OBR.scene.isReady()&&current()){const {reconcileFx}=await import("./environmentFxRenderer");if(current())await reconcileFx(emptyZones(),null,0,"off",150,true,current);}}catch(cleanupError){console.warn("[TGM environmental effects cleanup]",cleanupError);}
+    if(current())recovery.fail();
    }
    finally{running=false;if(dirty){if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;void flush();},80);}}
   };
+  const recovery=createRenderRecovery(()=>schedule());
+  watchRenderRefresh(()=>{recovery.reset();signature="";schedule();});
   const expiry=createContextExpiry(()=>schedule(false));
-  subscribeSceneReady(()=>{expiry.clear();epoch++;seen="";signature="";schedule();});
+  subscribeSceneReady(()=>{recovery.reset();expiry.clear();epoch++;seen="";signature="";schedule();});
   subscribeSceneMetadata(meta=>{const zones=parseZones(meta[ZONE_SCENE_KEY]),follows=zones.zones.some(z=>z.enabled&&z.fx?.weatherResponse);
    const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[FX_EVENT_KEY]??null,isPaused(meta),follows?[meta[WEATHER_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]:null]);if(next!==seen){seen=next;schedule();}});
   OBR.scene.grid.onChange(()=>schedule());

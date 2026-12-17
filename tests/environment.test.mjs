@@ -1539,3 +1539,19 @@ test("diagnostics separate unavailable local reads from zero and report effectiv
  assert.equal(reduced.policy.animate,false);assert.equal(reduced.policy.weather,"off");
  assert.equal(environmentDiagnostics({},[],"high",false,false,1000).policy.solar,false);
 });
+
+import {createRenderRecovery} from "../src/features/environment/environmentRenderQueue.ts";
+test("render recovery is bounded and can be reset on scene or explicit request",async()=>{
+ let runs=0;const recovery=createRenderRecovery(()=>{runs++;recovery.fail();},[1,1]);
+ recovery.fail();recovery.fail();await new Promise(r=>setTimeout(r,30));assert.equal(runs,2);
+ recovery.fail();await new Promise(r=>setTimeout(r,10));assert.equal(runs,2);
+ recovery.reset();recovery.fail();recovery.reset();await new Promise(r=>setTimeout(r,10));assert.equal(runs,2);
+});
+test("diagnostics identify missing configured weather only when local rendering is requested and readable",()=>{
+ const meta={[ENVIRONMENT_PREFIX+"weather"]:{v:1,kinds:["rain"],intensity:70}};
+ assert.deepEqual(environmentDiagnostics(meta,[],"high",false,true,1000).missing,["localWeather"]);
+ assert.deepEqual(environmentDiagnostics(meta,[],"off",false,true,1000).missing,[]);
+ assert.deepEqual(environmentDiagnostics(meta,[],"high",true,true,1000).missing,[]);
+ assert.deepEqual(environmentDiagnostics(meta,null,"high",false,true,1000).missing,[]);
+ assert.deepEqual(environmentDiagnostics(meta,[{metadata:{[ENVIRONMENT_PREFIX+"localWeather"]:"rain"}}],"high",false,true,1000).missing,[]);
+});

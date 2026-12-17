@@ -16,3 +16,14 @@ export async function cleanupRender(kind:"localWeather"|"localSolar"|"localFx",c
   if(current()&&items.length)await OBR.scene.local.deleteItems(items.map(i=>i.id));
  }catch(error){console.warn("[TGM render cleanup]",kind,error);}
 }
+
+export const LOCAL_RENDER_REFRESH=prefix+"renderRefresh";
+export function requestRenderRefresh(room:string){
+ try{localStorage.setItem(LOCAL_RENDER_REFRESH,JSON.stringify({room,nonce:crypto.randomUUID()}));return true;}catch{return false;}
+}
+export function watchRenderRefresh(change:()=>void){
+ window.addEventListener("storage",e=>{
+  if(e.key!==LOCAL_RENDER_REFRESH||!e.newValue)return;
+  try{const x=JSON.parse(e.newValue);if(x.room===OBR.room.id&&typeof x.nonce==="string")change();}catch{/* ignore malformed local signal */}
+ });
+}
