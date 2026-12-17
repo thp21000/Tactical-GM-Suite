@@ -81,7 +81,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
      <button type="button" className="core-ws-tool" onClick={()=>setView("ambiences")}><span className="core-ws-tool-icon"><Library size={19}/></span><span className="core-ws-tool-copy"><strong>{t("environment.ui.quickAmbience")}</strong><small>{t("environment.ui.quickAmbienceHelp")}</small></span><ArrowRight size={15} className="core-ws-arrow"/></button>
      <EnvironmentWeatherPanel obr={obr} gm={gm} suggested={derived?.effects??[]} calendarEnabled={enabled}/>
      <EnvironmentSolarPanel obr={obr} gm={gm} calendarEnabled={enabled} preview={preview}/>
-     <EnvironmentFxPanel obr={obr} gm={gm}/>
+     <EnvironmentFxPanel obr={obr} gm={gm} calendarEnabled={enabled} preview={preview}/>
   <section className="core-ws-surface core-ws-section"><h2><CalendarDays size={16} aria-hidden="true"/>{t("environment.calendar")}</h2>
    {!enabled?<p>{t("environment.disabled")}</p>:!preview||!derived?<p role="status">{t("environment."+status)}</p>:<dl>
     <dt>{t("environment.time")}</dt><dd>{clock}</dd>

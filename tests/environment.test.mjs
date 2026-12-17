@@ -1416,3 +1416,49 @@ test("event catalogue returns validated independent editable drafts",()=>{
  assert.equal(validateEventSteps([]),null);
  assert.equal(validateEventSteps(Array.from({length:5},()=>({kind:"mist",duration:3,intensity:50}))),null);
 });
+
+import {emptyEventLibrary,parseEventLibrary,mergeEventLibraries,MAX_PERSONAL_EVENTS} from "../src/features/environment/eventLibraryModel.ts";
+import {calendarEventMinute,parseEventSchedule,planScheduledEvents,scheduledPlayback,scheduleClock,MAX_EVENT_SCHEDULES} from "../src/features/environment/eventScheduleModel.ts";
+test("personal event library validates portable sequences and resolves ID conflicts",()=>{
+ const p={id:"p",name:"Mist",steps:[{kind:"mist",duration:15,intensity:60}]};
+ const library=parseEventLibrary({...emptyEventLibrary(),presets:[p]});
+ assert.deepEqual(library.presets,[p]);
+ assert.equal(mergeEventLibraries(library,library,()=>"unused").presets.length,1);
+ const merged=mergeEventLibraries(library,{...library,presets:[{...p,name:"Other"}]},()=>"new");
+ assert.equal(merged.presets[1].id,"new");
+ assert.throws(()=>parseEventLibrary({...library,presets:[p,p]}),/invalid/);
+ assert.throws(()=>parseEventLibrary({...library,presets:[{...p,steps:[]}]}),/invalid/);
+ assert.throws(()=>parseEventLibrary({...library,presets:Array.from({length:MAX_PERSONAL_EVENTS+1},(_,i)=>({...p,id:String(i)}))}),/invalid/);
+});
+test("Calendar schedules validate time and consume one-off and daily events without replay after rewind",()=>{
+ const steps=[{kind:"mist",duration:15,intensity:60}],now=calendarEventMinute({absoluteDay:10,hour:18,minute:0});
+ assert.deepEqual(scheduleClock(now),{day:10,hour:18,minute:0});
+ assert.equal(calendarEventMinute({absoluteDay:10,hour:24,minute:0}),null);
+ assert.deepEqual(scheduleClock(-1),{day:-1,hour:23,minute:59});
+ const config={v:1,owner:"gm",entries:[{id:"once",nextMinute:now,repeat:"once",steps},{id:"daily",nextMinute:now,repeat:"daily",steps}]};
+ assert.deepEqual(parseEventSchedule(config),config);
+ assert.equal(parseEventSchedule({...config,entries:[...config.entries,config.entries[0]]}),null);
+ assert.equal(parseEventSchedule({...config,entries:Array.from({length:MAX_EVENT_SCHEDULES+1},(_,i)=>({...config.entries[0],id:String(i)}))}),null);
+ assert.equal(planScheduledEvents(config,now-1,false,()=>true),null);
+ const plan=planScheduledEvents(config,now,false,()=>true);
+ assert.equal(plan.launch.entry.id,"once");
+ assert.deepEqual(plan.config.entries,[{...config.entries[1],nextMinute:now+1440}]);
+ assert.equal(planScheduledEvents(plan.config,now,false,()=>true),null);
+ assert.equal(planScheduledEvents(plan.config,now-60,false,()=>true),null);
+ const next=planScheduledEvents(plan.config,now+1440,false,()=>true);
+ assert.equal(next.launch.entry.id,"daily");
+ assert.equal(next.config.entries[0].nextMinute,now+2880);
+});
+test("scheduled events skip blocked, stale and missing zone occurrences and never queue duplicates",()=>{
+ const steps=[{kind:"gust",duration:6,intensity:40},{kind:"mist",duration:10,intensity:50}],entry={id:"e",nextMinute:100,repeat:"daily",zoneId:"z",steps},config={v:1,owner:"gm",entries:[entry]};
+ assert.equal(planScheduledEvents(config,100,true,()=>true).launch,null);
+ assert.equal(planScheduledEvents(config,100,false,()=>false).launch,null);
+ assert.equal(planScheduledEvents(config,116,false,()=>true).launch,null);
+ const late=planScheduledEvents(config,100+1440*3+5,false,()=>true);
+ assert.equal(late.launch.due,4420);
+ assert.equal(late.config.entries[0].nextMinute,5860);
+ const event=scheduledPlayback(late.launch.entry,late.launch.due,123456);
+ assert.equal(event.id,"s-e-4420");assert.equal(event.zoneId,"z");assert.deepEqual(event.steps,steps.slice(1));
+ assert.equal(eventDuration(event),16);
+ assert.equal(planScheduledEvents(late.config,4425,false,()=>true),null);
+});

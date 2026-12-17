@@ -1,4 +1,5 @@
 import {isSupportedLightShape} from "../../features/environment/lightSceneService";
+import {eventLibraryKey,parseEventLibrary} from "../../features/environment/eventLibraryModel";
 import {ambienceLibraryKey,parseAmbienceLibrary,validateEnvironmentScene,validateEnvironmentToken} from "../../features/environment/environmentBackup";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../storage/roomBudget";
 import {calendarStorageKey,normalizeCampaignClock} from "../../features/tavern/tavernBookingStorage";
@@ -188,6 +189,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  for(const [key,value] of Object.entries(backup.local)){
    if(value===null)continue;
    if(key===ambienceLibraryKey(ctx.roomId)){backup.local[key]=parseAmbienceLibrary(value);}
+   else if(key===eventLibraryKey(ctx.roomId)){backup.local[key]=parseEventLibrary(value);}
    else if(key===reachLibraryKey(ctx.roomId)){backup.local[key]=normalizeReachLibraryDocument(value);}
    else if(key===notesKey){backup.local[key]=normalizePrivateNotes(value);}
    else if(key===statsPresetKey(ctx.roomId)){backup.local[key]=normalizePresetDocument(value);}

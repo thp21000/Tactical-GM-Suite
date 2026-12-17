@@ -8,16 +8,22 @@ import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEven
 import {FX_EVENT_KEY,EVENT_KINDS,parseEvent,eventPlayback,eventDuration,MAX_EVENT_SECONDS,MAX_EVENT_STEPS,type EventStep,type EnvironmentEvent} from "./environmentFxModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
 import {EVENT_PRESETS,eventPreset,validateEventSteps} from "./eventPresets";
+import {EnvironmentEventLibrary} from "./EnvironmentEventLibrary";
+import {EnvironmentEventSchedule} from "./EnvironmentEventSchedule";
+import {EVENT_SCHEDULE_KEY,parseEventSchedule,type EventSchedule} from "./eventScheduleModel";
+import type {ClimatePreview} from "./calendarBridge";
 import {writeEvent} from "./environmentFxService";
-export function EnvironmentFxPanel({obr,gm}:{obr:ObrReadyState;gm:boolean}){
+export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrReadyState;gm:boolean;calendarEnabled:boolean;preview:ClimatePreview|null}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.fx."+key);
  const [zones,setZones]=useState<ZoneScene>(emptyZones),[event,setEvent]=useState<EnvironmentEvent|null>(null);
+ const [config,setConfig]=useState<EventSchedule|null>(null);
  const [zone,setZone]=useState(""),[steps,setSteps]=useState<EventStep[]>([{kind:"mist",duration:15,intensity:60}]);
  const validSteps=validateEventSteps(steps),total=steps.reduce((n,s)=>n+(Number.isFinite(s.duration)?s.duration:0),0);
  const patchStep=(i:number,change:Partial<EventStep>)=>setSteps(old=>old.map((s,j)=>i===j?{...s,...change}:s));
  const moveStep=(i:number,delta:number)=>setSteps(old=>{const j=i+delta;if(j<0||j>=old.length)return old;const next=[...old];[next[i],next[j]]=[next[j],next[i]];return next;});
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[now,setNow]=useState(Date.now);
  const epoch=useRef(0),role=useRef(gm);role.current=gm;
+ const sceneEpoch=epoch.current,roomId=obr.isAvailable&&obr.isReady?OBR.room.id:"",scopeCurrent=()=>role.current&&epoch.current===sceneEpoch&&roomId===OBR.room.id;
  useEffect(()=>{
   if(!event)return;setNow(Date.now());const end=event.start+eventDuration(event)*1000;
   if(end<=Date.now()||event.start>Date.now()+5000)return;
@@ -30,14 +36,14 @@ export function EnvironmentFxPanel({obr,gm}:{obr:ObrReadyState;gm:boolean}){
   const refresh=async()=>{
    const request=++rev,scene=epoch.current,room=OBR.room.id,current=()=>live&&request===rev&&scene===epoch.current&&room===OBR.room.id;
    try{const ok=await OBR.scene.isReady();if(!current())return;setReady(ok);if(!ok)return;
-    const meta=await OBR.scene.getMetadata();if(!current())return;setEvent(parseEvent(meta[FX_EVENT_KEY]));setZones(parseZones(meta[ZONE_SCENE_KEY]));setNow(Date.now());
+    const meta=await OBR.scene.getMetadata();if(!current())return;setEvent(parseEvent(meta[FX_EVENT_KEY]));setConfig(gm?parseEventSchedule(meta[EVENT_SCHEDULE_KEY]):null);setZones(parseZones(meta[ZONE_SCENE_KEY]));setNow(Date.now());
    }catch{if(current())setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{epoch.current++;setReady(false);setEvent(null);setZones(emptyZones());setZone("");setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{epoch.current++;setReady(false);setEvent(null);setConfig(null);setZones(emptyZones());setZone("");setStatus("");void refresh();});
   let seen="";
-  const offMeta=subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[FX_EVENT_KEY]??null,meta[ZONE_SCENE_KEY]??null]);if(next!==seen){seen=next;void refresh();}});
+  const offMeta=subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[FX_EVENT_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[EVENT_SCHEDULE_KEY]??null]);if(next!==seen){seen=next;void refresh();}});
   void refresh();return()=>{live=false;epoch.current++;offReady();offMeta();};
- },[obr.isAvailable,obr.isReady]);
+ },[obr.isAvailable,obr.isReady,gm]);
  const send=async(stop=false)=>{
   if(!gm||busy||!ready)return;const generation=epoch.current,room=OBR.room.id,current=()=>role.current&&epoch.current===generation&&OBR.room.id===room;
   if(!stop&&!validSteps)return;
@@ -69,6 +75,8 @@ export function EnvironmentFxPanel({obr,gm}:{obr:ObrReadyState;gm:boolean}){
     <small>{tr("totalDuration")} : {total}/{MAX_EVENT_SECONDS} s · {steps.length}/{MAX_EVENT_STEPS}</small>
     {!validSteps&&<p role="status">{tr("invalidSequence")}</p>}
     <small>{tr("sequenceHelp")}</small>
+    {roomId&&<EnvironmentEventLibrary key={roomId} room={roomId} steps={steps} busy={busy} onLoad={setSteps}/>}
+    <EnvironmentEventSchedule key={sceneEpoch} config={config} preview={preview} calendarEnabled={calendarEnabled} zone={zone} zones={zones.zones} steps={steps} busy={busy} current={scopeCurrent}/>
     <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||!validSteps||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}><Play size={14}/>{tr("launch")}</button><button type="button" disabled={busy||!event||!phase.active} onClick={()=>void send(true)}><Square size={14}/>{tr("stop")}</button></div>
    </>}
   </>}

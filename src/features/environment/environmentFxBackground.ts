@@ -1,3 +1,4 @@
+import {startEventScheduleBackground} from "./eventScheduleBackground";
 import {isPaused,renderPolicy} from "./environmentSafetyModel";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
@@ -14,6 +15,7 @@ let initialized=false;
 export function setupEnvironmentFxBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
+  startEventScheduleBackground();
   const media=window.matchMedia("(prefers-reduced-motion: reduce)");
   let epoch=0,revision=0,seen="",signature="",running=false,dirty=false;
   let cached:{scene:number;room:string;meta:Metadata;rawDpi:number}|null=null;
