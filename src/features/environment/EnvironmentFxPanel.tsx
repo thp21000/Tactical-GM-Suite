@@ -66,6 +66,9 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
    {gm&&<>
     <label>{tr("eventPreset")} <select value="" disabled={busy} onChange={e=>{const p=eventPreset(e.target.value);if(p)setSteps(p);}}><option value="">{tr("chooseEventPreset")}</option>{EVENT_PRESETS.map(p=><option key={p.id} value={p.id}>{tr("eventPreset."+p.id)}</option>)}</select></label>
     <label>{tr("scope")} <select disabled={busy} value={zone} onChange={e=>setZone(e.target.value)}><option value="">{tr("scene")}</option>{activeZones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{zone&&!activeZones.some(z=>z.id===zone)&&<option value={zone} disabled>{tr("disabledZone")}</option>}</select></label>
+    <div className="env-event-timeline" aria-label={tr("totalDuration")}>
+     {steps.map((step,i)=><div key={i} style={{flex:Math.max(1,Number.isFinite(step.duration)?step.duration:1)}} data-kind={step.kind}><strong>{i+1}</strong><span>{tr(step.kind)}</span><small>{Number.isFinite(step.duration)?step.duration:"—"} s</small></div>)}
+    </div>
     {steps.map((s,i)=><div className="env-item" key={i}>
      <strong>{tr("step")} {i+1}</strong>
      <label>{tr("event")} <select disabled={busy} value={s.kind} onChange={e=>patchStep(i,{kind:e.target.value as EventStep["kind"]})}>{EVENT_KINDS.map(k=><option key={k} value={k}>{tr(k)}</option>)}</select></label>
@@ -79,9 +82,10 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
     <small>{tr("totalDuration")} : {total}/{MAX_EVENT_SECONDS} s · {steps.length}/{MAX_EVENT_STEPS}</small>
     {!validSteps&&<p role="status">{tr("invalidSequence")}</p>}
     <small>{tr("sequenceHelp")}</small>
+    <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||paused||!validSteps||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}><Play size={14}/>{tr("launch")}</button><button type="button" disabled={busy||!reserved} onClick={()=>void send(true)}><Square size={14}/>{tr("stop")}</button></div>
     {roomId&&<EnvironmentEventLibrary key={roomId} room={roomId} steps={steps} busy={busy} onLoad={setSteps}/>}
     <EnvironmentEventSchedule key={sceneEpoch} config={config} preview={preview} calendarEnabled={calendarEnabled} zone={zone} zones={zones.zones} steps={steps} paused={paused} reserved={reserved} busy={busy} current={scopeCurrent}/>
-    <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||paused||!validSteps||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}><Play size={14}/>{tr("launch")}</button><button type="button" disabled={busy||!reserved} onClick={()=>void send(true)}><Square size={14}/>{tr("stop")}</button></div>
+
    </>}
   </>}
   {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("note")}</p></EnvironmentDisclosure>

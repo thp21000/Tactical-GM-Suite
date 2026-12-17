@@ -1,3 +1,4 @@
+import {EnvironmentWeatherPicker} from "./EnvironmentWeatherPicker";
 import {EnvironmentWeatherEffectEditor} from "./EnvironmentWeatherEffectEditor";
 import {keepOverrides,type EffectSettings} from "./weatherEffectSettings";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
@@ -61,14 +62,14 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
     <button type="button" className={!draft.auto?"env-primary":""} disabled={busy||!calendarEnabled} onClick={()=>void save(draft,true)}><CalendarDays size={14}/>{t("environment.render.follow")}</button>
     {draft.auto&&<button type="button" disabled={busy} onClick={()=>void save(manualWeather(draft))}>{t("environment.render.manual")}</button>}
    </div>
-   <small>{t("environment.render.autoHint")}</small>
+   <EnvironmentDisclosure label={t("environment.ui.calendarDetails")}><small>{t("environment.render.autoHint")}</small></EnvironmentDisclosure>
    {!calendarEnabled&&<p>{t("environment.render.calendarUnavailable")}</p>}
    {draft.auto?<p>{t("environment.render.autoMetrics")} {t("environment.render.intensity")}: {draft.intensity}%{draft.wind===undefined?"":" · "+t("environment.render.wind")+": "+draft.wind+" km/h"}</p>:<>
-   <div className="env-weather-grid">{WEATHER_KINDS.map(kind=><label className="env-weather-option" key={kind}><input type="checkbox" checked={draft.kinds.includes(kind)} disabled={busy||(!draft.kinds.includes(kind)&&draft.kinds.length>=MAX_EFFECTS)} onChange={()=>toggle(kind)}/> {t("environment.render.kind."+kind)}</label>)}</div>
+   <EnvironmentWeatherPicker kinds={draft.kinds} disabled={busy} onToggle={toggle}/>
    <small>{t("environment.render.limit")}</small>
    <label>{t("environment.render.intensity")} {draft.intensity}% <input type="range" min={0} max={100} value={draft.intensity} disabled={busy} onChange={event=>setDraft(old=>({...old,levels:undefined,intensity:event.target.valueAsNumber}))}/></label>
    <label>{t("environment.weatherAdvanced.style")}<select disabled={busy} value={draft.style??"realistic"} onChange={e=>setDraft(old=>({...old,style:e.target.value as WeatherScene["style"]}))}><option value="realistic">{t("environment.weatherAdvanced.realistic")}</option><option value="cartoon">{t("environment.weatherAdvanced.cartoon")}</option></select></label>
-   {draft.kinds.map(kind=><EnvironmentWeatherEffectEditor key={kind} kind={kind} settings={draft.effects?.[kind]} intensity={draft.levels?.[kind]??draft.intensity} disabled={busy} onChange={settings=>updateEffect(kind,settings)}/>)}
+   {draft.kinds.length>0&&<EnvironmentDisclosure label={t("environment.ui.weatherCustomize")}>{draft.kinds.map(kind=><EnvironmentWeatherEffectEditor key={kind} kind={kind} settings={draft.effects?.[kind]} intensity={draft.levels?.[kind]??draft.intensity} disabled={busy} onChange={settings=>updateEffect(kind,settings)}/>)}</EnvironmentDisclosure>}
    <div className="core-ws-actions">
     <button type="button" disabled={busy} onClick={()=>setDraft(old=>{const kinds=calendarWeather(suggested);return {...old,levels:undefined,wind:undefined,direction:undefined,kinds,effects:keepOverrides(old.effects,kinds)};})}>{t("environment.render.calendar")}</button>
     <button type="button" className="env-primary" disabled={busy} onClick={()=>void save(draft)}><Check size={14}/>{t("environment.render.apply")}</button>

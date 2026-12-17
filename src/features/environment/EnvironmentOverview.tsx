@@ -4,7 +4,7 @@ import {PAUSE_KEY,isPaused} from "./environmentSafetyModel";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import {useEffect,useState} from "react";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
-import {CloudSun,Sun,Eye,Layers,Lightbulb,Timer} from "lucide-react";
+import {CloudSun,Sun,Eye,Layers,Lightbulb,Timer,Moon,Sunrise,Sunset} from "lucide-react";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {useI18n} from "../../i18n";
@@ -43,19 +43,20 @@ export function EnvironmentOverview({obr,gm}:{obr:ObrReadyState;gm:boolean}){
  };
  const {weather,solar,ambient,context}=effectiveEnvironment(meta,now);
  const grade=solar.mode==="manual"?deriveSolar(solar):solar.mode==="auto"?solar.grade:null;
- const solarText=grade?t("environment.phase."+grade.phase)+" · "+Math.round(grade.brightness*100)+" %":t(solar.mode==="off"?"environment.solar.off":"environment.unknown");
+ const solarText=grade?t("environment.phase."+grade.phase):t(solar.mode==="off"?"environment.solar.off":"environment.unknown");
+ const SolarIcon=grade?.phase==="night"?Moon:grade?.phase==="dawn"?Sunrise:grade?.phase==="dusk"?Sunset:Sun;
  return <section className="core-ws-surface core-ws-section env-overview">
-  <h2><CloudSun size={16} aria-hidden="true"/>{t("environment.ui.current")}</h2>
+  <h2><CloudSun size={19} aria-hidden="true"/>{t("environment.ui.current")}</h2>
   {paused&&<p role="status" className="env-status"><Pause size={14}/>{t("environment.safety.paused")}</p>}
   {gm&&<button type="button" className="env-primary" disabled={busy} onClick={()=>void togglePause()}>{paused?<Play size={14}/>:<Pause size={14}/>} {t(paused?"environment.safety.resume":"environment.safety.pause")}</button>}
   {error&&<p role="alert">{t("environment.render.error")}</p>}
   {context&&<p className="env-status"><Timer size={14} aria-hidden="true"/>{t("environment.context.active")} : <strong>{t("environment.context."+context.slot)}</strong></p>}
   <div className="env-summary-grid">
    <div><span><CloudSun size={14} aria-hidden="true"/>{t("environment.weather")}</span><strong>{weather.kinds.filter(k=>weather.effects?.[k]?.enabled!==false&&((!weather.auto?weather.effects?.[k]?.intensity:undefined)??weather.levels?.[k]??weather.intensity)>0).map(k=>t("environment.render.kind."+k)).join(", ")||t("environment.none")}</strong><small>{t(weather.auto?"environment.ui.automatic":"environment.ui.manual")}</small></div>
-   <div><span><Sun size={14} aria-hidden="true"/>{t("environment.solar.title")}</span><strong>{solarText}</strong><small>{t(solar.mode==="auto"?"environment.ui.automatic":solar.mode==="off"?"environment.solar.off":"environment.ui.manual")}</small></div>
+   <div><span><SolarIcon size={18} aria-hidden="true"/>{t("environment.solar.title")}</span><strong>{solarText}</strong>{grade&&<span className="env-light-meter" aria-label={t("environment.solar.brightness")+" "+Math.round(grade.brightness*100)+"%"}><i style={{width:Math.max(0,Math.min(100,grade.brightness*100))+"%"}}/></span>}<small>{t(solar.mode==="auto"?"environment.ui.automatic":solar.mode==="off"?"environment.solar.off":"environment.ui.manual")}</small></div>
    <div><span><Eye size={14} aria-hidden="true"/>{t("environment.profiles.ambient")}</span><strong>{ambient==="auto"?(grade?t("environment.light."+phaseLight(grade.phase)):t("environment.unknown")):t("environment.light."+ambient)}</strong><small>{t("environment.ui.zoneOverrides")}</small></div>
    {gm&&<div><span><Layers size={14} aria-hidden="true"/>{t("environment.ui.map")}</span><strong>{parseZones(meta[ZONE_SCENE_KEY]).zones.filter(z=>z.enabled).length} {t("environment.ui.zoneCount")}</strong><small><Lightbulb size={12} aria-hidden="true"/>{parseLights(meta[LIGHT_SCENE_KEY]).lights.filter(l=>l.enabled).length} {t("environment.ui.lightCount")}</small></div>}
   </div>
-  <p>{t("environment.ui.sceneSummaryHelp")}</p>{gm&&<small>{t("environment.safety.pauseHelp")}</small>}
+  <details className="env-disclosure"><summary>{t("environment.ui.details")}</summary><div className="env-disclosure-body"><p>{t("environment.ui.sceneSummaryHelp")}</p>{gm&&<small>{t("environment.safety.pauseHelp")}</small>}</div></details>
  </section>;
 }

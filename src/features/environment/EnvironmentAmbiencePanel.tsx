@@ -1,4 +1,5 @@
-import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload} from "lucide-react";
+import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload,TreePine,Mountain,Waves,Sun,DoorClosed,Building2,Sparkles,SlidersHorizontal,Clock} from "lucide-react";
+import {WeatherGlyph} from "./EnvironmentWeatherPicker";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
@@ -9,6 +10,7 @@ import {subscribeSceneMetadata,subscribeSceneReady,subscribePlayerChange} from "
 import {AMBIENCE_CATEGORIES,BUILTIN_AMBIENCES,MAX_AMBIENCE_BYTES,ambienceLibraryKey,emptyAmbiences,defaultAmbienceParts,selectedAmbienceParts,captureAmbience,mergeAmbiences,parseAmbienceLibrary,type AmbienceCategory,type AmbienceLibrary} from "./ambienceModel";
 import {readAmbiences,writeAmbiences,readAmbienceScene,applySceneAmbience} from "./ambienceService";
 import {parseZones,ZONE_SCENE_KEY,emptyZones,type ZoneScene} from "./zoneModel";
+const CATEGORY_ICONS={forest:TreePine,mountain:Mountain,sea:Waves,desert:Sun,underground:DoorClosed,urban:Building2,magic:Sparkles,custom:SlidersHorizontal} as const;
 export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyState;calendarEnabled:boolean}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.ambiences."+key);
  const [library,setLibrary]=useState<AmbienceLibrary>(emptyAmbiences),[zones,setZones]=useState<ZoneScene>(emptyZones);
@@ -68,9 +70,17 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
   <SectionTabs<"builtin"|"personal"> label={tr("title")} value={source} items={([{id:"builtin",label:tr("builtin")+" ("+BUILTIN_AMBIENCES.length+")"},{id:"personal",label:tr("personal")+" ("+library.presets.length+")"}] as const)} onChange={s=>{if(!busy){setSource(s);setId("");}}}/> 
   <label>{tr("category")} <select value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value);setId("");}}><option value="">{tr("all")}</option>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
   <label>{tr("search")} <input type="search" maxLength={80} value={search} disabled={busy} onChange={e=>{setSearch(e.target.value);setId("");}}/></label>
-  <label>{tr("choose")} <select disabled={busy} value={preset?.id??""} onChange={e=>select(e.target.value)}><option value="">{tr("choose")}</option>{list.map(p=><option key={p.id} value={p.id}>{source==="builtin"?tr(p.name):p.name}</option>)}</select></label>
+  <div className="env-library-grid" role="group" aria-label={tr("choose")}>
+   {list.map(p=>{const Icon=CATEGORY_ICONS[p.category];return <button type="button" className="env-ambience-tile" key={p.id} disabled={busy} aria-pressed={preset?.id===p.id} onClick={()=>select(p.id)}>
+    <span className="env-ambience-icon" data-category={p.category}><Icon size={24}/>{preset?.id===p.id&&<Check size={14} className="env-tile-check"/>}</span>
+    <strong>{source==="builtin"?tr(p.name):p.name}</strong>
+    <small>{tr(p.category)}</small>
+    <span className="env-ambience-meta"><Clock size={12}/>{String(Math.floor(p.solar.minute/60)).padStart(2,"0")}:{String(p.solar.minute%60).padStart(2,"0")}{p.weather.kinds.map(k=><WeatherGlyph key={k} kind={k} size={13}/>)}</span>
+   </button>;})}
+  </div>
+  {!list.length&&<p role="status">{t("environment.ui.noAmbiences")}</p>}
   {preset&&<p className="env-status">{preset.weather.kinds.map(k=>t("environment.effect."+k)).join(", ")||t("environment.none")} · {String(Math.floor(preset.solar.minute/60)).padStart(2,"0")}:{String(preset.solar.minute%60).padStart(2,"0")} {preset.zoneStyle?.fx?.fluid&&preset.zoneStyle.fx.fluid!=="none"?" · "+t("environment.fx."+preset.zoneStyle.fx.fluid):""}</p>}
-  {preset&&<dl><dt>{tr("solarProfile")}</dt><dd>{preset.solar.cycles?.length?tr("advancedProfile"):tr("legacyProfile")}</dd><dt>{tr("zoneStyle")}</dt><dd>{preset.zoneStyle?tr("available"):tr("unavailable")}</dd>{preset.zoneStyle?.fx?.atmosphere&&<><dt>{tr("atmosphere")}</dt><dd>{t("environment.fx.atmosphere."+preset.zoneStyle.fx.atmosphere.kind)}</dd></>}</dl>}
+  {preset&&<EnvironmentDisclosure label={t("environment.ui.details")}><dl><dt>{tr("solarProfile")}</dt><dd>{preset.solar.cycles?.length?tr("advancedProfile"):tr("legacyProfile")}</dd><dt>{tr("zoneStyle")}</dt><dd>{preset.zoneStyle?tr("available"):tr("unavailable")}</dd>{preset.zoneStyle?.fx?.atmosphere&&<><dt>{tr("atmosphere")}</dt><dd>{t("environment.fx.atmosphere."+preset.zoneStyle.fx.atmosphere.kind)}</dd></>}</dl></EnvironmentDisclosure>}
   <label>{tr("zone")} <select value={zone} disabled={busy||!ready} onChange={e=>setZone(e.target.value)}><option value="">{tr("noZone")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
   <EnvironmentDisclosure label={tr("parts")}>
    {(["weather","solar","ambient","zone"] as const).map(key=><label key={key}><input type="checkbox" checked={parts[key]} disabled={busy||key==="zone"&&!preset?.zoneStyle} onChange={e=>setParts(old=>({...old,[key]:e.target.checked}))}/> {tr("part."+key)}</label>)}

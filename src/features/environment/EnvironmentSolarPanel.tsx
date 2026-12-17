@@ -1,4 +1,4 @@
-import {Sun,Check,CalendarDays} from "lucide-react";
+import {Sun,Check,CalendarDays,Moon,Sunrise,Sunset} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -73,6 +73,12 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
      <button type="button" disabled={busy} onClick={off}>{t("environment.solar.off")}</button>
      <button type="button" className="env-primary" disabled={busy||!calendarEnabled} onClick={()=>void follow()}><CalendarDays size={14}/>{t("environment.solar.auto")}</button>
     </div>
+    <div className="env-day-control">
+     <div className="env-day-clock"><strong>{clock(minute)}</strong><small>{t("environment.ui.timeDraft")}</small></div>
+     <div className="env-day-track"><i style={{left:(minute/1439*100)+"%"}}/></div>
+     <input aria-label={t("environment.solar.hour")} type="range" min={0} max={1439} step={1} value={minute} disabled={busy} onChange={e=>setMinute(e.target.valueAsNumber)}/>
+     <div className="env-day-presets">{([["dawn",360,Sunrise],["day",720,Sun],["dusk",1080,Sunset],["night",0,Moon]] as const).map(([phase,value,Icon])=><button type="button" key={phase} disabled={busy} aria-pressed={minute===value} onClick={()=>setMinute(value)}><Icon size={18}/><span>{t("environment.phase."+phase)}</span></button>)}</div>
+    </div>
     <label>{t("environment.solar.hour")} <input type="time" value={clock(minute)} onChange={event=>{const [h,m]=event.target.value.split(":").map(Number);if(Number.isFinite(h)&&Number.isFinite(m))setMinute(h*60+m);}}/></label>
     <button type="button" className="env-primary" disabled={busy} onClick={manual}><Check size={14}/>{t("environment.solar.manual")}</button>
     <EnvironmentDisclosure label={t("environment.ui.solarAdvanced")}>
@@ -84,8 +90,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
     <small>{t("environment.solar.limit")}</small>
     </EnvironmentDisclosure>
     <EnvironmentDisclosure label={t("environment.cycle.previewTitle")}><EnvironmentSolarChart state={state} climate={preview?.climate} label={t("environment.cycle.savedPreview")}/></EnvironmentDisclosure>
-    <EnvironmentSolarCycleEditor state={state} preview={preview} busy={busy} save={save}/>
-    <EnvironmentMoonEditor state={state} preview={preview} busy={busy} save={save}/>
+    <EnvironmentDisclosure label={t("environment.ui.celestialAdvanced")}><EnvironmentSolarCycleEditor state={state} preview={preview} busy={busy} save={save}/><EnvironmentMoonEditor state={state} preview={preview} busy={busy} save={save}/></EnvironmentDisclosure>
     <EnvironmentDisclosure label={t("environment.grade.title")}>
      <p>{t("environment.grade.help")}</p>
      <label><input type="checkbox" checked={colorOn} onChange={e=>setColorOn(e.target.checked)}/> {t("environment.grade.enable")}</label>

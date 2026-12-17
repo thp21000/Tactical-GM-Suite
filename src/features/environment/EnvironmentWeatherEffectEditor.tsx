@@ -1,3 +1,4 @@
+import {WeatherGlyph} from "./EnvironmentWeatherPicker";
 import {useI18n} from "../../i18n";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {defaultEffect} from "./vendor/tempest/state";
@@ -9,7 +10,7 @@ export function EnvironmentWeatherEffectEditor({kind,settings={},intensity,disab
  const patch=(x:Partial<EffectSettings>)=>onChange({...settings,...x});
  const slider=(key:EffectField,value:number,min=0,max=100,step=5,suffix="%")=><label key={key}>{tr(key)} · {value}{suffix}<input disabled={disabled} type="range" min={min} max={max} step={step} value={value} onChange={e=>patch({[key]:e.target.valueAsNumber})}/></label>;
  return <div className="env-item">
-  <div className="env-item-heading"><strong>{t("environment.render.kind."+kind)}</strong></div>
+  <div className="env-item-heading"><strong><WeatherGlyph kind={kind} size={16}/>{t("environment.render.kind."+kind)}</strong></div>
   <label><input disabled={disabled} type="checkbox" checked={settings.enabled!==false} onChange={e=>patch({enabled:e.target.checked})}/>{tr("enabled")}</label>
   {slider("intensity",settings.intensity??intensity)}
   {slider("opacity",settings.opacity??Math.round(base.opacity*100))}

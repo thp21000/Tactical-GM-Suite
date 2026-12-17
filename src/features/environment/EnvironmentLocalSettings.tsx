@@ -20,7 +20,7 @@ export function EnvironmentLocalSettings(){
  const toggle=(value:boolean)=>{try{localStorage.setItem(LOCAL_FX_REDUCE,value?"1":"0");setReduce(value);setError(false);}catch{setError(true);}};
  return <section className="core-ws-surface core-ws-section">
   <h2><Monitor size={16} aria-hidden="true"/>{t("environment.ui.localTitle")}</h2><p>{t("environment.ui.localHelp")}</p>
-  <label className="env-field">{t("environment.render.quality")}<select value={quality} onChange={e=>change(e.target.value as WeatherQuality)}>{(["off","low","medium","high"] as const).map(x=><option key={x} value={x}>{t("environment.render."+x)}</option>)}</select></label>
+  <strong>{t("environment.render.quality")}</strong><div className="env-quality-grid" role="group" aria-label={t("environment.render.quality")}>{(["off","low","medium","high"] as const).map((x,i)=><button type="button" key={x} aria-pressed={quality===x} onClick={()=>change(x)}><span className="env-quality-bars" aria-hidden="true">{[1,2,3].map(n=><i key={n} data-active={n<=i} style={{height:6+n*4}}/>)}</span>{t("environment.render."+x)}</button>)}</div>
   <label className="env-check"><input type="checkbox" checked={reduce} onChange={e=>toggle(e.target.checked)}/>{t("environment.fx.reduce")}</label>
   {systemReduce&&<p>{t("environment.fx.systemReduce")}</p>}
   {quality==="off"&&<p className="env-status"><SlidersHorizontal size={14} aria-hidden="true"/>{t("environment.ui.qualityOff")}</p>}
