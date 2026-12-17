@@ -1,7 +1,7 @@
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
-import {isTokenAssignedToPlayerId} from "../../core/tokens/tokenPlayerAssignment";
+import {isTokenAssignedToPlayerId,readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {canViewerSeeCondition} from "../stats/services/statPermissions";
 import {readGameSystem} from "../../core/preferences/roomGameSystem";
@@ -71,7 +71,8 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
  const tokens=items.filter(isSupportedTacticalTokenItem).map(item=>{
   const stat=readEmbeddedStatToken(item);
   const conditions=(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId}));
-  return {id:item.id,name:item.name,position:item.position,rotation:item.rotation,visible:item.visible,profile:readVision(item.metadata,system),configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions};
+  const assignment=readTokenPlayerAssignment(item);
+  return {assignment:assignment?{playerId:assignment.playerId,playerName:assignment.playerName}:undefined,id:item.id,name:item.name,position:item.position,rotation:item.rotation,visible:item.visible,profile:readVision(item.metadata,system),configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions};
  });
  const [meta,dpi,scale,local,filled]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems(),readFogFilled()]);
  if(!current()||await OBR.player.getRole()!=="GM"||!current())return null;

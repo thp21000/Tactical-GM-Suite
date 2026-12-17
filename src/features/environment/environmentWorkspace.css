@@ -121,3 +121,10 @@
 
 #root .environment-ws .env-motion-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:260px){#root .environment-ws .env-motion-grid{grid-template-columns:minmax(0,1fr)}}
+
+.environment-ws .env-smoke-review{gap:9px}
+.environment-ws .env-smoke-review h3,.environment-ws .env-smoke-review p{overflow-wrap:anywhere}
+.environment-ws .env-smoke-token{display:flex;align-items:center;text-align:left;gap:8px;width:100%;min-width:0}
+.environment-ws .env-smoke-token>svg{flex:none;color:var(--tgm-obr-accent)}
+.environment-ws .env-smoke-token>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.environment-ws .env-smoke-token[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active)}

@@ -1,4 +1,5 @@
 import {Eye,Save,MousePointer2,Sun,Moon,EyeOff,Stars,UserRound} from "lucide-react";
+import {EnvironmentSmokeReview} from "./EnvironmentSmokeReview";
 import {EditorTabs,EditorGroup,AngleDiagram} from "./EnvironmentEditorUi";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -140,6 +141,9 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     <label>{tr("ambient")} <select value={ambientDraft} onChange={e=>setAmbientDraft(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?tr(x):light(x)}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void saveAmbient()}>{tr("ambientSave")}</button>
     </EnvironmentDisclosure>
+    <EnvironmentDisclosure label={t("environment.smokeReview.open")}>
+     <EnvironmentSmokeReview tokens={tokens} system={system} grid={scene.grid} fog={compatibility?.fog??null} protectedMode={compatibility?.protected??true} selected={source?.id??""} onSelect={id=>{selectObserver(id);}}/>
+    </EnvironmentDisclosure>
     <div className="env-item env-observer-picker"><label>{tr("observer")} <select disabled={busy} value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void chooseMap()}><MousePointer2 size={14}/>{tr("selected")}</button></div>
     {previewToken&&<div className="env-item"><p role="status">{tr("previewRequested")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><label><input type="checkbox" checked={previewSurface} onChange={e=>togglePreview(previewToken,e.target.checked)}/> {tr("previewSurface")}</label><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
@@ -186,6 +190,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy} onClick={()=>void save()}><Save size={14}/>{tr("save")}</button><button type="button" disabled={busy} onClick={()=>void save(true)}>{tr("reset")}</button></div>
      </EditorGroup>
      <EditorGroup show={editorTab==="integration"}>
+     <p>{t("environment.smokeReview.integrationHint")}</p>
      <EnvironmentDisclosure label={tr("smokeTitle")}>
       <p>{tr("smokeHelp")}</p>
       {compatibility&&<div className="env-item"><strong>{tr("compatStatus")}</strong><dl><dt>{tr("compatProtection")}</dt><dd>{tr(compatibility.protected?"compatProtected":"compatStandard")}</dd><dt>{tr("compatWalls")}</dt><dd>{compatibility.wallsKnown?compatibility.walls??tr("unknown"):tr("unknown")}</dd><dt>{tr("compatLights")}</dt><dd>{compatibility.lights??tr("unknown")}</dd><dt>{tr("compatFog")}</dt><dd>{tr(compatibility.fog===null?"unknown":compatibility.fog?"compatDetected":"compatNotDetected")}</dd></dl><p>{tr("compatCaution")}</p></div>}

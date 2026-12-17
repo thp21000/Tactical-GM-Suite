@@ -33,3 +33,6 @@ Toutes les lignes sont à exécuter. Ne pas utiliser la campagne principale. Not
 
 ## Suite recommandée
 P0 : exécuter cette recette et traiter les échecs de sécurité/composition avant les effets avancés. P1 : contrat d'intégration Smoke supporté ou solution native validée par client, avec séparation stricte de l'information privée. P2 : obstacles et sources fluides, interactions et géométrie bornées. P3 : filtres avancés seulement avec validation de composition, performance et accessibilité ; ne pas activer de flash rapide par défaut.
+
+### Phase 12A — 0.6.15
+Read-only Smoke handoff assistant is available in Vision. Validate in two player accounts; the reviewed flag means only manual confirmation, never provider acknowledgement. Smoke documentation describes linked vision, ownership, cone, greyscale, and local Spectres; do not treat these as a stable metadata contract. No automatic provider writes are enabled.

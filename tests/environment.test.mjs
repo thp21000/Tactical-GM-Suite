@@ -1570,3 +1570,23 @@ test("motion mode supports system, explicit full and explicit reduced, including
  assert.equal(renderPolicy("high",true,effectiveReducedMotion("full",true)).weather,"off");
  assert.equal(renderPolicy("off",false,effectiveReducedMotion("full",true)).weather,"off");
 });
+
+import {smokeHandoff,smokeReviewTokens} from "../src/features/environment/smokeHandoffModel.ts";
+test("Smoke handoff separates darkvision from overall field and never invents PF2e range",()=>{
+ const token={id:"a",name:"A",visible:true,configured:true,profile:{...defaultVision(),sense:"darkvision",range:60,unit:"feet",field:{angle:90,offset:20,limit:{value:10,unit:"grid"}}},conditions:[],assignment:{playerId:"p",playerName:"P"}};
+ const grid={dpi:100,rawScale:"5 ft"};
+ const d=smokeHandoff(token,"DND5E",grid);
+ assert.equal(d.darkvision.cells,12);assert.equal(d.cap.cells,10);assert.equal(d.angle,90);assert.equal(d.offset,20);
+ assert.equal(smokeHandoff(token,"PF2E",grid).darkvision,null);
+ assert.equal(smokeHandoff(token,"DND5E",{dpi:100,rawScale:"?"}).darkvision.cells,null);
+ assert.ok(d.warnings.includes("offset"));
+});
+test("Smoke review is scoped to visible configured or assigned tokens and invalidates on meaningful changes",()=>{
+ const token={id:"a",name:"A",visible:true,configured:true,profile:defaultVision(),conditions:[],assignment:{playerId:"p"}};
+ const grid={dpi:100,rawScale:"5 ft"};
+ const a=smokeHandoff(token,"PF2E",grid);
+ const b=smokeHandoff({...token,conditions:[{id:"b",conditionId:"blinded"}]},"PF2E",grid);
+ assert.equal(b.blind,true);assert.notEqual(a.key,b.key);
+ assert.notEqual(a.key,smokeHandoff({...token,assignment:{playerId:"q"}},"PF2E",grid).key);
+ assert.deepEqual(smokeReviewTokens([token,{...token,id:"hidden",visible:false},{...token,id:"default",configured:false,assignment:undefined},{...token,id:"assigned",configured:false}]).map(t=>t.id),["a","assigned"]);
+});
