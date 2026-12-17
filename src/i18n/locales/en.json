@@ -3958,5 +3958,14 @@
   "environment.fx.weatherFollow": "Adapt surface to weather",
   "environment.fx.weatherResponse": "Weather influence",
   "environment.fx.weatherFollowHelp": "Uses effective scene weather (Calendar when synchronized) or the weather explicitly set in this zone. Wind affects flow and ripples; rain/hail affect ripples and foam. River flow remains primarily manual and waterfall direction is preserved. A separate overlapping zone does not change this surface. Saved values remain unchanged; no mechanical effect.",
-  "environment.fx.weatherSheltered": "This zone is set to “No weather”. To follow scene and Calendar weather, select “Inherit” in this zone’s Weather setting."
+  "environment.fx.weatherSheltered": "This zone is set to “No weather”. To follow scene and Calendar weather, select “Inherit” in this zone’s Weather setting.",
+  "environment.fx.flowTitle": "Current path",
+  "environment.fx.flowHelp": "Use a brush stroke already saved in this zone. Its centerline is simplified to at most eight segments without changing the painted zone. Enable GM outlines to see the saved path (green start, orange end).",
+  "environment.fx.flowFromBrush": "Use stroke",
+  "environment.fx.flowSegments": "Segment count",
+  "environment.fx.flowSegment": "Segment speed",
+  "environment.fx.flowReverse": "Reverse current",
+  "environment.fx.flowRemove": "Remove path",
+  "environment.fx.flowNoPath": "No active path. Paint a zone with a brush stroke of at least two points, then use its stroke.",
+  "environment.fx.flowActive": "The path replaces the uniform direction. Speeds multiply the global speed, capped at 200%. Wind can affect speed and ripples, not the path axis. Segment transitions may remain visible."
 }

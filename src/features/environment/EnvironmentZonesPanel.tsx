@@ -12,7 +12,8 @@ import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,emptyZones,parseZones,parseZone,moveZone,type ZoneScene,type EnvironmentZone,type ZoneWeather,type ZoneLight,type ZoneRuleLight,type ZoneDarkness} from "./zoneModel";
-import {defaultZoneFx,FLUID_KINDS,FILTER_KINDS,isLiquid,isWeatherWater,surfaceDefaults,type FluidSurface,type ZoneFx} from "./environmentFxModel";
+import {defaultZoneFx,FLUID_KINDS,FILTER_KINDS,isLiquid,isWeatherWater,supportsFlow,surfaceDefaults,type FluidSurface,type ZoneFx} from "./environmentFxModel";
+import {flowFromBrush,reverseFlow} from "./fluidFlowModel";
 import {writeZones} from "./zoneSceneService";
 export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.zones."+key);
@@ -91,7 +92,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
      <label>{tr("ruleLight")} <select value={draft.ruleLight??"inherit"} onChange={e=>patch({ruleLight:e.target.value as ZoneRuleLight})}>{(["inherit","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="inherit"?tr(x):t("environment.light."+x)}</option>)}</select></label>
      <label>{tr("magicDarkness")} <select value={draft.darkness??"inherit"} onChange={e=>patch({darkness:e.target.value==="inherit"?undefined:e.target.value as ZoneDarkness})}><option value="inherit">{tr("inherit")}</option><option value="block">{tr("magicBlock")}</option><option value="clear">{tr("magicClear")}</option></select></label>
      <small>{tr("magicHelp")}</small>
-     <label>{fxLabel("fluid")} <select value={draft.fx?.fluid??"none"} onChange={e=>{const fluid=e.target.value as ZoneFx["fluid"];patchFx({fluid,surface:undefined,weatherResponse:undefined});}}>{FLUID_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
+     <label>{fxLabel("fluid")} <select value={draft.fx?.fluid??"none"} onChange={e=>{const fluid=e.target.value as ZoneFx["fluid"];patchFx({fluid,surface:undefined,weatherResponse:undefined,flow:undefined});}}>{FLUID_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
      <label>{fxLabel("filter")} <select value={draft.fx?.filter??"none"} onChange={e=>patchFx({filter:e.target.value as ZoneFx["filter"]})}>{FILTER_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
      {draft.fx&&(draft.fx.fluid!=="none"||draft.fx.filter!=="none")&&<>
       <label>{fxLabel("intensity")} <input type="range" min={0} max={100} value={draft.fx.intensity} onChange={e=>patchFx({intensity:e.target.valueAsNumber})}/> {draft.fx.intensity}%</label>
@@ -100,11 +101,24 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
       {isLiquid(draft.fx.fluid)&&<EnvironmentDisclosure label={fxLabel("surfaceAdvanced")}>
        <p>{fxLabel("surfaceHelp")}</p>
        {isWeatherWater(draft.fx.fluid)&&<><label><input type="checkbox" checked={!!draft.fx.weatherResponse} onChange={e=>patchFx({weatherResponse:e.target.checked?100:undefined})}/> {fxLabel("weatherFollow")}</label>{!!draft.fx.weatherResponse&&<label>{fxLabel("weatherResponse")} <input type="range" min={5} max={100} step={5} value={draft.fx.weatherResponse} onChange={e=>patchFx({weatherResponse:e.target.valueAsNumber})}/> {draft.fx.weatherResponse}%</label>}<small>{fxLabel("weatherFollowHelp")}</small>{!!draft.fx.weatherResponse&&draft.weather==="none"&&<p role="status" className="core-ws-muted">{fxLabel("weatherSheltered")}</p>}</>}
-       {draft.fx.fluid!=="ocean"&&draft.fx.fluid!=="magicFluid"&&<label><input type="checkbox" checked={!!draft.fx.surface} onChange={e=>patchFx({surface:e.target.checked?surfaceDefaults(draft.fx!.fluid):undefined})}/> {fxLabel("surfaceEnable")}</label>}
-       {(draft.fx.surface||draft.fx.fluid==="ocean"||draft.fx.fluid==="magicFluid")&&<>
+       {draft.fx.fluid!=="ocean"&&draft.fx.fluid!=="magicFluid"&&!draft.fx.flow&&<label><input type="checkbox" checked={!!draft.fx.surface} onChange={e=>patchFx({surface:e.target.checked?surfaceDefaults(draft.fx!.fluid):undefined})}/> {fxLabel("surfaceEnable")}</label>}
+       {(draft.fx.surface||draft.fx.flow||draft.fx.fluid==="ocean"||draft.fx.fluid==="magicFluid")&&<>
         {(["scale","waves","foam"] as const).map(key=>{const value=(draft.fx!.surface??surfaceDefaults(draft.fx!.fluid))[key];return <label key={key}>{fxLabel("surface."+key)} <input type="range" min={key==="scale"?25:0} max={key==="scale"?300:100} step={5} value={value} onChange={e=>patchSurface({[key]:e.target.valueAsNumber})}/> {value}%</label>;})}
         <button type="button" onClick={()=>patchFx({surface:surfaceDefaults(draft.fx!.fluid)})}>{fxLabel("surfaceReset")}</button>
        </>}
+      </EnvironmentDisclosure>}
+      {supportsFlow(draft.fx.fluid)&&<EnvironmentDisclosure label={fxLabel("flowTitle")}>
+       <p>{fxLabel("flowHelp")}</p>
+       {zoneOperations(draft).map((op,i)=>{
+        if(op.erase||op.shape.k!=="brush")return null;
+        const flow=flowFromBrush(op.shape.p);if(!flow)return null;
+        return <button key={i} type="button" disabled={busy} onClick={()=>patchFx({flow})}>{fxLabel("flowFromBrush")} {i+1}</button>;
+       })}
+       {draft.fx.flow?<><p>{fxLabel("flowSegments")} : {draft.fx.flow.speeds.length}</p>
+        <div className="core-ws-actions"><button type="button" onClick={()=>patchFx({flow:reverseFlow(draft.fx!.flow!)})}>{fxLabel("flowReverse")}</button><button type="button" onClick={()=>patchFx({flow:undefined})}>{fxLabel("flowRemove")}</button></div>
+        {draft.fx.flow.speeds.map((speed,i)=><label key={i}>{fxLabel("flowSegment")} {i+1} <input type="range" min={25} max={200} step={5} value={speed} onChange={e=>patchFx({flow:{...draft.fx!.flow!,speeds:draft.fx!.flow!.speeds.map((s,j)=>j===i?e.target.valueAsNumber:s)}})}/> {speed}%</label>)}
+        <small>{fxLabel("flowActive")}</small>
+       </>:<small>{fxLabel("flowNoPath")}</small>}
       </EnvironmentDisclosure>}</>}
      </>}
      <EnvironmentDisclosure label={tr("geometry")}>

@@ -1,0 +1,62 @@
+export const MAX_FLOW_SEGMENTS=8;
+export type FlowPath={p:number[];speeds:number[]};
+type Point={x:number;y:number};
+const coord=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=1000000;
+const round=(v:number)=>Math.round(v*10)/10;
+export function parseFlowPath(raw:unknown):FlowPath|null{
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+ const x=raw as Record<string,unknown>;
+ if(!Array.isArray(x.p)||x.p.length<4||x.p.length>2*(MAX_FLOW_SEGMENTS+1)||x.p.length%2||!x.p.every(coord)||!Array.isArray(x.speeds)||x.speeds.length!==x.p.length/2-1||!x.speeds.every(s=>Number.isInteger(s)&&s>=25&&s<=200))return null;
+ const p=x.p.map(round);
+ for(let i=2;i<p.length;i+=2)if(Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1])<.1-1e-8)return null;
+ return {p,speeds:[...x.speeds]};
+}
+function projection(p:Point,a:Point,b:Point){
+ const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+ const t=len?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(len*len))):0;
+ return {dx,dy,len,t,distance:Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t)};
+}
+// Preserve both endpoints and iteratively retain the most significant bend,
+// bounded to nine vertices. This is a geometric approximation, not a spline.
+export function flowFromBrush(raw:readonly number[]):FlowPath|null{
+ if(raw.length<4||raw.length>66||raw.length%2||!raw.every(coord))return null;
+ const points:Point[]=[];
+ for(let i=0;i<raw.length;i+=2){
+  const p={x:round(raw[i]),y:round(raw[i+1])},last=points[points.length-1];
+  if(!last||p.x!==last.x||p.y!==last.y)points.push(p);
+ }
+ if(points.length<2)return null;
+ const indices=[0,points.length-1];
+ while(indices.length<Math.min(points.length,MAX_FLOW_SEGMENTS+1)){
+  let best=-1,error=-1;
+  for(let i=1;i<indices.length;i++)for(let j=indices[i-1]+1;j<indices[i];j++){
+   const d=projection(points[j],points[indices[i-1]],points[indices[i]]).distance;
+   if(d>error){error=d;best=j;}
+  }
+  if(best<0||error<.05)break;
+  indices.push(best);indices.sort((a,b)=>a-b);
+ }
+ const p=indices.flatMap(i=>[points[i].x,points[i].y]);
+ return parseFlowPath({p,speeds:Array(indices.length-1).fill(100)});
+}
+export function reverseFlow(path:FlowPath):FlowPath{
+ const p:number[]=[];for(let i=path.p.length-2;i>=0;i-=2)p.push(path.p[i],path.p[i+1]);
+ return {p,speeds:[...path.speeds].reverse()};
+}
+export function flowSegments(path:FlowPath){
+ let start=0;
+ return path.speeds.map((speed,i)=>{
+  const a={x:path.p[i*2],y:path.p[i*2+1]},b={x:path.p[i*2+2],y:path.p[i*2+3]};
+  const length=Math.hypot(b.x-a.x,b.y-a.y),segment={a,b,length,start,speed};
+  start+=length;return segment;
+ });
+}
+// CPU reference of the shader's nearest-segment mapping, first segment wins ties.
+export function flowCoordinates(path:FlowPath,point:Point){
+ let best:{distance:number;along:number;across:number;speed:number;index:number}|null=null;
+ flowSegments(path).forEach((s,index)=>{
+  const q=projection(point,s.a,s.b);
+  if(!best||q.distance<best.distance)best={distance:q.distance,along:s.start+q.t*s.length,across:((point.y-s.a.y)*q.dx-(point.x-s.a.x)*q.dy)/s.length,speed:s.speed,index};
+ });
+ return best;
+}

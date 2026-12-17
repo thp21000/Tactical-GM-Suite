@@ -976,3 +976,40 @@ test("weather-derived fluid uses existing shader and motion reduction",()=>{
  assert.equal(fxPlan(changed,null,"medium",true).uniforms[0].value.y,0);
  assert.deepEqual(parseZones(zones),zones);
 });
+
+import {parseFlowPath,flowFromBrush,reverseFlow,flowCoordinates,MAX_FLOW_SEGMENTS} from "../src/features/environment/fluidFlowModel.ts";
+test("fluid path validates bounded geometry and preserves significant turns",()=>{
+ assert.equal(parseFlowPath({p:[0,0,0,0],speeds:[100]}),null);
+ assert.equal(parseFlowPath({p:[0,0,100,0],speeds:[201]}),null);
+ assert.equal(parseFlowPath({p:[0,0,Infinity,0],speeds:[100]}),null);
+ const path=flowFromBrush([0,0,50,0,100,0,100,50,100,100]);
+ assert.deepEqual(path,{p:[0,0,100,0,100,100],speeds:[100,100]});
+ const long=flowFromBrush(Array.from({length:33},(_,i)=>[i*10,i%2*20]).flat());
+ assert.ok(long.speeds.length<=MAX_FLOW_SEGMENTS);
+ assert.deepEqual(long.p.slice(-2),[320,0]);
+ const custom={...path,speeds:[50,150]};
+ assert.deepEqual(reverseFlow(custom),{p:[100,100,100,0,0,0],speeds:[150,50]});
+ assert.deepEqual(reverseFlow(reverseFlow(custom)),custom);
+ assert.equal(parseZoneFx({...defaultZoneFx(),fluid:"pool",flow:path}),null);
+ assert.deepEqual(parseZoneFx({...defaultZoneFx(),fluid:"water",flow:path}).flow,path);
+});
+test("current path uses cumulative length and local segment speed",()=>{
+ const path={p:[0,0,100,0,100,100],speeds:[50,150]};
+ const a=flowCoordinates(path,{x:40,y:10}),b=flowCoordinates(path,{x:90,y:60});
+ assert.deepEqual(a,{distance:10,along:40,across:10,speed:50,index:0});
+ assert.deepEqual(b,{distance:10,along:160,across:10,speed:150,index:1});
+});
+test("flow shader respects masks and reduced motion; portable style omits map coordinates",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ const flow={p:[10,10,100,10,100,100],speeds:[50,150]};
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",flow};
+ const plan=fxPlan(zones,null,"medium",false);
+ assert.match(plan.shader,/vec3 flowCoords0/);
+ assert.match(plan.shader,/float localSpeed=min\(2.0,fx0.y\*path.z\)/);
+ assert.match(plan.shader,/fxmask0\(coord\)/);
+ assert.doesNotMatch(plan.shader,/uniform shader|scene\.eval/);
+ assert.equal(fxPlan(zones,null,"medium",true).uniforms[0].value.y,0);
+ assert.deepEqual(parseZones(zones),zones);
+ const preset=captureAmbience("flow","Flow","custom",emptyWeather(),emptySolar(),"auto",zones.zones[0]);
+ assert.equal(preset.zoneStyle.fx.flow,undefined);
+});

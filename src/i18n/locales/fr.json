@@ -3958,5 +3958,14 @@
   "environment.fx.weatherFollow": "Adapter la surface à la météo",
   "environment.fx.weatherResponse": "Influence météorologique",
   "environment.fx.weatherFollowHelp": "Utilise la météo effective de la scène (Calendrier si synchronisé) ou la météo explicitement réglée dans cette zone. Vent : courant et ondulations, pluie/grêle : ondulations et écume. Le courant de la rivière reste principalement manuel et la cascade conserve sa direction. Une autre zone superposée ne modifie pas cette surface. Les valeurs enregistrées restent inchangées ; aucun effet mécanique.",
-  "environment.fx.weatherSheltered": "Cette zone est réglée sur « Aucune météo ». Pour suivre la météo de la scène et du Calendrier, sélectionnez « Hériter » dans le réglage Météo de cette zone."
+  "environment.fx.weatherSheltered": "Cette zone est réglée sur « Aucune météo ». Pour suivre la météo de la scène et du Calendrier, sélectionnez « Hériter » dans le réglage Météo de cette zone.",
+  "environment.fx.flowTitle": "Trajet du courant",
+  "environment.fx.flowHelp": "Utilisez un tracé au pinceau déjà enregistré dans cette zone. Son axe est simplifié à huit segments maximum, sans modifier la zone peinte. Activez les contours MJ pour voir le trajet enregistré (départ vert, arrivée orange).",
+  "environment.fx.flowFromBrush": "Utiliser le tracé",
+  "environment.fx.flowSegments": "Nombre de segments",
+  "environment.fx.flowSegment": "Vitesse du segment",
+  "environment.fx.flowReverse": "Inverser le courant",
+  "environment.fx.flowRemove": "Retirer le trajet",
+  "environment.fx.flowNoPath": "Aucun trajet actif. Dessinez une zone au pinceau avec au moins deux points, puis utilisez son tracé.",
+  "environment.fx.flowActive": "Le trajet remplace la direction uniforme. Les vitesses sont des multiplicateurs de la vitesse globale, plafonnée à 200 %. Le vent peut agir sur la vitesse et les ondulations, pas sur l’axe du trajet. Les changements de segment peuvent rester visibles."
 }

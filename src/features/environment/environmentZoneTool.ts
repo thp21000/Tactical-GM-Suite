@@ -107,6 +107,12 @@ export function setupEnvironmentZoneTool(){
      const b=s.k==="brush"?buildCurve().position({x:s.p[0],y:s.p[1]}).points(Array.from({length:Math.max(2,s.p.length/2)},(_,i)=>({x:(s.p[Math.min(i*2,s.p.length-2)]-s.p[0])+(s.p.length===2&&i===1?.1:0),y:s.p[Math.min(i*2+1,s.p.length-1)]-s.p[1]}))).closed(false).tension(0):s.k==="poly"?buildCurve().position({x:s.p[0],y:s.p[1]}).points(Array.from({length:s.p.length/2},(_,i)=>({x:s.p[2*i]-s.p[0],y:s.p[2*i+1]-s.p[1]}))).closed(true).tension(0):buildShape().shapeType(s.k==="rect"?"RECTANGLE":"CIRCLE").position({x:s.x,y:s.y}).width(s.k==="rect"?s.w:s.r*2).height(s.k==="rect"?s.h:s.r*2);
      return b.fillOpacity(0).strokeColor(op.erase?"#e66a66":z.enabled?"#3994d8":"#8a8a8a").strokeOpacity(s.k==="brush"?.35:.9).strokeWidth(s.k==="brush"?s.r*2:3).strokeDash(s.k==="brush"?[]:[8,5]).layer("CONTROL").locked(true).disableHit(true).metadata({[OUTLINE]:true}).build();
     }));
+    for(const z of wanted){
+     const path=z.fx?.flow;if(!path)continue;
+     const a={x:path.p[0],y:path.p[1]},b={x:path.p[path.p.length-2],y:path.p[path.p.length-1]};
+     add.push(buildCurve().position(a).points(Array.from({length:path.p.length/2},(_,i)=>({x:path.p[i*2]-a.x,y:path.p[i*2+1]-a.y}))).closed(false).tension(0).fillOpacity(0).strokeColor("#32d5ae").strokeOpacity(.95).strokeWidth(4).layer("CONTROL").locked(true).disableHit(true).metadata({[OUTLINE]:true}).build());
+     for(const [p,color] of [[a,"#32d5ae"],[b,"#f5ae45"]] as const)add.push(buildShape().shapeType("CIRCLE").position(p).width(12).height(12).fillColor(color).fillOpacity(.9).strokeColor(color).strokeOpacity(1).strokeWidth(2).layer("CONTROL").locked(true).disableHit(true).metadata({[OUTLINE]:true}).build());
+    }
     if(add.length)await OBR.scene.local.addItems(add);
     if(current())outlineSignature=signature;
    });

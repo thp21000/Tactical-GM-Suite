@@ -21,10 +21,11 @@ export function canonical(value:unknown):unknown{
 }
 export const equalCanonical=(a:unknown,b:unknown)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 export const emptyAmbiences=():AmbienceLibrary=>({format:AMBIENCE_FORMAT,version:1,presets:[]});
-export function zoneStyleOf(z:EnvironmentZone):ZoneStyle{return {weather:z.weather,...(z.weatherProfile?{weatherProfile:structuredClone(z.weatherProfile)}:{}),light:z.light,ruleLight:z.ruleLight??"inherit",feather:z.feather,...(z.fx?{fx:{...z.fx}}:{})};}
+function portableFx(fx:ZoneFx):ZoneFx{const {flow:_flow,...style}=fx;return structuredClone(style);}
+export function zoneStyleOf(z:EnvironmentZone):ZoneStyle{return {weather:z.weather,...(z.weatherProfile?{weatherProfile:structuredClone(z.weatherProfile)}:{}),light:z.light,ruleLight:z.ruleLight??"inherit",feather:z.feather,...(z.fx?{fx:portableFx(z.fx)}:{})};}
 function parseStyle(x:unknown):ZoneStyle|null{
  if(!record(x)||typeof x.weather!=="string"||!["inherit","none","rain","snow","fog","custom"].includes(x.weather)||typeof x.light!=="string"||!["inherit","neutral","dim","dark"].includes(x.light)||typeof x.ruleLight!=="string"||!["inherit","bright","dim","dark"].includes(x.ruleLight)||typeof x.feather!=="number"||!Number.isFinite(x.feather)||x.feather<0||x.feather>200)return null;
- const fx=x.fx===undefined?undefined:parseZoneFx(x.fx);if(fx===null)return null;
+ const fx=x.fx===undefined?undefined:parseZoneFx(x.fx);if(fx===null||fx?.flow)return null;
  const weatherProfile=x.weather==="custom"?parseZoneWeatherProfile(x.weatherProfile):undefined;if(weatherProfile===null||x.weather!=="custom"&&x.weatherProfile!==undefined)return null;
  return {weather:x.weather as ZoneStyle["weather"],...(weatherProfile?{weatherProfile}:{}),light:x.light as ZoneStyle["light"],ruleLight:x.ruleLight as ZoneStyle["ruleLight"],feather:x.feather,...(fx?{fx}:{})};
 }
