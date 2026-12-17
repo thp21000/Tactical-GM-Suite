@@ -5,7 +5,7 @@ import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
-import {SOLAR_SCENE_KEY,parseSolar,deriveSolar,blendSolar,type SolarGrade} from "./solarModel";
+import {SOLAR_SCENE_KEY,parseSolar,deriveSolar,blendSolar,solarSyncKey,type SolarGrade} from "./solarModel";
 import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
 import {writeSolar} from "./solarSceneService";
 import {LIGHT_SCENE_KEY,emptyLights,parseLights,type LightScene} from "./lightModel";
@@ -102,7 +102,7 @@ export function setupEnvironmentSolarBackground(){
     // Keep options from the latest scene config, not the earlier read.
     await writeSolar(current,old=>{
      if(old.mode!=="auto"||old.owner!==self)return null;
-     return {...old,grade:deriveSolar(old,climate)};
+     const grade=deriveSolar(old,climate);return JSON.stringify(old.grade)===JSON.stringify(grade)?null:{...old,grade};
     });
    }).catch(error=>console.warn("[TGM solar sync]",error));},450);
   };
@@ -112,10 +112,11 @@ export function setupEnvironmentSolarBackground(){
   let fogMode:string|undefined;
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
-   const raw=JSON.stringify(meta[SOLAR_SCENE_KEY]??null);if(raw!==seen){seen=raw;sync();}
+   const solar=parseSolar(meta[SOLAR_SCENE_KEY]),raw=solarSyncKey(solar);if(raw!==seen){seen=raw;sync();}
    const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta)]),hard=mode!==fogMode;fogMode=mode;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
-   const next=JSON.stringify([renderEnvironment(meta).solarKey,lightState,mode,lightState.lights.some(l=>l.zoneId)?renderEnvironment(meta).zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]):null]);
+   const inputs=renderEnvironment(meta);
+   const next=JSON.stringify([inputs.solarKey,lightState,mode,lightState.lights.some(l=>l.zoneId)?inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]):null]);
    if(next!==renderSeen){renderSeen=next;if(requested())queue.schedule(hard);}
   });
   subscribeSceneItems(items=>{

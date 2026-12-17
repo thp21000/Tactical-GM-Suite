@@ -8,6 +8,7 @@ import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEven
 import type {ClimatePreview} from "./calendarBridge";
 import {SOLAR_SCENE_KEY,emptySolar,parseSolar,deriveSolar,solarHours,updateSolarHours,type SolarScene} from "./solarModel";
 import {COLOR_GRADE_PRESETS,defaultColorGrade,parseColorGrade,type ColorGrade} from "./colorGradeModel";
+import {EnvironmentSolarChart} from "./EnvironmentSolarChart";
 import {EnvironmentMoonEditor} from "./EnvironmentMoonEditor";
 import {EnvironmentSolarCycleEditor} from "./EnvironmentSolarCycleEditor";
 import {writeSolar} from "./solarSceneService";
@@ -29,7 +30,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
    try{
     const ok=await OBR.scene.isReady();if(!active||ticket!==revision||scene!==generation.current)return;
     setReady(ok);if(!ok)return;
-    const meta=await OBR.scene.getMetadata();if(active&&ticket===revision&&scene===generation.current)setState(parseSolar(meta[SOLAR_SCENE_KEY]));
+    const meta=await OBR.scene.getMetadata();if(active&&ticket===revision&&scene===generation.current){const next=parseSolar(meta[SOLAR_SCENE_KEY]);setState(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);}
    }catch{if(active)setStatus("error");}
   };
   const stopReady=subscribeSceneReady(()=>{generation.current++;setReady(false);setState(emptySolar());setStatus("");void refresh();});
@@ -82,6 +83,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
     <div className="core-ws-actions"><button type="button" disabled={busy} onClick={profile}>{t("environment.solar.saveProfile")}</button><button type="button" disabled={busy} onClick={()=>void save(old=>updateSolarHours(old,id,null))}>{t("environment.solar.resetProfile")}</button></div>
     <small>{t("environment.solar.limit")}</small>
     </EnvironmentDisclosure>
+    <EnvironmentDisclosure label={t("environment.cycle.previewTitle")}><EnvironmentSolarChart state={state} climate={preview?.climate} label={t("environment.cycle.savedPreview")}/></EnvironmentDisclosure>
     <EnvironmentSolarCycleEditor state={state} preview={preview} busy={busy} save={save}/>
     <EnvironmentMoonEditor state={state} preview={preview} busy={busy} save={save}/>
     <EnvironmentDisclosure label={t("environment.grade.title")}>

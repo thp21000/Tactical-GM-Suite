@@ -1,6 +1,7 @@
 // Pure simulation. Ambient proposals are not automatic rules adjudication.
 export type LightLevel="bright"|"dim"|"dark";
 export type DayPhase="dawn"|"day"|"dusk"|"night"|"indoor";
+export const phaseLight=(phase:DayPhase):LightLevel=>phase==="day"?"bright":phase==="dawn"||phase==="dusk"?"dim":"dark";
 export type WeatherEffect="rain"|"snow"|"wind"|"fog"|"clouds"|"sand"|"ash"|"lightning";
 import type {MoonSignal} from "./moonLightModel.ts";
 export type CalendarClimate={absoluteDay:number;hour:number;minute:number;biomeId:string;seasonId?:string;weatherState?:string;temperature?:number;windSpeed?:number;windDirection?:string;rain?:number;moonIllumination?:number;moonSignals?:MoonSignal[]};
@@ -11,7 +12,7 @@ export function deriveEnvironment(climate:CalendarClimate, daylight={sunrise:6,s
  const indoor=climate.biomeId==="cave"||climate.biomeId==="underground";
  const time=climate.hour+climate.minute/60;
  const phase:DayPhase=indoor?"indoor":time>=daylight.sunrise-1&&time<daylight.sunrise?"dawn":time>=daylight.sunrise&&time<daylight.sunset?"day":time>=daylight.sunset&&time<daylight.sunset+1?"dusk":"night";
- const light:LightLevel=phase==="day"?"bright":phase==="dawn"||phase==="dusk"?"dim":"dark";
+ const light=phaseLight(phase);
  const weatherEffects=indoor?[]:[...(effects[climate.weatherState??""]??[])];
  return {phase,light,effects:weatherEffects};
 }

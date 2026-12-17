@@ -1,5 +1,7 @@
 import {useEffect,useState} from "react";
 import {useI18n} from "../../i18n";
+import {EnvironmentSolarChart} from "./EnvironmentSolarChart";
+import {SOLAR_CYCLE_PRESETS,solarPreset} from "./solarPresets";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {solarHours,type SolarScene} from "./solarModel";
 import type {ClimatePreview} from "./calendarBridge";
@@ -26,11 +28,12 @@ export function EnvironmentSolarCycleEditor({state,preview,busy,save}:{state:Sol
    <option value="default">{tr("default")}</option><option value="season" disabled={!season}>{tr("season")} — {preview?.season??"—"}</option><option value="biome" disabled={!biome}>{tr("biome")} — {preview?.biome??"—"}</option><option value="both" disabled={!season||!biome}>{tr("both")}</option>
   </select></label>
   <small>{tr(exact?"custom":"inherited")}</small>
+  <label>{tr("preset")} <select value="" onChange={e=>{const p=solarPreset(e.target.value);if(p)setDraft(p);}}><option value="">{tr("choosePreset")}</option>{SOLAR_CYCLE_PRESETS.map(p=><option key={p.id} value={p.id}>{tr("preset."+p.id)}</option>)}</select></label>
   {(["sunrise","sunset","dawnMinutes","duskMinutes"] as const).map(k=><label key={k}>{tr(k)} <input type="number" min={k==="sunrise"?1:k==="sunset"?13:15} max={k==="sunrise"?11:k==="sunset"?23:180} step={(k==="sunrise"||k==="sunset") ? 0.25 : 15} value={Number.isFinite(draft[k])?draft[k]:""} onChange={e=>update({[k]:e.target.valueAsNumber})}/></label>)}
   <label>{tr("phase")} <select value={phase} onChange={e=>setPhase(e.target.value as typeof phase)}>{SOLAR_LOOK_PHASES.map(p=><option key={p} value={p}>{t("environment.phase."+p)}</option>)}</select></label>
   {(["brightness","saturation"] as const).map(k=><label key={k}>{tr(k)} <input type="range" min={0} max={100} step={1} value={draft.looks[phase][k]} onChange={e=>{const n=e.target.valueAsNumber;setDraft(old=>({...old,looks:{...old.looks,[phase]:{...old.looks[phase],[k]:n}}}));}}/> {draft.looks[phase][k]}%</label>)}
   <label>{tr("tint")} <input type="color" value={draft.looks[phase].tint} onChange={e=>{const tint=e.target.value;setDraft(old=>({...old,looks:{...old.looks,[phase]:{...old.looks[phase],tint}}}));}}/></label>
-  {!valid&&<p role="status">{tr("invalid")}</p>}
+  {valid?<EnvironmentSolarChart state={{...state,mode:preview?"auto":"manual",cycles:[{cycle:valid}]}} climate={preview?.climate} label={tr("draftPreview")}/>:<p role="status">{tr("invalid")}</p>}
   <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||!valid||!scopeValid||!exact&&(state.cycles?.length??0)>=MAX_SOLAR_CYCLES} onClick={store}>{tr("save")}</button><button type="button" disabled={busy||!exact||!scopeValid} onClick={()=>remove(scope)}>{tr("remove")}</button></div>
   <small>{tr("saved")} : {state.cycles?.length??0}/{MAX_SOLAR_CYCLES}</small>
   {state.cycles?.map(p=><div key={cycleScopeKey(p)} className="core-ws-actions"><small>{label(p)}</small><button type="button" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))remove(p);}}>{tr("remove")}</button></div>)}

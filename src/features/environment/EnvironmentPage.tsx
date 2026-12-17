@@ -90,8 +90,8 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
     <dt>{t("environment.weather")}</dt><dd>{preview.weather??unknown}</dd>
     <dt>{t("environment.temperature")}</dt><dd>{preview.climate.temperature===undefined?unknown:preview.climate.temperature+" °C"}</dd>
     <dt>{t("environment.wind")}</dt><dd>{preview.climate.windSpeed===undefined?unknown:preview.climate.windSpeed+" km/h "+(preview.climate.windDirection??"")}</dd>
-    <dt>{t("environment.phase")}</dt><dd>{t("environment.phase."+derived.phase)}</dd>
-    <dt>{t("environment.light")}</dt><dd>{t("environment.light."+derived.light)}</dd>
+    <dt>{t("environment.cycle.calendarPhase")}</dt><dd>{t("environment.phase."+derived.phase)}</dd>
+    <dt>{t("environment.cycle.calendarLight")}</dt><dd>{t("environment.light."+derived.light)}</dd>
     <dt>{t("environment.effects")}</dt><dd>{derived.effects.map(effect=>t("environment.effect."+effect)).join(", ")||t("environment.none")}</dd>
    </dl>}
   </section>
@@ -108,7 +108,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
     {gm&&<section className="core-ws-surface core-ws-section"><EnvironmentDisclosure label={t("environment.ui.simulator")}>
    {gameSystem==="GENERIC"&&<p>{t("environment.generic")}</p>}
    <label>{t("environment.sense")} <select value={activeSense} onChange={event=>setSense(event.target.value as VisionSense)}>{senses.map(value=><option key={value} value={value}>{t("environment.sense."+value)}</option>)}</select></label>
-   <label>{t("environment.targetLight")} <select value={manualLight} onChange={event=>setManualLight(event.target.value as LightLevel|"auto")}><option value="auto" disabled={!derived}>{t("environment.calendar")}</option>{(["bright","dim","dark"] as const).map(value=><option key={value} value={value}>{t("environment.light."+value)}</option>)}</select></label>
+   <label>{t("environment.targetLight")} <select value={manualLight} onChange={event=>setManualLight(event.target.value as LightLevel|"auto")}><option value="auto" disabled={!derived}>{t("environment.cycle.calendarLight")}</option>{(["bright","dim","dark"] as const).map(value=><option key={value} value={value}>{t("environment.light."+value)}</option>)}</select></label>
    {manualLight==="auto"&&!derived?<p role="status">{t("environment.noCalendar")}</p>:<>
    {gameSystem==="DND5E"&&activeSense==="darkvision"&&<><label>{t("environment.distance")} <input type="number" min={0} value={distance} onChange={event=>setDistance(event.target.valueAsNumber)}/></label><label>{t("environment.range")} <input type="number" min={0} value={range} onChange={event=>setRange(event.target.valueAsNumber)}/></label></>}
    <label><input type="checkbox" checked={wall} onChange={event=>setWall(event.target.checked)}/> {t("environment.wall")}</label>

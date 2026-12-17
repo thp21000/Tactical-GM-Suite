@@ -10,6 +10,7 @@ import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEven
 import {useI18n} from "../../i18n";
 import {effectiveEnvironment} from "./contextAmbienceModel";
 import {createContextExpiry} from "./contextAmbienceService";
+import {phaseLight} from "./environmentModel";
 import {deriveSolar} from "./solarModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
@@ -52,7 +53,7 @@ export function EnvironmentOverview({obr,gm}:{obr:ObrReadyState;gm:boolean}){
   <div className="env-summary-grid">
    <div><span><CloudSun size={14} aria-hidden="true"/>{t("environment.weather")}</span><strong>{weather.kinds.filter(k=>weather.effects?.[k]?.enabled!==false&&((!weather.auto?weather.effects?.[k]?.intensity:undefined)??weather.levels?.[k]??weather.intensity)>0).map(k=>t("environment.render.kind."+k)).join(", ")||t("environment.none")}</strong><small>{t(weather.auto?"environment.ui.automatic":"environment.ui.manual")}</small></div>
    <div><span><Sun size={14} aria-hidden="true"/>{t("environment.solar.title")}</span><strong>{solarText}</strong><small>{t(solar.mode==="auto"?"environment.ui.automatic":solar.mode==="off"?"environment.solar.off":"environment.ui.manual")}</small></div>
-   <div><span><Eye size={14} aria-hidden="true"/>{t("environment.profiles.ambient")}</span><strong>{ambient==="auto"?(grade?t("environment.light."+(grade.phase==="day"?"bright":grade.phase==="dawn"||grade.phase==="dusk"?"dim":"dark")):t("environment.unknown")):t("environment.light."+ambient)}</strong><small>{t("environment.ui.zoneOverrides")}</small></div>
+   <div><span><Eye size={14} aria-hidden="true"/>{t("environment.profiles.ambient")}</span><strong>{ambient==="auto"?(grade?t("environment.light."+phaseLight(grade.phase)):t("environment.unknown")):t("environment.light."+ambient)}</strong><small>{t("environment.ui.zoneOverrides")}</small></div>
    {gm&&<div><span><Layers size={14} aria-hidden="true"/>{t("environment.ui.map")}</span><strong>{parseZones(meta[ZONE_SCENE_KEY]).zones.filter(z=>z.enabled).length} {t("environment.ui.zoneCount")}</strong><small><Lightbulb size={12} aria-hidden="true"/>{parseLights(meta[LIGHT_SCENE_KEY]).lights.filter(l=>l.enabled).length} {t("environment.ui.lightCount")}</small></div>}
   </div>
   <p>{t("environment.ui.sceneSummaryHelp")}</p>{gm&&<small>{t("environment.safety.pauseHelp")}</small>}

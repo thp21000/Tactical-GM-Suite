@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {useI18n} from "../../i18n";
+import {MOON_LIGHT_PRESETS,moonPreset} from "./solarPresets";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import type {SolarScene} from "./solarModel";
 import type {ClimatePreview} from "./calendarBridge";
@@ -27,6 +28,7 @@ export function EnvironmentMoonEditor({state,preview,busy,save}:{state:SolarScen
     <label>{tr("select")} <select value={id} onChange={e=>setSelected(e.target.value)}>{moons.map(m=><option key={m.id} value={m.id}>{m.name} — {m.illumination}%</option>)}</select></label>
     {current&&<p>{tr("phaseIllumination")} : {current.illumination}% · {tr("windowFactor")} : {Math.round(moonWindowFactor(draft.window,time)*100)}%</p>}
     <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("contributes")}</label>
+    <label>{tr("preset")} <select value="" onChange={e=>{const p=moonPreset(e.target.value,draft);if(p)setDraft(p);}}><option value="">{tr("choosePreset")}</option>{MOON_LIGHT_PRESETS.map(p=><option key={p.id} value={p.id}>{tr("preset."+p.id)}</option>)}</select></label>
     <label>{tr("intensity")} <input type="range" min={0} max={100} step={5} value={draft.intensity} onChange={e=>patch({intensity:e.target.valueAsNumber})}/> {draft.intensity}%</label>
     <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
     <label><input type="checkbox" checked={!!draft.window} onChange={e=>patch({window:e.target.checked?{rise:1080,set:360}:undefined})}/> {tr("schedule")}</label>

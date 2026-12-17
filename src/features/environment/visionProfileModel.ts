@@ -1,4 +1,4 @@
-import {evaluateVision,type VisionSystem,type VisionSense,type LightLevel,type VisionResult} from "./environmentModel.ts";
+import {evaluateVision,phaseLight,type VisionSystem,type VisionSense,type LightLevel,type VisionResult} from "./environmentModel.ts";
 import {deriveSolar,type SolarScene} from "./solarModel.ts";
 import {containsZone,magicalDarknessAt,magicalDarknessAlong,type ZoneScene} from "./zoneModel.ts";
 import {artificialLightAt,combineLight,rayBlocked,type LightFrame,type LightPoint,type LightWall,type LightUnit} from "./lightModel.ts";
@@ -49,7 +49,7 @@ export function rulesAmbientAt(mode:RulesAmbient,solar:SolarScene,zones:ZoneScen
  if(mode!=="auto")return mode;
  const grade=solar.mode==="manual"?deriveSolar(solar):solar.mode==="auto"?solar.grade:undefined;
  if(!grade)return null;
- return grade.phase==="day"?"bright":grade.phase==="dawn"||grade.phase==="dusk"?"dim":"dark";
+ return phaseLight(grade.phase);
 }
 export type VisionFieldStatus="open"|"outsideRange"|"outsideAngle"|"unknown";
 export function visionFieldAt(field:VisionField|undefined,observer:LightPoint,target:LightPoint,rotation:number|undefined,grid:RangeGridInfo):VisionFieldStatus{

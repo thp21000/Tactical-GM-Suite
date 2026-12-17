@@ -1315,3 +1315,38 @@ test("lunar visual contribution follows Calendar without changing rules phase or
  const captured=captureAmbience("moon","Moon","magic",emptyWeather(),state,"auto");
  assert.equal(captured.solar.moonProfiles,undefined);
 });
+
+import {solarDailyPreview,solarPreviewBands} from "../src/features/environment/solarPreviewModel.ts";
+import {SOLAR_CYCLE_PRESETS,MOON_LIGHT_PRESETS,solarPreset,moonPreset} from "../src/features/environment/solarPresets.ts";
+import {solarSyncKey} from "../src/features/environment/solarModel.ts";
+import {phaseLight} from "../src/features/environment/environmentModel.ts";
+test("daily preview derives real solar curve and rules phase, not a forecast",()=>{
+ const cycle=defaultSolarCycle(),state={...emptySolar(),mode:"auto",owner:"gm",cycles:[{cycle}],moonProfiles:[{...defaultMoonProfile("a"),window:{rise:1080,set:360}}]};
+ const climate={absoluteDay:42,hour:0,minute:0,biomeId:"forest",moonSignals:[{id:"a",illumination:100}],moonIllumination:100};
+ assert.equal(solarDailyPreview(emptySolar()),null);
+ assert.equal(solarDailyPreview(state),null);
+ const points=solarDailyPreview(state,climate);
+ assert.equal(points.length,97);assert.equal(points[96].minute,1440);
+ assert.equal(points[0].brightness,deriveSolar(state,climate).brightness);
+ assert.ok(points[0].brightness>points[0].withoutMoons);
+ assert.equal(points[48].brightness,points[48].withoutMoons);
+ assert.equal(points[24].light,"bright");
+ assert.equal(points[20].light,"dim");
+ assert.equal(points[0].light,"dark");
+ assert.deepEqual(solarPreviewBands(points).map(p=>p.phase),["night","dawn","day","dusk","night"]);
+ assert.equal(solarDailyPreview({...state,mode:"manual",minute:0})[0].brightness,cycle.looks.night.brightness/100);
+});
+test("solar and lunar presets validate and do not overwrite moon identity or schedule",()=>{
+ assert.equal(SOLAR_CYCLE_PRESETS.length,6);assert.equal(MOON_LIGHT_PRESETS.length,6);
+ for(const p of SOLAR_CYCLE_PRESETS)assert.deepEqual(solarPreset(p.id),p.cycle);
+ const profile={...defaultMoonProfile("custom"),enabled:false,window:{rise:1080,set:360}};
+ for(const p of MOON_LIGHT_PRESETS){const next=moonPreset(p.id,profile);assert.deepEqual(parseMoonProfiles([next]),[next]);assert.equal(next.id,profile.id);assert.equal(next.enabled,false);assert.deepEqual(next.window,profile.window);}
+ assert.equal(solarPreset("missing"),null);assert.equal(moonPreset("missing",profile),null);
+});
+test("solar sync ignores projected grade and visual post-process but observes cycle changes",()=>{
+ const state={...emptySolar(),mode:"auto",owner:"gm"};
+ assert.equal(solarSyncKey(state),solarSyncKey({...state,grade:deriveSolar(state),colorGrade:defaultColorGrade()}));
+ assert.notEqual(solarSyncKey(state),solarSyncKey({...state,moonProfiles:[]}));
+ assert.notEqual(solarSyncKey(state),solarSyncKey({...state,cycles:[{cycle:defaultSolarCycle()}]}));
+ assert.equal(phaseLight("indoor"),"dark");assert.equal(phaseLight("dusk"),"dim");assert.equal(phaseLight("day"),"bright");
+});

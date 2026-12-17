@@ -78,6 +78,11 @@ export function deriveSolar(state:SolarScene,climate?:CalendarClimate):SolarGrad
  const tint:[number,number,number]=[round(clamp(1-.24*cold+.12*twilight)),round(clamp(1-.14*cold-.12*twilight)),round(clamp(1-.28*twilight))];
  return {brightness,tint:tintMoonlight(tint,moonLight,1-sun),saturation:round(mix(.52,1,sun)),phase,moon};
 }
+// Configuration-only signature: publishing the derived grade must not trigger another Calendar read.
+export function solarSyncKey(state:SolarScene){
+ const {grade:_grade,colorGrade:_colorGrade,...config}=state;
+ return JSON.stringify(config);
+}
 export function blendSolar(a:SolarGrade,b:SolarGrade,t:number):SolarGrade{
  const p=clamp(t);
  return {...b,brightness:mix(a.brightness,b.brightness,p),saturation:mix(a.saturation,b.saturation,p),tint:[mix(a.tint[0],b.tint[0],p),mix(a.tint[1],b.tint[1],p),mix(a.tint[2],b.tint[2],p)]};
