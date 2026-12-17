@@ -5,7 +5,7 @@ import {WEATHER_SCENE_KEY,parseWeather} from "./weatherSceneModel";
 import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {VISION_AMBIENT_KEY,parseAmbient} from "./visionProfileModel";
-import {ambienceLibraryKey,emptyAmbiences,parseAmbienceLibrary,applyAmbience,equalCanonical,type Ambience,type AmbienceLibrary} from "./ambienceModel";
+import {ambienceLibraryKey,emptyAmbiences,parseAmbienceLibrary,applyAmbience,equalCanonical,type Ambience,type AmbienceLibrary,type AmbienceParts} from "./ambienceModel";
 export function readAmbiences(room:string):AmbienceLibrary{
  const raw=localStorage.getItem(ambienceLibraryKey(room));return raw===null?emptyAmbiences():parseAmbienceLibrary(JSON.parse(raw));
 }
@@ -20,12 +20,12 @@ export async function readAmbienceScene(current:()=>boolean){
  const meta=await OBR.scene.getMetadata();if(!current())return null;
  return {weather:parseWeather(meta[WEATHER_SCENE_KEY]),solar:parseSolar(meta[SOLAR_SCENE_KEY]),ambient:parseAmbient(meta[VISION_AMBIENT_KEY]),zones:parseZones(meta[ZONE_SCENE_KEY])};
 }
-export async function applySceneAmbience(preset:Ambience,follow:boolean,target:string|undefined,current:()=>boolean){
+export async function applySceneAmbience(preset:Ambience,follow:boolean,target:string|undefined,current:()=>boolean,parts?:AmbienceParts){
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return false;
  const owner=await OBR.player.getId();if(!current())return false;
  const meta=await OBR.scene.getMetadata();if(!current())return false;
- const value=applyAmbience(preset,owner,follow,parseZones(meta[ZONE_SCENE_KEY]),target);if(!value)return false;
- const changes={[WEATHER_SCENE_KEY]:value.weather,[SOLAR_SCENE_KEY]:value.solar,[VISION_AMBIENT_KEY]:value.ambient,...(value.zones?{[ZONE_SCENE_KEY]:value.zones}:{})};
+ const value=applyAmbience(preset,owner,follow,parseZones(meta[ZONE_SCENE_KEY]),target,parts);if(!value)return false;
+ const changes={...(value.selected.weather?{[WEATHER_SCENE_KEY]:value.weather}:{}),...(value.selected.solar?{[SOLAR_SCENE_KEY]:value.solar}:{}),...(value.selected.ambient?{[VISION_AMBIENT_KEY]:value.ambient}:{}),...(value.zones?{[ZONE_SCENE_KEY]:value.zones}:{})};
  if(await OBR.player.getRole()!=="GM"||!current())return false;
  const fresh=await OBR.scene.getMetadata();
  if(!current()||Object.keys(changes).some(key=>!equalCanonical(meta[key],fresh[key])))return false;

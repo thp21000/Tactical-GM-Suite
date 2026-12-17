@@ -1,0 +1,56 @@
+import {emptyWeather,type WeatherKind,type WeatherScene} from "./weatherSceneModel.ts";
+import {emptySolar} from "./solarModel.ts";
+import {defaultZoneFx,type ZoneFx} from "./environmentFxModel.ts";
+import {applyFluidPreset} from "./fluidPresets.ts";
+import {ATMOSPHERE_PRESETS} from "./atmosphereModel.ts";
+import {solarPreset} from "./solarPresets.ts";
+import {COLOR_GRADE_PRESETS} from "./colorGradeModel.ts";
+import type {Ambience,AmbienceCategory,ZoneStyle} from "./ambienceModel.ts";
+import type {RulesAmbient} from "./visionProfileModel.ts";
+type BuiltinSpec={id:string;category:AmbienceCategory;kinds:WeatherKind[];intensity:number;minute:number;indoor?:boolean;ambient?:RulesAmbient;style?:Partial<ZoneFx>;zoneWeather?:ZoneStyle["weather"]};
+const specs:BuiltinSpec[]=[
+ {id:"forestNight",category:"forest",kinds:["fireflies","fog","stars"],intensity:35,minute:60,ambient:"dark"},
+ {id:"forestDawn",category:"forest",kinds:["fog","sunrays","leaves"],intensity:35,minute:360},
+ {id:"forestRain",category:"forest",kinds:["rain","wind","leaves"],intensity:60,minute:780},
+ {id:"mountainSnow",category:"mountain",kinds:["snow","wind"],intensity:75,minute:660},
+ {id:"mountainClear",category:"mountain",kinds:["clouds","sunrays"],intensity:25,minute:720},
+ {id:"seaStorm",category:"sea",kinds:["rain","wind","clouds"],intensity:90,minute:1080,style:{fluid:"water",speed:160}},
+ {id:"seaMist",category:"sea",kinds:["fog","clouds"],intensity:55,minute:420,style:{fluid:"pool"}},
+ {id:"desertHeat",category:"desert",kinds:["sand","wind"],intensity:45,minute:780,style:{fluid:"heat",filter:"sepia"}},
+ {id:"desertNight",category:"desert",kinds:["stars","wind"],intensity:25,minute:120},
+ {id:"dungeon",category:"underground",kinds:[],intensity:0,minute:720,indoor:true,ambient:"dark",zoneWeather:"none"},
+ {id:"volcano",category:"underground",kinds:["embers"],intensity:65,minute:720,indoor:true,ambient:"dark",style:{fluid:"lava",speed:80},zoneWeather:"none"},
+ {id:"caveWater",category:"underground",kinds:[],intensity:0,minute:720,indoor:true,ambient:"dark",style:{fluid:"pool",filter:"frost"},zoneWeather:"none"},
+ {id:"cityRain",category:"urban",kinds:["rain","clouds"],intensity:55,minute:1140},
+ {id:"cityNight",category:"urban",kinds:["fog"],intensity:20,minute:1320},
+ {id:"magicForest",category:"magic",kinds:["fireflies","stars","leaves"],intensity:45,minute:1260,style:{filter:"arcane"}},
+ {id:"haunted",category:"magic",kinds:["fog","wind"],intensity:60,minute:0,ambient:"dark",style:{fluid:"smoke",filter:"gloom"}}
+];
+const legacyAmbiences:Ambience[]=specs.map(s=>({id:"builtin-"+s.id,name:s.id,category:s.category,weather:{...emptyWeather(),kinds:s.kinds,intensity:s.intensity},solar:{...emptySolar(),mode:"manual",minute:s.minute,indoor:!!s.indoor},followWeather:false,followSolar:false,ambient:s.ambient??"auto",...(s.style||s.zoneWeather?{zoneStyle:{weather:s.zoneWeather??"inherit",light:"inherit",ruleLight:"inherit",feather:8,fx:{...defaultZoneFx(),...s.style}}}:{})}));
+
+type RichSpec={id:string;category:AmbienceCategory;kinds:WeatherKind[];intensity:number;minute:number;cycle:string;grade?:string;fluid?:string;atmosphere?:string;style?:Partial<ZoneFx>;zoneWeather?:ZoneStyle["weather"];indoor?:boolean;wind?:number;direction?:number;ambient?:RulesAmbient};
+const rich:RichSpec[]=[
+ {id:"winterForest",category:"forest",kinds:["snow","wind"],intensity:45,minute:480,cycle:"winter",grade:"cold"},
+ {id:"riverRapids",category:"forest",kinds:["rain","wind"],intensity:55,minute:780,cycle:"temperate",fluid:"rapids",style:{weatherResponse:80},wind:45,direction:90},
+ {id:"marshMist",category:"forest",kinds:["fog","fireflies"],intensity:55,minute:390,cycle:"gloom",fluid:"swamp",atmosphere:"haunted",style:{weatherResponse:35}},
+ {id:"alpineFalls",category:"mountain",kinds:["clouds","sunrays"],intensity:30,minute:660,cycle:"summer",fluid:"falls"},
+ {id:"frozenLake",category:"mountain",kinds:["snow","wind"],intensity:40,minute:540,cycle:"winter",grade:"cold",fluid:"stillLake",style:{speed:0,filter:"frost"}},
+ {id:"oceanTempest",category:"sea",kinds:["rain","wind","clouds"],intensity:85,minute:1020,cycle:"gloom",fluid:"sea",style:{weatherResponse:100},wind:100,direction:90},
+ {id:"desertOasis",category:"desert",kinds:["sunrays","wind"],intensity:25,minute:780,cycle:"desert",fluid:"clearStream",atmosphere:"desert",grade:"warm"},
+ {id:"volcanicForge",category:"underground",kinds:["embers"],intensity:65,minute:720,cycle:"gloom",indoor:true,fluid:"molten",atmosphere:"forge",zoneWeather:"none",ambient:"dark"},
+ {id:"toxicCavern",category:"underground",kinds:[],intensity:0,minute:720,cycle:"gloom",indoor:true,fluid:"toxicPool",atmosphere:"toxic",zoneWeather:"none",ambient:"dark"},
+ {id:"cityFestival",category:"urban",kinds:["leaves","sunrays"],intensity:25,minute:960,cycle:"summer",grade:"warm"},
+ {id:"arcaneSanctuary",category:"magic",kinds:["fireflies","stars"],intensity:35,minute:1320,cycle:"enchanted",fluid:"arcanePool",atmosphere:"enchanted",grade:"dream"},
+ {id:"spectralRuins",category:"magic",kinds:["fog","wind"],intensity:45,minute:60,cycle:"gloom",atmosphere:"haunted",grade:"cold",style:{filter:"gloom"},ambient:"dark"}
+];
+function buildRich(s:RichSpec):Ambience{
+ const cycle=solarPreset(s.cycle);if(!cycle)throw Error("invalid solar preset "+s.cycle);
+ const colorGrade=COLOR_GRADE_PRESETS.find(p=>p.id===s.grade)?.grade;
+ const atmosphere=ATMOSPHERE_PRESETS.find(p=>p.id===s.atmosphere)?.atmosphere;
+ const fluid=s.fluid?applyFluidPreset(undefined,s.fluid):undefined;
+ if(s.fluid&&!fluid||s.atmosphere&&!atmosphere||s.grade&&!colorGrade)throw Error("invalid ambience reference "+s.id);
+ const weather:WeatherScene={...emptyWeather(),kinds:s.kinds,intensity:s.intensity,...(s.wind!==undefined?{wind:s.wind}:{}),...(s.direction!==undefined?{direction:s.direction}:{})};
+ return {id:"builtin-"+s.id,name:s.id,category:s.category,weather,solar:{...emptySolar(),mode:"manual",minute:s.minute,indoor:!!s.indoor,cycles:[{cycle}],...(colorGrade?{colorGrade:{...colorGrade}}:{})},followWeather:false,followSolar:false,ambient:s.ambient??"auto",
+ ...(fluid||atmosphere||s.style||s.zoneWeather?{zoneStyle:{weather:s.zoneWeather??"inherit",light:"inherit",ruleLight:"inherit",feather:8,fx:{...defaultZoneFx(),...fluid,...s.style,...(atmosphere?{atmosphere:{...atmosphere}}:{})}}}:{})};
+}
+export const BUILTIN_AMBIENCES:Ambience[]=[...legacyAmbiences,...rich.map(buildRich)];

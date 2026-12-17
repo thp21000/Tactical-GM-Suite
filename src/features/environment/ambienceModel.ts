@@ -1,8 +1,8 @@
 import {parseZoneColorGrade} from "./colorGradeModel.ts";
 import {parseZoneWeatherProfile} from "./zoneWeatherModel.ts";
-import {emptyWeather,parseWeather,manualWeather,type WeatherScene,type WeatherKind} from "./weatherSceneModel.ts";
-import {emptySolar,parseSolar,type SolarScene} from "./solarModel.ts";
-import {parseZoneFx,defaultZoneFx,type ZoneFx} from "./environmentFxModel.ts";
+import {parseWeather,manualWeather,type WeatherScene} from "./weatherSceneModel.ts";
+import {parseSolar,type SolarScene} from "./solarModel.ts";
+import {parseZoneFx,type ZoneFx} from "./environmentFxModel.ts";
 import {parseAmbient,type RulesAmbient} from "./visionProfileModel.ts";
 import {parseZones,type EnvironmentZone,type ZoneScene} from "./zoneModel.ts";
 export const AMBIENCE_FORMAT="tactical-gm-suite.ambiences";
@@ -52,39 +52,24 @@ export function captureAmbience(id:string,name:string,category:AmbienceCategory,
  const portableSolar:SolarScene={...rest,mode:solar.mode==="auto"?"manual":solar.mode,profiles:solar.profiles.filter(p=>p.id==="*"),...(cycles?{cycles:cycles.filter(p=>p.seasonId===undefined&&p.biomeId===undefined)}:{})};
  return parseAmbience({id,name,category,weather:manualWeather(weather),solar:portableSolar,followWeather:!!weather.auto,followSolar:solar.mode==="auto",ambient,...(zone?{zoneStyle:zoneStyleOf(zone)}:{})});
 }
-export function applyAmbience(p:Ambience,owner:string,follow:boolean,zones:ZoneScene,targetId?:string){
+export type AmbienceParts={weather:boolean;solar:boolean;ambient:boolean;zone:boolean};
+export const defaultAmbienceParts=():AmbienceParts=>({weather:true,solar:true,ambient:true,zone:true});
+export function selectedAmbienceParts(parts:AmbienceParts,hasZone:boolean){return {weather:parts.weather,solar:parts.solar,ambient:parts.ambient,zone:parts.zone&&hasZone};}
+export function applyAmbience(p:Ambience,owner:string,follow:boolean,zones:ZoneScene,targetId?:string,parts:AmbienceParts=defaultAmbienceParts()){
  const preset=parseAmbience(p);if(!preset)return null;
+ const selected=selectedAmbienceParts(parts,!!targetId);if(!Object.values(selected).some(Boolean))return null;
  const weather:WeatherScene=follow&&preset.followWeather?{...preset.weather,auto:{owner}}:preset.weather;
  const solar:SolarScene=follow&&preset.followSolar?{...preset.solar,mode:"auto",owner}:preset.solar;
  if(!equalCanonical(weather,parseWeather(weather))||!equalCanonical(solar,parseSolar(solar)))return null;
  let nextZones:ZoneScene|undefined;
- if(targetId){
+ if(selected.zone&&targetId){
   if(!preset.zoneStyle||!zones.zones.some(z=>z.id===targetId))return null;
   nextZones=parseZones({...zones,zones:zones.zones.map(z=>z.id===targetId?{...z,...preset.zoneStyle,weatherProfile:preset.zoneStyle!.weatherProfile,fx:preset.zoneStyle!.fx,colorGrade:preset.zoneStyle!.colorGrade}:z)});
   if(nextZones.zones.length!==zones.zones.length)return null;
  }
- return {weather,solar,ambient:preset.ambient,zones:nextZones};
+ return {weather,solar,ambient:preset.ambient,zones:nextZones,selected};
 }
-type BuiltinSpec={id:string;category:AmbienceCategory;kinds:WeatherKind[];intensity:number;minute:number;indoor?:boolean;ambient?:RulesAmbient;style?:Partial<ZoneFx>;zoneWeather?:ZoneStyle["weather"]};
-const specs:BuiltinSpec[]=[
- {id:"forestNight",category:"forest",kinds:["fireflies","fog","stars"],intensity:35,minute:60,ambient:"dark"},
- {id:"forestDawn",category:"forest",kinds:["fog","sunrays","leaves"],intensity:35,minute:360},
- {id:"forestRain",category:"forest",kinds:["rain","wind","leaves"],intensity:60,minute:780},
- {id:"mountainSnow",category:"mountain",kinds:["snow","wind"],intensity:75,minute:660},
- {id:"mountainClear",category:"mountain",kinds:["clouds","sunrays"],intensity:25,minute:720},
- {id:"seaStorm",category:"sea",kinds:["rain","wind","clouds"],intensity:90,minute:1080,style:{fluid:"water",speed:160}},
- {id:"seaMist",category:"sea",kinds:["fog","clouds"],intensity:55,minute:420,style:{fluid:"pool"}},
- {id:"desertHeat",category:"desert",kinds:["sand","wind"],intensity:45,minute:780,style:{fluid:"heat",filter:"sepia"}},
- {id:"desertNight",category:"desert",kinds:["stars","wind"],intensity:25,minute:120},
- {id:"dungeon",category:"underground",kinds:[],intensity:0,minute:720,indoor:true,ambient:"dark",zoneWeather:"none"},
- {id:"volcano",category:"underground",kinds:["embers"],intensity:65,minute:720,indoor:true,ambient:"dark",style:{fluid:"lava",speed:80},zoneWeather:"none"},
- {id:"caveWater",category:"underground",kinds:[],intensity:0,minute:720,indoor:true,ambient:"dark",style:{fluid:"pool",filter:"frost"},zoneWeather:"none"},
- {id:"cityRain",category:"urban",kinds:["rain","clouds"],intensity:55,minute:1140},
- {id:"cityNight",category:"urban",kinds:["fog"],intensity:20,minute:1320},
- {id:"magicForest",category:"magic",kinds:["fireflies","stars","leaves"],intensity:45,minute:1260,style:{filter:"arcane"}},
- {id:"haunted",category:"magic",kinds:["fog","wind"],intensity:60,minute:0,ambient:"dark",style:{fluid:"smoke",filter:"gloom"}}
-];
-export const BUILTIN_AMBIENCES:Ambience[]=specs.map(s=>({id:"builtin-"+s.id,name:s.id,category:s.category,weather:{...emptyWeather(),kinds:s.kinds,intensity:s.intensity},solar:{...emptySolar(),mode:"manual",minute:s.minute,indoor:!!s.indoor},followWeather:false,followSolar:false,ambient:s.ambient??"auto",...(s.style||s.zoneWeather?{zoneStyle:{weather:s.zoneWeather??"inherit",light:"inherit",ruleLight:"inherit",feather:8,fx:{...defaultZoneFx(),...s.style}}}:{})}));
+export {BUILTIN_AMBIENCES} from "./ambienceCatalog.ts";
 export function mergeAmbiences(current:AmbienceLibrary,incoming:AmbienceLibrary,makeId:()=>string):AmbienceLibrary{
  const presets=[...current.presets],ids=new Set(presets.map(p=>p.id));
  for(const p of incoming.presets){

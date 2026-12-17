@@ -337,8 +337,8 @@ test("FX shader never samples map or fog and respects quality and reduced motion
 import {BUILTIN_AMBIENCES,emptyAmbiences,parseAmbienceLibrary,captureAmbience,applyAmbience,mergeAmbiences} from "../src/features/environment/ambienceModel.ts";
 import {validateEnvironmentScene,validateEnvironmentToken} from "../src/features/environment/environmentBackup.ts";
 test("all built-in ambiences validate and preserve map geometry",()=>{
- assert.equal(BUILTIN_AMBIENCES.length,16);
- assert.equal(parseAmbienceLibrary({...emptyAmbiences(),presets:BUILTIN_AMBIENCES}).presets.length,16);
+ assert.equal(BUILTIN_AMBIENCES.length,28);
+ assert.equal(parseAmbienceLibrary({...emptyAmbiences(),presets:BUILTIN_AMBIENCES}).presets.length,28);
  const zones=createZone(emptyZones(),"z","river",{k:"rect",x:0,y:0,w:100,h:200});
  const p=BUILTIN_AMBIENCES.find(p=>p.name==="seaStorm");
  const next=applyAmbience(p,"gm",false,zones,"z");
@@ -1349,4 +1349,31 @@ test("solar sync ignores projected grade and visual post-process but observes cy
  assert.notEqual(solarSyncKey(state),solarSyncKey({...state,moonProfiles:[]}));
  assert.notEqual(solarSyncKey(state),solarSyncKey({...state,cycles:[{cycle:defaultSolarCycle()}]}));
  assert.equal(phaseLight("indoor"),"dark");assert.equal(phaseLight("dusk"),"dim");assert.equal(phaseLight("day"),"bright");
+});
+
+import {defaultAmbienceParts,selectedAmbienceParts} from "../src/features/environment/ambienceModel.ts";
+test("modular rich ambiences retain legacy IDs and validated reusable styles",()=>{
+ const legacy=["forestNight","forestDawn","forestRain","mountainSnow","mountainClear","seaStorm","seaMist","desertHeat","desertNight","dungeon","volcano","caveWater","cityRain","cityNight","magicForest","haunted"];
+ assert.deepEqual(BUILTIN_AMBIENCES.slice(0,16).map(p=>p.id),legacy.map(id=>"builtin-"+id));
+ const rich=BUILTIN_AMBIENCES.slice(16);assert.equal(rich.length,12);
+ for(const p of rich){assert.equal(p.solar.cycles.length,1);assert.ok(parseAmbienceLibrary({...emptyAmbiences(),presets:[p]}));}
+ const river=rich.find(p=>p.name==="riverRapids");
+ assert.equal(river.zoneStyle.fx.fluid,"water");assert.equal(river.zoneStyle.fx.weatherResponse,80);
+ assert.ok(river.zoneStyle.fx.appearance);assert.ok(river.zoneStyle.fx.shore);
+ const cavern=rich.find(p=>p.name==="toxicCavern");assert.equal(cavern.zoneStyle.fx.atmosphere.kind,"arcaneMist");
+ assert.equal(cavern.zoneStyle.fx.fluid,"magicFluid");
+});
+test("selective ambience application leaves unselected zone untouched and rejects empty selection",()=>{
+ const p=BUILTIN_AMBIENCES.find(p=>p.name==="riverRapids");
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ const parts={weather:true,solar:false,ambient:false,zone:false};
+ const result=applyAmbience(p,"gm",false,zones,"z",parts);
+ assert.deepEqual(result.selected,parts);assert.equal(result.zones,undefined);
+ const onlyZone={weather:false,solar:false,ambient:false,zone:true};
+ const zoneResult=applyAmbience(p,"gm",false,zones,"z",onlyZone);
+ assert.deepEqual(zoneResult.selected,onlyZone);
+ assert.deepEqual(zoneResult.zones.zones[0].shape,zones.zones[0].shape);
+ assert.equal(zoneResult.zones.zones[0].fx.weatherResponse,80);
+ assert.equal(applyAmbience(p,"gm",false,zones,undefined,onlyZone),null);
+ assert.deepEqual(selectedAmbienceParts(defaultAmbienceParts(),false),{weather:true,solar:true,ambient:true,zone:false});
 });
