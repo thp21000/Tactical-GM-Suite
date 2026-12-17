@@ -3967,5 +3967,12 @@
   "environment.fx.flowReverse": "Inverser le courant",
   "environment.fx.flowRemove": "Retirer le trajet",
   "environment.fx.flowNoPath": "Aucun trajet actif. Dessinez une zone au pinceau avec au moins deux points, puis utilisez son tracé.",
-  "environment.fx.flowActive": "Le trajet remplace la direction uniforme. Les vitesses sont des multiplicateurs de la vitesse globale, plafonnée à 200 %. Le vent peut agir sur la vitesse et les ondulations, pas sur l’axe du trajet. Les changements de segment peuvent rester visibles."
+  "environment.fx.flowActive": "Le trajet remplace la direction uniforme. Les vitesses sont des multiplicateurs de la vitesse globale, plafonnée à 200 %. Le vent peut agir sur la vitesse et les ondulations, pas sur l’axe du trajet. Les changements de segment peuvent rester visibles.",
+  "environment.fx.shoreTitle": "Berges et obstacles",
+  "environment.fx.shoreEnable": "Activer les effets de bord",
+  "environment.fx.shore.width": "Largeur (en % d’une case)",
+  "environment.fx.shore.foam": "Écume / liseré lumineux",
+  "environment.fx.shore.slow": "Ralentissement du courant",
+  "environment.fx.shoreReset": "Rétablir les réglages de bord",
+  "environment.fx.shoreHelp": "Effet décoratif le long des limites peintes et des découpes de la zone. Gommez les rochers, îlots ou ponts pour créer une limite. En qualité basse, seul le fondu existant est utilisé : la largeur personnalisée n’est pas appliquée. Pas de détection automatique des objets ni de simulation de déviation."
 }

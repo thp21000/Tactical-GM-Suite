@@ -60,3 +60,17 @@ export function flowCoordinates(path:FlowPath,point:Point){
  });
  return best;
 }
+
+// Blend segment speed over the first/last quarter of each segment.
+// Both sides of a shared vertex use the same mean; the interior retains
+// the authored speed. The nearest-segment geometry itself is unchanged.
+export function flowSpeedEnds(path:FlowPath,index:number){
+ const speed=path.speeds[index];
+ return {start:index>0?(path.speeds[index-1]+speed)/2:speed,end:index+1<path.speeds.length?(path.speeds[index+1]+speed)/2:speed};
+}
+export function smoothFlowSpeed(path:FlowPath,index:number,t:number){
+ const {start,end}=flowSpeedEnds(path,index),speed=path.speeds[index];
+ const smooth=(x:number)=>{const a=Math.max(0,Math.min(1,x));return a*a*(3-2*a);};
+ const a=smooth(t*4),b=smooth((t-.75)*4);
+ return start+(speed-start)*a+(end-speed)*b;
+}

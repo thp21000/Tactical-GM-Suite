@@ -1013,3 +1013,46 @@ test("flow shader respects masks and reduced motion; portable style omits map co
  const preset=captureAmbience("flow","Flow","custom",emptyWeather(),emptySolar(),"auto",zones.zones[0]);
  assert.equal(preset.zoneStyle.fx.flow,undefined);
 });
+
+import {defaultFluidShore} from "../src/features/environment/environmentFxModel.ts";
+import {smoothFlowSpeed,flowSpeedEnds} from "../src/features/environment/fluidFlowModel.ts";
+test("fluid edge settings are optional, bounded and restricted to liquids",()=>{
+ const base={...defaultZoneFx(),fluid:"water"};
+ assert.deepEqual(parseZoneFx(base),base);
+ const shore=defaultFluidShore();
+ assert.deepEqual(parseZoneFx({...base,shore}).shore,shore);
+ assert.equal(parseZoneFx({...base,shore:{...shore,width:0}}),null);
+ assert.equal(parseZoneFx({...base,shore:{...shore,slow:101}}),null);
+ assert.equal(parseZoneFx({...base,fluid:"smoke",shore}),null);
+ const zones=createZone(emptyZones(),"shore","Shore",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].fx={...base,shore};
+ assert.deepEqual(parseZones(zones),zones);
+});
+test("flow speed blends continuously at adjacent segment ends",()=>{
+ const path={p:[0,0,100,0,100,100],speeds:[50,150]};
+ assert.deepEqual(flowSpeedEnds(path,0),{start:50,end:100});
+ assert.equal(smoothFlowSpeed(path,0,1),100);
+ assert.equal(smoothFlowSpeed(path,1,0),100);
+ assert.equal(smoothFlowSpeed(path,0,.5),50);
+ assert.equal(smoothFlowSpeed(path,1,.5),150);
+ assert.equal(smoothFlowSpeed(path,0,.875),75);
+ assert.equal(smoothFlowSpeed(path,1,.125),125);
+});
+test("shore shader uses painted mask including erasures and bounded quality variants",()=>{
+ const zones=createZone(emptyZones(),"shore","Shore",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].operations=[{shape:{k:"circle",x:100,y:100,r:20},erase:true}];
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",shore:defaultFluidShore(),flow:{p:[10,10,100,10,100,100],speeds:[50,150]}};
+ const plan=fxPlan(zones,null,"medium",false);
+ assert.match(plan.shader,/uniform vec4 shore0/);
+ assert.match(plan.shader,/m = min\(m, 1.0 -/);
+ assert.match(plan.shader,/fxmask0\(coord\+vec2\(reach,0.0\)\)/);
+ assert.match(plan.shader,/localSpeed\*=1.0-edge\*shore0.z/);
+ assert.match(plan.shader,/smoothstep\(0.75,1.0,fraction\)/);
+ assert.doesNotMatch(plan.shader,/uniform shader|scene\.eval/);
+ assert.deepEqual(plan.uniforms.find(u=>u.name==="shore0").value,{x:.25,y:.6,z:.35,w:0});
+ assert.doesNotMatch(fxPlan(zones,null,"low",false).shader,/coord\+vec2\(reach/);
+ assert.equal(fxPlan(zones,null,"medium",true).uniforms[0].value.y,0);
+ zones.zones[0].fx.shore.width=50;
+ assert.equal(fxPlan(zones,null,"medium",false).shader,plan.shader);
+ assert.equal(fxPlan(zones,null,"off",false),null);
+});

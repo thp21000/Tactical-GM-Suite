@@ -3967,5 +3967,12 @@
   "environment.fx.flowReverse": "Reverse current",
   "environment.fx.flowRemove": "Remove path",
   "environment.fx.flowNoPath": "No active path. Paint a zone with a brush stroke of at least two points, then use its stroke.",
-  "environment.fx.flowActive": "The path replaces the uniform direction. Speeds multiply the global speed, capped at 200%. Wind can affect speed and ripples, not the path axis. Segment transitions may remain visible."
+  "environment.fx.flowActive": "The path replaces the uniform direction. Speeds multiply the global speed, capped at 200%. Wind can affect speed and ripples, not the path axis. Segment transitions may remain visible.",
+  "environment.fx.shoreTitle": "Banks and obstacles",
+  "environment.fx.shoreEnable": "Enable edge effects",
+  "environment.fx.shore.width": "Width (% of one grid cell)",
+  "environment.fx.shore.foam": "Foam / luminous rim",
+  "environment.fx.shore.slow": "Current slowdown",
+  "environment.fx.shoreReset": "Restore edge defaults",
+  "environment.fx.shoreHelp": "Decorative effect along painted boundaries and cutouts. Erase rocks, islands or bridges to create a boundary. Low quality uses the existing feather only: custom width is not applied. No automatic object detection or flow deflection simulation."
 }

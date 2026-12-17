@@ -1,7 +1,7 @@
 import {MASK_HELPERS,maskFunction} from "./vendor/tempest/render/mask.ts";
 import {zoneStrokes,type ZoneScene} from "./zoneModel.ts";
 import {surfaceDefaults,type EnvironmentEvent,type ZoneFx} from "./environmentFxModel.ts";
-import {flowSegments,type FlowPath} from "./fluidFlowModel.ts";
+import {flowSegments,flowSpeedEnds,type FlowPath} from "./fluidFlowModel.ts";
 import type {WeatherQuality} from "./weatherSceneModel.ts";
 const f=(n:number)=>{const v=n.toFixed(5);return v;};
 const filterColors:Record<Exclude<ZoneFx["filter"],"none">,string>={frost:"vec3(0.5,0.78,1.0)",sepia:"vec3(0.66,0.44,0.24)",arcane:"vec3(0.55,0.22,0.8)",gloom:"vec3(0.0,0.0,0.0)",toxic:"vec3(0.38,0.64,0.18)"};
@@ -9,13 +9,19 @@ const eventColors:Record<EnvironmentEvent["kind"],string>={lightning:"vec3(0.84,
 const fluidColors:Record<Exclude<ZoneFx["fluid"],"none">,[string,string]>={water:["vec3(0.07,0.3,0.43)","vec3(0.48,0.78,0.84)"],pool:["vec3(0.10,0.37,0.47)","vec3(0.55,0.83,0.87)"],waterfall:["vec3(0.15,0.38,0.52)","vec3(0.85,0.92,0.95)"],lava:["vec3(0.34,0.045,0.018)","vec3(1.0,0.53,0.12)"],smoke:["vec3(0.24,0.27,0.28)","vec3(0.68,0.72,0.72)"],heat:["vec3(0.72,0.38,0.12)","vec3(1.0,0.78,0.38)"],ocean:["vec3(0.025,0.16,0.3)","vec3(0.12,0.51,0.65)"],magicFluid:["vec3(0.21,0.055,0.38)","vec3(0.7,0.3,0.92)"]};
 // Finite, validated geometry only; no user strings in shader source.
 function flowFunction(path:FlowPath,index:number){
- const segments=flowSegments(path).map(s=>`{
+ const segments=flowSegments(path).map((s,i)=>{const ends=flowSpeedEnds(path,i);return `{
   vec2 a=vec2(${f(s.a.x)},${f(s.a.y)}),b=vec2(${f(s.b.x)},${f(s.b.y)});
   vec2 d=b-a; float len=length(d); vec2 u=d/max(len,0.00001);
   float t=clamp(dot(coord-a,u),0.0,len);
   vec2 offset=coord-a-u*t; float dist=dot(offset,offset);
-  if(dist<best){best=dist;result=vec3(${f(s.start)}+t,dot(coord-a,vec2(-u.y,u.x)),${f(s.speed/100)});}
- }`).join("\n");
+  if(dist<best){
+   best=dist;
+   float fraction=t/max(len,0.00001);
+   float speed=mix(${f(ends.start/100)},${f(s.speed/100)},smoothstep(0.0,0.25,fraction));
+   speed=mix(speed,${f(ends.end/100)},smoothstep(0.75,1.0,fraction));
+   result=vec3(${f(s.start)}+t,dot(coord-a,vec2(-u.y,u.x)),speed);
+  }
+ }`;}).join("\n");
  return `vec3 flowCoords${index}(vec2 coord){
   float best=1.0e30; vec3 result=vec3(0.0,0.0,1.0);
   ${segments}
@@ -29,13 +35,13 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
  if(!active.length&&!visibleEvent)return null;
  const masks=active.map((z,i)=>maskFunction("fxmask"+i,zoneStrokes(z),z.feather)).join("\n");
  const eventMask=visibleEvent?maskFunction("eventMask",eventZone?zoneStrokes(eventZone):null,eventZone?.feather??0):"";
- const enhanced=(fx:ZoneFx)=>!!fx.flow||!!fx.surface||fx.fluid==="ocean"||fx.fluid==="magicFluid";
- const declarations=active.map((z,i)=>"uniform vec4 fx"+i+";"+(enhanced(z.fx!)&&z.fx!.fluid!=="none"?"\nuniform vec4 surface"+i+";":"")).join("\n");
+ const enhanced=(fx:ZoneFx)=>!!fx.shore||!!fx.flow||!!fx.surface||fx.fluid==="ocean"||fx.fluid==="magicFluid";
+ const declarations=active.map((z,i)=>"uniform vec4 fx"+i+";"+(enhanced(z.fx!)&&z.fx!.fluid!=="none"?"\nuniform vec4 surface"+i+";":"")+(z.fx!.shore?"\nuniform vec4 shore"+i+";":"")).join("\n");
  const uniforms=active.flatMap((z,i)=>{const fx=z.fx!,angle=fx.direction*Math.PI/180;
   const base={name:"fx"+i,value:{x:fx.intensity/100,y:reduced?0:fx.speed/100,z:Math.sin(angle),w:-Math.cos(angle)}};
   if(!enhanced(fx)||fx.fluid==="none")return [base];
   const s=fx.surface??surfaceDefaults(fx.fluid);
-  return [base,{name:"surface"+i,value:{x:s.scale/100,y:s.waves/100,z:s.foam/100,w:0}}];
+  return [base,{name:"surface"+i,value:{x:s.scale/100,y:s.waves/100,z:s.foam/100,w:0}},...(fx.shore?[{name:"shore"+i,value:{x:fx.shore.width/100,y:fx.shore.foam/100,z:fx.shore.slow/100,w:0}}]:[])];
  });
  const flows=active.map((z,i)=>z.fx!.flow?flowFunction(z.fx!.flow,i):"").join("\n");
  const maskReads=active.map((_,i)=>"float m"+i+" = fxmask"+i+"(coord);").join("\n");
@@ -49,15 +55,25 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
    const crest=kind==="lava"?"vec3(1.0,0.74,0.25)":kind==="magicFluid"?"vec3(0.78,0.65,1.0)":"vec3(0.83,0.94,0.98)";
    const phase=kind==="ocean"?"p.x*3.1+sin(p.y*1.6)*0.85":kind==="waterfall"?"p.y*6.4+p.x*0.9":kind==="magicFluid"?"p.x*3.2+p.y*2.7+sin(p.y*2.0)":kind==="lava"?"p.x*1.8+p.y*2.2":"p.x*3.8+sin(p.y*2.1)*0.6";
    const opacity=kind==="lava"?"0.82":"0.55";
+   // Probe the same painted mask, not the underlying map. The low tier uses
+   // the existing feather only; higher tiers add at most four mask reads.
+   const shoreCode=z.fx!.shore?`float edge=0.0;
+    ${quality==="low"?`edge=clamp(4.0*m${i}*(1.0-m${i}),0.0,1.0);`:`float reach=max(unit,1.0)*shore${i}.x;
+    float inside=min(min(fxmask${i}(coord+vec2(reach,0.0)),fxmask${i}(coord-vec2(reach,0.0))),min(fxmask${i}(coord+vec2(0.0,reach)),fxmask${i}(coord-vec2(0.0,reach))));
+    edge=smoothstep(0.0,1.0,clamp(m${i}-inside,0.0,1.0));`}
+    localSpeed*=1.0-edge*shore${i}.z;`:"";
+   const shoreFoam=z.fx!.shore?`foam=max(foam,edge*shore${i}.y*(0.45+0.55*n));`:"";
    return `{float w=${weight(i,"fluid")}*fx${i}.x;
    if(w>0.001){
     vec2 dir=fx${i}.zw; vec2 p=coord/max(unit,1.0)/max(surface${i}.x,0.25);
     ${z.fx!.flow?`vec3 path=flowCoords${i}(coord); p=path.xy/max(unit,1.0)/max(surface${i}.x,0.25); float localSpeed=min(2.0,fx${i}.y*path.z);`:`p=vec2(dot(p,dir),dot(p,vec2(-dir.y,dir.x))); float localSpeed=fx${i}.y;`}
+    ${shoreCode}
     p-=${motion}*clock*localSpeed*0.5;
     float n=patternNoise(p*${stretch});
     float wave=0.5+0.5*sin(${phase}+n*1.8);
     float q=mix(n,wave,surface${i}.y*0.75);
     float foam=smoothstep(0.84,0.98,q)*surface${i}.z;
+    ${shoreFoam}
     float a=w*${opacity}*(0.6+0.4*q);
     vec3 col=mix(mix(${a},${b},q),${crest},foam);
     outColor+=vec4(col*a,a);

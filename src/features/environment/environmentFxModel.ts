@@ -5,7 +5,9 @@ export const FLUID_KINDS=["none","water","pool","waterfall","lava","smoke","heat
 export const FILTER_KINDS=["none","frost","sepia","arcane","gloom","toxic"] as const;
 export const EVENT_KINDS=["lightning","gust","magic","ash","mist"] as const;
 export type FluidSurface={scale:number;waves:number;foam:number};
-export type ZoneFx={fluid:typeof FLUID_KINDS[number];filter:typeof FILTER_KINDS[number];intensity:number;speed:number;direction:number;surface?:FluidSurface;weatherResponse?:number;flow?:FlowPath};
+export type FluidShore={width:number;foam:number;slow:number};
+export const defaultFluidShore=():FluidShore=>({width:25,foam:60,slow:35});
+export type ZoneFx={fluid:typeof FLUID_KINDS[number];filter:typeof FILTER_KINDS[number];intensity:number;speed:number;direction:number;surface?:FluidSurface;weatherResponse?:number;flow?:FlowPath;shore?:FluidShore};
 export type EnvironmentEvent={v:1;id:string;kind:typeof EVENT_KINDS[number];zoneId?:string;start:number;duration:number;intensity:number};
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isInteger(v)&&v>=min&&v<=max;
@@ -30,13 +32,19 @@ export function parseZoneFx(value:unknown):ZoneFx|null{
  if(value.weatherResponse!==undefined&&(!isWeatherWater(value.fluid)||!int(value.weatherResponse,0,100)))return null;
  const flow=value.flow===undefined?undefined:parseFlowPath(value.flow);
  if(flow===null||flow&&!supportsFlow(value.fluid))return null;
+ let shore:FluidShore|undefined;
+ if(value.shore!==undefined){
+  const s=value.shore;
+  if(!isLiquid(value.fluid)||!record(s)||!int(s.width,5,100)||!int(s.foam,0,100)||!int(s.slow,0,100))return null;
+  shore={width:s.width,foam:s.foam,slow:s.slow};
+ }
  let surface:FluidSurface|undefined;
  if(value.surface!==undefined){
   const s=value.surface;
   if(!isLiquid(value.fluid)||!record(s)||!int(s.scale,25,300)||!int(s.waves,0,100)||!int(s.foam,0,100))return null;
   surface={scale:s.scale,waves:s.waves,foam:s.foam};
  }
- return {fluid:value.fluid,filter:value.filter,intensity:value.intensity,speed:value.speed,direction:value.direction,...(surface?{surface}:{}),...(flow?{flow}:{}),...(typeof value.weatherResponse==="number"&&value.weatherResponse>0?{weatherResponse:value.weatherResponse}:{})};
+ return {fluid:value.fluid,filter:value.filter,intensity:value.intensity,speed:value.speed,direction:value.direction,...(surface?{surface}:{}),...(flow?{flow}:{}),...(shore?{shore}:{}),...(typeof value.weatherResponse==="number"&&value.weatherResponse>0?{weatherResponse:value.weatherResponse}:{})};
 }
 export function parseEvent(value:unknown):EnvironmentEvent|null{
  if(!record(value)||value.v!==1||typeof value.id!=="string"||!value.id.trim()||value.id.length>64||!oneOf(value.kind,EVENT_KINDS)||!int(value.start,0,Number.MAX_SAFE_INTEGER-60000)||!int(value.duration,3,60)||!int(value.intensity,0,100)||value.zoneId!==undefined&&(typeof value.zoneId!=="string"||!value.zoneId.trim()||value.zoneId.length>64))return null;
