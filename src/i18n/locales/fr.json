@@ -4187,5 +4187,8 @@
   "environment.events.scheduleDraft": "Programmer le brouillon",
   "environment.events.pending": "Programmations en attente",
   "environment.events.cancel": "Annuler la programmation",
-  "environment.events.cancelConfirm": "Annuler cette programmation sans interrompre une séquence déjà lancée ?"
+  "environment.events.cancelConfirm": "Annuler cette programmation sans interrompre une séquence déjà lancée ?",
+  "environment.context.eventTitle": "Événements contextuels",
+  "environment.context.eventHelp": "Déclenche une séquence copiée au début d’un contexte (priorité du haut vers le bas si plusieurs commencent ensemble). Aucun lancement lors du chargement ou de la modification des règles, ni si un événement est déjà actif ou si les effets sont en pause. Aucun remplacement ni mise en attente.",
+  "environment.context.eventCopied": "Séquence enregistrée (copie)"
 }

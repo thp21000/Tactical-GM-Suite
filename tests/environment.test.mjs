@@ -1462,3 +1462,33 @@ test("scheduled events skip blocked, stale and missing zone occurrences and neve
  assert.equal(eventDuration(event),16);
  assert.equal(planScheduledEvents(late.config,4425,false,()=>true),null);
 });
+
+import {planContextEvent,contextEventPlayback} from "../src/features/environment/contextAmbienceModel.ts";
+test("context event configuration validates independent copied sequences and tavern link",()=>{
+ const steps=[{kind:"mist",duration:15,intensity:60}],base={v:1,owner:"gm",revision:"r",slots:{}};
+ const config=parseContextConfig({...base,events:{bossIntro:steps}});
+ assert.deepEqual(config.events.bossIntro,steps);
+ assert.notEqual(config.events.bossIntro,steps);
+ assert.equal(parseContextConfig({...base,events:{unknown:steps}}),null);
+ assert.equal(parseContextConfig({...base,events:{combat:[]}}),null);
+ assert.equal(parseContextConfig({...base,events:{tavern:steps}}),null);
+ assert.ok(parseContextConfig({...base,tavernId:"t",events:{tavern:steps}}));
+ assert.deepEqual(parseContextConfig({...base,events:{}}),base);
+ assert.equal(contextEventPlayback(steps,"id",1000).duration,15);
+});
+test("context events consume simultaneous edges and do not replay on hydration or config edits",()=>{
+ const steps=[{kind:"mist",duration:15,intensity:60}],config={v:1,owner:"gm",revision:"r",slots:{},events:{bossIntro:steps,bossCombat:steps,combat:steps,bossVictory:steps,combatEnd:steps}};
+ const idle={combat:false,boss:false,introUntil:0,victoryUntil:0,combatEndUntil:0,tavern:false};
+ const fight={...idle,combat:true,boss:true,introUntil:2000};
+ const initial=planContextEvent(null,config,idle,1000);
+ assert.equal(initial.slot,undefined);
+ const start=planContextEvent(initial.state,config,fight,1100);
+ assert.equal(start.slot,"bossIntro");
+ assert.equal(planContextEvent(start.state,config,fight,1200).slot,undefined);
+ assert.equal(planContextEvent(start.state,config,fight,2100).slot,undefined);
+ assert.equal(planContextEvent(null,config,fight,1200).slot,undefined);
+ assert.equal(planContextEvent(start.state,{...config,revision:"new"},fight,1200).slot,undefined);
+ const end=planContextEvent(start.state,config,{...idle,victoryUntil:5000,combatEndUntil:5000},3000);
+ assert.equal(end.slot,"bossVictory");
+ assert.equal(planContextEvent(end.state,config,{...idle,victoryUntil:5000,combatEndUntil:5000},3500).slot,undefined);
+});

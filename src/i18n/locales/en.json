@@ -4187,5 +4187,8 @@
   "environment.events.scheduleDraft": "Schedule draft",
   "environment.events.pending": "Pending schedules",
   "environment.events.cancel": "Cancel schedule",
-  "environment.events.cancelConfirm": "Cancel this schedule without interrupting an already launched sequence?"
+  "environment.events.cancelConfirm": "Cancel this schedule without interrupting an already launched sequence?",
+  "environment.context.eventTitle": "Contextual events",
+  "environment.context.eventHelp": "Launch a copied sequence when a context begins (top-to-bottom priority when several begin together). No launch on loading or editing rules, while an event is active, or while effects are paused. No replacement or queue.",
+  "environment.context.eventCopied": "Saved sequence (copy)"
 }
