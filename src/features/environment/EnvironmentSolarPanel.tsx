@@ -8,6 +8,7 @@ import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEven
 import type {ClimatePreview} from "./calendarBridge";
 import {SOLAR_SCENE_KEY,emptySolar,parseSolar,deriveSolar,solarHours,updateSolarHours,type SolarScene} from "./solarModel";
 import {COLOR_GRADE_PRESETS,defaultColorGrade,parseColorGrade,type ColorGrade} from "./colorGradeModel";
+import {EnvironmentSolarCycleEditor} from "./EnvironmentSolarCycleEditor";
 import {writeSolar} from "./solarSceneService";
 const clock=(minute:number)=>String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
 export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrReadyState;gm:boolean;calendarEnabled:boolean;preview:ClimatePreview|null}){
@@ -80,6 +81,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
     <div className="core-ws-actions"><button type="button" disabled={busy} onClick={profile}>{t("environment.solar.saveProfile")}</button><button type="button" disabled={busy} onClick={()=>void save(old=>updateSolarHours(old,id,null))}>{t("environment.solar.resetProfile")}</button></div>
     <small>{t("environment.solar.limit")}</small>
     </EnvironmentDisclosure>
+    <EnvironmentSolarCycleEditor state={state} preview={preview} busy={busy} save={save}/>
     <EnvironmentDisclosure label={t("environment.grade.title")}>
      <p>{t("environment.grade.help")}</p>
      <label><input type="checkbox" checked={colorOn} onChange={e=>setColorOn(e.target.checked)}/> {t("environment.grade.enable")}</label>

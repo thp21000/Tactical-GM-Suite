@@ -7,7 +7,7 @@ export async function writeSolar(current:()=>boolean,change:(old:SolarScene)=>So
  const meta=await OBR.scene.getMetadata();if(!current())return null;
  const raw=meta[SOLAR_SCENE_KEY],next=change(parseSolar(raw));if(!next)return null;
  const value=parseSolar(next);
- if(value.mode!==next.mode||value.profiles.length!==next.profiles.length)throw Error("invalidSolar");
+ if(value.mode!==next.mode||value.profiles.length!==next.profiles.length||JSON.stringify(value.cycles??null)!==JSON.stringify(next.cycles??null))throw Error("invalidSolar");
  if(JSON.stringify(raw)===JSON.stringify(value))return value;
  if(await OBR.player.getRole()!=="GM"||!current())return null;
  const fresh=await OBR.scene.getMetadata();

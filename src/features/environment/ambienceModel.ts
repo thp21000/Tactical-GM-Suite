@@ -34,7 +34,7 @@ function parseStyle(x:unknown):ZoneStyle|null{
 export function parseAmbience(x:unknown):Ambience|null{
  if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.category!=="string"||!(AMBIENCE_CATEGORIES as readonly string[]).includes(x.category)||typeof x.followWeather!=="boolean"||typeof x.followSolar!=="boolean"||!["auto","bright","dim","dark"].includes(String(x.ambient)))return null;
  const weather=parseWeather(x.weather),solar=parseSolar(x.solar);
- if(!equalCanonical(weather,x.weather)||!equalCanonical(solar,x.solar)||weather.auto||solar.mode==="auto"||solar.owner||solar.grade||solar.profiles.some(p=>p.id!=="*"))return null;
+ if(!equalCanonical(weather,x.weather)||!equalCanonical(solar,x.solar)||weather.auto||solar.mode==="auto"||solar.owner||solar.grade||solar.profiles.some(p=>p.id!=="*")||solar.cycles?.some(p=>p.seasonId!==undefined||p.biomeId!==undefined))return null;
  const zoneStyle=x.zoneStyle===undefined?undefined:parseStyle(x.zoneStyle);if(zoneStyle===null)return null;
  return {id:x.id,name:x.name,category:x.category as AmbienceCategory,weather,solar,followWeather:x.followWeather,followSolar:x.followSolar,ambient:parseAmbient(x.ambient),...(zoneStyle?{zoneStyle}:{})};
 }
@@ -47,9 +47,9 @@ export function parseAmbienceLibrary(value:unknown):AmbienceLibrary{
  return result;
 }
 export function captureAmbience(id:string,name:string,category:AmbienceCategory,weather:WeatherScene,solar:SolarScene,ambient:RulesAmbient,zone?:EnvironmentZone):Ambience|null{
- const {owner:_owner,grade:_grade,...rest}=solar;
+ const {owner:_owner,grade:_grade,cycles,...rest}=solar;
  // Automatic settings are re-bound to the applying GM, never to the source room/player.
- const portableSolar:SolarScene={...rest,mode:solar.mode==="auto"?"manual":solar.mode,profiles:solar.profiles.filter(p=>p.id==="*")};
+ const portableSolar:SolarScene={...rest,mode:solar.mode==="auto"?"manual":solar.mode,profiles:solar.profiles.filter(p=>p.id==="*"),...(cycles?{cycles:cycles.filter(p=>p.seasonId===undefined&&p.biomeId===undefined)}:{})};
  return parseAmbience({id,name,category,weather:manualWeather(weather),solar:portableSolar,followWeather:!!weather.auto,followSolar:solar.mode==="auto",ambient,...(zone?{zoneStyle:zoneStyleOf(zone)}:{})});
 }
 export function applyAmbience(p:Ambience,owner:string,follow:boolean,zones:ZoneScene,targetId?:string){

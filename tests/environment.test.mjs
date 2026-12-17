@@ -1236,3 +1236,43 @@ test("zone color grade and atmospheric presets are portable",()=>{
  assert.deepEqual(captured.zoneStyle.colorGrade,zones.zones[0].colorGrade);
  assert.deepEqual(captured.zoneStyle.fx.atmosphere,zones.zones[0].fx.atmosphere);
 });
+
+import {defaultSolarCycle,parseSolarCycle,parseSolarCycles,selectSolarCycle,updateSolarCycles,advancedSolarGrade} from "../src/features/environment/solarCycleModel.ts";
+test("advanced solar cycles validate timing and stable scope priority",()=>{
+ const base=defaultSolarCycle(),season={...base,sunrise:7},biome={...base,sunrise:8},both={...base,sunrise:9};
+ const cycles=[{cycle:base},{seasonId:"s",cycle:season},{biomeId:"b",cycle:biome},{seasonId:"s",biomeId:"b",cycle:both}];
+ assert.deepEqual(parseSolarCycles(cycles),cycles);
+ assert.equal(selectSolarCycle(cycles,"s","b").sunrise,9);
+ assert.equal(selectSolarCycle(cycles,"other","b").sunrise,8);
+ assert.equal(selectSolarCycle(cycles,"s","other").sunrise,7);
+ assert.equal(selectSolarCycle(cycles).sunrise,6);
+ assert.equal(parseSolarCycles([...cycles,cycles[0]]),null);
+ assert.equal(parseSolarCycle({...base,sunrise:1,dawnMinutes:180}),null);
+ assert.equal(parseSolarCycle({...base,sunrise:11,sunset:13,dawnMinutes:180,duskMinutes:180}),null);
+ assert.equal(parseSolarCycle({...base,looks:{...base.looks,day:{brightness:101,tint:"#ffffff",saturation:100}}}),null);
+ assert.equal(updateSolarCycles(cycles,{seasonId:"s",biomeId:"b"},null).length,3);
+});
+test("advanced solar transitions remain continuous and preserve explicit rules phases",()=>{
+ const cycle={...defaultSolarCycle(),dawnMinutes:120,duskMinutes:90};
+ const at=h=>advancedSolarGrade(cycle,h,false,0,1);
+ assert.equal(at(3.99).phase,"night");
+ assert.equal(at(4).phase,"dawn");
+ assert.equal(at(6).phase,"day");
+ assert.equal(at(18).phase,"dusk");
+ assert.equal(at(19.5).phase,"night");
+ for(const h of [4,6,8,16.5,18,19.5])assert.ok(Math.abs(at(h-.00001).brightness-at(h+.00001).brightness)<=.01);
+ assert.equal(advancedSolarGrade(cycle,12,true,100,.5).brightness,.36);
+ assert.ok(advancedSolarGrade(cycle,0,false,100,1).brightness>at(0).brightness);
+ assert.ok(advancedSolarGrade(cycle,12,false,0,.5).brightness<at(12).brightness);
+ const state={...emptySolar(),mode:"manual",minute:270,cycles:[{cycle}]};
+ assert.equal(deriveSolar(state).phase,"dawn");
+ assert.equal(deriveSolar({...state,cycles:undefined}).phase,"night");
+});
+test("advanced cycles survive scene backup and strip calendar scopes from portable ambience",()=>{
+ const cycle=defaultSolarCycle(),state={...emptySolar(),mode:"auto",owner:"gm",cycles:[{cycle},{seasonId:"s",biomeId:"b",cycle:{...cycle,sunrise:8}}]};
+ assert.deepEqual(parseSolar(state),state);
+ assert.equal(deriveSolar(state,{absoluteDay:1,hour:7,minute:0,seasonId:"s",biomeId:"b"}).phase,"dawn");
+ assert.doesNotThrow(()=>validateEnvironmentScene({["fr.quentin.tactical-gm-suite/environment/solar"]:state},[]));
+ const captured=captureAmbience("cycle","Cycle","custom",emptyWeather(),state,"auto");
+ assert.deepEqual(captured.solar.cycles,[{cycle}]);
+});
