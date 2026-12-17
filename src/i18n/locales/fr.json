@@ -3945,5 +3945,14 @@
   "environment.profiles.compatFog": "Signal de brouillard",
   "environment.profiles.compatDetected": "Détecté",
   "environment.profiles.compatNotDetected": "Non détecté",
-  "environment.profiles.compatCaution": "Ces indicateurs concernent le client MJ. Ils ne permettent pas d’identifier Smoke & Spectre, de confirmer la vision d’un joueur ou de garantir que le rendu est actif. Aucune synchronisation automatique."
+  "environment.profiles.compatCaution": "Ces indicateurs concernent le client MJ. Ils ne permettent pas d’identifier Smoke & Spectre, de confirmer la vision d’un joueur ou de garantir que le rendu est actif. Aucune synchronisation automatique.",
+  "environment.fx.ocean": "Océan / mer",
+  "environment.fx.magicFluid": "Fluide magique",
+  "environment.fx.surfaceAdvanced": "Surface et ondulations",
+  "environment.fx.surfaceEnable": "Activer la texture enrichie",
+  "environment.fx.surfaceHelp": "Réglages décoratifs : échelle des motifs, amplitude visuelle des ondulations et reflets d’écume (ou crêtes lumineuses pour la lave et la magie). La direction et la vitesse restent communes à la zone. Aucun déplacement de token ni changement de règles.",
+  "environment.fx.surface.scale": "Échelle des motifs",
+  "environment.fx.surface.waves": "Ondulations",
+  "environment.fx.surface.foam": "Écume / crêtes lumineuses",
+  "environment.fx.surfaceReset": "Rétablir les réglages du fluide"
 }

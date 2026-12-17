@@ -3945,5 +3945,14 @@
   "environment.profiles.compatFog": "Fog signal",
   "environment.profiles.compatDetected": "Detected",
   "environment.profiles.compatNotDetected": "Not detected",
-  "environment.profiles.compatCaution": "These indicators concern the GM client. They do not identify Smoke & Spectre, confirm player sight or guarantee rendering is active. No automatic synchronization."
+  "environment.profiles.compatCaution": "These indicators concern the GM client. They do not identify Smoke & Spectre, confirm player sight or guarantee rendering is active. No automatic synchronization.",
+  "environment.fx.ocean": "Ocean / sea",
+  "environment.fx.magicFluid": "Magical fluid",
+  "environment.fx.surfaceAdvanced": "Surface and ripples",
+  "environment.fx.surfaceEnable": "Enable enhanced texture",
+  "environment.fx.surfaceHelp": "Decorative settings: pattern scale, visual ripple strength and foam highlights (or luminous crests for lava and magic). Direction and speed remain shared by the zone. No token movement or rules changes.",
+  "environment.fx.surface.scale": "Pattern scale",
+  "environment.fx.surface.waves": "Ripples",
+  "environment.fx.surface.foam": "Foam / luminous crests",
+  "environment.fx.surfaceReset": "Restore fluid defaults"
 }

@@ -895,3 +895,39 @@ test("compatibility status is conservative about unknown native data",()=>{
  assert.equal(visionCompatibilityStatus("external",clear,true).protected,true);
  assert.equal(visionCompatibilityStatus("auto",{...clear,lights:1},true).protected,true);
 });
+
+import {surfaceDefaults,isLiquid} from "../src/features/environment/environmentFxModel.ts";
+test("fluid surface settings preserve old records and validate bounds",()=>{
+ const old={...defaultZoneFx(),fluid:"water"};
+ assert.deepEqual(parseZoneFx(old),old);
+ const ocean={...old,fluid:"ocean",surface:surfaceDefaults("ocean")};
+ assert.deepEqual(parseZoneFx(ocean),ocean);
+ assert.equal(parseZoneFx({...ocean,surface:{scale:0,waves:50,foam:50}}),null);
+ assert.equal(parseZoneFx({...ocean,surface:{scale:100,waves:101,foam:50}}),null);
+ assert.equal(parseZoneFx({...ocean,surface:{scale:100,waves:0,foam:NaN}}),null);
+ assert.equal(parseZoneFx({...ocean,fluid:"smoke"}),null);
+ assert.equal(isLiquid("magicFluid"),true);
+ const zones=createZone(emptyZones(),"z","Ocean",{k:"rect",x:0,y:0,w:100,h:200});
+ zones.zones[0].fx=ocean;
+ assert.deepEqual(parseZones(zones),zones);
+});
+test("enhanced fluid shader has stable uniforms and respects reduced motion",()=>{
+ const zones=createZone(emptyZones(),"z","Ocean",{k:"rect",x:0,y:0,w:100,h:200});
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"ocean"};
+ const first=fxPlan(zones,null,"medium",false);
+ assert.match(first.shader,/uniform vec4 surface0/);
+ assert.match(first.shader,/float wave=/);
+ assert.match(first.shader,/float foam=/);
+ assert.doesNotMatch(first.shader,/uniform shader|scene\.eval/);
+ assert.deepEqual(first.uniforms[1].value,{x:1.8,y:.8,z:.55,w:0});
+ zones.zones[0].fx.surface={scale:50,waves:0,foam:100};
+ const second=fxPlan(zones,null,"medium",false);
+ assert.equal(first.shader,second.shader);
+ assert.deepEqual(second.uniforms[1].value,{x:.5,y:0,z:1,w:0});
+ assert.equal(fxPlan(zones,null,"medium",true).uniforms[0].value.y,0);
+ assert.equal(fxPlan(zones,null,"off",false),null);
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ assert.doesNotMatch(fxPlan(zones,null,"medium",false).shader,/uniform vec4 surface0/);
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"magicFluid"};
+ assert.match(fxPlan(zones,null,"medium",false).shader,/vec3\(0.78,0.65,1.0\)/);
+});
