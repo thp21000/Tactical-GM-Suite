@@ -1141,3 +1141,51 @@ test("custom zone overlay has validated color and independent opacity uniforms",
  assert.equal(a.shader,b.shader);
  assert.deepEqual(b.uniforms.find(u=>u.name==="overlay0").value,{x:1,y:1,z:1,w:.2});
 });
+
+import {blendColorGrade,colorTransitionMs} from "../src/features/environment/colorGradeModel.ts";
+import {defaultAtmosphere,parseAtmosphere} from "../src/features/environment/atmosphereModel.ts";
+test("grade transitions have neutral endpoints and bounded vignette",()=>{
+ const target={...defaultColorGrade(),brightness:80,tint:"#000000",strength:100,vignette:40,transitionMs:800};
+ assert.deepEqual(parseColorGrade(target),target);
+ assert.equal(parseColorGrade({...target,vignette:61}),null);
+ assert.equal(parseColorGrade({...target,transitionMs:2001}),null);
+ assert.equal(blendColorGrade(null,target,0),null);
+ assert.deepEqual(blendColorGrade(null,target,1),target);
+ const mid=blendColorGrade(null,target,.5);
+ assert.equal(mid.brightness,90);assert.equal(mid.vignette,20);assert.equal(mid.tint,"#808080");
+ assert.equal(colorTransitionMs(target,null),800);
+ assert.equal(colorTransitionMs(target,{...target,transitionMs:0}),0);
+ assert.equal(activeColorGrade(mid,true),null);
+ assert.equal(blendColorGrade(target,null,1),null);
+ assert.equal(colorGradeUniforms(target).find(u=>u.name==="colorVignette").value,.4);
+ assert.ok(activeColorGrade({...defaultColorGrade(),vignette:20},false));
+});
+test("independent atmosphere is validated and can render without fluid or filter",()=>{
+ const atmosphere=defaultAtmosphere("arcaneMist"),fx={...defaultZoneFx(),atmosphere};
+ assert.deepEqual(parseAtmosphere(atmosphere),atmosphere);
+ assert.equal(parseAtmosphere({...atmosphere,opacity:61}),null);
+ assert.equal(parseAtmosphere({...atmosphere,kind:"unknown"}),null);
+ assert.deepEqual(parseZoneFx(fx),fx);
+ const zones=createZone(emptyZones(),"z","Mist",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].fx=fx;
+ const plan=fxPlan(zones,null,"medium",false);
+ assert.match(plan.shader,/uniform vec4 atmosphereColor0/);
+ assert.match(plan.shader,/weight=m0\*fx0.x\*atmosphereColor0.w/);
+ assert.doesNotMatch(plan.shader,/uniform shader|scene\.eval/);
+ assert.deepEqual(parseZones(zones),zones);
+ assert.equal(fxPlan(zones,null,"medium",true).uniforms.find(u=>u.name==="atmosphereMotion0").value.x,0);
+ assert.equal(fxPlan(zones,null,"off",false),null);
+ const captured=captureAmbience("mist","Mist","magic",emptyWeather(),emptySolar(),"auto",zones.zones[0]);
+ assert.deepEqual(captured.zoneStyle.fx.atmosphere,atmosphere);
+});
+test("atmosphere can coexist with liquid and overlay and settings use uniforms",()=>{
+ const zones=createZone(emptyZones(),"z","Mist",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",filter:"frost",atmosphere:defaultAtmosphere("heatHaze")};
+ const a=fxPlan(zones,null,"medium",false);
+ assert.match(a.shader,/atmosphereColor0/);
+ assert.match(a.shader,/vec3\(0.5,0.78,1.0\)/);
+ zones.zones[0].fx.atmosphere.opacity=50;
+ const b=fxPlan(zones,null,"medium",false);
+ assert.equal(a.shader,b.shader);
+ assert.equal(b.uniforms.find(u=>u.name==="atmosphereColor0").value.w,.5);
+});

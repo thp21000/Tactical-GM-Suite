@@ -4016,5 +4016,17 @@
   "environment.grade.preset.dream": "Dreamlike",
   "environment.fx.custom": "Custom color",
   "environment.fx.filterColor": "Overlay color",
-  "environment.fx.filterOpacity": "Overlay opacity"
+  "environment.fx.filterOpacity": "Overlay opacity",
+  "environment.grade.vignette": "Vignette",
+  "environment.grade.transition": "Transition duration",
+  "environment.fx.atmosphereTitle": "Atmospheric effects",
+  "environment.fx.atmosphereKind": "Independent effect",
+  "environment.fx.atmosphereColor": "Color",
+  "environment.fx.atmosphere.arcaneMist": "Arcane mist",
+  "environment.fx.atmosphere.embers": "Floating embers",
+  "environment.fx.atmosphere.heatHaze": "Heat shimmer",
+  "environment.fx.atmosphere.opacity": "Opacity",
+  "environment.fx.atmosphere.speed": "Speed",
+  "environment.fx.atmosphere.scale": "Scale",
+  "environment.fx.atmosphereHelp": "Decorative effect independent of fluid and filter, clipped to painted zone. Bounded opacity and reduced motion respected. Shimmer does not distort the map image."
 }

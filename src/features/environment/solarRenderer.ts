@@ -25,7 +25,7 @@ uniform mat3 view;
 uniform float sun_bright;
 uniform vec3 sun_tint;
 uniform float sun_sat;
-${color?"uniform vec4 colorControls;\nuniform vec3 colorTint;":""}
+${color?"uniform vec4 colorControls;\nuniform vec3 colorTint;\nuniform float colorVignette;\nuniform vec2 size;":""}
 ${lighting.declarations}
 ${MASK_HELPERS}
 ${code}
@@ -44,7 +44,7 @@ half4 main(float2 coord) {
 ${overrides}
  graded += grade(rgb,sun_bright,sun_tint,sun_sat)*max(0.0,1.0-total);
  ${lighting.apply}
- ${color?"graded=finalColorGrade(graded);":""}
+ ${color?"graded=finalColorGrade(graded); vec2 uv=screen/max(size,vec2(1.0))-vec2(0.5); graded*=1.0-colorVignette*smoothstep(0.25,0.70,length(uv));":""}
  return half4(half3(clamp(graded,0.0,1.0))*base.a,base.a);
 }`;
 }

@@ -1,4 +1,4 @@
-export type ColorGrade={brightness:number;contrast:number;saturation:number;tint:string;strength:number};
+export type ColorGrade={brightness:number;contrast:number;saturation:number;tint:string;strength:number;vignette?:number;transitionMs?:number};
 export const defaultColorGrade=():ColorGrade=>({brightness:100,contrast:100,saturation:100,tint:"#ffffff",strength:0});
 const int=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isInteger(x)&&x>=min&&x<=max;
 export const validHex=(x:unknown):x is string=>typeof x==="string"&&/^#[0-9a-f]{6}$/.test(x);
@@ -6,14 +6,15 @@ export function parseColorGrade(raw:unknown):ColorGrade|null{
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
  const x=raw as Record<string,unknown>;
  if(!int(x.brightness,0,150)||!int(x.contrast,0,200)||!int(x.saturation,0,200)||!validHex(x.tint)||!int(x.strength,0,100))return null;
- return {brightness:x.brightness,contrast:x.contrast,saturation:x.saturation,tint:x.tint,strength:x.strength};
+ if(x.vignette!==undefined&&!int(x.vignette,0,60)||x.transitionMs!==undefined&&!int(x.transitionMs,0,2000))return null;
+ return {brightness:x.brightness,contrast:x.contrast,saturation:x.saturation,tint:x.tint,strength:x.strength,...(typeof x.vignette==="number"?{vignette:x.vignette}:{}),...(typeof x.transitionMs==="number"?{transitionMs:x.transitionMs}:{})};
 }
 export function activeColorGrade(grade:ColorGrade|undefined,protectedMode:boolean):ColorGrade|null{
- return !protectedMode&&grade&&(grade.brightness!==100||grade.contrast!==100||grade.saturation!==100||grade.strength>0&&grade.tint!=="#ffffff")?grade:null;
+ return !protectedMode&&grade&&(grade.brightness!==100||grade.contrast!==100||grade.saturation!==100||grade.strength>0&&grade.tint!=="#ffffff"||(grade.vignette??0)>0)?grade:null;
 }
 export function colorChannels(hex:string){return {x:parseInt(hex.slice(1,3),16)/255,y:parseInt(hex.slice(3,5),16)/255,z:parseInt(hex.slice(5,7),16)/255};}
 export function colorGradeUniforms(g:ColorGrade){
- return [{name:"colorControls",value:{x:g.brightness/100,y:g.contrast/100,z:g.saturation/100,w:g.strength/100}},{name:"colorTint",value:colorChannels(g.tint)}];
+ return [{name:"colorControls",value:{x:g.brightness/100,y:g.contrast/100,z:g.saturation/100,w:g.strength/100}},{name:"colorTint",value:colorChannels(g.tint)},{name:"colorVignette",value:(g.vignette??0)/100}];
 }
 export const COLOR_GRADE_PRESETS:readonly {id:string;grade:ColorGrade}[]=[
  {id:"neutral",grade:defaultColorGrade()},
@@ -23,6 +24,18 @@ export const COLOR_GRADE_PRESETS:readonly {id:string;grade:ColorGrade}[]=[
  {id:"monochrome",grade:{brightness:100,contrast:120,saturation:0,tint:"#ffffff",strength:0}},
  {id:"dream",grade:{brightness:110,contrast:75,saturation:85,tint:"#ead0ff",strength:35}}
 ];
+export function colorTransitionMs(from:ColorGrade|null,to:ColorGrade|null){return to?.transitionMs??from?.transitionMs??1200;}
+// Intermediate frames are local uniforms only. Blend effective tint (the
+// actual multiplicative RGB) to avoid a double fade of tint and strength.
+export function blendColorGrade(from:ColorGrade|null,to:ColorGrade|null,t:number):ColorGrade|null{
+ if(t<=0)return from;if(t>=1)return to;
+ const a=from??defaultColorGrade(),b=to??defaultColorGrade(),p=t*t*(3-2*t);
+ const mix=(x:number,y:number)=>x+(y-x)*p;
+ const effective=(g:ColorGrade)=>{const c=colorChannels(g.tint);return [c.x,c.y,c.z].map(x=>1+(x-1)*g.strength/100);};
+ const ac=effective(a),bc=effective(b);
+ const tint="#"+ac.map((x,i)=>Math.round(mix(x,bc[i])*255).toString(16).padStart(2,"0")).join("");
+ return {brightness:mix(a.brightness,b.brightness),contrast:mix(a.contrast,b.contrast),saturation:mix(a.saturation,b.saturation),tint,strength:100,vignette:mix(a.vignette??0,b.vignette??0),transitionMs:colorTransitionMs(from,to)};
+}
 export const COLOR_GRADE_SHADER=`vec3 finalColorGrade(vec3 rgb){
  vec3 c=mix(vec3(dot(rgb,vec3(0.299,0.587,0.114))),rgb,colorControls.z);
  c=(c-vec3(0.5))*colorControls.y+vec3(0.5);

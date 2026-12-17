@@ -86,7 +86,9 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
      {colorOn&&<>
       <label>{t("environment.grade.preset")}<select value="" onChange={e=>{const p=COLOR_GRADE_PRESETS.find(x=>x.id===e.target.value);if(p)setColorDraft({...p.grade});}}><option value="">{t("environment.grade.choose")}</option>{COLOR_GRADE_PRESETS.map(p=><option key={p.id} value={p.id}>{t("environment.grade.preset."+p.id)}</option>)}</select></label>
       {(["brightness","contrast","saturation","strength"] as const).map(key=><label key={key}>{t("environment.grade."+key)} <input type="range" min={0} max={key==="brightness"?150:key==="strength"?100:200} step={5} value={colorDraft[key]} onChange={e=>setColorDraft(old=>({...old,[key]:e.target.valueAsNumber}))}/> {colorDraft[key]}%</label>)}
-      <label>{t("environment.grade.tint")} <input type="color" value={colorDraft.tint} onChange={e=>setColorDraft(old=>({...old,tint:e.target.value}))}/></label>
+      <label>{t("environment.grade.vignette")} <input type="range" min={0} max={60} step={5} value={colorDraft.vignette??0} onChange={e=>setColorDraft(old=>({...old,vignette:e.target.valueAsNumber}))}/> {colorDraft.vignette??0}%</label>
+     <label>{t("environment.grade.transition")} <input type="range" min={0} max={2000} step={200} value={colorDraft.transitionMs??1200} onChange={e=>setColorDraft(old=>({...old,transitionMs:e.target.valueAsNumber}))}/> {((colorDraft.transitionMs??1200)/1000).toFixed(1)} s</label>
+     <label>{t("environment.grade.tint")} <input type="color" value={colorDraft.tint} onChange={e=>setColorDraft(old=>({...old,tint:e.target.value}))}/></label>
      </>}
      <button type="button" className="env-primary" disabled={busy} onClick={()=>void save(old=>({...old,colorGrade:colorOn?parseColorGrade(colorDraft)??undefined:undefined}))}><Check size={14}/>{t("environment.grade.apply")}</button>
      <small>{t("environment.grade.protected")}</small>

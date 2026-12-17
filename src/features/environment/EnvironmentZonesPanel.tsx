@@ -13,6 +13,7 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,emptyZones,parseZones,parseZone,moveZone,type ZoneScene,type EnvironmentZone,type ZoneWeather,type ZoneLight,type ZoneRuleLight,type ZoneDarkness} from "./zoneModel";
 import {defaultZoneFx,FLUID_KINDS,FILTER_KINDS,isLiquid,isWeatherWater,supportsFlow,surfaceDefaults,defaultFluidShore,type FluidSurface,type FluidShore,type FluidAppearance,type ZoneFx} from "./environmentFxModel";
+import {ATMOSPHERE_KINDS,defaultAtmosphere,type AtmosphereKind} from "./atmosphereModel";
 import {FLUID_PRESETS,applyFluidPreset,defaultFluidAppearance} from "./fluidPresets";
 import {flowFromBrush,reverseFlow,parseFlowPath} from "./fluidFlowModel";
 import {writeZones} from "./zoneSceneService";
@@ -99,7 +100,15 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
      <label>{fxLabel("fluid")} <select value={draft.fx?.fluid??"none"} onChange={e=>{const fluid=e.target.value as ZoneFx["fluid"];patchFx({fluid,surface:undefined,weatherResponse:undefined,flow:undefined,shore:undefined,appearance:undefined});}}>{FLUID_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
      <label>{fxLabel("filter")} <select value={draft.fx?.filter??"none"} onChange={e=>{const filter=e.target.value as ZoneFx["filter"];patchFx({filter,filterStyle:filter==="custom"?{color:"#7090b0",opacity:30}:undefined});}}>{FILTER_KINDS.map(k=><option key={k} value={k}>{fxLabel(k)}</option>)}</select></label>
      {draft.fx?.filterStyle&&<><label>{fxLabel("filterColor")} <input type="color" value={draft.fx.filterStyle.color} onChange={e=>patchFx({filterStyle:{...draft.fx!.filterStyle!,color:e.target.value}})}/></label><label>{fxLabel("filterOpacity")} <input type="range" min={0} max={100} step={5} value={draft.fx.filterStyle.opacity} onChange={e=>patchFx({filterStyle:{...draft.fx!.filterStyle!,opacity:e.target.valueAsNumber}})}/> {draft.fx.filterStyle.opacity}%</label></>}
-     {draft.fx&&(draft.fx.fluid!=="none"||draft.fx.filter!=="none")&&<>
+     <EnvironmentDisclosure label={fxLabel("atmosphereTitle")}>
+      <label>{fxLabel("atmosphereKind")} <select value={draft.fx?.atmosphere?.kind??""} onChange={e=>patchFx({atmosphere:e.target.value?defaultAtmosphere(e.target.value as AtmosphereKind):undefined})}><option value="">{fxLabel("none")}</option>{ATMOSPHERE_KINDS.map(k=><option key={k} value={k}>{fxLabel("atmosphere."+k)}</option>)}</select></label>
+      {draft.fx?.atmosphere&&<>
+       <label>{fxLabel("atmosphereColor")} <input type="color" value={draft.fx.atmosphere.color} onChange={e=>patchFx({atmosphere:{...draft.fx!.atmosphere!,color:e.target.value}})}/></label>
+       {(["opacity","speed","scale"] as const).map(key=><label key={key}>{fxLabel("atmosphere."+key)} <input type="range" min={key==="scale"?25:0} max={key==="scale"?300:key==="opacity"?60:100} step={5} value={draft.fx!.atmosphere![key]} onChange={e=>patchFx({atmosphere:{...draft.fx!.atmosphere!,[key]:e.target.valueAsNumber}})}/> {draft.fx!.atmosphere![key]}%</label>)}
+      </>}
+      <small>{fxLabel("atmosphereHelp")}</small>
+     </EnvironmentDisclosure>
+     {draft.fx&&(draft.fx.fluid!=="none"||draft.fx.filter!=="none"||!!draft.fx.atmosphere)&&<>
       <label>{fxLabel("intensity")} <input type="range" min={0} max={100} value={draft.fx.intensity} onChange={e=>patchFx({intensity:e.target.valueAsNumber})}/> {draft.fx.intensity}%</label>
       {draft.fx.fluid!=="none"&&<><label>{fxLabel("speed")} <input type="range" min={0} max={200} value={draft.fx.speed} onChange={e=>patchFx({speed:e.target.valueAsNumber})}/> {draft.fx.speed}%</label>
       <label>{fxLabel("direction")} <input type="number" min={0} max={359} step={1} value={Number.isFinite(draft.fx.direction)?draft.fx.direction:""} onChange={e=>patchFx({direction:e.target.valueAsNumber})}/></label>

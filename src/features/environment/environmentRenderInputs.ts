@@ -9,7 +9,7 @@ import {deriveSolar} from "./solarModel.ts";
 export const weatherMaskGeometryKey=(zones:ZoneScene)=>JSON.stringify(zones.zones.filter(z=>z.enabled&&z.weather!=="inherit").map(z=>[z.shape,z.operations??[],z.feather]));
 export const weatherZoneKey=(zones:ZoneScene)=>JSON.stringify(zones.zones.filter(z=>z.enabled&&z.weather!=="inherit").map(z=>[z.shape,z.operations??[],z.feather,z.weather,z.weatherProfile]));
 export const solarZoneKey=(zones:ZoneScene)=>JSON.stringify(zones.zones.filter(z=>z.enabled&&z.light!=="inherit").map(z=>[z.shape,z.operations??[],z.feather,z.light]));
-export const fxZoneKey=(zones:ZoneScene)=>JSON.stringify(zones.zones.filter(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none")).map(z=>[z.shape,z.operations??[],z.feather,z.fx]));
+export const fxZoneKey=(zones:ZoneScene)=>JSON.stringify(zones.zones.filter(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"||!!z.fx.atmosphere)).map(z=>[z.shape,z.operations??[],z.feather,z.fx]));
 export const gradeKey=(grade:SolarGrade|null)=>JSON.stringify(grade&&[grade.brightness,grade.tint,grade.saturation]);
 export const weatherFrameKey=(frame:WeatherRenderFrame)=>JSON.stringify(frame);
 export const lightGeometryKey=(lights:ResolvedLight[])=>JSON.stringify(lights.map(l=>[l.segments,l.clipZone?[l.clipZone.shape,l.clipZone.operations??[],l.clipZone.feather]:null,l.emitter?.points??null]));

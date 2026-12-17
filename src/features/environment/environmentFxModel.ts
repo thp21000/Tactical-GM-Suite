@@ -1,3 +1,4 @@
+import {parseAtmosphere,type Atmosphere} from "./atmosphereModel.ts";
 import {validHex} from "./colorGradeModel.ts";
 import {parseFlowPath,type FlowPath} from "./fluidFlowModel.ts";
 export const FX_EVENT_KEY="fr.quentin.tactical-gm-suite/environment/event";
@@ -9,7 +10,7 @@ export type FluidSurface={scale:number;waves:number;foam:number};
 export type FluidShore={width:number;foam:number;slow:number};
 export const defaultFluidShore=():FluidShore=>({width:25,foam:60,slow:35});
 export type FluidAppearance={base:string;highlight:string;crest:string;depth:number;opacity:number};
-export type ZoneFx={fluid:typeof FLUID_KINDS[number];filter:typeof FILTER_KINDS[number];intensity:number;speed:number;direction:number;surface?:FluidSurface;weatherResponse?:number;flow?:FlowPath;shore?:FluidShore;appearance?:FluidAppearance;filterStyle?:{color:string;opacity:number}};
+export type ZoneFx={fluid:typeof FLUID_KINDS[number];filter:typeof FILTER_KINDS[number];intensity:number;speed:number;direction:number;surface?:FluidSurface;weatherResponse?:number;flow?:FlowPath;shore?:FluidShore;appearance?:FluidAppearance;filterStyle?:{color:string;opacity:number};atmosphere?:Atmosphere};
 export type EnvironmentEvent={v:1;id:string;kind:typeof EVENT_KINDS[number];zoneId?:string;start:number;duration:number;intensity:number};
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isInteger(v)&&v>=min&&v<=max;
@@ -31,6 +32,7 @@ export function surfaceDefaults(kind:ZoneFx["fluid"]):FluidSurface{
 }
 export function parseZoneFx(value:unknown):ZoneFx|null{
  if(!record(value)||!oneOf(value.fluid,FLUID_KINDS)||!oneOf(value.filter,FILTER_KINDS)||!int(value.intensity,0,100)||!int(value.speed,0,200)||!int(value.direction,0,359))return null;
+ const atmosphere=value.atmosphere===undefined?undefined:parseAtmosphere(value.atmosphere);if(atmosphere===null)return null;
  let filterStyle:ZoneFx["filterStyle"];
  if(value.filterStyle!==undefined){const s=value.filterStyle;if(value.filter==="none"||!record(s)||!validHex(s.color)||!int(s.opacity,0,100))return null;filterStyle={color:s.color,opacity:s.opacity};}
  if(value.filter==="custom"&&!filterStyle)return null;
@@ -55,7 +57,7 @@ export function parseZoneFx(value:unknown):ZoneFx|null{
   if(!isLiquid(value.fluid)||!record(s)||!int(s.scale,25,300)||!int(s.waves,0,100)||!int(s.foam,0,100))return null;
   surface={scale:s.scale,waves:s.waves,foam:s.foam};
  }
- return {fluid:value.fluid,filter:value.filter,intensity:value.intensity,speed:value.speed,direction:value.direction,...(surface?{surface}:{}),...(flow?{flow}:{}),...(shore?{shore}:{}),...(appearance?{appearance}:{}),...(filterStyle?{filterStyle}:{}),...(typeof value.weatherResponse==="number"&&value.weatherResponse>0?{weatherResponse:value.weatherResponse}:{})};
+ return {fluid:value.fluid,filter:value.filter,intensity:value.intensity,speed:value.speed,direction:value.direction,...(surface?{surface}:{}),...(flow?{flow}:{}),...(shore?{shore}:{}),...(appearance?{appearance}:{}),...(filterStyle?{filterStyle}:{}),...(atmosphere?{atmosphere}:{}),...(typeof value.weatherResponse==="number"&&value.weatherResponse>0?{weatherResponse:value.weatherResponse}:{})};
 }
 export function parseEvent(value:unknown):EnvironmentEvent|null{
  if(!record(value)||value.v!==1||typeof value.id!=="string"||!value.id.trim()||value.id.length>64||!oneOf(value.kind,EVENT_KINDS)||!int(value.start,0,Number.MAX_SAFE_INTEGER-60000)||!int(value.duration,3,60)||!int(value.intensity,0,100)||value.zoneId!==undefined&&(typeof value.zoneId!=="string"||!value.zoneId.trim()||value.zoneId.length>64))return null;

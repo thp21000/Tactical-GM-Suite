@@ -1,6 +1,7 @@
 import {MASK_HELPERS,maskFunction} from "./vendor/tempest/render/mask.ts";
 import {zoneStrokes,type ZoneScene} from "./zoneModel.ts";
 import {surfaceDefaults,type EnvironmentEvent,type ZoneFx} from "./environmentFxModel.ts";
+import {atmosphereUniforms,atmosphereShader} from "./atmosphereModel.ts";
 import {colorChannels} from "./colorGradeModel.ts";
 import {fluidColorUniform} from "./fluidPresets.ts";
 import {flowSegments,flowSpeedEnds,type FlowPath} from "./fluidFlowModel.ts";
@@ -31,20 +32,21 @@ function flowFunction(path:FlowPath,index:number){
  }`;
 }
 export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:WeatherQuality,reduced:boolean){
- const active=quality==="off"?[]:zones.zones.filter(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"));
+ const active=quality==="off"?[]:zones.zones.filter(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"||!!z.fx.atmosphere));
  const eventZone=event?.zoneId?zones.zones.find(z=>z.id===event.zoneId&&z.enabled):undefined;
  const visibleEvent=quality!=="off"&&!reduced&&event&&(!event.zoneId||eventZone)?event:null;
  if(!active.length&&!visibleEvent)return null;
  const masks=active.map((z,i)=>maskFunction("fxmask"+i,zoneStrokes(z),z.feather)).join("\n");
  const eventMask=visibleEvent?maskFunction("eventMask",eventZone?zoneStrokes(eventZone):null,eventZone?.feather??0):"";
  const enhanced=(fx:ZoneFx)=>!!fx.appearance||!!fx.shore||!!fx.flow||!!fx.surface||fx.fluid==="ocean"||fx.fluid==="magicFluid";
- const declarations=active.map((z,i)=>"uniform vec4 fx"+i+";"+(enhanced(z.fx!)&&z.fx!.fluid!=="none"?"\nuniform vec4 surface"+i+";":"")+(z.fx!.shore?"\nuniform vec4 shore"+i+";":"")+(z.fx!.appearance?"\nuniform vec4 baseColor"+i+";\nuniform vec4 highlightColor"+i+";\nuniform vec4 crestColor"+i+";":"")+(z.fx!.filterStyle?"\nuniform vec4 overlay"+i+";":"")).join("\n");
+ const declarations=active.map((z,i)=>"uniform vec4 fx"+i+";"+(enhanced(z.fx!)&&z.fx!.fluid!=="none"?"\nuniform vec4 surface"+i+";":"")+(z.fx!.shore?"\nuniform vec4 shore"+i+";":"")+(z.fx!.appearance?"\nuniform vec4 baseColor"+i+";\nuniform vec4 highlightColor"+i+";\nuniform vec4 crestColor"+i+";":"")+(z.fx!.filterStyle?"\nuniform vec4 overlay"+i+";":"")+(z.fx!.atmosphere?"\nuniform vec4 atmosphereColor"+i+";\nuniform vec2 atmosphereMotion"+i+";":"")).join("\n");
  const uniforms=active.flatMap((z,i)=>{const fx=z.fx!,angle=fx.direction*Math.PI/180;
   const base={name:"fx"+i,value:{x:fx.intensity/100,y:reduced?0:fx.speed/100,z:Math.sin(angle),w:-Math.cos(angle)}};
   const overlay=fx.filterStyle?[{name:"overlay"+i,value:{...colorChannels(fx.filterStyle.color),w:fx.filterStyle.opacity/100}}]:[];
-  if(!enhanced(fx)||fx.fluid==="none")return [base,...overlay];
+  const atmosphere=fx.atmosphere?atmosphereUniforms(fx.atmosphere,i,reduced):[];
+  if(!enhanced(fx)||fx.fluid==="none")return [base,...overlay,...atmosphere];
   const s=fx.surface??surfaceDefaults(fx.fluid);
-  return [base,...overlay,{name:"surface"+i,value:{x:s.scale/100,y:s.waves/100,z:s.foam/100,w:0}},...(fx.shore?[{name:"shore"+i,value:{x:fx.shore.width/100,y:fx.shore.foam/100,z:fx.shore.slow/100,w:0}}]:[]),...(fx.appearance?[{name:"baseColor"+i,value:fluidColorUniform(fx.appearance.base,fx.appearance.depth/100)},{name:"highlightColor"+i,value:fluidColorUniform(fx.appearance.highlight,fx.appearance.opacity/100)},{name:"crestColor"+i,value:fluidColorUniform(fx.appearance.crest,0)}]:[])];
+  return [base,...overlay,...atmosphere,{name:"surface"+i,value:{x:s.scale/100,y:s.waves/100,z:s.foam/100,w:0}},...(fx.shore?[{name:"shore"+i,value:{x:fx.shore.width/100,y:fx.shore.foam/100,z:fx.shore.slow/100,w:0}}]:[]),...(fx.appearance?[{name:"baseColor"+i,value:fluidColorUniform(fx.appearance.base,fx.appearance.depth/100)},{name:"highlightColor"+i,value:fluidColorUniform(fx.appearance.highlight,fx.appearance.opacity/100)},{name:"crestColor"+i,value:fluidColorUniform(fx.appearance.crest,0)}]:[])];
  });
  const flows=active.map((z,i)=>z.fx!.flow?flowFunction(z.fx!.flow,i):"").join("\n");
  const maskReads=active.map((_,i)=>"float m"+i+" = fxmask"+i+"(coord);").join("\n");
@@ -106,6 +108,7 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
   const opacity=fx.filterStyle?`overlay${i}.w`:"0.30";
   return `{float a=${weight(i,"filter")}*fx${i}.x*${opacity}; vec4 c=vec4(${tint}*a,a); outColor=c+outColor*(1.0-a);}`;
  }).join("\n");
+ const atmosphereCode=active.map((z,i)=>z.fx!.atmosphere?atmosphereShader(z.fx!.atmosphere,i,"m"+i+active.slice(i+1).map((next,j)=>next.fx!.atmosphere?" * (1.0-m"+(i+j+1)+")":"").join("")):"").join("\n");
  const ev=visibleEvent?`{float a=eventMask(coord)*eventAlpha*${visibleEvent.kind==="lightning"?"0.18":"0.32"};${visibleEvent.kind==="lightning"?"":"a *= 0.35+0.65*patternNoise(coord/max(unit,1.0)-vec2(clock*0.35,clock*0.15));"} vec4 c=vec4(${eventColors[visibleEvent.kind]}*a,a);outColor=c+outColor*(1.0-a);}`:"";
  const shader=`uniform float time;
 uniform float unit;
@@ -124,6 +127,7 @@ half4 main(float2 coord){
  ${maskReads}
  ${fluidCode}
  ${filterCode}
+ ${atmosphereCode}
  ${ev}
  return half4(clamp(outColor,0.0,1.0));
 }`;

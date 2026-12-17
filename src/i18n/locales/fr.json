@@ -4016,5 +4016,17 @@
   "environment.grade.preset.dream": "Onirique",
   "environment.fx.custom": "Couleur personnalisée",
   "environment.fx.filterColor": "Couleur du voile",
-  "environment.fx.filterOpacity": "Opacité du voile"
+  "environment.fx.filterOpacity": "Opacité du voile",
+  "environment.grade.vignette": "Vignettage",
+  "environment.grade.transition": "Durée de transition",
+  "environment.fx.atmosphereTitle": "Effets atmosphériques",
+  "environment.fx.atmosphereKind": "Effet indépendant",
+  "environment.fx.atmosphereColor": "Couleur",
+  "environment.fx.atmosphere.arcaneMist": "Brume arcanique",
+  "environment.fx.atmosphere.embers": "Braises flottantes",
+  "environment.fx.atmosphere.heatHaze": "Miroitement de chaleur",
+  "environment.fx.atmosphere.opacity": "Opacité",
+  "environment.fx.atmosphere.speed": "Vitesse",
+  "environment.fx.atmosphere.scale": "Échelle",
+  "environment.fx.atmosphereHelp": "Effet décoratif indépendant du fluide et du filtre, limité à la zone peinte. Opacité plafonnée, réduction des mouvements respectée. Le miroitement ne déforme pas l’image de la carte."
 }
