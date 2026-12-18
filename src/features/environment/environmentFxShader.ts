@@ -8,6 +8,7 @@ import {colorChannels} from "./colorGradeModel.ts";
 import {fluidColorUniform} from "./fluidPresets.ts";
 import {networkSegments,nearestNetworkPath} from "./fluidNetworkModel.ts";
 import {waterSurfaceShader} from "./waterSurfaceModel.ts";
+import {aquaticMaterialShader} from "./aquaticMaterialModel.ts";
 import type {FlowPath} from "./fluidFlowModel.ts";
 import {fluidPolygonOffsets,polygonAreaRadius} from "./fluidPolygonModel.ts";
 import {parseFluidFeatures,rockTangent,type FluidFeature} from "./fluidFeatureModel.ts";
@@ -182,8 +183,10 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
     ${rocks[i]?"localSpeed*=rock.w;":""}
     ${water?`// Travel-coordinate mapping uses a common clock, rather than multiplying
     // cumulative elapsed time by a varying per-segment speed.
+    ${kind==="pool"?`vec2 basinPoint=mod(p,16.0); float basinTime=mod(time*fx${i}.y*0.5/max(surface${i}.x,0.25),16.0);`:""}
     p=mod(p-mod(${motion}*(time*fx${i}.y*0.5/max(surface${i}.x,0.25)),16.0),16.0);
     vec4 waterLook=waterSurface(p,surface${i}.y,surface${i}.z,localSpeed*0.5);
+    ${kind==="pool"?`waterLook=poolMaterial(basinPoint,basinTime,surface${i}.y,surface${i}.z,localSpeed*0.5,waterLook);`:`waterLook=riverMaterial(p,surface${i}.y,surface${i}.z,localSpeed*0.5,waterLook);`}
     float n=waterLook.w;
     float q=waterLook.x;`:`p-=${motion}*clock*localSpeed*0.5;
     float n=patternNoise(p*${stretch});
@@ -237,6 +240,7 @@ float hashFx(vec2 p){return fract(sin(dot(mod(p,1024.0),vec2(12.9898,78.233)))*4
 float noiseFx(vec2 p){vec2 i=floor(p);vec2 v=fract(p);v=v*v*(3.0-2.0*v);return mix(mix(hashFx(i),hashFx(i+vec2(1.0,0.0)),v.x),mix(hashFx(i+vec2(0.0,1.0)),hashFx(i+vec2(1.0,1.0)),v.x),v.y);}
 float patternNoise(vec2 p){return ${quality==="low"?"noiseFx(p)":"0.65*noiseFx(p)+0.35*noiseFx(p*2.4+vec2(7.0,3.0))"};}
 ${active.some(z=>realisticWater(z.fx!))?waterSurfaceShader(quality==="high"):""}
+${aquaticMaterialShader(quality!=="low"&&active.some(z=>z.fx!.fluid==="water"),quality!=="low"&&active.some(z=>z.fx!.fluid==="pool"))}
 half4 main(float2 coord){
  float clock=mod(time,1000.0);
  vec4 outColor=vec4(0.0);

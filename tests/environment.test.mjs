@@ -2734,3 +2734,51 @@ test("side handle selection and drags preserve links, clamp width and avoid a gr
  assert.ok(next);assert.deepEqual(next.zones[0].fx.branches[0],changed);
  assert.deepEqual(next.zones[0].shape,z.shape);
 });
+
+import {riverMaterialSample,poolMaterialSample,aquaticMaterialShader} from "../src/features/environment/aquaticMaterialModel.ts";
+test("river streaks and basin interference are distinct periodic bounded surface refinements",()=>{
+ let changed=0,distinct=0,animated=0;
+ for(let i=0;i<80;i++){
+  const p={x:i*.193,y:i*.347},base=waterSurfaceSample(p,.8,.8,.9,true);
+  const river=riverMaterialSample(p,.8,.8,.9,base),pool=poolMaterialSample(p,1.25,.8,.8,.9,base);
+  const quiet=riverMaterialSample(p,.8,.8,0,base);
+  assert.deepEqual(quiet,base);
+  const shifted={x:p.x+16,y:p.y-16};
+  const r2=riverMaterialSample(shifted,.8,.8,.9,base),p2=poolMaterialSample(shifted,17.25,.8,.8,.9,base);
+  for(const key of ["shade","foam","reflection","noise"]){
+   assert.ok(Number.isFinite(river[key])&&river[key]>=0&&river[key]<=1);
+   assert.ok(Number.isFinite(pool[key])&&pool[key]>=0&&pool[key]<=1);
+   assert.ok(Math.abs(river[key]-r2[key])<1e-10);
+   assert.ok(Math.abs(pool[key]-p2[key])<1e-10);
+  }
+  assert.ok(river.foam>=base.foam);
+  assert.equal(riverMaterialSample(p,.8,0,.9,{...base,foam:0}).foam,0);
+  assert.equal(poolMaterialSample(p,1,.8,0,.9,{...base,foam:0}).foam,0);
+  if(river.foam>base.foam+1e-8)changed++;
+  if(Math.abs(river.shade-pool.shade)>1e-5)distinct++;
+  if(Math.abs(pool.shade-poolMaterialSample(p,2.25,.8,.8,.9,base).shade)>1e-5)animated++;
+ }
+ assert.ok(changed>0&&distinct>0&&animated>0);
+ assert.equal(riverMaterialSample({x:NaN,y:0},1,1,1,{shade:.2,foam:.1,reflection:.1,noise:.5}),null);
+ assert.equal(aquaticMaterialShader(false,false),"");
+});
+test("specialized aquatic shader helpers are scene-specific, preserve mask and reduced motion",()=>{
+ const scene=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:300,h:300});
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"water",flow:{p:[20,100,200,100],speeds:[150]}};
+ for(const quality of ["medium","high"]){
+  const plan=fxPlan(scene,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/vec4 riverMaterial/);assert.match(packed.shader,/waterLook=riverMaterial\(p,/);
+  assert.doesNotMatch(packed.shader,/vec4 poolMaterial/);
+  assert.match(packed.shader,/float travelCoord=/);assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.doesNotMatch(packed.shader,/scene\.eval|uniform shader|uniform vec4/);
+ }
+ assert.equal(fxPlan(scene,null,"high",true).uniforms[0].value.y,0);
+ assert.doesNotMatch(fxPlan(scene,null,"low",false).shader,/riverMaterial|poolMaterial/);
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"pool"};
+ const pool=fxPlan(scene,null,"medium",false);
+ assert.match(pool.shader,/vec4 poolMaterial/);assert.match(pool.shader,/waterLook=poolMaterial\(basinPoint,basinTime,/);
+ assert.doesNotMatch(pool.shader,/vec4 riverMaterial/);
+ assert.equal(fxPlan(scene,null,"medium",true).uniforms[0].value.y,0);
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"lava"};
+ assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/riverMaterial|poolMaterial/);
+});

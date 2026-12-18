@@ -174,3 +174,6 @@ Configurer un profil 50–100–200 % sur le tronc et des valeurs différentes s
 
 ### Phase 19D.3B — 0.6.57
 En mode édition du courant et des bras, vérifier rubans, losanges, glissement des deux côtés, limites 25/300 %, zoom, virage serré, annulation et undo/redo, raccordement, sortie vue jeu et changement de scène/rôle/cible. Vérifier aperçu du panneau et absence de modification de la zone peinte. Les guides sont symboliques, une courbe très serrée peut se chevaucher ; aucun test SDK réel effectué.
+
+### Phase 19E.1 — 0.6.58
+Comparer un ruisseau et des rapides avec même tracé et des vitesses locales distinctes, puis un lac calme et un marais : vérifier filaments d’écume, ondulations croisées, vitesse nulle, vagues/écume à zéro, réponse météo, masques et obstacles, rendu moyen/haut, chemin bas inchangé et absence de nouveaux canaux. Contrôler F5 et plusieurs clients ; aucune recette visuelle réelle effectuée.
