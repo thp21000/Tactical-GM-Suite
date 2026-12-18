@@ -129,3 +129,6 @@ Sélectionner une zone liquide avec points existants, ouvrir Modifier sur la car
 
 ### Phase 18C.3 — 0.6.41
 Sur zone liquide compatible, tracer 2 à 9 points dans l'ordre du courant, vérifier aperçu, annulation et retrait du dernier point, validation, refus hors zone et doublons, remplacement explicite Maj+Entrée, vitesse 100 %, conflit, undo/redo et changement de scène/rôle/cible. Les segments peuvent traverser des trous mais le liquide demeure masqué ; ce chemin n'ajoute pas de liquide. Aucun test Owlbear réel effectué.
+
+### Phase 18C.4 — 0.6.42
+Sur parcours enregistré, ouvrir mode Modifier le courant. Vérifier poignées et flèches même contours globaux off, déplacer sommet sans perdre vitesses, sélectionner carré/Entrée, +/- par 5, sélectionner rond/Suppr, R, Échap, undo/redo. Contrôler 2–9 points, limites 25–200, refus hors zone, conflits, changement de rôle/scène/cible et nettoyage. Fusion de segments par moyenne pondérée, pas de physique. Aucun test Owlbear réel effectué.

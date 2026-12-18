@@ -4598,5 +4598,8 @@
   "environment.zones.flowReplace": "Un parcours existe déjà : Maj + Entrée le remplace et réinitialise les vitesses de segments à 100 %.",
   "environment.zones.flowUnavailable": "Sélectionnez une zone active d’eau courante, cascade, lave ou fluide magique.",
   "environment.zones.flowPointLimit": "Point refusé : maximum neuf points, coordonnées valides et points consécutifs distincts.",
-  "environment.zones.flowInvalid": "Parcours invalide : au moins deux points, tous dans la zone peinte et hors des trous. Corrigez le tracé avant de valider."
+  "environment.zones.flowInvalid": "Parcours invalide : au moins deux points, tous dans la zone peinte et hors des trous. Corrigez le tracé avant de valider.",
+  "environment.zones.flowEdit": "Modifier le courant",
+  "environment.zones.flowEditOpen": "Modifier le courant sur la carte",
+  "environment.zones.flowEditHelp": "Choisissez Modifier le courant. Glissez les ronds pour déplacer les points ; sélectionnez un carré puis Entrée pour insérer un point, + / − pour changer sa vitesse de 5 %. Sélectionnez un rond puis Suppr pour le retirer. R inverse le courant, Échap annule, Ctrl+Z/Y annule/rétablit. Les vitesses détaillées restent dans les paramètres."
 }

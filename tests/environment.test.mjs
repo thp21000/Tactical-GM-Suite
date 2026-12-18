@@ -2158,3 +2158,30 @@ test("direct map flow respects point limits, painted zone and explicit replaceme
  const reverse=writeMapFlow(next,next.zones[0],[...points].reverse(),true);
  assert.deepEqual(reverse.zones[0].fx.flow.p,[150,100,50,80,10,20]);
 });
+
+import {editableFlow,flowHandles,hitFlowHandle,moveFlowVertex,insertFlowVertex,removeFlowVertex,adjustFlowSpeed,editMapFlow} from "../src/features/environment/flowMapToolModel.ts";
+test("flow editing keeps segment speeds and validates geometry and snapshot",()=>{
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ const path={p:[10,20,50,20,130,20],speeds:[50,150]};
+ state.zones[0].fx={...defaultZoneFx(),fluid:"water",flow:path};
+ const z=state.zones[0];
+ assert.equal(flowHandles(path).length,5);
+ assert.equal(hitFlowHandle(path,{x:30,y:20},5).kind,"segment");
+ assert.equal(hitFlowHandle(path,{x:50,y:20},5).kind,"vertex");
+ assert.equal(hitFlowHandle(path,{x:0,y:0},5),null);
+ assert.deepEqual(moveFlowVertex(z,path,1,{x:50,y:40}),{p:[10,20,50,40,130,20],speeds:[50,150]});
+ assert.equal(moveFlowVertex(z,path,1,{x:10,y:20}),null);
+ assert.equal(moveFlowVertex(z,path,1,{x:201,y:20}),null);
+ assert.deepEqual(insertFlowVertex(z,path,1,{x:90,y:20}),{p:[10,20,50,20,90,20,130,20],speeds:[50,150,150]});
+ assert.deepEqual(removeFlowVertex(z,path,1),{p:[10,20,130,20],speeds:[117]});
+ assert.deepEqual(removeFlowVertex(z,path,0),{p:[50,20,130,20],speeds:[150]});
+ assert.equal(removeFlowVertex(z,{p:[10,20,50,20],speeds:[50]},0),null);
+ assert.deepEqual(adjustFlowSpeed(z,path,1,100).speeds,[50,200]);
+ assert.deepEqual(adjustFlowSpeed(z,path,0,-100).speeds,[25,150]);
+ assert.equal(insertFlowVertex(z,{p:Array.from({length:9},(_,i)=>[i*10,20]).flat(),speeds:Array(8).fill(100)},0,{x:5,y:20}),null);
+ const next=editMapFlow(state,z,reverseFlow(path));
+ assert.deepEqual(next.zones[0].fx.flow,{p:[130,20,50,20,10,20],speeds:[150,50]});
+ assert.equal(editMapFlow(next,z,path),null);
+ assert.deepEqual(state.zones[0].fx.flow,path);
+ assert.equal(editableFlow({...z,enabled:false}),undefined);
+});

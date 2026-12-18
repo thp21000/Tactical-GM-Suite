@@ -2,6 +2,7 @@ import {FLUID_MAP_KINDS,FLUID_MAP_COLORS,canPlaceFluidFeature,appendMapFluidFeat
 import type {FluidFeature} from "./fluidFeatureModel";
 import {appendFlowPoint,canDrawFlow,mapFlowPath,writeMapFlow} from "./flowMapToolModel";
 import {MAX_FLOW_SEGMENTS} from "./fluidFlowModel";
+import {createFlowHandleController} from "./flowHandleTool";
 import {createFluidHandleController} from "./fluidHandleTool";
 import {createZoneVertexController} from "./zoneVertexTool";
 import {zoneToolKey} from "./zoneToolSettings";
@@ -175,6 +176,7 @@ export function setupEnvironmentZoneTool(){
   };
   const vertices=createZoneVertexController({tool:TOOL,valid:()=>valid(epoch,OBR.room.id),scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>valid(scene,room);},cleanupScope:()=>{const scene=epoch,room=OBR.room.id;return ()=>scene===epoch&&room===OBR.room.id;},notify,record:(before,after)=>history.record(before,after),travel});
   const fluidHandles=createFluidHandleController({tool:TOOL,valid:()=>valid(epoch,OBR.room.id),scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>valid(scene,room);},cleanupScope:()=>{const scene=epoch,room=OBR.room.id;return ()=>scene===epoch&&room===OBR.room.id;},notify,record:(before,after)=>history.record(before,after),travel,enqueue});
+  const flowHandles=createFlowHandleController({tool:TOOL,valid:()=>valid(epoch,OBR.room.id),scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>valid(scene,room);},cleanupScope:()=>{const scene=epoch,room=OBR.room.id;return ()=>scene===epoch&&room===OBR.room.id;},notify,record:(before,after)=>history.record(before,after),travel,enqueue});
   const outline=()=>{
    const ticket=++outlineTicket;
    enqueue(async()=>{
@@ -206,7 +208,7 @@ export function setupEnvironmentZoneTool(){
     if(current())outlineSignature=signature;
    });
   };
-  const remove=async()=>{await vertices.remove();await fluidHandles.remove();await OBR.tool.removeMode(TOOL+"/flow-draw").catch(()=>undefined);for(const action of actions)await OBR.tool.removeAction(TOOL+"/"+action).catch(()=>undefined);for(const kind of FLUID_MAP_KINDS)await OBR.tool.removeMode(TOOL+"/fluid-"+kind).catch(()=>undefined);for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
+  const remove=async()=>{await vertices.remove();await fluidHandles.remove();await flowHandles.remove();await OBR.tool.removeMode(TOOL+"/flow-draw").catch(()=>undefined);for(const action of actions)await OBR.tool.removeAction(TOOL+"/"+action).catch(()=>undefined);for(const kind of FLUID_MAP_KINDS)await OBR.tool.removeMode(TOOL+"/fluid-"+kind).catch(()=>undefined);for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
   const refresh=()=>{
    cancel();outline();
    enqueue(async()=>{
@@ -253,6 +255,7 @@ export function setupEnvironmentZoneTool(){
      });
      await vertices.register(icon("vertices"),tr("vertices"));
      await fluidHandles.register(icon("fluid-edit"),tr("fluidEdit"));
+     await flowHandles.register(icon("flow-edit"),tr("flowEdit"));
      await OBR.tool.createMode({id:TOOL+"/flow-draw",icons:[{icon:icon("flow-draw"),label:tr("flowDraw"),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
       onActivate(){if(valid(epoch,OBR.room.id))notify("flowDrawHelp");},onDeactivate:cancelFlow,
       onToolClick(_,event){flowClick(event.pointerPosition);return false;},
@@ -273,10 +276,10 @@ export function setupEnvironmentZoneTool(){
    });
   };
   OBR.tool.onToolChange(id=>{if(id!==TOOL)cancelFlow();});
-  subscribeSceneReady(()=>{epoch++;history.clear();cancel();vertices.stop();fluidHandles.stop();outlineSignature="";outline();});
+  subscribeSceneReady(()=>{epoch++;history.clear();cancel();vertices.stop();fluidHandles.stop();flowHandles.stop();outlineSignature="";outline();});
   let seen="";
   subscribeSceneMetadata(meta=>{const sig=JSON.stringify(meta[ZONE_SCENE_KEY]??null);if(sig!==seen){seen=sig;outline();}});
-  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;history.clear();vertices.stop();fluidHandles.stop();refresh();}});
+  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;history.clear();vertices.stop();fluidHandles.stop();flowHandles.stop();refresh();}});
   void OBR.player.getRole().then(next=>{if(role===undefined){role=next;refresh();}}).catch(console.warn);
   window.addEventListener("storage",event=>{if(event.key===LOCAL_ZONE_OUTLINES)outline();else if(event.key===zoneToolKey(OBR.room.id)){cancel();outline();}else if(event.key===STORAGE_KEYS.PREFERENCES||event.key===null)refresh();});
   refresh();
