@@ -1,0 +1,39 @@
+import type {EnvironmentZone} from "./zoneModel.ts";
+import {zoneOperations} from "./zoneModel.ts";
+import {canPlaceFluidFeature,editableFluidFeatures} from "./fluidMapToolModel.ts";
+import {canDrawFlow,editableFlow} from "./flowMapToolModel.ts";
+export const ZONE_TOOL_ID="fr.quentin.tactical-gm-suite/environment/zoneTool";
+export const ZONE_PALETTE=[
+ {id:"geometry",modes:["rect","circle","poly","brush","erase","vertices"]},
+ {id:"fluids",modes:["fluid-source","fluid-rock","fluid-mask","fluid-edit"]},
+ {id:"flow",modes:["flow-draw","flow-edit"]}
+] as const;
+export type ZonePaletteMode=typeof ZONE_PALETTE[number]["modes"][number];
+export const zoneModeId=(mode:ZonePaletteMode)=>ZONE_TOOL_ID+"/"+mode;
+export const zoneModeLabel=(mode:ZonePaletteMode)=>mode==="fluid-edit"?"fluidEdit":mode==="flow-draw"?"flowDraw":mode==="flow-edit"?"flowEdit":mode;
+export function paletteModeOf(id:string|undefined):ZonePaletteMode|undefined{
+ return ZONE_PALETTE.flatMap(g=>[...g.modes]).find(m=>zoneModeId(m)===id);
+}
+export function paletteModeAvailable(mode:ZonePaletteMode,target:string,zone:EnvironmentZone|undefined){
+ if(target&&zone?.id!==target)return false;
+ switch(mode){
+  case "rect":case "circle":case "poly":case "brush":return true;
+  case "erase":return !!zone;
+  case "vertices":return !!zone&&zoneOperations(zone).some(op=>op.shape.k==="poly");
+  case "fluid-source":case "fluid-rock":case "fluid-mask":return canPlaceFluidFeature(zone);
+  case "fluid-edit":return editableFluidFeatures(zone).length>0;
+  case "flow-draw":return canDrawFlow(zone);
+  case "flow-edit":return !!editableFlow(zone);
+ }
+}
+export function paletteModeHelp(mode:ZonePaletteMode){
+ switch(mode){
+  case "poly":return "polygonHelp";
+  case "vertices":return "vertexHelp";
+  case "fluid-source":case "fluid-rock":case "fluid-mask":return "fluidDragHelp";
+  case "fluid-edit":return "fluidEditHelp";
+  case "flow-draw":return "flowDrawHelp";
+  case "flow-edit":return "flowEditHelp";
+  default:return "paletteDrag";
+ }
+}

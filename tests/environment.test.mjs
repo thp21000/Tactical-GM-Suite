@@ -2236,3 +2236,27 @@ test("persistent map anchors follow only valid poses of the controlling GM",()=>
  assert.equal(setMapAnchor(paused,paused.zones[0],null).zones[0].mapAnchor,undefined);
  assert.equal(anchorPoseSignature(new Set(["map"]),[moved,{...pose,id:"other"}]),anchorPoseSignature(new Set(["map"]),[moved]));
 });
+
+import {ZONE_PALETTE,zoneModeId,paletteModeOf,paletteModeAvailable} from "../src/features/environment/zonePaletteModel.ts";
+test("graphic palette has unique mode ids and only enables compatible saved targets",()=>{
+ const modes=ZONE_PALETTE.flatMap(g=>g.modes);
+ assert.equal(modes.length,12);assert.equal(new Set(modes).size,12);
+ for(const mode of modes)assert.equal(paletteModeOf(zoneModeId(mode)),mode);
+ assert.equal(paletteModeOf("foreign"),undefined);
+ assert.equal(paletteModeAvailable("rect","",undefined),true);
+ assert.equal(paletteModeAvailable("erase","",undefined),false);
+ assert.equal(paletteModeAvailable("rect","missing",undefined),false);
+ const z=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200}).zones[0];
+ z.fx={...defaultZoneFx(),fluid:"water"};
+ assert.equal(paletteModeAvailable("fluid-source","z",z),true);
+ assert.equal(paletteModeAvailable("fluid-edit","z",z),false);
+ assert.equal(paletteModeAvailable("flow-draw","z",z),true);
+ assert.equal(paletteModeAvailable("flow-edit","z",z),false);
+ assert.equal(paletteModeAvailable("vertices","z",z),false);
+ z.fx.flow={p:[10,20,50,20],speeds:[100]};
+ z.fx.features=[{kind:"source",x:20,y:20,r:10,strength:65}];
+ assert.equal(paletteModeAvailable("flow-edit","z",z),true);
+ assert.equal(paletteModeAvailable("fluid-edit","z",z),true);
+ assert.equal(paletteModeAvailable("flow-draw","z",{...z,enabled:false}),false);
+ assert.equal(paletteModeAvailable("fluid-source","z",{...z,enabled:false}),false);
+});

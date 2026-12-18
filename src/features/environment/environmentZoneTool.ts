@@ -1,3 +1,4 @@
+import {ZONE_TOOL_ID} from "./zonePaletteModel";
 import {FLUID_MAP_KINDS,FLUID_MAP_COLORS,canPlaceFluidFeature,appendMapFluidFeature} from "./fluidMapToolModel";
 import type {FluidFeature} from "./fluidFeatureModel";
 import {appendFlowPoint,canDrawFlow,mapFlowPath,writeMapFlow} from "./flowMapToolModel";
@@ -15,7 +16,7 @@ import {subscribePlayerChange,subscribeSceneReady,subscribeSceneMetadata} from "
 import {translate} from "../../i18n/translate";
 import {createZone,appendZoneOperation,makeBrush,zoneOperations,makeDragShape,makePolygon,MAX_VERTICES,ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,parseZones,type ZonePoint,type PaintedShape,type ZoneScene,type EnvironmentZone} from "./zoneModel";
 import {writeZones} from "./zoneSceneService";
-const TOOL="fr.quentin.tactical-gm-suite/environment/zoneTool",OUTLINE=TOOL+"/outline";
+const TOOL=ZONE_TOOL_ID,OUTLINE=TOOL+"/outline";
 const modes=["rect","circle","poly","brush","erase"] as const;
 const actions=["undo","redo"] as const;
 type Mode=typeof modes[number];
@@ -245,6 +246,7 @@ export function setupEnvironmentZoneTool(){
        }
       });
      }
+     await vertices.register(icon("vertices"),tr("vertices"));
      for(const kind of FLUID_MAP_KINDS)await OBR.tool.createMode({id:TOOL+"/fluid-"+kind,icons:[{icon:icon("fluid-"+kind),label:tr("fluid-"+kind),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
       onActivate(){if(valid(epoch,OBR.room.id))notify("fluidDragHelp");},onDeactivate:cancelFluid,
       onToolDragStart(_,event){startFluid(kind,event.pointerPosition);},
@@ -253,9 +255,7 @@ export function setupEnvironmentZoneTool(){
       onToolDragCancel:cancelFluid,
       onKeyDown(_,event){if(event.repeat)return;if(event.key==="Escape"){cancelFluid();notify("cancelled");}else if(!fluid&&(event.ctrlKey||event.metaKey)&&["z","y"].includes(event.key.toLowerCase()))travel(event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo");}
      });
-     await vertices.register(icon("vertices"),tr("vertices"));
      await fluidHandles.register(icon("fluid-edit"),tr("fluidEdit"));
-     await flowHandles.register(icon("flow-edit"),tr("flowEdit"));
      await OBR.tool.createMode({id:TOOL+"/flow-draw",icons:[{icon:icon("flow-draw"),label:tr("flowDraw"),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
       onActivate(){if(valid(epoch,OBR.room.id))notify("flowDrawHelp");},onDeactivate:cancelFlow,
       onToolClick(_,event){flowClick(event.pointerPosition);return false;},
@@ -270,6 +270,7 @@ export function setupEnvironmentZoneTool(){
        else if(key==="backspace"){if(d.points.length>1){d.points.pop();d.hover=d.points[d.points.length-1];showFlow(d);}else cancelFlow();}
       }
      });
+     await flowHandles.register(icon("flow-edit"),tr("flowEdit"));
      for(const action of actions)await OBR.tool.createAction({id:TOOL+"/"+action,icons:[{icon:icon(action),label:tr(action),filter:{activeTools:[TOOL],roles:["GM"]}}],onClick(){if(valid(epoch,OBR.room.id))travel(action);}});
      registered=signature;
     }catch(error){await remove();throw error;}

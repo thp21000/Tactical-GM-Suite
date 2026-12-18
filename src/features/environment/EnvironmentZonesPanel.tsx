@@ -1,7 +1,7 @@
 import {EnvironmentMapAlignment} from "./EnvironmentMapAlignment";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
-import {canDrawFlow} from "./flowMapToolModel";
-import {canPlaceFluidFeature} from "./fluidMapToolModel";
+import {EnvironmentZonePalette} from "./EnvironmentZonePalette";
+import {ZONE_TOOL_ID,zoneModeId,paletteModeAvailable,type ZonePaletteMode} from "./zonePaletteModel";
 import {EnvironmentFluidFeatures} from "./EnvironmentFluidFeatures";
 import {EditorTabs,EditorGroup,EditorActions} from "./EnvironmentEditorUi";
 import {EnvironmentWeatherPicker} from "./EnvironmentWeatherPicker";
@@ -34,7 +34,8 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [outlines,setOutlines]=useState(()=>localStorage.getItem(LOCAL_ZONE_OUTLINES)==="1");
  const [tool,setTool]=useState<ZoneToolSettings>(defaultZoneTool),[operation,setOperation]=useState(0);
- const generation=useRef(0),saved=useRef(""),editBase=useRef<EnvironmentZone|null>(null);
+ const generation=useRef(0),saved=useRef(""),editBase=useRef<EnvironmentZone|null>(null),paletteRef=useRef<HTMLDivElement>(null),activation=useRef(0);
+ const [activating,setActivating]=useState(false);
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
   let active=true,revision=0;
@@ -49,7 +50,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
     if(sig!==saved.current){saved.current=sig;setState(next);}
    }catch{if(active)setStatus("failed");}
   };
-  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setState(emptyZones());editBase.current=null;setDraft(null);setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{generation.current++;activation.current++;setActivating(false);saved.current="";setReady(false);setState(emptyZones());editBase.current=null;setDraft(null);setStatus("");void refresh();});
   const offMeta=subscribeSceneMetadata(()=>void refresh());
   void refresh();return()=>{active=false;generation.current++;offReady();offMeta();};
  },[obr.isAvailable,obr.isReady]);
@@ -76,23 +77,31 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
   void save(old=>old.zones.some(z=>z.id===edited.id&&JSON.stringify(z)===JSON.stringify(original))?{...old,zones:old.zones.map(z=>z.id===edited.id?edited:z)}:null);
  };
  const changeTool=(change:Partial<ZoneToolSettings>)=>{try{const next={...tool,...change};if(!next.target)next.erase=false;writeZoneTool(OBR.room.id,next);setTool(next);}catch{setStatus("failed");}};
- const openTool=async(target?:string)=>{
-  const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
-  try{if(!ready||await OBR.player.getRole()!=="GM"||!current())return;
-   if(target){const next={...tool,target,erase:false};writeZoneTool(room,next);setTool(next);}
-   await OBR.tool.activateTool("fr.quentin.tactical-gm-suite/environment/zoneTool");
-  }catch{if(current())setStatus("failed");}
+ const openTool=async(mode:ZonePaletteMode)=>{
+  if(!ready||busy||activating||!paletteModeAvailable(mode,tool.target,state.zones.find(z=>z.id===tool.target)))return;
+  const ticket=++activation.current,scene=generation.current,room=OBR.room.id,current=()=>ticket===activation.current&&scene===generation.current&&room===OBR.room.id;
+  setActivating(true);setStatus("");
+  try{
+   if(await OBR.player.getRole()!=="GM"||!current())return;
+   const next={...tool,erase:mode==="erase"?false:mode==="rect"||mode==="circle"||mode==="poly"||mode==="brush"?!!tool.target&&tool.erase:false};
+   // Always save the target first; avoid redundant storage events when switching modes.
+   if(JSON.stringify(readZoneTool(room))!==JSON.stringify(next))writeZoneTool(room,next);
+   setTool(next);
+   if(await OBR.tool.getActiveTool()!==ZONE_TOOL_ID){if(!current())return;await OBR.tool.activateTool(ZONE_TOOL_ID);}
+   if(!current())return;await OBR.tool.activateMode(ZONE_TOOL_ID,zoneModeId(mode));
+  }catch{if(current())setStatus("failed");}finally{if(current())setActivating(false);}
  };
+ const chooseZone=(id:string)=>{changeTool({target:id,erase:false});paletteRef.current?.scrollIntoView({block:"start"});};
  const toggleOutline=(checked:boolean)=>{try{localStorage.setItem(LOCAL_ZONE_OUTLINES,checked?"1":"0");setOutlines(checked);}catch{setStatus("failed");}};
  const dirty=!!draft&&!!editBase.current&&JSON.stringify(draft)!==JSON.stringify(editBase.current);
- useEnvironmentDraft(dirty,busy);
+ useEnvironmentDraft(dirty,busy||activating);
  const cancelEdit=()=>{if(busy||dirty&&!window.confirm(t("environment.ui.discardNavigation")))return;editBase.current=null;setDraft(null);};
  return <section className="core-ws-surface core-ws-section">
   <h2><Layers size={19} aria-hidden="true"/>{tr("title")}</h2>
   {!draft&&<p>{tr("help")}</p>}
   {!draft&&<label><input type="checkbox" checked={outlines} onChange={event=>toggleOutline(event.target.checked)}/> {tr("bounds")}</label>}
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
-   {!draft&&<><div className="env-item"><strong>{tr("drawTarget")}</strong><label>{tr("drawTarget")}<select value={tool.target} onChange={e=>changeTool({target:e.target.value})}><option value="">{tr("newZone")}</option>{state.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{tool.target&&!state.zones.some(z=>z.id===tool.target)&&<option value={tool.target}>{tr("missingTarget")}</option>}</select></label><label><input type="checkbox" checked={tool.erase} disabled={!tool.target} onChange={e=>changeTool({erase:e.target.checked})}/>{tr("erase")}</label><label>{tr("brushRadius")} ({tool.radius} {t("environment.lights.grid")})<input type="range" min={.1} max={4} step={.1} value={tool.radius} onChange={e=>changeTool({radius:e.target.valueAsNumber})}/></label><button type="button" className="env-primary" disabled={busy} onClick={()=>void openTool()}><MousePointer2 size={14}/>{tr("openTool")}</button><small>{tr("drawHelp")}</small></div>
+   {!draft&&<><div ref={paletteRef}><EnvironmentZonePalette state={state} tool={tool} busy={busy||activating} change={changeTool} activate={mode=>void openTool(mode)}/></div>
    <EnvironmentDisclosure label={t("environment.ui.details")}><small>{tr("weatherGroups")} : {localWeatherGroups(state.zones).length}/{MAX_LOCAL_WEATHER_GROUPS}</small></EnvironmentDisclosure>
    {!state.zones.length&&<p>{tr("empty")}</p>}</>}
    {draft&&!state.zones.some(z=>z.id===draft.id)&&<div className="env-item"><p role="status">{tr("conflict")}</p><button type="button" onClick={cancelEdit}>{t("environment.editor.back")}</button></div>}
@@ -196,16 +205,16 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
       {zoneOperations(draft)[operation]?.shape.k==="poly"&&(()=>{const shape=zoneOperations(draft)[operation].shape;if(shape.k!=="poly")return null;return <div className="env-item">{Array.from({length:shape.p.length/2},(_,i)=><div className="core-ws-actions" key={i}><small>{i+1}</small>{([0,1] as const).map(axis=><label key={axis}>{axis===0?"X":"Y"}<input type="number" step={.1} value={shape.p[i*2+axis]} onChange={e=>{const n=e.target.valueAsNumber;if(!Number.isFinite(n))return;const p=[...shape.p];p[i*2+axis]=n;const updated={k:"poly" as const,p};if(operation===0)patch({shape:updated});else patch({operations:draft.operations!.map((op,j)=>j===operation-1?{...op,shape:updated}:op)});}}/></label>)}</div>)}</div>;})()}
      </EditorGroup>
      <EditorActions busy={busy} onSave={commit} onCancel={cancelEdit}/>
-    </>:<div className="core-ws-actions">
-     <button type="button" disabled={busy} onClick={()=>void openTool(zone.id)}><MousePointer2 size={14}/>{tr("drawHere")}</button>
-     {zone.fx&&isLiquid(zone.fx.fluid)&&<div className="env-item"><button type="button" disabled={busy||!canPlaceFluidFeature(zone)} onClick={()=>void openTool(zone.id)}><MousePointer2 size={14}/>{tr("fluidMapOpen")}</button>{!!zone.fx.features?.length&&<button type="button" disabled={busy||!zone.enabled} onClick={()=>void openTool(zone.id)}><Pencil size={14}/>{tr("fluidEditOpen")}</button>}<small>{tr("fluidMapHelp")} · {zone.fx.features?.length??0}/4</small>{!!zone.fx.features?.length&&<small>{tr("fluidEditHelp")}</small>}</div>}
-     {canDrawFlow(zone)&&<div className="env-item"><button type="button" disabled={busy} onClick={()=>void openTool(zone.id)}><MousePointer2 size={14}/>{tr("flowMapOpen")}</button><small>{tr("flowDrawHelp")}</small>{zone.fx?.flow&&<><button type="button" disabled={busy} onClick={()=>void openTool(zone.id)}><Pencil size={14}/>{tr("flowEditOpen")}</button><small>{tr("flowEditHelp")}</small><small>{tr("flowReplace")}</small></>}</div>}
-     <EnvironmentMapAlignment zone={zone} disabled={busy}/>
-     <button type="button" disabled={busy} onClick={()=>{editBase.current=zone;setOperation(0);setEditorTab("general");setDraft({...zone});setStatus("");}}><Pencil size={14}/>{t("environment.lights.edit")}</button>
+    </>:<>
+     <div className="core-ws-actions">
+      <button type="button" disabled={busy||activating} aria-pressed={tool.target===zone.id} onClick={()=>chooseZone(zone.id)}><MousePointer2 size={14}/>{tr(tool.target===zone.id?"paletteSelected":"paletteChooseZone")}</button>
+     <button type="button" disabled={busy||activating} onClick={()=>{editBase.current=zone;setOperation(0);setEditorTab("general");setDraft({...zone});setStatus("");}}><Pencil size={14}/>{t("environment.lights.edit")}</button>
      <button type="button" disabled={busy||i===0} className="core-ws-icon-button" aria-label={tr("up")} title={tr("up")} onClick={()=>void save(old=>moveZone(old,zone.id,-1))}><ArrowUp size={14}/></button>
      <button type="button" disabled={busy||i===state.zones.length-1} className="core-ws-icon-button" aria-label={tr("down")} title={tr("down")} onClick={()=>void save(old=>moveZone(old,zone.id,1))}><ArrowDown size={14}/></button>
      <button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,zones:old.zones.filter(z=>z.id!==zone.id)}));}}><Trash2 size={14}/>{tr("delete")}</button>
-    </div>}
+    </div>
+    <EnvironmentMapAlignment zone={zone} disabled={busy||activating}/>
+    </>}
    </div>)}
   </>}
   {status&&<p role="status">{status==="save"?t("environment.render.saved"):tr(status)}</p>}

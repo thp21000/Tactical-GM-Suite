@@ -138,3 +138,6 @@ Recalage manuel : enregistrer la référence d'une carte visible, déplacer/rota
 
 ### Phase 18C.5B — 0.6.44
 Associer zone correctement placée, déplacer/rotater/redimensionner uniformément, vérifier après stabilisation. Fermer/réouvrir panneau, pause/reprise, reprise MJ, recalage et détachement ; tester carte masquée/supprimée, transformation incompatible, conflit et quota. Dernière géométrie valide conservée ; ne pas utiliser l'ancrage comme contrôle de visibilité. Tester deux MJ, désactivation module/pause scène, rechargement, sauvegarde avec carte correspondante et absence de carte, clients à jour. Pas de validation réelle effectuée.
+
+### Phase 18C.6 — 0.6.45
+Tester palette centralisée FR/EN, 12 modes, cible nouvelle/existante/invalide, zone désactivée, quota plein, parcours absent/existant, activation directe, changement de mode via barre native, raccourcis, panneau étroit, choix de zone, changement de scène/rôle et brouillons. Aucun changement de métadonnées par la palette seule ; validations de dessin restent en place. 18C intégrée mais non recettée en jeu ; reprendre 18B.

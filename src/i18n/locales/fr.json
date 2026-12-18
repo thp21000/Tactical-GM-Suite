@@ -4634,5 +4634,21 @@
   "environment.mapAlignment.detach": "Détacher la zone",
   "environment.mapAlignment.detachConfirm": "Détacher la zone sans modifier sa position actuelle ?",
   "environment.mapAlignment.detached": "Zone détachée.",
-  "environment.mapAlignment.anchorNote": "Association enregistrée dans la scène. Suivi après stabilisation des déplacements, par le MJ responsable lorsque le module est actif et la scène non suspendue. Si la carte est absente, masquée ou incompatible, la zone reste à sa dernière position valide. Ce suivi ne contrôle pas la visibilité. Les transformations successives peuvent accumuler des arrondis ; les autres clients doivent utiliser la même version."
+  "environment.mapAlignment.anchorNote": "Association enregistrée dans la scène. Suivi après stabilisation des déplacements, par le MJ responsable lorsque le module est actif et la scène non suspendue. Si la carte est absente, masquée ou incompatible, la zone reste à sa dernière position valide. Ce suivi ne contrôle pas la visibilité. Les transformations successives peuvent accumuler des arrondis ; les autres clients doivent utiliser la même version.",
+  "environment.zones.paletteTitle": "Outils de création graphique",
+  "environment.zones.paletteHelp": "Choisissez la zone, puis un outil : il s’active directement sur la carte. Les modifications graphiques sont enregistrées dans la scène.",
+  "environment.zones.palette.geometry": "Formes et dessin",
+  "environment.zones.palette.fluids": "Éléments fluides",
+  "environment.zones.palette.flow": "Parcours et courants",
+  "environment.zones.paletteFeatures": "Éléments placés",
+  "environment.zones.paletteSegments": "Segments",
+  "environment.zones.paletteFluidUnavailable": "Sélectionnez une zone liquide active pour accéder aux outils compatibles.",
+  "environment.zones.paletteActive": "Outil actif",
+  "environment.zones.paletteUnavailable": "Cet outil n’est pas compatible avec la cible actuelle.",
+  "environment.zones.paletteDrag": "Cliquez-glissez pour dessiner. Échap annule le geste.",
+  "environment.zones.paletteOptions": "Options de dessin",
+  "environment.zones.paletteEraseShapes": "Utiliser les formes et le pinceau en découpe",
+  "environment.zones.paletteHistory": "Annuler / rétablir : Ctrl+Z / Ctrl+Y, ou boutons de la barre Zones.",
+  "environment.zones.paletteSelected": "Zone sélectionnée — outils",
+  "environment.zones.paletteChooseZone": "Outils de cette zone"
 }

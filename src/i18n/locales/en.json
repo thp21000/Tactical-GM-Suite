@@ -4634,5 +4634,21 @@
   "environment.mapAlignment.detach": "Detach zone",
   "environment.mapAlignment.detachConfirm": "Detach the zone without changing its current position?",
   "environment.mapAlignment.detached": "Zone detached.",
-  "environment.mapAlignment.anchorNote": "Association saved in the scene. Tracking after movement settles, by the controlling GM when the module is enabled and scene not paused. If the map is missing, hidden or incompatible, the zone stays at its last valid position. Tracking does not control visibility. Successive transforms may accumulate rounding; other clients must use the same version."
+  "environment.mapAlignment.anchorNote": "Association saved in the scene. Tracking after movement settles, by the controlling GM when the module is enabled and scene not paused. If the map is missing, hidden or incompatible, the zone stays at its last valid position. Tracking does not control visibility. Successive transforms may accumulate rounding; other clients must use the same version.",
+  "environment.zones.paletteTitle": "Map creation tools",
+  "environment.zones.paletteHelp": "Choose the zone, then a tool: it activates directly on the map. Graphical edits are saved in the scene.",
+  "environment.zones.palette.geometry": "Shapes and drawing",
+  "environment.zones.palette.fluids": "Fluid features",
+  "environment.zones.palette.flow": "Paths and currents",
+  "environment.zones.paletteFeatures": "Placed features",
+  "environment.zones.paletteSegments": "Segments",
+  "environment.zones.paletteFluidUnavailable": "Select an enabled liquid zone to access compatible tools.",
+  "environment.zones.paletteActive": "Active tool",
+  "environment.zones.paletteUnavailable": "This tool is not compatible with the current target.",
+  "environment.zones.paletteDrag": "Drag to draw. Escape cancels the gesture.",
+  "environment.zones.paletteOptions": "Drawing options",
+  "environment.zones.paletteEraseShapes": "Use shapes and brush to erase",
+  "environment.zones.paletteHistory": "Undo / redo: Ctrl+Z / Ctrl+Y, or buttons in the Zones toolbar.",
+  "environment.zones.paletteSelected": "Selected zone — tools",
+  "environment.zones.paletteChooseZone": "Tools for this zone"
 }
