@@ -33,3 +33,18 @@ export function createRenderRecovery(request:()=>void,delays:readonly number[]=[
   cancel=schedule(()=>{cancel=undefined;request();},delays[attempts++]);
  }};
 }
+
+
+// Single outstanding absolute deadline. An unrelated metadata notification
+// cannot continually cancel/rearm the same context lease timer.
+export function createRenderDeadline(refresh:()=>void,now:()=>number=Date.now,schedule:RecoveryScheduler=scheduleRecovery){
+ let deadline:number|null=null,cancel:(()=>void)|undefined;
+ const clear=()=>{cancel?.();cancel=undefined;deadline=null;};
+ return {clear,update(next:number|null){
+  if(next===deadline)return;
+  clear();
+  if(next===null||!Number.isFinite(next))return;
+  deadline=next;
+  cancel=schedule(()=>{deadline=null;cancel=undefined;refresh();},Math.max(1,Math.ceil(next-now())));
+ }};
+}

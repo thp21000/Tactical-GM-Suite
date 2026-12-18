@@ -1846,3 +1846,44 @@ test("persistent event schedules are validated separately from transient playbac
  assert.throws(()=>validateEnvironmentScene({[key]:{...schedule,entries:[{...schedule.entries[0],nextMinute:NaN}]}},[]),/invalid/);
  assert.deepEqual(unreadableEnvironmentRecords({[key]:{v:1}}),[key]);
 });
+
+
+import {createFxPlanCache} from "../src/features/environment/environmentFxShader.ts";
+import {nextFxEventDelay} from "../src/features/environment/environmentFxModel.ts";
+import {createRenderDeadline} from "../src/features/environment/environmentRenderQueue.ts";
+test("FX plans reuse static uniforms and shader across event identity and envelope changes",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ const event={v:1,id:"e",kind:"mist",start:10000,duration:30,intensity:50,zoneId:"z"};
+ const cached=createFxPlanCache(2),first=cached(zones,event,"high",false);
+ assert.ok(first);assert.deepEqual(first,fxPlan(zones,event,"high",false));
+ assert.equal(cached(zones,{...event,id:"new",intensity:70,start:50000},"high",false),first);
+ assert.equal(cached({...zones,zones:zones.zones.map(z=>({...z,name:"Renamed"}))},event,"high",false),first);
+ const moved={...zones,zones:zones.zones.map(z=>({...z,shape:{...z.shape,x:10}}))};
+ assert.notEqual(cached(moved,event,"high",false),first);
+ assert.notEqual(cached(zones,{...event,kind:"gust"},"high",false),first);
+ assert.notEqual(cached(zones,event,"high",false),first); // LRU eviction
+ assert.equal(cached(zones,event,"off",false),null);
+ assert.equal(cached(zones,event,"high",true).hasEvent,false);
+ assert.equal(cached(zones,{...event,zoneId:"missing"},"high",false).hasEvent,false);
+});
+test("event timer skips constant opacity and wakes at fade and step boundaries",()=>{
+ const step={v:1,id:"e",kind:"mist",start:10000,duration:30,intensity:80,fadeMs:1000};
+ assert.equal(nextFxEventDelay(step,10000),250);
+ assert.equal(nextFxEventDelay(step,10990),10);
+ assert.equal(nextFxEventDelay(step,11000),28000);
+ assert.equal(nextFxEventDelay(step,39000),250);
+ assert.equal(nextFxEventDelay(step,39990),10);
+ assert.equal(nextFxEventDelay(step,40000),1);
+ assert.equal(eventTime(step,11000).alpha,eventTime(step,38999).alpha);
+ assert.equal(nextFxEventDelay({...step,duration:3,fadeMs:1500},11500),250);
+});
+test("context deadline does not rearm on unrelated updates and cancels superseded leases",()=>{
+ let now=1000,runs=0;const pending=new Map(),delays=[];
+ const timer=createRenderDeadline(()=>runs++,()=>now,(work,delay)=>{pending.set(work,delay);delays.push(delay);return ()=>pending.delete(work);});
+ timer.update(2000);timer.update(2000);assert.deepEqual(delays,[1000]);
+ now=1100;timer.update(3000);assert.deepEqual(delays,[1000,1900]);assert.equal(pending.size,1);
+ timer.clear();assert.equal(pending.size,0);assert.equal(runs,0);
+ timer.update(3000);const work=[...pending.keys()][0];pending.delete(work);work();assert.equal(runs,1);
+ timer.update(null);assert.equal(pending.size,0);
+});

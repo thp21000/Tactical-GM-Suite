@@ -12,13 +12,14 @@ import {fxZoneKey} from "./environmentRenderInputs";
 import {effectiveEnvironment,CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
 import {createContextExpiry} from "./contextAmbienceService";
 import {weatherDrivenZones} from "./fluidWeatherModel";
-import {FX_EVENT_KEY,parseEvent,eventPlayback,futureEventDelay} from "./environmentFxModel";
+import {FX_EVENT_KEY,parseEvent,eventPlayback,futureEventDelay,nextFxEventDelay} from "./environmentFxModel";
 let initialized=false;
 export function setupEnvironmentFxBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
   startEventScheduleBackground();
   let epoch=0,revision=0,seen="",signature="",running=false,dirty=false;
+  let zoneSeen:string|undefined,zoneFollows=false;
   let cached:{scene:number;room:string;meta:Metadata;rawDpi:number}|null=null;
   let timer:ReturnType<typeof setTimeout>|undefined,tick:ReturnType<typeof setTimeout>|undefined;
   const schedule=(invalidate=true)=>{
@@ -55,7 +56,10 @@ export function setupEnvironmentFxBackground(){
      if(!current())return;signature=next;recovery.reset();
     }
     const future=quality!=="off"&&!reduced?futureEventDelay(event,now):0;
-    if(active||future)tick=setTimeout(()=>{tick=undefined;if(current())schedule(false);},active?Math.min(250,Math.max(1,phase.stepRemaining*1000)):Math.max(1,future));
+    if(active||future){
+     const after=Date.now();
+     tick=setTimeout(()=>{tick=undefined;if(current())schedule(false);},active?nextFxEventDelay(active,after):Math.max(1,event!.start-after));
+    }
    }catch(error){
     signature="";cached=null;console.warn("[TGM environmental effects]",error);
     // Best-effort cleanup: do not leave a previously rendered temporary effect indefinitely.
@@ -67,9 +71,10 @@ export function setupEnvironmentFxBackground(){
   const recovery=createRenderRecovery(()=>schedule());
   watchRenderRefresh(()=>{recovery.reset();signature="";schedule();});
   const expiry=createContextExpiry(()=>schedule(false));
-  subscribeSceneReady(()=>{recovery.reset();expiry.clear();epoch++;seen="";signature="";schedule();});
-  subscribeSceneMetadata(meta=>{const zones=parseZones(meta[ZONE_SCENE_KEY]),follows=zones.zones.some(z=>z.enabled&&z.fx?.weatherResponse);
-   const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[FX_EVENT_KEY]??null,isPaused(meta),follows?[meta[WEATHER_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]:null]);if(next!==seen){seen=next;schedule();}});
+  subscribeSceneReady(()=>{recovery.reset();expiry.clear();epoch++;seen="";signature="";zoneSeen=undefined;zoneFollows=false;schedule();});
+  subscribeSceneMetadata(meta=>{const zoneKey=JSON.stringify(meta[ZONE_SCENE_KEY]??null);
+   if(zoneKey!==zoneSeen){zoneSeen=zoneKey;zoneFollows=parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.enabled&&z.fx?.weatherResponse);}
+   const next=JSON.stringify([zoneKey,meta[FX_EVENT_KEY]??null,isPaused(meta),zoneFollows?[meta[WEATHER_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]:null]);if(next!==seen){seen=next;schedule();}});
   OBR.scene.grid.onChange(()=>schedule());
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY)schedule();});
   watchMotion(()=>schedule());schedule();

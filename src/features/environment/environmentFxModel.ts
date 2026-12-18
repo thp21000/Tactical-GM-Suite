@@ -120,3 +120,19 @@ export function futureEventDelay(event:EnvironmentEvent|null,now:number){
  const delay=event?event.start-now:0;
  return delay>0&&delay<=5000?delay:0;
 }
+
+
+// Only the fade envelope changes on the CPU; the shader's own clock keeps
+// animating at full speed. Skip the constant-opacity plateau, but always
+// wake at the next fade/step boundary. Use absolute wall-clock time.
+export function nextFxEventDelay(step:EnvironmentEvent,now:number):number{
+ if(!Number.isFinite(now))return 250;
+ const end=step.start+step.duration*1000;
+ const fade=step.fadeMs??Math.min(1500,step.duration*1000/3);
+ const fadeInEnd=step.start+fade,fadeOutStart=end-fade;
+ if(now<step.start)return Math.max(1,step.start-now);
+ if(now>=end)return 1;
+ if(now<fadeInEnd)return Math.max(1,Math.min(250,fadeInEnd-now));
+ if(now<fadeOutStart)return Math.max(1,Math.ceil(fadeOutStart-now));
+ return Math.max(1,Math.min(250,end-now));
+}

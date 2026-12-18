@@ -1,12 +1,13 @@
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
-import {fxPlan} from "./environmentFxShader";
+import {createFxPlanCache} from "./environmentFxShader";
 import type {ZoneScene} from "./zoneModel";
 import type {EnvironmentEvent} from "./environmentFxModel";
 import type {WeatherQuality} from "./weatherSceneModel";
+const cachedPlan=createFxPlanCache();
 const OWNER="fr.quentin.tactical-gm-suite/environment/localFx";
 export async function reconcileFx(zones:ZoneScene,event:EnvironmentEvent|null,alpha:number,quality:WeatherQuality,dpi:number,reduced:boolean,current:()=>boolean){
- const plan=fxPlan(zones,event,quality,reduced);
+ const plan=cachedPlan(zones,event,quality,reduced);
  if(!current())return;
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localFx"));if(!current())return;
  const found=plan?items.find(i=>isEffect(i)&&i.sksl===plan.shader&&i.layer==="DRAWING"):undefined;

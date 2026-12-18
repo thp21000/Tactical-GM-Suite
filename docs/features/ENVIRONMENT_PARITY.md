@@ -60,3 +60,6 @@ Validate global and local gamma, sepia and posterization at neutral and extremes
 
 ### Phase 14B — 0.6.23
 Open global and zone grade editors, compare fictional before/after samples, select each preset, reset individual controls and all, save/reload, and verify zone controls omit vignette/transition. Check that edits are drafts until applied, protection still suspends post-processing, and portable ambience never relocates liquid feature coordinates. Sample colors approximate the pointwise GPU math, not actual map rendering. Runtime validation pending.
+
+### Phase 15B — 0.6.25
+Check a long event with a fade, sequential event kinds and a zone mask; shader animation should continue during the constant-opacity interval, then fade/stop normally. Test stop, pause, quality, motion and scene changes during plateau. Change grid and weather while a transition is active; verify no stale geometry. Use browser performance tools to compare before/after in the same scene and quality; no benchmark was performed here. Verify context expiry without unrelated metadata rearming its timer. No changes to player vision or provider data.

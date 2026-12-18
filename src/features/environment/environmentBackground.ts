@@ -1,6 +1,6 @@
 import {isPaused,renderPolicy} from "./environmentSafetyModel";
 import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./environmentLocalSafety";
-import OBR from "@owlbear-rodeo/sdk";
+import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
@@ -15,16 +15,22 @@ export function setupEnvironmentBackground(){
  OBR.onReady(()=>{
   let frame:WeatherRenderFrame=[],frameScope="",seen="",signature="",epoch=0;
   let qualitySeen="",pauseSeen=false;
+  let sceneMeta:Metadata|null=null,gridDpi:number|null=null,gridRevision=0;
   const quality=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
   const queue=createRenderQueue(async(valid,pending)=>{
    const room=OBR.room.id,scene=epoch,current=()=>valid()&&scene===epoch&&room===OBR.room.id;
    try{
    if(!current()||!await OBR.scene.isReady()||!current())return;
-   const metadata=await OBR.scene.getMetadata();if(!current())return;
+   const read=sceneMeta??await OBR.scene.getMetadata();if(!current())return;
+   sceneMeta??=read;const metadata=sceneMeta;
    expiry.update(metadata);
    const {frame:target,zones,weatherKey}=renderEnvironment(metadata),q=renderPolicy(quality(),isPaused(metadata),reducedMotion()).weather;
-   const rawDpi=q==="off"?150:await OBR.scene.grid.getDpi();if(!current())return;
-   const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
+   let dpi=150;
+   if(q!=="off"){
+    const version=gridRevision,raw=gridDpi??await OBR.scene.grid.getDpi();
+    if(!current()||version!==gridRevision)return;
+    dpi=Number.isFinite(raw)&&raw>0?raw:150;gridDpi=dpi;
+   }
    const next=JSON.stringify([scene,room,q,q==="off"?null:[weatherKey,dpi]]);if(next===signature)return;
    const {reconcileWeather}=await import("./environmentWeatherRenderer");if(!current())return;
    signature="";
@@ -44,18 +50,18 @@ export function setupEnvironmentBackground(){
     if(!current())return;frame=target;frameScope=scope;
    }
    if(current()){signature=next;recovery.reset();}
-   }catch(error){if(current()){signature="";frameScope="";frame=[];await cleanupRender("localWeather",current);if(current())recovery.fail();}throw error;}
+   }catch(error){if(current()){signature="";frameScope="";frame=[];sceneMeta=null;gridDpi=null;await cleanupRender("localWeather",current);if(current())recovery.fail();}throw error;}
   },error=>{signature="";console.warn("[TGM Environment]",error);});
   const recovery=createRenderRecovery(()=>queue.schedule());
-  watchRenderRefresh(()=>{recovery.reset();signature="";frameScope="";frame=[];queue.schedule(true);});
+  watchRenderRefresh(()=>{recovery.reset();signature="";frameScope="";frame=[];sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule(true);});
   const expiry=createContextExpiry(()=>queue.schedule());
-  subscribeSceneReady(()=>{recovery.reset();queue.invalidate();expiry.clear();epoch++;signature="";frameScope="";frame=[];seen="";queue.schedule();});
+  subscribeSceneReady(()=>{recovery.reset();queue.invalidate();expiry.clear();epoch++;signature="";frameScope="";frame=[];seen="";sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule();});
   subscribeSceneMetadata(meta=>{
-   expiry.update(meta);const paused=isPaused(meta),hard=paused!==pauseSeen;pauseSeen=paused;
+   sceneMeta=meta;expiry.update(meta);const paused=isPaused(meta),hard=paused!==pauseSeen;pauseSeen=paused;
    const next=JSON.stringify([paused,renderEnvironment(meta).weatherKey]);
    if(next!==seen){seen=next;if(quality()!=="off")queue.schedule(hard);}
   });
-  OBR.scene.grid.onChange(()=>{if(quality()!=="off")queue.schedule();});
+  OBR.scene.grid.onChange(()=>{gridDpi=null;gridRevision++;if(quality()!=="off")queue.schedule(true);});
   window.addEventListener("storage",e=>{if(e.key===null||e.key===LOCAL_WEATHER_KEY||e.key===STORAGE_KEYS.PREFERENCES){const q=quality();if(q!==qualitySeen){qualitySeen=q;recovery.reset();queue.schedule(true);}}});
   watchMotion(()=>queue.schedule(true));qualitySeen=quality();queue.schedule();
  });
