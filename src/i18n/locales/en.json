@@ -4418,5 +4418,16 @@
   "environment.visionSafety.case.wall": "Compare bright light, dim light, darkness and walls in GM diagnostics.",
   "environment.visionSafety.case.external": "With Smoke active, verify settings and fog remain unchanged; do not launch the native trial.",
   "environment.visionSafety.case.stop": "Without Smoke, run the pilot in the isolated room; stop and confirm zero count.",
-  "environment.visionSafety.case.lifecycle": "During the isolated trial test expiry, scene, role and module disable; no residual TGM objects."
+  "environment.visionSafety.case.lifecycle": "During the isolated trial test expiry, scene, role and module disable; no residual TGM objects.",
+  "environment.fluidFeature.title": "Sources, rocks and masks",
+  "environment.fluidFeature.help": "Add local liquid features. A source creates ripples, a rock cuts out liquid and adds foam, and a mask cuts out liquid without foam.",
+  "environment.fluidFeature.source": "Source",
+  "environment.fluidFeature.rock": "Rock",
+  "environment.fluidFeature.mask": "Mask",
+  "environment.fluidFeature.diagram": "Base shape schematic (without brush operations)",
+  "environment.fluidFeature.move": "Click the diagram to move the selected point, or enter its coordinates.",
+  "environment.fluidFeature.radius": "Radius (map pixels)",
+  "environment.fluidFeature.strength": "Visual strength",
+  "environment.fluidFeature.remove": "Remove this point",
+  "environment.fluidFeature.invalid": "Coordinates or radius out of bounds."
 }

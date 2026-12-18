@@ -137,3 +137,6 @@
 .environment-ws .env-comparison-row{display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--tgm-obr-border);padding-top:7px;min-width:0}
 .environment-ws .env-comparison-row>svg{flex:none;color:var(--tgm-obr-accent)}
 .environment-ws .env-comparison-row>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+
+.environment-ws .env-fluid-diagram{display:block;width:100%;max-height:210px;aspect-ratio:1;cursor:crosshair;background:var(--tgm-ui-glass-soft);border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-md)}
+.environment-ws .env-fluid-features button[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active)}

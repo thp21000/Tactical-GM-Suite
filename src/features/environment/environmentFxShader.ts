@@ -5,6 +5,7 @@ import {atmosphereUniforms,atmosphereShader} from "./atmosphereModel.ts";
 import {colorChannels} from "./colorGradeModel.ts";
 import {fluidColorUniform} from "./fluidPresets.ts";
 import {flowSegments,flowSpeedEnds,type FlowPath} from "./fluidFlowModel.ts";
+import {parseFluidFeatures,type FluidFeature} from "./fluidFeatureModel.ts";
 import type {WeatherQuality} from "./weatherSceneModel.ts";
 const f=(n:number)=>{const v=n.toFixed(5);return v;};
 const filterColors:Record<Exclude<ZoneFx["filter"],"none"|"custom">,string>={frost:"vec3(0.5,0.78,1.0)",sepia:"vec3(0.66,0.44,0.24)",arcane:"vec3(0.55,0.22,0.8)",gloom:"vec3(0.0,0.0,0.0)",toxic:"vec3(0.38,0.64,0.18)"};
@@ -31,6 +32,14 @@ function flowFunction(path:FlowPath,index:number){
   return result;
  }`;
 }
+function featureFunction(features:FluidFeature[],index:number){
+ const body=features.map(s=>{
+  const d="length(coord-vec2("+f(s.x)+","+f(s.y)+"))/"+f(s.r),strength=f(s.strength/100);
+  if(s.kind==="source")return "{float d="+d+"; ripple=max(ripple,(1.0-smoothstep(0.0,1.0,d))*"+strength+"*(0.5+0.5*sin(d*22.0-clock*speed*3.0)));}";
+  return "{float d="+d+"; float m=smoothstep(0.92,1.0,d); mask*=m;"+(s.kind==="rock"?" foam=max(foam,(1.0-smoothstep(1.0,1.35,d))*m*"+strength+");":"")+"}";
+ }).join("\n");
+ return "vec3 fluidFeatures"+index+"(vec2 coord,float clock,float speed){float mask=1.0;float foam=0.0;float ripple=0.0;"+body+"return vec3(mask,foam,ripple);}";
+}
 export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:WeatherQuality,reduced:boolean){
  const active=quality==="off"?[]:zones.zones.filter(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"||!!z.fx.atmosphere));
  const eventZone=event?.zoneId?zones.zones.find(z=>z.id===event.zoneId&&z.enabled):undefined;
@@ -38,7 +47,9 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
  if(!active.length&&!visibleEvent)return null;
  const masks=active.map((z,i)=>maskFunction("fxmask"+i,zoneStrokes(z),z.feather)).join("\n");
  const eventMask=visibleEvent?maskFunction("eventMask",eventZone?zoneStrokes(eventZone):null,eventZone?.feather??0):"";
- const enhanced=(fx:ZoneFx)=>!!fx.appearance||!!fx.shore||!!fx.flow||!!fx.surface||fx.fluid==="ocean"||fx.fluid==="magicFluid";
+ const features=active.map(z=>parseFluidFeatures(z.fx!.features??[])??[]);
+ const featureCode=features.map((entries,i)=>entries.length?featureFunction(entries,i):"").join("\n");
+ const enhanced=(fx:ZoneFx)=>!!fx.features?.length||!!fx.appearance||!!fx.shore||!!fx.flow||!!fx.surface||fx.fluid==="ocean"||fx.fluid==="magicFluid";
  const declarations=active.map((z,i)=>"uniform vec4 fx"+i+";"+(enhanced(z.fx!)&&z.fx!.fluid!=="none"?"\nuniform vec4 surface"+i+";":"")+(z.fx!.shore?"\nuniform vec4 shore"+i+";":"")+(z.fx!.appearance?"\nuniform vec4 baseColor"+i+";\nuniform vec4 highlightColor"+i+";\nuniform vec4 crestColor"+i+";":"")+(z.fx!.filterStyle?"\nuniform vec4 overlay"+i+";":"")+(z.fx!.atmosphere?"\nuniform vec4 atmosphereColor"+i+";\nuniform vec2 atmosphereMotion"+i+";":"")).join("\n");
  const uniforms=active.flatMap((z,i)=>{const fx=z.fx!,angle=fx.direction*Math.PI/180;
   const base={name:"fx"+i,value:{x:fx.intensity/100,y:reduced?0:fx.speed/100,z:Math.sin(angle),w:-Math.cos(angle)}};
@@ -72,6 +83,7 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
     localSpeed*=1.0-edge*shore${i}.z;`:"";
    const shoreFoam=z.fx!.shore?`foam=max(foam,edge*shore${i}.y*(0.45+0.55*n));`:"";
    return `{float w=${weight(i,"fluid")}*fx${i}.x;
+   ${features[i].length?`vec3 features=fluidFeatures${i}(coord,clock,fx${i}.y); w*=features.x;`:""}
    if(w>0.001){
     vec2 dir=fx${i}.zw; vec2 p=coord/max(unit,1.0)/max(surface${i}.x,0.25);
     ${z.fx!.flow?`vec3 path=flowCoords${i}(coord); p=path.xy/max(unit,1.0)/max(surface${i}.x,0.25); float localSpeed=min(2.0,fx${i}.y*path.z);`:`p=vec2(dot(p,dir),dot(p,vec2(-dir.y,dir.x))); float localSpeed=fx${i}.y;`}
@@ -80,8 +92,10 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
     float n=patternNoise(p*${stretch});
     float wave=0.5+0.5*sin(${phase}+n*1.8);
     float q=mix(n,wave,surface${i}.y*0.75);
+    ${features[i].length?"q=mix(q,1.0,features.z*0.65);":""}
     float foam=smoothstep(0.84,0.98,q)*surface${i}.z;
     ${shoreFoam}
+    ${features[i].length?"foam=max(foam,features.y);":""}
     ${custom?`float shade=mix(q,q*q,baseColor${i}.w);
     float a=w*${opacity}*highlightColor${i}.w*(0.6+0.4*shade);
     vec3 col=mix(mix(baseColor${i}.xyz,highlightColor${i}.xyz,shade),crestColor${i}.xyz,foam);`:`float a=w*${opacity}*(0.6+0.4*q);
@@ -117,6 +131,7 @@ ${visibleEvent?"uniform float eventAlpha;":""}
 ${MASK_HELPERS}
 ${masks}
 ${flows}
+${featureCode}
 ${eventMask}
 float hashFx(vec2 p){return fract(sin(dot(mod(p,1024.0),vec2(12.9898,78.233)))*43758.5453);}
 float noiseFx(vec2 p){vec2 i=floor(p);vec2 v=fract(p);v=v*v*(3.0-2.0*v);return mix(mix(hashFx(i),hashFx(i+vec2(1.0,0.0)),v.x),mix(hashFx(i+vec2(0.0,1.0)),hashFx(i+vec2(1.0,1.0)),v.x),v.y);}

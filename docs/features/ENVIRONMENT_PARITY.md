@@ -48,3 +48,6 @@ In GM Vision > Perception, select a visible target and enable comparison. Compar
 
 ### Phase 12E — 0.6.19
 GM Settings > Diagnostics > Vision safety and validation: stop requests for both local preview and native pilot, independent inspect button for local tagged PATH/LIGHT counts. Zero is observed at read time only; if nonzero after stop or SDK failure, recheck or reload the isolated room. Eight manual checks for assignment, privacy, GM-local geometry, conditions, wall/light calculation, Smoke non-interference, stop and lifecycle. Use distinct player accounts (not merely GM preview), record actual pass/fail, leave untested if unavailable. No shared metadata or provider writes. Actual runtime test remains required before enabling player visibility enforcement.
+
+### Phase 13A — 0.6.20
+Test sources, rocks and masks in a liquid zone, including overlap, local weather response, material preset, reduced motion, low/high quality, save/reload and Smoke active. Rock/mask affect only liquid; source is a ripple effect, not new water volume. Validate shader visually in Owlbear; automated tests validate data and generated code, not GPU execution. Four points per zone, existing metadata budget unchanged.

@@ -1541,11 +1541,14 @@ test("diagnostics separate unavailable local reads from zero and report effectiv
 });
 
 import {createRenderRecovery} from "../src/features/environment/environmentRenderQueue.ts";
-test("render recovery is bounded and can be reset on scene or explicit request",async()=>{
- let runs=0;const recovery=createRenderRecovery(()=>{runs++;recovery.fail();},[1,1]);
- recovery.fail();recovery.fail();await new Promise(r=>setTimeout(r,30));assert.equal(runs,2);
- recovery.fail();await new Promise(r=>setTimeout(r,10));assert.equal(runs,2);
- recovery.reset();recovery.fail();recovery.reset();await new Promise(r=>setTimeout(r,10));assert.equal(runs,2);
+test("render recovery is bounded and can be reset on scene or explicit request",()=>{
+ let runs=0;const pending=new Set(),delays=[];
+ const schedule=(work,delay)=>{pending.add(work);delays.push(delay);return ()=>pending.delete(work);};
+ const tick=()=>{const work=[...pending][0];if(work){pending.delete(work);work();}};
+ const recovery=createRenderRecovery(()=>{runs++;recovery.fail();},[500,1500],schedule);
+ recovery.fail();recovery.fail();assert.equal(pending.size,1);tick();tick();assert.equal(runs,2);
+ assert.deepEqual(delays,[500,1500]);recovery.fail();assert.equal(pending.size,0);
+ recovery.reset();recovery.fail();recovery.reset();tick();assert.equal(runs,2);assert.equal(pending.size,0);
 });
 test("diagnostics identify missing configured weather only when local rendering is requested and readable",()=>{
  const meta={[ENVIRONMENT_PREFIX+"weather"]:{v:1,kinds:["rain"],intensity:70}};
@@ -1683,3 +1686,37 @@ test("manual validation never counts untested or failed cases as passing",()=>{
 });
 
 import {VISION_PREVIEW_OWNER} from "../src/features/environment/visionPreviewModel.ts";
+
+import {parseFluidFeatures,fluidFeatureAt,MAX_FLUID_FEATURES} from "../src/features/environment/fluidFeatureModel.ts";
+test("fluid feature validation is bounded and legacy effects remain unchanged",()=>{
+ const rock={kind:"rock",x:100,y:100,r:20,strength:80};
+ assert.deepEqual(parseFluidFeatures([rock]),[rock]);
+ assert.equal(parseFluidFeatures(Array(MAX_FLUID_FEATURES+1).fill(rock)),null);
+ assert.equal(parseFluidFeatures([{...rock,r:0}]),null);
+ assert.equal(parseFluidFeatures([{...rock,x:Infinity}]),null);
+ assert.equal(parseFluidFeatures([{...rock,strength:101}]),null);
+ assert.deepEqual(parseZoneFx(defaultZoneFx()),defaultZoneFx());
+ assert.equal(parseZoneFx({...defaultZoneFx(),fluid:"smoke",features:[rock]}),null);
+ assert.deepEqual(parseZoneFx({...defaultZoneFx(),fluid:"water",features:[rock]}).features,[rock]);
+});
+test("fluid features mask liquid only and generate bounded shader functions",()=>{
+ const rock={kind:"rock",x:100,y:100,r:20,strength:80},source={kind:"source",x:200,y:100,r:40,strength:70},mask={kind:"mask",x:300,y:100,r:20,strength:0};
+ assert.equal(fluidFeatureAt([rock],100,100).mask,0);
+ assert.ok(fluidFeatureAt([rock],120,100).foam>.7);
+ assert.equal(fluidFeatureAt([mask],300,100).mask,0);
+ assert.equal(fluidFeatureAt([mask],320,100).foam,0);
+ assert.equal(fluidFeatureAt([source],200,100).ripple,.7);
+ assert.equal(fluidFeatureAt([source],200,100).mask,1);
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:400,h:300});
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",filter:"frost",features:[rock,source,mask]};
+ assert.equal(parseZones(zones).zones.length,1);
+ for(const quality of ["low","medium","high"]){
+  const plan=fxPlan(zones,null,quality,true);
+  assert.ok(plan.shader.includes("fluidFeatures0"));assert.ok(plan.shader.includes("w*=features.x"));
+  assert.ok(plan.shader.includes("foam=max(foam,features.y)"));
+  assert.ok(plan.shader.includes("float a=m0*fx0.x"));
+  assert.equal(plan.uniforms.find(u=>u.name==="fx0").value.y,0);
+ }
+ assert.equal(fxPlan(zones,null,"off",false),null);
+ assert.ok(!fxPlan({...zones,zones:zones.zones.map(z=>({...z,fx:{...z.fx,features:undefined}}))},null,"high",false).shader.includes("fluidFeatures0"));
+});

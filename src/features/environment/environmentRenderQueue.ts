@@ -23,11 +23,13 @@ export function boundedMemo<T>(limit:number){
  };
 }
 
-export function createRenderRecovery(request:()=>void,delays:readonly number[]=[500,1500]){
- let attempts=0,timer:ReturnType<typeof setTimeout>|undefined;
- const reset=()=>{attempts=0;if(timer!==undefined)clearTimeout(timer);timer=undefined;};
+type RecoveryScheduler=(work:()=>void,delay:number)=>()=>void;
+const scheduleRecovery:RecoveryScheduler=(work,delay)=>{const timer=setTimeout(work,delay);return ()=>clearTimeout(timer);};
+export function createRenderRecovery(request:()=>void,delays:readonly number[]=[500,1500],schedule:RecoveryScheduler=scheduleRecovery){
+ let attempts=0,cancel:(()=>void)|undefined;
+ const reset=()=>{attempts=0;cancel?.();cancel=undefined;};
  return {reset,fail(){
-  if(timer!==undefined||attempts>=delays.length)return;
-  timer=setTimeout(()=>{timer=undefined;request();},delays[attempts++]);
+  if(cancel||attempts>=delays.length)return;
+  cancel=schedule(()=>{cancel=undefined;request();},delays[attempts++]);
  }};
 }

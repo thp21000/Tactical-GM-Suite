@@ -4418,5 +4418,16 @@
   "environment.visionSafety.case.wall": "Comparer lumière, pénombre, obscurité et murs depuis les diagnostics MJ.",
   "environment.visionSafety.case.external": "Avec Smoke actif, vérifier que les réglages et le brouillard restent inchangés ; ne pas lancer l’essai natif.",
   "environment.visionSafety.case.stop": "Sans Smoke, essayer le pilote dans la salle isolée ; arrêt puis comptage à zéro.",
-  "environment.visionSafety.case.lifecycle": "Pendant l’essai isolé, tester expiration, changement de scène, rôle et désactivation du module ; aucun objet TGM résiduel."
+  "environment.visionSafety.case.lifecycle": "Pendant l’essai isolé, tester expiration, changement de scène, rôle et désactivation du module ; aucun objet TGM résiduel.",
+  "environment.fluidFeature.title": "Sources, rochers et masques",
+  "environment.fluidFeature.help": "Ajoute des points locaux au liquide. Une source produit des ondulations, un rocher découpe le liquide et crée de l’écume, un masque découpe sans écume.",
+  "environment.fluidFeature.source": "Source",
+  "environment.fluidFeature.rock": "Rocher",
+  "environment.fluidFeature.mask": "Masque",
+  "environment.fluidFeature.diagram": "Schéma de la forme de base (sans opérations de pinceau)",
+  "environment.fluidFeature.move": "Cliquer dans le schéma pour déplacer le point sélectionné, ou saisir ses coordonnées.",
+  "environment.fluidFeature.radius": "Rayon (pixels de la carte)",
+  "environment.fluidFeature.strength": "Intensité visuelle",
+  "environment.fluidFeature.remove": "Retirer ce point",
+  "environment.fluidFeature.invalid": "Coordonnées ou rayon hors limites."
 }
