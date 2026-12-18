@@ -1,5 +1,6 @@
 import {PAUSE_KEY,isPaused} from "./environmentSafetyModel";
 import {Sparkles,Play,Square} from "lucide-react";
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -20,10 +21,16 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
  const [paused,setPaused]=useState(false);
  const [config,setConfig]=useState<EventSchedule|null>(null);
  const [zone,setZone]=useState(""),[steps,setSteps]=useState<EventStep[]>([{kind:"mist",duration:15,intensity:60}]);
+ const [savedSteps,setSavedSteps]=useState(()=>JSON.stringify(steps)),[savedZone,setSavedZone]=useState("");
+ const stepsDirty=JSON.stringify(steps)!==savedSteps,zoneDirty=zone!==savedZone;
+ const loadSteps=(next:EventStep[])=>{if(stepsDirty&&!window.confirm(t("environment.ui.discardNavigation")))return false;setSteps(next);setSavedSteps(JSON.stringify(next));return true;};
+ const acknowledgeSteps=()=>setSavedSteps(JSON.stringify(steps));
+ const acknowledgeEvent=()=>{acknowledgeSteps();setSavedZone(zone);};
  const validSteps=validateEventSteps(steps),total=steps.reduce((n,s)=>n+(Number.isFinite(s.duration)?s.duration:0),0);
  const patchStep=(i:number,change:Partial<EventStep>)=>setSteps(old=>old.map((s,j)=>i===j?{...s,...change}:s));
  const moveStep=(i:number,delta:number)=>setSteps(old=>{const j=i+delta;if(j<0||j>=old.length)return old;const next=[...old];[next[i],next[j]]=[next[j],next[i]];return next;});
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[now,setNow]=useState(Date.now);
+ useEnvironmentDraft(gm&&(stepsDirty||zoneDirty),gm&&busy);
  const epoch=useRef(0),role=useRef(gm);role.current=gm;
  const sceneEpoch=epoch.current,roomId=obr.isAvailable&&obr.isReady?OBR.room.id:"",scopeCurrent=()=>role.current&&epoch.current===sceneEpoch&&roomId===OBR.room.id;
  useEffect(()=>{
@@ -41,7 +48,7 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
     const meta=await OBR.scene.getMetadata();if(!current())return;setEvent(parseEvent(meta[FX_EVENT_KEY]));setPaused(isPaused(meta));setConfig(gm?parseEventSchedule(meta[EVENT_SCHEDULE_KEY]):null);setZones(parseZones(meta[ZONE_SCENE_KEY]));setNow(Date.now());
    }catch{if(current())setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{epoch.current++;setReady(false);setPaused(false);setEvent(null);setConfig(null);setZones(emptyZones());setZone("");setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{epoch.current++;setReady(false);setPaused(false);setEvent(null);setConfig(null);setZones(emptyZones());setZone("");setSavedZone("");setStatus("");void refresh();});
   let seen="";
   const offMeta=subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[FX_EVENT_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[EVENT_SCHEDULE_KEY]??null,meta[PAUSE_KEY]??null]);if(next!==seen){seen=next;void refresh();}});
   void refresh();return()=>{live=false;epoch.current++;offReady();offMeta();};
@@ -53,7 +60,7 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
   const value=stop?null:parseEvent({v:1,id:crypto.randomUUID(),origin:"manual",...validSteps![0],start:Date.now(),...(zone?{zoneId:zone}:{}),...(validSteps!.length>1?{steps:validSteps!.slice(1)}:{})});
   if(!stop&&!value){setStatus("error");return;}
   setBusy(true);setStatus("");
-  try{const ok=await writeEvent(value,event,current);if(current()){setStatus(ok?"saved":"error");if(ok){setEvent(value);setNow(Date.now());}}}
+  try{const ok=await writeEvent(value,event,current);if(current()){setStatus(ok?"saved":"error");if(ok){if(!stop)acknowledgeEvent();setEvent(value);setNow(Date.now());}}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const phase=eventPlayback(event,now),reserved=eventReserved(event,now),activeZones=zones.zones.filter(z=>z.enabled),zoneMissing=!!event?.zoneId&&!activeZones.some(z=>z.id===event.zoneId);
@@ -64,7 +71,7 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
    {reserved&&<small>{tr("origin")} : {tr("origin."+(event?.origin??"unknown"))}</small>}
    {paused&&<p role="status">{tr("pausedEvents")}</p>}
    {gm&&<>
-    <label>{tr("eventPreset")} <select value="" disabled={busy} onChange={e=>{const p=eventPreset(e.target.value);if(p)setSteps(p);}}><option value="">{tr("chooseEventPreset")}</option>{EVENT_PRESETS.map(p=><option key={p.id} value={p.id}>{tr("eventPreset."+p.id)}</option>)}</select></label>
+    <label>{tr("eventPreset")} <select value="" disabled={busy} onChange={e=>{const p=eventPreset(e.target.value);if(p)loadSteps(p);}}><option value="">{tr("chooseEventPreset")}</option>{EVENT_PRESETS.map(p=><option key={p.id} value={p.id}>{tr("eventPreset."+p.id)}</option>)}</select></label>
     <label>{tr("scope")} <select disabled={busy} value={zone} onChange={e=>setZone(e.target.value)}><option value="">{tr("scene")}</option>{activeZones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{zone&&!activeZones.some(z=>z.id===zone)&&<option value={zone} disabled>{tr("disabledZone")}</option>}</select></label>
     <div className="env-event-timeline" aria-label={tr("totalDuration")}>
      {steps.map((step,i)=><div key={i} style={{flex:Math.max(1,Number.isFinite(step.duration)?step.duration:1)}} data-kind={step.kind}><strong>{i+1}</strong><span>{tr(step.kind)}</span><small>{Number.isFinite(step.duration)?step.duration:"—"} s</small></div>)}
@@ -83,8 +90,8 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
     {!validSteps&&<p role="status">{tr("invalidSequence")}</p>}
     <small>{tr("sequenceHelp")}</small>
     <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||paused||!validSteps||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}><Play size={14}/>{tr("launch")}</button><button type="button" disabled={busy||!reserved} onClick={()=>void send(true)}><Square size={14}/>{tr("stop")}</button></div>
-    {roomId&&<EnvironmentEventLibrary key={roomId} room={roomId} steps={steps} busy={busy} onLoad={setSteps}/>}
-    <EnvironmentEventSchedule key={sceneEpoch} config={config} preview={preview} calendarEnabled={calendarEnabled} zone={zone} zones={zones.zones} steps={steps} paused={paused} reserved={reserved} busy={busy} current={scopeCurrent}/>
+    {roomId&&<EnvironmentEventLibrary key={roomId} room={roomId} steps={steps} busy={busy} onLoad={loadSteps} onSaved={acknowledgeSteps}/>}
+    <EnvironmentEventSchedule key={sceneEpoch} config={config} preview={preview} calendarEnabled={calendarEnabled} zone={zone} zones={zones.zones} steps={steps} paused={paused} reserved={reserved} busy={busy} current={scopeCurrent} onAdded={acknowledgeEvent}/>
 
    </>}
   </>}

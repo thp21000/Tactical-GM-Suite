@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {calendarEventMinute,scheduleClock,MAX_EVENT_SCHEDULES,type EventSchedule,type ScheduledEvent} from "./eventScheduleModel";
 import {editEventSchedule} from "./eventScheduleService";
@@ -9,16 +10,19 @@ import type {EventStep} from "./environmentFxModel";
 import type {ClimatePreview} from "./calendarBridge";
 import type {EnvironmentZone} from "./zoneModel";
 const pad=(n:number)=>String(n).padStart(2,"0");
-export function EnvironmentEventSchedule({config,preview,calendarEnabled,zone,zones,steps,paused,reserved,busy,current}:{config:EventSchedule|null;preview:ClimatePreview|null;calendarEnabled:boolean;zone:string;zones:EnvironmentZone[];steps:EventStep[];paused:boolean;reserved:boolean;busy:boolean;current:()=>boolean}){
+export function EnvironmentEventSchedule({config,preview,calendarEnabled,zone,zones,steps,paused,reserved,busy,current,onAdded}:{config:EventSchedule|null;preview:ClimatePreview|null;calendarEnabled:boolean;zone:string;zones:EnvironmentZone[];steps:EventStep[];paused:boolean;reserved:boolean;busy:boolean;current:()=>boolean;onAdded:()=>void}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.events."+key);
  const [self,setSelf]=useState(""),[days,setDays]=useState(0),[time,setTime]=useState("18:00"),[repeat,setRepeat]=useState<ScheduledEvent["repeat"]>("once"),[saving,setSaving]=useState(false),[status,setStatus]=useState("");
+ const [savedDraft,setSavedDraft]=useState(()=>JSON.stringify([days,time,repeat]));
+ const draft=JSON.stringify([days,time,repeat]);
+ useEnvironmentDraft(draft!==savedDraft,saving);
  useEffect(()=>{let active=true;void OBR.player.getId().then(id=>{if(active)setSelf(id);}).catch(()=>undefined);return()=>{active=false;};},[]);
  const [h,m]=time.split(":").map(Number),now=preview?calendarEventMinute(preview.climate):null;
  const due=preview&&Number.isInteger(days)&&days>=0&&days<=3650?calendarEventMinute({absoluteDay:preview.climate.absoluteDay+days,hour:h,minute:m}):null;
  const validSteps=validateEventSteps(steps),mine=!config||config.owner===self,disabled=busy||saving||!self;
  const run=async(action:Parameters<typeof editEventSchedule>[1])=>{
   if(disabled||!current())return;setSaving(true);setStatus("");
-  try{const ok=await editEventSchedule(config,action,current);if(current())setStatus(ok?"saved":"error");}
+  try{const ok=await editEventSchedule(config,action,current);if(current()){setStatus(ok?"saved":"error");if(ok&&action.kind==="add"){setSavedDraft(draft);onAdded();}}}
   catch{if(current())setStatus("error");}finally{setSaving(false);}
  };
  const add=()=>{if(due===null||now===null||due<=now||!validSteps||!calendarEnabled)return;void run({kind:"add",entry:{id:crypto.randomUUID(),nextMinute:due,repeat,...(zone?{zoneId:zone}:{}),steps:validSteps}});};

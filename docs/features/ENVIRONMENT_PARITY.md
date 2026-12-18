@@ -63,3 +63,6 @@ Open global and zone grade editors, compare fictional before/after samples, sele
 
 ### Phase 15B — 0.6.25
 Check a long event with a fade, sequential event kinds and a zone mask; shader animation should continue during the constant-opacity interval, then fade/stop normally. Test stop, pause, quality, motion and scene changes during plateau. Change grid and weather while a transition is active; verify no stale geometry. Use browser performance tools to compare before/after in the same scene and quality; no benchmark was performed here. Verify context expiry without unrelated metadata rearming its timer. No changes to player vision or provider data.
+
+### Phase 15D — 0.6.27
+In Scene > Events, change a step, scope, personal preset name or schedule date; cancel then accept workspace navigation. Load a preset over edited steps, save a personal preset while retaining a changed zone, launch/schedule successfully and verify the corresponding draft status clears; stop/cancel must not clear unrelated drafts. Test event import and schedule write while attempting navigation. In Ambiences edit name/category, filter the library, select another preset, switch source, save/copy/rename and verify the guard. Repeat in FR/EN. No new fog writes or renderer changes; actual browser validation pending.

@@ -1,6 +1,7 @@
 import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload,TreePine,Mountain,Waves,Sun,DoorClosed,Building2,Sparkles,SlidersHorizontal,Clock} from "lucide-react";
 import {WeatherGlyph} from "./EnvironmentWeatherPicker";
 import {SectionTabs} from "../../shared/components/SectionTabs";
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -17,6 +18,10 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
  const [room,setRoom]=useState(""),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [source,setSource]=useState<"builtin"|"personal">("builtin"),[filter,setFilter]=useState(""),[id,setId]=useState(""),[name,setName]=useState(""),[category,setCategory]=useState<AmbienceCategory>("custom"),[zone,setZone]=useState(""),[follow,setFollow]=useState(false);
  const [search,setSearch]=useState(""),[parts,setParts]=useState(defaultAmbienceParts);
+ const [savedIdentity,setSavedIdentity]=useState(()=>JSON.stringify([name,category]));
+ const identityDirty=JSON.stringify([name,category])!==savedIdentity;
+ const acceptIdentity=(nextName:string,nextCategory:AmbienceCategory)=>{setName(nextName);setCategory(nextCategory);setSavedIdentity(JSON.stringify([nextName,nextCategory]));};
+ useEnvironmentDraft(identityDirty,busy);
  const epoch=useRef(0),input=useRef<HTMLInputElement>(null),lock=useRef(false);
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
@@ -39,10 +44,10 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
  const normalize=(s:string)=>s.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
  const query=normalize(search.trim());
  const list=(source==="builtin"?BUILTIN_AMBIENCES:library.presets).filter(p=>(!filter||p.category===filter)&&(!query||normalize(source==="builtin"?tr(p.name):p.name).includes(query)));
- const preset=list.find(p=>p.id===id);
+ const preset=(source==="builtin"?BUILTIN_AMBIENCES:library.presets).find(p=>p.id===id);
  const selectedParts=selectedAmbienceParts(parts,!!preset?.zoneStyle&&!!zone);
  const canApply=Object.values(selectedParts).some(Boolean);
- const select=(value:string)=>{setId(value);const p=list.find(x=>x.id===value);if(p){setName(source==="builtin"?tr(p.name):p.name);setCategory(p.category);}};
+ const select=(value:string)=>{if(value===id)return;if(identityDirty&&!window.confirm(t("environment.ui.discardNavigation")))return;const p=list.find(x=>x.id===value);if(p){setId(value);acceptIdentity(source==="builtin"?tr(p.name):p.name,p.category);}};
  const run=async(action:(current:()=>boolean)=>Promise<void>)=>{
   if(lock.current||!room)return;lock.current=true;setBusy(true);setStatus("");
   const generation=epoch.current,current=()=>generation===epoch.current&&room===OBR.room.id;
@@ -54,22 +59,22 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
   const scene=await readAmbienceScene(current);if(!scene||!current())throw Error("scene");
   const selected=zone?scene.zones.zones.find(z=>z.id===zone):undefined;if(zone&&!selected)throw Error("zone");
   const p=captureAmbience(crypto.randomUUID(),name.trim(),category,scene.weather,scene.solar,scene.ambient,selected);if(!p)throw Error("invalid");
-  saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setSearch("");setId(p.id);
+  saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setSearch("");setId(p.id);acceptIdentity(p.name,p.category);
  });
  const apply=()=>{if(!preset||!canApply||!window.confirm(tr("confirmParts")))return;void run(async current=>{
   const ok=await applySceneAmbience(preset,calendarEnabled&&follow,preset.zoneStyle&&zone?zone:undefined,current,selectedParts);
   if(!ok)throw Error("conflict");if(current())setStatus("applied");
  });};
- const copy=()=>{if(!preset)return;void run(async current=>{const p={...preset,id:crypto.randomUUID(),name:name.trim()||preset.name,category};saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setSearch("");setId(p.id);});};
- const rename=()=>{if(!preset||source!=="personal")return;void run(async current=>{saveLocal({...library,presets:library.presets.map(p=>p.id===preset.id?{...p,name:name.trim(),category}:p)},current);setFilter("");});};
- const remove=()=>{if(!preset||source!=="personal"||!window.confirm(tr("deleteConfirm")))return;void run(async current=>{saveLocal({...library,presets:library.presets.filter(p=>p.id!==preset.id)},current);setId("");});};
+ const copy=()=>{if(!preset)return;void run(async current=>{const p={...preset,id:crypto.randomUUID(),name:name.trim()||preset.name,category};saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setSearch("");setId(p.id);acceptIdentity(p.name,p.category);});};
+ const rename=()=>{if(!preset||source!=="personal")return;void run(async current=>{saveLocal({...library,presets:library.presets.map(p=>p.id===preset.id?{...p,name:name.trim(),category}:p)},current);setFilter("");acceptIdentity(name.trim(),category);});};
+ const remove=()=>{if(!preset||source!=="personal"||!window.confirm(tr("deleteConfirm")))return;void run(async current=>{saveLocal({...library,presets:library.presets.filter(p=>p.id!==preset.id)},current);setId("");acceptIdentity("","custom");});};
  const download=()=>void run(async current=>{if(!current())return;const blob=new Blob([JSON.stringify(library,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="tgm-ambiances.json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
  const upload=(file:File)=>void run(async current=>{if(file.size>MAX_AMBIENCE_BYTES)throw Error("size");const incoming=parseAmbienceLibrary(JSON.parse(await file.text()));if(!current()||!window.confirm(tr("importConfirm")))return;saveLocal(mergeAmbiences(library,incoming,()=>crypto.randomUUID()),current);});
  return <section className="core-ws-surface core-ws-section">
   <h2><Library size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
-  <SectionTabs<"builtin"|"personal"> label={tr("title")} value={source} items={([{id:"builtin",label:tr("builtin")+" ("+BUILTIN_AMBIENCES.length+")"},{id:"personal",label:tr("personal")+" ("+library.presets.length+")"}] as const)} onChange={s=>{if(!busy){setSource(s);setId("");}}}/> 
-  <label>{tr("category")} <select value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value);setId("");}}><option value="">{tr("all")}</option>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
-  <label>{tr("search")} <input type="search" maxLength={80} value={search} disabled={busy} onChange={e=>{setSearch(e.target.value);setId("");}}/></label>
+  <SectionTabs<"builtin"|"personal"> label={tr("title")} value={source} items={([{id:"builtin",label:tr("builtin")+" ("+BUILTIN_AMBIENCES.length+")"},{id:"personal",label:tr("personal")+" ("+library.presets.length+")"}] as const)} onChange={s=>{if(!busy&&(!identityDirty||window.confirm(t("environment.ui.discardNavigation")))){setSource(s);setId("");acceptIdentity("","custom");}}}/> 
+  <label>{tr("category")} <select value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value);}}><option value="">{tr("all")}</option>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
+  <label>{tr("search")} <input type="search" maxLength={80} value={search} disabled={busy} onChange={e=>{setSearch(e.target.value);}}/></label>
   <div className="env-library-grid" role="group" aria-label={tr("choose")}>
    {list.map(p=>{const Icon=CATEGORY_ICONS[p.category];return <button type="button" className="env-ambience-tile" key={p.id} disabled={busy} aria-pressed={preset?.id===p.id} onClick={()=>select(p.id)}>
     <span className="env-ambience-icon" data-category={p.category}><Icon size={24}/>{preset?.id===p.id&&<Check size={14} className="env-tile-check"/>}</span>
