@@ -1,5 +1,6 @@
 import {FLUID_MAP_KINDS,FLUID_MAP_COLORS,canPlaceFluidFeature,appendMapFluidFeature} from "./fluidMapToolModel";
 import type {FluidFeature} from "./fluidFeatureModel";
+import {createFluidHandleController} from "./fluidHandleTool";
 import {createZoneVertexController} from "./zoneVertexTool";
 import {zoneToolKey} from "./zoneToolSettings";
 import {readZoneTool,type ZoneToolSettings} from "./zoneToolSettings";
@@ -124,6 +125,7 @@ export function setupEnvironmentZoneTool(){
    }catch{if(valid(scene,room))notify("failed","ERROR");}});
   };
   const vertices=createZoneVertexController({tool:TOOL,valid:()=>valid(epoch,OBR.room.id),scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>valid(scene,room);},cleanupScope:()=>{const scene=epoch,room=OBR.room.id;return ()=>scene===epoch&&room===OBR.room.id;},notify,record:(before,after)=>history.record(before,after),travel});
+  const fluidHandles=createFluidHandleController({tool:TOOL,valid:()=>valid(epoch,OBR.room.id),scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>valid(scene,room);},cleanupScope:()=>{const scene=epoch,room=OBR.room.id;return ()=>scene===epoch&&room===OBR.room.id;},notify,record:(before,after)=>history.record(before,after),travel,enqueue});
   const outline=()=>{
    const ticket=++outlineTicket;
    enqueue(async()=>{
@@ -155,7 +157,7 @@ export function setupEnvironmentZoneTool(){
     if(current())outlineSignature=signature;
    });
   };
-  const remove=async()=>{await vertices.remove();for(const action of actions)await OBR.tool.removeAction(TOOL+"/"+action).catch(()=>undefined);for(const kind of FLUID_MAP_KINDS)await OBR.tool.removeMode(TOOL+"/fluid-"+kind).catch(()=>undefined);for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
+  const remove=async()=>{await vertices.remove();await fluidHandles.remove();for(const action of actions)await OBR.tool.removeAction(TOOL+"/"+action).catch(()=>undefined);for(const kind of FLUID_MAP_KINDS)await OBR.tool.removeMode(TOOL+"/fluid-"+kind).catch(()=>undefined);for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
   const refresh=()=>{
    cancel();outline();
    enqueue(async()=>{
@@ -201,15 +203,16 @@ export function setupEnvironmentZoneTool(){
       onKeyDown(_,event){if(event.repeat)return;if(event.key==="Escape"){cancelFluid();notify("cancelled");}else if(!fluid&&(event.ctrlKey||event.metaKey)&&["z","y"].includes(event.key.toLowerCase()))travel(event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo");}
      });
      await vertices.register(icon("vertices"),tr("vertices"));
+     await fluidHandles.register(icon("fluid-edit"),tr("fluidEdit"));
      for(const action of actions)await OBR.tool.createAction({id:TOOL+"/"+action,icons:[{icon:icon(action),label:tr(action),filter:{activeTools:[TOOL],roles:["GM"]}}],onClick(){if(valid(epoch,OBR.room.id))travel(action);}});
      registered=signature;
     }catch(error){await remove();throw error;}
    });
   };
-  subscribeSceneReady(()=>{epoch++;history.clear();cancel();vertices.stop();outlineSignature="";outline();});
+  subscribeSceneReady(()=>{epoch++;history.clear();cancel();vertices.stop();fluidHandles.stop();outlineSignature="";outline();});
   let seen="";
   subscribeSceneMetadata(meta=>{const sig=JSON.stringify(meta[ZONE_SCENE_KEY]??null);if(sig!==seen){seen=sig;outline();}});
-  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;history.clear();vertices.stop();refresh();}});
+  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;history.clear();vertices.stop();fluidHandles.stop();refresh();}});
   void OBR.player.getRole().then(next=>{if(role===undefined){role=next;refresh();}}).catch(console.warn);
   window.addEventListener("storage",event=>{if(event.key===LOCAL_ZONE_OUTLINES)outline();else if(event.key===zoneToolKey(OBR.room.id)){cancel();outline();}else if(event.key===STORAGE_KEYS.PREFERENCES||event.key===null)refresh();});
   refresh();

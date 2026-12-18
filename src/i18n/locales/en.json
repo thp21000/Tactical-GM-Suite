@@ -4588,5 +4588,8 @@
   "environment.zones.fluidUnavailable": "Select an enabled liquid zone with a free feature slot.",
   "environment.zones.fluidInvalid": "Placement refused: center outside zone, invalid radius, limit or concurrent edit.",
   "environment.zones.fluidMapOpen": "Place on map",
-  "environment.zones.fluidMapHelp": "Select Source, Rock or Mask in the Zones toolbar, then drag. Placements save directly; undo/redo via the Zones tool."
+  "environment.zones.fluidMapHelp": "Select Source, Rock or Mask in the Zones toolbar, then drag. Placements save directly; undo/redo via the Zones tool.",
+  "environment.zones.fluidEdit": "Edit fluid features",
+  "environment.zones.fluidEditOpen": "Edit on map",
+  "environment.zones.fluidEditHelp": "In the Zones tool, choose Edit fluid features. Drag the center circle to move, the edge square to resize. Click a handle then Delete to remove. Escape cancels; Ctrl+Z undoes."
 }

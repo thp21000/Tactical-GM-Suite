@@ -4588,5 +4588,8 @@
   "environment.zones.fluidUnavailable": "Sélectionnez une zone liquide active disposant d’un emplacement libre.",
   "environment.zones.fluidInvalid": "Placement refusé : centre hors zone, rayon invalide, limite ou modification concurrente.",
   "environment.zones.fluidMapOpen": "Placer sur la carte",
-  "environment.zones.fluidMapHelp": "Sélectionnez Source, Rocher ou Masque dans la barre d’outils Zones, puis cliquez-glissez. Les placements sont enregistrés directement ; annulation/rétablissement via l’outil Zones."
+  "environment.zones.fluidMapHelp": "Sélectionnez Source, Rocher ou Masque dans la barre d’outils Zones, puis cliquez-glissez. Les placements sont enregistrés directement ; annulation/rétablissement via l’outil Zones.",
+  "environment.zones.fluidEdit": "Modifier les éléments fluides",
+  "environment.zones.fluidEditOpen": "Modifier sur la carte",
+  "environment.zones.fluidEditHelp": "Dans l’outil Zones, choisissez Modifier les éléments fluides. Glissez le rond central pour déplacer, le carré du bord pour redimensionner. Cliquez une poignée puis Suppr pour retirer. Échap annule ; Ctrl+Z rétablit l’état précédent."
 }

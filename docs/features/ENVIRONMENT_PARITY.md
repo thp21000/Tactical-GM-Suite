@@ -123,3 +123,6 @@ Settings > Laboratory is GM-only and separate from Diagnostics. On losing GM rol
 
 ### Phase 18C.1 — 0.6.39 (priorité MJ avant 18B)
 Zone liquide enregistrée : ouvrir Placer sur la carte, sélectionner les trois modes dans l'outil Zones, glisser pour définir rayon. Vérifier aperçu, centre hors zone/gomme refusé, limite 4, annulation/rétablissement, conflit, changement de scène/rôle et contours locaux. Les cercles ne changent que le fluide, jamais la visibilité. Le placement est direct, pas un brouillon ; déplacer/redimensionner via outil carte et tracer un parcours dédié restent à faire. Recette réelle 18B reportée, non validée.
+
+### Phase 18C.2 — 0.6.40
+Sélectionner une zone liquide avec points existants, ouvrir Modifier sur la carte puis le mode dédié. Vérifier poignées sans contours globaux, déplacement centre, rayon, suppression sélectionnée, Échap, annuler/rétablir, quota plein, déplacement hors masque/gomme, changement cible/scène/rôle, concurrence et absence de poignées résiduelles. Vérifier aucune modification fog. Recette réelle non exécutée.

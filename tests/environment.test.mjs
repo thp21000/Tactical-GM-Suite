@@ -2105,3 +2105,31 @@ test("map fluid placement checks painted center, bounds, quota and edit snapshot
  assert.equal(canPlaceFluidFeature(full.zones[0]),false);
  assert.equal(appendMapFluidFeature(full,full.zones[0],"source",center,edge),null);
 });
+
+import {editableFluidFeatures,fluidHandles,hitFluidHandle,dragFluidFeature,editMapFluidFeature} from "../src/features/environment/fluidMapToolModel.ts";
+test("fluid handles move, resize and remove existing features even at quota",()=>{
+ let state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ state.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ for(let i=0;i<4;i++)state=appendMapFluidFeature(state,state.zones[0],"rock",{x:30+i*40,y:50},{x:40+i*40,y:50});
+ const z=state.zones[0],base=editableFluidFeatures(z)[0];
+ assert.equal(fluidHandles(z).length,8);
+ assert.deepEqual(hitFluidHandle(z,{x:30,y:50},5),{index:0,kind:"move",point:{x:30,y:50}});
+ assert.equal(hitFluidHandle(z,{x:40,y:50},5).kind,"resize");
+ assert.equal(hitFluidHandle(z,{x:0,y:0},5),null);
+ const moved=dragFluidFeature(z,0,"move",{x:31,y:50},{x:51,y:60});
+ assert.deepEqual(moved,{...base,x:50,y:60});
+ assert.equal(dragFluidFeature(z,0,"move",{x:30,y:50},{x:-1,y:50}),null);
+ const resized=dragFluidFeature(z,0,"resize",{x:40,y:50},{x:55,y:50});
+ assert.deepEqual(resized,{...base,r:25});
+ assert.equal(dragFluidFeature(z,0,"resize",{x:40,y:50},{x:30,y:50}),null);
+ const next=editMapFluidFeature(state,z,0,moved);
+ assert.equal(next.zones[0].fx.features.length,4);
+ assert.deepEqual(next.zones[0].fx.features[0],moved);
+ assert.equal(editMapFluidFeature(next,z,0,null),null);
+ const removed=editMapFluidFeature(next,next.zones[0],0,null);
+ assert.equal(removed.zones[0].fx.features.length,3);
+ assert.deepEqual(state.zones[0].fx.features[0],base);
+ assert.equal(editMapFluidFeature(state,z,10,null),null);
+ assert.equal(editMapFluidFeature(state,z,0,{...base,kind:"source"}),null);
+ assert.equal(editableFluidFeatures({...z,enabled:false}).length,0);
+});
