@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
+import {widthGuide} from "./flowWidthEditorModel";
 import {useI18n} from "../../i18n";
 import {parseFlowPath,reverseFlow,setFlowVertexWidth,type FlowPath} from "./fluidFlowModel";
 import {MAX_FLOW_BRANCHES,MAX_BRANCH_SEGMENTS,MAX_NETWORK_SEGMENTS,nearestFlowPoint,parseFlowBranches,connectBranch,detachBranch} from "./fluidNetworkModel";
@@ -33,7 +34,7 @@ export function EnvironmentFlowBranches({zone,main,branches,disabled,onChange}:{
   if(!linked||!Array.from({length:linked.p.length/2},(_,i)=>containsZone(zone,{x:linked.p[2*i],y:linked.p[2*i+1]})).every(Boolean)){setError(true);return;}
   if(update([...branches,linked]))cancel();
  };
- const line=(path:FlowPath,color:string,key:string)=> <g key={key} pointerEvents="none"><polyline points={path.p.join(" ")} fill="none" stroke={color} strokeWidth={side*.009} strokeLinejoin="round"/>{Array.from({length:path.p.length/2},(_,i)=><circle key={i} cx={path.p[i*2]} cy={path.p[i*2+1]} r={side*(i===path.p.length/2-1?.015:.009)} fill={color}/>)}</g>;
+ const line=(path:FlowPath,color:string,key:string)=> <g key={key} pointerEvents="none">{key!=="draft"&&<polygon points={widthGuide(path,side*.055).outline.map(p=>p.x+","+p.y).join(" ")} fill={color} fillOpacity=".12" stroke={color} strokeOpacity=".6" strokeWidth={side*.004}/>}<polyline points={path.p.join(" ")} fill="none" stroke={color} strokeWidth={side*.009} strokeLinejoin="round"/>{Array.from({length:path.p.length/2},(_,i)=><circle key={i} cx={path.p[i*2]} cy={path.p[i*2+1]} r={side*(i===path.p.length/2-1?.015:.009)} fill={color}/>)}</g>;
  return <div className="env-item env-fluid-features">
   <p>{tr("branchesHelp")}</p><small>{branches.length}/{MAX_FLOW_BRANCHES} · {used}/{MAX_NETWORK_SEGMENTS} {tr("flowSegments")}</small>
   <svg viewBox={x+" "+y+" "+side+" "+side} className="env-fluid-diagram" role="img" aria-label={tr("branchesTitle")} onClick={e=>{

@@ -171,3 +171,6 @@ Créer un bras et déplacer/insérer/supprimer des sommets du tronc, inverser le
 
 ### Phase 19D.3A — 0.6.56
 Configurer un profil 50–100–200 % sur le tronc et des valeurs différentes sur un bras ; vérifier texture, transitions, qualité basse/moyenne/haute, inversion, insertion/suppression, +/- sommet et +/- segment, reset, F5, backup, ancrage, masque et fog inchangés. Aucun test visuel réel réalisé ; les valeurs ne délimitent pas le volume liquide.
+
+### Phase 19D.3B — 0.6.57
+En mode édition du courant et des bras, vérifier rubans, losanges, glissement des deux côtés, limites 25/300 %, zoom, virage serré, annulation et undo/redo, raccordement, sortie vue jeu et changement de scène/rôle/cible. Vérifier aperçu du panneau et absence de modification de la zone peinte. Les guides sont symboliques, une courbe très serrée peut se chevaucher ; aucun test SDK réel effectué.

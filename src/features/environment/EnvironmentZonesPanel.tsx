@@ -4,6 +4,7 @@ import {EnvironmentZonePalette} from "./EnvironmentZonePalette";
 import {ZONE_TOOL_ID,ZONE_PLAY_MODE,zoneModeId,paletteModeAvailable,type ZonePaletteMode} from "./zonePaletteModel";
 import {EnvironmentFluidFeatures} from "./EnvironmentFluidFeatures";
 import {EnvironmentFlowBranches} from "./EnvironmentFlowBranches";
+import {EnvironmentFlowWidthPreview} from "./EnvironmentFlowWidthPreview";
 import {EditorTabs,EditorGroup,EditorActions} from "./EnvironmentEditorUi";
 import {EnvironmentWeatherPicker} from "./EnvironmentWeatherPicker";
 import {EnvironmentWeatherEffectEditor} from "./EnvironmentWeatherEffectEditor";
@@ -214,6 +215,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
         {draft.fx.flow.speeds.map((speed,i)=><label key={i}>{fxLabel("flowSegment")} {i+1} <input type="range" min={25} max={200} step={5} value={speed} onChange={e=>patchMain({...draft.fx!.flow!,speeds:draft.fx!.flow!.speeds.map((s,j)=>j===i?e.target.valueAsNumber:s)})}/> {speed}%</label>)}
         <EnvironmentDisclosure label={fxLabel("flowWidthTitle")}>
          <small>{fxLabel("flowWidthHelp")}</small>
+         <EnvironmentFlowWidthPreview path={draft.fx.flow}/>
          {Array.from({length:draft.fx.flow.p.length/2},(_,i)=><label key={i}>{fxLabel("flowWidthVertex")} {i+1}<input type="range" min={25} max={300} step={5} value={draft.fx!.flow!.widths?.[i]??100} onChange={e=>{const next=setFlowVertexWidth(draft.fx!.flow!,i,e.target.valueAsNumber);if(next)patchMain(next);}}/> {draft.fx!.flow!.widths?.[i]??100}%</label>)}
          <button type="button" onClick={()=>patchMain({...draft.fx!.flow!,widths:undefined})}>{fxLabel("flowWidthReset")}</button>
         </EnvironmentDisclosure>

@@ -2690,3 +2690,47 @@ test("width editing preserves junctions, reversals, insertion, deletion and map 
   assert.doesNotMatch(packed.shader,/scene\.eval|uniform shader|uniform vec4/);
  }
 });
+
+import {widthGuideBase,widthGuide,widthHandles,hitWidthEditorHandle,dragFlowWidth} from "../src/features/environment/flowWidthEditorModel.ts";
+test("width guides use smooth bounded profiles, preserve vertex positions and follow the zoom",()=>{
+ const path={p:[0,0,100,0,200,0],speeds:[100,100],widths:[50,100,200]};
+ const base=widthGuideBase(1);assert.equal(base,56);assert.equal(widthGuideBase(2),28);
+ const handles=widthHandles(path,base);
+ assert.equal(handles.length,6);
+ assert.deepEqual(handles[0].point,{x:0,y:28});
+ assert.deepEqual(handles[1].point,{x:0,y:-28});
+ const guide=widthGuide(path,base);
+ assert.equal(guide.left.length,17);assert.equal(guide.outline.length,34);
+ assert.deepEqual(guide.left[0],handles[0].point);
+ assert.deepEqual(guide.left[8],handles[2].point);
+ assert.deepEqual(guide.left[16],handles[4].point);
+ assert.equal(guide.left[4].y,42);
+ assert.equal(widthGuide(path,0).outline.length,0);
+ assert.equal(widthHandles(path,NaN).length,0);
+ const bend={p:[0,0,100,0,0,0],speeds:[100,100],widths:[25,300,50]};
+ assert.ok(widthGuide(bend,base).outline.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
+ assert.deepEqual(path.p,[0,0,100,0,200,0]);
+});
+test("side handle selection and drags preserve links, clamp width and avoid a grab jump",()=>{
+ const main={p:[20,100,220,100],speeds:[100]},arm=connectBranch(main,{p:[120,100,120,240],speeds:[75]},"start");
+ const base=56,h=widthHandles(main,base)[0],negative=widthHandles(main,base)[1];
+ assert.equal(hitWidthEditorHandle([main],h.point,10,base).kind,"width");
+ assert.equal(hitWidthEditorHandle([main],{x:20,y:100},10,base).kind,"vertex");
+ assert.equal(hitWidthEditorHandle([main],{x:120,y:100},10,base).kind,"segment");
+ assert.equal(hitWidthEditorHandle([main],{x:999,y:999},10,base),null);
+ const grab={x:h.point.x+2,y:h.point.y+3};
+ assert.deepEqual(dragFlowWidth(main,h,base,grab,grab),main);
+ const wider=dragFlowWidth(main,h,base,grab,{x:grab.x+100,y:grab.y+28});
+ assert.deepEqual(wider.widths,[150,100]);assert.deepEqual(wider.p,main.p);
+ assert.deepEqual(dragFlowWidth(main,negative,base,negative.point,{x:negative.point.x,y:negative.point.y-28}).widths,[150,100]);
+ assert.deepEqual(dragFlowWidth(main,h,base,grab,{x:grab.x,y:grab.y-1000}).widths,[25,100]);
+ assert.deepEqual(dragFlowWidth(main,h,base,grab,{x:grab.x,y:grab.y+1000}).widths,[300,100]);
+ const a=widthHandles(arm,base)[0],changed=dragFlowWidth(arm,a,base,a.point,{x:a.point.x+a.normal.x*28,y:a.point.y+a.normal.y*28});
+ assert.deepEqual(changed.junction,arm.junction);assert.deepEqual(changed.p,arm.p);
+ assert.deepEqual(changed.widths,[150,100]);assert.deepEqual(changed.speeds,arm.speeds);
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:300,h:300}),z=state.zones[0];
+ z.fx={...defaultZoneFx(),fluid:"water",flow:main,branches:[arm]};
+ const next=editMapBranch(state,z,0,changed);
+ assert.ok(next);assert.deepEqual(next.zones[0].fx.branches[0],changed);
+ assert.deepEqual(next.zones[0].shape,z.shape);
+});
