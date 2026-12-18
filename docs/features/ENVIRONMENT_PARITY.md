@@ -36,3 +36,6 @@ P0 : exécuter cette recette et traiter les échecs de sécurité/composition av
 
 ### Phase 12A — 0.6.15
 Read-only Smoke handoff assistant is available in Vision. Validate in two player accounts; the reviewed flag means only manual confirmation, never provider acknowledgement. Smoke documentation describes linked vision, ownership, cone, greyscale, and local Spectres; do not treat these as a stable metadata contract. No automatic provider writes are enabled.
+
+### Phase 12B — native SDK pilot (0.6.16)
+In a disposable room, disable Smoke and every other vision provider, fill fog, use native walls if available, choose a visible unblinded character with circular field. Vision > Compatibility > Native Owlbear trial. Confirm test room, set 1–12 cells, start. Enable native fog preview on MJ and verify the bounded opening, wall behavior, movement and expiry/stop. Repeat with pause, external protection, hidden token, cone, foreign light and scene change; verify refusal/cleanup. Do not use a campaign or player view for this trial. No provider writes, no automatic player reveal and no claims of live test success.

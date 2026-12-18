@@ -1,3 +1,4 @@
+import {setupNativeVisionPilotBackground} from "./features/environment/nativeVisionPilotBackground";
 import {setupVisionPreviewBackground} from "./features/environment/visionPreviewBackground";
 import {setupContextAmbienceBackground} from "./features/environment/contextAmbienceBackground";
 import {setupEnvironmentFxBackground} from "./features/environment/environmentFxBackground";
@@ -54,3 +55,4 @@ setupEnvironmentFxBackground();
 setupContextAmbienceBackground();
 
 setupVisionPreviewBackground();
+setupNativeVisionPilotBackground();

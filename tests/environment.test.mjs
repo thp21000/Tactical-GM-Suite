@@ -1590,3 +1590,24 @@ test("Smoke review is scoped to visible configured or assigned tokens and invali
  assert.notEqual(a.key,smokeHandoff({...token,assignment:{playerId:"q"}},"PF2E",grid).key);
  assert.deepEqual(smokeReviewTokens([token,{...token,id:"hidden",visible:false},{...token,id:"default",configured:false,assignment:undefined},{...token,id:"assigned",configured:false}]).map(t=>t.id),["a","assigned"]);
 });
+
+import {parseNativePilot,nativePilotPlan,nativePilotOwned,NATIVE_PILOT_OWNER,NATIVE_PILOT_MS} from "../src/features/environment/nativeVisionPilotModel.ts";
+test("native vision pilot rejects expired, future or excessive local requests",()=>{
+ const now=1000,req={room:"r",token:"t",nonce:"n",issued:now,expires:now+NATIVE_PILOT_MS,cells:6};
+ assert.deepEqual(parseNativePilot(JSON.stringify(req),now),req);
+ assert.equal(parseNativePilot(JSON.stringify(req),req.expires),null);
+ assert.equal(parseNativePilot(JSON.stringify({...req,cells:13}),now),null);
+ assert.equal(parseNativePilot(JSON.stringify({...req,expires:req.expires+1}),now),null);
+ assert.equal(parseNativePilot(JSON.stringify(req),now-1),null);
+});
+test("native pilot is fail-closed and bounded; no radius invented from unlimited vision",()=>{
+ const input={gm:true,enabled:true,paused:false,external:false,filled:true,foreignLights:0,token:{visible:true,profile:defaultVision(),conditions:[]},system:"PF2E",grid:{dpi:100,rawScale:"5 ft"},cells:6};
+ assert.deepEqual(nativePilotPlan(input),{ok:true,radius:600});
+ for(const [patch,reason] of [[{gm:false},"inactive"],[{enabled:false},"inactive"],[{paused:true},"inactive"],[{external:true},"external"],[{filled:null},"fog"],[{foreignLights:1},"foreign"],[{foreignLights:null},"foreign"],[{token:null},"token"],[{cells:13},"range"]])assert.deepEqual(nativePilotPlan({...input,...patch}),{ok:false,reason});
+ assert.deepEqual(nativePilotPlan({...input,token:{...input.token,conditions:[{id:"b",conditionId:"blinded"}]}}),{ok:false,reason:"blind"});
+ assert.deepEqual(nativePilotPlan({...input,token:{...input.token,profile:{...defaultVision(),field:{angle:90,offset:0}}}}),{ok:false,reason:"cone"});
+ assert.deepEqual(nativePilotPlan({...input,token:{...input.token,profile:{...defaultVision(),field:{angle:360,offset:0,limit:{value:10,unit:"feet"}}}}}),{ok:true,radius:200});
+ assert.equal(nativePilotOwned({type:"LIGHT",metadata:{[NATIVE_PILOT_OWNER]:"test"}}),true);
+ assert.equal(nativePilotOwned({type:"LIGHT",metadata:{other:true}}),false);
+ assert.equal(nativePilotOwned({type:"IMAGE",metadata:{[NATIVE_PILOT_OWNER]:"test"}}),false);
+});
