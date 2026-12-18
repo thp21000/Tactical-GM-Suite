@@ -69,3 +69,6 @@ In Scene > Events, change a step, scope, personal preset name or schedule date; 
 
 ### Phase 16A — 0.6.28
 Use Settings > Diagnostics > Live module validation in an isolated scene, enter pass/fail only after observing each scenario, leave untested otherwise. Export before switching scene or closing the panel; repeat for each relevant configuration. Confirm the report lists version, commit, date, all ten case IDs and manual results, with no scene/room/player identifiers or raw metadata. The separate vision checklist and multi-client protocol remain required. No real tests are claimed by this release.
+
+### Phase 16B — 0.6.29
+In Diagnostics refresh after weather changes, pause/off, full/reduced motion and scene changes; compare observed/expected weather counts, duplicate and residual flags. Repeat after stabilization and local render refresh when discrepancies persist. SDK read times are separate, parallel end-to-end panel observations; compare only under comparable conditions, never interpret as network ping or FPS. Verify unknown local read is not shown as zero. Check protected fog and distinct clients independently. No performance benchmark or live rendering proof obtained here.

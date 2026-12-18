@@ -4487,5 +4487,14 @@
   "environment.validation.case.motion": "Accessibilité : pause, qualité désactivée, mouvement système/complet/réduit sur chaque client.",
   "environment.validation.case.fog": "Brouillard natif puis Smoke & Spectre : vérifier séparément MJ, deux joueurs et Cast si disponible ; aucune révélation inattendue.",
   "environment.validation.case.drafts": "Interface : FR/EN, panneau étroit, brouillons, confirmation, sauvegarde et annulation.",
-  "environment.validation.case.performance": "Session prolongée : observer latence, erreurs, fluidité et objets locaux à qualité identique."
+  "environment.validation.case.performance": "Session prolongée : observer latence, erreurs, fluidité et objets locaux à qualité identique.",
+  "environment.diagnostics.renderHealth": "État des effets locaux",
+  "environment.diagnostics.renderHealthHelp": "Relevé ponctuel : nombre d’objets attendu selon la configuration, doublons et effets restant malgré une désactivation. Ne mesure ni le rendu GPU ni la visibilité réelle.",
+  "environment.diagnostics.weatherObjects": "Objets météo observés / attendus",
+  "environment.diagnostics.duplicates": "Canaux avec doublons",
+  "environment.diagnostics.residual": "Canaux désactivés avec objets résiduels",
+  "environment.diagnostics.renderRecheck": "Attendez la stabilisation après un changement, puis actualisez. Si l’écart persiste, utilisez la relance locale du rendu dans Affichage et contrôlez la scène.",
+  "environment.diagnostics.metadataRead": "Durée de lecture des métadonnées",
+  "environment.diagnostics.localRead": "Durée de lecture des objets locaux",
+  "environment.diagnostics.timingHelp": "Durées observées depuis ce panneau, incluant la passerelle SDK et l’attente du navigateur. Les deux lectures sont parallèles ; ce ne sont ni des FPS, ni un ping réseau, ni un benchmark GPU."
 }

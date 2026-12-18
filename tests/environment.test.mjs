@@ -1911,3 +1911,19 @@ test("manual environment validation never infers success or exports arbitrary fi
  const all=Object.fromEntries(ENVIRONMENT_VALIDATION_CASES.map(id=>[id,"pass"]));
  assert.equal(environmentValidationSummary(all).complete,true);
 });
+
+import {renderAnomalies} from "../src/features/environment/environmentDiagnosticsModel.ts";
+test("render health distinguishes missing reads, duplicate signatures, disabled channels and distinct weather",()=>{
+ const p=ENVIRONMENT_PREFIX,weather=key=>({type:"EFFECT",metadata:{[p+"localWeather"]:key}}),solar={type:"EFFECT",metadata:{[p+"localSolar"]:true}},fx={type:"EFFECT",metadata:{[p+"localFx"]:true}};
+ const active={weather:"high",solar:true,fx:"high",animate:true},off={weather:"off",solar:false,fx:"off",animate:false};
+ assert.equal(renderAnomalies(null,active,2),null);
+ assert.deepEqual(renderAnomalies([weather("a"),weather("b"),solar,fx],active,2),{duplicates:[],residual:[],weatherExpected:2,weatherObserved:2,weatherMismatch:false});
+ const duplicate=renderAnomalies([weather("a"),weather("a"),solar,solar,fx,fx],active,2);
+ assert.deepEqual(duplicate.duplicates,["localWeather","localSolar","localFx"]);
+ assert.equal(duplicate.weatherMismatch,false);
+ const stopped=renderAnomalies([weather("a"),solar,fx],off,3);
+ assert.deepEqual(stopped.residual,["localWeather","localSolar","localFx"]);
+ assert.equal(stopped.weatherExpected,0);assert.equal(stopped.weatherMismatch,true);
+ assert.equal(renderAnomalies([weather("a")],active,2).weatherMismatch,true);
+ assert.equal(renderAnomalies([{type:"LIGHT",metadata:{[p+"localSolar"]:true}}],off,0).residual.length,0);
+});

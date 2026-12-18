@@ -16,24 +16,27 @@ import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
  const {t,language}=useI18n(),tr=(key:string)=>t("environment.diagnostics."+key);
  const [data,setData]=useState<EnvironmentDiagnostic|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[stamp,setStamp]=useState(0);
+ const [timing,setTiming]=useState<{metadata:number;local:number|null}|null>(null);
  const epoch=useRef(0),lock=useRef(false);
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
-  const reset=()=>{epoch.current++;lock.current=false;setBusy(false);setData(null);setStamp(0);setStatus("");};
+  const reset=()=>{epoch.current++;lock.current=false;setBusy(false);setData(null);setStamp(0);setTiming(null);setStatus("");};
   const offScene=subscribeSceneReady(reset),offPlayer=subscribePlayerChange(p=>{if(p.role!=="GM")reset();});
   return()=>{epoch.current++;lock.current=false;offScene();offPlayer();};
  },[obr.isAvailable,obr.isReady]);
  const refresh=async()=>{
   if(lock.current||!obr.isAvailable||!obr.isReady)return;
   const ticket=++epoch.current,room=OBR.room.id,current=()=>ticket===epoch.current&&room===OBR.room.id;
-  lock.current=true;setBusy(true);setStatus("");setData(null);setStamp(0);
+  lock.current=true;setBusy(true);setStatus("");setData(null);setStamp(0);setTiming(null);
   try{
    if(!await OBR.scene.isReady()){if(current())setStatus("noScene");return;}if(!current())return;
    if(await OBR.player.getRole()!=="GM"||!current())return;
-   const [meta,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.local.getItems(i=>RENDER_TAGS.some(tag=>ownsRenderItem(i,tag))).catch(()=>null)]);
+   const metadataStart=performance.now(),metadataRead=OBR.scene.getMetadata().then(meta=>({meta,ms:performance.now()-metadataStart}));
+   const localStart=performance.now(),localRead=OBR.scene.local.getItems(i=>RENDER_TAGS.some(tag=>ownsRenderItem(i,tag))).then(local=>({local,ms:performance.now()-localStart})).catch(()=>({local:null,ms:null}));
+   const [metadata,observed]=await Promise.all([metadataRead,localRead]),meta=metadata.meta,local=observed.local;
    if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
    const now=Date.now(),enabled=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
-   setData(environmentDiagnostics(meta,local,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion(),enabled,now));setStamp(now);
+   setData(environmentDiagnostics(meta,local,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion(),enabled,now));setStamp(now);setTiming({metadata:metadata.ms,local:observed.ms});
   }catch{if(current())setStatus("error");}
   finally{if(ticket===epoch.current){lock.current=false;setBusy(false);}}
  };
@@ -57,6 +60,21 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
    {data.missing.length>0&&<p role="status">{t("environment.recovery.missing")} : {data.missing.map(tag=>t("environment.recovery."+tag)).join(", ")}. {t("environment.recovery.missingHelp")}</p>}
    {data.invalid.length>0&&<p role="alert">{tr("invalidRecords")} : {data.invalid.map(key=>tr("record."+key)).join(", ")}. {tr("invalidHelp")}</p>}
    {data.nearLimit&&<p role="status">{tr("nearLimit")}</p>}
+   <div className="env-item">
+    <h3 className="env-subheading">{tr("renderHealth")}</h3>
+    <small>{tr("renderHealthHelp")}</small>
+    {data.anomalies?<><dl>
+     <dt>{tr("weatherObjects")}</dt><dd>{pair(data.anomalies.weatherObserved,data.anomalies.weatherExpected)}</dd>
+     <dt>{tr("duplicates")}</dt><dd>{data.anomalies.duplicates.length?data.anomalies.duplicates.map(tag=>t("environment.recovery."+tag)).join(", "):tr("no")}</dd>
+     <dt>{tr("residual")}</dt><dd>{data.anomalies.residual.length?data.anomalies.residual.map(tag=>t("environment.recovery."+tag)).join(", "):tr("no")}</dd>
+    </dl>
+    {(data.anomalies.weatherMismatch||data.anomalies.duplicates.length>0||data.anomalies.residual.length>0)&&<p role="status">{tr("renderRecheck")}</p>}
+    </>:<p>{tr("unknown")}</p>}
+    {timing&&<><dl>
+     <dt>{tr("metadataRead")}</dt><dd>{fmt(Math.round(timing.metadata))} ms</dd>
+     <dt>{tr("localRead")}</dt><dd>{timing.local===null?tr("unknown"):fmt(Math.round(timing.local))+" ms"}</dd>
+    </dl><small>{tr("timingHelp")}</small></>}
+   </div>
    <EnvironmentDisclosure label={t("environment.ui.details")}>
     <dl>
      <dt>{tr("zones")}</dt><dd>{pair(data.zones,data.maxZones)} · {fmt(data.enabledZones)} {tr("active")}</dd>

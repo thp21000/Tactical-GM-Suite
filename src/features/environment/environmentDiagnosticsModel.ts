@@ -19,6 +19,20 @@ export function localRenderCounts(items:readonly LocalRenderItem[]|null){
  for(const item of items)for(const tag of RENDER_TAGS)if(ownsRenderItem(item,tag))counts[tag]++;
  return counts;
 }
+// A snapshot can catch stale/duplicate effects but cannot certify GPU execution.
+export function renderAnomalies(items:readonly LocalRenderItem[]|null,policy:ReturnType<typeof renderPolicy>,weatherExpected:number){
+ if(items===null)return null;
+ const counts=localRenderCounts(items)!;
+ const weatherKeys=new Set<string>();let duplicateWeather=0;
+ for(const item of items)if(ownsRenderItem(item,"localWeather")){
+  const key=String(item.metadata[ENVIRONMENT_PREFIX+"localWeather"]);
+  if(weatherKeys.has(key))duplicateWeather++;else weatherKeys.add(key);
+ }
+ const duplicates=RENDER_TAGS.filter(tag=>tag==="localWeather"?duplicateWeather>0:counts[tag]>1);
+ const residual=RENDER_TAGS.filter(tag=>counts[tag]>0&&(tag==="localWeather"?policy.weather==="off":tag==="localSolar"?!policy.solar:policy.fx==="off"));
+ const expected=policy.weather==="off"?0:weatherExpected;
+ return {duplicates,residual,weatherExpected:expected,weatherObserved:counts.localWeather,weatherMismatch:counts.localWeather!==expected};
+}
 export function environmentDiagnostics(meta:Record<string,unknown>,items:readonly LocalRenderItem[]|null,quality:WeatherQuality,reduced:boolean,enabled:boolean,now:number){
  const own=Object.fromEntries(Object.entries(meta).filter(([k,v])=>k.startsWith(ENVIRONMENT_PREFIX)&&v!==undefined));
  const zones=parseZones(meta[ZONE_SCENE_KEY]),lights=parseLights(meta[LIGHT_SCENE_KEY]);
@@ -31,7 +45,8 @@ export function environmentDiagnostics(meta:Record<string,unknown>,items:readonl
   localSolar:policy.solar&&(render.grade!==null||!!render.colorGrade||lights.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&(z.light!=="inherit"||!!z.colorGrade))),
   localFx:policy.fx!=="off"&&(zones.zones.some(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"||!!z.fx.atmosphere))||!reduced&&active.active&&(!event?.zoneId||zones.zones.some(z=>z.id===event.zoneId&&z.enabled)))};
  const missing=local?RENDER_TAGS.filter(tag=>wanted[tag]&&local[tag]===0):[];
- return {invalid:unreadableEnvironmentRecords(meta).map(key=>key.slice(ENVIRONMENT_PREFIX.length)),total,environment,limit:ROOM_LIMIT_BYTES,nearLimit:total>=ROOM_LIMIT_BYTES*.8,wanted,missing,
+ const anomalies=renderAnomalies(items,policy,render.frame.length+localWeatherGroups(zones.zones).length);
+ return {invalid:unreadableEnvironmentRecords(meta).map(key=>key.slice(ENVIRONMENT_PREFIX.length)),total,environment,limit:ROOM_LIMIT_BYTES,nearLimit:total>=ROOM_LIMIT_BYTES*.8,wanted,missing,anomalies,
   zones:zones.zones.length,enabledZones:zones.zones.filter(z=>z.enabled).length,maxZones:MAX_ZONES,segments:zones.zones.reduce((n,z)=>n+zoneCost(z),0),maxSegments:MAX_SCENE_SEGMENTS,
   zoneBytes:jsonBytes(meta[ZONE_SCENE_KEY]),maxZoneBytes:ZONE_BYTES,
   lights:lights.lights.length,enabledLights:lights.lights.filter(l=>l.enabled).length,maxLights:MAX_LIGHTS,lightBytes:jsonBytes(meta[LIGHT_SCENE_KEY]),maxLightBytes:LIGHT_BYTES,

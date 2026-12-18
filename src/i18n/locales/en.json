@@ -4487,5 +4487,14 @@
   "environment.validation.case.motion": "Accessibility: pause, quality off, system/full/reduced motion on each client.",
   "environment.validation.case.fog": "Native fog then Smoke & Spectre: check GM, two players and Cast if available separately; no unexpected reveal.",
   "environment.validation.case.drafts": "Interface: FR/EN, narrow panel, drafts, confirmation, save and cancel.",
-  "environment.validation.case.performance": "Long session: observe latency, errors, smoothness and local items at identical quality."
+  "environment.validation.case.performance": "Long session: observe latency, errors, smoothness and local items at identical quality.",
+  "environment.diagnostics.renderHealth": "Local render health",
+  "environment.diagnostics.renderHealthHelp": "Point-in-time snapshot: expected object count from configuration, duplicates and effects remaining despite being disabled. Does not measure GPU rendering or actual visibility.",
+  "environment.diagnostics.weatherObjects": "Weather objects observed / expected",
+  "environment.diagnostics.duplicates": "Channels with duplicates",
+  "environment.diagnostics.residual": "Disabled channels with remaining objects",
+  "environment.diagnostics.renderRecheck": "Allow changes to settle, then refresh. If the discrepancy persists, use the local render refresh in Display and inspect the scene.",
+  "environment.diagnostics.metadataRead": "Metadata read duration",
+  "environment.diagnostics.localRead": "Local item read duration",
+  "environment.diagnostics.timingHelp": "Durations observed from this panel, including SDK bridge and browser waiting. Both reads run in parallel; these are not FPS, network ping or GPU benchmarks."
 }
