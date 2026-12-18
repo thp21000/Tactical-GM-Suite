@@ -1,3 +1,4 @@
+import {EnvironmentMapAlignment} from "./EnvironmentMapAlignment";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {canDrawFlow} from "./flowMapToolModel";
 import {canPlaceFluidFeature} from "./fluidMapToolModel";
@@ -199,6 +200,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
      <button type="button" disabled={busy} onClick={()=>void openTool(zone.id)}><MousePointer2 size={14}/>{tr("drawHere")}</button>
      {zone.fx&&isLiquid(zone.fx.fluid)&&<div className="env-item"><button type="button" disabled={busy||!canPlaceFluidFeature(zone)} onClick={()=>void openTool(zone.id)}><MousePointer2 size={14}/>{tr("fluidMapOpen")}</button>{!!zone.fx.features?.length&&<button type="button" disabled={busy||!zone.enabled} onClick={()=>void openTool(zone.id)}><Pencil size={14}/>{tr("fluidEditOpen")}</button>}<small>{tr("fluidMapHelp")} · {zone.fx.features?.length??0}/4</small>{!!zone.fx.features?.length&&<small>{tr("fluidEditHelp")}</small>}</div>}
      {canDrawFlow(zone)&&<div className="env-item"><button type="button" disabled={busy} onClick={()=>void openTool(zone.id)}><MousePointer2 size={14}/>{tr("flowMapOpen")}</button><small>{tr("flowDrawHelp")}</small>{zone.fx?.flow&&<><button type="button" disabled={busy} onClick={()=>void openTool(zone.id)}><Pencil size={14}/>{tr("flowEditOpen")}</button><small>{tr("flowEditHelp")}</small><small>{tr("flowReplace")}</small></>}</div>}
+     <EnvironmentMapAlignment zone={zone} disabled={busy}/>
      <button type="button" disabled={busy} onClick={()=>{editBase.current=zone;setOperation(0);setEditorTab("general");setDraft({...zone});setStatus("");}}><Pencil size={14}/>{t("environment.lights.edit")}</button>
      <button type="button" disabled={busy||i===0} className="core-ws-icon-button" aria-label={tr("up")} title={tr("up")} onClick={()=>void save(old=>moveZone(old,zone.id,-1))}><ArrowUp size={14}/></button>
      <button type="button" disabled={busy||i===state.zones.length-1} className="core-ws-icon-button" aria-label={tr("down")} title={tr("down")} onClick={()=>void save(old=>moveZone(old,zone.id,1))}><ArrowDown size={14}/></button>

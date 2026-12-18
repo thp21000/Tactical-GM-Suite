@@ -4601,5 +4601,22 @@
   "environment.zones.flowInvalid": "Parcours invalide : au moins deux points, tous dans la zone peinte et hors des trous. Corrigez le tracé avant de valider.",
   "environment.zones.flowEdit": "Modifier le courant",
   "environment.zones.flowEditOpen": "Modifier le courant sur la carte",
-  "environment.zones.flowEditHelp": "Choisissez Modifier le courant. Glissez les ronds pour déplacer les points ; sélectionnez un carré puis Entrée pour insérer un point, + / − pour changer sa vitesse de 5 %. Sélectionnez un rond puis Suppr pour le retirer. R inverse le courant, Échap annule, Ctrl+Z/Y annule/rétablit. Les vitesses détaillées restent dans les paramètres."
+  "environment.zones.flowEditHelp": "Choisissez Modifier le courant. Glissez les ronds pour déplacer les points ; sélectionnez un carré puis Entrée pour insérer un point, + / − pour changer sa vitesse de 5 %. Sélectionnez un rond puis Suppr pour le retirer. R inverse le courant, Échap annule, Ctrl+Z/Y annule/rétablit. Les vitesses détaillées restent dans les paramètres.",
+  "environment.mapAlignment.title": "Recaler sur une carte (manuel)",
+  "environment.mapAlignment.help": "Enregistrez une carte visible comme référence avant de la déplacer, puis appliquez le recalage. Toute la zone, y compris ses règles de lumière et ses fluides, est déplacée ensemble.",
+  "environment.mapAlignment.refresh": "Lister les cartes visibles",
+  "environment.mapAlignment.map": "Carte",
+  "environment.mapAlignment.capture": "Prendre la référence actuelle",
+  "environment.mapAlignment.reference": "Référence",
+  "environment.mapAlignment.apply": "Recaler la zone sur la carte actuelle",
+  "environment.mapAlignment.clear": "Oublier la référence",
+  "environment.mapAlignment.noMaps": "Aucune carte visible compatible.",
+  "environment.mapAlignment.missing": "Carte absente, masquée ou incompatible. Aucun changement appliqué.",
+  "environment.mapAlignment.unsupported": "Transformation non prise en charge : échelle relative non uniforme, miroir ou hors limites.",
+  "environment.mapAlignment.invalid": "Recalage refusé : géométrie ou quota hors limites.",
+  "environment.mapAlignment.conflict": "La zone a changé. Prenez une nouvelle référence si nécessaire.",
+  "environment.mapAlignment.captured": "Référence prise. Déplacez la carte avant d’appliquer.",
+  "environment.mapAlignment.applied": "Recalage enregistré.",
+  "environment.mapAlignment.failed": "Impossible de terminer le recalage.",
+  "environment.mapAlignment.note": "Référence temporaire dans ce panneau, sans suivi automatique. Le recalage utilise la position lue au clic ; les lumières fixes indépendantes, les murs, le brouillard et le vent global ne sont pas déplacés. Fermer ou quitter le panneau oublie la référence. Vérifiez le résultat en jeu."
 }

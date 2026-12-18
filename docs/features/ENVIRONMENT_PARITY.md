@@ -132,3 +132,6 @@ Sur zone liquide compatible, tracer 2 à 9 points dans l'ordre du courant, véri
 
 ### Phase 18C.4 — 0.6.42
 Sur parcours enregistré, ouvrir mode Modifier le courant. Vérifier poignées et flèches même contours globaux off, déplacer sommet sans perdre vitesses, sélectionner carré/Entrée, +/- par 5, sélectionner rond/Suppr, R, Échap, undo/redo. Contrôler 2–9 points, limites 25–200, refus hors zone, conflits, changement de rôle/scène/cible et nettoyage. Fusion de segments par moyenne pondérée, pas de physique. Aucun test Owlbear réel effectué.
+
+### Phase 18C.5A — 0.6.43
+Recalage manuel : enregistrer la référence d'une carte visible, déplacer/rotater/redimensionner uniformément, appliquer, vérifier géométrie, trous, plume, fluides, courant et règles. Réappliquer depuis la référence initiale, revenir à la pose initiale ; tester suppression/masquage, conflit, quota, miroir et échelle non uniforme. Aucune écriture automatique ni synchronisation permanente ; une carte déplacée entre lecture et sauvegarde peut nécessiter un nouveau recalage. Lumières indépendantes et brouillard inchangés. Validation réelle non effectuée.

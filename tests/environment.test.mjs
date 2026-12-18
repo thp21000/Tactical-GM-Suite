@@ -2185,3 +2185,29 @@ test("flow editing keeps segment speeds and validates geometry and snapshot",()=
  assert.deepEqual(state.zones[0].fx.flow,path);
  assert.equal(editableFlow({...z,enabled:false}),undefined);
 });
+
+import {mapPose,mapRelativeTransform,alignZoneToMap,alignMapZone} from "../src/features/environment/zoneMapAlignmentModel.ts";
+test("manual map alignment transforms all zone geometry from original reference",()=>{
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:100,h:50});
+ const z=state.zones[0];z.operations=[{shape:{k:"circle",x:20,y:10,r:5},erase:true,feather:2},{shape:{k:"brush",p:[10,10,20,20],r:3}}];
+ z.fx={...defaultZoneFx(),fluid:"water",flow:{p:[10,10,30,10],speeds:[125]},features:[{kind:"rock",x:10,y:15,r:3,strength:65,bend:50}]};
+ const from=mapPose({id:"map",type:"IMAGE",layer:"MAP",visible:true,position:{x:0,y:0},rotation:0,scale:{x:1,y:1}});
+ const to={...from,position:{x:100,y:200},rotation:90,scale:{x:2,y:2}};
+ const aligned=alignZoneToMap(z,from,to);
+ assert.deepEqual(aligned.shape,{k:"rect",x:0,y:200,w:100,h:200});
+ assert.deepEqual(aligned.operations[0],{shape:{k:"circle",x:80,y:240,r:10},erase:true,feather:4});
+ assert.deepEqual(aligned.operations[1].shape,{k:"brush",p:[80,220,60,240],r:6});
+ assert.deepEqual(aligned.fx.flow,{p:[80,220,80,260],speeds:[125]});
+ assert.deepEqual(aligned.fx.features[0],{kind:"rock",x:70,y:220,r:6,strength:65,bend:50});
+ assert.equal(aligned.fx.direction,180);assert.equal(aligned.feather,16);
+ assert.equal(alignZoneToMap(z,from,{...to,rotation:45}).shape.k,"poly");
+ assert.equal(mapRelativeTransform(from,{...to,scale:{x:2,y:3}}),null);
+ assert.equal(mapRelativeTransform(from,{...to,id:"other"}),null);
+ assert.equal(mapPose({id:"map",type:"IMAGE",layer:"MAP",visible:false,position:{x:0,y:0},rotation:0,scale:{x:1,y:1}}),null);
+ assert.equal(alignZoneToMap(z,from,{...to,scale:{x:30,y:30}}),null);
+ const next=alignMapZone(state,z,z,from,to);
+ assert.deepEqual(next.zones[0],aligned);
+ assert.equal(alignMapZone(next,z,z,from,to),null);
+ assert.deepEqual(alignMapZone(next,z,aligned,from,from).zones[0],parseZones(state).zones[0]);
+ assert.deepEqual(z.shape,{k:"rect",x:0,y:0,w:100,h:50});
+});

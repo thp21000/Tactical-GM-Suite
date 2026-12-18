@@ -4601,5 +4601,22 @@
   "environment.zones.flowInvalid": "Invalid path: at least two points, all inside the painted area and outside holes. Correct the path before saving.",
   "environment.zones.flowEdit": "Edit flow path",
   "environment.zones.flowEditOpen": "Edit flow on map",
-  "environment.zones.flowEditHelp": "Choose Edit flow path. Drag circles to move vertices; select a square then Enter to insert a vertex, + / − to change its speed by 5%. Select a circle then Delete to remove it. R reverses flow, Escape cancels, Ctrl+Z/Y undo/redo. Detailed speeds remain in settings."
+  "environment.zones.flowEditHelp": "Choose Edit flow path. Drag circles to move vertices; select a square then Enter to insert a vertex, + / − to change its speed by 5%. Select a circle then Delete to remove it. R reverses flow, Escape cancels, Ctrl+Z/Y undo/redo. Detailed speeds remain in settings.",
+  "environment.mapAlignment.title": "Align with map (manual)",
+  "environment.mapAlignment.help": "Capture a visible map as reference before moving it, then apply alignment. The entire zone, including its light rules and fluids, moves together.",
+  "environment.mapAlignment.refresh": "List visible maps",
+  "environment.mapAlignment.map": "Map",
+  "environment.mapAlignment.capture": "Capture current reference",
+  "environment.mapAlignment.reference": "Reference",
+  "environment.mapAlignment.apply": "Align zone with current map",
+  "environment.mapAlignment.clear": "Forget reference",
+  "environment.mapAlignment.noMaps": "No compatible visible map.",
+  "environment.mapAlignment.missing": "Map missing, hidden or incompatible. No changes applied.",
+  "environment.mapAlignment.unsupported": "Unsupported transform: non-uniform relative scaling, mirroring or out of bounds.",
+  "environment.mapAlignment.invalid": "Alignment refused: geometry or quota out of bounds.",
+  "environment.mapAlignment.conflict": "Zone has changed. Capture a new reference if necessary.",
+  "environment.mapAlignment.captured": "Reference captured. Move the map before applying.",
+  "environment.mapAlignment.applied": "Alignment saved.",
+  "environment.mapAlignment.failed": "Could not complete alignment.",
+  "environment.mapAlignment.note": "Temporary reference in this panel, no automatic tracking. Alignment uses the pose read on click; independent fixed lights, walls, fog and global wind are not moved. Closing or leaving the panel forgets the reference. Verify the result in play."
 }
