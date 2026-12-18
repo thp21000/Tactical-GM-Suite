@@ -18,7 +18,7 @@ const waves=[
  {x:7,y:-5,weight:.34,warp:.85,wx:3,wy:-2},
  {x:13,y:17,weight:.20,warp:.6,wx:5,wy:1}
 ] as const;
-const selected=(high:boolean)=>high?waves:waves.slice(0,2);
+const selected=(high:boolean):readonly (typeof waves)[number][]=>high?waves:waves.slice(0,2);
 function periodicNoise(p:Point){
  const x=p.x*2,y=p.y*2,ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy;
  const hash=(a:number,b:number)=>mod(Math.sin(mod(a,32)*12.9898+mod(b,32)*78.233)*43758.5453,1);
@@ -51,7 +51,7 @@ const literal=(n:number)=>n.toFixed(7);
 // Wave gradients are analytic; there are no extra height/scene texture taps.
 export function waterSurfaceShader(high:boolean){
  const waveList=selected(high);
- const total=waveList.reduce((sum,a)=>sum+a.weight,0);
+ const total=waveList.reduce<number>((sum,a)=>sum+a.weight,0);
  const terms=waveList.map((a,i)=>`float warp${i}=k*dot(p,vec2(${literal(a.wx)},${literal(a.wy)}));
  float phase${i}=k*dot(p,vec2(${literal(a.x)},${literal(a.y)}))+${literal(a.warp)}*sin(warp${i});
  float wave${i}=sin(phase${i});
