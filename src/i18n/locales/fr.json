@@ -4650,5 +4650,10 @@
   "environment.zones.paletteEraseShapes": "Utiliser les formes et le pinceau en découpe",
   "environment.zones.paletteHistory": "Annuler / rétablir : Ctrl+Z / Ctrl+Y, ou boutons de la barre Zones.",
   "environment.zones.paletteSelected": "Zone sélectionnée — outils",
-  "environment.zones.paletteChooseZone": "Outils de cette zone"
+  "environment.zones.paletteChooseZone": "Outils de cette zone",
+  "environment.zones.playView": "Vue jeu — terminer l’édition",
+  "environment.zones.playViewHelp": "Les contours et poignées d’édition sont masqués en vue jeu. Les effets enregistrés restent visibles selon les paramètres de rendu.",
+  "environment.zones.editingViewHelp": "Vous êtes en édition. Cliquez sur Vue jeu pour retirer les repères sans supprimer les effets. Un tracé non validé sera annulé.",
+  "environment.zones.editingBounds": "Afficher les contours pendant l’édition",
+  "environment.zones.playViewReady": "Vue jeu activée ; actualisation du rendu demandée. Utilisez l’outil de déplacement Owlbear pour jouer normalement."
 }

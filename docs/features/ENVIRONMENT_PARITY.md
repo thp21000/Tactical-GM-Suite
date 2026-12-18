@@ -141,3 +141,6 @@ Associer zone correctement placée, déplacer/rotater/redimensionner uniforméme
 
 ### Phase 18C.6 — 0.6.45
 Tester palette centralisée FR/EN, 12 modes, cible nouvelle/existante/invalide, zone désactivée, quota plein, parcours absent/existant, activation directe, changement de mode via barre native, raccourcis, panneau étroit, choix de zone, changement de scène/rôle et brouillons. Aucun changement de métadonnées par la palette seule ; validations de dessin restent en place. 18C intégrée mais non recettée en jeu ; reprendre 18B.
+
+### Correctif 0.6.46
+Créer zone eau avec contours, fluide et parcours ; passer Vue jeu depuis palette ou mode neutre natif, ou choisir outil natif déplacement. Vérifier disparition des guides, conservation du rendu, aucune suppression de zone ou effet, annulation geste non validé, reprise édition, changement de mode, rechargement et rôle. Si eau reste plate ou absente sans guides, vérifier qualité, pause, intensité, vitesse et diagnostics FX séparément. Pas de recette réelle effectuée.

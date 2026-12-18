@@ -2260,3 +2260,23 @@ test("graphic palette has unique mode ids and only enables compatible saved targ
  assert.equal(paletteModeAvailable("flow-draw","z",{...z,enabled:false}),false);
  assert.equal(paletteModeAvailable("fluid-source","z",{...z,enabled:false}),false);
 });
+
+import {ZONE_TOOL_ID,ZONE_PLAY_MODE,ZONE_GUIDE_KEYS,isZoneEditing,showZoneOutlines,isZoneEditorGuide} from "../src/features/environment/zonePaletteModel.ts";
+test("play view suppresses all editing outlines and identifies only owned local guides",()=>{
+ assert.equal(isZoneEditing(ZONE_TOOL_ID,zoneModeId("fluid-edit")),true);
+ assert.equal(isZoneEditing(ZONE_TOOL_ID,ZONE_PLAY_MODE),false);
+ assert.equal(isZoneEditing("other",zoneModeId("flow-edit")),false);
+ assert.equal(isZoneEditing(ZONE_TOOL_ID,undefined),false);
+ assert.equal(showZoneOutlines(true,true,true,ZONE_TOOL_ID,ZONE_PLAY_MODE),false);
+ assert.equal(showZoneOutlines(true,true,true,ZONE_TOOL_ID,zoneModeId("rect")),true);
+ assert.equal(showZoneOutlines(true,false,true,ZONE_TOOL_ID,zoneModeId("rect")),false);
+ assert.equal(showZoneOutlines(true,true,false,ZONE_TOOL_ID,zoneModeId("rect")),false);
+ for(const key of ZONE_GUIDE_KEYS){
+  const metadata={[key]:true};
+  assert.equal(isZoneEditorGuide({type:"SHAPE",layer:"CONTROL",metadata}),true);
+  assert.equal(isZoneEditorGuide({type:"CURVE",layer:"CONTROL",metadata}),true);
+  assert.equal(isZoneEditorGuide({type:"EFFECT",layer:"DRAWING",metadata}),false);
+  assert.equal(isZoneEditorGuide({type:"SHAPE",layer:"MAP",metadata}),false);
+ }
+ assert.equal(isZoneEditorGuide({type:"CURVE",layer:"CONTROL",metadata:{"other/outline":true}}),false);
+});

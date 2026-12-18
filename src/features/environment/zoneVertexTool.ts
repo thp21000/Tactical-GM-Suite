@@ -55,12 +55,13 @@ export function createZoneVertexController(options:Options){
    finally{signature="";void refresh();}
   });
  };
+ const editScope=()=>{const life=epoch,current=options.scope();return ()=>active&&life===epoch&&options.valid()&&current();};
  const start=(point:ZonePoint)=>{
   if(!active||!options.valid()||drag)return;
   const hit=hitPolygon(polygons,point,10/scale);if(!hit)return;
   const points=hit.kind==="edge"?insertZoneVertex(hit.polygon.points,hit.index,hit.point):hit.polygon.points;
   if(!points){options.notify("vertexLimit","ERROR");return;}
-  const d:Drag={polygon:hit.polygon,index:hit.index+(hit.kind==="edge"?1:0),base:points,points,current:options.scope()};drag=d;
+  const d:Drag={polygon:hit.polygon,index:hit.index+(hit.kind==="edge"?1:0),base:points,points,current:editScope()};drag=d;
   const preview=buildCurve().position({x:0,y:0}).points(Array.from({length:points.length/2},(_,i)=>({x:points[i*2],y:points[i*2+1]}))).closed(true).tension(0).fillOpacity(0).strokeColor("#3994d8").strokeWidth(2.5/scale).strokeOpacity(1).layer("CONTROL").locked(true).disableHit(true).build();
   void OBR.interaction.startItemInteraction(preview).then(([update,stopInteraction])=>{
    if(d.done||drag!==d||!d.current()){stopInteraction();return;}
@@ -82,6 +83,7 @@ export function createZoneVertexController(options:Options){
  subscribeSceneReady(()=>{seen="";stop();});
  window.addEventListener("storage",e=>{if(active&&(e.key===null||e.key===zoneToolKey(OBR.room.id))){cancel();epoch++;polygons=[];signature="";void refresh();}});
  OBR.tool.onToolChange(id=>{if(id!==options.tool&&active)stop();});
+ OBR.tool.onToolModeChange(next=>{if(next!==modeId&&active)stop();});
  return {stop,async remove(){stop();if(registered){await OBR.tool.removeMode(modeId).catch(()=>undefined);registered=false;}},async register(icon:string,label:string){
   await OBR.tool.createMode({id:modeId,icons:[{icon,label,filter:{activeTools:[options.tool],roles:["GM"]}}],cursors:[{cursor:"pointer"}],
    onActivate(){active=true;epoch++;signature="";options.notify("vertexHelp");void refresh();},
@@ -92,7 +94,7 @@ export function createZoneVertexController(options:Options){
     if(!active||!options.valid()||drag||Date.now()-lastDragEnd<180)return false;
     const hit=hitPolygon(polygons,event.pointerPosition,10/scale);if(!hit)return false;
     const points=hit.kind==="edge"&&!event.altKey?insertZoneVertex(hit.polygon.points,hit.index,hit.point):hit.kind==="vertex"&&event.altKey?removeZoneVertex(hit.polygon.points,hit.index):null;
-    if(points)save(hit.polygon,points,options.scope());else if(event.altKey||hit.kind==="edge")options.notify("vertexLimit","ERROR");
+    if(points)save(hit.polygon,points,editScope());else if(event.altKey||hit.kind==="edge")options.notify("vertexLimit","ERROR");
     return false;
    },
    onKeyDown(_,event){if(event.repeat)return;const key=event.key.toLowerCase();if(key==="escape")end();else if(!drag&&(event.ctrlKey||event.metaKey)&&(key==="z"||key==="y"))options.travel(key==="y"||event.shiftKey?"redo":"undo");}

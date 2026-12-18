@@ -1,7 +1,7 @@
 import {EnvironmentMapAlignment} from "./EnvironmentMapAlignment";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentZonePalette} from "./EnvironmentZonePalette";
-import {ZONE_TOOL_ID,zoneModeId,paletteModeAvailable,type ZonePaletteMode} from "./zonePaletteModel";
+import {ZONE_TOOL_ID,ZONE_PLAY_MODE,zoneModeId,paletteModeAvailable,type ZonePaletteMode} from "./zonePaletteModel";
 import {EnvironmentFluidFeatures} from "./EnvironmentFluidFeatures";
 import {EditorTabs,EditorGroup,EditorActions} from "./EnvironmentEditorUi";
 import {EnvironmentWeatherPicker} from "./EnvironmentWeatherPicker";
@@ -26,6 +26,7 @@ import {ATMOSPHERE_KINDS,defaultAtmosphere,ATMOSPHERE_PRESETS,type AtmosphereKin
 import {FLUID_PRESETS,applyFluidPreset,defaultFluidAppearance} from "./fluidPresets";
 import {flowFromBrush,reverseFlow,parseFlowPath} from "./fluidFlowModel";
 import {writeZones} from "./zoneSceneService";
+import {requestRenderRefresh} from "./environmentLocalSafety";
 const ZONE_EDITOR_TABS=["general","zoneWeather","zoneLighting","effects","geometry"] as const;
 export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.zones."+key);
@@ -91,6 +92,19 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
    if(!current())return;await OBR.tool.activateMode(ZONE_TOOL_ID,zoneModeId(mode));
   }catch{if(current())setStatus("failed");}finally{if(current())setActivating(false);}
  };
+ const playView=async()=>{
+  if(!ready||busy||activating)return;
+  const ticket=++activation.current,scene=generation.current,room=OBR.room.id,current=()=>ticket===activation.current&&scene===generation.current&&room===OBR.room.id;
+  setActivating(true);setStatus("");
+  try{
+   if(await OBR.player.getRole()!=="GM"||!current())return;
+   if(await OBR.tool.getActiveTool()===ZONE_TOOL_ID){if(!current())return;await OBR.tool.activateMode(ZONE_TOOL_ID,ZONE_PLAY_MODE);}
+   if(!current())return;
+   // Reconcile local rendering independently of the editor controls.
+   if(!requestRenderRefresh(room))throw Error("refresh");
+   setStatus("playViewReady");
+  }catch{if(current())setStatus("failed");}finally{if(current())setActivating(false);}
+ };
  const chooseZone=(id:string)=>{changeTool({target:id,erase:false});paletteRef.current?.scrollIntoView({block:"start"});};
  const toggleOutline=(checked:boolean)=>{try{localStorage.setItem(LOCAL_ZONE_OUTLINES,checked?"1":"0");setOutlines(checked);}catch{setStatus("failed");}};
  const dirty=!!draft&&!!editBase.current&&JSON.stringify(draft)!==JSON.stringify(editBase.current);
@@ -99,9 +113,9 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
  return <section className="core-ws-surface core-ws-section">
   <h2><Layers size={19} aria-hidden="true"/>{tr("title")}</h2>
   {!draft&&<p>{tr("help")}</p>}
-  {!draft&&<label><input type="checkbox" checked={outlines} onChange={event=>toggleOutline(event.target.checked)}/> {tr("bounds")}</label>}
+  {!draft&&<label><input type="checkbox" checked={outlines} onChange={event=>toggleOutline(event.target.checked)}/> {tr("editingBounds")}</label>}
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
-   {!draft&&<><div ref={paletteRef}><EnvironmentZonePalette state={state} tool={tool} busy={busy||activating} change={changeTool} activate={mode=>void openTool(mode)}/></div>
+   {!draft&&<><div ref={paletteRef}><EnvironmentZonePalette state={state} tool={tool} busy={busy||activating} change={changeTool} activate={mode=>void openTool(mode)} play={()=>void playView()}/></div>
    <EnvironmentDisclosure label={t("environment.ui.details")}><small>{tr("weatherGroups")} : {localWeatherGroups(state.zones).length}/{MAX_LOCAL_WEATHER_GROUPS}</small></EnvironmentDisclosure>
    {!state.zones.length&&<p>{tr("empty")}</p>}</>}
    {draft&&!state.zones.some(z=>z.id===draft.id)&&<div className="env-item"><p role="status">{tr("conflict")}</p><button type="button" onClick={cancelEdit}>{t("environment.editor.back")}</button></div>}

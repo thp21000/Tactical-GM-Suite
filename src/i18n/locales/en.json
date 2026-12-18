@@ -4650,5 +4650,10 @@
   "environment.zones.paletteEraseShapes": "Use shapes and brush to erase",
   "environment.zones.paletteHistory": "Undo / redo: Ctrl+Z / Ctrl+Y, or buttons in the Zones toolbar.",
   "environment.zones.paletteSelected": "Selected zone — tools",
-  "environment.zones.paletteChooseZone": "Tools for this zone"
+  "environment.zones.paletteChooseZone": "Tools for this zone",
+  "environment.zones.playView": "Play view — finish editing",
+  "environment.zones.playViewHelp": "Editing outlines and handles are hidden in play view. Saved effects remain visible according to render settings.",
+  "environment.zones.editingViewHelp": "Editing is active. Click Play view to remove guides without deleting effects. Unconfirmed drawings will be cancelled.",
+  "environment.zones.editingBounds": "Show outlines while editing",
+  "environment.zones.playViewReady": "Play view enabled; render refresh requested. Use Owlbear's move tool for normal play."
 }

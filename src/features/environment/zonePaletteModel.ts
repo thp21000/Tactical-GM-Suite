@@ -37,3 +37,16 @@ export function paletteModeHelp(mode:ZonePaletteMode){
   default:return "paletteDrag";
  }
 }
+
+export const ZONE_PLAY_MODE=ZONE_TOOL_ID+"/play";
+export const ZONE_GUIDE_KEYS=[ZONE_TOOL_ID+"/outline",ZONE_TOOL_ID+"/vertexHandle",ZONE_TOOL_ID+"/fluid-edit/handle",ZONE_TOOL_ID+"/flow-edit/handle"] as const;
+export function isZoneEditing(tool:string|undefined,mode:string|undefined){
+ return tool===ZONE_TOOL_ID&&paletteModeOf(mode)!==undefined;
+}
+export function showZoneOutlines(enabled:boolean,gm:boolean,preference:boolean,tool:string|undefined,mode:string|undefined){
+ return enabled&&gm&&preference&&isZoneEditing(tool,mode);
+}
+// Never delete actual effects, shared items or another extension's guides.
+export function isZoneEditorGuide(item:{type:string;layer:string;metadata:Record<string,unknown>}){
+ return item.layer==="CONTROL"&&(item.type==="SHAPE"||item.type==="CURVE")&&ZONE_GUIDE_KEYS.some(key=>item.metadata[key]===true);
+}

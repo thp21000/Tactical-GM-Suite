@@ -170,3 +170,5 @@
 .environment-ws .env-zone-palette-grid button[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active)}
 .environment-ws .env-zone-palette-grid button:disabled{opacity:.45}
 .environment-ws .env-zone-palette-hint{display:grid;gap:5px;min-width:0;padding:8px;border-left:3px solid var(--tgm-obr-accent);background:var(--tgm-ui-glass-soft);border-radius:var(--tgm-ui-radius-sm);overflow-wrap:anywhere}
+
+.environment-ws .env-zone-play{width:100%;min-height:38px;justify-content:center;gap:7px}

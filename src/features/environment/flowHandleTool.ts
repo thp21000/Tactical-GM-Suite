@@ -86,6 +86,7 @@ export function createFlowHandleController(options:Options){
  subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[ZONE_SCENE_KEY]??null);if(next!==seen){seen=next;if(active)refresh();}});
  window.addEventListener("storage",e=>{if(active&&(e.key===null||e.key===zoneToolKey(OBR.room.id))){epoch++;cancel();zone=undefined;selected=null;signature="";refresh();}});
  OBR.tool.onToolChange(tool=>{if(tool!==options.tool&&active)stop();});
+ OBR.tool.onToolModeChange(next=>{if(next!==id&&active)stop();});
  return {stop,async remove(){stop();if(registered){await OBR.tool.removeMode(id).catch(()=>undefined);registered=false;}},async register(icon:string,label:string){
   await OBR.tool.createMode({id,icons:[{icon,label,filter:{activeTools:[options.tool],roles:["GM"]}}],cursors:[{cursor:"pointer"}],
    onActivate(){active=true;epoch++;signature="";options.notify("flowEditHelp");refresh();},onDeactivate:stop,

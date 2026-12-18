@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
-import {Check,MousePointer2} from "lucide-react";
+import {Check,MousePointer2,Eye} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {ZONE_PALETTE,ZONE_TOOL_ID,paletteModeOf,paletteModeAvailable,paletteModeHelp,zoneModeLabel,type ZonePaletteMode} from "./zonePaletteModel";
@@ -8,8 +8,8 @@ import {MAX_FLUID_FEATURES} from "./fluidFeatureModel";
 import {MAX_FLOW_SEGMENTS} from "./fluidFlowModel";
 import type {ZoneToolSettings} from "./zoneToolSettings";
 import type {ZoneScene} from "./zoneModel";
-type Props={state:ZoneScene;tool:ZoneToolSettings;busy:boolean;change:(change:Partial<ZoneToolSettings>)=>void;activate:(mode:ZonePaletteMode)=>void};
-export function EnvironmentZonePalette({state,tool,busy,change,activate}:Props){
+type Props={state:ZoneScene;tool:ZoneToolSettings;busy:boolean;change:(change:Partial<ZoneToolSettings>)=>void;activate:(mode:ZonePaletteMode)=>void;play:()=>void};
+export function EnvironmentZonePalette({state,tool,busy,change,activate,play}:Props){
  const {t}=useI18n(),tr=(k:string)=>t("environment.zones."+k);
  const [active,setActive]=useState<ZonePaletteMode|undefined>();
  useEffect(()=>{
@@ -26,6 +26,8 @@ export function EnvironmentZonePalette({state,tool,busy,change,activate}:Props){
  const zone=state.zones.find(z=>z.id===tool.target),available=(m:ZonePaletteMode)=>paletteModeAvailable(m,tool.target,zone);
  return <div className="env-item env-zone-palette">
   <h3><MousePointer2 size={17} aria-hidden="true"/>{tr("paletteTitle")}</h3>
+  <button type="button" className="env-primary env-zone-play" disabled={busy} onClick={play}><Eye size={18}/>{tr("playView")}</button>
+  <small>{tr(active?"editingViewHelp":"playViewHelp")}</small>
   <label>{tr("drawTarget")}<select disabled={busy} value={tool.target} onChange={e=>change({target:e.target.value,erase:false})}>
    <option value="">{tr("newZone")}</option>{state.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}
    {tool.target&&!zone&&<option value={tool.target}>{tr("missingTarget")}</option>}
