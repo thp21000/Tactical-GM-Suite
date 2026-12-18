@@ -84,3 +84,6 @@ During weather and solar fades, issue new weather/time, pause, quality, grid, fo
 
 ### Phase 17A — 0.6.33
 In Zones > atmospheric effects test thermal mirage, arcane ripples and soft interference independently and with fluid/filter. Check painted masks, holes, overlap priority, opacity, scale, speed, low/medium/high/off and reduced motion. Save/reload, capture/apply ambience, and test with native fog and Smoke & Spectre across updated GM/player clients. No map pixel displacement/refraction/blur is implemented; no scene sampling by the new effects. Verify visual quality and fog independently in Owlbear; source tests do not prove GPU rendering or real provider behavior. True spatial filters remain open.
+
+### Phase 17B — 0.6.34
+Open Diagnostics > Spatial filter lab; test all six modes, intensity zero/max, zone clip, reset and FR/EN. Verify before/after only changes the synthetic map and closing panel has no effect on the Owlbear scene. In Fog Compatibility, verify unknown/protected/unverified status; live sampling remains blocked in every case. The demonstration mask clips output only and does not authorize reading source pixels. No real shader, native/provider visibility or performance validation claimed.

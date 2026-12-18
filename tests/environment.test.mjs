@@ -1996,3 +1996,20 @@ test("advanced procedural atmospheres are masked, portable and never sample scen
  }
  assert.equal(shaders.size,3);
 });
+
+import {SPATIAL_PREVIEW_KINDS,spatialPreviewParameters,spatialSceneStatus} from "../src/features/environment/spatialFilterPreviewModel.ts";
+test("spatial filters are preview only; fog indicators never establish pixel visibility",()=>{
+ const clear={known:true,fog:false,walls:0,lights:0};
+ assert.equal(spatialSceneStatus("auto",clear),"unverified");
+ assert.equal(spatialSceneStatus("external",clear),"protected");
+ assert.equal(spatialSceneStatus("auto",{...clear,known:false}),"unknown");
+ for(const changes of [{fog:true},{walls:1},{lights:1}])assert.equal(spatialSceneStatus("auto",{...clear,...changes}),"protected");
+ for(const kind of SPATIAL_PREVIEW_KINDS){
+  const zero=spatialPreviewParameters(kind,0),max=spatialPreviewParameters(kind,100);
+  assert.equal(zero.displacement+zero.blur+zero.chromatic,0);
+  assert.deepEqual(spatialPreviewParameters(kind,1000),max);
+  assert.deepEqual(spatialPreviewParameters(kind,NaN),zero);
+  assert.ok(max.displacement+max.blur+max.chromatic>0);
+  assert.ok(max.displacement<=16&&max.blur<=3&&max.chromatic<=3);
+ }
+});

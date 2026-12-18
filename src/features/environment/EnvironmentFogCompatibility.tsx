@@ -1,4 +1,5 @@
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
+import {spatialSceneStatus} from "./spatialFilterPreviewModel";
 import {Shield,Check} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
@@ -45,6 +46,7 @@ export function EnvironmentFogCompatibility({obr,gm}:{obr:ObrReadyState;gm:boole
   <h2><Shield size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   {!ready?<p>{t("environment.render.noScene")}</p>:<>
    <p role="status">{tr(!signals.known?"unknown":protectFog(mode,signals)?"protected":"normal")}</p>
+   <p>{t("environment.spatial."+spatialSceneStatus(mode,signals))}</p>
    {gm&&<>
     <label>{tr("mode")} <select value={draft} onChange={e=>setDraft(e.target.value as FogCompatibility)}><option value="auto">{tr("auto")}</option><option value="external">{tr("external")}</option></select></label>
     <button type="button" disabled={busy} className="env-primary" onClick={()=>void save()}><Check size={14}/>{tr("apply")}</button>
