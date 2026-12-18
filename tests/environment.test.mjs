@@ -1896,3 +1896,18 @@ test("environment navigation distinguishes clean drafts, unsaved changes and act
  assert.equal(draftNavigationDecision([{dirty:true,busy:false},{dirty:false,busy:true}]),"busy");
  assert.equal(draftNavigationDecision([{dirty:true,busy:true}],true),"allow");
 });
+
+import {ENVIRONMENT_VALIDATION_CASES,environmentValidationSummary,environmentValidationReport} from "../src/features/environment/environmentValidationModel.ts";
+test("manual environment validation never infers success or exports arbitrary fields",()=>{
+ const initial=environmentValidationSummary({});
+ assert.equal(initial.untested,ENVIRONMENT_VALIDATION_CASES.length);
+ assert.equal(initial.complete,false);
+ const report=environmentValidationReport({weather:"pass",fog:"fail",drafts:"invalid",room:"private",unknown:"pass"},"0.6.28","abc",0);
+ assert.equal(report.pass,1);assert.equal(report.fail,1);assert.equal(report.untested,ENVIRONMENT_VALIDATION_CASES.length-2);
+ assert.equal(report.exportedAt,"1970-01-01T00:00:00.000Z");
+ assert.equal(report.source,"manual-gm");assert.equal(report.complete,false);
+ assert.equal(JSON.stringify(report).includes("private"),false);
+ assert.equal(report.checks.find(c=>c.id==="drafts").result,"untested");
+ const all=Object.fromEntries(ENVIRONMENT_VALIDATION_CASES.map(id=>[id,"pass"]));
+ assert.equal(environmentValidationSummary(all).complete,true);
+});

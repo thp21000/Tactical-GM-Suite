@@ -66,3 +66,6 @@ Check a long event with a fade, sequential event kinds and a zone mask; shader a
 
 ### Phase 15D — 0.6.27
 In Scene > Events, change a step, scope, personal preset name or schedule date; cancel then accept workspace navigation. Load a preset over edited steps, save a personal preset while retaining a changed zone, launch/schedule successfully and verify the corresponding draft status clears; stop/cancel must not clear unrelated drafts. Test event import and schedule write while attempting navigation. In Ambiences edit name/category, filter the library, select another preset, switch source, save/copy/rename and verify the guard. Repeat in FR/EN. No new fog writes or renderer changes; actual browser validation pending.
+
+### Phase 16A — 0.6.28
+Use Settings > Diagnostics > Live module validation in an isolated scene, enter pass/fail only after observing each scenario, leave untested otherwise. Export before switching scene or closing the panel; repeat for each relevant configuration. Confirm the report lists version, commit, date, all ten case IDs and manual results, with no scene/room/player identifiers or raw metadata. The separate vision checklist and multi-client protocol remain required. No real tests are claimed by this release.
