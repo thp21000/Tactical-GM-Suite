@@ -5,7 +5,7 @@ import {canDrawFlow,editableFlow} from "./flowMapToolModel.ts";
 export const ZONE_TOOL_ID="fr.quentin.tactical-gm-suite/environment/zoneTool";
 export const ZONE_PALETTE=[
  {id:"geometry",modes:["rect","circle","poly","brush","erase","vertices"]},
- {id:"fluids",modes:["fluid-source","fluid-rock","fluid-mask","fluid-edit"]},
+ {id:"fluids",modes:["fluid-source","fluid-rock","fluid-mask","fluid-rock-poly","fluid-mask-poly","fluid-edit"]},
  {id:"flow",modes:["flow-draw","flow-edit"]}
 ] as const;
 export type ZonePaletteMode=typeof ZONE_PALETTE[number]["modes"][number];
@@ -20,7 +20,7 @@ export function paletteModeAvailable(mode:ZonePaletteMode,target:string,zone:Env
   case "rect":case "circle":case "poly":case "brush":return true;
   case "erase":return !!zone;
   case "vertices":return !!zone&&zoneOperations(zone).some(op=>op.shape.k==="poly");
-  case "fluid-source":case "fluid-rock":case "fluid-mask":return canPlaceFluidFeature(zone);
+  case "fluid-source":case "fluid-rock":case "fluid-mask":case "fluid-rock-poly":case "fluid-mask-poly":return canPlaceFluidFeature(zone);
   case "fluid-edit":return editableFluidFeatures(zone).length>0;
   case "flow-draw":return canDrawFlow(zone);
   case "flow-edit":return !!editableFlow(zone);
@@ -31,6 +31,7 @@ export function paletteModeHelp(mode:ZonePaletteMode){
   case "poly":return "polygonHelp";
   case "vertices":return "vertexHelp";
   case "fluid-source":case "fluid-rock":case "fluid-mask":return "fluidDragHelp";
+  case "fluid-rock-poly":case "fluid-mask-poly":return "fluidPolygonHelp";
   case "fluid-edit":return "fluidEditHelp";
   case "flow-draw":return "flowDrawHelp";
   case "flow-edit":return "flowEditHelp";

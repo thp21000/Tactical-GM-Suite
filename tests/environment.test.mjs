@@ -2241,7 +2241,7 @@ test("persistent map anchors follow only valid poses of the controlling GM",()=>
 import {ZONE_PALETTE,zoneModeId,paletteModeOf,paletteModeAvailable} from "../src/features/environment/zonePaletteModel.ts";
 test("graphic palette has unique mode ids and only enables compatible saved targets",()=>{
  const modes=ZONE_PALETTE.flatMap(g=>g.modes);
- assert.equal(modes.length,12);assert.equal(new Set(modes).size,12);
+ assert.equal(modes.length,14);assert.equal(new Set(modes).size,14);
  for(const mode of modes)assert.equal(paletteModeOf(zoneModeId(mode)),mode);
  assert.equal(paletteModeOf("foreign"),undefined);
  assert.equal(paletteModeAvailable("rect","",undefined),true);
@@ -2404,4 +2404,37 @@ test("realistic water only adds procedural detail in medium and high, keeps SDK 
  assert.match(fxPlan(scene,null,"medium",false).shader,/waterSurface\(p,/);
  scene.zones[0].fx={...defaultZoneFx(),fluid:"lava"};
  assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/vec4 waterSurface/);
+});
+
+import {makeFluidPolygon,fluidPolygonDistance,rotateFluidPolygon,MAX_FLUID_POLYGON_POINTS} from "../src/features/environment/fluidPolygonModel.ts";
+import {appendPolygonFluidFeature} from "../src/features/environment/fluidMapToolModel.ts";
+test("polygon obstacles cut actual concave contour, reject crossing and preserve feature quota",()=>{
+ const pts=[{x:20,y:20},{x:80,y:20},{x:80,y:40},{x:40,y:40},{x:40,y:80},{x:20,y:80}];
+ const poly=makeFluidPolygon(pts);
+ assert.ok(poly);
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ state.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ const next=appendPolygonFluidFeature(state,state.zones[0],"rock",pts);
+ assert.ok(next);
+ const rock=next.zones[0].fx.features[0];
+ assert.equal(fluidFeatureAt([rock],30,60).mask,0);
+ assert.equal(fluidFeatureAt([rock],65,65).mask,1);
+ assert.ok(fluidPolygonDistance(rock.polygon,30-rock.x,60-rock.y,rock.r)<0);
+ assert.equal(makeFluidPolygon([{x:0,y:0},{x:10,y:10},{x:0,y:10},{x:10,y:0}]),null);
+ assert.equal(makeFluidPolygon(Array.from({length:MAX_FLUID_POLYGON_POINTS+1},(_,i)=>({x:100*Math.cos(i),y:100*Math.sin(i)}))),null);
+ assert.equal(parseFluidFeatures([{...rock,kind:"source"}]),null);
+ assert.deepEqual(parseZones(JSON.parse(JSON.stringify(next))),next);
+ const moved=dragFluidFeature(next.zones[0],0,"move",{x:rock.x,y:rock.y},{x:rock.x+10,y:rock.y});
+ assert.deepEqual(moved.polygon,rock.polygon);
+ const resized=dragFluidFeature(next.zones[0],0,"resize",{x:rock.x+rock.r,y:rock.y},{x:rock.x+rock.r*2,y:rock.y});
+ assert.deepEqual(resized.polygon,rock.polygon);
+ const rotated=rotateFluidPolygon(rock.polygon,90);
+ assert.ok(parseFluidFeatures([{...rock,polygon:rotated}]));
+ for(const quality of ["low","medium","high"]){
+  const plan=fxPlan(next,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/fluidShape0_poly0\(coord-/);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.doesNotMatch(packed.shader,/scene\.eval|uniform shader|uniform vec4/);
+ }
+ assert.equal(paletteModeAvailable("fluid-rock-poly","z",next.zones[0]),true);
 });

@@ -3,6 +3,7 @@ import {Droplets,Mountain,EyeOff,Trash2} from "lucide-react";
 import {useI18n} from "../../i18n";
 import type {FlowPath} from "./fluidFlowModel";
 import type {ZoneShape} from "./zoneModel";
+import {fluidPolygonOffsets} from "./fluidPolygonModel";
 import {MAX_FLUID_FEATURES,parseFluidFeatures,type FluidFeature} from "./fluidFeatureModel";
 function bounds(shape:ZoneShape){
  if(shape.k==="rect")return {x:shape.x,y:shape.y,w:shape.w,h:shape.h};
@@ -33,9 +34,9 @@ export function EnvironmentFluidFeatures({shape,features,flow,direction,onChange
   }}>
    {shape.k==="rect"?<rect x={shape.x} y={shape.y} width={shape.w} height={shape.h} fill="#367e9e" fillOpacity=".42"/>:shape.k==="circle"?<circle cx={shape.x} cy={shape.y} r={shape.r} fill="#367e9e" fillOpacity=".42"/>:<polygon points={shape.p.join(" ")} fill="#367e9e" fillOpacity=".42"/>}
    {flow?<polyline points={flow.p.join(" ")} fill="none" stroke="#bae7f4" strokeDasharray={side*.025+" "+side*.015} strokeWidth={side*.008} pointerEvents="none"/>:<g pointerEvents="none" transform={"translate("+(b.x+b.w/2)+" "+(b.y+b.h/2)+") rotate("+direction+")"}><path d={`M0 ${side*.18} V${-side*.18} M${-side*.035} ${-side*.12} L0 ${-side*.18} L${side*.035} ${-side*.12}`} stroke="#bae7f4" strokeWidth={side*.008} fill="none"/></g>}
-   {features.map((f,i)=><g key={i}><circle cx={f.x} cy={f.y} r={f.r} fill={f.kind==="source"?"#58c8ec":f.kind==="rock"?"#72757b":"#272b32"} fillOpacity=".7" stroke={i===index?"#fff":"#adb9c4"} strokeWidth={side*.008}/><circle cx={f.x} cy={f.y} r={side*.012} fill="#fff"/></g>)}
+   {features.map((f,i)=><g key={i}>{f.polygon?<polygon points={fluidPolygonOffsets(f.polygon,f.r).map(p=>`${p.x+f.x},${p.y+f.y}`).join(" ")} fill={f.kind==="rock"?"#72757b":"#272b32"} fillOpacity=".7" stroke={i===index?"#fff":"#adb9c4"} strokeWidth={side*.008}/>:<circle cx={f.x} cy={f.y} r={f.r} fill={f.kind==="source"?"#58c8ec":f.kind==="rock"?"#72757b":"#272b32"} fillOpacity=".7" stroke={i===index?"#fff":"#adb9c4"} strokeWidth={side*.008}/>}<circle cx={f.x} cy={f.y} r={side*.012} fill="#fff"/></g>)}
   </svg>
-  {features.map((f,i)=><button type="button" key={i} aria-pressed={i===index} disabled={disabled} onClick={()=>setSelected(i)}>{i+1}. {tr(f.kind)}</button>)}
+  {features.map((f,i)=><button type="button" key={i} aria-pressed={i===index} disabled={disabled} onClick={()=>setSelected(i)}>{i+1}. {tr(f.kind)}{f.polygon?" · "+tr("polygon"):""}</button>)}
   {active&&<>
    <small>{tr("move")}</small>
    <div className="env-field-pair">{(["x","y"] as const).map(k=><label key={k}>{k.toUpperCase()}<input disabled={disabled} type="number" step={.1} value={active[k]} onChange={e=>{if(Number.isFinite(e.target.valueAsNumber))patch({[k]:e.target.valueAsNumber});}}/></label>)}</div>

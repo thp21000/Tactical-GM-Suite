@@ -1,8 +1,9 @@
 // Compact, bounded visual features in scene/world coordinates.
 export const MAX_FLUID_FEATURES=4;
+import {parseFluidPolygon,fluidPolygonDistance} from "./fluidPolygonModel.ts";
 import {cylinderTextureOffset} from "./fluidHydrodynamics.ts";
 import {flowCoordinates,flowSegments,type FlowPath} from "./fluidFlowModel.ts";
-export type FluidFeature={kind:"source"|"rock"|"mask";x:number;y:number;r:number;strength:number;bend?:number;wake?:number;rate?:number};
+export type FluidFeature={kind:"source"|"rock"|"mask";x:number;y:number;r:number;strength:number;bend?:number;wake?:number;rate?:number;polygon?:number[]};
 const finite=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
 const round=(x:number)=>Math.round(x*10)/10;
 export function parseFluidFeatures(raw:unknown):FluidFeature[]|null{
@@ -10,11 +11,12 @@ export function parseFluidFeatures(raw:unknown):FluidFeature[]|null{
  const result:FluidFeature[]=[];
  for(const value of raw){
   if(!value||typeof value!=="object"||Array.isArray(value))return null;
-  const {kind,x,y,r,strength,bend,wake,rate}=value;
+  const {kind,x,y,r,strength,bend,wake,rate,polygon}=value;
   if((kind!=="source"&&kind!=="rock"&&kind!=="mask")||!finite(x,-1000000,1000000)||!finite(y,-1000000,1000000)||!finite(r,1,10000)||Math.abs(x)+r>1000000||Math.abs(y)+r>1000000||!finite(strength,0,100)||!Number.isInteger(strength))return null;
   const percent=(n:unknown)=>finite(n,0,100)&&Number.isInteger(n);
   if(bend!==undefined&&(kind!=="rock"||!percent(bend))||wake!==undefined&&(kind!=="rock"||!percent(wake))||rate!==undefined&&(kind!=="source"||!finite(rate,0,200)||!Number.isInteger(rate)))return null;
-  result.push({kind,x:round(x),y:round(y),r:round(r),strength:kind==="mask"?0:strength,...(typeof bend==="number"&&bend>0?{bend}:{}),...(typeof wake==="number"&&wake>0?{wake}:{}),...(typeof rate==="number"&&rate!==100?{rate}:{})});
+  const outline=polygon===undefined?undefined:kind==="source"?null:parseFluidPolygon(polygon,round(r));if(outline===null)return null;
+  result.push({kind,...(outline?{polygon:outline}:{}),x:round(x),y:round(y),r:round(r),strength:kind==="mask"?0:strength,...(typeof bend==="number"&&bend>0?{bend}:{}),...(typeof wake==="number"&&wake>0?{wake}:{}),...(typeof rate==="number"&&rate!==100?{rate}:{})});
  }
  return result;
 }
@@ -27,8 +29,9 @@ export function fluidFeatureAt(features:readonly FluidFeature[],x:number,y:numbe
   const d=Math.hypot(x-f.x,y-f.y)/f.r;
   if(f.kind==="source"){ripple=Math.max(ripple,(1-smooth(0,1,d))*f.strength/100);}
   else{
-   mask*=smooth(.92,1,d);
-   if(f.kind==="rock")foam=Math.max(foam,(1-smooth(1,1.35,d))*smooth(.92,1,d)*f.strength/100);
+   const rim=f.polygon?1+fluidPolygonDistance(f.polygon,x-f.x,y-f.y,f.r)/f.r:d;
+   mask*=smooth(.92,1,rim);
+   if(f.kind==="rock")foam=Math.max(foam,(1-smooth(1,1.35,rim))*smooth(.92,1,rim)*f.strength/100);
   }
  }
  return {mask,foam,ripple};

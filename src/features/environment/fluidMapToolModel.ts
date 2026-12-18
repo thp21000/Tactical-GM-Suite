@@ -1,4 +1,5 @@
 import {containsZone,parseZones,type EnvironmentZone,type ZoneScene,type ZonePoint} from "./zoneModel.ts";
+import {makeFluidPolygon} from "./fluidPolygonModel.ts";
 import {isLiquid} from "./environmentFxModel.ts";
 import {MAX_FLUID_FEATURES,parseFluidFeatures,type FluidFeature} from "./fluidFeatureModel.ts";
 export const FLUID_MAP_KINDS=["source","rock","mask"] as const;
@@ -51,5 +52,19 @@ export function editMapFluidFeature(state:ZoneScene,expected:EnvironmentZone,ind
  const parsed=parseFluidFeatures(replacement?features.map((f,i)=>i===index?replacement:f):features.filter((_,i)=>i!==index));
  if(!parsed)return null;
  const next=parseZones({...state,zones:state.zones.map(z=>z.id===zone.id?{...z,fx:{...zone.fx,features:parsed.length?parsed:undefined}}:z)});
+ return next.zones.length===state.zones.length?next:null;
+}
+
+export function polygonFluidFeature(zone:EnvironmentZone,kind:"rock"|"mask",points:readonly ZonePoint[]):FluidFeature|null{
+ if(!canPlaceFluidFeature(zone))return null;
+ const geometry=makeFluidPolygon(points);
+ if(!geometry||!containsZone(zone,geometry))return null;
+ return parseFluidFeatures([{...geometry,kind,strength:kind==="rock"?65:0,...(kind==="rock"?{bend:50,wake:60}:{})}])?.[0]??null;
+}
+export function appendPolygonFluidFeature(state:ZoneScene,expected:EnvironmentZone,kind:"rock"|"mask",points:readonly ZonePoint[]):ZoneScene|null{
+ const zone=state.zones.find(z=>z.id===expected.id);
+ if(!zone?.fx||JSON.stringify(zone)!==JSON.stringify(expected))return null;
+ const feature=polygonFluidFeature(zone,kind,points);if(!feature)return null;
+ const next=parseZones({...state,zones:state.zones.map(z=>z.id===zone.id?{...z,fx:{...zone.fx,features:[...(zone.fx!.features??[]),feature]}}:z)});
  return next.zones.length===state.zones.length?next:null;
 }

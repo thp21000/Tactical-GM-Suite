@@ -4662,5 +4662,10 @@
   "environment.diagnostics.fxObserved": "Effets FX présents",
   "environment.diagnostics.fxHealthHelp": "La présence d’un objet FX ne garantit pas que son shader s’affiche. Si le nombre est nul malgré un effet attendu, vérifiez les erreurs du moteur. Si un objet est présent mais invisible, le problème peut se situer dans le shader ou le moteur graphique Owlbear.",
   "environment.diagnostics.fxRebuild": "Reconstruire le rendu local",
-  "environment.diagnostics.fxRefreshRequested": "Reconstruction du rendu demandée. Relancez le diagnostic pour actualiser les compteurs."
+  "environment.diagnostics.fxRefreshRequested": "Reconstruction du rendu demandée. Relancez le diagnostic pour actualiser les compteurs.",
+  "environment.zones.fluid-rock-poly": "Rocher polygonal",
+  "environment.zones.fluid-mask-poly": "Masque polygonal",
+  "environment.zones.fluidPolygonHelp": "Cliquez les 3 à 12 sommets du contour, Entrée valide, Retour arrière retire le dernier point, Échap annule. Le contour ne doit pas se croiser.",
+  "environment.zones.fluidPolygonInvalid": "Contour invalide, trop petit, croisé, hors limites ou quota atteint.",
+  "environment.fluidFeature.polygon": "Polygone"
 }

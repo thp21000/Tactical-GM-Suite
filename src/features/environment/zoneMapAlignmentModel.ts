@@ -1,4 +1,5 @@
 import {parseZone,parseZoneShape,parsePaintedShape,parseZones,type EnvironmentZone,type ZoneScene,type ZonePoint,type PaintedShape,type ZoneShape} from "./zoneModel.ts";
+import {rotateFluidPolygon} from "./fluidPolygonModel.ts";
 import {parseMapPose,parseZoneMapAnchor,type MapPose,type ZoneMapAnchor} from "./zoneMapAnchorModel.ts";
 export type {MapPose} from "./zoneMapAnchorModel.ts";
 type MapCandidate={id:string;type:string;layer:string;visible:boolean;position:ZonePoint;rotation:number;scale:ZonePoint};
@@ -41,7 +42,7 @@ export function alignZoneToMap(zone:EnvironmentZone,from:MapPose,to:MapPose):Env
  }
  const fx=zone.fx?{...zone.fx,direction:Math.round((zone.fx.direction+t.degrees)%360)%360,
   ...(zone.fx.flow?{flow:{...zone.fx.flow,p:transformFlat(zone.fx.flow.p,t)}}:{}),
-  ...(zone.fx.features?{features:zone.fx.features.map(f=>({...f,...t.point(f),r:f.r*t.ratio}))}:{})}:undefined;
+  ...(zone.fx.features?{features:zone.fx.features.map(f=>({...f,...t.point(f),r:f.r*t.ratio,...(f.polygon?{polygon:rotateFluidPolygon(f.polygon,t.degrees)}:{})}))}:{})}:undefined;
  return parseZone({...zone,shape:base as ZoneShape,operations,feather:zone.feather*t.ratio,fx});
 }
 export function alignMapZone(state:ZoneScene,reference:EnvironmentZone,expected:EnvironmentZone,from:MapPose,to:MapPose):ZoneScene|null{

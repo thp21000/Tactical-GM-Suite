@@ -1,7 +1,8 @@
-import OBR,{buildShape,type Item} from "@owlbear-rodeo/sdk";
+import OBR,{buildShape,buildCurve,type Item} from "@owlbear-rodeo/sdk";
 import {readZoneTool,zoneToolKey} from "./zoneToolSettings";
 import {parseZones,ZONE_SCENE_KEY,type EnvironmentZone,type ZoneScene,type ZonePoint} from "./zoneModel";
 import {editableFluidFeatures,fluidHandles,hitFluidHandle,dragFluidFeature,editMapFluidFeature,FLUID_MAP_COLORS,type FluidHandle} from "./fluidMapToolModel";
+import {fluidPolygonOffsets} from "./fluidPolygonModel";
 import type {FluidFeature} from "./fluidFeatureModel";
 import {writeZones} from "./zoneSceneService";
 import {subscribeSceneMetadata} from "../../core/obr/sdkEvents";
@@ -14,11 +15,12 @@ export function createFluidHandleController(options:Options){
  const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(error=>console.warn("[TGM fluid handles]",error));};
  const clear=async(current:()=>boolean)=>{
   if(!current()||!await OBR.scene.isReady()||!current())return;
-  const items=await OBR.scene.local.getItems(i=>i.type==="SHAPE"&&i.metadata[owner]===true);
+  const items=await OBR.scene.local.getItems(i=>(i.type==="SHAPE"||i.type==="CURVE")&&i.metadata[owner]===true);
   if(current()&&items.length)await OBR.scene.local.deleteItems(items.map(i=>i.id));
  };
  const cancel=()=>{const d=drag;drag=undefined;d?.stop?.();};
  const stop=()=>{active=false;epoch++;refreshTicket++;cancel();zone=undefined;selected=null;signature="";const current=options.cleanupScope();enqueue(()=>clear(current));};
+ const featureBuilder=(f:FluidFeature)=>f.polygon?buildCurve().position({x:f.x,y:f.y}).points(fluidPolygonOffsets(f.polygon,f.r)).closed(true).tension(0):buildShape().shapeType("CIRCLE").position({x:f.x,y:f.y}).width(f.r*2).height(f.r*2);
  const refresh=()=>{
   const ticket=++refreshTicket,life=epoch,scope=options.scope(),current=()=>ticket===refreshTicket&&life===epoch&&active&&options.valid()&&scope();
   enqueue(async()=>{
@@ -36,7 +38,7 @@ export function createFluidHandleController(options:Options){
    const items:Item[]=[];
    for(const [index,f] of features.entries()){
     const color=FLUID_MAP_COLORS[f.kind],chosen=index===selected;
-    items.push(buildShape().shapeType("CIRCLE").position({x:f.x,y:f.y}).width(f.r*2).height(f.r*2).fillOpacity(0).strokeColor(color).strokeOpacity(chosen?1:.7).strokeWidth((chosen?3:2)/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build());
+    items.push(featureBuilder(f).fillOpacity(0).strokeColor(color).strokeOpacity(chosen?1:.7).strokeWidth((chosen?3:2)/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build());
    }
    for(const h of fluidHandles(zone)){
     const color=FLUID_MAP_COLORS[features[h.index].kind],size=(h.kind==="move"?12:10)/scale;
@@ -65,12 +67,12 @@ export function createFluidHandleController(options:Options){
   const hit=hitFluidHandle(zone,point,10/scale);if(!hit)return;
   selected=hit.index;const f=editableFluidFeatures(zone)[hit.index],current=scopeFor(zone),d:Drag={zone,hit,start:point,latest:f,current};drag=d;
   const color=FLUID_MAP_COLORS[f.kind];
-  void OBR.interaction.startItemInteraction(buildShape().shapeType("CIRCLE").position({x:f.x,y:f.y}).width(f.r*2).height(f.r*2).fillColor(color).fillOpacity(.22).strokeColor(color).strokeOpacity(1).strokeWidth(3/scale).layer("CONTROL").locked(true).disableHit(true).build()).then(([update,stopInteraction])=>{
+  void OBR.interaction.startItemInteraction(featureBuilder(f).fillColor(color).fillOpacity(.22).strokeColor(color).strokeOpacity(1).strokeWidth(3/scale).layer("CONTROL").locked(true).disableHit(true).build()).then(([update,stopInteraction])=>{
    if(drag!==d||!d.current()){stopInteraction();return;}
    d.update=update as Drag["update"];d.stop=stopInteraction;show(d);
   }).catch(error=>console.warn("[TGM fluid edit preview]",error));
  };
- const show=(d:Drag)=>d.update?.(item=>{const f=d.latest,s=item as Item&{width:number;height:number};s.position={x:f.x,y:f.y};s.width=s.height=f.r*2;});
+ const show=(d:Drag)=>d.update?.(item=>{const f=d.latest,s=item as Item&{width:number;height:number;points:ZonePoint[]};s.position={x:f.x,y:f.y};if(f.polygon)s.points=fluidPolygonOffsets(f.polygon,f.r);else s.width=s.height=f.r*2;});
  const move=(point:ZonePoint)=>{const d=drag;if(!d||!d.current())return;const next=dragFluidFeature(d.zone,d.hit.index,d.hit.kind,d.start,point);if(next){d.latest=next;show(d);}};
  const end=(point?:ZonePoint)=>{
   const d=drag;if(!d)return;cancel();

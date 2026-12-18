@@ -1,6 +1,6 @@
 import {boundedMemo} from "./environmentRenderQueue.ts";
 import {fxZoneKey} from "./environmentRenderInputs.ts";
-import {MASK_HELPERS,maskFunction} from "./vendor/tempest/render/mask.ts";
+import {MASK_HELPERS,maskFunction,polygonFunction} from "./vendor/tempest/render/mask.ts";
 import {zoneStrokes,type ZoneScene} from "./zoneModel.ts";
 import {surfaceDefaults,type EnvironmentEvent,type ZoneFx} from "./environmentFxModel.ts";
 import {atmosphereUniforms,atmosphereShader} from "./atmosphereModel.ts";
@@ -9,6 +9,7 @@ import {fluidColorUniform} from "./fluidPresets.ts";
 import {flowTravelSegments} from "./fluidHydrodynamics.ts";
 import {waterSurfaceShader} from "./waterSurfaceModel.ts";
 import {flowSegments,flowSpeedEnds,type FlowPath} from "./fluidFlowModel.ts";
+import {fluidPolygonOffsets} from "./fluidPolygonModel.ts";
 import {parseFluidFeatures,rockTangent,type FluidFeature} from "./fluidFeatureModel.ts";
 import type {WeatherQuality} from "./weatherSceneModel.ts";
 const f=(n:number)=>{const v=n.toFixed(5);return v;};
@@ -69,12 +70,14 @@ function flowFunction(path:FlowPath,index:number,quality:WeatherQuality,travel=f
  }`;
 }
 function featureFunction(features:FluidFeature[],index:number){
- const body=features.map(s=>{
+ const polygons=features.map((s,i)=>s.polygon?polygonFunction(fluidPolygonOffsets(s.polygon,s.r).flatMap(p=>[p.x,p.y]),i,"fluidShape"+index):"").join("\n");
+ const body=features.map((s,i)=>{
   const d="length(coord-vec2("+f(s.x)+","+f(s.y)+"))/"+f(s.r),strength=f(s.strength/100);
   if(s.kind==="source")return "{float d="+d+"; ripple=max(ripple,(1.0-smoothstep(0.0,1.0,d))*"+strength+"*(0.5+0.5*sin(d*22.0-clock*speed*3.0*"+f((s.rate??100)/100)+")));}";
-  return "{float d="+d+"; float m=smoothstep(0.92,1.0,d); mask*=m;"+(s.kind==="rock"?" foam=max(foam,(1.0-smoothstep(1.0,1.35,d))*m*"+strength+");":"")+"}";
+  const rim=s.polygon?`if(d<1.36) d=1.0+fluidShape${index}_poly${i}(coord-vec2(${f(s.x)},${f(s.y)}))/${f(s.r)};`:"";
+  return "{float d="+d+"; "+rim+" float m=smoothstep(0.92,1.0,d); mask*=m;"+(s.kind==="rock"?" foam=max(foam,(1.0-smoothstep(1.0,1.35,d))*m*"+strength+");":"")+"}";
  }).join("\n");
- return "vec3 fluidFeatures"+index+"(vec2 coord,float clock,float speed){float mask=1.0;float foam=0.0;float ripple=0.0;"+body+"return vec3(mask,foam,ripple);}";
+ return polygons+"\nvec3 fluidFeatures"+index+"(vec2 coord,float clock,float speed){float mask=1.0;float foam=0.0;float ripple=0.0;"+body+"return vec3(mask,foam,ripple);}";
 }
 // Fixed per-rock tangent when a path exists; otherwise use live direction
 // (including weather). All authored values are validated finite numbers.
