@@ -186,3 +186,6 @@ Tester mer ouverte puis littoral peint avec berge activée : tourner la directio
 
 ### Correctif 0.6.61
 Adapter le test historique du shader aux trois trains de houle en qualité moyenne, conserver le contrôle de l'ancien chemin en qualité basse. Échec CI 0.6.60 : 1 test sur 198, typecheck/build/deploy non exécutés. Aucun changement du rendu ; attendre la validation CI du correctif avant de passer à 19E.4.
+
+### Phase 19E.4 — 0.6.62
+Tester lave nue et preset molten, tracé avec ramifications/largeurs, vitesse et inversion, ouverture/lueur à zéro, refroidissement de berge, ralentissement, palette personnalisée, obstacles, qualité basse/moyenne/haute, mouvement réduit et F5. Vérifier l'absence de changement de masque et de lumière réelle ; recette GPU/SDK non effectuée.

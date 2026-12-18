@@ -2899,3 +2899,57 @@ test("specialized ocean uses three coast probes only with shore enabled and pres
  scene.zones[0].fx={...defaultZoneFx(),fluid:"lava"};
  assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/oceanMaterial|oceanCoastExposure/);
 });
+
+import {lavaMaterialSample,lavaMaterialShader} from "../src/features/environment/lavaMaterialModel.ts";
+test("lava crust, cracks, glow and cooling are bounded, periodic and independently adjustable",()=>{
+ let cooled=0,animated=0,hot=0;
+ for(let i=0;i<120;i++){
+  const p={x:i*.137,y:i*.29},a=lavaMaterialSample(p,2.25,.8,.7,.9,0,1);
+  const b=lavaMaterialSample({x:p.x+16,y:p.y-16},18.25,.8,.7,.9,0,1);
+  const cold=lavaMaterialSample(p,2.25,.8,.7,.9,1,1);
+  for(const key of ["shade","glow","emission","noise","crack","cooling"]){
+   assert.ok(Number.isFinite(a[key])&&a[key]>=0&&a[key]<=1);assert.ok(Math.abs(a[key]-b[key])<1e-10);
+  }
+  assert.ok(cold.shade<=a.shade+1e-10);assert.ok(cold.glow<=a.glow+1e-10);
+  assert.equal(lavaMaterialSample(p,2.25,.8,0,.9,1,1).glow,0);
+  assert.equal(lavaMaterialSample(p,2.25,.8,0,.9,1,1).emission,0);
+  assert.deepEqual(lavaMaterialSample(p,2.25,.8,.7,.9,1,0),a);
+  if(cold.glow<a.glow-1e-8)cooled++;
+  if(a.glow>.1)hot++;
+  if(Math.abs(a.shade-lavaMaterialSample(p,3.25,.8,.7,.9,0,1).shade)>1e-5)animated++;
+ }
+ assert.ok(cooled>0&&hot>0&&animated>0);
+ assert.equal(lavaMaterialSample({x:NaN,y:0},0,1,1,1,1,1),null);
+ assert.match(lavaMaterialShader(),/float crack=/);
+});
+test("lava specialization is quality gated and uses existing controls, mask and travel coordinates",()=>{
+ const scene=createZone(emptyZones(),"z","Lava",{k:"rect",x:0,y:0,w:300,h:300});
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"lava"};
+ const bare=fxPlan(scene,null,"medium",false);
+ assert.match(bare.shader,/vec4 lavaMaterial\(/);
+ assert.match(bare.shader,/lavaLook=lavaMaterial\(p,lavaTime,surface0.y,surface0.z,localSpeed\*0.5,0.0,0.0\)/);
+ assert.match(bare.shader,/float foam=lavaLook.y;/);
+ assert.equal(bare.uniforms.length,2);
+ const low=fxPlan(scene,null,"low",false);
+ assert.doesNotMatch(low.shader,/lavaMaterial|uniform vec4 surface0/);
+ scene.zones[0].fx={...scene.zones[0].fx,flow:{p:[20,100,200,100],speeds:[150],widths:[50,150]},shore:{width:25,foam:60,slow:35}};
+ for(const quality of ["medium","high"]){
+  const plan=fxPlan(scene,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/float travelCoord=/);
+  assert.match(packed.shader,/lavaLook=lavaMaterial\(p,lavaTime,/);
+  assert.match(packed.shader,/localSpeed\*=1.0-edge\*/);
+  assert.match(plan.shader,/edge,shore0.y\)/);
+  assert.doesNotMatch(packed.shader,/foam=max\(foam,edge|scene\.eval|uniform shader|uniform vec4/);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.equal(plan.uniforms.length,3);
+  assert.equal(fxPlan(scene,null,quality,true).uniforms[0].value.y,0);
+ }
+ const first=fxPlan(scene,null,"high",false);
+ scene.zones[0].fx.surface={scale:50,waves:0,foam:100};
+ const second=fxPlan(scene,null,"high",false);
+ assert.equal(first.shader,second.shader);
+ assert.deepEqual(second.uniforms.find(u=>u.name==="surface0").value,{x:.5,y:0,z:1,w:0});
+ assert.doesNotMatch(fxPlan(scene,null,"low",false).shader,/lavaMaterial|travelCoord/);
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/lavaMaterial/);
+});
