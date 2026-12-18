@@ -1,3 +1,4 @@
+import {setupRenderTelemetry} from "./features/environment/renderTelemetry";
 import {setupNativeVisionPilotBackground} from "./features/environment/nativeVisionPilotBackground";
 import {setupVisionPreviewBackground} from "./features/environment/visionPreviewBackground";
 import {setupContextAmbienceBackground} from "./features/environment/contextAmbienceBackground";
@@ -41,6 +42,7 @@ setupBossBackground();
 
 setupTavernBackground();
 
+setupRenderTelemetry();
 setupEnvironmentBackground();
 setupEnvironmentCalendarSync();
 

@@ -1,3 +1,4 @@
+import {renderTelemetry} from "./renderTelemetry";
 import {isPaused} from "./environmentSafetyModel";
 import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./environmentLocalSafety";
 import OBR,{type Item,type Metadata} from "@owlbear-rodeo/sdk";
@@ -29,6 +30,7 @@ export function setupEnvironmentSolarBackground(){
   const requested=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
   let wasRequested=requested();
   const queue=createRenderQueue(async(valid,pending)=>{
+   renderTelemetry.increment("solar","runs");
    const scene=epoch,room=OBR.room.id,scope=JSON.stringify([scene,room]),current=()=>valid()&&scene===epoch&&room===OBR.room.id;
    try{
    if(!current()||!await OBR.scene.isReady()||!current())return;
@@ -58,7 +60,7 @@ export function setupEnvironmentSolarBackground(){
    const targetColor=enabled?activeColorGrade(colorGrade,protectedMode):null;
    const next=JSON.stringify([scope,enabled,protectedMode,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights]:null]);
    if(wanted&&!enabled)recovery.fail();
-   if(next===signature){if(!wanted||enabled)recovery.reset();return;}
+   if(next===signature){renderTelemetry.increment("solar","skipped");if(!wanted||enabled)recovery.reset();return;}
    const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
    signature="";
    const modeScope=JSON.stringify([scope,protectedMode]);
@@ -86,9 +88,9 @@ export function setupEnvironmentSolarBackground(){
    }
    if(current()){signature=next;if(!wanted||enabled)recovery.reset();}
    }catch(error){if(current()){signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);if(current())recovery.fail();}throw error;}
-  },error=>{signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);});
-  const recovery=createRenderRecovery(()=>{sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";queue.schedule();});
-  watchRenderRefresh(()=>{recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
+  },error=>{renderTelemetry.increment("solar","errors");signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);});
+  const recovery=createRenderRecovery(()=>{renderTelemetry.increment("solar","retries");sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";queue.schedule();});
+  watchRenderRefresh(()=>{renderTelemetry.increment("solar","refreshes");recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
   const render=()=>queue.schedule();
   const sync=()=>{
    const ticket=++syncRequest;if(syncTimer!==undefined)clearTimeout(syncTimer);

@@ -1,3 +1,4 @@
+import {renderTelemetry} from "./renderTelemetry";
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import {localWeatherGroups} from "./zoneWeatherModel";
 import {tintOf} from "./weatherEffectSettings";
@@ -16,6 +17,7 @@ const OWNER="fr.quentin.tactical-gm-suite/environment/localWeather";
 const factor={low:.25,medium:.6,high:1};
 const layers={low:1,medium:2,high:3};
 export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQuality,dpi:number,zones:ZoneScene,current:()=>boolean){
+ renderTelemetry.increment("weather","reconciles");
  const localLayers:(WeatherLayer&{local:boolean;indices:number[];group:number})[]=localWeatherGroups(zones.zones).map((g,group)=>({...g.layer,local:true,indices:g.indices,group}));
  const inputs=[...frame.map(layer=>({...layer,local:false,indices:[] as number[],group:-1})),...localLayers];
  const wanted=quality==="off"?[]:inputs.map(layer=>{
@@ -38,6 +40,7 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
   return {kind,shape:signature,sksl,uniforms};
  });
  if(!current())return;
+ renderTelemetry.increment("weather","reads");
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localWeather"));
  if(!current())return;
  const keep=new Set<string>(),add:ReturnType<ReturnType<typeof buildEffect>["build"]>[]=[],updates=new Map<string,Uniform[]>();
@@ -52,9 +55,9 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
  }
  const remove=items.filter(item=>!keep.has(item.id)).map(item=>item.id);
  if(!current())return;
- if(remove.length)await OBR.scene.local.deleteItems(remove);
+ if(remove.length)await (renderTelemetry.increment("weather","deletes"), OBR.scene.local.deleteItems(remove));
  if(!current())return;
- if(add.length)await OBR.scene.local.addItems(add);
+ if(add.length)await (renderTelemetry.increment("weather","adds"), OBR.scene.local.addItems(add));
  if(!current())return;
- if(updates.size)await OBR.scene.local.updateItems([...updates.keys()],items=>{for(const item of items){const uniforms=updates.get(item.id);if(uniforms&&isEffect(item))item.uniforms=uniforms;}});
+ if(updates.size)await (renderTelemetry.increment("weather","updates"), OBR.scene.local.updateItems([...updates.keys()],items=>{for(const item of items){const uniforms=updates.get(item.id);if(uniforms&&isEffect(item))item.uniforms=uniforms;}}));
 }

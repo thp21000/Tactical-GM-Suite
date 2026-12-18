@@ -1,3 +1,4 @@
+import {renderTelemetry} from "./renderTelemetry";
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
 import {MASK_HELPERS} from "./vendor/tempest/render/mask";
@@ -56,19 +57,21 @@ ${overrides}
 }`;
 }
 export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,lights:ResolvedLight[],enabled:boolean,current:()=>boolean,protectedMode=false,colorGrade?:ColorGrade){
+ renderTelemetry.increment("solar","reconciles");
  if(!current())return;
  const color=activeColorGrade(colorGrade,protectedMode);
  const active=enabled&&(colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
  const shader=active?shaderMemo(JSON.stringify([protectedMode,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode)]),()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color)):"";
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
+ renderTelemetry.increment("solar","reads");
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
  const existing=items.find(item=>isEffect(item)&&item.sksl===shader&&item.layer===layer);
  const remove=items.filter(item=>!active||item.id!==existing?.id).map(item=>item.id);
- if(remove.length)await OBR.scene.local.deleteItems(remove);
+ if(remove.length)await (renderTelemetry.increment("solar","deletes"), OBR.scene.local.deleteItems(remove));
  if(!current()||!active)return;
  const g=grade??neutralSolarGrade();
  const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniformValues(lights),...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode)];
  if(existing&&isEffect(existing)){
-  if(JSON.stringify(existing.uniforms)!==JSON.stringify(uniforms))await OBR.scene.local.updateItems([existing.id],items=>{for(const item of items)if(isEffect(item))item.uniforms=uniforms;});
- }else await OBR.scene.local.addItems([buildEffect().effectType("VIEWPORT").sksl(shader).position({x:0,y:0}).uniforms(uniforms).layer(layer).blendMode("SRC_OVER").locked(true).disableHit(true).metadata({[OWNER]:true}).build()]);
+  if(JSON.stringify(existing.uniforms)!==JSON.stringify(uniforms))await (renderTelemetry.increment("solar","updates"), OBR.scene.local.updateItems([existing.id],items=>{for(const item of items)if(isEffect(item))item.uniforms=uniforms;}));
+ }else await (renderTelemetry.increment("solar","adds"), OBR.scene.local.addItems([buildEffect().effectType("VIEWPORT").sksl(shader).position({x:0,y:0}).uniforms(uniforms).layer(layer).blendMode("SRC_OVER").locked(true).disableHit(true).metadata({[OWNER]:true}).build()]));
 }

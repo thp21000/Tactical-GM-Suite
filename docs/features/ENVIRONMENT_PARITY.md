@@ -72,3 +72,6 @@ Use Settings > Diagnostics > Live module validation in an isolated scene, enter 
 
 ### Phase 16B — 0.6.29
 In Diagnostics refresh after weather changes, pause/off, full/reduced motion and scene changes; compare observed/expected weather counts, duplicate and residual flags. Repeat after stabilization and local render refresh when discrepancies persist. SDK read times are separate, parallel end-to-end panel observations; compare only under comparable conditions, never interpret as network ping or FPS. Verify unknown local read is not shown as zero. Check protected fog and distinct clients independently. No performance benchmark or live rendering proof obtained here.
+
+### Phase 16C — 0.6.30
+GM Diagnostics > Render engine activity: read counters, wait without changing scene, read again, then change weather, lighting, zones, pause/quality, and manually refresh render. Verify counter differences, not absolute values; transitions can cause multiple calls, skipped signatures do not guarantee zero prior reads. Check unavailable result if background process cannot respond, reload resets on actual background reload, scene changes do not reset cumulative counters. No external cleanup or Calendar sync included; verify actual rendering separately.

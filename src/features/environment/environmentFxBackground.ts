@@ -1,3 +1,4 @@
+import {renderTelemetry} from "./renderTelemetry";
 import {watchRenderRefresh,reducedMotion,watchMotion} from "./environmentLocalSafety";
 import {createRenderRecovery} from "./environmentRenderQueue";
 import {startEventScheduleBackground} from "./eventScheduleBackground";
@@ -29,7 +30,7 @@ export function setupEnvironmentFxBackground(){
    timer=setTimeout(()=>{timer=undefined;void flush();},80);
   };
   const flush=async()=>{
-   if(running||!dirty)return;dirty=false;running=true;
+   if(running||!dirty)return;dirty=false;running=true;renderTelemetry.increment("fx","runs");
    const scene=epoch,room=OBR.room.id,request=revision,current=()=>scene===epoch&&room===OBR.room.id&&request===revision;
    try{
     if(!cached||cached.scene!==scene||cached.room!==room){
@@ -54,22 +55,22 @@ export function setupEnvironmentFxBackground(){
      signature="";
      await reconcileFx(zones,active,phase.alpha,quality,dpi,reduced,current);
      if(!current())return;signature=next;recovery.reset();
-    }
+    }else{renderTelemetry.increment("fx","skipped");}
     const future=quality!=="off"&&!reduced?futureEventDelay(event,now):0;
     if(active||future){
      const after=Date.now();
      tick=setTimeout(()=>{tick=undefined;if(current())schedule(false);},active?nextFxEventDelay(active,after):Math.max(1,event!.start-after));
     }
    }catch(error){
-    signature="";cached=null;console.warn("[TGM environmental effects]",error);
+    renderTelemetry.increment("fx","errors");signature="";cached=null;console.warn("[TGM environmental effects]",error);
     // Best-effort cleanup: do not leave a previously rendered temporary effect indefinitely.
     if(current())try{if(await OBR.scene.isReady()&&current()){const {reconcileFx}=await import("./environmentFxRenderer");if(current())await reconcileFx(emptyZones(),null,0,"off",150,true,current);}}catch(cleanupError){console.warn("[TGM environmental effects cleanup]",cleanupError);}
     if(current())recovery.fail();
    }
    finally{running=false;if(dirty){if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;void flush();},80);}}
   };
-  const recovery=createRenderRecovery(()=>schedule());
-  watchRenderRefresh(()=>{recovery.reset();signature="";schedule();});
+  const recovery=createRenderRecovery(()=>{renderTelemetry.increment("fx","retries");schedule();});
+  watchRenderRefresh(()=>{renderTelemetry.increment("fx","refreshes");recovery.reset();signature="";schedule();});
   const expiry=createContextExpiry(()=>schedule(false));
   subscribeSceneReady(()=>{recovery.reset();expiry.clear();epoch++;seen="";signature="";zoneSeen=undefined;zoneFollows=false;schedule();});
   subscribeSceneMetadata(meta=>{const zoneKey=JSON.stringify(meta[ZONE_SCENE_KEY]??null);

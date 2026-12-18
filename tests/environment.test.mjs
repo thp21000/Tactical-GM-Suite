@@ -1927,3 +1927,18 @@ test("render health distinguishes missing reads, duplicate signatures, disabled 
  assert.equal(renderAnomalies([weather("a")],active,2).weatherMismatch,true);
  assert.equal(renderAnomalies([{type:"LIGHT",metadata:{[p+"localSolar"]:true}}],off,0).residual.length,0);
 });
+
+import {createRenderTelemetry,parseRenderTelemetry,RENDER_COUNTERS} from "../src/features/environment/renderTelemetryModel.ts";
+test("render telemetry is isolated by channel and snapshots are detached and validated",()=>{
+ const telemetry=createRenderTelemetry();
+ telemetry.increment("weather","runs");telemetry.increment("weather","skipped");telemetry.increment("solar","reads");
+ const first=telemetry.snapshot();assert.equal(first.weather.runs,1);assert.equal(first.fx.runs,0);
+ first.weather.runs=999;assert.equal(telemetry.snapshot().weather.runs,1);
+ const good=telemetry.snapshot();assert.deepEqual(parseRenderTelemetry(good),good);
+ assert.equal(Object.keys(good.fx).length,RENDER_COUNTERS.length);
+ assert.equal(parseRenderTelemetry({...good,fx:{...good.fx,errors:-1}}),null);
+ assert.equal(parseRenderTelemetry({...good,weather:{...good.weather,reads:NaN}}),null);
+ assert.equal(parseRenderTelemetry({weather:good.weather}),null);
+ const sanitized=parseRenderTelemetry({...good,room:"private",fx:{...good.fx,raw:"private"}});
+ assert.equal(JSON.stringify(sanitized).includes("private"),false);
+});

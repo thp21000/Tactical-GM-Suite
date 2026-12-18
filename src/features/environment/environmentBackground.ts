@@ -1,3 +1,4 @@
+import {renderTelemetry} from "./renderTelemetry";
 import {isPaused,renderPolicy} from "./environmentSafetyModel";
 import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./environmentLocalSafety";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
@@ -18,6 +19,7 @@ export function setupEnvironmentBackground(){
   let sceneMeta:Metadata|null=null,gridDpi:number|null=null,gridRevision=0;
   const quality=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
   const queue=createRenderQueue(async(valid,pending)=>{
+   renderTelemetry.increment("weather","runs");
    const room=OBR.room.id,scene=epoch,current=()=>valid()&&scene===epoch&&room===OBR.room.id;
    try{
    if(!current()||!await OBR.scene.isReady()||!current())return;
@@ -31,7 +33,7 @@ export function setupEnvironmentBackground(){
     if(!current()||version!==gridRevision)return;
     dpi=Number.isFinite(raw)&&raw>0?raw:150;gridDpi=dpi;
    }
-   const next=JSON.stringify([scene,room,q,q==="off"?null:[weatherKey,dpi]]);if(next===signature)return;
+   const next=JSON.stringify([scene,room,q,q==="off"?null:[weatherKey,dpi]]);if(next===signature){renderTelemetry.increment("weather","skipped");return;}
    const {reconcileWeather}=await import("./environmentWeatherRenderer");if(!current())return;
    signature="";
    const scope=JSON.stringify([scene,room,q,dpi,weatherZoneKey(zones)]),previous=frameScope===scope?frame:null;
@@ -51,9 +53,9 @@ export function setupEnvironmentBackground(){
    }
    if(current()){signature=next;recovery.reset();}
    }catch(error){if(current()){signature="";frameScope="";frame=[];sceneMeta=null;gridDpi=null;await cleanupRender("localWeather",current);if(current())recovery.fail();}throw error;}
-  },error=>{signature="";console.warn("[TGM Environment]",error);});
-  const recovery=createRenderRecovery(()=>queue.schedule());
-  watchRenderRefresh(()=>{recovery.reset();signature="";frameScope="";frame=[];sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule(true);});
+  },error=>{renderTelemetry.increment("weather","errors");signature="";console.warn("[TGM Environment]",error);});
+  const recovery=createRenderRecovery(()=>{renderTelemetry.increment("weather","retries");queue.schedule();});
+  watchRenderRefresh(()=>{renderTelemetry.increment("weather","refreshes");recovery.reset();signature="";frameScope="";frame=[];sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule(true);});
   const expiry=createContextExpiry(()=>queue.schedule());
   subscribeSceneReady(()=>{recovery.reset();queue.invalidate();expiry.clear();epoch++;signature="";frameScope="";frame=[];seen="";sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule();});
   subscribeSceneMetadata(meta=>{
