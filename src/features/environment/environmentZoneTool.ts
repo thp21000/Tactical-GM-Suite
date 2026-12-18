@@ -1,5 +1,7 @@
 import {FLUID_MAP_KINDS,FLUID_MAP_COLORS,canPlaceFluidFeature,appendMapFluidFeature} from "./fluidMapToolModel";
 import type {FluidFeature} from "./fluidFeatureModel";
+import {appendFlowPoint,canDrawFlow,mapFlowPath,writeMapFlow} from "./flowMapToolModel";
+import {MAX_FLOW_SEGMENTS} from "./fluidFlowModel";
 import {createFluidHandleController} from "./fluidHandleTool";
 import {createZoneVertexController} from "./zoneVertexTool";
 import {zoneToolKey} from "./zoneToolSettings";
@@ -30,7 +32,10 @@ export function setupEnvironmentZoneTool(){
   type FluidDrag={kind:FluidFeature["kind"];center:ZonePoint;edge:ZonePoint;target:string;scene:number;room:string;base:Promise<EnvironmentZone|undefined>;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
   let fluid:FluidDrag|null=null;
   const cancelFluid=()=>{const old=fluid;fluid=null;old?.stop?.();};
-  const cancel=()=>{const old=drawing;drawing=null;old?.stop?.();cancelFluid();};
+  type FlowDrawing={points:ZonePoint[];hover:ZonePoint;scene:number;room:string;target:string;base:Promise<EnvironmentZone|undefined>;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
+  let flowDrawing:FlowDrawing|null=null,flowSaving=false;
+  const cancelFlow=()=>{const old=flowDrawing;flowDrawing=null;old?.stop?.();};
+  const cancel=()=>{const old=drawing;drawing=null;old?.stop?.();cancelFluid();cancelFlow();};
   const valid=(scene:number,room:string)=>enabled()&&role==="GM"&&scene===epoch&&room===OBR.room.id;
   const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(error=>console.warn("[TGM zones]",error));};
   const preview=(d:NonNullable<typeof drawing>)=>{
@@ -115,6 +120,50 @@ export function setupEnvironmentZoneTool(){
     else if(current())notify("fluidInvalid","ERROR");
    }catch{if(fluidCurrent(d))notify("failed","ERROR");}});
   };
+  const flowCurrent=(d:FlowDrawing)=>valid(d.scene,d.room)&&readZoneTool(d.room).target===d.target;
+  const showFlow=(d:FlowDrawing)=>{
+   const a=d.points[0],points=d.points.length<MAX_FLOW_SEGMENTS+1?[...d.points,d.hover]:d.points;
+   d.update?.(item=>{(item as Item&{points:ZonePoint[]}).points=points.map(p=>({x:p.x-a.x,y:p.y-a.y}));});
+  };
+  const flowClick=(point:ZonePoint)=>{
+   if(flowSaving||!valid(epoch,OBR.room.id))return;
+   if(flowDrawing){
+    if(!flowCurrent(flowDrawing)){cancelFlow();return;}
+    const points=appendFlowPoint(flowDrawing.points,point);
+    if(!points){notify("flowPointLimit","ERROR");return;}
+    flowDrawing.points=points;flowDrawing.hover=points[points.length-1];showFlow(flowDrawing);return;
+   }
+   const room=OBR.room.id,target=readZoneTool(room).target,scene=epoch;
+   if(!target){notify("selectZone","ERROR");return;}
+   const points=appendFlowPoint([],point);if(!points)return;
+   const base=OBR.scene.getMetadata().then(meta=>parseZones(meta[ZONE_SCENE_KEY]).zones.find(z=>z.id===target)).catch(()=>undefined);
+   const d:FlowDrawing={points,hover:points[0],scene,room,target,base};flowDrawing=d;
+   void base.then(zone=>{
+    if(flowDrawing!==d||!flowCurrent(d))return;
+    if(!canDrawFlow(zone)){cancelFlow();notify("flowUnavailable","ERROR");}
+    else if(zone?.fx?.flow)notify("flowReplace","INFO");
+   });
+   void OBR.interaction.startItemInteraction(buildCurve().position(points[0]).points([{x:0,y:0},{x:.1,y:0}]).closed(false).tension(0).fillOpacity(0).strokeColor("#32d5ae").strokeOpacity(1).strokeWidth(4).layer("CONTROL").locked(true).disableHit(true).build()).then(([update,stop])=>{
+    if(flowDrawing!==d||!flowCurrent(d)){stop();return;}
+    d.update=update as FlowDrawing["update"];d.stop=stop;showFlow(d);
+   }).catch(error=>console.warn("[TGM flow preview]",error));
+  };
+  const finishFlow=(replace:boolean)=>{
+   const d=flowDrawing;if(!d||flowSaving||!flowCurrent(d))return;flowSaving=true;
+   // Keep the draft until checks succeed, so an invalid Enter or a replacement
+   // requiring Shift+Enter does not discard the user's points.
+   enqueue(async()=>{try{
+    const expected=await d.base,current=()=>flowDrawing===d&&flowCurrent(d);
+    if(!current())return;
+    if(!expected||!canDrawFlow(expected)){cancelFlow();notify("flowUnavailable","ERROR");return;}
+    if(expected.fx?.flow&&!replace){notify("flowReplace","INFO");return;}
+    if(!mapFlowPath(expected,d.points)){notify("flowInvalid","ERROR");return;}
+    let before:ZoneScene|undefined;
+    const next=await writeZones(current,old=>{before=old;return writeMapFlow(old,expected,d.points,replace);});
+    if(current()&&next&&before){history.record(before,next);cancelFlow();notify("updated","SUCCESS");}
+    else if(current()){cancelFlow();notify("conflict","ERROR");}
+   }catch{if(flowDrawing===d&&flowCurrent(d)){cancelFlow();notify("failed","ERROR");}}finally{flowSaving=false;}});
+  };
   const travel=(direction:"undo"|"redo")=>{
    const scene=epoch,room=OBR.room.id;
    enqueue(async()=>{try{
@@ -157,7 +206,7 @@ export function setupEnvironmentZoneTool(){
     if(current())outlineSignature=signature;
    });
   };
-  const remove=async()=>{await vertices.remove();await fluidHandles.remove();for(const action of actions)await OBR.tool.removeAction(TOOL+"/"+action).catch(()=>undefined);for(const kind of FLUID_MAP_KINDS)await OBR.tool.removeMode(TOOL+"/fluid-"+kind).catch(()=>undefined);for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
+  const remove=async()=>{await vertices.remove();await fluidHandles.remove();await OBR.tool.removeMode(TOOL+"/flow-draw").catch(()=>undefined);for(const action of actions)await OBR.tool.removeAction(TOOL+"/"+action).catch(()=>undefined);for(const kind of FLUID_MAP_KINDS)await OBR.tool.removeMode(TOOL+"/fluid-"+kind).catch(()=>undefined);for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
   const refresh=()=>{
    cancel();outline();
    enqueue(async()=>{
@@ -204,11 +253,26 @@ export function setupEnvironmentZoneTool(){
      });
      await vertices.register(icon("vertices"),tr("vertices"));
      await fluidHandles.register(icon("fluid-edit"),tr("fluidEdit"));
+     await OBR.tool.createMode({id:TOOL+"/flow-draw",icons:[{icon:icon("flow-draw"),label:tr("flowDraw"),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
+      onActivate(){if(valid(epoch,OBR.room.id))notify("flowDrawHelp");},onDeactivate:cancelFlow,
+      onToolClick(_,event){flowClick(event.pointerPosition);return false;},
+      onToolMove(_,event){if(flowDrawing&&flowCurrent(flowDrawing)&&!flowSaving){flowDrawing.hover=event.pointerPosition;showFlow(flowDrawing);}},
+      onKeyDown(_,event){
+       if(event.repeat)return;const key=event.key.toLowerCase();
+       if(key==="escape"){cancelFlow();notify("cancelled");return;}
+       if(flowSaving)return;
+       const d=flowDrawing;
+       if(!d){if((event.ctrlKey||event.metaKey)&&["z","y"].includes(key))travel(key==="y"||event.shiftKey?"redo":"undo");return;}
+       if(key==="enter")finishFlow(event.shiftKey);
+       else if(key==="backspace"){if(d.points.length>1){d.points.pop();d.hover=d.points[d.points.length-1];showFlow(d);}else cancelFlow();}
+      }
+     });
      for(const action of actions)await OBR.tool.createAction({id:TOOL+"/"+action,icons:[{icon:icon(action),label:tr(action),filter:{activeTools:[TOOL],roles:["GM"]}}],onClick(){if(valid(epoch,OBR.room.id))travel(action);}});
      registered=signature;
     }catch(error){await remove();throw error;}
    });
   };
+  OBR.tool.onToolChange(id=>{if(id!==TOOL)cancelFlow();});
   subscribeSceneReady(()=>{epoch++;history.clear();cancel();vertices.stop();fluidHandles.stop();outlineSignature="";outline();});
   let seen="";
   subscribeSceneMetadata(meta=>{const sig=JSON.stringify(meta[ZONE_SCENE_KEY]??null);if(sig!==seen){seen=sig;outline();}});

@@ -126,3 +126,6 @@ Zone liquide enregistrée : ouvrir Placer sur la carte, sélectionner les trois 
 
 ### Phase 18C.2 — 0.6.40
 Sélectionner une zone liquide avec points existants, ouvrir Modifier sur la carte puis le mode dédié. Vérifier poignées sans contours globaux, déplacement centre, rayon, suppression sélectionnée, Échap, annuler/rétablir, quota plein, déplacement hors masque/gomme, changement cible/scène/rôle, concurrence et absence de poignées résiduelles. Vérifier aucune modification fog. Recette réelle non exécutée.
+
+### Phase 18C.3 — 0.6.41
+Sur zone liquide compatible, tracer 2 à 9 points dans l'ordre du courant, vérifier aperçu, annulation et retrait du dernier point, validation, refus hors zone et doublons, remplacement explicite Maj+Entrée, vitesse 100 %, conflit, undo/redo et changement de scène/rôle/cible. Les segments peuvent traverser des trous mais le liquide demeure masqué ; ce chemin n'ajoute pas de liquide. Aucun test Owlbear réel effectué.

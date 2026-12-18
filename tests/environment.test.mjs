@@ -2133,3 +2133,28 @@ test("fluid handles move, resize and remove existing features even at quota",()=
  assert.equal(editMapFluidFeature(state,z,0,{...base,kind:"source"}),null);
  assert.equal(editableFluidFeatures({...z,enabled:false}).length,0);
 });
+
+import {appendFlowPoint,canDrawFlow,mapFlowPath,writeMapFlow} from "../src/features/environment/flowMapToolModel.ts";
+test("direct map flow respects point limits, painted zone and explicit replacement",()=>{
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ state.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ const z=state.zones[0],points=[{x:10,y:20},{x:50,y:80},{x:150,y:100}];
+ assert.equal(canDrawFlow(z),true);
+ assert.equal(canDrawFlow({...z,enabled:false}),false);
+ assert.equal(canDrawFlow({...z,fx:{...z.fx,fluid:"pool"}}),false);
+ assert.deepEqual(mapFlowPath(z,points),{p:[10,20,50,80,150,100],speeds:[100,100]});
+ assert.equal(mapFlowPath(z,[points[0]]),null);
+ assert.equal(mapFlowPath(z,[points[0],{x:201,y:10}]),null);
+ assert.equal(mapFlowPath({...z,operations:[{shape:{k:"circle",x:50,y:80,r:10},erase:true}]},points),null);
+ assert.equal(appendFlowPoint(points,points[2]),null);
+ assert.equal(appendFlowPoint(points,{x:Infinity,y:0}),null);
+ let bounded=[];for(let i=0;i<9;i++)bounded=appendFlowPoint(bounded,{x:i,y:0});
+ assert.equal(bounded.length,9);assert.equal(appendFlowPoint(bounded,{x:10,y:0}),null);
+ const next=writeMapFlow(state,z,points,false);
+ assert.deepEqual(next.zones[0].fx.flow,mapFlowPath(z,points));
+ assert.equal(state.zones[0].fx.flow,undefined);
+ assert.equal(writeMapFlow(next,z,points,true),null);
+ assert.equal(writeMapFlow(next,next.zones[0],points,false),null);
+ const reverse=writeMapFlow(next,next.zones[0],[...points].reverse(),true);
+ assert.deepEqual(reverse.zones[0].fx.flow.p,[150,100,50,80,10,20]);
+});

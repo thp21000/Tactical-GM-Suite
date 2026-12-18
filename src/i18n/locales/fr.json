@@ -4591,5 +4591,12 @@
   "environment.zones.fluidMapHelp": "Sélectionnez Source, Rocher ou Masque dans la barre d’outils Zones, puis cliquez-glissez. Les placements sont enregistrés directement ; annulation/rétablissement via l’outil Zones.",
   "environment.zones.fluidEdit": "Modifier les éléments fluides",
   "environment.zones.fluidEditOpen": "Modifier sur la carte",
-  "environment.zones.fluidEditHelp": "Dans l’outil Zones, choisissez Modifier les éléments fluides. Glissez le rond central pour déplacer, le carré du bord pour redimensionner. Cliquez une poignée puis Suppr pour retirer. Échap annule ; Ctrl+Z rétablit l’état précédent."
+  "environment.zones.fluidEditHelp": "Dans l’outil Zones, choisissez Modifier les éléments fluides. Glissez le rond central pour déplacer, le carré du bord pour redimensionner. Cliquez une poignée puis Suppr pour retirer. Échap annule ; Ctrl+Z rétablit l’état précédent.",
+  "environment.zones.flowDraw": "Tracer un courant",
+  "environment.zones.flowMapOpen": "Tracer le courant sur la carte",
+  "environment.zones.flowDrawHelp": "Dans l’outil Zones, choisissez Tracer un courant. Cliquez du départ vers l’arrivée (2 à 9 points dans la zone), Entrée valide, Retour arrière retire le dernier point, Échap annule.",
+  "environment.zones.flowReplace": "Un parcours existe déjà : Maj + Entrée le remplace et réinitialise les vitesses de segments à 100 %.",
+  "environment.zones.flowUnavailable": "Sélectionnez une zone active d’eau courante, cascade, lave ou fluide magique.",
+  "environment.zones.flowPointLimit": "Point refusé : maximum neuf points, coordonnées valides et points consécutifs distincts.",
+  "environment.zones.flowInvalid": "Parcours invalide : au moins deux points, tous dans la zone peinte et hors des trous. Corrigez le tracé avant de valider."
 }

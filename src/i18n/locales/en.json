@@ -4591,5 +4591,12 @@
   "environment.zones.fluidMapHelp": "Select Source, Rock or Mask in the Zones toolbar, then drag. Placements save directly; undo/redo via the Zones tool.",
   "environment.zones.fluidEdit": "Edit fluid features",
   "environment.zones.fluidEditOpen": "Edit on map",
-  "environment.zones.fluidEditHelp": "In the Zones tool, choose Edit fluid features. Drag the center circle to move, the edge square to resize. Click a handle then Delete to remove. Escape cancels; Ctrl+Z undoes."
+  "environment.zones.fluidEditHelp": "In the Zones tool, choose Edit fluid features. Drag the center circle to move, the edge square to resize. Click a handle then Delete to remove. Escape cancels; Ctrl+Z undoes.",
+  "environment.zones.flowDraw": "Draw flow path",
+  "environment.zones.flowMapOpen": "Draw flow on map",
+  "environment.zones.flowDrawHelp": "In the Zones tool, choose Draw flow path. Click from start to finish (2 to 9 points inside the zone), Enter saves, Backspace removes the last point, Escape cancels.",
+  "environment.zones.flowReplace": "A path already exists: Shift+Enter replaces it and resets segment speeds to 100%.",
+  "environment.zones.flowUnavailable": "Select an enabled water, waterfall, lava or magic fluid zone.",
+  "environment.zones.flowPointLimit": "Point refused: at most nine points, valid coordinates and distinct consecutive points.",
+  "environment.zones.flowInvalid": "Invalid path: at least two points, all inside the painted area and outside holes. Correct the path before saving."
 }
