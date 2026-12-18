@@ -1,3 +1,5 @@
+import {FLUID_MAP_KINDS,FLUID_MAP_COLORS,canPlaceFluidFeature,appendMapFluidFeature} from "./fluidMapToolModel";
+import type {FluidFeature} from "./fluidFeatureModel";
 import {createZoneVertexController} from "./zoneVertexTool";
 import {zoneToolKey} from "./zoneToolSettings";
 import {readZoneTool,type ZoneToolSettings} from "./zoneToolSettings";
@@ -7,7 +9,7 @@ import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneReady,subscribeSceneMetadata} from "../../core/obr/sdkEvents";
 import {translate} from "../../i18n/translate";
-import {createZone,appendZoneOperation,makeBrush,zoneOperations,makeDragShape,makePolygon,MAX_VERTICES,ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,parseZones,type ZonePoint,type PaintedShape,type ZoneScene} from "./zoneModel";
+import {createZone,appendZoneOperation,makeBrush,zoneOperations,makeDragShape,makePolygon,MAX_VERTICES,ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,parseZones,type ZonePoint,type PaintedShape,type ZoneScene,type EnvironmentZone} from "./zoneModel";
 import {writeZones} from "./zoneSceneService";
 const TOOL="fr.quentin.tactical-gm-suite/environment/zoneTool",OUTLINE=TOOL+"/outline";
 const modes=["rect","circle","poly","brush","erase"] as const;
@@ -24,7 +26,10 @@ export function setupEnvironmentZoneTool(){
   let epoch=0,role:string|undefined,queue=Promise.resolve(),registered="",outlineSignature="",outlineTicket=0;
   const history=createZoneHistory();
   let drawing:{mode:Mode;points:ZonePoint[];epoch:number;room:string;settings:ZoneToolSettings;radius:number;radiusReady?:Promise<number|null>;overflow?:boolean;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void}|null=null;
-  const cancel=()=>{const old=drawing;drawing=null;old?.stop?.();};
+  type FluidDrag={kind:FluidFeature["kind"];center:ZonePoint;edge:ZonePoint;target:string;scene:number;room:string;base:Promise<EnvironmentZone|undefined>;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
+  let fluid:FluidDrag|null=null;
+  const cancelFluid=()=>{const old=fluid;fluid=null;old?.stop?.();};
+  const cancel=()=>{const old=drawing;drawing=null;old?.stop?.();cancelFluid();};
   const valid=(scene:number,room:string)=>enabled()&&role==="GM"&&scene===epoch&&room===OBR.room.id;
   const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(error=>console.warn("[TGM zones]",error));};
   const preview=(d:NonNullable<typeof drawing>)=>{
@@ -80,6 +85,35 @@ export function setupEnvironmentZoneTool(){
     }catch(error){console.warn("[TGM zone save]",error);if(valid(d.epoch,d.room))notify("failed","ERROR");}
    });
   };
+  const fluidCurrent=(d:FluidDrag)=>valid(d.scene,d.room)&&readZoneTool(d.room).target===d.target;
+  const startFluid=(kind:FluidFeature["kind"],center:ZonePoint)=>{
+   cancel();const room=OBR.room.id,scene=epoch,target=readZoneTool(room).target;
+   if(!valid(scene,room))return;if(!target){notify("selectZone","ERROR");return;}
+   const base=OBR.scene.getMetadata().then(meta=>parseZones(meta[ZONE_SCENE_KEY]).zones.find(z=>z.id===target)).catch(()=>undefined);
+   const d:FluidDrag={kind,center,edge:center,target,scene,room,base};fluid=d;
+   const color=FLUID_MAP_COLORS[kind];
+   void OBR.interaction.startItemInteraction(buildShape().shapeType("CIRCLE").position(center).width(0).height(0).fillColor(color).fillOpacity(.22).strokeColor(color).strokeOpacity(1).strokeWidth(3).layer("CONTROL").locked(true).disableHit(true).build()).then(([update,stop])=>{
+    if(fluid!==d||!fluidCurrent(d)){stop();return;}
+    d.update=update as FluidDrag["update"];d.stop=stop;
+    moveFluid(d.edge);
+   }).catch(error=>console.warn("[TGM fluid preview]",error));
+  };
+  const moveFluid=(edge:ZonePoint)=>{
+   const d=fluid;if(!d||!fluidCurrent(d))return;d.edge=edge;
+   const diameter=2*Math.min(10000,Math.hypot(edge.x-d.center.x,edge.y-d.center.y));
+   d.update?.(item=>{const shape=item as Item&{width:number;height:number};shape.width=shape.height=diameter;});
+  };
+  const finishFluid=(edge:ZonePoint)=>{
+   const d=fluid;cancelFluid();if(!d||!fluidCurrent(d))return;
+   enqueue(async()=>{try{
+    const current=()=>fluidCurrent(d),expected=await d.base;if(!current())return;
+    if(!expected||!canPlaceFluidFeature(expected)){notify("fluidUnavailable","ERROR");return;}
+    let before:ZoneScene|undefined;
+    const next=await writeZones(current,old=>{before=old;return appendMapFluidFeature(old,expected,d.kind,d.center,edge);});
+    if(current()&&next&&before){history.record(before,next);notify("updated","SUCCESS");}
+    else if(current())notify("fluidInvalid","ERROR");
+   }catch{if(fluidCurrent(d))notify("failed","ERROR");}});
+  };
   const travel=(direction:"undo"|"redo")=>{
    const scene=epoch,room=OBR.room.id;
    enqueue(async()=>{try{
@@ -108,6 +142,10 @@ export function setupEnvironmentZoneTool(){
      return b.fillOpacity(0).strokeColor(op.erase?"#e66a66":z.enabled?"#3994d8":"#8a8a8a").strokeOpacity(s.k==="brush"?.35:.9).strokeWidth(s.k==="brush"?s.r*2:3).strokeDash(s.k==="brush"?[]:[8,5]).layer("CONTROL").locked(true).disableHit(true).metadata({[OUTLINE]:true}).build();
     }));
     for(const z of wanted){
+     for(const feature of z.fx?.features??[]){
+      const color=FLUID_MAP_COLORS[feature.kind];
+      add.push(buildShape().shapeType("CIRCLE").position({x:feature.x,y:feature.y}).width(feature.r*2).height(feature.r*2).fillOpacity(0).strokeColor(color).strokeOpacity(.95).strokeWidth(3).strokeDash([6,4]).layer("CONTROL").locked(true).disableHit(true).metadata({[OUTLINE]:true}).build());
+     }
      const path=z.fx?.flow;if(!path)continue;
      const a={x:path.p[0],y:path.p[1]},b={x:path.p[path.p.length-2],y:path.p[path.p.length-1]};
      add.push(buildCurve().position(a).points(Array.from({length:path.p.length/2},(_,i)=>({x:path.p[i*2]-a.x,y:path.p[i*2+1]-a.y}))).closed(false).tension(0).fillOpacity(0).strokeColor("#32d5ae").strokeOpacity(.95).strokeWidth(4).layer("CONTROL").locked(true).disableHit(true).metadata({[OUTLINE]:true}).build());
@@ -117,7 +155,7 @@ export function setupEnvironmentZoneTool(){
     if(current())outlineSignature=signature;
    });
   };
-  const remove=async()=>{await vertices.remove();for(const action of actions)await OBR.tool.removeAction(TOOL+"/"+action).catch(()=>undefined);for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
+  const remove=async()=>{await vertices.remove();for(const action of actions)await OBR.tool.removeAction(TOOL+"/"+action).catch(()=>undefined);for(const kind of FLUID_MAP_KINDS)await OBR.tool.removeMode(TOOL+"/fluid-"+kind).catch(()=>undefined);for(const mode of modes)await OBR.tool.removeMode(TOOL+"/"+mode).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
   const refresh=()=>{
    cancel();outline();
    enqueue(async()=>{
@@ -154,6 +192,14 @@ export function setupEnvironmentZoneTool(){
        }
       });
      }
+     for(const kind of FLUID_MAP_KINDS)await OBR.tool.createMode({id:TOOL+"/fluid-"+kind,icons:[{icon:icon("fluid-"+kind),label:tr("fluid-"+kind),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
+      onActivate(){if(valid(epoch,OBR.room.id))notify("fluidDragHelp");},onDeactivate:cancelFluid,
+      onToolDragStart(_,event){startFluid(kind,event.pointerPosition);},
+      onToolDragMove(_,event){if(fluid?.kind===kind)moveFluid(event.pointerPosition);},
+      onToolDragEnd(_,event){if(fluid?.kind===kind)finishFluid(event.pointerPosition);},
+      onToolDragCancel:cancelFluid,
+      onKeyDown(_,event){if(event.repeat)return;if(event.key==="Escape"){cancelFluid();notify("cancelled");}else if(!fluid&&(event.ctrlKey||event.metaKey)&&["z","y"].includes(event.key.toLowerCase()))travel(event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo");}
+     });
      await vertices.register(icon("vertices"),tr("vertices"));
      for(const action of actions)await OBR.tool.createAction({id:TOOL+"/"+action,icons:[{icon:icon(action),label:tr(action),filter:{activeTools:[TOOL],roles:["GM"]}}],onClick(){if(valid(epoch,OBR.room.id))travel(action);}});
      registered=signature;

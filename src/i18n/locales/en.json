@@ -4580,5 +4580,13 @@
   "environment.ui.laboratoryHelp": "Experimental features on fictional maps only. Settings on this page do not change the scene, fog or player vision. For live checks, use Diagnostics.",
   "environment.validation.case.statTracker": "Stat Tracker: blindness, PF2e dazzled, temporary sense linked to a condition; verify revocation and player permissions.",
   "environment.validation.case.initiativeBoss": "Initiative and Boss: combat start/end, intro/victory, ambience priority and no duplicate replay.",
-  "environment.validation.case.tavern": "Tavern: activate then leave the configured establishment, verify restoration of previous ambience and module disable."
+  "environment.validation.case.tavern": "Tavern: activate then leave the configured establishment, verify restoration of previous ambience and module disable.",
+  "environment.zones.fluid-source": "Fluid source",
+  "environment.zones.fluid-rock": "Rock",
+  "environment.zones.fluid-mask": "Fluid mask",
+  "environment.zones.fluidDragHelp": "Drag from the center inside the liquid zone to define the radius. Escape cancels.",
+  "environment.zones.fluidUnavailable": "Select an enabled liquid zone with a free feature slot.",
+  "environment.zones.fluidInvalid": "Placement refused: center outside zone, invalid radius, limit or concurrent edit.",
+  "environment.zones.fluidMapOpen": "Place on map",
+  "environment.zones.fluidMapHelp": "Select Source, Rock or Mask in the Zones toolbar, then drag. Placements save directly; undo/redo via the Zones tool."
 }

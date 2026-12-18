@@ -4580,5 +4580,13 @@
   "environment.ui.laboratoryHelp": "Fonctions expérimentales uniquement sur des cartes fictives. Les réglages de cette page ne modifient pas la scène, le brouillard ni la vision des joueurs. Pour les contrôles en partie, utilisez Diagnostic.",
   "environment.validation.case.statTracker": "Stat Tracker : cécité, éblouissement PF2e, sens temporaire lié à une condition ; vérifier la révocation et les droits des joueurs.",
   "environment.validation.case.initiativeBoss": "Initiative et Boss : début/fin de combat, introduction/victoire, priorité des ambiances et absence de relance en double.",
-  "environment.validation.case.tavern": "Tavernes : activer puis quitter l’établissement configuré, vérifier le retour à l’ambiance précédente et la désactivation du module."
+  "environment.validation.case.tavern": "Tavernes : activer puis quitter l’établissement configuré, vérifier le retour à l’ambiance précédente et la désactivation du module.",
+  "environment.zones.fluid-source": "Source de fluide",
+  "environment.zones.fluid-rock": "Rocher",
+  "environment.zones.fluid-mask": "Masque de fluide",
+  "environment.zones.fluidDragHelp": "Cliquez-glissez depuis le centre dans la zone liquide pour définir le rayon. Échap annule.",
+  "environment.zones.fluidUnavailable": "Sélectionnez une zone liquide active disposant d’un emplacement libre.",
+  "environment.zones.fluidInvalid": "Placement refusé : centre hors zone, rayon invalide, limite ou modification concurrente.",
+  "environment.zones.fluidMapOpen": "Placer sur la carte",
+  "environment.zones.fluidMapHelp": "Sélectionnez Source, Rocher ou Masque dans la barre d’outils Zones, puis cliquez-glissez. Les placements sont enregistrés directement ; annulation/rétablissement via l’outil Zones."
 }

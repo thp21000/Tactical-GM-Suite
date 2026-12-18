@@ -120,3 +120,6 @@ Run the full matrix in supported browser, verify 18 cases, zero identity and hid
 
 ### Phase 18A — 0.6.38
 Settings > Laboratory is GM-only and separate from Diagnostics. On losing GM role, fall back to Display unless Compatibility was selected. Diagnostics keeps live validation and telemetry; the manual checklist now explicitly includes Stat Tracker, Initiative/Boss and Tavern (13 cases, all initially untested). Verify FR/EN and tab access from GM/player, draft navigation and laboratory unmount; no runtime validation performed.
+
+### Phase 18C.1 — 0.6.39 (priorité MJ avant 18B)
+Zone liquide enregistrée : ouvrir Placer sur la carte, sélectionner les trois modes dans l'outil Zones, glisser pour définir rayon. Vérifier aperçu, centre hors zone/gomme refusé, limite 4, annulation/rétablissement, conflit, changement de scène/rôle et contours locaux. Les cercles ne changent que le fluide, jamais la visibilité. Le placement est direct, pas un brouillon ; déplacer/redimensionner via outil carte et tracer un parcours dédié restent à faire. Recette réelle 18B reportée, non validée.

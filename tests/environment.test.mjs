@@ -2081,3 +2081,27 @@ test("live validation explicitly covers suite integrations without inferring res
  const report=environmentValidationReport({calendar:"pass",statTracker:"fail",initiativeBoss:"pass",tavern:"untested"},"0.6.38","test",0);
  assert.equal(report.pass,2);assert.equal(report.fail,1);assert.equal(report.complete,false);
 });
+
+import {appendMapFluidFeature,fluidFeatureFromDrag,canPlaceFluidFeature,FLUID_MAP_KINDS} from "../src/features/environment/fluidMapToolModel.ts";
+test("map fluid placement checks painted center, bounds, quota and edit snapshot",()=>{
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ state.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ const zone=state.zones[0],center={x:50,y:50},edge={x:70,y:50};
+ for(const kind of FLUID_MAP_KINDS){
+  const next=appendMapFluidFeature(state,zone,kind,center,edge);
+  assert.equal(next.zones[0].fx.features[0].kind,kind);
+  assert.equal(next.zones[0].fx.features[0].r,20);
+  assert.equal(state.zones[0].fx.features,undefined);
+ }
+ assert.equal(fluidFeatureFromDrag(zone,"rock",{x:201,y:50},edge),null);
+ assert.equal(fluidFeatureFromDrag(zone,"rock",center,center),null);
+ assert.equal(fluidFeatureFromDrag(zone,"rock",center,{x:20000,y:50}),null);
+ const hole={...zone,operations:[{shape:{k:"circle",x:50,y:50,r:10},erase:true}]};
+ assert.equal(fluidFeatureFromDrag(hole,"source",center,edge),null);
+ assert.equal(appendMapFluidFeature(state,{...zone,name:"old"},"source",center,edge),null);
+ assert.equal(canPlaceFluidFeature({...zone,enabled:false}),false);
+ let full=state;
+ for(let i=0;i<4;i++)full=appendMapFluidFeature(full,full.zones[0],"mask",center,edge);
+ assert.equal(canPlaceFluidFeature(full.zones[0]),false);
+ assert.equal(appendMapFluidFeature(full,full.zones[0],"source",center,edge),null);
+});
