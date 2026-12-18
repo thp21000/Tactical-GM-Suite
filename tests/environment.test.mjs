@@ -2211,3 +2211,28 @@ test("manual map alignment transforms all zone geometry from original reference"
  assert.deepEqual(alignMapZone(next,z,aligned,from,from).zones[0],parseZones(state).zones[0]);
  assert.deepEqual(z.shape,{k:"rect",x:0,y:0,w:100,h:50});
 });
+
+import {parseZoneMapAnchor} from "../src/features/environment/zoneMapAnchorModel.ts";
+import {setMapAnchor,anchoredZoneResult,syncAnchoredZone,planAnchorSync,anchorPoseSignature} from "../src/features/environment/zoneMapAlignmentModel.ts";
+test("persistent map anchors follow only valid poses of the controlling GM",()=>{
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:100,h:50});
+ const z=state.zones[0],pose={id:"map",position:{x:0,y:0},rotation:0,scale:{x:1,y:1}},anchor={pose,owner:"gm",auto:true};
+ assert.equal(parseZoneMapAnchor({...anchor,pose:{...pose,scale:{x:-1,y:1}}}),null);
+ const bound=setMapAnchor(state,z,anchor);
+ assert.deepEqual(parseZones(JSON.parse(JSON.stringify(bound))),bound);
+ assert.equal(anchoredZoneResult(bound.zones[0],null).status,"missing");
+ assert.equal(anchoredZoneResult(bound.zones[0],{...pose,scale:{x:2,y:1}}).status,"unsupported");
+ const moved={...pose,position:{x:100,y:50},rotation:90};
+ const poses=new Map([["map",moved]]);
+ assert.deepEqual(planAnchorSync(bound,"other",poses),bound);
+ const next=planAnchorSync(bound,"gm",poses);
+ assert.deepEqual(next.zones[0].shape,{k:"rect",x:50,y:50,w:50,h:100});
+ assert.deepEqual(next.zones[0].mapAnchor.pose,moved);
+ assert.deepEqual(planAnchorSync(next,"gm",poses),next);
+ assert.deepEqual(planAnchorSync(next,"gm",new Map()),next);
+ assert.equal(syncAnchoredZone(next,bound.zones[0],pose),null);
+ const paused=setMapAnchor(next,next.zones[0],{...next.zones[0].mapAnchor,auto:false});
+ assert.deepEqual(planAnchorSync(paused,"gm",new Map([["map",pose]])),paused);
+ assert.equal(setMapAnchor(paused,paused.zones[0],null).zones[0].mapAnchor,undefined);
+ assert.equal(anchorPoseSignature(new Set(["map"]),[moved,{...pose,id:"other"}]),anchorPoseSignature(new Set(["map"]),[moved]));
+});

@@ -4618,5 +4618,21 @@
   "environment.mapAlignment.captured": "Reference captured. Move the map before applying.",
   "environment.mapAlignment.applied": "Alignment saved.",
   "environment.mapAlignment.failed": "Could not complete alignment.",
-  "environment.mapAlignment.note": "Temporary reference in this panel, no automatic tracking. Alignment uses the pose read on click; independent fixed lights, walls, fog and global wind are not moved. Closing or leaving the panel forgets the reference. Verify the result in play."
+  "environment.mapAlignment.note": "Temporary reference in this panel, no automatic tracking. Alignment uses the pose read on click; independent fixed lights, walls, fog and global wind are not moved. Closing or leaving the panel forgets the reference. Verify the result in play.",
+  "environment.mapAlignment.anchorTitle": "Map anchoring",
+  "environment.mapAlignment.anchorHelp": "Associate the zone with a map at its current position. Automatic tracking is optional; manual alignment remains available.",
+  "environment.mapAlignment.bind": "Link and follow map",
+  "environment.mapAlignment.bindConfirm": "The zone must already be correctly positioned on the map. Enable automatic tracking from this position?",
+  "environment.mapAlignment.bound": "Automatic anchor saved.",
+  "environment.mapAlignment.autoOn": "Automatic tracking on",
+  "environment.mapAlignment.autoOff": "Automatic tracking paused",
+  "environment.mapAlignment.sync": "Align now",
+  "environment.mapAlignment.pause": "Pause tracking",
+  "environment.mapAlignment.resume": "Resume tracking",
+  "environment.mapAlignment.takeOver": "Take over as controlling GM",
+  "environment.mapAlignment.paused": "Tracking paused.",
+  "environment.mapAlignment.detach": "Detach zone",
+  "environment.mapAlignment.detachConfirm": "Detach the zone without changing its current position?",
+  "environment.mapAlignment.detached": "Zone detached.",
+  "environment.mapAlignment.anchorNote": "Association saved in the scene. Tracking after movement settles, by the controlling GM when the module is enabled and scene not paused. If the map is missing, hidden or incompatible, the zone stays at its last valid position. Tracking does not control visibility. Successive transforms may accumulate rounding; other clients must use the same version."
 }

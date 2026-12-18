@@ -4618,5 +4618,21 @@
   "environment.mapAlignment.captured": "Référence prise. Déplacez la carte avant d’appliquer.",
   "environment.mapAlignment.applied": "Recalage enregistré.",
   "environment.mapAlignment.failed": "Impossible de terminer le recalage.",
-  "environment.mapAlignment.note": "Référence temporaire dans ce panneau, sans suivi automatique. Le recalage utilise la position lue au clic ; les lumières fixes indépendantes, les murs, le brouillard et le vent global ne sont pas déplacés. Fermer ou quitter le panneau oublie la référence. Vérifiez le résultat en jeu."
+  "environment.mapAlignment.note": "Référence temporaire dans ce panneau, sans suivi automatique. Le recalage utilise la position lue au clic ; les lumières fixes indépendantes, les murs, le brouillard et le vent global ne sont pas déplacés. Fermer ou quitter le panneau oublie la référence. Vérifiez le résultat en jeu.",
+  "environment.mapAlignment.anchorTitle": "Ancrage à une carte",
+  "environment.mapAlignment.anchorHelp": "Associez la zone à une carte à sa position actuelle. Le suivi automatique est facultatif ; le recalage manuel reste possible.",
+  "environment.mapAlignment.bind": "Associer et suivre la carte",
+  "environment.mapAlignment.bindConfirm": "La zone doit déjà être correctement positionnée sur la carte. Activer le suivi automatique à partir de cette position ?",
+  "environment.mapAlignment.bound": "Ancrage automatique enregistré.",
+  "environment.mapAlignment.autoOn": "Suivi automatique actif",
+  "environment.mapAlignment.autoOff": "Suivi automatique en pause",
+  "environment.mapAlignment.sync": "Recaler maintenant",
+  "environment.mapAlignment.pause": "Suspendre le suivi",
+  "environment.mapAlignment.resume": "Reprendre le suivi",
+  "environment.mapAlignment.takeOver": "Devenir le MJ responsable",
+  "environment.mapAlignment.paused": "Suivi suspendu.",
+  "environment.mapAlignment.detach": "Détacher la zone",
+  "environment.mapAlignment.detachConfirm": "Détacher la zone sans modifier sa position actuelle ?",
+  "environment.mapAlignment.detached": "Zone détachée.",
+  "environment.mapAlignment.anchorNote": "Association enregistrée dans la scène. Suivi après stabilisation des déplacements, par le MJ responsable lorsque le module est actif et la scène non suspendue. Si la carte est absente, masquée ou incompatible, la zone reste à sa dernière position valide. Ce suivi ne contrôle pas la visibilité. Les transformations successives peuvent accumuler des arrondis ; les autres clients doivent utiliser la même version."
 }

@@ -135,3 +135,6 @@ Sur parcours enregistré, ouvrir mode Modifier le courant. Vérifier poignées e
 
 ### Phase 18C.5A — 0.6.43
 Recalage manuel : enregistrer la référence d'une carte visible, déplacer/rotater/redimensionner uniformément, appliquer, vérifier géométrie, trous, plume, fluides, courant et règles. Réappliquer depuis la référence initiale, revenir à la pose initiale ; tester suppression/masquage, conflit, quota, miroir et échelle non uniforme. Aucune écriture automatique ni synchronisation permanente ; une carte déplacée entre lecture et sauvegarde peut nécessiter un nouveau recalage. Lumières indépendantes et brouillard inchangés. Validation réelle non effectuée.
+
+### Phase 18C.5B — 0.6.44
+Associer zone correctement placée, déplacer/rotater/redimensionner uniformément, vérifier après stabilisation. Fermer/réouvrir panneau, pause/reprise, reprise MJ, recalage et détachement ; tester carte masquée/supprimée, transformation incompatible, conflit et quota. Dernière géométrie valide conservée ; ne pas utiliser l'ancrage comme contrôle de visibilité. Tester deux MJ, désactivation module/pause scène, rechargement, sauvegarde avec carte correspondante et absence de carte, clients à jour. Pas de validation réelle effectuée.

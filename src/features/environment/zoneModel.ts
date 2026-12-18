@@ -2,6 +2,7 @@ import {parseZoneWeatherProfile,localWeatherGroups,MAX_LOCAL_WEATHER_GROUPS} fro
 import type {WeatherScene} from "./weatherSceneModel.ts";
 import {simplifyStroke,type Stroke} from "./vendor/tempest/render/mask.ts";
 import {parseZoneColorGrade,type ZoneColorGrade} from "./colorGradeModel.ts";
+import {parseZoneMapAnchor,type ZoneMapAnchor} from "./zoneMapAnchorModel.ts";
 import {parseZoneFx,type ZoneFx} from "./environmentFxModel.ts";
 export const ZONE_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/zones";
 export const LOCAL_ZONE_OUTLINES="fr.quentin.tactical-gm-suite/environment/zoneOutlines";
@@ -15,7 +16,7 @@ export type ZoneWeather="inherit"|"none"|"rain"|"snow"|"fog"|"custom";
 export type ZoneLight="inherit"|"neutral"|"dim"|"dark";
 export type ZoneRuleLight="inherit"|"bright"|"dim"|"dark";
 export type ZoneDarkness="block"|"clear";
-export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;operations?:ZoneOperation[];weather:ZoneWeather;weatherProfile?:WeatherScene;light:ZoneLight;ruleLight?:ZoneRuleLight;darkness?:ZoneDarkness;fx?:ZoneFx;colorGrade?:ZoneColorGrade;feather:number};
+export type EnvironmentZone={id:string;name:string;enabled:boolean;shape:ZoneShape;operations?:ZoneOperation[];weather:ZoneWeather;weatherProfile?:WeatherScene;light:ZoneLight;ruleLight?:ZoneRuleLight;darkness?:ZoneDarkness;fx?:ZoneFx;colorGrade?:ZoneColorGrade;feather:number;mapAnchor?:ZoneMapAnchor};
 export type ZoneScene={v:1;zones:EnvironmentZone[]};
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const num=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -76,6 +77,7 @@ export function makeBrush(points:ZonePoint[],radius:number):BrushShape|null{
 export function parseZone(x:unknown):EnvironmentZone|null{
  if(!record(x)||typeof x.id!=="string"||!x.id||x.id.length>64||typeof x.name!=="string"||!x.name.trim()||x.name.length>80||typeof x.enabled!=="boolean"||typeof x.weather!=="string"||!(weather as readonly string[]).includes(x.weather)||typeof x.light!=="string"||!(light as readonly string[]).includes(x.light)||!num(x.feather,0,200))return null;
  const shape=parseZoneShape(x.shape);if(!shape)return null;
+ const mapAnchor=x.mapAnchor===undefined?undefined:parseZoneMapAnchor(x.mapAnchor);if(mapAnchor===null)return null;
  const weatherProfile=x.weather==="custom"?parseZoneWeatherProfile(x.weatherProfile):undefined;
  if(weatherProfile===null||x.weather!=="custom"&&x.weatherProfile!==undefined)return null;
  const colorGrade=x.colorGrade===undefined?undefined:parseZoneColorGrade(x.colorGrade);if(colorGrade===null)return null;
@@ -89,7 +91,7 @@ export function parseZone(x:unknown):EnvironmentZone|null{
   operations=parsed as ZoneOperation[];
  }
  if(shapeCost(shape)+(operations??[]).reduce((n,o)=>n+shapeCost(o.shape),0)>MAX_ZONE_SEGMENTS)return null;
- return {id:x.id,name:x.name,enabled:x.enabled,shape,...(operations?.length?{operations}:{}),weather:x.weather as ZoneWeather,...(weatherProfile?{weatherProfile}:{}),light:x.light as ZoneLight,...(x.ruleLight===undefined?{}:{ruleLight:x.ruleLight as ZoneRuleLight}),...(x.darkness!==undefined?{darkness:x.darkness as ZoneDarkness}:{}),...(fx?{fx}:{}),...(colorGrade?{colorGrade}:{}),feather:round(x.feather)};
+ return {id:x.id,name:x.name,enabled:x.enabled,shape,...(operations?.length?{operations}:{}),weather:x.weather as ZoneWeather,...(weatherProfile?{weatherProfile}:{}),light:x.light as ZoneLight,...(x.ruleLight===undefined?{}:{ruleLight:x.ruleLight as ZoneRuleLight}),...(x.darkness!==undefined?{darkness:x.darkness as ZoneDarkness}:{}),...(fx?{fx}:{}),...(colorGrade?{colorGrade}:{}),feather:round(x.feather),...(mapAnchor?{mapAnchor}:{})};
 }
 export function parseZones(x:unknown):ZoneScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.zones)||x.zones.length>MAX_ZONES)return emptyZones();

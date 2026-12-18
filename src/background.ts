@@ -4,6 +4,7 @@ import {setupVisionPreviewBackground} from "./features/environment/visionPreview
 import {setupContextAmbienceBackground} from "./features/environment/contextAmbienceBackground";
 import {setupEnvironmentFxBackground} from "./features/environment/environmentFxBackground";
 import {setupEnvironmentLightTool} from "./features/environment/environmentLightTool";
+import {setupZoneMapAnchorBackground} from "./features/environment/zoneMapAnchorBackground";
 import {setupEnvironmentZoneTool} from "./features/environment/environmentZoneTool";
 import {setupEnvironmentSolarBackground} from "./features/environment/environmentSolarBackground";
 import {setupEnvironmentCalendarSync} from "./features/environment/environmentCalendarSync";
@@ -49,6 +50,7 @@ setupEnvironmentCalendarSync();
 setupEnvironmentSolarBackground();
 
 setupEnvironmentZoneTool();
+setupZoneMapAnchorBackground();
 
 setupEnvironmentLightTool();
 
