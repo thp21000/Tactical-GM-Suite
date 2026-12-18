@@ -1,4 +1,4 @@
-import {parseFlowPath,flowSegments,flowSpeedEnds,smoothFlowSpeed,flowCoordinates,type FlowPath} from "./fluidFlowModel.ts";
+import {parseFlowPath,flowSegments,flowSpeedEnds,smoothFlowSpeed,flowCoordinates,type FlowPath,type FlowJunction} from "./fluidFlowModel.ts";
 import {flowTravelSegments,segmentTravel} from "./fluidHydrodynamics.ts";
 export const MAX_FLOW_BRANCHES=2,MAX_BRANCH_SEGMENTS=4,MAX_NETWORK_SEGMENTS=12;
 type Point={x:number;y:number};
@@ -8,7 +8,7 @@ export function parseFlowBranches(raw:unknown,main:FlowPath|undefined):FlowPath[
  if(!main||!Array.isArray(raw)||raw.length>MAX_FLOW_BRANCHES)return null;
  const branches:FlowPath[]=[];
  for(const value of raw){
-  const path=parseFlowPath(value);
+  const parsed=parseFlowPath(value),path=parsed?resolveBranchJunction(main,parsed):null;
   if(!path||path.speeds.length>MAX_BRANCH_SEGMENTS)return null;
   if([main,...branches].some(p=>JSON.stringify(p.p)===JSON.stringify(path.p)))return null;
   branches.push(path);
@@ -20,6 +20,37 @@ export function nearestFlowPoint(path:FlowPath,point:Point){
  const q=flowCoordinates(path,point);if(!q)return null;
  const s=flowSegments(path)[q.index],t=clamp((q.along-s.start)/s.length,0,1);
  return {x:s.a.x+(s.b.x-s.a.x)*t,y:s.a.y+(s.b.y-s.a.y)*t,distance:q.distance};
+}
+// A junction is measured as a fraction of total trunk arc length; it is
+// independent of segment indices and invariant under uniform map transforms.
+export function trunkLocation(main:FlowPath,at:number){
+ if(!Number.isFinite(at)||at<0||at>1)return null;
+ const segments=flowSegments(main),total=segments.reduce((n,s)=>n+s.length,0);
+ if(!total)return null;
+ const along=at*total,index=segments.findIndex((s,i)=>along<=s.start+s.length||i===segments.length-1);
+ const s=segments[index],t=clamp((along-s.start)/s.length,0,1);
+ return {x:s.a.x+(s.b.x-s.a.x)*t,y:s.a.y+(s.b.y-s.a.y)*t,index,t,along};
+}
+export function projectJunction(main:FlowPath,point:Point,end:FlowJunction["end"]):FlowJunction|null{
+ if(![point.x,point.y].every(Number.isFinite))return null;
+ const q=flowCoordinates(main,point),total=flowSegments(main).reduce((n,s)=>n+s.length,0);
+ return q&&total>0?{end,at:Math.round(clamp(q.along/total,0,1)*1e8)/1e8}:null;
+}
+export function resolveBranchJunction(main:FlowPath,path:FlowPath):FlowPath|null{
+ if(!path.junction)return path;
+ const q=trunkLocation(main,path.junction.at);if(!q)return null;
+ const p=[...path.p],i=path.junction.end==="start"?0:p.length-2;
+ p[i]=q.x;p[i+1]=q.y;
+ return parseFlowPath({...path,p});
+}
+export function connectBranch(main:FlowPath,path:FlowPath,end:FlowJunction["end"],point?:Point){
+ const i=end==="start"?0:path.p.length-2;
+ const junction=projectJunction(main,point??{x:path.p[i],y:path.p[i+1]},end);
+ return junction?resolveBranchJunction(main,{...path,junction}):null;
+}
+export function detachBranch(path:FlowPath):FlowPath{const {junction:_junction,...rest}=path;return rest;}
+export function rebaseBranches(main:FlowPath,branches:readonly FlowPath[],reverse=false):FlowPath[]|null{
+ return parseFlowBranches(branches.map(b=>reverse&&b.junction?{...b,junction:{...b.junction,at:1-b.junction.at}}:b),main);
 }
 export function nearestNetworkPath(main:FlowPath|undefined,branches:readonly FlowPath[]|undefined,point:Point){
  let best=main,distance=main?flowCoordinates(main,point)?.distance??Infinity:Infinity;
@@ -37,9 +68,16 @@ function coordinateOnTrunk(main:FlowPath,p:Point,travel:boolean){
  const s=flowSegments(main)[q.index],cost=flowTravelSegments(main)[q.index];
  return {distance:q.distance,value:segmentTravel(cost,clamp((q.along-s.start)/s.length,0,1))};
 }
-// Anchor a branch's longitudinal phase at the endpoint nearest the trunk.
-// Coordinates are independent world paths, not a persistent graph link.
+// Linked paths use their explicit junction even if both endpoints touch the trunk.
+// Legacy paths retain the nearest-endpoint phase heuristic.
 export function branchPhaseOffset(main:FlowPath,path:FlowPath,travel:boolean){
+ if(path.junction){
+  const q=trunkLocation(main,path.junction.at);
+  if(q){
+   const value=travel?segmentTravel(flowTravelSegments(main)[q.index],q.t):q.along;
+   return path.junction.end==="start"?value:value-pathLength(path,travel);
+  }
+ }
  const start=coordinateOnTrunk(main,{x:path.p[0],y:path.p[1]},travel);
  const end=coordinateOnTrunk(main,{x:path.p[path.p.length-2],y:path.p[path.p.length-1]},travel);
  return start.distance<=end.distance?start.value:end.value-pathLength(path,travel);

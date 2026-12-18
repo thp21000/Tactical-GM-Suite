@@ -1,7 +1,7 @@
 import OBR,{buildShape,buildCurve,type Item} from "@owlbear-rodeo/sdk";
 import {readZoneTool,zoneToolKey} from "./zoneToolSettings";
 import {parseZones,ZONE_SCENE_KEY,type EnvironmentZone,type ZoneScene,type ZonePoint} from "./zoneModel";
-import {editableFlow,flowHandles,moveFlowVertex,insertFlowVertex,removeFlowVertex,adjustFlowSpeed,editMapFlow,editableBranches,editMapBranch,reconnectBranchEndpoint,hitNetworkHandle,type BranchFlowHandle} from "./flowMapToolModel";
+import {editableFlow,flowHandles,moveFlowVertex,insertFlowVertex,removeFlowVertex,adjustFlowSpeed,editMapFlow,editableBranches,editMapBranch,reconnectBranchEndpoint,moveBranchVertex,disconnectBranchEndpoint,hitNetworkHandle,type BranchFlowHandle} from "./flowMapToolModel";
 import {reverseFlow,flowSegments,type FlowPath} from "./fluidFlowModel";
 import {writeZones} from "./zoneSceneService";
 import {subscribeSceneMetadata} from "../../core/obr/sdkEvents";
@@ -47,8 +47,9 @@ export function createFlowHandleController(options:Options){
     }
     for(const h of flowHandles(path)){
      const chosen=selected?.pathIndex===pathIndex&&selected.kind===h.kind&&selected.index===h.index,vertex=h.kind==="vertex",size=(vertex?12:9)/scale;
-     const color=chosen?"#f5ae45":vertex?h.index===0?tint:h.index===path.p.length/2-1?"#f5ae45":"#ffffff":tint;
-     items.push(buildShape().shapeType(vertex?"CIRCLE":"RECTANGLE").position(h.point).width(size).height(size).fillColor(color).fillOpacity(1).strokeColor(chosen?"#ffffff":"#164e55").strokeOpacity(1).strokeWidth((chosen?3:2)/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build());
+     const linked=vertex&&path.junction&&(path.junction.end==="start"?h.index===0:h.index===path.p.length/2-1);
+     const color=chosen?"#f5ae45":linked?"#5eead4":vertex?h.index===0?tint:h.index===path.p.length/2-1?"#f5ae45":"#ffffff":tint;
+     items.push(buildShape().shapeType(vertex?"CIRCLE":"RECTANGLE").position(h.point).width(size).height(size).fillColor(color).fillOpacity(1).strokeColor(chosen||linked?"#ffffff":"#164e55").strokeOpacity(1).strokeWidth((chosen?3:2)/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build());
     }
    }
    if(items.length)await OBR.scene.local.addItems(items);
@@ -59,11 +60,11 @@ export function createFlowHandleController(options:Options){
   const life=epoch,scope=options.scope();
   return ()=>active&&life===epoch&&scope()&&options.valid()&&readZoneTool(OBR.room.id).target===expected.id;
  };
- const save=(expected:EnvironmentZone,path:FlowPath|null,pathIndex:number,current:()=>boolean)=>{
+ const save=(expected:EnvironmentZone,path:FlowPath|null,pathIndex:number,current:()=>boolean,reverse=false)=>{
   if(saving||!current())return;saving=true;
   options.enqueue(async()=>{try{
    if(!current())return;let before:ZoneScene|undefined;
-   const next=await writeZones(current,old=>{before=old;return options.branchMode?editMapBranch(old,expected,pathIndex,path):path?editMapFlow(old,expected,path):null;});
+   const next=await writeZones(current,old=>{before=old;return options.branchMode?editMapBranch(old,expected,pathIndex,path):path?editMapFlow(old,expected,path,reverse):null;});
    if(current()&&next&&before){options.record(before,next);options.notify("updated","SUCCESS");selected=null;}
    else if(current())options.notify("flowInvalid","ERROR");
   }catch{if(current())options.notify("failed","ERROR");}
@@ -80,7 +81,7 @@ export function createFlowHandleController(options:Options){
    d.update=update as Drag["update"];d.stop=stopInteraction;show(d);
   }).catch(error=>console.warn("[TGM flow edit preview]",error));
  };
- const dragged=(d:Drag,p:ZonePoint)=>moveFlowVertex(d.zone,d.path,d.index,{x:d.origin.x+p.x-d.start.x,y:d.origin.y+p.y-d.start.y});
+ const dragged=(d:Drag,p:ZonePoint)=>(options.branchMode?moveBranchVertex:moveFlowVertex)(d.zone,d.path,d.index,{x:d.origin.x+p.x-d.start.x,y:d.origin.y+p.y-d.start.y});
  const move=(point:ZonePoint)=>{const d=drag;if(!d||!d.current())return;const next=dragged(d,point);if(next){d.latest=next;show(d);}};
  const end=(point?:ZonePoint)=>{
   const d=drag;if(!d)return;cancel();
@@ -110,12 +111,13 @@ export function createFlowHandleController(options:Options){
     if(options.branchMode&&selected&&event.shiftKey&&(key==="delete"||key==="backspace")){save(zone,null,pathIndex,scopeFor(zone));return;}
     let next:FlowPath|null=null;
     if(options.branchMode&&selected?.kind==="vertex"&&key==="j"){next=reconnectBranchEndpoint(zone,path,selected.index);if(next)save(zone,next,pathIndex,scopeFor(zone));else options.notify("branchInvalid","ERROR");return;}
+    if(options.branchMode&&selected?.kind==="vertex"&&key==="u"){next=disconnectBranchEndpoint(path,selected.index);if(next)save(zone,next,pathIndex,scopeFor(zone));else options.notify("branchInvalid","ERROR");return;}
     if(key==="r")next=reverseFlow(path);
     else if(selected?.kind==="vertex"&&(key==="delete"||key==="backspace"))next=removeFlowVertex(zone,path,selected.index);
     else if(selected?.kind==="segment"&&key==="enter")next=insertFlowVertex(zone,path,selected.index,selected.point);
     else if(selected?.kind==="segment"&&(key==="+"||key==="="||key==="-"))next=adjustFlowSpeed(zone,path,selected.index,key==="-"?-5:5);
     else return;
-    if(next)save(zone,next,pathIndex,scopeFor(zone));else options.notify("flowInvalid","ERROR");
+    if(next)save(zone,next,pathIndex,scopeFor(zone),!options.branchMode&&key==="r");else options.notify("flowInvalid","ERROR");
    }
   });registered=true;
  }};

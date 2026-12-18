@@ -1,5 +1,5 @@
 import {MAX_FLOW_SEGMENTS,parseFlowPath,flowSegments,reverseFlow,type FlowPath} from "./fluidFlowModel.ts";
-import {MAX_FLOW_BRANCHES,MAX_BRANCH_SEGMENTS,MAX_NETWORK_SEGMENTS,nearestFlowPoint,parseFlowBranches} from "./fluidNetworkModel.ts";
+import {MAX_FLOW_BRANCHES,MAX_BRANCH_SEGMENTS,MAX_NETWORK_SEGMENTS,nearestFlowPoint,parseFlowBranches,connectBranch,rebaseBranches,detachBranch} from "./fluidNetworkModel.ts";
 import {supportsFlow} from "./environmentFxModel.ts";
 import {containsZone,parseZones,type EnvironmentZone,type ZoneScene,type ZonePoint} from "./zoneModel.ts";
 export function canDrawFlow(zone:EnvironmentZone|undefined){
@@ -22,7 +22,8 @@ export function writeMapFlow(state:ZoneScene,expected:EnvironmentZone,points:rea
  const zone=state.zones.find(z=>z.id===expected.id);
  if(!zone?.fx||JSON.stringify(zone)!==JSON.stringify(expected)||zone.fx.flow&&!replace)return null;
  const flow=mapFlowPath(zone,points);if(!flow)return null;
- const next=parseZones({...state,zones:state.zones.map(z=>z.id===zone.id?{...z,fx:{...zone.fx,flow}}:z)});
+ const change=changeMainFlow(zone,flow);if(!change)return null;
+ const next=parseZones({...state,zones:state.zones.map(z=>z.id===zone.id?{...z,fx:{...zone.fx,...change}}:z)});
  return next.zones.length===state.zones.length?next:null;
 }
 
@@ -49,15 +50,16 @@ export function validateEditedFlow(zone:EnvironmentZone,path:FlowPath):FlowPath|
 export function moveFlowVertex(zone:EnvironmentZone,path:FlowPath,index:number,point:ZonePoint):FlowPath|null{
  if(!Number.isInteger(index)||index<0||index>=path.p.length/2)return null;
  const p=[...path.p];p[index*2]=point.x;p[index*2+1]=point.y;
- return validateEditedFlow(zone,{p,speeds:path.speeds});
+ return validateEditedFlow(zone,{...path,p});
 }
 export function insertFlowVertex(zone:EnvironmentZone,path:FlowPath,index:number,point:ZonePoint):FlowPath|null{
  if(path.speeds.length>=MAX_FLOW_SEGMENTS||!Number.isInteger(index)||index<0||index>=path.speeds.length)return null;
  const p=[...path.p],speeds=[...path.speeds];p.splice((index+1)*2,0,point.x,point.y);speeds.splice(index,1,speeds[index],speeds[index]);
- return validateEditedFlow(zone,{p,speeds});
+ return validateEditedFlow(zone,{...path,p,speeds});
 }
 export function removeFlowVertex(zone:EnvironmentZone,path:FlowPath,index:number):FlowPath|null{
  if(path.speeds.length<=1||!Number.isInteger(index)||index<0||index>=path.p.length/2)return null;
+ if(path.junction&&(path.junction.end==="start"?index===0:index===path.p.length/2-1))return null;
  const p=[...path.p],speeds=[...path.speeds];p.splice(index*2,2);
  if(index===0)speeds.shift();else if(index===path.p.length/2-1)speeds.pop();
  else{
@@ -65,17 +67,30 @@ export function removeFlowVertex(zone:EnvironmentZone,path:FlowPath,index:number
   const segments=flowSegments(path),a=segments[index-1],b=segments[index];
   speeds.splice(index-1,2,Math.round((a.speed*a.length+b.speed*b.length)/(a.length+b.length)));
  }
- return validateEditedFlow(zone,{p,speeds});
+ return validateEditedFlow(zone,{...path,p,speeds});
 }
 export function adjustFlowSpeed(zone:EnvironmentZone,path:FlowPath,index:number,delta:number):FlowPath|null{
  if(!Number.isInteger(index)||index<0||index>=path.speeds.length||!Number.isInteger(delta))return null;
- return validateEditedFlow(zone,{p:path.p,speeds:path.speeds.map((s,i)=>i===index?Math.max(25,Math.min(200,s+delta)):s)});
+ return validateEditedFlow(zone,{...path,speeds:path.speeds.map((s,i)=>i===index?Math.max(25,Math.min(200,s+delta)):s)});
 }
-export function editMapFlow(state:ZoneScene,expected:EnvironmentZone,path:FlowPath):ZoneScene|null{
+// Resolve all linked endpoints as one change, rejecting invalid geometry or
+// network limits rather than silently disconnecting a branch.
+export function changeMainFlow(zone:EnvironmentZone,flow:FlowPath,reverse=false):{flow:FlowPath;branches:FlowPath[]|undefined}|null{
+ const parsed=validateEditedFlow(zone,flow);if(!parsed||parsed.junction)return null;
+ const branches=zone.fx?.branches;
+ if(!branches?.length)return {flow:parsed,branches:undefined};
+ const next=rebaseBranches(parsed,branches,reverse);if(!next)return null;
+ for(const b of next)if(b.junction){
+  const i=b.junction.end==="start"?0:b.p.length-2;
+  if(!containsZone(zone,{x:b.p[i],y:b.p[i+1]}))return null;
+ }
+ return {flow:parsed,branches:next};
+}
+export function editMapFlow(state:ZoneScene,expected:EnvironmentZone,path:FlowPath,reverse=false):ZoneScene|null{
  const zone=state.zones.find(z=>z.id===expected.id);
  if(!zone?.fx||!editableFlow(zone)||JSON.stringify(zone)!==JSON.stringify(expected))return null;
- const flow=validateEditedFlow(zone,path);if(!flow)return null;
- const next=parseZones({...state,zones:state.zones.map(z=>z.id===zone.id?{...z,fx:{...zone.fx,flow}}:z)});
+ const change=changeMainFlow(zone,path,reverse);if(!change)return null;
+ const next=parseZones({...state,zones:state.zones.map(z=>z.id===zone.id?{...z,fx:{...zone.fx,...change}}:z)});
  return next.zones.length===state.zones.length?next:null;
 }
 
@@ -101,7 +116,8 @@ export function mapBranchPath(zone:EnvironmentZone,points:readonly ZonePoint[],i
  if(points.length<2||points.length>limit)return null;
  const snap=snapBranchPoint(zone,points[0]);if(!snap)return null;
  const path=mapFlowPath(zone,[snap,...points.slice(1)]);if(!path)return null;
- return incoming?reverseFlow(path):path;
+ const main=editableFlow(zone);if(!main)return null;
+ return connectBranch(main,incoming?reverseFlow(path):path,incoming?"end":"start",snap);
 }
 function replaceMapBranches(state:ZoneScene,expected:EnvironmentZone,branches:FlowPath[]):ZoneScene|null{
  const zone=state.zones.find(z=>z.id===expected.id);
@@ -122,8 +138,19 @@ export function editMapBranch(state:ZoneScene,expected:EnvironmentZone,index:num
 }
 export function reconnectBranchEndpoint(zone:EnvironmentZone,path:FlowPath,index:number):FlowPath|null{
  if(index!==0&&index!==path.p.length/2-1)return null;
- const p=snapBranchPoint(zone,{x:path.p[2*index],y:path.p[2*index+1]});
- return p?moveFlowVertex(zone,path,index,p):null;
+ const main=editableFlow(zone);if(!main)return null;
+ const linked=connectBranch(main,path,index===0?"start":"end");
+ return linked?validateEditedFlow(zone,linked):null;
+}
+export function moveBranchVertex(zone:EnvironmentZone,path:FlowPath,index:number,point:ZonePoint):FlowPath|null{
+ if(!path.junction||(path.junction.end==="start"?index!==0:index!==path.p.length/2-1))return moveFlowVertex(zone,path,index,point);
+ const main=editableFlow(zone);if(!main)return null;
+ const linked=connectBranch(main,path,path.junction.end,point);
+ return linked?validateEditedFlow(zone,linked):null;
+}
+export function disconnectBranchEndpoint(path:FlowPath,index:number):FlowPath|null{
+ if(!path.junction||(path.junction.end==="start"?index!==0:index!==path.p.length/2-1))return null;
+ return detachBranch(path);
 }
 export type BranchFlowHandle=FlowHandle&{pathIndex:number};
 export function hitNetworkHandle(paths:readonly FlowPath[],point:ZonePoint,tolerance:number):BranchFlowHandle|null{

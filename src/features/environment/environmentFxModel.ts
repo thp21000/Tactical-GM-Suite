@@ -45,7 +45,7 @@ export function parseZoneFx(value:unknown):ZoneFx|null{
  const features=value.features===undefined?undefined:parseFluidFeatures(value.features);
  if(features===null||features?.length&&!isLiquid(value.fluid))return null;
  const flow=value.flow===undefined?undefined:parseFlowPath(value.flow);
- if(flow===null||flow&&!supportsFlow(value.fluid))return null;
+ if(flow===null||flow?.junction||flow&&!supportsFlow(value.fluid))return null;
  const branches=value.branches===undefined?undefined:parseFlowBranches(value.branches,flow??undefined);
  if(branches===null)return null;
  let appearance:FluidAppearance|undefined;

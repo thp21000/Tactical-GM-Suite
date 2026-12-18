@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {useI18n} from "../../i18n";
 import {parseFlowPath,reverseFlow,type FlowPath} from "./fluidFlowModel";
-import {MAX_FLOW_BRANCHES,MAX_BRANCH_SEGMENTS,MAX_NETWORK_SEGMENTS,nearestFlowPoint,parseFlowBranches} from "./fluidNetworkModel";
+import {MAX_FLOW_BRANCHES,MAX_BRANCH_SEGMENTS,MAX_NETWORK_SEGMENTS,nearestFlowPoint,parseFlowBranches,connectBranch,detachBranch} from "./fluidNetworkModel";
 import {containsZone,zoneOperations,type EnvironmentZone,type ZonePoint} from "./zoneModel";
 function diagramBounds(zone:EnvironmentZone,paths:FlowPath[]){
  const xs:number[]=[],ys:number[]=[];
@@ -28,7 +28,9 @@ export function EnvironmentFlowBranches({zone,main,branches,disabled,onChange}:{
   const start=nearestFlowPoint(main,points[0]);if(!start){setError(true);return;}
   const path=parseFlowPath({p:[start,...points.slice(1)].flatMap(p=>[p.x,p.y]),speeds:Array(points.length-1).fill(100)});
   if(!path||!Array.from({length:path.p.length/2},(_,i)=>containsZone(zone,{x:path.p[2*i],y:path.p[2*i+1]})).every(Boolean)){setError(true);return;}
-  if(update([...branches,incoming?reverseFlow(path):path]))cancel();
+  const linked=connectBranch(main,incoming?reverseFlow(path):path,incoming?"end":"start",start);
+  if(!linked||!Array.from({length:linked.p.length/2},(_,i)=>containsZone(zone,{x:linked.p[2*i],y:linked.p[2*i+1]})).every(Boolean)){setError(true);return;}
+  if(update([...branches,linked]))cancel();
  };
  const line=(path:FlowPath,color:string,key:string)=> <g key={key} pointerEvents="none"><polyline points={path.p.join(" ")} fill="none" stroke={color} strokeWidth={side*.009} strokeLinejoin="round"/>{Array.from({length:path.p.length/2},(_,i)=><circle key={i} cx={path.p[i*2]} cy={path.p[i*2+1]} r={side*(i===path.p.length/2-1?.015:.009)} fill={color}/>)}</g>;
  return <div className="env-item env-fluid-features">
@@ -53,7 +55,8 @@ export function EnvironmentFlowBranches({zone,main,branches,disabled,onChange}:{
    <div className="core-ws-actions"><button type="button" disabled={disabled||!points.length} onClick={()=>setPoints(points.slice(0,-1))}>{tr("branchUndoPoint")}</button><button type="button" onClick={cancel}>{tr("branchCancel")}</button></div>
   </>}
   {branches.map((b,i)=><div className="env-item" key={i}>
-   <strong>{tr("branchLabel")} {i+1}</strong>
+   <strong>{tr("branchLabel")} {i+1}</strong><small>{b.junction?tr("branchLinked")+" · "+Math.round(b.junction.at*100)+"%":tr("branchIndependent")}</small>
+   <div className="core-ws-actions">{b.junction?<button type="button" disabled={disabled||drawing} onClick={()=>update(branches.map((p,j)=>j===i?detachBranch(p):p))}>{tr("branchDetach")}</button>:<>{(["start","end"] as const).map(end=><button type="button" key={end} disabled={disabled||drawing} onClick={()=>{const linked=connectBranch(main,b,end);if(!linked||!Array.from({length:linked.p.length/2},(_,k)=>containsZone(zone,{x:linked.p[2*k],y:linked.p[2*k+1]})).every(Boolean)){setError(true);return;}update(branches.map((p,j)=>j===i?linked:p));}}>{tr(end==="start"?"branchLinkStart":"branchLinkEnd")}</button>)}</>}</div>
    <div className="core-ws-actions"><button type="button" disabled={disabled||drawing} onClick={()=>update(branches.map((p,j)=>j===i?reverseFlow(p):p))}>{tr("flowReverse")}</button><button type="button" disabled={disabled||drawing} onClick={()=>update(branches.filter((_,j)=>j!==i))}>{tr("flowRemove")}</button></div>
    {b.speeds.map((speed,j)=><label key={j}>{tr("flowSegment")} {j+1}<input type="range" min={25} max={200} step={5} value={speed} disabled={disabled||drawing} onChange={e=>update(branches.map((p,k)=>k===i?{...p,speeds:p.speeds.map((s,l)=>l===j?e.target.valueAsNumber:s)}:p))}/> {speed}%</label>)}
   </div>)}

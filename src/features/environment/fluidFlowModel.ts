@@ -1,5 +1,6 @@
 export const MAX_FLOW_SEGMENTS=8;
-export type FlowPath={p:number[];speeds:number[]};
+export type FlowJunction={end:"start"|"end";at:number};
+export type FlowPath={p:number[];speeds:number[];junction?:FlowJunction};
 type Point={x:number;y:number};
 const coord=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=1000000;
 const round=(v:number)=>Math.round(v*10)/10;
@@ -9,7 +10,14 @@ export function parseFlowPath(raw:unknown):FlowPath|null{
  if(!Array.isArray(x.p)||x.p.length<4||x.p.length>2*(MAX_FLOW_SEGMENTS+1)||x.p.length%2||!x.p.every(coord)||!Array.isArray(x.speeds)||x.speeds.length!==x.p.length/2-1||!x.speeds.every(s=>Number.isInteger(s)&&s>=25&&s<=200))return null;
  const p=x.p.map(round);
  for(let i=2;i<p.length;i+=2)if(Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1])<.1-1e-8)return null;
- return {p,speeds:[...x.speeds]};
+ let junction:FlowJunction|undefined;
+ if(x.junction!==undefined){
+  if(!x.junction||typeof x.junction!=="object"||Array.isArray(x.junction))return null;
+  const j=x.junction as Record<string,unknown>;
+  if((j.end!=="start"&&j.end!=="end")||typeof j.at!=="number"||!Number.isFinite(j.at)||j.at<0||j.at>1)return null;
+  junction={end:j.end,at:Math.round(j.at*1e8)/1e8};
+ }
+ return {p,speeds:[...x.speeds],...(junction?{junction}:{})};
 }
 function projection(p:Point,a:Point,b:Point){
  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
@@ -41,7 +49,7 @@ export function flowFromBrush(raw:readonly number[]):FlowPath|null{
 }
 export function reverseFlow(path:FlowPath):FlowPath{
  const p:number[]=[];for(let i=path.p.length-2;i>=0;i-=2)p.push(path.p[i],path.p[i+1]);
- return {p,speeds:[...path.speeds].reverse()};
+ return {p,speeds:[...path.speeds].reverse(),...(path.junction?{junction:{...path.junction,end:path.junction.end==="start"?"end":"start"}}:{})};
 }
 export function flowSegments(path:FlowPath){
  let start=0;

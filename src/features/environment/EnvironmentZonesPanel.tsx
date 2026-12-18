@@ -25,7 +25,8 @@ import {EnvironmentColorGradeEditor} from "./EnvironmentColorGradeEditor";
 import {defaultColorGrade} from "./colorGradeModel";
 import {ATMOSPHERE_KINDS,defaultAtmosphere,ATMOSPHERE_PRESETS,type AtmosphereKind} from "./atmosphereModel";
 import {FLUID_PRESETS,applyFluidPreset,defaultFluidAppearance} from "./fluidPresets";
-import {flowFromBrush,reverseFlow,parseFlowPath} from "./fluidFlowModel";
+import {flowFromBrush,reverseFlow,parseFlowPath,type FlowPath} from "./fluidFlowModel";
+import {changeMainFlow} from "./flowMapToolModel";
 import {writeZones} from "./zoneSceneService";
 import {requestRenderRefresh} from "./environmentLocalSafety";
 const ZONE_EDITOR_TABS=["general","zoneWeather","zoneLighting","effects","geometry"] as const;
@@ -68,6 +69,11 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
  const patch=(change:Partial<EnvironmentZone>)=>setDraft(old=>old?{...old,...change}:null);
  const patchWeather=(change:Partial<WeatherScene>)=>setDraft(old=>old?{...old,weatherProfile:{...zoneWeatherProfile(old),...change}}:null);
  const patchFx=(change:Partial<ZoneFx>)=>setDraft(old=>old?{...old,fx:{...defaultZoneFx(),...old.fx,...change}}:null);
+ const patchMain=(flow:FlowPath,reverse=false)=>{
+  if(!draft)return;const change=changeMainFlow({...draft,enabled:true},flow,reverse);
+  if(!change){setStatus("branchInvalid");return;}
+  setStatus("");patchFx(change);
+ };
  const patchSurface=(change:Partial<FluidSurface>)=>setDraft(old=>old?.fx&&isLiquid(old.fx.fluid)?{...old,fx:{...old.fx,surface:{...(old.fx.surface??surfaceDefaults(old.fx.fluid)),...change}}}:old);
  const patchShore=(change:Partial<FluidShore>)=>setDraft(old=>old?.fx?.shore?{...old,fx:{...old.fx,shore:{...old.fx.shore,...change}}}:old);
  const patchAppearance=(change:Partial<FluidAppearance>)=>setDraft(old=>old?.fx?.appearance?{...old,fx:{...old.fx,appearance:{...old.fx.appearance,...change}}}:old);
@@ -201,13 +207,13 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
        {zoneOperations(draft).map((op,i)=>{
         if(op.erase||op.shape.k!=="brush")return null;
         const flow=flowFromBrush(op.shape.p);if(!flow)return null;
-        return <button key={i} type="button" disabled={busy} onClick={()=>patchFx({flow})}>{fxLabel("flowFromBrush")} {i+1}</button>;
+        return <button key={i} type="button" disabled={busy} onClick={()=>patchMain(flow)}>{fxLabel("flowFromBrush")} {i+1}</button>;
        })}
        {draft.fx.flow?<><p>{fxLabel("flowSegments")} : {draft.fx.flow.speeds.length}</p>
-        <div className="core-ws-actions"><button type="button" onClick={()=>patchFx({flow:reverseFlow(draft.fx!.flow!)})}>{fxLabel("flowReverse")}</button><button type="button" onClick={()=>patchFx({flow:undefined,branches:undefined})}>{fxLabel("flowRemove")}</button></div>
-        {draft.fx.flow.speeds.map((speed,i)=><label key={i}>{fxLabel("flowSegment")} {i+1} <input type="range" min={25} max={200} step={5} value={speed} onChange={e=>patchFx({flow:{...draft.fx!.flow!,speeds:draft.fx!.flow!.speeds.map((s,j)=>j===i?e.target.valueAsNumber:s)}})}/> {speed}%</label>)}
+        <div className="core-ws-actions"><button type="button" onClick={()=>patchMain(reverseFlow(draft.fx!.flow!),true)}>{fxLabel("flowReverse")}</button><button type="button" onClick={()=>patchFx({flow:undefined,branches:undefined})}>{fxLabel("flowRemove")}</button></div>
+        {draft.fx.flow.speeds.map((speed,i)=><label key={i}>{fxLabel("flowSegment")} {i+1} <input type="range" min={25} max={200} step={5} value={speed} onChange={e=>patchMain({...draft.fx!.flow!,speeds:draft.fx!.flow!.speeds.map((s,j)=>j===i?e.target.valueAsNumber:s)})}/> {speed}%</label>)}
         <EnvironmentDisclosure label={fxLabel("flowEditPoints")}>
-         {Array.from({length:draft.fx.flow.p.length/2},(_,i)=><div className="core-ws-actions" key={i}><small>{i+1}</small>{([0,1] as const).map(axis=><label key={axis}>{axis===0?"X":"Y"}<input type="number" step={.1} min={-1000000} max={1000000} value={draft.fx!.flow!.p[2*i+axis]} onChange={e=>{const n=e.target.valueAsNumber;if(!Number.isFinite(n))return;const old=draft.fx!.flow!,p=[...old.p];p[2*i+axis]=n;const flow=parseFlowPath({...old,p});if(flow)patchFx({flow});}}/></label>)}</div>)}
+         {Array.from({length:draft.fx.flow.p.length/2},(_,i)=><div className="core-ws-actions" key={i}><small>{i+1}</small>{([0,1] as const).map(axis=><label key={axis}>{axis===0?"X":"Y"}<input type="number" step={.1} min={-1000000} max={1000000} value={draft.fx!.flow!.p[2*i+axis]} onChange={e=>{const n=e.target.valueAsNumber;if(!Number.isFinite(n))return;const old=draft.fx!.flow!,p=[...old.p];p[2*i+axis]=n;const flow=parseFlowPath({...old,p});if(flow)patchMain(flow);}}/></label>)}</div>)}
         </EnvironmentDisclosure>
         <small>{fxLabel("flowActive")}</small>
         <EnvironmentDisclosure label={fxLabel("branchesTitle")}><EnvironmentFlowBranches key={draft.id} zone={draft} main={draft.fx.flow} branches={draft.fx.branches??[]} disabled={busy} onChange={branches=>patchFx({branches})}/></EnvironmentDisclosure>

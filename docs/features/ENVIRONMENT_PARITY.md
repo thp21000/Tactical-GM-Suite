@@ -165,3 +165,6 @@ Dans une zone eau avec trajet principal, tracer deux bras sur le diagramme (bifu
 
 ### Phase 19D.2A — 0.6.54
 Sur une zone avec courant principal, activer Tracer un bras, créer bifurcation et confluence, contrôler aimantation, limite, refus hors masque, annuler/rétablir, Échap et changement de cible. Modifier les bras : poignées même contours off, glisser, insérer, vitesse, inversion, J sur extrémité, suppression sommet/bras, tronc inchangé. Vérifier conflit, changement de rôle/scène, vue jeu sans guides, F5, FR/EN et quota. Pas de recette réelle effectuée.
+
+### Phase 19D.2B — 0.6.55
+Créer un bras et déplacer/insérer/supprimer des sommets du tronc, inverser le tronc puis le bras, glisser la jonction, détacher U et rattacher J. Vérifier ancien bras indépendant, refus si jonction invalide, undo/redo, sauvegarde/F5, diagramme, transformation uniforme de carte et rendu de la confluence. Les liens suivent une fraction de longueur et non un ID de sommet. Pas de recette réelle effectuée.
