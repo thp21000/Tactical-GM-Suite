@@ -22,15 +22,16 @@ function flowFunction(path:FlowPath,index:number,quality:WeatherQuality,travel=f
  // Low quality retains the cheaper nearest-segment mapping. Higher tiers
  // blend in world coordinates with a bounded half-grid transition width.
  if(quality!=="low"){
-  const samples=network.map(({s,ends,cost,origin},i)=>{return `
+  const samples=network.map(({s,ends,cost,origin,widths},i)=>{return `
    float distance${i}; vec3 value${i};
    {
     vec2 a=vec2(${f(s.a.x)},${f(s.a.y)}),b=vec2(${f(s.b.x)},${f(s.b.y)});
     vec2 d=b-a; float len=length(d); vec2 u=d/max(len,0.00001);
     float raw=dot(coord-a,u),t=clamp(raw,0.0,len);
-    distance${i}=length(coord-a-u*t);
-    best=min(best,distance${i});
     float fraction=t/max(len,0.00001);
+    float localWidth=mix(${f(widths.start)},${f(widths.end)},smoothstep(0.0,1.0,fraction));
+    distance${i}=length(coord-a-u*t)/localWidth;
+    best=min(best,distance${i});
     float speed=mix(${f(ends.start/100)},${f(s.speed/100)},smoothstep(0.0,0.25,fraction));
     speed=mix(speed,${f(ends.end/100)},smoothstep(0.75,1.0,fraction));
     ${cost?`float travelFraction=clamp(raw,-width,len+width)/max(len,0.00001);
@@ -39,7 +40,7 @@ function flowFunction(path:FlowPath,index:number,quality:WeatherQuality,travel=f
     float travelA=travelU-travelU*travelU*travelU+0.5*travelU*travelU*travelU*travelU;
     float travelB=travelV*travelV*travelV-0.5*travelV*travelV*travelV*travelV;
     float travelCoord=${f(cost.start+origin)}+len*(travelT*${f(cost.inverseMiddle)}+0.25*${f(cost.inverseStart-cost.inverseMiddle)}*travelA+0.25*${f(cost.inverseEnd-cost.inverseMiddle)}*travelB+min(0.0,travelFraction)*${f(cost.inverseStart)}+max(0.0,travelFraction-1.0)*${f(cost.inverseEnd)});`:""}
-    value${i}=vec3(${cost?"travelCoord":f(s.start+origin)+"+clamp(raw,-width,len+width)"},dot(coord-a,vec2(-u.y,u.x)),speed);
+    value${i}=vec3(${cost?"travelCoord":f(s.start+origin)+"+clamp(raw,-width,len+width)"},dot(coord-a,vec2(-u.y,u.x))/localWidth,speed);
    }`;}).join("\n");
   const blend=network.map((_,i)=>`{float weight=1.0-smoothstep(0.0,width,distance${i}-best);sum+=value${i}*weight;total+=weight;}`).join("\n");
   return `vec3 flowCoords${index}(vec2 coord){
@@ -50,17 +51,18 @@ function flowFunction(path:FlowPath,index:number,quality:WeatherQuality,travel=f
    return sum/max(total,0.00001);
   }`;
  }
- const segments=network.map(({s,ends,origin})=>{return `{
+ const segments=network.map(({s,ends,origin,widths})=>{return `{
   vec2 a=vec2(${f(s.a.x)},${f(s.a.y)}),b=vec2(${f(s.b.x)},${f(s.b.y)});
   vec2 d=b-a; float len=length(d); vec2 u=d/max(len,0.00001);
   float t=clamp(dot(coord-a,u),0.0,len);
-  vec2 offset=coord-a-u*t; float dist=dot(offset,offset);
+  float fraction=t/max(len,0.00001);
+  float localWidth=mix(${f(widths.start)},${f(widths.end)},smoothstep(0.0,1.0,fraction));
+  vec2 offset=(coord-a-u*t)/localWidth; float dist=dot(offset,offset);
   if(dist<best){
    best=dist;
-   float fraction=t/max(len,0.00001);
    float speed=mix(${f(ends.start/100)},${f(s.speed/100)},smoothstep(0.0,0.25,fraction));
    speed=mix(speed,${f(ends.end/100)},smoothstep(0.75,1.0,fraction));
-   result=vec3(${f(s.start+origin)}+t,dot(coord-a,vec2(-u.y,u.x)),speed);
+   result=vec3(${f(s.start+origin)}+t,dot(coord-a,vec2(-u.y,u.x))/localWidth,speed);
   }
  }`;}).join("\n");
  return `vec3 flowCoords${index}(vec2 coord){

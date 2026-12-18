@@ -168,3 +168,6 @@ Sur une zone avec courant principal, activer Tracer un bras, créer bifurcation 
 
 ### Phase 19D.2B — 0.6.55
 Créer un bras et déplacer/insérer/supprimer des sommets du tronc, inverser le tronc puis le bras, glisser la jonction, détacher U et rattacher J. Vérifier ancien bras indépendant, refus si jonction invalide, undo/redo, sauvegarde/F5, diagramme, transformation uniforme de carte et rendu de la confluence. Les liens suivent une fraction de longueur et non un ID de sommet. Pas de recette réelle effectuée.
+
+### Phase 19D.3A — 0.6.56
+Configurer un profil 50–100–200 % sur le tronc et des valeurs différentes sur un bras ; vérifier texture, transitions, qualité basse/moyenne/haute, inversion, insertion/suppression, +/- sommet et +/- segment, reset, F5, backup, ancrage, masque et fog inchangés. Aucun test visuel réel réalisé ; les valeurs ne délimitent pas le volume liquide.

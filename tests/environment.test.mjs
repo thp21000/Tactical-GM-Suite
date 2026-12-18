@@ -2633,3 +2633,60 @@ test("trunk edits update linked arms atomically, legacy arms stay put, and bad c
  const aligned=alignZoneToMap(z,pose,to);assert.ok(aligned);
  assert.deepEqual(aligned.fx.branches[0].p,[130,120,130,220]);assert.equal(aligned.fx.branches[0].junction.at,.5);
 });
+
+import {flowWidthAt,flowVertexWidths,setFlowVertexWidth} from "../src/features/environment/fluidFlowModel.ts";
+import {adjustFlowWidth} from "../src/features/environment/flowMapToolModel.ts";
+test("width profiles are optional, bounded and interpolate continuously between vertices",()=>{
+ const main={p:[0,0,100,0,200,0],speeds:[100,100]};
+ assert.deepEqual(parseFlowPath({...main,widths:[100,100,100]}),main);
+ assert.equal(parseFlowPath({...main,widths:[25,100]}),null);
+ assert.equal(parseFlowPath({...main,widths:[24,100,300]}),null);
+ assert.equal(parseFlowPath({...main,widths:[25,100,301]}),null);
+ assert.equal(parseFlowPath({...main,widths:[25,NaN,300]}),null);
+ const profile={...main,widths:[50,100,200]};
+ assert.deepEqual(parseFlowPath(profile),profile);
+ assert.deepEqual(flowVertexWidths(main),[100,100,100]);
+ assert.equal(flowWidthAt(profile,0,.5),.75);
+ assert.equal(flowWidthAt(profile,0,1),flowWidthAt(profile,1,0));
+ assert.equal(flowWidthAt(profile,1,.5),1.5);
+ assert.deepEqual(reverseFlow(profile).widths,[200,100,50]);
+ assert.deepEqual(setFlowVertexWidth(main,1,500).widths,[100,300,100]);
+ assert.equal(setFlowVertexWidth(main,3,200),null);
+ const narrow={...main,widths:[50,50,50]},wide={...main,widths:[200,200,200]};
+ for(const low of [false,true]){
+  const n=networkCoordinates(narrow,[],{x:50,y:20},100,false,low),w=networkCoordinates(wide,[],{x:50,y:20},100,false,low);
+  assert.ok(Math.abs(n.across-40)<1e-8);assert.ok(Math.abs(w.across-10)<1e-8);assert.equal(n.speed,w.speed);
+ }
+ const arm={p:[100,0,100,200],speeds:[75],widths:[300,300]};
+ const point={x:170,y:40};
+ const baseline=networkCoordinates(main,[{...arm,widths:undefined}],point,100,false,true);
+ const weighted=networkCoordinates(main,[arm],point,100,false,true);
+ assert.equal(baseline.speed,1);assert.equal(weighted.speed,.75);
+});
+test("width editing preserves junctions, reversals, insertion, deletion and map alignment",()=>{
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:300,h:300}),z=state.zones[0];
+ const main={p:[20,100,220,100],speeds:[100],widths:[50,200]};
+ const arm=connectBranch(main,{p:[120,100,120,240],speeds:[75],widths:[200,50]},"start");
+ z.fx={...defaultZoneFx(),fluid:"water",flow:main,branches:[arm]};
+ const inserted=insertFlowVertex(z,main,0,{x:120,y:100});
+ assert.deepEqual(inserted.widths,[50,125,200]);
+ assert.deepEqual(removeFlowVertex(z,inserted,1),main);
+ assert.deepEqual(moveFlowVertex(z,main,0,{x:30,y:100}).widths,main.widths);
+ assert.deepEqual(adjustFlowWidth(z,main,0,5).widths,[55,200]);
+ const reversed=editMapFlow(state,z,reverseFlow(main),true);
+ assert.deepEqual(reversed.zones[0].fx.flow.widths,[200,50]);
+ assert.deepEqual(reversed.zones[0].fx.branches[0].widths,arm.widths);
+ assert.equal(reversed.zones[0].fx.branches[0].junction.at,.5);
+ assert.deepEqual(parseZones(JSON.parse(JSON.stringify(state))),state);
+ const pose={id:"map",position:{x:0,y:0},rotation:0,scale:{x:1,y:1}},to={...pose,scale:{x:2,y:2}};
+ const aligned=alignZoneToMap(z,pose,to);
+ assert.deepEqual(aligned.fx.flow.widths,main.widths);
+ assert.deepEqual(aligned.fx.branches[0].widths,arm.widths);
+ for(const quality of ["low","medium","high"]){
+  const plan=fxPlan(state,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/localWidth=mix\(0\.50000,2\.00000,smoothstep/);
+  assert.match(packed.shader,/localWidth=mix\(2\.00000,0\.50000,smoothstep/);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.doesNotMatch(packed.shader,/scene\.eval|uniform shader|uniform vec4/);
+ }
+});

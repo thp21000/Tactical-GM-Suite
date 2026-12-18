@@ -1,4 +1,4 @@
-import {MAX_FLOW_SEGMENTS,parseFlowPath,flowSegments,reverseFlow,type FlowPath} from "./fluidFlowModel.ts";
+import {MAX_FLOW_SEGMENTS,parseFlowPath,flowSegments,reverseFlow,flowWidthAt,flowVertexWidths,setFlowVertexWidth,type FlowPath} from "./fluidFlowModel.ts";
 import {MAX_FLOW_BRANCHES,MAX_BRANCH_SEGMENTS,MAX_NETWORK_SEGMENTS,nearestFlowPoint,parseFlowBranches,connectBranch,rebaseBranches,detachBranch} from "./fluidNetworkModel.ts";
 import {supportsFlow} from "./environmentFxModel.ts";
 import {containsZone,parseZones,type EnvironmentZone,type ZoneScene,type ZonePoint} from "./zoneModel.ts";
@@ -55,19 +55,21 @@ export function moveFlowVertex(zone:EnvironmentZone,path:FlowPath,index:number,p
 export function insertFlowVertex(zone:EnvironmentZone,path:FlowPath,index:number,point:ZonePoint):FlowPath|null{
  if(path.speeds.length>=MAX_FLOW_SEGMENTS||!Number.isInteger(index)||index<0||index>=path.speeds.length)return null;
  const p=[...path.p],speeds=[...path.speeds];p.splice((index+1)*2,0,point.x,point.y);speeds.splice(index,1,speeds[index],speeds[index]);
- return validateEditedFlow(zone,{...path,p,speeds});
+ const widths=path.widths?flowVertexWidths(path):undefined;
+ if(widths){const s=flowSegments(path)[index],t=((point.x-s.a.x)*(s.b.x-s.a.x)+(point.y-s.a.y)*(s.b.y-s.a.y))/(s.length*s.length);widths.splice(index+1,0,Math.round(100*flowWidthAt(path,index,t)));}
+ return validateEditedFlow(zone,{...path,p,speeds,widths});
 }
 export function removeFlowVertex(zone:EnvironmentZone,path:FlowPath,index:number):FlowPath|null{
  if(path.speeds.length<=1||!Number.isInteger(index)||index<0||index>=path.p.length/2)return null;
  if(path.junction&&(path.junction.end==="start"?index===0:index===path.p.length/2-1))return null;
- const p=[...path.p],speeds=[...path.speeds];p.splice(index*2,2);
+ const p=[...path.p],speeds=[...path.speeds],widths=path.widths?[...path.widths]:undefined;p.splice(index*2,2);widths?.splice(index,1);
  if(index===0)speeds.shift();else if(index===path.p.length/2-1)speeds.pop();
  else{
   // Merge using original segment lengths, retaining unaffected speeds.
   const segments=flowSegments(path),a=segments[index-1],b=segments[index];
   speeds.splice(index-1,2,Math.round((a.speed*a.length+b.speed*b.length)/(a.length+b.length)));
  }
- return validateEditedFlow(zone,{...path,p,speeds});
+ return validateEditedFlow(zone,{...path,p,speeds,widths});
 }
 export function adjustFlowSpeed(zone:EnvironmentZone,path:FlowPath,index:number,delta:number):FlowPath|null{
  if(!Number.isInteger(index)||index<0||index>=path.speeds.length||!Number.isInteger(delta))return null;
@@ -162,4 +164,10 @@ export function hitNetworkHandle(paths:readonly FlowPath[],point:ZonePoint,toler
   if(d<=distance&&(!best||d<distance)){best={...h,pathIndex:i};distance=d;}
  }
  return best;
+}
+
+export function adjustFlowWidth(zone:EnvironmentZone,path:FlowPath,index:number,delta:number):FlowPath|null{
+ if(!Number.isInteger(index)||index<0||index>=path.p.length/2||!Number.isInteger(delta))return null;
+ const next=setFlowVertexWidth(path,index,(path.widths?.[index]??100)+delta);
+ return next?validateEditedFlow(zone,next):null;
 }

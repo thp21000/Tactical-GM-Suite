@@ -1,6 +1,7 @@
 import {useState} from "react";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useI18n} from "../../i18n";
-import {parseFlowPath,reverseFlow,type FlowPath} from "./fluidFlowModel";
+import {parseFlowPath,reverseFlow,setFlowVertexWidth,type FlowPath} from "./fluidFlowModel";
 import {MAX_FLOW_BRANCHES,MAX_BRANCH_SEGMENTS,MAX_NETWORK_SEGMENTS,nearestFlowPoint,parseFlowBranches,connectBranch,detachBranch} from "./fluidNetworkModel";
 import {containsZone,zoneOperations,type EnvironmentZone,type ZonePoint} from "./zoneModel";
 function diagramBounds(zone:EnvironmentZone,paths:FlowPath[]){
@@ -59,6 +60,11 @@ export function EnvironmentFlowBranches({zone,main,branches,disabled,onChange}:{
    <div className="core-ws-actions">{b.junction?<button type="button" disabled={disabled||drawing} onClick={()=>update(branches.map((p,j)=>j===i?detachBranch(p):p))}>{tr("branchDetach")}</button>:<>{(["start","end"] as const).map(end=><button type="button" key={end} disabled={disabled||drawing} onClick={()=>{const linked=connectBranch(main,b,end);if(!linked||!Array.from({length:linked.p.length/2},(_,k)=>containsZone(zone,{x:linked.p[2*k],y:linked.p[2*k+1]})).every(Boolean)){setError(true);return;}update(branches.map((p,j)=>j===i?linked:p));}}>{tr(end==="start"?"branchLinkStart":"branchLinkEnd")}</button>)}</>}</div>
    <div className="core-ws-actions"><button type="button" disabled={disabled||drawing} onClick={()=>update(branches.map((p,j)=>j===i?reverseFlow(p):p))}>{tr("flowReverse")}</button><button type="button" disabled={disabled||drawing} onClick={()=>update(branches.filter((_,j)=>j!==i))}>{tr("flowRemove")}</button></div>
    {b.speeds.map((speed,j)=><label key={j}>{tr("flowSegment")} {j+1}<input type="range" min={25} max={200} step={5} value={speed} disabled={disabled||drawing} onChange={e=>update(branches.map((p,k)=>k===i?{...p,speeds:p.speeds.map((s,l)=>l===j?e.target.valueAsNumber:s)}:p))}/> {speed}%</label>)}
+   <EnvironmentDisclosure label={tr("flowWidthTitle")}>
+    <small>{tr("flowWidthHelp")}</small>
+    {Array.from({length:b.p.length/2},(_,j)=><label key={j}>{tr("flowWidthVertex")} {j+1}<input type="range" min={25} max={300} step={5} disabled={disabled||drawing} value={b.widths?.[j]??100} onChange={e=>{const next=setFlowVertexWidth(b,j,e.target.valueAsNumber);if(next)update(branches.map((p,k)=>k===i?next:p));}}/> {b.widths?.[j]??100}%</label>)}
+    <button type="button" disabled={disabled||drawing} onClick={()=>update(branches.map((p,k)=>k===i?{...p,widths:undefined}:p))}>{tr("flowWidthReset")}</button>
+   </EnvironmentDisclosure>
   </div>)}
   {error&&<p role="alert">{tr("branchInvalid")}</p>}
  </div>;

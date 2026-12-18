@@ -1,4 +1,4 @@
-import {parseFlowPath,flowSegments,flowSpeedEnds,smoothFlowSpeed,flowCoordinates,type FlowPath,type FlowJunction} from "./fluidFlowModel.ts";
+import {parseFlowPath,flowSegments,flowSpeedEnds,smoothFlowSpeed,flowCoordinates,flowWidthEnds,flowWidthAt,type FlowPath,type FlowJunction} from "./fluidFlowModel.ts";
 import {flowTravelSegments,segmentTravel} from "./fluidHydrodynamics.ts";
 export const MAX_FLOW_BRANCHES=2,MAX_BRANCH_SEGMENTS=4,MAX_NETWORK_SEGMENTS=12;
 type Point={x:number;y:number};
@@ -85,7 +85,7 @@ export function branchPhaseOffset(main:FlowPath,path:FlowPath,travel:boolean){
 export function networkSegments(main:FlowPath,branches:readonly FlowPath[],travel:boolean){
  return [main,...branches].flatMap((path,i)=>{
   const origin=i===0?0:branchPhaseOffset(main,path,travel),costs=travel?flowTravelSegments(path):[];
-  return flowSegments(path).map((s,j)=>({s,ends:flowSpeedEnds(path,j),cost:costs[j],origin,path,index:j}));
+  return flowSegments(path).map((s,j)=>({s,ends:flowSpeedEnds(path,j),widths:flowWidthEnds(path,j),cost:costs[j],origin,path,index:j}));
  });
 }
 // CPU reference: nearest segment at low, bounded smooth mixture otherwise.
@@ -95,7 +95,8 @@ export function networkCoordinates(main:FlowPath,branches:readonly FlowPath[],po
  const samples=networkSegments(main,branches,travel).map(({s,cost,origin,path,index})=>{
   const ux=(s.b.x-s.a.x)/s.length,uy=(s.b.y-s.a.y)/s.length,dx=point.x-s.a.x,dy=point.y-s.a.y;
   const raw=dx*ux+dy*uy,t=clamp(raw,0,s.length),bounded=clamp(raw,-width,s.length+width);
-  return {distance:Math.hypot(dx-ux*t,dy-uy*t),along:origin+(low?s.start+t:cost?segmentTravel(cost,bounded/s.length):s.start+bounded),across:dy*ux-dx*uy,speed:smoothFlowSpeed(path,index,t/s.length)/100};
+  const localWidth=flowWidthAt(path,index,t/s.length);
+  return {distance:Math.hypot(dx-ux*t,dy-uy*t)/localWidth,along:origin+(low?s.start+t:cost?segmentTravel(cost,bounded/s.length):s.start+bounded),across:(dy*ux-dx*uy)/localWidth,speed:smoothFlowSpeed(path,index,t/s.length)/100};
  });
  if(!samples.length)return null;
  const best=samples.reduce((a,b)=>a.distance<=b.distance?a:b);

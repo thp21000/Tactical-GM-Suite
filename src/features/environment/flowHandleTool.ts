@@ -1,7 +1,7 @@
 import OBR,{buildShape,buildCurve,type Item} from "@owlbear-rodeo/sdk";
 import {readZoneTool,zoneToolKey} from "./zoneToolSettings";
 import {parseZones,ZONE_SCENE_KEY,type EnvironmentZone,type ZoneScene,type ZonePoint} from "./zoneModel";
-import {editableFlow,flowHandles,moveFlowVertex,insertFlowVertex,removeFlowVertex,adjustFlowSpeed,editMapFlow,editableBranches,editMapBranch,reconnectBranchEndpoint,moveBranchVertex,disconnectBranchEndpoint,hitNetworkHandle,type BranchFlowHandle} from "./flowMapToolModel";
+import {editableFlow,flowHandles,moveFlowVertex,insertFlowVertex,removeFlowVertex,adjustFlowSpeed,adjustFlowWidth,editMapFlow,editableBranches,editMapBranch,reconnectBranchEndpoint,moveBranchVertex,disconnectBranchEndpoint,hitNetworkHandle,type BranchFlowHandle} from "./flowMapToolModel";
 import {reverseFlow,flowSegments,type FlowPath} from "./fluidFlowModel";
 import {writeZones} from "./zoneSceneService";
 import {subscribeSceneMetadata} from "../../core/obr/sdkEvents";
@@ -115,6 +115,7 @@ export function createFlowHandleController(options:Options){
     if(key==="r")next=reverseFlow(path);
     else if(selected?.kind==="vertex"&&(key==="delete"||key==="backspace"))next=removeFlowVertex(zone,path,selected.index);
     else if(selected?.kind==="segment"&&key==="enter")next=insertFlowVertex(zone,path,selected.index,selected.point);
+    else if(selected?.kind==="vertex"&&(key==="+"||key==="="||key==="-"))next=adjustFlowWidth(zone,path,selected.index,key==="-"?-5:5);
     else if(selected?.kind==="segment"&&(key==="+"||key==="="||key==="-"))next=adjustFlowSpeed(zone,path,selected.index,key==="-"?-5:5);
     else return;
     if(next)save(zone,next,pathIndex,scopeFor(zone),!options.branchMode&&key==="r");else options.notify("flowInvalid","ERROR");

@@ -1,6 +1,7 @@
 export const MAX_FLOW_SEGMENTS=8;
 export type FlowJunction={end:"start"|"end";at:number};
-export type FlowPath={p:number[];speeds:number[];junction?:FlowJunction};
+export type FlowPath={p:number[];speeds:number[];junction?:FlowJunction;widths?:number[]};
+export const MIN_FLOW_WIDTH=25,MAX_FLOW_WIDTH=300;
 type Point={x:number;y:number};
 const coord=(v:unknown):v is number=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=1000000;
 const round=(v:number)=>Math.round(v*10)/10;
@@ -17,7 +18,12 @@ export function parseFlowPath(raw:unknown):FlowPath|null{
   if((j.end!=="start"&&j.end!=="end")||typeof j.at!=="number"||!Number.isFinite(j.at)||j.at<0||j.at>1)return null;
   junction={end:j.end,at:Math.round(j.at*1e8)/1e8};
  }
- return {p,speeds:[...x.speeds],...(junction?{junction}:{})};
+ let widths:number[]|undefined;
+ if(x.widths!==undefined){
+  if(!Array.isArray(x.widths)||x.widths.length!==p.length/2||!x.widths.every(w=>typeof w==="number"&&Number.isInteger(w)&&w>=MIN_FLOW_WIDTH&&w<=MAX_FLOW_WIDTH))return null;
+  if(x.widths.some(w=>w!==100))widths=[...x.widths];
+ }
+ return {p,speeds:[...x.speeds],...(junction?{junction}:{}),...(widths?{widths}:{})};
 }
 function projection(p:Point,a:Point,b:Point){
  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
@@ -49,7 +55,7 @@ export function flowFromBrush(raw:readonly number[]):FlowPath|null{
 }
 export function reverseFlow(path:FlowPath):FlowPath{
  const p:number[]=[];for(let i=path.p.length-2;i>=0;i-=2)p.push(path.p[i],path.p[i+1]);
- return {p,speeds:[...path.speeds].reverse(),...(path.junction?{junction:{...path.junction,end:path.junction.end==="start"?"end":"start"}}:{})};
+ return {p,speeds:[...path.speeds].reverse(),...(path.junction?{junction:{...path.junction,end:path.junction.end==="start"?"end":"start"}}:{}),...(path.widths?{widths:[...path.widths].reverse()}:{})};
 }
 export function flowSegments(path:FlowPath){
  let start=0;
@@ -82,4 +88,17 @@ export function smoothFlowSpeed(path:FlowPath,index:number,t:number){
  const smooth=(x:number)=>{const a=Math.max(0,Math.min(1,x));return a*a*(3-2*a);};
  const a=smooth(t*4),b=smooth((t-.75)*4);
  return start+(speed-start)*a+(end-speed)*b;
+}
+
+export function flowVertexWidths(path:FlowPath):number[]{return path.widths?[...path.widths]:Array(path.p.length/2).fill(100);}
+export function flowWidthEnds(path:FlowPath,index:number){return {start:(path.widths?.[index]??100)/100,end:(path.widths?.[index+1]??100)/100};}
+export function flowWidthAt(path:FlowPath,index:number,t:number){
+ const {start,end}=flowWidthEnds(path,index),v=Math.max(0,Math.min(1,t));
+ return start+(end-start)*v*v*(3-2*v);
+}
+export function setFlowVertexWidth(path:FlowPath,index:number,width:number):FlowPath|null{
+ if(!Number.isInteger(index)||index<0||index>=path.p.length/2||!Number.isFinite(width))return null;
+ const widths=flowVertexWidths(path);
+ widths[index]=Math.max(MIN_FLOW_WIDTH,Math.min(MAX_FLOW_WIDTH,Math.round(width)));
+ return parseFlowPath({...path,widths});
 }
