@@ -1,11 +1,14 @@
 import type {VisionSystem} from "./environmentModel.ts";
 import type {VisionProfile} from "./visionProfileModel.ts";
-import {visualConditions,type VisionConditionRef,type NativeLightSignal} from "./visionConditionModel.ts";
+import {effectiveVisionProfile,visualConditions,type VisionConditionRef,type NativeLightSignal} from "./visionConditionModel.ts";
 
 // Deliberate allowlist. No coordinates, raw metadata, temporary sense links,
 // other tokens or private condition instance identifiers in a player card.
 export function playerVisionCard(id:string,name:string,profile:VisionProfile,authorized:readonly VisionConditionRef[],system:VisionSystem){
- const base:VisionProfile={v:1,sense:profile.sense,range:profile.range,unit:profile.unit,blinded:profile.blinded};
+ const linked=profile.temporary?.conditionInstanceId;
+ const allowedTemporary=!!linked&&authorized.some(c=>c.id===linked);
+ const projected=effectiveVisionProfile({...profile,temporary:allowedTemporary?profile.temporary:undefined},authorized,system).effective;
+ const base:VisionProfile={v:1,sense:projected.sense,range:projected.range,unit:projected.unit,blinded:profile.blinded};
  if(profile.field)base.field={angle:profile.field.angle,offset:profile.field.offset,...(profile.field.limit?{limit:{value:profile.field.limit.value,unit:profile.field.limit.unit}}:{})};
  const conditions=visualConditions(system,authorized).ids.map(conditionId=>({id:conditionId,conditionId}));
  return {id,name,profile:base,conditions};

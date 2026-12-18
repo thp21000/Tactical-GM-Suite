@@ -1,9 +1,10 @@
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {Shield,CheckCircle2,AlertTriangle,Eye,EyeOff} from "lucide-react";
 import {useI18n} from "../../i18n";
 import type {VisionSystem} from "./environmentModel";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {smokeHandoff,smokeReviewTokens,type SmokeReviewToken} from "./smokeHandoffModel";
+import {retainVisionChecks} from "./visionConditionSyncModel";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 const CHECKS=["owner","fog","range","test"] as const;
 type Check=typeof CHECKS[number];
@@ -14,6 +15,8 @@ export function EnvironmentSmokeReview({tokens,system,grid,fog,protectedMode,sel
  const selectedToken=tokens.find(x=>x.id===selected&&x.visible);
  const selectedPlan=selectedToken?smokeHandoff(selectedToken,system,grid):null;
  const reviewKey=(plan:ReturnType<typeof smokeHandoff>)=>JSON.stringify([plan.key,fog,protectedMode]);
+ const currentKeys=useMemo(()=>new Map([...rows.map(({token,plan})=>[token.id,JSON.stringify([plan.key,fog,protectedMode])] as const),...(selectedToken&&selectedPlan?[[selectedToken.id,JSON.stringify([selectedPlan.key,fog,protectedMode])] as const]:[])]),[rows,selectedToken,selectedPlan?.key,fog,protectedMode]);
+ useEffect(()=>{setChecked(old=>retainVisionChecks(old,currentKeys));},[currentKeys]);
  const read=(id:string,plan:ReturnType<typeof smokeHandoff>)=>checked[id]?.key===reviewKey(plan)?checked[id].checks:[];
  const done=rows.filter(({token,plan})=>read(token.id,plan).length===CHECKS.length).length;
  const maxPage=Math.max(0,Math.ceil(rows.length/12)-1),index=Math.min(page,maxPage);

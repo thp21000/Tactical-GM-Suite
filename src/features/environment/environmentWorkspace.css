@@ -128,3 +128,7 @@
 .environment-ws .env-smoke-token>svg{flex:none;color:var(--tgm-obr-accent)}
 .environment-ws .env-smoke-token>span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
 .environment-ws .env-smoke-token[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active)}
+
+.environment-ws .env-condition-monitor{gap:8px}
+.environment-ws .env-condition-monitor .env-summary-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,75px),1fr))}
+.environment-ws .env-condition-monitor button[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active)}

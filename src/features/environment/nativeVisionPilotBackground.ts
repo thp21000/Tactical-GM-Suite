@@ -21,6 +21,12 @@ export function setupNativeVisionPilotBackground(){
   const clearTimer=()=>{if(timer!==undefined)clearTimeout(timer);timer=undefined;};
   const clearRequest=()=>{try{localStorage.removeItem(NATIVE_PILOT_REQUEST);}catch{/* unavailable */}};
   const publish=(req:NativePilotRequest,state:string)=>{try{localStorage.setItem(NATIVE_PILOT_STATUS,JSON.stringify({room:req.room,nonce:req.nonce,state}));}catch{/* local only */}};
+  const sourceState=(items:Item[],id:string,system:Awaited<ReturnType<typeof readGameSystem>>)=>{
+   const source=items.find(i=>i.id===id&&i.visible===true&&isSupportedTacticalTokenItem(i));
+   const stat=source?readEmbeddedStatToken(source):undefined;
+   const token=source&&!stat?.isHiddenFromPlayers?{visible:true,profile:readVision(source.metadata,system),conditions:(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId}))}:null;
+   return {source,token};
+  };
   const clean=async(items:Item[],current:()=>boolean)=>{
    const ids=items.filter(nativePilotOwned).map(i=>i.id);
    if(ids.length&&current())await OBR.scene.local.deleteItems(ids);
@@ -40,9 +46,7 @@ export function setupNativeVisionPilotBackground(){
     if(!current())return;
     const [meta,items,filled,dpi,scale,system]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.items.getItems(),readFogFilled(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readGameSystem()]);
     if(!current())return;
-    const source=items.find(i=>i.id===req.token&&i.visible===true&&isSupportedTacticalTokenItem(i));
-    const stat=source?readEmbeddedStatToken(source):undefined;
-    const token=source&&!stat?.isHiddenFromPlayers?{visible:true,profile:readVision(source.metadata,system),conditions:(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId}))}:null;
+    const {source,token}=sourceState(items,req.token,system);
     const plan=nativePilotPlan({gm:true,enabled:enabled(),paused:isPaused(meta),external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",filled,foreignLights:[...items,...local].filter(i=>i.type==="LIGHT"&&!nativePilotOwned(i)).length,token,system,grid:{dpi,rawScale:scale.raw},cells:req.cells});
     if(!plan.ok||!source||![source.position.x,source.position.y].every(Number.isFinite)){
      await clean(local,scope);
@@ -52,12 +56,18 @@ export function setupNativeVisionPilotBackground(){
     if(owned.length===1&&owned[0].metadata[NATIVE_PILOT_OWNER]===tag&&owned[0].attachedTo===source.id){if(current())publish(req,"active");recovery.reset();return;}
     await clean(local,scope);
     // Recheck local provider lights, role and fog immediately before creating a local light.
-    const [fresh,role,fog,sceneMeta]=await Promise.all([readFogItems(),OBR.player.getRole(),readFogFilled(),OBR.scene.getMetadata()]);
+    const [fresh,role,fog,sceneMeta,freshItems]=await Promise.all([readFogItems(),OBR.player.getRole(),readFogFilled(),OBR.scene.getMetadata(),OBR.scene.items.getItems()]);
     if(!current())return;
     if(fresh===null||fresh.some(i=>i.type==="LIGHT")||role!=="GM"||fog!==true||isPaused(sceneMeta)||parseFogCompatibility(sceneMeta[FOG_COMPAT_KEY])==="external"){
      publish(req,"inactive");clearRequest();queue.schedule(true);return;
     }
-    const item=buildLight().name("TGM native fog test").position(source.position).attachedTo(source.id).disableAttachmentBehavior(["SCALE","COPY"]).sourceRadius(0).attenuationRadius(plan.radius).falloff(0).innerAngle(360).outerAngle(360).lightType("PRIMARY").zIndex(0).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PILOT_OWNER]:tag}).build();
+    const latest=sourceState(freshItems,req.token,system);
+    const latestPlan=nativePilotPlan({gm:role==="GM",enabled:enabled(),paused:isPaused(sceneMeta),external:parseFogCompatibility(sceneMeta[FOG_COMPAT_KEY])==="external",filled:fog,foreignLights:freshItems.filter(i=>i.type==="LIGHT").length,token:latest.token,system,grid:{dpi,rawScale:scale.raw},cells:req.cells});
+    if(!latestPlan.ok||!latest.source||![latest.source.position.x,latest.source.position.y].every(Number.isFinite)){
+     publish(req,latestPlan.ok?"token":latestPlan.reason);clearRequest();return;
+    }
+    if(latestPlan.radius!==plan.radius){queue.schedule(true);return;}
+    const item=buildLight().name("TGM native fog test").position(latest.source.position).attachedTo(source.id).disableAttachmentBehavior(["SCALE","COPY"]).sourceRadius(0).attenuationRadius(plan.radius).falloff(0).innerAngle(360).outerAngle(360).lightType("PRIMARY").zIndex(0).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PILOT_OWNER]:tag}).build();
     if(!current())return;
     await OBR.scene.local.addItems([item]);
     if(current()&&await OBR.player.getRole()==="GM"&&current()){publish(req,"active");recovery.reset();}
@@ -76,7 +86,16 @@ export function setupNativeVisionPilotBackground(){
   subscribeSceneReady(()=>{epoch++;localSeen="";metaSeen="";stop();});
   subscribePlayerChange(player=>{const changed=roleSeen!==""&&(roleSeen!==player.role||playerSeen!==player.id);roleSeen=player.role;playerSeen=player.id;if(changed||player.role!=="GM")stop();});
   subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[FOG_COMPAT_KEY],meta[PAUSE_KEY]]);if(next!==metaSeen){metaSeen=next;if(request())queue.schedule(true);}});
-  subscribeSceneItems(()=>{if(request())queue.schedule(true);});
+  // Relevant source/profile changes invalidate in-flight work; unrelated
+  // movement and tracker counters do not continually restart the pilot.
+  let sourceSeen="";
+  subscribeSceneItems(items=>{
+   const req=request();if(!req){sourceSeen="";return;}
+   const source=items.find(i=>i.id===req.token);
+   const stat=source?readEmbeddedStatToken(source):undefined;
+   const next=JSON.stringify([req.nonce,source?.visible,source?.type,source?.layer,source?.metadata["fr.quentin.tactical-gm-suite/environment/vision/PF2E"],source?.metadata["fr.quentin.tactical-gm-suite/environment/vision/DND5E"],source?.metadata["fr.quentin.tactical-gm-suite/environment/vision/GENERIC"],stat?.isHiddenFromPlayers,(stat?.conditions??[]).map(c=>[c.id,c.conditionId]),items.filter(i=>i.type==="LIGHT").map(i=>i.id).sort()]);
+   if(next!==sourceSeen){sourceSeen=next;queue.schedule(true);}
+  });
   OBR.scene.grid.onChange(()=>{if(request())queue.schedule(true);});
   OBR.scene.fog.onChange(()=>{if(request())queue.schedule(true);});
   OBR.scene.local.onChange(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;if(request()||items.some(nativePilotOwned))queue.schedule();}});

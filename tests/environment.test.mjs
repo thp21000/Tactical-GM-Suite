@@ -1611,3 +1611,28 @@ test("native pilot is fail-closed and bounded; no radius invented from unlimited
  assert.equal(nativePilotOwned({type:"LIGHT",metadata:{other:true}}),false);
  assert.equal(nativePilotOwned({type:"IMAGE",metadata:{[NATIVE_PILOT_OWNER]:"test"}}),false);
 });
+
+import {conditionVisionRows,retainVisionChecks} from "../src/features/environment/visionConditionSyncModel.ts";
+test("authorized temporary player vision resolves and restores without exposing link or private condition",()=>{
+ const profile={...defaultVision(),temporary:{sense:"darkvision",range:90,unit:"feet",conditionInstanceId:"private-link"}};
+ const active=playerVisionCard("a","A",profile,[{id:"private-link",conditionId:"frightened"}],"DND5E");
+ assert.equal(active.profile.sense,"darkvision");assert.equal(active.profile.range,90);
+ assert.ok(!JSON.stringify(active).includes("private-link"));assert.equal(active.profile.temporary,undefined);
+ assert.equal(playerVisionCard("a","A",profile,[],"DND5E").profile.sense,"normal");
+ assert.equal(playerVisionCard("a","A",profile,[{id:"different",conditionId:"frightened"}],"DND5E").profile.sense,"normal");
+ assert.equal(playerVisionCard("a","A",{...profile,temporary:{sense:"darkvision",range:90,unit:"feet"}},[],"DND5E").profile.sense,"normal");
+});
+test("condition monitor reflects blindness and temporary restoration without mutating profiles",()=>{
+ const profile={...defaultVision(),temporary:{sense:"darkvision",range:90,unit:"feet",conditionInstanceId:"effect"}};
+ const token={id:"a",name:"A",visible:true,configured:true,profile,conditions:[{id:"effect",conditionId:"frightened"},{id:"b",conditionId:"blinded"}]};
+ const [active]=conditionVisionRows([token],"PF2E");assert.equal(active.status,"blind");assert.equal(active.temporaryActive,true);assert.equal(active.sense,"darkvision");
+ const [restored]=conditionVisionRows([{...token,conditions:[]}],"PF2E");assert.equal(restored.status,"clear");assert.equal(restored.temporaryActive,false);assert.equal(restored.sense,"normal");assert.equal(profile.sense,"normal");
+ assert.deepEqual(conditionVisionRows([{...token,configured:false,conditions:[]}],"PF2E"),[]);
+});
+test("Smoke check confirmations cannot revive after an observed profile change",()=>{
+ const original={a:{key:"A",checks:["owner"]},b:{key:"B",checks:["fog"]}};
+ const changed=retainVisionChecks(original,new Map([["a","C"],["b","B"]]));
+ assert.deepEqual(changed,{b:original.b});
+ assert.deepEqual(retainVisionChecks(changed,new Map([["a","A"],["b","B"]])),changed);
+ assert.deepEqual(retainVisionChecks(changed,new Map()),{});
+});

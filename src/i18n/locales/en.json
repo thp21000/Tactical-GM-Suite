@@ -3879,7 +3879,7 @@
   "environment.profiles.native.detected": "Detected",
   "environment.profiles.native.notDetected": "Not detected",
   "environment.profiles.native.unknown": "Unknown",
-  "environment.profiles.playerNativeHelp": "Base profile and authorized conditions only. A native light signal does not prove that fog is revealed or that vision is correct. Private effects and other players' targets are not shown.",
+  "environment.profiles.playerNativeHelp": "Known profile, authorized conditions and temporary senses linked to an authorized condition only. Manual GM overrides and secret conditions are not shown. A native light signal does not prove actual sight.",
   "environment.profiles.smokeTitle": "Smoke & Spectre setup",
   "environment.profiles.smokeHelp": "Manual guidance based on the saved profile and character conditions. The signal is from the GM client, not the player.",
   "environment.profiles.smokeAdvice": "Setting to check in Smoke",
@@ -4357,5 +4357,16 @@
   "environment.nativePilot.status.blind": "Blinded character: trial refused.",
   "environment.nativePilot.status.cone": "Conical field of view is unsupported in this circular trial.",
   "environment.nativePilot.status.range": "Invalid, zero or out-of-bounds radius or scale.",
-  "environment.nativePilot.status.error": "SDK error; cleanup requested. Check the map and reload if necessary."
+  "environment.nativePilot.status.error": "SDK error; cleanup requested. Check the map and reload if necessary.",
+  "environment.conditionSync.title": "Conditions and vision — live monitor",
+  "environment.conditionSync.help": "Calculated from the saved profile and conditions currently present in Stat Tracker. Removing a condition restores the base sense if it was linked to a temporary override.",
+  "environment.conditionSync.blind": "Sight blocked",
+  "environment.conditionSync.dazzled": "Dazzled",
+  "environment.conditionSync.clear": "No known sight penalty",
+  "environment.conditionSync.temporary": "Temporary vision",
+  "environment.conditionSync.affected": "With effects",
+  "environment.conditionSync.all": "All relevant profiles",
+  "environment.conditionSync.empty": "No characters in this selection.",
+  "environment.conditionSync.note": "Rules calculation only: does not automatically change Smoke or player fog.",
+  "environment.conditionSync.effectiveSaved": "Effective vision (saved profile)"
 }

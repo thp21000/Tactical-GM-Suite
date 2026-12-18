@@ -39,3 +39,6 @@ Read-only Smoke handoff assistant is available in Vision. Validate in two player
 
 ### Phase 12B — native SDK pilot (0.6.16)
 In a disposable room, disable Smoke and every other vision provider, fill fog, use native walls if available, choose a visible unblinded character with circular field. Vision > Compatibility > Native Owlbear trial. Confirm test room, set 1–12 cells, start. Enable native fog preview on MJ and verify the bounded opening, wall behavior, movement and expiry/stop. Repeat with pause, external protection, hidden token, cone, foreign light and scene change; verify refusal/cleanup. Do not use a campaign or player view for this trial. No provider writes, no automatic player reveal and no claims of live test success.
+
+### Phase 12C — 0.6.17
+Verify GM monitor and saved profile while adding/removing blindness, dazzled (PF2e), and an exact-instance-linked temporary vision effect. On a player's assigned token test public/authorized private condition versus GM-only condition; only authorized linked sense is projected, never the instance ID. Remove/re-add condition and verify the Smoke manual confirmation must be redone. In isolated native pilot test, blindness during trial must remove the local light and require a new explicit trial; no external writes. Not a proof of actual player vision.

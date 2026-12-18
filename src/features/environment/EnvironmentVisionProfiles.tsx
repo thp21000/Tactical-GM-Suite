@@ -1,4 +1,5 @@
 import {Eye,Save,MousePointer2,Sun,Moon,EyeOff,Stars,UserRound} from "lucide-react";
+import {EnvironmentConditionMonitor} from "./EnvironmentConditionMonitor";
 import {EnvironmentNativeVisionPilot} from "./EnvironmentNativeVisionPilot";
 import {EnvironmentSmokeReview} from "./EnvironmentSmokeReview";
 import {EditorTabs,EditorGroup,AngleDiagram} from "./EnvironmentEditorUi";
@@ -35,7 +36,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   let playerIdentity="",cardSignature="";
   let live=true,rev=0,timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false;
   const refresh=()=>{
-   dirty=true;if(running)return;if(timer!==undefined)clearTimeout(timer);
+   dirty=true;if(running||timer!==undefined)return;
    timer=setTimeout(()=>{timer=undefined;void flush();},100);
   };
   const flush=async()=>{
@@ -129,7 +130,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
    {playerTokens.filter(token=>!activePlayerId||token.id===activePlayerId).map(token=>{
    const known=effectiveVisionProfile(token.profile,token.conditions,system);
    return <div className="env-item" key={token.id}><strong>{token.name}</strong><dl>
-    <dt>{t("environment.sense")}</dt><dd>{t("environment.sense."+token.profile.sense)}{system==="DND5E"&&token.profile.sense==="darkvision"?" · "+token.profile.range+" "+t("environment.lights."+token.profile.unit):""}</dd>
+    <dt>{tr("effectiveSense")}</dt><dd>{t("environment.sense."+token.profile.sense)}{system==="DND5E"&&token.profile.sense==="darkvision"?" · "+token.profile.range+" "+t("environment.lights."+token.profile.unit):""}</dd>
     {token.profile.field&&<><dt>{tr("fieldTitle")}</dt><dd>{token.profile.field.angle}° · {token.profile.field.limit?token.profile.field.limit.value+" "+t("environment.lights."+token.profile.field.limit.unit):tr("fieldUnlimited")}</dd></>}
     <dt>{tr("knownState")}</dt><dd>{tr(known.effective.blinded?"knownBlind":known.state.dazzled?"knownDazzled":"knownNoPenalty")}</dd>
     <dt>{tr("statEffects")}</dt><dd>{conditionLabels(known.state.ids)}</dd>
@@ -142,6 +143,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     <label>{tr("ambient")} <select value={ambientDraft} onChange={e=>setAmbientDraft(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?tr(x):light(x)}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void saveAmbient()}>{tr("ambientSave")}</button>
     </EnvironmentDisclosure>
+    <EnvironmentDisclosure label={t("environment.conditionSync.title")}><EnvironmentConditionMonitor tokens={tokens} system={system} onSelect={id=>selectObserver(id)}/></EnvironmentDisclosure>
     <EnvironmentDisclosure label={t("environment.smokeReview.open")}>
      <EnvironmentSmokeReview tokens={tokens} system={system} grid={scene.grid} fog={compatibility?.fog??null} protectedMode={compatibility?.protected??true} selected={source?.id??""} onSelect={id=>{selectObserver(id);}}/>
     </EnvironmentDisclosure>
@@ -162,8 +164,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
       <label>{tr("rangeUnit")} <select value={draft.unit} onChange={e=>patch({unit:e.target.value as VisionProfile["unit"]})}>{(["feet","meters","grid"] as const).map(x=><option key={x} value={x}>{t("environment.lights."+x)}</option>)}</select></label>
      </>:<small>{tr("unlimited")}</small>}
      <label><input type="checkbox" checked={draft.blinded} onChange={e=>patch({blinded:e.target.checked})}/> {tr("blind")}</label>
-     <p><strong>{tr("statEffects")}</strong> : {conditionLabels(sourceEffects?.state.ids??[])}</p>
-     {sourceEffects&&<p>{tr("effectiveSense")} : {t("environment.sense."+sourceEffects.effective.sense)}{sourceEffects.effective.blinded?" · "+tr("conditions.blinded"):""}{source.profile.temporary?" · "+tr(sourceEffects.temporaryActive?"temporaryActive":"temporaryInactive"):""}</p>}
+     {sourceEffects&&<div className="env-item env-condition-monitor"><strong>{t("environment.conditionSync.effectiveSaved")}</strong><div className="env-character-card">{sourceEffects.effective.blinded?<EyeOff size={22}/>:<Eye size={22}/>}<div><strong>{t("environment.sense."+sourceEffects.effective.sense)}</strong><small>{tr(sourceEffects.effective.blinded?"knownBlind":sourceEffects.state.dazzled?"knownDazzled":"knownNoPenalty")}</small></div></div><p>{tr("statEffects")} : {conditionLabels(sourceEffects.state.ids)}</p>{source.profile.temporary&&<small>{tr(sourceEffects.temporaryActive?"temporaryActive":"temporaryInactive")}</small>}<small>{t("environment.conditionSync.note")}</small></div>}
      <EnvironmentDisclosure label={tr("fieldTitle")}>
       <div className="env-diagram-card"><AngleDiagram angle={draft.field?.angle??360} offset={draft.field?.offset??0} ratio={0}/><div><strong>{Number.isFinite(draft.field?.angle??360)?draft.field?.angle??360:"—"}°</strong><small>{t("environment.editor.diagram")}</small><small>{tr("fieldHelp")}</small></div></div>
       <label>{tr("fieldAngle")} <select disabled={busy} value={draft.field?.angle??360} onChange={e=>patchField({angle:Number(e.target.value)})}>{Array.from(new Set([360,270,180,120,90,60,draft.field?.angle??360])).sort((a,b)=>b-a).map(n=><option key={n} value={n}>{n}°</option>)}</select></label>

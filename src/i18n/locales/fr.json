@@ -3879,7 +3879,7 @@
   "environment.profiles.native.detected": "Détectée",
   "environment.profiles.native.notDetected": "Non détectée",
   "environment.profiles.native.unknown": "Indéterminée",
-  "environment.profiles.playerNativeHelp": "Profil de base et conditions autorisées uniquement. Un signal de lumière native ne prouve pas que le brouillard est levé ni que la vision est correcte. Les effets privés et les cibles des autres joueurs ne sont pas affichés.",
+  "environment.profiles.playerNativeHelp": "Profil connu, conditions autorisées et sens temporaires liés à une condition autorisée uniquement. Les remplacements manuels MJ et les conditions secrètes ne sont pas affichés. Un signal de lumière native ne prouve pas la vision réelle.",
   "environment.profiles.smokeTitle": "Configuration Smoke & Spectre",
   "environment.profiles.smokeHelp": "Aide manuelle basée sur le profil enregistré et les conditions du personnage. Le signal est celui du client MJ, pas celui du joueur.",
   "environment.profiles.smokeAdvice": "Réglage à vérifier dans Smoke",
@@ -4357,5 +4357,16 @@
   "environment.nativePilot.status.blind": "Personnage aveuglé : essai refusé.",
   "environment.nativePilot.status.cone": "Champ de vision conique : non pris en charge dans cet essai circulaire.",
   "environment.nativePilot.status.range": "Rayon ou échelle invalide, nul ou hors limite.",
-  "environment.nativePilot.status.error": "Erreur SDK ; nettoyage demandé. Vérifier la carte et recharger si nécessaire."
+  "environment.nativePilot.status.error": "Erreur SDK ; nettoyage demandé. Vérifier la carte et recharger si nécessaire.",
+  "environment.conditionSync.title": "Conditions et vision — suivi en direct",
+  "environment.conditionSync.help": "État calculé à partir du profil enregistré et des conditions présentes dans le Stat Tracker. La suppression d’une condition restaure automatiquement le sens de base si elle était liée à un remplacement temporaire.",
+  "environment.conditionSync.blind": "Vision bloquée",
+  "environment.conditionSync.dazzled": "Ébloui",
+  "environment.conditionSync.clear": "Aucune pénalité de vision connue",
+  "environment.conditionSync.temporary": "Vision temporaire",
+  "environment.conditionSync.affected": "Avec effet",
+  "environment.conditionSync.all": "Tous les profils concernés",
+  "environment.conditionSync.empty": "Aucun personnage dans cette sélection.",
+  "environment.conditionSync.note": "Calcul des règles uniquement : ne change pas automatiquement Smoke ni le brouillard des joueurs.",
+  "environment.conditionSync.effectiveSaved": "Vision effective (profil enregistré)"
 }
