@@ -2036,3 +2036,19 @@ test("synthetic spatial sampler cannot expose different hidden source pixels",()
  assert.equal(blocked.accepted+blocked.rejected,0);
  assert.deepEqual(blocked.output.slice(0,4),new Uint8ClampedArray([24,28,37,255]));
 });
+
+import {compareSpatialPixels,spatialGpuParameters,SPATIAL_GPU_FRAGMENT} from "../src/features/environment/spatialGpuModel.ts";
+test("spatial GPU lab parameters mirror CPU budgets and compare every channel",()=>{
+ for(const [index,kind] of SPATIAL_PREVIEW_KINDS.entries())for(const quality of SPATIAL_QUALITIES){
+  const p=spatialGpuParameters(kind,100,quality);
+  assert.equal(p.mode,index);assert.equal(p.budget,spatialTapBudget(kind,quality));
+  assert.equal(spatialGpuParameters(kind,0,quality).strength,0);
+ }
+ const a=new Uint8ClampedArray([10,20,30,255,1,2,3,255]),b=new Uint8ClampedArray([10,20,35,255,1,2,3,254]);
+ assert.deepEqual(compareSpatialPixels(a,b),{different:2,maxDelta:5,pixels:2});
+ assert.deepEqual(compareSpatialPixels(a,a),{different:0,maxDelta:0,pixels:2});
+ assert.equal(compareSpatialPixels(a,b.slice(0,4)),null);
+ assert.match(SPATIAL_GPU_FRAGMENT,/if\(!allowed\(p\)\)return fallback;\s*return texelFetch\(sourceTex,p,0\)/);
+ assert.match(SPATIAL_GPU_FRAGMENT,/if\(!allowed\(p\)\)\{color=.*return;\}\s*vec4 center=texelFetch/);
+ assert.doesNotMatch(SPATIAL_GPU_FRAGMENT,/\btexture\(/);
+});

@@ -4550,5 +4550,19 @@
   "environment.spatial.samplingBudget": "Filter tap budget / pixel",
   "environment.spatial.samplingAccepted": "Accepted taps (filter)",
   "environment.spatial.samplingRejected": "Rejected taps (filter)",
-  "environment.spatial.samplingNote": "Static local computation, at most 9 filter taps per visible pixel plus the center pixel. The mask is fictional: no Owlbear vision authorization, live render or GPU measurement."
+  "environment.spatial.samplingNote": "Static local computation, at most 9 filter taps per visible pixel plus the center pixel. The mask is fictional: no Owlbear vision authorization, live render or GPU measurement.",
+  "environment.spatial.gpuTitle": "WebGL 2 test bench",
+  "environment.spatial.gpuHelp": "Run a one-shot test of the selected filter on two synthetic maps with the same mask and different hidden content. No live scene access.",
+  "environment.spatial.gpuRun": "Test CPU and GPU",
+  "environment.spatial.gpuUnavailable": "WebGL 2 is unavailable in this browser.",
+  "environment.spatial.gpuError": "WebGL 2 test failed (context, compilation or rendering). No inferred result.",
+  "environment.spatial.gpuCpuTime": "CPU computation",
+  "environment.spatial.gpuSetupTime": "WebGL setup",
+  "environment.spatial.gpuDrawTime": "WebGL draw and readback",
+  "environment.spatial.gpuDifferent": "CPU / WebGL differing pixels",
+  "environment.spatial.gpuMaxDelta": "Maximum channel difference",
+  "environment.spatial.gpuHiddenDifferent": "Pixels changed after hidden content change",
+  "environment.spatial.gpuHiddenPass": "Identical output for both hidden contents in this test.",
+  "environment.spatial.gpuHiddenFail": "Failure: hidden content changed the test output.",
+  "environment.spatial.gpuNote": "Single-run wall times, including synchronous WebGL readback; not GPU-only timing or FPS. CPU/WebGL differences may come from rounding or precision. WebGL may use software rendering. This test does not validate live vision."
 }

@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useI18n} from "../../i18n";
+import {EnvironmentSpatialGpuLab} from "./EnvironmentSpatialGpuLab";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {sampleSpatialFixture,spatialFixture,SPATIAL_QUALITIES,spatialTapBudget,type SpatialQuality} from "./spatialSamplingModel";
 import type {SpatialPreviewKind} from "./spatialFilterPreviewModel";
@@ -27,5 +28,6 @@ export function EnvironmentSpatialSampling({kind,intensity}:{kind:SpatialPreview
    <dl><dt>{tr("samplingBudget")}</dt><dd>{spatialTapBudget(kind,quality)}</dd><dt>{tr("samplingAccepted")}</dt><dd>{result.accepted}</dd><dt>{tr("samplingRejected")}</dt><dd>{result.rejected}</dd></dl>
   </>}
   <small>{tr("samplingNote")}</small>
+  <EnvironmentSpatialGpuLab key={kind+":"+intensity+":"+quality} kind={kind} intensity={intensity} quality={quality}/>
  </EnvironmentDisclosure>;
 }

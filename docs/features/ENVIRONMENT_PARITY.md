@@ -90,3 +90,6 @@ Open Diagnostics > Spatial filter lab; test all six modes, intensity zero/max, z
 
 ### Phase 17C — 0.6.35
 In spatial lab open simulated sampling. Test all six modes, quality, intensity and toggle synthetic fog; changing hidden content must not change output or counters when fog is enabled. Rejected taps substitute center, hidden destination is constant, no sample crosses into concealed data. Blur tap budget 3/5/9, chromatic 3, displacement 1. This is a CPU nearest-neighbor fixture test, not a proof of real Owlbear/GPU authorization; all live filters remain blocked.
+
+### Phase 17D — 0.6.36
+Open spatial lab > simulated sampling > WebGL 2 bench. Run all six modes at zero and maximum intensity, quality low/medium/high. Confirm hidden-content difference zero, inspect CPU/WebGL differing pixels and max delta; precision/rounding can differ, no exact CPU parity promise. Report times as wall-clock single runs, not GPU-only/FPS. Verify unavailable/error behavior without WebGL2, repeated runs and closing panel; no live scene changes. Synthetic result is not proof of Owlbear/Smoke visibility. Actual browser validation pending.
