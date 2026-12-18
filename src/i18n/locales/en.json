@@ -4429,5 +4429,9 @@
   "environment.fluidFeature.radius": "Radius (map pixels)",
   "environment.fluidFeature.strength": "Visual strength",
   "environment.fluidFeature.remove": "Remove this point",
-  "environment.fluidFeature.invalid": "Coordinates or radius out of bounds."
+  "environment.fluidFeature.invalid": "Coordinates or radius out of bounds.",
+  "environment.fluidFeature.bend": "Visual current deflection",
+  "environment.fluidFeature.wake": "Downstream wake",
+  "environment.fluidFeature.rate": "Ripple speed",
+  "environment.fluidFeature.rockHelp": "Texture distortion and wake follow local current direction; medium or high quality. Low quality retains only the cutout and rim foam."
 }

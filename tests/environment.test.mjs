@@ -1720,3 +1720,36 @@ test("fluid features mask liquid only and generate bounded shader functions",()=
  assert.equal(fxPlan(zones,null,"off",false),null);
  assert.ok(!fxPlan({...zones,zones:zones.zones.map(z=>({...z,fx:{...z.fx,features:undefined}}))},null,"high",false).shader.includes("fluidFeatures0"));
 });
+
+import {rockInteraction,rockTangent} from "../src/features/environment/fluidFeatureModel.ts";
+test("advanced fluid features validate optional controls and preserve legacy defaults",()=>{
+ const rock={kind:"rock",x:100,y:100,r:20,strength:80};
+ assert.deepEqual(parseFluidFeatures([rock]),[rock]);
+ assert.deepEqual(parseFluidFeatures([{...rock,bend:0,wake:0}]),[rock]);
+ assert.equal(parseFluidFeatures([{...rock,bend:101}]),null);
+ assert.equal(parseFluidFeatures([{...rock,rate:50}]),null);
+ assert.equal(parseFluidFeatures([{...rock,kind:"source",wake:60}]),null);
+ assert.equal(parseFluidFeatures([{...rock,kind:"source",rate:0}])[0].rate,0);
+ assert.equal(parseFluidFeatures([{...rock,kind:"source",rate:201}]),null);
+ const advanced={...rock,bend:50,wake:60};
+ const dir={x:1,y:0};
+ assert.ok(rockInteraction(advanced,{x:130,y:110},dir).foam>0);
+ assert.equal(rockInteraction(advanced,{x:70,y:110},dir).foam,0);
+ assert.equal(rockInteraction(advanced,{x:300,y:100},dir).foam,0);
+ assert.ok(rockInteraction(advanced,{x:100,y:125},dir).y>0);
+ assert.ok(rockInteraction(advanced,{x:100,y:75},dir).y<0);
+ assert.deepEqual(rockInteraction(rock,{x:130,y:110},dir),{x:0,y:0,foam:0,speed:1});
+ assert.deepEqual(rockTangent(rock,{p:[0,0,100,0,100,200],speeds:[100,100]}),{x:0,y:1});
+});
+test("rock distortion is opt-in, follows flow and is omitted at low quality",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:400,h:300});
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",flow:{p:[0,0,100,0,100,200],speeds:[100,100]},features:[{kind:"rock",x:100,y:100,r:20,strength:80,bend:50,wake:60},{kind:"source",x:200,y:100,r:40,strength:70,rate:0}]};
+ const high=fxPlan(zones,null,"high",true);
+ assert.ok(high.shader.includes("rockFlow0"));
+ assert.ok(high.shader.includes("vec2 u=vec2(0.00000,1.00000)"));
+ assert.ok(high.shader.includes("flowCoords0(sampleCoord)"));
+ assert.ok(high.shader.includes("clock*speed*3.0*0.00000"));
+ assert.equal(high.uniforms.find(u=>u.name==="fx0").value.y,0);
+ const low=fxPlan(zones,null,"low",false);
+ assert.ok(!low.shader.includes("rockFlow0"));assert.ok(low.shader.includes("fluidFeatures0"));
+});

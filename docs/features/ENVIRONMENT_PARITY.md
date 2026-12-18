@@ -51,3 +51,6 @@ GM Settings > Diagnostics > Vision safety and validation: stop requests for both
 
 ### Phase 13A — 0.6.20
 Test sources, rocks and masks in a liquid zone, including overlap, local weather response, material preset, reduced motion, low/high quality, save/reload and Smoke active. Rock/mask affect only liquid; source is a ripple effect, not new water volume. Validate shader visually in Owlbear; automated tests validate data and generated code, not GPU execution. Four points per zone, existing metadata budget unchanged.
+
+### Phase 13B — 0.6.21
+Verify the rock wake changes direction when reversing an authored path or global current, texture bending fades away from the rock, and both controls at zero restore the old look. Compare low/medium/high, motion reduced, source rate zero, overlapping rocks, save/reload and Smoke active. The path tangent is nearest-segment approximation, not fluid physics; no writes to fog or providers. Automated tests only check data and generated shader code.

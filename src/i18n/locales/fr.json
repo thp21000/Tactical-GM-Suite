@@ -4429,5 +4429,9 @@
   "environment.fluidFeature.radius": "Rayon (pixels de la carte)",
   "environment.fluidFeature.strength": "Intensité visuelle",
   "environment.fluidFeature.remove": "Retirer ce point",
-  "environment.fluidFeature.invalid": "Coordonnées ou rayon hors limites."
+  "environment.fluidFeature.invalid": "Coordonnées ou rayon hors limites.",
+  "environment.fluidFeature.bend": "Déviation visuelle du courant",
+  "environment.fluidFeature.wake": "Sillage en aval",
+  "environment.fluidFeature.rate": "Vitesse des ondulations",
+  "environment.fluidFeature.rockHelp": "Déformation et sillage selon la direction locale du courant ; qualité moyenne ou élevée. En qualité faible, seuls la découpe et le contour d’écume restent actifs."
 }
