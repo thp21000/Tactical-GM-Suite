@@ -4028,7 +4028,7 @@
   "environment.fx.atmosphere.opacity": "Opacité",
   "environment.fx.atmosphere.speed": "Vitesse",
   "environment.fx.atmosphere.scale": "Échelle",
-  "environment.fx.atmosphereHelp": "Effet décoratif indépendant du fluide et du filtre, limité à la zone peinte. Opacité plafonnée, réduction des mouvements respectée. Le miroitement ne déforme pas l’image de la carte.",
+  "environment.fx.atmosphereHelp": "Surimpression décorative indépendante du fluide et du filtre, limitée à la zone peinte. Opacité plafonnée, réduction des mouvements respectée. Les mirages, ondulations et interférences ne déplacent ni ne floutent les pixels de la carte.",
   "environment.grade.hue": "Rotation chromatique",
   "environment.grade.grain": "Grain statique",
   "environment.grade.zoneTitle": "Correction graphique de la zone",
@@ -4516,5 +4516,11 @@
   "environment.telemetry.errors": "Erreurs de rendu remontées",
   "environment.telemetry.retries": "Relances automatiques exécutées",
   "environment.telemetry.refreshes": "Relances manuelles reçues",
-  "environment.telemetry.note": "Les compteurs de réconciliation incluent les étapes de transition. Les appels SDK comptés sont des tentatives du réconciliateur, pas des objets ni des succès ; le nettoyage externe au réconciliateur et les synchronisations Calendrier ne sont pas inclus. Aucun FPS, temps GPU ou trafic réseau mesuré."
+  "environment.telemetry.note": "Les compteurs de réconciliation incluent les étapes de transition. Les appels SDK comptés sont des tentatives du réconciliateur, pas des objets ni des succès ; le nettoyage externe au réconciliateur et les synchronisations Calendrier ne sont pas inclus. Aucun FPS, temps GPU ou trafic réseau mesuré.",
+  "environment.fx.atmosphere.thermalMirage": "Mirage thermique (surimpression)",
+  "environment.fx.atmosphere.arcaneWarp": "Ondulations magiques (surimpression)",
+  "environment.fx.atmosphere.interference": "Interférences douces (glitch décoratif)",
+  "environment.fx.atmospherePreset.mirage": "Mirage du désert",
+  "environment.fx.atmospherePreset.rift": "Faille arcanique",
+  "environment.fx.atmospherePreset.signal": "Signal perturbé"
 }

@@ -1228,7 +1228,7 @@ test("local color grades use composite masks, stable geometry and protected bypa
 test("zone color grade and atmospheric presets are portable",()=>{
  const zones=createZone(emptyZones(),"a","A",{k:"rect",x:0,y:0,w:200,h:200});
  zones.zones[0].colorGrade={...defaultColorGrade(),hue:-40,grain:5};
- assert.equal(ATMOSPHERE_PRESETS.length,6);
+ assert.equal(ATMOSPHERE_PRESETS.length,9);
  for(const p of ATMOSPHERE_PRESETS)assert.deepEqual(parseAtmosphere(p.atmosphere),p.atmosphere);
  zones.zones[0].fx={...defaultZoneFx(),atmosphere:ATMOSPHERE_PRESETS[0].atmosphere};
  assert.doesNotThrow(()=>validateEnvironmentScene({["fr.quentin.tactical-gm-suite/environment/zones"]:zones},[]));
@@ -1970,4 +1970,29 @@ test("render transition wait releases immediately on invalidation and never reta
  const second=gate.wait(200),third=gate.wait(400);await second;assert.equal(jobs.size,1);
  const job=[...jobs][0];assert.equal(job.ms,400);jobs.delete(job);job.fn();await third;
  gate.interrupt();assert.equal(jobs.size,0);assert.equal(cancelled,2);
+});
+
+test("advanced procedural atmospheres are masked, portable and never sample scene pixels",()=>{
+ const shaders=new Set();
+ for(const kind of ["thermalMirage","arcaneWarp","interference"]){
+  const atmosphere=defaultAtmosphere(kind),zones=createZone(emptyZones(),"z","Advanced",{k:"rect",x:0,y:0,w:200,h:200});
+  zones.zones[0].fx={...defaultZoneFx(),atmosphere};
+  assert.deepEqual(parseZones(zones),zones);
+  assert.deepEqual(parseAtmosphere(atmosphere),atmosphere);
+  assert.equal(parseAtmosphere({...atmosphere,opacity:61}),null);
+  for(const quality of ["low","medium","high"]){
+   const plan=fxPlan(zones,null,quality,false);
+   assert.match(plan.shader,/weight=m0\*fx0.x\*atmosphereColor0.w/);
+   assert.match(plan.shader,/sin\(clock\*0.0062831853\)/);
+   assert.doesNotMatch(plan.shader,/uniform shader|\.eval\(/);
+   const still=fxPlan(zones,null,quality,true);
+   assert.equal(still.uniforms.find(u=>u.name==="atmosphereMotion0").value.x,0);
+   assert.equal(still.shader,plan.shader);
+  }
+  shaders.add(fxPlan(zones,null,"high",false).shader);
+  assert.equal(fxPlan(zones,null,"off",false),null);
+  const preset=captureAmbience("advanced","Advanced","magic",emptyWeather(),emptySolar(),"auto",zones.zones[0]);
+  assert.deepEqual(preset.zoneStyle.fx.atmosphere,atmosphere);
+ }
+ assert.equal(shaders.size,3);
 });

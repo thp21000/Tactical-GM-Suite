@@ -81,3 +81,6 @@ In an isolated room compare render counters before/after unrelated preference up
 
 ### Phase 16E — 0.6.32
 During weather and solar fades, issue new weather/time, pause, quality, grid, fog or scene changes; verify latest work interrupts the pacing delay and no obsolete frame resumes. For FX combine rapid weather changes with fluid response, then stop/change an event, edit/remove a zone, change scenes and disable/re-enable; verify hard changes invalidate old work, timers do not accumulate, eventual latest state renders, and no residual local effect persists after stabilization. Compare counters at equal quality, with no expectation of a fixed speedup. Test native/external fog independently. No actual runtime or GPU benchmark performed.
+
+### Phase 17A — 0.6.33
+In Zones > atmospheric effects test thermal mirage, arcane ripples and soft interference independently and with fluid/filter. Check painted masks, holes, overlap priority, opacity, scale, speed, low/medium/high/off and reduced motion. Save/reload, capture/apply ambience, and test with native fog and Smoke & Spectre across updated GM/player clients. No map pixel displacement/refraction/blur is implemented; no scene sampling by the new effects. Verify visual quality and fog independently in Owlbear; source tests do not prove GPU rendering or real provider behavior. True spatial filters remain open.
