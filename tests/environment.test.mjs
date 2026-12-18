@@ -2953,3 +2953,72 @@ test("lava specialization is quality gated and uses existing controls, mask and 
  scene.zones[0].fx={...defaultZoneFx(),fluid:"water"};
  assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/lavaMaterial/);
 });
+
+import {magicVortexSample,magicSourceSample,magicMaterialSample,magicMaterialShader,magicSourcesShader} from "../src/features/environment/magicMaterialModel.ts";
+test("magic vortices are bounded, continuous at center and edge, and honor source rate",()=>{
+ assert.equal(magicVortexSample({x:0,y:0},1),0);
+ assert.equal(magicVortexSample({x:1,y:0},1),0);
+ assert.equal(magicVortexSample({x:2,y:0},1),0);
+ assert.equal(magicVortexSample({x:.4,y:.3},1,0),0);
+ assert.ok(magicVortexSample({x:.000001,y:0},0)<1e-8);
+ assert.ok(magicVortexSample({x:.999999,y:0},0)<1e-8);
+ const f={kind:"source",x:100,y:100,r:40,strength:80,rate:75};
+ const p={x:115,y:107};
+ assert.equal(magicSourceSample([f],{x:200,y:100},1),0);
+ assert.equal(magicSourceSample([{...f,kind:"rock"}],p,1),0);
+ assert.ok(Math.abs(magicSourceSample([f],p,15.9)-magicVortexSample({x:15/40,y:7/40},15.9*.75,.8))<1e-12);
+ assert.equal(magicSourceSample([{...f,rate:0}],p,1),magicSourceSample([{...f,rate:0}],p,1000));
+ assert.equal(magicSourcesShader([{...f,strength:0}],0),"");
+ assert.match(magicSourcesShader([f],0),/phaseTime\*0.75000/);
+});
+test("magic filaments and ambient swirls are periodic and the energy glow is independently adjustable",()=>{
+ let lit=0,animated=0,sourceEffect=0;
+ for(let i=0;i<120;i++){
+  const p={x:i*.137,y:i*.29},a=magicMaterialSample(p,2.25,.8,.7,.9,0);
+  const b=magicMaterialSample({x:p.x+16,y:p.y-16},18.25,.8,.7,.9,0);
+  for(const key of ["shade","glow","emission","noise","vortex"]){
+   assert.ok(Number.isFinite(a[key])&&a[key]>=0&&a[key]<=1);assert.ok(Math.abs(a[key]-b[key])<1e-10);
+  }
+  assert.equal(magicMaterialSample(p,2.25,.8,0,.9,1).glow,0);
+  assert.equal(magicMaterialSample(p,2.25,.8,0,.9,1).emission,0);
+  if(a.glow>.1)lit++;
+  if(Math.abs(a.shade-magicMaterialSample(p,3.25,.8,.7,.9,0).shade)>1e-5)animated++;
+  if(magicMaterialSample(p,2.25,.8,.7,.9,1).shade>a.shade)sourceEffect++;
+ }
+ assert.ok(lit>0&&animated>0&&sourceEffect>0);
+ assert.equal(magicMaterialSample({x:NaN,y:0},0,1,1,1,1),null);
+ assert.match(magicMaterialShader(),/float filament=/);
+});
+test("magic shader preserves masks, travel coordinates, source controls and reduced motion",()=>{
+ const scene=createZone(emptyZones(),"z","Arcane",{k:"rect",x:0,y:0,w:300,h:300});
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"magicFluid"};
+ const bare=fxPlan(scene,null,"medium",false);
+ assert.match(bare.shader,/vec4 magicMaterial\(/);
+ assert.match(bare.shader,/float vortexSource=0.0;/);
+ assert.doesNotMatch(bare.shader,/float magicSources0/);
+ assert.equal(bare.uniforms.length,2);
+ const low=fxPlan(scene,null,"low",false);
+ assert.doesNotMatch(low.shader,/magicMaterial|magicVortex/);
+ assert.match(low.shader,/float wave=/);
+ scene.zones[0].fx={...scene.zones[0].fx,flow:{p:[20,100,200,100],speeds:[150],widths:[50,150]},features:[{kind:"source",x:100,y:100,r:40,strength:80,rate:75},{kind:"mask",x:180,y:100,r:10,strength:0}]};
+ for(const quality of ["medium","high"]){
+  const plan=fxPlan(scene,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/float travelCoord=/);
+  assert.match(packed.shader,/vortexSource=magicSources0\(coord,magicTime\)/);
+  assert.match(packed.shader,/phaseTime\*0.75000/);
+  assert.match(packed.shader,/float foam=magicLook.y;/);
+  assert.match(packed.shader,/w\*=features.x/);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.doesNotMatch(packed.shader,/scene\.eval|uniform shader|uniform vec4/);
+  assert.equal(plan.uniforms.length,2);
+  assert.equal(fxPlan(scene,null,quality,true).uniforms[0].value.y,0);
+ }
+ const first=fxPlan(scene,null,"high",false);
+ scene.zones[0].fx.surface={scale:50,waves:0,foam:100};
+ const second=fxPlan(scene,null,"high",false);
+ assert.equal(first.shader,second.shader);
+ assert.deepEqual(second.uniforms.find(u=>u.name==="surface0").value,{x:.5,y:0,z:1,w:0});
+ assert.doesNotMatch(fxPlan(scene,null,"low",false).shader,/magicMaterial|magicSources|travelCoord/);
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/magicMaterial|magicVortex/);
+});

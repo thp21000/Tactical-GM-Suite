@@ -189,3 +189,6 @@ Adapter le test historique du shader aux trois trains de houle en qualité moyen
 
 ### Phase 19E.4 — 0.6.62
 Tester lave nue et preset molten, tracé avec ramifications/largeurs, vitesse et inversion, ouverture/lueur à zéro, refroidissement de berge, ralentissement, palette personnalisée, obstacles, qualité basse/moyenne/haute, mouvement réduit et F5. Vérifier l'absence de changement de masque et de lumière réelle ; recette GPU/SDK non effectuée.
+
+### Phase 19E.5 — 0.6.63
+Tester liquide magique sans source, puis sources multiples à différents rayons/intensités/cadences (dont zéro), couleurs arcane/toxique, tracé et branches, masque/rocher, agitation et lueur, qualité basse/moyenne/haute, mouvement réduit, F5 et plusieurs clients. Vortex visuels et bornés, pas de déplacement de tokens ni lumière réelle ; recette SDK/GPU non effectuée.
