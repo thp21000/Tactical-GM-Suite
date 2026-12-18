@@ -1,3 +1,4 @@
+import {EnvironmentSpatialGpuMatrix} from "./EnvironmentSpatialGpuMatrix";
 import {useEffect,useRef,useState} from "react";
 import {useI18n} from "../../i18n";
 import type {SpatialPreviewKind} from "./spatialFilterPreviewModel";
@@ -27,9 +28,11 @@ export function EnvironmentSpatialGpuLab({kind,intensity,quality}:{kind:SpatialP
     <dt>{tr("gpuDifferent")}</dt><dd>{report.comparison.different} / {report.comparison.pixels}</dd>
     <dt>{tr("gpuMaxDelta")}</dt><dd>{report.comparison.maxDelta} / 255</dd>
     <dt>{tr("gpuHiddenDifferent")}</dt><dd>{report.hiddenComparison.different}</dd>
+    <dt>{tr("matrixZero")}</dt><dd>{report.zeroComparison.different}</dd>
    </dl>
    <p role="status">{tr(report.hiddenComparison.different===0?"gpuHiddenPass":"gpuHiddenFail")}</p>
   </>}
   <small>{tr("gpuNote")}</small>
+  <EnvironmentSpatialGpuMatrix/>
  </section>;
 }

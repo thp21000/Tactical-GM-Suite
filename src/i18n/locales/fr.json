@@ -4564,5 +4564,16 @@
   "environment.spatial.gpuHiddenDifferent": "Pixels différents après changement caché",
   "environment.spatial.gpuHiddenPass": "Résultat identique pour les deux contenus cachés de ce test.",
   "environment.spatial.gpuHiddenFail": "Échec : le contenu caché a modifié le résultat du test.",
-  "environment.spatial.gpuNote": "Temps muraux d’un essai, incluant la lecture synchronisée pour WebGL ; pas une mesure GPU seule ni un FPS. Des écarts CPU/WebGL peuvent venir de l’arrondi ou de la précision. WebGL peut utiliser un rendu logiciel. Le test ne valide pas la vision en jeu."
+  "environment.spatial.gpuNote": "Temps muraux d’un essai, incluant la lecture synchronisée pour WebGL ; pas une mesure GPU seule ni un FPS. Des écarts CPU/WebGL peuvent venir de l’arrondi ou de la précision. WebGL peut utiliser un rendu logiciel. Le test ne valide pas la vision en jeu.",
+  "environment.spatial.matrixTitle": "Campagne complète de validation",
+  "environment.spatial.matrixHelp": "18 combinaisons à intensité maximale, avec contrôle d’identité à intensité nulle pour chacune. Un seul contexte WebGL, résultats progressifs, arrêt possible entre les essais.",
+  "environment.spatial.matrixRun": "Lancer les 18 tests",
+  "environment.spatial.matrixCancel": "Arrêter",
+  "environment.spatial.matrixExport": "Exporter le rapport JSON",
+  "environment.spatial.matrixExact": "Identiques",
+  "environment.spatial.matrixReview": "Écarts à examiner",
+  "environment.spatial.matrixFailed": "Échecs",
+  "environment.spatial.matrixUnavailable": "Indisponibles",
+  "environment.spatial.matrixZero": "Pixels différents à intensité nulle",
+  "environment.spatial.matrixNote": "Tout écart lié au contenu caché ou au contrôle à zéro est un échec. Les autres écarts CPU/WebGL sont signalés sans seuil arbitraire. Les résultats partiels sont exportables après arrêt. Aucun pixel, identifiant de salle ou matériel n’est exporté. Ce test ne certifie pas la vision en jeu."
 }

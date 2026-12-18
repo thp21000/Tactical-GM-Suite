@@ -4564,5 +4564,16 @@
   "environment.spatial.gpuHiddenDifferent": "Pixels changed after hidden content change",
   "environment.spatial.gpuHiddenPass": "Identical output for both hidden contents in this test.",
   "environment.spatial.gpuHiddenFail": "Failure: hidden content changed the test output.",
-  "environment.spatial.gpuNote": "Single-run wall times, including synchronous WebGL readback; not GPU-only timing or FPS. CPU/WebGL differences may come from rounding or precision. WebGL may use software rendering. This test does not validate live vision."
+  "environment.spatial.gpuNote": "Single-run wall times, including synchronous WebGL readback; not GPU-only timing or FPS. CPU/WebGL differences may come from rounding or precision. WebGL may use software rendering. This test does not validate live vision.",
+  "environment.spatial.matrixTitle": "Full validation matrix",
+  "environment.spatial.matrixHelp": "18 combinations at maximum intensity, with a zero-intensity identity check for each. One WebGL context, incremental results, cancellable between cases.",
+  "environment.spatial.matrixRun": "Run all 18 tests",
+  "environment.spatial.matrixCancel": "Stop",
+  "environment.spatial.matrixExport": "Export JSON report",
+  "environment.spatial.matrixExact": "Exact matches",
+  "environment.spatial.matrixReview": "Differences to review",
+  "environment.spatial.matrixFailed": "Failures",
+  "environment.spatial.matrixUnavailable": "Unavailable",
+  "environment.spatial.matrixZero": "Zero-intensity differing pixels",
+  "environment.spatial.matrixNote": "Any concealed-content or zero-intensity difference is a failure. Other CPU/WebGL differences are reported without an arbitrary threshold. Partial results can be exported after stopping. No pixels, room IDs or hardware identifiers are exported. This test does not certify live vision."
 }

@@ -2052,3 +2052,23 @@ test("spatial GPU lab parameters mirror CPU budgets and compare every channel",(
  assert.match(SPATIAL_GPU_FRAGMENT,/if\(!allowed\(p\)\)\{color=.*return;\}\s*vec4 center=texelFetch/);
  assert.doesNotMatch(SPATIAL_GPU_FRAGMENT,/\btexture\(/);
 });
+
+import {SPATIAL_GPU_CASES,spatialMatrixSummary,spatialMatrixReport} from "../src/features/environment/spatialGpuMatrixModel.ts";
+test("spatial matrix covers 18 unique cases and reports failure separately from precision differences",()=>{
+ assert.equal(SPATIAL_GPU_CASES.length,18);
+ assert.equal(new Set(SPATIAL_GPU_CASES.map(c=>c.kind+":"+c.quality)).size,18);
+ const m={cpuMs:1,gpuMs:2,different:0,maxDelta:0,hiddenDifferent:0,zeroDifferent:0};
+ const rows=[
+  {...SPATIAL_GPU_CASES[0],status:"ok",metrics:m},
+  {...SPATIAL_GPU_CASES[1],status:"ok",metrics:{...m,different:1,maxDelta:1}},
+  {...SPATIAL_GPU_CASES[2],status:"ok",metrics:{...m,hiddenDifferent:1}},
+  {...SPATIAL_GPU_CASES[3],status:"ok",metrics:{...m,zeroDifferent:1}},
+  {...SPATIAL_GPU_CASES[4],status:"error"},
+  {...SPATIAL_GPU_CASES[5],status:"unavailable"}
+ ];
+ assert.deepEqual(spatialMatrixSummary(rows),{exact:1,review:1,failed:3,unavailable:1,completed:6,total:18});
+ const report=spatialMatrixReport([{...rows[0],room:"private",output:[1,2],metrics:{...m,private:"secret"}},...rows.slice(1)],"0.6.37","test",3,0);
+ assert.deepEqual(report.summary,spatialMatrixSummary(rows));
+ assert.equal(report.cases.length,6);assert.equal(report.scope,"synthetic-only");
+ assert.doesNotMatch(JSON.stringify(report),/private|secret|output/);
+});

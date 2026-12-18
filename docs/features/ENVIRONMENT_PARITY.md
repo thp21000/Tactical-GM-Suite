@@ -93,3 +93,6 @@ In spatial lab open simulated sampling. Test all six modes, quality, intensity a
 
 ### Phase 17D — 0.6.36
 Open spatial lab > simulated sampling > WebGL 2 bench. Run all six modes at zero and maximum intensity, quality low/medium/high. Confirm hidden-content difference zero, inspect CPU/WebGL differing pixels and max delta; precision/rounding can differ, no exact CPU parity promise. Report times as wall-clock single runs, not GPU-only/FPS. Verify unavailable/error behavior without WebGL2, repeated runs and closing panel; no live scene changes. Synthetic result is not proof of Owlbear/Smoke visibility. Actual browser validation pending.
+
+### Phase 17E — 0.6.37
+Run the full matrix in supported browser, verify 18 cases, zero identity and hidden difference for each; inspect any CPU/WebGL delta separately. Stop mid-run and export partial JSON, restart and verify fresh results. Close panel during run and check resources are released; unavailable WebGL must report unavailable without fabricated timings. No live map changes or provider authorization proof. Export contains numeric summaries only.
