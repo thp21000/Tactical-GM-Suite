@@ -1,6 +1,6 @@
 // Compact, bounded visual features in scene/world coordinates.
 export const MAX_FLUID_FEATURES=4;
-import {parseFluidPolygon,fluidPolygonDistance} from "./fluidPolygonModel.ts";
+import {parseFluidPolygon,fluidPolygonDistance,polygonFlowExtents} from "./fluidPolygonModel.ts";
 import {cylinderTextureOffset} from "./fluidHydrodynamics.ts";
 import {flowCoordinates,flowSegments,type FlowPath} from "./fluidFlowModel.ts";
 export type FluidFeature={kind:"source"|"rock"|"mask";x:number;y:number;r:number;strength:number;bend?:number;wake?:number;rate?:number;polygon?:number[]};
@@ -44,6 +44,16 @@ export function rockTangent(feature:FluidFeature,path:FlowPath|undefined){
  const s=flowSegments(path)[nearest.index];
  return s&&s.length>0?{x:(s.b.x-s.a.x)/s.length,y:(s.b.y-s.a.y)/s.length}:null;
 }
+// Enhanced source rings: a continuous phase, bounded radial envelope and
+// no moving phase when speed or rate is zero. This does not emit volume.
+export function sourceRippleAt(feature:FluidFeature,point:{x:number;y:number},time:number,speed:number){
+ if(feature.kind!=="source"||feature.r<=0||![point.x,point.y,time,speed].every(Number.isFinite))return 0;
+ const d=Math.hypot(point.x-feature.x,point.y-feature.y)/feature.r;
+ if(d>=1)return 0;
+ const phase=(time*speed*3*(feature.rate??100)/100)%(2*Math.PI);
+ const ring=.5+.5*Math.sin(d*22-phase);
+ return (1-smooth(0,1,d))*feature.strength/100*ring*ring;
+}
 // CPU reference of the bounded visual warp and downstream wake.
 // Coordinates are world pixels, direction is a unit tangent.
 export function rockInteraction(feature:FluidFeature,point:{x:number;y:number},dir:{x:number;y:number}){
@@ -52,6 +62,17 @@ export function rockInteraction(feature:FluidFeature,point:{x:number;y:number},d
  const nx=-dir.y,ny=dir.x,dx=(point.x-feature.x)/feature.r,dy=(point.y-feature.y)/feature.r;
  const along=dx*dir.x+dy*dir.y,across=dx*nx+dy*ny,d=Math.hypot(dx,dy);
  const bend=(feature.bend??0)/100,wake=(feature.wake??0)/100;
+ if(feature.polygon){
+  if(d>=6)return zero;
+  const shape=polygonFlowExtents(feature.polygon,feature.r,dir);
+  const a=along*feature.r/shape.alongRadius,b=across*feature.r/shape.acrossRadius;
+  const distance=fluidPolygonDistance(feature.polygon,point.x-feature.x,point.y-feature.y,feature.r);
+  const rim=smooth(0,.12*shape.equivalent,distance);
+  const potential=.6*shape.equivalent*bend*(1-smooth(1.4,3.5,Math.hypot(a,b)))*rim/Math.max(1,a*a+b*b);
+  const downstream=(along*feature.r-shape.downstream)/shape.equivalent;
+  const trail=smooth(-.25,.65,downstream)*(1-smooth(1,4,downstream))*(1-smooth(.4,1.3,Math.abs(b)/(1+.15*Math.max(0,downstream))))*rim*wake;
+  return {x:(dir.x*a-nx*b)*potential||0,y:(dir.y*a-ny*b)*potential||0,foam:trail*feature.strength/100,speed:1-.45*trail};
+ }
  const warp=cylinderTextureOffset(along,across,feature.r,bend);
  const trail=smooth(0,1,along)*(1-smooth(1,4,along))*(1-smooth(.4,1.3,Math.abs(across)))*smooth(.92,1,d)*wake;
  return {x:dir.x*warp.along+nx*warp.across||0,y:dir.y*warp.along+ny*warp.across||0,foam:trail*feature.strength/100,speed:1-.45*trail};

@@ -9,7 +9,7 @@ import {fluidColorUniform} from "./fluidPresets.ts";
 import {flowTravelSegments} from "./fluidHydrodynamics.ts";
 import {waterSurfaceShader} from "./waterSurfaceModel.ts";
 import {flowSegments,flowSpeedEnds,type FlowPath} from "./fluidFlowModel.ts";
-import {fluidPolygonOffsets} from "./fluidPolygonModel.ts";
+import {fluidPolygonOffsets,polygonAreaRadius} from "./fluidPolygonModel.ts";
 import {parseFluidFeatures,rockTangent,type FluidFeature} from "./fluidFeatureModel.ts";
 import type {WeatherQuality} from "./weatherSceneModel.ts";
 const f=(n:number)=>{const v=n.toFixed(5);return v;};
@@ -69,11 +69,14 @@ function flowFunction(path:FlowPath,index:number,quality:WeatherQuality,travel=f
   return result;
  }`;
 }
-function featureFunction(features:FluidFeature[],index:number){
+function featureFunction(features:FluidFeature[],index:number,quality:WeatherQuality){
  const polygons=features.map((s,i)=>s.polygon?polygonFunction(fluidPolygonOffsets(s.polygon,s.r).flatMap(p=>[p.x,p.y]),i,"fluidShape"+index):"").join("\n");
  const body=features.map((s,i)=>{
   const d="length(coord-vec2("+f(s.x)+","+f(s.y)+"))/"+f(s.r),strength=f(s.strength/100);
-  if(s.kind==="source")return "{float d="+d+"; ripple=max(ripple,(1.0-smoothstep(0.0,1.0,d))*"+strength+"*(0.5+0.5*sin(d*22.0-clock*speed*3.0*"+f((s.rate??100)/100)+")));}";
+  if(s.kind==="source"){
+   if(quality==="low")return "{float d="+d+"; ripple=max(ripple,(1.0-smoothstep(0.0,1.0,d))*"+strength+"*(0.5+0.5*sin(d*22.0-clock*speed*3.0*"+f((s.rate??100)/100)+")));}";
+   return "{float d="+d+"; if(d<1.0){float sourcePhase=mod(time*speed*3.0*"+f((s.rate??100)/100)+",6.28318530718); float ring=0.5+0.5*sin(d*22.0-sourcePhase); ripple=max(ripple,(1.0-smoothstep(0.0,1.0,d))*"+strength+"*ring*ring);}}";
+  }
   const rim=s.polygon?`if(d<1.36) d=1.0+fluidShape${index}_poly${i}(coord-vec2(${f(s.x)},${f(s.y)}))/${f(s.r)};`:"";
   return "{float d="+d+"; "+rim+" float m=smoothstep(0.92,1.0,d); mask*=m;"+(s.kind==="rock"?" foam=max(foam,(1.0-smoothstep(1.0,1.35,d))*m*"+strength+");":"")+"}";
  }).join("\n");
@@ -82,8 +85,34 @@ function featureFunction(features:FluidFeature[],index:number){
 // Fixed per-rock tangent when a path exists; otherwise use live direction
 // (including weather). All authored values are validated finite numbers.
 function rockFunction(features:FluidFeature[],path:FlowPath|undefined,index:number){
- const body=features.filter(s=>s.kind==="rock"&&((s.bend??0)>0||(s.wake??0)>0)).map(s=>{
+ const body=features.map((s,featureIndex)=>{
+  if(s.kind!=="rock"||!((s.bend??0)>0||(s.wake??0)>0))return "";
   const tangent=rockTangent(s,path),direction=tangent?"vec2("+f(tangent.x)+","+f(tangent.y)+")":"dir";
+  if(s.polygon){
+   const equivalent=polygonAreaRadius(s.polygon,s.r),offsets=fluidPolygonOffsets(s.polygon,s.r);
+   // Build a bounded expression from validated vertices. Direction remains
+   // a live uniform when no authored path supplies a fixed tangent.
+   const projected=(axis:string,absolute:boolean,minimum:number)=>offsets.reduce((value,v)=>{
+    const dot="dot(vec2("+f(v.x)+","+f(v.y)+"),"+axis+")";
+    return "max("+value+","+(absolute?"abs("+dot+")":dot)+")";
+   },f(minimum));
+   return `{vec2 offset=coord-vec2(${f(s.x)},${f(s.y)});
+    if(length(offset)<${f(6*s.r)}){
+     vec2 u=${direction}; vec2 n=vec2(-u.y,u.x);
+     float alongWorld=dot(offset,u),acrossWorld=dot(offset,n);
+     float alongRadius=${projected("u",true,.15*equivalent)},acrossRadius=${projected("n",true,.15*equivalent)};
+     float downstreamEdge=${projected("u",false,0)};
+     float along=alongWorld/alongRadius,across=acrossWorld/acrossRadius;
+     float distance=fluidShape${index}_poly${featureIndex}(offset);
+     float rim=smoothstep(0.0,${f(.12*equivalent)},distance);
+     float d=length(vec2(along,across));
+     float potential=${f(.6*equivalent*(s.bend??0)/100)}*(1.0-smoothstep(1.4,3.5,d))*rim/max(1.0,along*along+across*across);
+     shift+=(u*along-n*across)*potential;
+     float downstream=(alongWorld-downstreamEdge)/${f(equivalent)};
+     float trail=smoothstep(-0.25,0.65,downstream)*(1.0-smoothstep(1.0,4.0,downstream))*(1.0-smoothstep(0.4,1.3,abs(across)/(1.0+0.15*max(0.0,downstream))))*rim*${f((s.wake??0)/100)};
+     foam=max(foam,trail*${f(s.strength/100)}); speed=min(speed,1.0-0.45*trail);
+    }} `;
+  }
   return `{vec2 u=${direction}; vec2 n=vec2(-u.y,u.x);
    vec2 delta=(coord-vec2(${f(s.x)},${f(s.y)}))/${f(s.r)};
    float along=dot(delta,u),across=dot(delta,n),d=length(delta);
@@ -93,7 +122,7 @@ function rockFunction(features:FluidFeature[],path:FlowPath|undefined,index:numb
    float trail=smoothstep(0.0,1.0,along)*(1.0-smoothstep(1.0,4.0,along))*(1.0-smoothstep(0.4,1.3,abs(across)))*rim*${f((s.wake??0)/100)};
    foam=max(foam,trail*${f(s.strength/100)}); speed=min(speed,1.0-0.45*trail);
   }`;
- }).join("\n");
+ }).filter(Boolean).join("\n");
  return body?"vec4 rockFlow"+index+"(vec2 coord,vec2 dir){vec2 shift=vec2(0.0);float foam=0.0;float speed=1.0;"+body+"return vec4(shift,foam,speed);}":"";
 }
 export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:WeatherQuality,reduced:boolean){
@@ -104,7 +133,7 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
  const masks=active.map((z,i)=>maskFunction("fxmask"+i,zoneStrokes(z),z.feather)).join("\n");
  const eventMask=visibleEvent?maskFunction("eventMask",eventZone?zoneStrokes(eventZone):null,eventZone?.feather??0):"";
  const features=active.map(z=>parseFluidFeatures(z.fx!.features??[])??[]);
- const featureCode=features.map((entries,i)=>entries.length?featureFunction(entries,i):"").join("\n");
+ const featureCode=features.map((entries,i)=>entries.length?featureFunction(entries,i,quality):"").join("\n");
  const rocks=features.map((entries,i)=>quality==="low"?"":rockFunction(entries,active[i].fx!.flow,i));
  const realisticWater=(fx:ZoneFx)=>quality!=="low"&&(fx.fluid==="water"||fx.fluid==="pool");
  const enhanced=(fx:ZoneFx)=>realisticWater(fx)||!!fx.features?.length||!!fx.appearance||!!fx.shore||!!fx.flow||!!fx.surface||fx.fluid==="ocean"||fx.fluid==="magicFluid";

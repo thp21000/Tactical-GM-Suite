@@ -156,3 +156,6 @@ Tester une zone d'eau existante avec trajet à vitesses 50/150, un bassin sans t
 
 ### Phase 19C.1 — 0.6.51
 Tester contour concave de rocher et masque sous pont, découpe exacte, écume seulement rocher, coins non remplis, édition centre/rayon, rotation ancrée, undo/redo, limite 4 et 12 sommets, refus croisement, vue jeu et fog. Déviation encore circulaire, pas de physique polygonale. Recette réelle non effectuée.
+
+### Phase 19C.2 — 0.6.52
+Comparer rochers circulaires, rectangles longs et contours concaves, courant horizontal/vertical/inversé, réglages déviation/sillage 0 et 100, source à fréquence 0/100/200, qualité basse/moyenne/haute, mouvement réduit, vue jeu et fog. Le sillage doit suivre le bord aval et la largeur projetée, sans modifier la découpe ni influencer un masque seul. Contrôler fluidité et erreurs SkSL sur une scène de test, notamment avec quatre éléments. Les tests Node vérifient le modèle et la génération du shader, pas l'exécution GPU. Pas de recette réelle effectuée.

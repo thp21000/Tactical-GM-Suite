@@ -1749,7 +1749,7 @@ test("rock distortion is opt-in, follows flow and is omitted at low quality",()=
  assert.ok(high.shader.includes("rockFlow0"));
  assert.ok(high.shader.includes("vec2 u=vec2(0.00000,1.00000)"));
  assert.ok(high.shader.includes("flowCoords0(sampleCoord)"));
- assert.ok(high.shader.includes("clock*speed*3.0*0.00000"));
+ assert.ok(high.shader.includes("time*speed*3.0*0.00000"));
  assert.equal(high.uniforms.find(u=>u.name==="fx0").value.y,0);
  const low=fxPlan(zones,null,"low",false);
  assert.ok(!low.shader.includes("rockFlow0"));assert.ok(low.shader.includes("fluidFeatures0"));
@@ -2437,4 +2437,63 @@ test("polygon obstacles cut actual concave contour, reject crossing and preserve
   assert.doesNotMatch(packed.shader,/scene\.eval|uniform shader|uniform vec4/);
  }
  assert.equal(paletteModeAvailable("fluid-rock-poly","z",next.zones[0]),true);
+});
+
+import {polygonAreaRadius,polygonFlowExtents} from "../src/features/environment/fluidPolygonModel.ts";
+import {sourceRippleAt} from "../src/features/environment/fluidFeatureModel.ts";
+test("polygon flow uses actual area and projected directional obstacle dimensions",()=>{
+ const geometry=makeFluidPolygon([{x:50,y:90},{x:150,y:90},{x:150,y:110},{x:50,y:110}]);
+ assert.ok(geometry);
+ const rock={kind:"rock",...geometry,strength:80,bend:100,wake:100};
+ const horizontal={x:1,y:0},vertical={x:0,y:1};
+ const a=polygonFlowExtents(rock.polygon,rock.r,horizontal),b=polygonFlowExtents(rock.polygon,rock.r,vertical);
+ assert.ok(Math.abs(polygonAreaRadius(rock.polygon,rock.r)-Math.sqrt(2000/Math.PI))<.01);
+ assert.ok(a.alongRadius>4*a.acrossRadius);
+ assert.ok(Math.abs(a.alongRadius-b.acrossRadius)<1e-8);
+ assert.ok(Math.abs(a.acrossRadius-b.alongRadius)<1e-8);
+ const still={x:0,y:0,foam:0,speed:1};
+ assert.deepEqual(rockInteraction(rock,{x:100,y:100},horizontal),still);
+ assert.deepEqual(rockInteraction(rock,{x:1000,y:100},horizontal),still);
+ const wake=rockInteraction(rock,{x:170,y:100},horizontal);
+ assert.ok(wake.foam>0&&wake.speed<1);
+ assert.equal(rockInteraction(rock,{x:170,y:100},{x:-1,y:0}).foam,0);
+ assert.ok(rockInteraction(rock,{x:100,y:130},vertical).foam>0);
+ assert.deepEqual(rockInteraction({...rock,bend:0,wake:0},{x:170,y:100},horizontal),still);
+ for(let x=0;x<=300;x+=5)for(let y=0;y<=200;y+=5){
+  const v=rockInteraction(rock,{x,y},horizontal);
+  assert.ok(Object.values(v).every(Number.isFinite));
+  assert.ok(Math.hypot(v.x,v.y)<=.6*a.equivalent+1e-8);
+  assert.ok(v.foam>=0&&v.foam<=.8&&v.speed>=.55-1e-8&&v.speed<=1);
+ }
+});
+test("enhanced radial source rings are periodic, bounded and stationary at zero rate or speed",()=>{
+ const source={kind:"source",x:100,y:100,r:40,strength:70,rate:125},point={x:110,y:100},speed=.8;
+ const period=2*Math.PI/(3*speed*1.25);
+ assert.ok(Math.abs(sourceRippleAt(source,point,13,speed)-sourceRippleAt(source,point,13+period,speed))<1e-10);
+ assert.equal(sourceRippleAt(source,{x:140,y:100},10,speed),0);
+ assert.equal(sourceRippleAt(source,point,0,0),sourceRippleAt(source,point,123456,0));
+ assert.equal(sourceRippleAt({...source,rate:0},point,0,speed),sourceRippleAt({...source,rate:0},point,123456,speed));
+ for(let i=0;i<100;i++){
+  const v=sourceRippleAt(source,{x:100+i%40,y:100},i,speed);
+  assert.ok(Number.isFinite(v)&&v>=0&&v<=.7);
+ }
+});
+test("polygon wakes preserve original shape indices, masks, quality and uniform transport",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:400,h:300});
+ const polygon=makeFluidPolygon([{x:50,y:90},{x:150,y:90},{x:150,y:110},{x:50,y:110}]);
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",features:[{kind:"source",x:200,y:100,r:30,strength:70},{kind:"rock",...polygon,strength:80,bend:70,wake:80}]};
+ for(const quality of ["low","medium","high"]){
+  const plan=fxPlan(zones,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/fluidShape0_poly1\(coord-/);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.doesNotMatch(packed.shader,/scene\.eval|uniform shader|uniform vec4/);
+  if(quality==="low")assert.doesNotMatch(packed.shader,/downstreamEdge|sourcePhase|rockFlow0/);
+  else{
+   assert.match(packed.shader,/fluidShape0_poly1\(offset\)/);
+   assert.match(packed.shader,/downstreamEdge/);
+   assert.match(packed.shader,/sourcePhase=mod\(time\*speed/);
+   assert.match(packed.shader,/ring\*ring/);
+  }
+  assert.equal(fxPlan(zones,null,quality,true).uniforms[0].value.y,0);
+ }
 });

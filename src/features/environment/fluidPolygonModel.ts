@@ -49,3 +49,25 @@ export function fluidPolygonDistance(p:readonly number[],x:number,y:number,r:num
  }
  return inside?-distance:distance;
 }
+
+// Equal-area radius and directional projected extents, evaluated from
+// authored normalized vertices. No additional stored geometry.
+export function polygonAreaRadius(p:readonly number[],r:number){
+ let twiceArea=0;
+ for(let i=0;i<p.length;i+=2){
+  const j=(i+2)%p.length;
+  twiceArea+=p[i]*p[j+1]-p[j]*p[i+1];
+ }
+ return Math.sqrt(Math.abs(twiceArea)/(2*Math.PI))*r;
+}
+export function polygonFlowExtents(p:readonly number[],r:number,dir:Point){
+ const equivalent=polygonAreaRadius(p,r),floor=.15*equivalent;
+ let alongRadius=floor,acrossRadius=floor,downstream=0;
+ for(const v of fluidPolygonOffsets(p,r)){
+  const a=v.x*dir.x+v.y*dir.y,b=-v.x*dir.y+v.y*dir.x;
+  alongRadius=Math.max(alongRadius,Math.abs(a));
+  acrossRadius=Math.max(acrossRadius,Math.abs(b));
+  downstream=Math.max(downstream,a);
+ }
+ return {equivalent,alongRadius,acrossRadius,downstream};
+}
