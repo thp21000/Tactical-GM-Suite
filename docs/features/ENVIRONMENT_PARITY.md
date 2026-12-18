@@ -183,3 +183,6 @@ Comparer une cascade sans trajet (bord aval) puis avec trajet et branches (exuto
 
 ### Phase 19E.3 — 0.6.60
 Tester mer ouverte puis littoral peint avec berge activée : tourner la direction de 180°, ajuster largeur de berge/écume/vagues/vitesse, comparer côte exposée et abritée, vérifier ressac, météo via Calendrier, mouvement réduit, qualité basse/moyenne/haute, F5, plusieurs clients et confinement au masque. Pas de simulation physique ni marée. Recette réelle non effectuée.
+
+### Correctif 0.6.61
+Adapter le test historique du shader aux trois trains de houle en qualité moyenne, conserver le contrôle de l'ancien chemin en qualité basse. Échec CI 0.6.60 : 1 test sur 198, typecheck/build/deploy non exécutés. Aucun changement du rendu ; attendre la validation CI du correctif avant de passer à 19E.4.

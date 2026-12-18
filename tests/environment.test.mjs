@@ -916,8 +916,15 @@ test("enhanced fluid shader has stable uniforms and respects reduced motion",()=
  zones.zones[0].fx={...defaultZoneFx(),fluid:"ocean"};
  const first=fxPlan(zones,null,"medium",false);
  assert.match(first.shader,/uniform vec4 surface0/);
- assert.match(first.shader,/float wave=/);
- assert.match(first.shader,/float foam=/);
+ assert.match(first.shader,/vec4 oceanMaterial\(/);
+ assert.match(first.shader,/float primary=sin\(/);
+ assert.match(first.shader,/float secondary=sin\(/);
+ assert.match(first.shader,/float chop=sin\(/);
+ assert.match(first.shader,/vec4 seaLook=oceanMaterial\(p,seaTime,/);
+ assert.match(first.shader,/float foam=seaLook.y;/);
+ const low=fxPlan(zones,null,"low",false);
+ assert.match(low.shader,/float wave=/);
+ assert.doesNotMatch(low.shader,/vec4 oceanMaterial/);
  assert.doesNotMatch(first.shader,/uniform shader|scene\.eval/);
  assert.deepEqual(first.uniforms[1].value,{x:1.8,y:.8,z:.55,w:0});
  zones.zones[0].fx.surface={scale:50,waves:0,foam:100};
