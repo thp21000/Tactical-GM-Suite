@@ -1,0 +1,27 @@
+import {equalCanonical} from "./ambienceModel.ts";
+import {WEATHER_SCENE_KEY,emptyWeather,parseWeather} from "./weatherSceneModel.ts";
+import {SOLAR_SCENE_KEY,emptySolar,parseSolar} from "./solarModel.ts";
+import {ZONE_SCENE_KEY,emptyZones,parseZones} from "./zoneModel.ts";
+import {LIGHT_SCENE_KEY,emptyLights,parseLights} from "./lightModel.ts";
+import {FOG_COMPAT_KEY} from "./fogCompatibilityModel.ts";
+import {EVENT_SCHEDULE_KEY,parseEventSchedule} from "./eventScheduleModel.ts";
+// Rendering falls back to defaults. Ordinary writes must not erase a record
+// merely because that fallback is what an editor currently displays.
+const records=[
+ [WEATHER_SCENE_KEY,parseWeather,emptyWeather],
+ [SOLAR_SCENE_KEY,parseSolar,emptySolar],
+ [ZONE_SCENE_KEY,parseZones,emptyZones],
+ [LIGHT_SCENE_KEY,parseLights,emptyLights]
+] as const;
+export function readableEnvironmentRecord(key:string,raw:unknown):boolean{
+ if(raw==null)return true;
+ const entry=records.find(e=>e[0]===key);
+ if(!entry)return true;
+ const parsed=entry[1](raw),neutral=entry[2]();
+ return !equalCanonical(parsed,neutral)||equalCanonical(raw,neutral);
+}
+export function unreadableEnvironmentRecords(meta:Record<string,unknown>){
+ return [...records.map(e=>e[0]).filter(key=>!readableEnvironmentRecord(key,meta[key])),
+ ...(meta[FOG_COMPAT_KEY]!=null&&meta[FOG_COMPAT_KEY]!=="auto"&&meta[FOG_COMPAT_KEY]!=="external"?[FOG_COMPAT_KEY]:[]),
+ ...(meta[EVENT_SCHEDULE_KEY]!=null&&!parseEventSchedule(meta[EVENT_SCHEDULE_KEY])?[EVENT_SCHEDULE_KEY]:[])];
+}

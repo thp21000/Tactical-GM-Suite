@@ -4450,5 +4450,14 @@
   "environment.grade.group.color": "Color",
   "environment.grade.group.detail": "Detail",
   "environment.grade.resetControl": "Reset",
-  "environment.grade.resetAll": "Reset all controls"
+  "environment.grade.resetAll": "Reset all controls",
+  "environment.diagnostics.noScene": "No scene ready.",
+  "environment.diagnostics.invalidRecords": "Unreadable or unrecognized configurations",
+  "environment.diagnostics.invalidHelp": "Ordinary writes to a configuration that fell back to its default are blocked. Check or restore a valid backup; diagnostics does not repair data.",
+  "environment.diagnostics.record.weather": "Weather",
+  "environment.diagnostics.record.solar": "Solar cycle",
+  "environment.diagnostics.record.zones": "Zones",
+  "environment.diagnostics.record.lights": "Lights",
+  "environment.diagnostics.record.fogCompatibility": "Fog protection",
+  "environment.diagnostics.record.eventSchedule": "Event schedule"
 }

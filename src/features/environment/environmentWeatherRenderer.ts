@@ -1,3 +1,4 @@
+import {ownsRenderItem} from "./environmentRenderOwnership";
 import {localWeatherGroups} from "./zoneWeatherModel";
 import {tintOf} from "./weatherEffectSettings";
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
@@ -37,7 +38,7 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
   return {kind,shape:signature,sksl,uniforms};
  });
  if(!current())return;
- const items=await OBR.scene.local.getItems(item=>item.metadata[OWNER]!==undefined);
+ const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localWeather"));
  if(!current())return;
  const keep=new Set<string>(),add:ReturnType<ReturnType<typeof buildEffect>["build"]>[]=[],updates=new Map<string,Uniform[]>();
  for(const plan of wanted){

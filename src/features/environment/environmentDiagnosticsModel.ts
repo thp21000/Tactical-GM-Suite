@@ -1,4 +1,4 @@
-import {jsonBytes,ROOM_LIMIT_BYTES,SUITE_PREFIX} from "../../core/storage/roomBudget.ts";
+import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget.ts";
 import {parseZones,ZONE_SCENE_KEY,zoneCost,MAX_ZONES,MAX_SCENE_SEGMENTS,ZONE_BYTES} from "./zoneModel.ts";
 import {parseLights,LIGHT_SCENE_KEY,MAX_LIGHTS,LIGHT_BYTES} from "./lightModel.ts";
 import {effectiveEnvironment} from "./contextAmbienceModel.ts";
@@ -9,14 +9,14 @@ import {FX_EVENT_KEY,parseEvent,eventReserved,eventPlayback} from "./environment
 import {renderEnvironment} from "./environmentRenderInputs.ts";
 import {isPaused,renderPolicy} from "./environmentSafetyModel.ts";
 import {EVENT_SCHEDULE_KEY,parseEventSchedule,MAX_EVENT_SCHEDULES} from "./eventScheduleModel.ts";
-export const ENVIRONMENT_PREFIX=SUITE_PREFIX+"environment/";
-export const RENDER_TAGS=["localWeather","localSolar","localFx"] as const;
-export type RenderTag=typeof RENDER_TAGS[number];
-export type LocalRenderItem={metadata:Record<string,unknown>};
+import {ENVIRONMENT_PREFIX,RENDER_TAGS,ownsRenderItem,type LocalRenderItem} from "./environmentRenderOwnership.ts";
+import {unreadableEnvironmentRecords} from "./environmentSceneIntegrity.ts";
+export {ENVIRONMENT_PREFIX,RENDER_TAGS};
+export type {RenderTag,LocalRenderItem} from "./environmentRenderOwnership.ts";
 export function localRenderCounts(items:readonly LocalRenderItem[]|null){
  if(items===null)return null;
  const counts={localWeather:0,localSolar:0,localFx:0};
- for(const item of items)for(const tag of RENDER_TAGS)if(item.metadata[ENVIRONMENT_PREFIX+tag]!==undefined)counts[tag]++;
+ for(const item of items)for(const tag of RENDER_TAGS)if(ownsRenderItem(item,tag))counts[tag]++;
  return counts;
 }
 export function environmentDiagnostics(meta:Record<string,unknown>,items:readonly LocalRenderItem[]|null,quality:WeatherQuality,reduced:boolean,enabled:boolean,now:number){
@@ -31,7 +31,7 @@ export function environmentDiagnostics(meta:Record<string,unknown>,items:readonl
   localSolar:policy.solar&&(render.grade!==null||!!render.colorGrade||lights.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&(z.light!=="inherit"||!!z.colorGrade))),
   localFx:policy.fx!=="off"&&(zones.zones.some(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"||!!z.fx.atmosphere))||!reduced&&active.active&&(!event?.zoneId||zones.zones.some(z=>z.id===event.zoneId&&z.enabled)))};
  const missing=local?RENDER_TAGS.filter(tag=>wanted[tag]&&local[tag]===0):[];
- return {total,environment,limit:ROOM_LIMIT_BYTES,nearLimit:total>=ROOM_LIMIT_BYTES*.8,wanted,missing,
+ return {invalid:unreadableEnvironmentRecords(meta).map(key=>key.slice(ENVIRONMENT_PREFIX.length)),total,environment,limit:ROOM_LIMIT_BYTES,nearLimit:total>=ROOM_LIMIT_BYTES*.8,wanted,missing,
   zones:zones.zones.length,enabledZones:zones.zones.filter(z=>z.enabled).length,maxZones:MAX_ZONES,segments:zones.zones.reduce((n,z)=>n+zoneCost(z),0),maxSegments:MAX_SCENE_SEGMENTS,
   zoneBytes:jsonBytes(meta[ZONE_SCENE_KEY]),maxZoneBytes:ZONE_BYTES,
   lights:lights.lights.length,enabledLights:lights.lights.filter(l=>l.enabled).length,maxLights:MAX_LIGHTS,lightBytes:jsonBytes(meta[LIGHT_SCENE_KEY]),maxLightBytes:LIGHT_BYTES,

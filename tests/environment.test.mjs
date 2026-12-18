@@ -1532,7 +1532,7 @@ test("environment diagnostics measure UTF-8 scene data without exposing values o
 });
 test("diagnostics separate unavailable local reads from zero and report effective local render policy",()=>{
  assert.equal(localRenderCounts(null),null);
- assert.deepEqual(localRenderCounts([{metadata:{[ENVIRONMENT_PREFIX+"localWeather"]:"rain"}},{metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true}},{metadata:{other:true}}]),{localWeather:1,localSolar:1,localFx:0});
+ assert.deepEqual(localRenderCounts([{type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localWeather"]:"rain"}},{type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true}},{type:"EFFECT",metadata:{other:true}}]),{localWeather:1,localSolar:1,localFx:0});
  const paused=environmentDiagnostics({[ENVIRONMENT_PREFIX+"pause"]:{v:1,paused:true}},null,"high",false,true,1000);
  assert.equal(paused.paused,true);assert.equal(paused.policy.weather,"off");assert.equal(paused.policy.solar,false);assert.equal(paused.local,null);
  const reduced=environmentDiagnostics({},[],"medium",true,true,1000);
@@ -1556,7 +1556,7 @@ test("diagnostics identify missing configured weather only when local rendering 
  assert.deepEqual(environmentDiagnostics(meta,[],"off",false,true,1000).missing,[]);
  assert.deepEqual(environmentDiagnostics(meta,[],"high",true,true,1000).missing,[]);
  assert.deepEqual(environmentDiagnostics(meta,null,"high",false,true,1000).missing,[]);
- assert.deepEqual(environmentDiagnostics(meta,[{metadata:{[ENVIRONMENT_PREFIX+"localWeather"]:"rain"}}],"high",false,true,1000).missing,[]);
+ assert.deepEqual(environmentDiagnostics(meta,[{type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localWeather"]:"rain"}}],"high",false,true,1000).missing,[]);
 });
 
 import {motionModeOf,effectiveReducedMotion} from "../src/features/environment/environmentSafetyModel.ts";
@@ -1816,3 +1816,33 @@ test("portable ambience omits map-specific liquid features while scene saves ret
 });
 
 import {parseAmbience} from "../src/features/environment/ambienceModel.ts";
+
+import {readableEnvironmentRecord,unreadableEnvironmentRecords} from "../src/features/environment/environmentSceneIntegrity.ts";
+import {ownsRenderItem} from "../src/features/environment/environmentRenderOwnership.ts";
+test("ordinary scene edits reject unreadable fallback configurations",()=>{
+ const p=ENVIRONMENT_PREFIX;
+ for(const [key,neutral,bad] of [[p+"weather",emptyWeather(),{v:1,kinds:["unknown"],intensity:50}],[p+"solar",emptySolar(),{...emptySolar(),minute:-1}],[p+"zones",emptyZones(),{v:1,zones:[{}]}],[p+"lights",emptyLights(),{v:1,lights:[{}]}]]){
+  assert.equal(readableEnvironmentRecord(key,undefined),true);
+  assert.equal(readableEnvironmentRecord(key,neutral),true);
+  assert.equal(readableEnvironmentRecord(key,bad),false);
+  assert.deepEqual(unreadableEnvironmentRecords({[key]:bad}),[key]);
+ }
+ const zones=createZone(emptyZones(),"z","Zone",{k:"rect",x:0,y:0,w:200,h:200});
+ assert.equal(readableEnvironmentRecord(p+"zones",zones),true);
+ assert.equal(parseFogCompatibility("unexpected"),"external");
+ assert.equal(protectFog(parseFogCompatibility("unexpected"),{known:true,walls:0,lights:0,fog:false}),true);
+ assert.deepEqual(environmentDiagnostics({[p+"zones"]:{broken:true}},null,"off",false,true,0).invalid,["zones"]);
+});
+test("render cleanup and diagnostics require expected effect type and tag values",()=>{
+ const p=ENVIRONMENT_PREFIX,items=[{type:"EFFECT",metadata:{[p+"localWeather"]:"rain"}},{type:"EFFECT",metadata:{[p+"localSolar"]:true}},{type:"LIGHT",metadata:{[p+"localSolar"]:true}},{type:"EFFECT",metadata:{[p+"localFx"]:false}},{type:"EFFECT",metadata:{[p+"localWeather"]:true}},{type:"EFFECT",metadata:{"smoke/other":true}}];
+ assert.equal(ownsRenderItem(items[2],"localSolar"),false);
+ assert.equal(ownsRenderItem(items[3],"localFx"),false);
+ assert.equal(ownsRenderItem(items[4],"localWeather"),false);
+ assert.deepEqual(localRenderCounts(items),{localWeather:1,localSolar:1,localFx:0});
+});
+test("persistent event schedules are validated separately from transient playback",()=>{
+ const key=ENVIRONMENT_PREFIX+"eventSchedule",schedule={v:1,owner:"gm",entries:[{id:"s",nextMinute:100,repeat:"daily",steps:[{kind:"mist",duration:5,intensity:50}]}]};
+ assert.doesNotThrow(()=>validateEnvironmentScene({[key]:schedule},[]));
+ assert.throws(()=>validateEnvironmentScene({[key]:{...schedule,entries:[{...schedule.entries[0],nextMinute:NaN}]}},[]),/invalid/);
+ assert.deepEqual(unreadableEnvironmentRecords({[key]:{v:1}}),[key]);
+});

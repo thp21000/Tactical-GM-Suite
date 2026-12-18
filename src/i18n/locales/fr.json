@@ -4450,5 +4450,14 @@
   "environment.grade.group.color": "Couleur",
   "environment.grade.group.detail": "Détails",
   "environment.grade.resetControl": "Réinitialiser",
-  "environment.grade.resetAll": "Réinitialiser tous les réglages"
+  "environment.grade.resetAll": "Réinitialiser tous les réglages",
+  "environment.diagnostics.noScene": "Aucune scène prête.",
+  "environment.diagnostics.invalidRecords": "Configurations illisibles ou non reconnues",
+  "environment.diagnostics.invalidHelp": "Les écritures ordinaires sur une configuration retombée à sa valeur par défaut sont bloquées. Vérifier ou restaurer une sauvegarde valide ; le diagnostic ne répare pas les données.",
+  "environment.diagnostics.record.weather": "Météo",
+  "environment.diagnostics.record.solar": "Cycle solaire",
+  "environment.diagnostics.record.zones": "Zones",
+  "environment.diagnostics.record.lights": "Lumières",
+  "environment.diagnostics.record.fogCompatibility": "Protection du brouillard",
+  "environment.diagnostics.record.eventSchedule": "Programmation des événements"
 }

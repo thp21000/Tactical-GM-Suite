@@ -8,7 +8,8 @@ import {MODULE_IDS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
 import {reducedMotion} from "./environmentLocalSafety";
-import {environmentDiagnostics,ENVIRONMENT_PREFIX,RENDER_TAGS,type EnvironmentDiagnostic} from "./environmentDiagnosticsModel";
+import {ownsRenderItem} from "./environmentRenderOwnership";
+import {environmentDiagnostics,RENDER_TAGS,type EnvironmentDiagnostic} from "./environmentDiagnosticsModel";
 import {EnvironmentVisionValidation} from "./EnvironmentVisionValidation";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
@@ -26,9 +27,9 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
   const ticket=++epoch.current,room=OBR.room.id,current=()=>ticket===epoch.current&&room===OBR.room.id;
   lock.current=true;setBusy(true);setStatus("");setData(null);setStamp(0);
   try{
-   if(!await OBR.scene.isReady()||!current())return;
+   if(!await OBR.scene.isReady()){if(current())setStatus("noScene");return;}if(!current())return;
    if(await OBR.player.getRole()!=="GM"||!current())return;
-   const [meta,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.local.getItems(i=>RENDER_TAGS.some(tag=>i.metadata[ENVIRONMENT_PREFIX+tag]!==undefined)).catch(()=>null)]);
+   const [meta,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.local.getItems(i=>RENDER_TAGS.some(tag=>ownsRenderItem(i,tag))).catch(()=>null)]);
    if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
    const now=Date.now(),enabled=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
    setData(environmentDiagnostics(meta,local,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion(),enabled,now));setStamp(now);
@@ -52,6 +53,7 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
     <dt>{tr("reduced")}</dt><dd>{tr(data.reduced?"yes":"no")}</dd>
    </dl>
    {data.missing.length>0&&<p role="status">{t("environment.recovery.missing")} : {data.missing.map(tag=>t("environment.recovery."+tag)).join(", ")}. {t("environment.recovery.missingHelp")}</p>}
+   {data.invalid.length>0&&<p role="alert">{tr("invalidRecords")} : {data.invalid.map(key=>tr("record."+key)).join(", ")}. {tr("invalidHelp")}</p>}
    {data.nearLimit&&<p role="status">{tr("nearLimit")}</p>}
    <EnvironmentDisclosure label={t("environment.ui.details")}>
     <dl>

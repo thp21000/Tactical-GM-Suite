@@ -1,3 +1,4 @@
+import {ownsRenderItem} from "./environmentRenderOwnership";
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
 import {MASK_HELPERS} from "./vendor/tempest/render/mask";
 import {lightMasks} from "./zoneMasks";
@@ -60,7 +61,7 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  const active=enabled&&(colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
  const shader=active?shaderMemo(JSON.stringify([protectedMode,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode)]),()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color)):"";
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
- const items=await OBR.scene.local.getItems(item=>item.metadata[OWNER]===true);if(!current())return;
+ const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
  const existing=items.find(item=>isEffect(item)&&item.sksl===shader&&item.layer===layer);
  const remove=items.filter(item=>!active||item.id!==existing?.id).map(item=>item.id);
  if(remove.length)await OBR.scene.local.deleteItems(remove);

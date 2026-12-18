@@ -62,6 +62,8 @@ test("environment backup keys are global only, room-scoped and exclude live even
  const prefix="fr.quentin.tactical-gm-suite/",lib=prefix+"environment-library/room-a",key=prefix+"environment/rulesAmbient",profile=prefix+"environment/vision/PF2E";
  assert.ok(localAllowed("all","room-a",lib));assert.ok(!localAllowed("all","room-b",lib));assert.ok(!localAllowed("stats","room-a",lib));
  const data=make("all");data.scene[key]="dim";data.tokens[0].metadata[profile]={};assert.equal(parseBackup(data,"all").scene[key],"dim");
+ const schedule=prefix+"environment/eventSchedule";data.scene[schedule]={v:1,owner:"gm",entries:[]};assert.deepEqual(parseBackup(data,"all").scene[schedule],data.scene[schedule]);
  data.scene[prefix+"environment/event"]={};assert.throws(()=>parseBackup(data,"all"),/keys/);
+ delete data.scene[prefix+"environment/event"];data.scene[prefix+"environment/contextActive"]={};assert.throws(()=>parseBackup(data,"all"),/keys/);
  assert.ok(!tokenKeys.stats.includes(profile));
 });
