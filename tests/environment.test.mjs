@@ -1942,3 +1942,19 @@ test("render telemetry is isolated by channel and snapshots are detached and val
  const sanitized=parseRenderTelemetry({...good,room:"private",fx:{...good.fx,raw:"private"}});
  assert.equal(JSON.stringify(sanitized).includes("private"),false);
 });
+
+import {createRenderInputCache} from "../src/features/environment/environmentRenderQueue.ts";
+test("render input caches reuse independent reads and never overwrite newer events",async()=>{
+ const metadata=createRenderInputCache(),grid=createRenderInputCache();let reads=0;
+ const readGrid=()=>{reads++;return Promise.resolve(150);};
+ assert.equal(await grid.read(readGrid,()=>true),150);
+ metadata.replace({weather:"rain"});assert.deepEqual(await metadata.read(()=>{throw Error("unnecessary read");},()=>true),{weather:"rain"});
+ metadata.replace({weather:"snow"});assert.equal(await grid.read(readGrid,()=>true),150);assert.equal(reads,1);
+ grid.clear();assert.equal(await grid.read(readGrid,()=>true),150);assert.equal(reads,2);
+ metadata.clear();let finish;const pending=metadata.read(()=>new Promise(r=>{finish=r;}),()=>true);
+ metadata.replace({weather:"new"});finish({weather:"old"});assert.deepEqual(await pending,{weather:"new"});
+ metadata.clear();const stale=metadata.read(()=>new Promise(r=>{finish=r;}),()=>true);
+ metadata.clear();finish({weather:"stale"});assert.equal(await stale,undefined);assert.equal(metadata.peek(),undefined);
+ let current=true;const cancelled=metadata.read(()=>new Promise(r=>{finish=r;}),()=>current);
+ current=false;finish({weather:"wrong scene"});assert.equal(await cancelled,undefined);assert.equal(metadata.peek(),undefined);
+});

@@ -48,3 +48,22 @@ export function createRenderDeadline(refresh:()=>void,now:()=>number=Date.now,sc
   cancel=schedule(()=>{deadline=null;cancel=undefined;refresh();},Math.max(1,Math.ceil(next-now())));
  }};
 }
+
+ // Independent scene-input cache. A newer event or explicit invalidation
+ // always wins over a fallback read already in flight.
+export function createRenderInputCache<T>(){
+ let value:T|undefined,revision=0;
+ return {
+  peek:()=>value,
+  replace(next:T){revision++;value=next;},
+  clear(){revision++;value=undefined;},
+  async read(load:()=>Promise<T>,current:()=>boolean):Promise<T|undefined>{
+   if(!current())return undefined;
+   if(value!==undefined)return value;
+   const ticket=revision,next=await load();
+   if(!current())return undefined;
+   if(ticket===revision)value=next;
+   return value;
+  }
+ };
+}

@@ -1,6 +1,6 @@
 import {renderTelemetry} from "./renderTelemetry";
 import {watchRenderRefresh,reducedMotion,watchMotion} from "./environmentLocalSafety";
-import {createRenderRecovery} from "./environmentRenderQueue";
+import {createRenderRecovery,createRenderInputCache} from "./environmentRenderQueue";
 import {startEventScheduleBackground} from "./eventScheduleBackground";
 import {isPaused,renderPolicy} from "./environmentSafetyModel";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
@@ -21,10 +21,13 @@ export function setupEnvironmentFxBackground(){
   startEventScheduleBackground();
   let epoch=0,revision=0,seen="",signature="",running=false,dirty=false;
   let zoneSeen:string|undefined,zoneFollows=false;
-  let cached:{scene:number;room:string;meta:Metadata;rawDpi:number}|null=null;
+  const metadata=createRenderInputCache<Metadata>(),grid=createRenderInputCache<number>();
+  let cacheRoom=OBR.room.id;
+  const clearInputs=()=>{metadata.clear();grid.clear();};
+  const preferenceKey=()=>JSON.stringify([readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion()]);
+  let preferencesSeen=preferenceKey();
   let timer:ReturnType<typeof setTimeout>|undefined,tick:ReturnType<typeof setTimeout>|undefined;
-  const schedule=(invalidate=true)=>{
-   if(invalidate)cached=null;
+  const schedule=()=>{
    revision++;dirty=true;if(tick!==undefined){clearTimeout(tick);tick=undefined;}
    if(running||timer!==undefined)return;
    timer=setTimeout(()=>{timer=undefined;void flush();},80);
@@ -33,12 +36,12 @@ export function setupEnvironmentFxBackground(){
    if(running||!dirty)return;dirty=false;running=true;renderTelemetry.increment("fx","runs");
    const scene=epoch,room=OBR.room.id,request=revision,current=()=>scene===epoch&&room===OBR.room.id&&request===revision;
    try{
-    if(!cached||cached.scene!==scene||cached.room!==room){
+    if(cacheRoom!==room){clearInputs();cacheRoom=room;signature="";}
+    if(metadata.peek()===undefined||grid.peek()===undefined){
      if(!await OBR.scene.isReady()||!current())return;
-     const [meta,rawDpi]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi()]);if(!current())return;
-     cached={scene,room,meta,rawDpi};
     }
-    const {meta,rawDpi}=cached;
+    const [meta,rawDpi]=await Promise.all([metadata.read(()=>OBR.scene.getMetadata(),current),grid.read(()=>OBR.scene.grid.getDpi(),current)]);
+    if(!current()||meta===undefined||rawDpi===undefined)return;
     const quality=renderPolicy(readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off",isPaused(meta),false).fx;
     const reduced=reducedMotion();
     const now=Date.now();
@@ -59,25 +62,26 @@ export function setupEnvironmentFxBackground(){
     const future=quality!=="off"&&!reduced?futureEventDelay(event,now):0;
     if(active||future){
      const after=Date.now();
-     tick=setTimeout(()=>{tick=undefined;if(current())schedule(false);},active?nextFxEventDelay(active,after):Math.max(1,event!.start-after));
+     tick=setTimeout(()=>{tick=undefined;if(current())schedule();},active?nextFxEventDelay(active,after):Math.max(1,event!.start-after));
     }
    }catch(error){
-    renderTelemetry.increment("fx","errors");signature="";cached=null;console.warn("[TGM environmental effects]",error);
+    renderTelemetry.increment("fx","errors");signature="";clearInputs();console.warn("[TGM environmental effects]",error);
     // Best-effort cleanup: do not leave a previously rendered temporary effect indefinitely.
     if(current())try{if(await OBR.scene.isReady()&&current()){const {reconcileFx}=await import("./environmentFxRenderer");if(current())await reconcileFx(emptyZones(),null,0,"off",150,true,current);}}catch(cleanupError){console.warn("[TGM environmental effects cleanup]",cleanupError);}
     if(current())recovery.fail();
    }
    finally{running=false;if(dirty){if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>{timer=undefined;void flush();},80);}}
   };
-  const recovery=createRenderRecovery(()=>{renderTelemetry.increment("fx","retries");schedule();});
-  watchRenderRefresh(()=>{renderTelemetry.increment("fx","refreshes");recovery.reset();signature="";schedule();});
-  const expiry=createContextExpiry(()=>schedule(false));
-  subscribeSceneReady(()=>{recovery.reset();expiry.clear();epoch++;seen="";signature="";zoneSeen=undefined;zoneFollows=false;schedule();});
-  subscribeSceneMetadata(meta=>{const zoneKey=JSON.stringify(meta[ZONE_SCENE_KEY]??null);
+  const recovery=createRenderRecovery(()=>{renderTelemetry.increment("fx","retries");clearInputs();schedule();});
+  watchRenderRefresh(()=>{renderTelemetry.increment("fx","refreshes");recovery.reset();signature="";clearInputs();schedule();});
+  const expiry=createContextExpiry(()=>schedule());
+  subscribeSceneReady(()=>{recovery.reset();expiry.clear();epoch++;seen="";signature="";zoneSeen=undefined;zoneFollows=false;clearInputs();cacheRoom=OBR.room.id;schedule();});
+  subscribeSceneMetadata(meta=>{if(cacheRoom!==OBR.room.id){clearInputs();cacheRoom=OBR.room.id;seen="";signature="";zoneSeen=undefined;}metadata.replace(meta);const zoneKey=JSON.stringify(meta[ZONE_SCENE_KEY]??null);
    if(zoneKey!==zoneSeen){zoneSeen=zoneKey;zoneFollows=parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.enabled&&z.fx?.weatherResponse);}
    const next=JSON.stringify([zoneKey,meta[FX_EVENT_KEY]??null,isPaused(meta),zoneFollows?[meta[WEATHER_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]:null]);if(next!==seen){seen=next;schedule();}});
-  OBR.scene.grid.onChange(()=>schedule());
-  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY)schedule();});
-  watchMotion(()=>schedule());schedule();
+  OBR.scene.grid.onChange(()=>{grid.clear();schedule();});
+  const preferencesChanged=()=>{const next=preferenceKey();if(next!==preferencesSeen){preferencesSeen=next;recovery.reset();schedule();}};
+  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY)preferencesChanged();});
+  watchMotion(preferencesChanged);schedule();
  });
 }

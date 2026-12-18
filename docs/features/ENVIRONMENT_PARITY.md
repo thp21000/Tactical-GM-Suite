@@ -75,3 +75,6 @@ In Diagnostics refresh after weather changes, pause/off, full/reduced motion and
 
 ### Phase 16C — 0.6.30
 GM Diagnostics > Render engine activity: read counters, wait without changing scene, read again, then change weather, lighting, zones, pause/quality, and manually refresh render. Verify counter differences, not absolute values; transitions can cause multiple calls, skipped signatures do not guarantee zero prior reads. Check unavailable result if background process cannot respond, reload resets on actual background reload, scene changes do not reset cumulative counters. No external cleanup or Calendar sync included; verify actual rendering separately.
+
+### Phase 16D — 0.6.31
+In an isolated room compare render counters before/after unrelated preference updates, repeated unrelated scene metadata, weather changes, FX event fades, grid change and scene switch. Check recovery and local refresh reload both inputs; verify latest metadata wins over a pending read, and no stale geometry survives scene change. Quality/pause/reduced motion and protected fog must retain existing behavior. Counts of reconciler reads are not counts of all input SDK reads; use browser tools to measure actual input-read savings if needed. No live performance claim.
