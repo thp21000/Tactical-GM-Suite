@@ -1636,3 +1636,30 @@ test("Smoke check confirmations cannot revive after an observed profile change",
  assert.deepEqual(retainVisionChecks(changed,new Map([["a","A"],["b","B"]])),changed);
  assert.deepEqual(retainVisionChecks(changed,new Map()),{});
 });
+
+import {compareTargetVision,COMPARISON_LIMIT} from "../src/features/environment/visionComparisonModel.ts";
+import {previewRadius} from "../src/features/environment/visionPreviewModel.ts";
+test("compare one target from distinct observer senses and conditions, with bounded eligible rows",()=>{
+ const scene={grid:{dpi:100,rawScale:"5 ft"},solar:emptySolar(),zones:emptyZones(),ambient:"dark",lights:{sources:[],skipped:0},walls:[]};
+ const token={id:"a",name:"A",visible:true,configured:true,profile:defaultVision(),conditions:[],position:{x:0,y:0},rotation:0};
+ const target={id:"t",position:{x:100,y:0},visible:true,conditions:[]};
+ const result=compareTargetVision("PF2E",scene,target,[token,{...token,id:"b",profile:{...defaultVision(),sense:"darkvision"}},{...token,id:"c",conditions:[{id:"b",conditionId:"blinded"}]},{...token,id:"hidden",visible:false},{...token,id:"unset",configured:false},{...token,id:"t"}]);
+ assert.equal(result.total,3);assert.equal(result.rows.find(r=>r.id==="a").diagnosis.result.visibility,"blocked");
+ assert.equal(result.rows.find(r=>r.id==="b").diagnosis.result.render,"grey");
+ assert.equal(result.rows.find(r=>r.id==="c").reason,"blind");
+ assert.equal(compareTargetVision("PF2E",{...scene,walls:null},target,[token]).rows[0].reason,"unknownWalls");
+ assert.equal(compareTargetVision("PF2E",scene,{...target,visible:false},[token]).total,0);
+ assert.equal(compareTargetVision("PF2E",scene,target,Array.from({length:40},(_,i)=>({...token,id:String(i)}))).rows.length,COMPARISON_LIMIT);
+});
+test("local preview radius bounds the outline, surface and rays without modifying the saved field",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},profile={...defaultVision(),field:{angle:360,offset:0,limit:{value:8,unit:"grid"}}};
+ const input={system:"PF2E",profile,observer:{x:0,y:0},observerRotation:0,grid,solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false};
+ assert.equal(previewRadius(profile,grid,3),300);assert.equal(previewRadius(profile,grid,12),800);assert.equal(previewRadius(profile,grid,31),null);
+ assert.ok(buildVisionSurface(input,3).samples.every(s=>Math.hypot(s.point.x,s.point.y)<=300));
+ assert.ok(buildOcclusionOutline(input,3).points.every(p=>Math.hypot(p.x,p.y)<=300+1e-6));
+ const lines=buildVisionPreview(input,"self",[{id:"near",position:{x:100,y:0},visible:true},{id:"far",position:{x:400,y:0},visible:true}],3);
+ assert.deepEqual(lines.map(l=>l.color).sort(),["clear","field"]);
+ assert.equal(profile.field.limit.value,8);
+ assert.deepEqual(parseVisionPreview('{"room":"r","token":"t","cells":6}'),{room:"r",token:"t",cells:6});
+ assert.equal(parseVisionPreview('{"room":"r","token":"t","cells":31}'),null);
+});

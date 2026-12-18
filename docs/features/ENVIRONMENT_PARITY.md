@@ -42,3 +42,6 @@ In a disposable room, disable Smoke and every other vision provider, fill fog, u
 
 ### Phase 12C — 0.6.17
 Verify GM monitor and saved profile while adding/removing blindness, dazzled (PF2e), and an exact-instance-linked temporary vision effect. On a player's assigned token test public/authorized private condition versus GM-only condition; only authorized linked sense is projected, never the instance ID. Remove/re-add condition and verify the Smoke manual confirmation must be redone. In isolated native pilot test, blindness during trial must remove the local light and require a new explicit trial; no external writes. Not a proof of actual player vision.
+
+### Phase 12D — 0.6.18
+In GM Vision > Perception, select a visible target and enable comparison. Compare normal/PF2e darkvision/D&D darkvision under bright, dim, dark, walls, zones, and blindness; unknown geometry or lighting should not be presented as clear. Enable map preview and vary radius; verify only local diagnostic geometry changes and saved profile remains unchanged. This is not a player fog mask. Native pilot live tests and supported Smoke provider contract remain pending.

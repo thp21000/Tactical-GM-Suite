@@ -4,6 +4,7 @@ import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGameSystem";
 import {createRenderQueue} from "./environmentRenderQueue";
+import {effectiveVisionProfile} from "./visionConditionModel";
 import {readVisionSnapshot} from "./visionProfileService";
 import {localFogSignature} from "./fogCompatibilityService";
 import {createContextExpiry} from "./contextAmbienceService";
@@ -69,11 +70,11 @@ export function setupVisionPreviewBackground(){
     const data=snapshot?.gm?snapshot.scene:null;
     clearContextTimer();if(data?.contextExpiresAt&&data.contextExpiresAt>Date.now())contextTimer=setTimeout(()=>{if(request())queue.schedule();},Math.max(1,data.contextExpiresAt-Date.now()+15));
     const input=observer&&data?{system,profile:observer.profile,observer:observer.position,observerRotation:observer.rotation,observerConditions:observer.conditions,magicalDarkness:false,...data}:null;
-    const lines=input&&observer&&snapshot?.gm?buildVisionPreview(input,observer.id,snapshot.tokens):[];
+    const lines=input&&observer&&snapshot?.gm?buildVisionPreview(input,observer.id,snapshot.tokens,wanted.cells):[];
     // Cache one surface; unrelated target movements can update rays without resampling terrain.
-    const surfaceInput=wanted.surface&&input?localVisionInput(input,previewRadius(input.profile,input.grid)??0):null;
-    const key=surfaceInput?JSON.stringify(surfaceInput):"";
-    if(key!==surfaceKey){surfaceCache=surfaceInput?buildVisionSurface(surfaceInput):{size:0,samples:[]};occlusionCache=surfaceInput?buildOcclusionOutline(surfaceInput):null;surfaceKey=key;}
+    const surfaceInput=wanted.surface&&input?localVisionInput(input,previewRadius(effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective,input.grid,wanted.cells)??0):null;
+    const key=surfaceInput?JSON.stringify([surfaceInput,wanted.cells??null]):"";
+    if(key!==surfaceKey){surfaceCache=surfaceInput?buildVisionSurface(surfaceInput,wanted.cells):{size:0,samples:[]};occlusionCache=surfaceInput?buildOcclusionOutline(surfaceInput,wanted.cells):null;surfaceKey=key;}
     const surface=surfaceCache;
     const width=Math.max(2,Math.min(8,(data?.grid.dpi??100)*.025));
     const plans=[...(observer?surfaceItems(surface,observer.position):[]),...lines.map((line,i)=>makeItem(line,width,line.color==="field"?"field":"ray/"+i)),...(occlusionCache?[makeItem(occlusionCache,width,"occlusion")]:[])];

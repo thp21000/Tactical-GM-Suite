@@ -1,4 +1,5 @@
 import {Eye,Save,MousePointer2,Sun,Moon,EyeOff,Stars,UserRound} from "lucide-react";
+import {EnvironmentVisionComparison} from "./EnvironmentVisionComparison";
 import {EnvironmentConditionMonitor} from "./EnvironmentConditionMonitor";
 import {EnvironmentNativeVisionPilot} from "./EnvironmentNativeVisionPilot";
 import {EnvironmentSmokeReview} from "./EnvironmentSmokeReview";
@@ -15,7 +16,7 @@ import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOvervie
 import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,playerVisionCards,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
 import {playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "./playerVisionModel";
-import {parseVisionPreview,VISION_PREVIEW_KEY} from "./visionPreviewModel";
+import {parseVisionPreview,VISION_PREVIEW_KEY,PREVIEW_MAX_CELLS,PREVIEW_DEFAULT_CELLS} from "./visionPreviewModel";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
 const VISION_EDITOR_TABS=["profile","perception","integration"] as const;
 const SENSE_ICONS={normal:Sun,lowLight:Eye,darkvision:Moon,greaterDarkvision:Stars} as const;
@@ -27,7 +28,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const [status,setStatus]=useState(""),[busy,setBusy]=useState(false),[magic,setMagic]=useState(false),[seeInvisible,setSeeInvisible]=useState(false),[applyConcealment,setApplyConcealment]=useState(false);
  const [showOverview,setShowOverview]=useState(false),[ignoreZoneDarkness,setIgnoreZoneDarkness]=useState(false);
  const [playerFocus,setPlayerFocus]=useState("");
- const [previewToken,setPreviewToken]=useState(""),[previewSurface,setPreviewSurface]=useState(false);
+ const [previewToken,setPreviewToken]=useState(""),[previewSurface,setPreviewSurface]=useState(false),[previewCells,setPreviewCells]=useState<number|undefined>(undefined);
  const epoch=useRef(0),editing=useRef<{id:string;profile:VisionProfile}|null>(null),refreshRef=useRef<()=>void>(()=>{});
  const roleRef=useRef(gm);roleRef.current=gm;
  useEffect(()=>{
@@ -66,7 +67,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  },[obr.isAvailable,obr.isReady,gm,system]);
  useEffect(()=>{
   if(!gm||!obr.isAvailable||!obr.isReady){setPreviewToken("");setPreviewSurface(false);return;}
-  const sync=()=>{try{const p=parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));setPreviewToken(p?.room===OBR.room.id?p.token:"");setPreviewSurface(p?.room===OBR.room.id&&p.surface===true);}catch{setPreviewToken("");setPreviewSurface(false);}};
+  const sync=()=>{try{const p=parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));setPreviewToken(p?.room===OBR.room.id?p.token:"");setPreviewSurface(p?.room===OBR.room.id&&p.surface===true);setPreviewCells(p?.room===OBR.room.id?p.cells:undefined);}catch{setPreviewToken("");setPreviewSurface(false);}};
   const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===VISION_PREVIEW_KEY)sync();};
   window.addEventListener("storage",onStorage);const off=subscribeSceneReady(()=>{setPreviewToken("");setPreviewSurface(false);});sync();
   return()=>{window.removeEventListener("storage",onStorage);off();};
@@ -85,7 +86,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  // Focus never grants access; it is intersected with the current allowed cards on every render.
  useEffect(()=>{if(playerFocus&&snapshot&&!snapshot.gm&&!playerTokens.some(t=>t.id===playerFocus))setPlayerFocus("");},[playerFocus,snapshot,playerTokens]);
  const source=tokens.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
- const togglePreview=(id:string,surface=previewSurface)=>{if(!gm||!scene)return;try{if(id){localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id,...(surface?{surface:true}:{})}));}else localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewToken(id);setPreviewSurface(!!id&&surface);}catch{setStatus("error");}};
+ const togglePreview=(id:string,surface=previewSurface,cells:number|null|undefined=previewCells)=>{if(!gm||!scene)return;try{if(id){localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id,...(surface?{surface:true}:{}),...(cells==null?{}:{cells})}));}else localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewToken(id);setPreviewSurface(!!id&&surface);setPreviewCells(id?cells??undefined:undefined);}catch{setStatus("error");}};
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
  const advice=source?smokeVisionAdvice(source.profile,source.conditions,system):null;
  const targetEffects=destination?visualConditions(system,destination.conditions):null;
@@ -149,7 +150,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     </EnvironmentDisclosure>
     <div className="env-item env-observer-picker"><label>{tr("observer")} <select disabled={busy} value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void chooseMap()}><MousePointer2 size={14}/>{tr("selected")}</button></div>
-    {previewToken&&<div className="env-item"><p role="status">{tr("previewRequested")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><label><input type="checkbox" checked={previewSurface} onChange={e=>togglePreview(previewToken,e.target.checked)}/> {tr("previewSurface")}</label><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
+    {previewToken&&<div className="env-item"><p role="status">{tr("previewRequested")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><label><input type="checkbox" checked={previewSurface} onChange={e=>togglePreview(previewToken,e.target.checked)}/> {tr("previewSurface")}</label><label>{t("environment.comparison.previewRadius")} <select value={previewCells??""} onChange={e=>{const cells=e.target.value?Number(e.target.value):null;togglePreview(previewToken,previewSurface,cells);}}><option value="">{t("environment.comparison.autoRadius")}</option>{[3,6,9,PREVIEW_DEFAULT_CELLS,18,24,PREVIEW_MAX_CELLS].map(n=><option key={n} value={n}>{n} {t("environment.lights.grid")}</option>)}</select></label><small>{t("environment.comparison.previewRadiusHelp")}</small><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
     {source&&draft&&<>
      <div className="env-character-card"><UserRound size={25} aria-hidden="true"/><div><strong>{source.name}</strong><small>{sourceEffects?t("environment.sense."+sourceEffects.effective.sense):t("environment.sense."+source.profile.sense)}</small></div></div>
      <EditorTabs items={VISION_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
@@ -218,6 +219,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      </div>}
      <h3 className="env-subheading">{t("environment.ui.diagnosis")}</h3>
      <label>{tr("target")} <select value={destination?.id===source.id?"":destination?.id??""} onChange={e=>setTarget(e.target.value)}><option value="">{tr("choose")}</option>{tokens.filter(x=>x.id!==source.id).map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
+     {editorTab==="perception"&&destination?.visible&&destination.id!==source.id&&<EnvironmentVisionComparison key={destination.id} system={system} scene={scene} target={destination} observers={tokens}/>}
      {targetEffects&&<p>{tr("conditionsTarget")} : {conditionLabels(targetEffects.ids)}</p>}
      {targetEffects?.invisible&&<label><input type="checkbox" checked={seeInvisible} onChange={e=>setSeeInvisible(e.target.checked)}/> {tr("seeInvisible")}</label>}
      {system==="PF2E"&&targetEffects?.concealed&&<label><input type="checkbox" checked={applyConcealment} onChange={e=>setApplyConcealment(e.target.checked)}/> {tr("relative")}</label>}

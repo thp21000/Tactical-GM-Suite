@@ -7,23 +7,25 @@ import {firstMagicalDarknessDistance} from "./zoneModel.ts";
 
 export const VISION_PREVIEW_KEY="fr.quentin.tactical-gm-suite/environment/visionPreview";
 export const VISION_PREVIEW_OWNER="fr.quentin.tactical-gm-suite/environment/localVisionPreview";
-export type VisionPreviewRequest={room:string;token:string;surface?:true};
+export type VisionPreviewRequest={room:string;token:string;surface?:true;cells?:number};
 export function parseVisionPreview(raw:string|null):VisionPreviewRequest|null{
- try{const x=JSON.parse(raw??"null");return x&&typeof x.room==="string"&&x.room.length>0&&x.room.length<=128&&typeof x.token==="string"&&x.token.length>0&&x.token.length<=128&&(x.surface===undefined||x.surface===true)?{room:x.room,token:x.token,...(x.surface===true?{surface:true as const}:{})}:null;}catch{return null;}
+ try{const x=JSON.parse(raw??"null");return x&&typeof x.room==="string"&&x.room.length>0&&x.room.length<=128&&typeof x.token==="string"&&x.token.length>0&&x.token.length<=128&&(x.surface===undefined||x.surface===true)&&(x.cells===undefined||validPreviewCells(x.cells))?{room:x.room,token:x.token,...(x.surface===true?{surface:true as const}:{}),...(x.cells===undefined?{}:{cells:x.cells})}:null;}catch{return null;}
 }
 export type PreviewColor="occlusion"|"field"|"clear"|"impaired"|"blocked"|"unknown";
 export type PreviewLine={color:PreviewColor;points:LightPoint[]};
 export const PREVIEW_MAX_CELLS=30,PREVIEW_DEFAULT_CELLS=12;
-export function previewRadius(profile:VisionProfile,grid:RangeGridInfo):number|null{
+export function validPreviewCells(cells:unknown):cells is number{return typeof cells==="number"&&Number.isInteger(cells)&&cells>=1&&cells<=PREVIEW_MAX_CELLS;}
+export function previewRadius(profile:VisionProfile,grid:RangeGridInfo,cells?:number):number|null{
  if(!validDpi(grid.dpi))return null;
- const radius=profile.field?.limit?unitToPixels(profile.field.limit.value,profile.field.limit.unit,grid):grid.dpi*PREVIEW_DEFAULT_CELLS;
- return radius===undefined||!Number.isFinite(radius)||radius<=0?null:Math.min(radius,grid.dpi*PREVIEW_MAX_CELLS,100000);
+ if(cells!==undefined&&!validPreviewCells(cells))return null;
+ const radius=profile.field?.limit?unitToPixels(profile.field.limit.value,profile.field.limit.unit,grid):grid.dpi*(cells??PREVIEW_DEFAULT_CELLS);
+ return radius===undefined||!Number.isFinite(radius)||radius<=0?null:Math.min(radius,grid.dpi*(cells??PREVIEW_MAX_CELLS),100000);
 }
-export function fieldOutline(profile:VisionProfile,origin:LightPoint,rotation:number,grid:RangeGridInfo):PreviewLine|null{
+export function fieldOutline(profile:VisionProfile,origin:LightPoint,rotation:number,grid:RangeGridInfo,cells?:number):PreviewLine|null{
  if(profile.blinded||!validDpi(grid.dpi)||![origin.x,origin.y].every(Number.isFinite))return null;
  const field=profile.field,angle=field?.angle??360;
  if(angle<360&&!Number.isFinite(rotation))return null;
- const r=previewRadius(profile,grid);if(r===null)return null;
+ const r=previewRadius(profile,grid,cells);if(r===null)return null;
  const direction=angle===360?0:rotation+(field?.offset??0);
  const count=Math.max(2,Math.ceil(angle/6));
  const arc=Array.from({length:count+1},(_,i)=>{
@@ -43,11 +45,12 @@ export function localVisionInput(input:Input,radius:number):Input{
  return {...input,walls:nearbyVisionWalls(input.walls,input.observer,radius)};
 }
 
-export function buildVisionPreview(input:Input,observerId:string,targets:readonly VisionOverviewTarget[]):PreviewLine[]{
+export function buildVisionPreview(input:Input,observerId:string,targets:readonly VisionOverviewTarget[],cells?:number):PreviewLine[]{
  if(!validDpi(input.grid.dpi)||![input.observer.x,input.observer.y].every(Number.isFinite))return [];
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective;
- const outline=fieldOutline(source,input.observer,input.observerRotation??NaN,input.grid);
- const max=Math.min(input.grid.dpi*PREVIEW_MAX_CELLS,100000);
+ const outline=fieldOutline(source,input.observer,input.observerRotation??NaN,input.grid,cells);
+ if(cells!==undefined&&!validPreviewCells(cells))return [];
+ const max=Math.min(input.grid.dpi*(cells??PREVIEW_MAX_CELLS),100000);
  const near=targets.filter(t=>t.visible&&Math.hypot(t.position.x-input.observer.x,t.position.y-input.observer.y)<=max);
  const byId=new Map(near.map(t=>[t.id,t]));
  const overview=diagnoseVisionOverview(localVisionInput(input,max),observerId,near);
@@ -66,10 +69,10 @@ export type VisionSurface={size:number;samples:SurfaceSample[]};
 export const SURFACE_SIDE=16,SURFACE_REFINEMENT_LIMIT=48,SURFACE_MAX_PROBES=SURFACE_SIDE**2+4*SURFACE_REFINEMENT_LIMIT;
 // Sample only; never a fog polygon. Each inset square represents its center,
 // not the whole cell. Blocked locations have no mark. No target conditions.
-export function buildVisionSurface(input:Input):VisionSurface{
+export function buildVisionSurface(input:Input,cells?:number):VisionSurface{
  const empty={size:0,samples:[]};
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective;
- const radius=previewRadius(source,input.grid);
+ const radius=previewRadius(source,input.grid,cells);
  if(source.blinded||radius===null||![input.observer.x,input.observer.y].every(Number.isFinite))return empty;
  if((source.field?.angle??360)<360&&!Number.isFinite(input.observerRotation))return empty;
  const local=localVisionInput(input,radius);
@@ -106,9 +109,9 @@ export function buildVisionSurface(input:Input):VisionSurface{
 export const OCCLUSION_BASE_RAYS=72,OCCLUSION_ENDPOINTS=24,OCCLUSION_MAX_RAYS=OCCLUSION_BASE_RAYS+1+OCCLUSION_ENDPOINTS*3;
 /** Obstacle-only contour. Exact intersection distance on each sampled ray;
  * interpolation between rays remains approximate and lighting is shown separately. */
-export function buildOcclusionOutline(input:Input):PreviewLine|null{
+export function buildOcclusionOutline(input:Input,cells?:number):PreviewLine|null{
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective;
- const radius=previewRadius(source,input.grid),origin=input.observer;
+ const radius=previewRadius(source,input.grid,cells),origin=input.observer;
  const angle=source.field?.angle??360;
  if(source.blinded||radius===null||input.walls===null||![origin.x,origin.y].every(Number.isFinite)||angle<360&&!Number.isFinite(input.observerRotation))return null;
  const direction=angle===360?0:(input.observerRotation??0)+(source.field?.offset??0);
