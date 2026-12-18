@@ -4655,5 +4655,12 @@
   "environment.zones.playViewHelp": "Les contours et poignées d’édition sont masqués en vue jeu. Les effets enregistrés restent visibles selon les paramètres de rendu.",
   "environment.zones.editingViewHelp": "Vous êtes en édition. Cliquez sur Vue jeu pour retirer les repères sans supprimer les effets. Un tracé non validé sera annulé.",
   "environment.zones.editingBounds": "Afficher les contours pendant l’édition",
-  "environment.zones.playViewReady": "Vue jeu activée ; actualisation du rendu demandée. Utilisez l’outil de déplacement Owlbear pour jouer normalement."
+  "environment.zones.playViewReady": "Vue jeu activée ; actualisation du rendu demandée. Utilisez l’outil de déplacement Owlbear pour jouer normalement.",
+  "environment.diagnostics.fxHealth": "Rendu des fluides et effets locaux",
+  "environment.diagnostics.fxFluidZones": "Zones avec fluide actif",
+  "environment.diagnostics.fxExpected": "Effet FX attendu",
+  "environment.diagnostics.fxObserved": "Effets FX présents",
+  "environment.diagnostics.fxHealthHelp": "La présence d’un objet FX ne garantit pas que son shader s’affiche. Si le nombre est nul malgré un effet attendu, vérifiez les erreurs du moteur. Si un objet est présent mais invisible, le problème peut se situer dans le shader ou le moteur graphique Owlbear.",
+  "environment.diagnostics.fxRebuild": "Reconstruire le rendu local",
+  "environment.diagnostics.fxRefreshRequested": "Reconstruction du rendu demandée. Relancez le diagnostic pour actualiser les compteurs."
 }

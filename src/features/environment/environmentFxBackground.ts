@@ -19,7 +19,7 @@ export function setupEnvironmentFxBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
   startEventScheduleBackground();
-  let epoch=0,seen="",hardSeen="",signature="";
+  let epoch=0,seen="",hardSeen="",signature="",forceRevision=0,appliedForce=0;
   let zoneSeen:string|undefined,zoneFollows=false;
   const metadata=createRenderInputCache<Metadata>(),grid=createRenderInputCache<number>();
   let cacheRoom=OBR.room.id;
@@ -50,11 +50,12 @@ export function setupEnvironmentFxBackground(){
     const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
     const eventZone=active?.zoneId?zones.zones.find(z=>z.id===active.zoneId&&z.enabled):undefined;
     const next=JSON.stringify([scene,room,quality,quality==="off"?null:[fxZoneKey(zones),active,eventZone?[eventZone.shape,eventZone.operations??[],eventZone.feather]:null,active?phase.alpha:0,dpi,reduced]]);
-    if(next!==signature){
+    const force=forceRevision!==appliedForce,requestedForce=forceRevision;
+    if(next!==signature||force){
      const {reconcileFx}=await import("./environmentFxRenderer");if(!current())return;
      signature="";
-     await reconcileFx(zones,active,phase.alpha,quality,dpi,reduced,current);
-     if(!current())return;signature=next;recovery.reset();
+     await reconcileFx(zones,active,phase.alpha,quality,dpi,reduced,current,force);
+     if(!current())return;signature=next;appliedForce=requestedForce;recovery.reset();
     }else{renderTelemetry.increment("fx","skipped");}
     const future=quality!=="off"&&!reduced?futureEventDelay(event,now):0;
     if(!pending()&&(active||future)){
@@ -70,7 +71,7 @@ export function setupEnvironmentFxBackground(){
    }
   },error=>console.warn("[TGM environmental effects queue]",error));
   const recovery=createRenderRecovery(()=>{renderTelemetry.increment("fx","retries");clearInputs();schedule();});
-  watchRenderRefresh(()=>{renderTelemetry.increment("fx","refreshes");recovery.reset();signature="";clearInputs();schedule();});
+  watchRenderRefresh(()=>{forceRevision++;renderTelemetry.increment("fx","refreshes");recovery.reset();signature="";clearInputs();schedule();});
   const expiry=createContextExpiry(()=>schedule(false));
   subscribeSceneReady(()=>{recovery.reset();expiry.clear();clearTick();queue.invalidate();epoch++;seen="";hardSeen="";signature="";zoneSeen=undefined;zoneFollows=false;clearInputs();cacheRoom=OBR.room.id;schedule();});
   subscribeSceneMetadata(meta=>{if(cacheRoom!==OBR.room.id){clearInputs();cacheRoom=OBR.room.id;seen="";hardSeen="";signature="";zoneSeen=undefined;}metadata.replace(meta);const zoneKey=JSON.stringify(meta[ZONE_SCENE_KEY]??null);

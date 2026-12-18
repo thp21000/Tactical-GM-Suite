@@ -44,9 +44,12 @@ export function environmentDiagnostics(meta:Record<string,unknown>,items:readonl
  const wanted={localWeather:policy.weather!=="off"&&(render.frame.length>0||localWeatherGroups(zones.zones).length>0),
   localSolar:policy.solar&&(render.grade!==null||!!render.colorGrade||lights.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&(z.light!=="inherit"||!!z.colorGrade))),
   localFx:policy.fx!=="off"&&(zones.zones.some(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"||!!z.fx.atmosphere))||!reduced&&active.active&&(!event?.zoneId||zones.zones.some(z=>z.id===event.zoneId&&z.enabled)))};
+ const fluidZones=zones.zones.filter(z=>z.enabled&&z.fx&&z.fx.intensity>0&&z.fx.fluid!=="none").length;
+ const fxItems=items?.filter(i=>ownsRenderItem(i,"localFx"))??null;
+ const fxDiagnostic={fluidZones,expected:wanted.localFx,observed:fxItems?.length??null};
  const missing=local?RENDER_TAGS.filter(tag=>wanted[tag]&&local[tag]===0):[];
  const anomalies=renderAnomalies(items,policy,render.frame.length+localWeatherGroups(zones.zones).length);
- return {invalid:unreadableEnvironmentRecords(meta).map(key=>key.slice(ENVIRONMENT_PREFIX.length)),total,environment,limit:ROOM_LIMIT_BYTES,nearLimit:total>=ROOM_LIMIT_BYTES*.8,wanted,missing,anomalies,
+ return {fxDiagnostic,invalid:unreadableEnvironmentRecords(meta).map(key=>key.slice(ENVIRONMENT_PREFIX.length)),total,environment,limit:ROOM_LIMIT_BYTES,nearLimit:total>=ROOM_LIMIT_BYTES*.8,wanted,missing,anomalies,
   zones:zones.zones.length,enabledZones:zones.zones.filter(z=>z.enabled).length,maxZones:MAX_ZONES,segments:zones.zones.reduce((n,z)=>n+zoneCost(z),0),maxSegments:MAX_SCENE_SEGMENTS,
   zoneBytes:jsonBytes(meta[ZONE_SCENE_KEY]),maxZoneBytes:ZONE_BYTES,
   lights:lights.lights.length,enabledLights:lights.lights.filter(l=>l.enabled).length,maxLights:MAX_LIGHTS,lightBytes:jsonBytes(meta[LIGHT_SCENE_KEY]),maxLightBytes:LIGHT_BYTES,

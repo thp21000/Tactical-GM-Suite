@@ -4655,5 +4655,12 @@
   "environment.zones.playViewHelp": "Editing outlines and handles are hidden in play view. Saved effects remain visible according to render settings.",
   "environment.zones.editingViewHelp": "Editing is active. Click Play view to remove guides without deleting effects. Unconfirmed drawings will be cancelled.",
   "environment.zones.editingBounds": "Show outlines while editing",
-  "environment.zones.playViewReady": "Play view enabled; render refresh requested. Use Owlbear's move tool for normal play."
+  "environment.zones.playViewReady": "Play view enabled; render refresh requested. Use Owlbear's move tool for normal play.",
+  "environment.diagnostics.fxHealth": "Fluid and local effect rendering",
+  "environment.diagnostics.fxFluidZones": "Zones with active fluid",
+  "environment.diagnostics.fxExpected": "FX effect expected",
+  "environment.diagnostics.fxObserved": "FX effects present",
+  "environment.diagnostics.fxHealthHelp": "An FX item does not guarantee its shader is visible. If no item exists while one is expected, check renderer errors. If an item exists but is invisible, the shader or Owlbear graphics engine may be responsible.",
+  "environment.diagnostics.fxRebuild": "Rebuild local rendering",
+  "environment.diagnostics.fxRefreshRequested": "Render rebuild requested. Refresh diagnostics to update counts."
 }

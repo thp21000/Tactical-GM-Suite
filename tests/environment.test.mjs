@@ -2280,3 +2280,24 @@ test("play view suppresses all editing outlines and identifies only owned local 
  }
  assert.equal(isZoneEditorGuide({type:"CURVE",layer:"CONTROL",metadata:{"other/outline":true}}),false);
 });
+
+import {fxSdkUniforms} from "../src/features/environment/fxSdkUniforms.ts";
+test("FX transport splits vec4 uniforms into SDK-supported vec3 and float without changing shader math",()=>{
+ const scene=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"water",flow:{p:[10,20,50,80],speeds:[100]},features:[{kind:"source",x:20,y:20,r:10,strength:65}],surface:{scale:100,waves:70,foam:40},appearance:{base:"#225e6c",highlight:"#91d7ce",crest:"#e6faff",depth:10,opacity:65},shore:{width:20,foam:35,slow:25}};
+ for(const quality of ["low","medium","high"])for(const reduced of [false,true]){
+  const raw=fxPlan(scene,null,quality,reduced),packed=fxSdkUniforms(raw.shader,raw.uniforms);
+  assert.doesNotMatch(packed.shader,/uniform\s+vec4\s/);
+  assert.ok(packed.uniforms.every(u=>typeof u.value==="number"||!("w" in u.value)));
+  for(const u of raw.uniforms){
+   if(typeof u.value!=="number"&&"w" in u.value){
+    assert.deepEqual(packed.uniforms.find(v=>v.name===u.name+"_rgb").value,{x:u.value.x,y:u.value.y,z:u.value.z});
+    assert.equal(packed.uniforms.find(v=>v.name===u.name+"_alpha").value,u.value.w);
+    assert.ok(packed.shader.includes("vec4 "+u.name+" = vec4("+u.name+"_rgb, "+u.name+"_alpha);"));
+   }
+  }
+  assert.match(packed.shader,/flowCoords0\(sampleCoord\)/);
+  assert.doesNotMatch(packed.shader,/scene\.eval/);
+ }
+ assert.throws(()=>fxSdkUniforms("uniform vec4 unexpected;",[]),/unsupported/);
+});

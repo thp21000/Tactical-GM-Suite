@@ -144,3 +144,6 @@ Tester palette centralisée FR/EN, 12 modes, cible nouvelle/existante/invalide, 
 
 ### Correctif 0.6.46
 Créer zone eau avec contours, fluide et parcours ; passer Vue jeu depuis palette ou mode neutre natif, ou choisir outil natif déplacement. Vérifier disparition des guides, conservation du rendu, aucune suppression de zone ou effet, annulation geste non validé, reprise édition, changement de mode, rechargement et rôle. Si eau reste plate ou absente sans guides, vérifier qualité, pause, intensité, vitesse et diagnostics FX séparément. Pas de recette réelle effectuée.
+
+### Correctif 0.6.47
+Tester zone eau simple puis avec preset, parcours, source et rocher, qualité basse/moyenne/haute, vue jeu et F5. Vérifier diagnostic FX attendu/observé, reconstruction explicite, disparition des repères mais maintien de l'eau. Si FX présent et invisible, examiner erreurs SkSL dans la console Owlbear ; aucun test réel effectué ici.

@@ -7,7 +7,7 @@ import {subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvent
 import {MODULE_IDS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
-import {reducedMotion} from "./environmentLocalSafety";
+import {reducedMotion,requestRenderRefresh} from "./environmentLocalSafety";
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import {environmentDiagnostics,RENDER_TAGS,type EnvironmentDiagnostic} from "./environmentDiagnosticsModel";
 import {EnvironmentRenderTelemetry} from "./EnvironmentRenderTelemetry";
@@ -47,6 +47,7 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
   <h2><Activity size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   <button type="button" disabled={busy||!obr.isAvailable||!obr.isReady} onClick={()=>void refresh()}><RefreshCw size={14}/>{tr(busy?"reading":"refresh")}</button>
   {status&&<p role="status">{tr(status)}</p>}
+  <button type="button" disabled={busy||!obr.isAvailable||!obr.isReady} onClick={()=>{if(requestRenderRefresh(OBR.room.id))setStatus("fxRefreshRequested");else setStatus("error");}}>{tr("fxRebuild")}</button>
   <EnvironmentRenderTelemetry obr={obr}/>
   <EnvironmentValidation obr={obr}/>
   <EnvironmentVisionValidation obr={obr}/>
@@ -62,6 +63,11 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
    {data.missing.length>0&&<p role="status">{t("environment.recovery.missing")} : {data.missing.map(tag=>t("environment.recovery."+tag)).join(", ")}. {t("environment.recovery.missingHelp")}</p>}
    {data.invalid.length>0&&<p role="alert">{tr("invalidRecords")} : {data.invalid.map(key=>tr("record."+key)).join(", ")}. {tr("invalidHelp")}</p>}
    {data.nearLimit&&<p role="status">{tr("nearLimit")}</p>}
+   <div className="env-item"><h3 className="env-subheading">{tr("fxHealth")}</h3><dl>
+    <dt>{tr("fxFluidZones")}</dt><dd>{fmt(data.fxDiagnostic.fluidZones)}</dd>
+    <dt>{tr("fxExpected")}</dt><dd>{tr(data.fxDiagnostic.expected?"yes":"no")}</dd>
+    <dt>{tr("fxObserved")}</dt><dd>{data.fxDiagnostic.observed===null?tr("unknown"):fmt(data.fxDiagnostic.observed)}</dd>
+   </dl><small>{tr("fxHealthHelp")}</small></div>
    <div className="env-item">
     <h3 className="env-subheading">{tr("renderHealth")}</h3>
     <small>{tr("renderHealthHelp")}</small>
