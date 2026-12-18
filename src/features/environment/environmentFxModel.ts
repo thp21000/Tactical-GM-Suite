@@ -24,6 +24,7 @@ export const defaultZoneFx=():ZoneFx=>({fluid:"none",filter:"none",intensity:60,
 export function isLiquid(kind:ZoneFx["fluid"]){return kind==="water"||kind==="pool"||kind==="waterfall"||kind==="lava"||kind==="ocean"||kind==="magicFluid";}
 export function supportsFlow(kind:ZoneFx["fluid"]){return kind==="water"||kind==="waterfall"||kind==="lava"||kind==="magicFluid";}
 export function isWeatherWater(kind:ZoneFx["fluid"]){return kind==="water"||kind==="pool"||kind==="waterfall"||kind==="ocean";}
+export function supportsWeatherResponse(kind:ZoneFx["fluid"]){return isWeatherWater(kind)||kind==="smoke";}
 export function surfaceDefaults(kind:ZoneFx["fluid"]):FluidSurface{
  switch(kind){
   case "water":return {scale:100,waves:55,foam:25};
@@ -41,7 +42,7 @@ export function parseZoneFx(value:unknown):ZoneFx|null{
  let filterStyle:ZoneFx["filterStyle"];
  if(value.filterStyle!==undefined){const s=value.filterStyle;if(value.filter==="none"||!record(s)||!validHex(s.color)||!int(s.opacity,0,100))return null;filterStyle={color:s.color,opacity:s.opacity};}
  if(value.filter==="custom"&&!filterStyle)return null;
- if(value.weatherResponse!==undefined&&(!isWeatherWater(value.fluid)||!int(value.weatherResponse,0,100)))return null;
+ if(value.weatherResponse!==undefined&&(!supportsWeatherResponse(value.fluid)||!int(value.weatherResponse,0,100)))return null;
  const features=value.features===undefined?undefined:parseFluidFeatures(value.features);
  if(features===null||features?.length&&!isLiquid(value.fluid))return null;
  const flow=value.flow===undefined?undefined:parseFlowPath(value.flow);

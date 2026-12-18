@@ -13,6 +13,7 @@ import {waterfallMaterialShader,waterfallImpactShader} from "./waterfallMaterial
 import {oceanMaterialShader} from "./oceanMaterialModel.ts";
 import {lavaMaterialShader} from "./lavaMaterialModel.ts";
 import {magicMaterialShader,magicSourcesShader} from "./magicMaterialModel.ts";
+import {smokeMaterialShader} from "./smokeMaterialModel.ts";
 import type {FlowPath} from "./fluidFlowModel.ts";
 import {fluidPolygonOffsets,polygonAreaRadius} from "./fluidPolygonModel.ts";
 import {parseFluidFeatures,rockTangent,type FluidFeature} from "./fluidFeatureModel.ts";
@@ -165,6 +166,16 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
  const fluidCode=active.map((z,i)=>{
   const kind=z.fx!.fluid;if(kind==="none")return "";
   const [a,b]=fluidColors[kind];
+  // Smoke uses a dedicated density/compositing path, not liquid surface controls.
+  if(kind==="smoke"&&quality!=="low")return `{float w=${weight(i,"fluid")}*fx${i}.x;
+   if(w>0.001){
+    vec2 dir=fx${i}.zw,p=coord/max(unit,1.0)*0.7;
+    p=vec2(dot(p,dir),dot(p,vec2(-dir.y,dir.x)));
+    float smokeTime=mod(time*fx${i}.y*0.35,16.0);
+    vec2 smokeLook=smokeMaterial(p,smokeTime,fx${i}.y*0.5);
+    float a=w*0.42*smokeLook.x;
+    outColor+=vec4(mix(${a},${b},smokeLook.y)*a,a);
+   }}`;
   const custom=z.fx!.appearance,water=realisticWater(z.fx!),fall=specializedFall(z.fx!),ocean=specializedOcean(z.fx!),lava=specializedLava(z.fx!),magic=specializedMagic(z.fx!);
   if(enhanced(z.fx!)){
    const motion=kind==="pool"?"vec2(0.12,0.07)":kind==="waterfall"?"vec2(2.0,0.0)":kind==="lava"?"vec2(0.24,0.0)":kind==="ocean"?"vec2(0.45,0.0)":kind==="magicFluid"?"vec2(0.38,0.16)":"vec2(1.0,0.0)";
@@ -271,6 +282,7 @@ ${active.some(z=>specializedOcean(z.fx!))?oceanMaterialShader():""}
 ${active.some(z=>specializedLava(z.fx!))?lavaMaterialShader():""}
 ${active.some(z=>specializedMagic(z.fx!))?magicMaterialShader():""}
 ${magicSources.join("\n")}
+${quality!=="low"&&active.some(z=>z.fx!.fluid==="smoke")?smokeMaterialShader(quality==="high"):""}
 half4 main(float2 coord){
  float clock=mod(time,1000.0);
  vec4 outColor=vec4(0.0);

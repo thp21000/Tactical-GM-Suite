@@ -1,4 +1,4 @@
-import {isWeatherWater,surfaceDefaults,type ZoneFx} from "./environmentFxModel.ts";
+import {supportsWeatherResponse,surfaceDefaults,type ZoneFx} from "./environmentFxModel.ts";
 import {weatherFrame} from "./weatherRenderFrame.ts";
 import {zoneWeatherProfile} from "./zoneWeatherModel.ts";
 import type {WeatherScene} from "./weatherSceneModel.ts";
@@ -17,8 +17,15 @@ export function fluidWeatherSignals(weather:WeatherScene){
  return {wind,precipitation:clamp(Math.max(rain,hail)/100,0,1),direction:windLayer?.angle??weather.direction};
 }
 export function weatherDrivenFluid(fx:ZoneFx,weather:WeatherScene):ZoneFx{
- if(!fx.weatherResponse||!isWeatherWater(fx.fluid))return fx;
+ if(!fx.weatherResponse||!supportsWeatherResponse(fx.fluid))return fx;
  const {wind,precipitation,direction}=fluidWeatherSignals(weather),response=fx.weatherResponse/100;
+ if(fx.fluid==="smoke"){
+  // No precipitation inference, no liquid controls and no change to shared
+  // intensity (which also weights filters and atmospheres).
+  if(wind===0)return fx;
+  const delta=direction===undefined?0:((direction-fx.direction+540)%360)-180;
+  return {...fx,direction:((Math.round(fx.direction+delta*wind*response)%360)+360)%360,speed:round(fx.speed+response*wind*80,200)};
+ }
  if(wind===0&&precipitation===0)return fx;
  const surface=fx.surface??surfaceDefaults(fx.fluid);
  // Artistic response, not hydrodynamics. Waterfall/river flow remains
@@ -34,7 +41,7 @@ export function weatherDrivenFluid(fx:ZoneFx,weather:WeatherScene):ZoneFx{
 }
 export function weatherDrivenZones(zones:ZoneScene,sceneWeather:WeatherScene):ZoneScene{
  return {...zones,zones:zones.zones.map(z=>{
-  if(!z.enabled||!z.fx?.weatherResponse||!isWeatherWater(z.fx.fluid))return z;
+  if(!z.enabled||!z.fx?.weatherResponse||!supportsWeatherResponse(z.fx.fluid))return z;
   // Own explicit local weather overrides scene weather; a separate
   // overlapping zone is not a per-pixel weather map for this fluid.
   const weather=z.weather==="inherit"?sceneWeather:zoneWeatherProfile(z);

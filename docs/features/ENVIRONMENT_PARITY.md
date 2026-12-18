@@ -192,3 +192,6 @@ Tester lave nue et preset molten, tracé avec ramifications/largeurs, vitesse et
 
 ### Phase 19E.5 — 0.6.63
 Tester liquide magique sans source, puis sources multiples à différents rayons/intensités/cadences (dont zéro), couleurs arcane/toxique, tracé et branches, masque/rocher, agitation et lueur, qualité basse/moyenne/haute, mouvement réduit, F5 et plusieurs clients. Vortex visuels et bornés, pas de déplacement de tokens ni lumière réelle ; recette SDK/GPU non effectuée.
+
+### Phase 19E.6 — 0.6.64
+Comparer fumée basse/moyenne/haute, direction, vitesse, intensité, suivi du vent (zone héritée, abritée, météo locale), vitesse nulle et mouvement réduit, superposition filtre/atmosphère, masque, F5 et plusieurs clients. Vérifier visuellement que Smoke & Spectre et la vision restent indépendants. Aucun test GPU/SDK réel effectué. Suite 19F.

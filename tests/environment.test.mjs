@@ -3022,3 +3022,67 @@ test("magic shader preserves masks, travel coordinates, source controls and redu
  scene.zones[0].fx={...defaultZoneFx(),fluid:"water"};
  assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/magicMaterial|magicVortex/);
 });
+
+import {smokeMaterialSample,smokeMaterialShader} from "../src/features/environment/smokeMaterialModel.ts";
+import {supportsWeatherResponse} from "../src/features/environment/environmentFxModel.ts";
+test("smoke density is bounded and periodic across coordinates and time, with quality tiers",()=>{
+ let animated=0,distinct=0;
+ for(let i=0;i<100;i++){
+  const p={x:i*.137,y:i*.29};
+  for(const high of [false,true]){
+   const a=smokeMaterialSample(p,2.25,.7,high),b=smokeMaterialSample({x:p.x+16,y:p.y-16},18.25,.7,high);
+   for(const key of ["density","shade"]){
+    assert.ok(Number.isFinite(a[key])&&a[key]>=0&&a[key]<=1);assert.ok(Math.abs(a[key]-b[key])<1e-8);
+   }
+   assert.ok(smokeMaterialSample(p,2.25,1,high).density<=.6+1e-10);
+   if(Math.abs(a.density-smokeMaterialSample(p,3.25,.7,high).density)>1e-5)animated++;
+  }
+  if(Math.abs(smokeMaterialSample(p,2.25,.7,true).density-smokeMaterialSample(p,2.25,.7,false).density)>1e-5)distinct++;
+ }
+ assert.ok(animated>0&&distinct>0);
+ assert.equal(smokeMaterialSample({x:NaN,y:0},0,1,true),null);
+ assert.doesNotMatch(smokeMaterialShader(false),/q\*4.0/);
+ assert.match(smokeMaterialShader(true),/q\*4.0/);
+});
+test("smoke wind response reuses the saved weather option, respects local shelter and does not change intensity",()=>{
+ const base={...defaultZoneFx(),fluid:"smoke",direction:350,speed:50,weatherResponse:100};
+ assert.equal(supportsWeatherResponse("smoke"),true);
+ assert.equal(supportsWeatherResponse("lava"),false);
+ assert.deepEqual(parseZoneFx(base),base);
+ assert.equal(parseZoneFx({...base,weatherResponse:101}),null);
+ assert.equal(parseZoneFx({...base,surface:surfaceDefaults("water")}),null);
+ const storm={v:1,kinds:["wind"],intensity:100,wind:150,direction:10};
+ const changed=weatherDrivenFluid(base,storm);
+ assert.equal(changed.direction,10);assert.equal(changed.speed,130);assert.equal(changed.intensity,base.intensity);
+ assert.equal(changed.surface,undefined);assert.equal(base.speed,50);
+ assert.equal(weatherDrivenFluid(base,{v:1,kinds:["rain"],intensity:100}),base);
+ const scene=createZone(emptyZones(),"z","Smoke",{k:"rect",x:0,y:0,w:300,h:300});
+ scene.zones[0].fx=base;
+ assert.deepEqual(weatherDrivenZones(scene,storm),scene);
+ scene.zones[0].weather="inherit";
+ assert.deepEqual(weatherDrivenZones(scene,storm).zones[0].fx,changed);
+ assert.deepEqual(parseZones(scene),scene);
+});
+test("smoke shader has dedicated density without liquid uniforms, preserves mask and low quality",()=>{
+ const scene=createZone(emptyZones(),"z","Smoke",{k:"rect",x:0,y:0,w:300,h:300});
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"smoke",weatherResponse:100};
+ for(const quality of ["medium","high"]){
+  const plan=fxPlan(scene,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/vec2 smokeMaterial\(/);
+  assert.match(packed.shader,/float a=w\*0.42\*smokeLook.x/);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.doesNotMatch(packed.shader,/surface0|scene\.eval|uniform shader|uniform vec4/);
+  assert.equal(plan.uniforms.length,1);
+  assert.equal(fxPlan(scene,null,quality,true).uniforms[0].value.y,0);
+  const weather={v:1,kinds:["wind"],intensity:100,wind:150,direction:180};
+  scene.zones[0].weather="inherit";
+  const driven=fxPlan(weatherDrivenZones(scene,weather),null,quality,false);
+  assert.equal(plan.shader,driven.shader);
+  assert.notDeepEqual(plan.uniforms,driven.uniforms);
+ }
+ const low=fxPlan(scene,null,"low",false);
+ assert.doesNotMatch(low.shader,/smokeMaterial|smokeNoise/);
+ assert.match(low.shader,/float q=smoothstep\(0.18,0.85,n\)/);
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"water"};
+ assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/smokeMaterial|smokeNoise/);
+});
