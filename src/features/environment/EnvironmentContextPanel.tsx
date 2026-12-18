@@ -1,3 +1,4 @@
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {Workflow,Save} from "lucide-react";
 import {EVENT_PRESETS,validateEventSteps} from "./eventPresets";
 import {eventLibraryKey,parseEventLibrary,type PersonalEvent} from "./eventLibraryModel";
@@ -53,6 +54,7 @@ export function EnvironmentContextPanel({obr,gm}:{obr:ObrReadyState;gm:boolean})
   catch{if(current())setStatus("error");}finally{lock.current=false;setBusy(false);}
  };
  const choices=[...EVENT_PRESETS.map(p=>({id:"builtin/"+p.id,label:t("environment.fx.eventPreset."+p.id),value:JSON.stringify(p.steps)})),...personal.map(p=>({id:"personal/"+p.id,label:p.name,value:JSON.stringify(p.steps)}))];
+ useEnvironmentDraft(gm&&ready&&JSON.stringify([slots,events,tavernId])!==JSON.stringify([config?.slots??{},config?.events??{},config?.tavernId??""]),busy);
  return <section className="core-ws-surface core-ws-section">
   <h2><Workflow size={16} aria-hidden="true"/>{tr("title")}</h2><p role="status">{active?tr("active")+" : "+tr(active.slot):tr("base")}</p>
   {active&&<small>{tr("baseSettings")}</small>}

@@ -1,3 +1,4 @@
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentWeatherPicker} from "./EnvironmentWeatherPicker";
 import {EnvironmentWeatherEffectEditor} from "./EnvironmentWeatherEffectEditor";
 import {keepOverrides,type EffectSettings} from "./weatherEffectSettings";
@@ -54,6 +55,7 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
    if(current()){saved.current=JSON.stringify(value);setDraft(value);setStatus("saved");}
   }catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
+ useEnvironmentDraft(gm&&ready&&!!saved.current&&JSON.stringify(draft)!==saved.current,busy);
  return <section className="core-ws-surface core-ws-section">
   <h2><CloudRain size={16} aria-hidden="true"/>{t("environment.render.title")}</h2>
   {gm&&<>{!ready?<p role="status">{t("environment.render.noScene")}</p>:<>

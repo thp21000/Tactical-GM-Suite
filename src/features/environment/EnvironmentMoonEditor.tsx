@@ -1,3 +1,4 @@
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {useEffect,useState} from "react";
 import {useI18n} from "../../i18n";
 import {MOON_LIGHT_PRESETS,moonPreset} from "./solarPresets";
@@ -19,13 +20,15 @@ export function EnvironmentMoonEditor({state,preview,busy,save}:{state:SolarScen
  const time=preview?preview.climate.hour*60+preview.climate.minute:NaN;
  const patch=(change:Partial<MoonProfile>)=>setDraft(old=>({...old,...change}));
  const remove=(id:string)=>void save(old=>{if(old.moonProfiles===undefined)return null;const moonProfiles=updateMoonProfiles(old.moonProfiles,id,null);return moonProfiles?{...old,moonProfiles}:null;});
+ const dirty=enabled&&!!id&&JSON.stringify(draft)!==source;
+ useEnvironmentDraft(dirty,busy);
  return <EnvironmentDisclosure label={tr("title")}>
   <p>{tr("help")}</p>
   <label><input type="checkbox" checked={enabled} disabled={busy} onChange={e=>{const on=e.target.checked;if(!on&&profiles.length&&!window.confirm(tr("confirmDisable")))return;void save(old=>({...old,moonProfiles:on?old.moonProfiles??[]:undefined}));}}/> {tr("enable")}</label>
   {!state.moons&&<small>{tr("disabled")}</small>}
   {enabled&&<>
    {!preview?.moons?<p>{tr("unavailable")}</p>:!moons.length?<p>{tr("empty")}</p>:<>
-    <label>{tr("select")} <select value={id} onChange={e=>setSelected(e.target.value)}>{moons.map(m=><option key={m.id} value={m.id}>{m.name} — {m.illumination}%</option>)}</select></label>
+    <label>{tr("select")} <select value={id} onChange={e=>{if(!dirty||window.confirm(t("environment.ui.discardNavigation")))setSelected(e.target.value);}}>{moons.map(m=><option key={m.id} value={m.id}>{m.name} — {m.illumination}%</option>)}</select></label>
     {current&&<p>{tr("phaseIllumination")} : {current.illumination}% · {tr("windowFactor")} : {Math.round(moonWindowFactor(draft.window,time)*100)}%</p>}
     <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("contributes")}</label>
     <label>{tr("preset")} <select value="" onChange={e=>{const p=moonPreset(e.target.value,draft);if(p)setDraft(p);}}><option value="">{tr("choosePreset")}</option>{MOON_LIGHT_PRESETS.map(p=><option key={p.id} value={p.id}>{tr("preset."+p.id)}</option>)}</select></label>

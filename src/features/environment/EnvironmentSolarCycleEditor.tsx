@@ -1,3 +1,4 @@
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {useEffect,useState} from "react";
 import {useI18n} from "../../i18n";
 import {EnvironmentSolarChart} from "./EnvironmentSolarChart";
@@ -22,9 +23,11 @@ export function EnvironmentSolarCycleEditor({state,preview,busy,save}:{state:Sol
  const store=()=>{if(!valid||!scopeValid)return;void save(old=>{const cycles=updateSolarCycles(old.cycles??[],scope,valid);return cycles?{...old,cycles}:null;});};
  const remove=(target:Pick<SolarCycleProfile,"seasonId"|"biomeId">)=>void save(old=>{const cycles=updateSolarCycles(old.cycles??[],target,null);return cycles?{...old,cycles:cycles.length?cycles:undefined}:null;});
  const label=(p:Pick<SolarCycleProfile,"seasonId"|"biomeId">)=>[p.seasonId?tr("season")+": "+(p.seasonId===season?preview?.season??p.seasonId:p.seasonId):"",p.biomeId?tr("biome")+": "+(p.biomeId===biome?preview?.biome??p.biomeId:p.biomeId):""].filter(Boolean).join(" · ")||tr("default");
+ const dirty=JSON.stringify(draft)!==source;
+ useEnvironmentDraft(dirty,busy);
  return <EnvironmentDisclosure label={tr("title")}>
   <p>{tr("help")}</p>
-  <label>{tr("scope")} <select value={scopeMode} disabled={busy} onChange={e=>setScopeMode(e.target.value)}>
+  <label>{tr("scope")} <select value={scopeMode} disabled={busy} onChange={e=>{if(!dirty||window.confirm(t("environment.ui.discardNavigation")))setScopeMode(e.target.value);}}>
    <option value="default">{tr("default")}</option><option value="season" disabled={!season}>{tr("season")} — {preview?.season??"—"}</option><option value="biome" disabled={!biome}>{tr("biome")} — {preview?.biome??"—"}</option><option value="both" disabled={!season||!biome}>{tr("both")}</option>
   </select></label>
   <small>{tr(exact?"custom":"inherited")}</small>

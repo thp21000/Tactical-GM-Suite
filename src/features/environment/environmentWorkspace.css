@@ -152,3 +152,10 @@
 .environment-ws .env-grade-control{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end}
 .environment-ws .env-grade-control label{display:grid;gap:4px;min-width:0}
 .environment-ws .env-grade-control button{padding:5px;min-width:28px}
+
+/* Final navigation and keyboard ergonomics. */
+.environment-ws .env-draft-notice{display:flex;align-items:center;gap:7px;min-width:0;padding:7px 9px;border:1px solid var(--tgm-obr-border);border-left:3px solid var(--tgm-obr-accent);border-radius:var(--tgm-ui-radius-sm);background:var(--tgm-ui-glass-soft);font-size:12px;overflow-wrap:anywhere}
+.environment-ws .env-draft-notice svg{flex:none;color:var(--tgm-obr-accent)}
+.environment-ws button:focus-visible{outline:2px solid var(--tgm-obr-accent);outline-offset:2px}
+.environment-ws .env-editor-actions button{min-height:36px}
+@media(max-width:290px){.environment-ws .env-field-pair,.environment-ws .env-editor-actions,.environment-ws .env-grade-tabs{grid-template-columns:minmax(0,1fr)}}

@@ -1,6 +1,8 @@
 import {CloudSun,Map,Eye,Library,Settings2,CalendarDays,ArrowRight,CloudRain,Sun,Sparkles,Layers,Lightbulb,Workflow,Monitor,Shield,Activity,LayoutDashboard,Clock,Wind,Thermometer,type LucideIcon} from "lucide-react";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {useRememberedChoice} from "../../shared/hooks/useRememberedUi";
+import {AlertTriangle,Save} from "lucide-react";
+import {EnvironmentDraftContext,useEnvironmentDraftRegistry} from "./EnvironmentDraftGuard";
 import {EnvironmentOverview} from "./EnvironmentOverview";
 import {EnvironmentDiagnostics} from "./EnvironmentDiagnostics";
 import {EnvironmentLocalSettings} from "./EnvironmentLocalSettings";
@@ -41,9 +43,12 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const {moduleStates,gameSystem}=useAppPreferences();
  const enabled=moduleStates[MODULE_IDS.CALENDAR]===true;
  const [gm,setGm]=useState(!obr.isAvailable),[roleKnown,setRoleKnown]=useState(!obr.isAvailable);
- const [savedView,setView]=useRememberedChoice<View>("environment/view","scene",VIEWS);
+ const [savedView,rememberView]=useRememberedChoice<View>("environment/view","scene",VIEWS);
+ const [chosenView,setChosenView]=useState(savedView);
+ const setView=(next:View)=>{setChosenView(next);rememberView(next);};
+ const drafts=useEnvironmentDraftRegistry();
  const views:readonly View[]=gm?VIEWS:VIEWS.filter(v=>v==="scene"||v==="vision"||v==="settings");
- const view=views.includes(savedView)?savedView:"scene";
+ const view=views.includes(chosenView)?chosenView:"scene";
  const [sceneView,setSceneView]=useState<typeof SCENE_VIEWS[number]>("overview");
  const [mapView,setMapView]=useState<typeof MAP_VIEWS[number]>("zones");
  const [ambienceView,setAmbienceView]=useState<typeof AMBIENCE_VIEWS[number]>("presets");
@@ -51,6 +56,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const activeSceneView=gm?sceneView:"overview",activeSettingsView=gm?settingsView:settingsView==="diagnostic"?"display":settingsView;
  const subView=view==="scene"?activeSceneView:view==="map"?mapView:view==="ambiences"?ambienceView:view==="settings"?activeSettingsView:"profiles";
  const tr=(key:string)=>t("environment.ui."+key);
+ const navigate=(same:boolean,change:()=>void)=>{if(same)return;const decision=drafts.current();if(decision==="busy")return;if(decision==="confirm"&&!window.confirm(tr("discardNavigation")))return;change();};
  const subItems=<T extends keyof typeof SUB_ICONS,>(items:readonly T[])=>items.map(id=>{const Icon:LucideIcon=SUB_ICONS[id];return {id,label:tr("nav."+id),icon:<Icon size={16}/>};});
  const [preview,setPreview]=useState<ClimatePreview|null>(null);
  const [status,setStatus]=useState("loading");
@@ -85,18 +91,20 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const result=evaluateVision({system:gameSystem,sense:activeSense,light,distance,range,blocked:wall,blinded:blind,magicalDarkness:magical});
  const clock=preview?String(preview.climate.hour).padStart(2,"0")+":"+String(preview.climate.minute).padStart(2,"0"):"";
  const unknown=t("environment.unknown");
- return <div className="core-ws environment-ws" data-ui-scroll-view={view+"-"+subView}>
+ return <EnvironmentDraftContext.Provider value={drafts.register}><div className="core-ws environment-ws" data-ui-scroll-view={view+"-"+subView}>
   <header className="core-ws-heading"><div><h1>{t("dashboard.nav.environment")}</h1><p>{t("environment.ui.subtitle")}</p></div><CloudSun size={22} aria-hidden="true"/></header>
   {!roleKnown?<p role="status">{t("environment.loading")}</p>:<>
-   <SectionTabs<View> className="env-tabs" label={t("environment.ui.sections")} value={view} items={views.map(id=>{const Icon=TAB_ICONS[id];return {id,label:t("environment.ui."+id),icon:<Icon size={15}/>};})} onChange={setView}/>
+   <SectionTabs<View> className="env-tabs" label={t("environment.ui.sections")} value={view} items={views.map(id=>{const Icon=TAB_ICONS[id];return {id,label:t("environment.ui."+id),icon:<Icon size={15}/>};})} onChange={id=>navigate(id===view,()=>setView(id))}/>
+   {gm&&drafts.decision!=="allow"&&<p className="env-draft-notice" role="status">{drafts.decision==="busy"?<Save size={15} aria-hidden="true"/>:<AlertTriangle size={15} aria-hidden="true"/>}{tr(drafts.decision==="busy"?"savingNavigation":"unsavedNavigation")}</p>}
    {view==="scene"&&<>
-    {gm&&<SectionTabs className="env-subtabs" label={tr("scene")} value={activeSceneView} items={subItems(SCENE_VIEWS)} onChange={setSceneView}/>}
+    {gm&&<SectionTabs className="env-subtabs" label={tr("scene")} value={activeSceneView} items={subItems(SCENE_VIEWS)} onChange={id=>navigate(id===activeSceneView,()=>setSceneView(id))}/>}
     {activeSceneView==="overview"&&<>
      <EnvironmentOverview obr={obr} gm={gm}/>
      {gm&&<>
       <section className="env-shortcuts" aria-label={tr("quickActions")}>
-       {([["weather",CloudRain],["solar",Sun],["events",Sparkles],["presets",Library]] as const).map(([id,Icon])=><button type="button" className="core-ws-tool" key={id} onClick={()=>{if(id==="presets"){setAmbienceView("presets");setView("ambiences");}else setSceneView(id);}}><span className="core-ws-tool-icon"><Icon size={20}/></span><span className="core-ws-tool-copy"><strong>{tr("nav."+id)}</strong><small>{tr("quick."+id)}</small></span><ArrowRight size={14} className="core-ws-arrow"/></button>)}
+       {([["weather",CloudRain],["solar",Sun],["events",Sparkles],["presets",Library]] as const).map(([id,Icon])=><button type="button" className="core-ws-tool" key={id} onClick={()=>navigate(false,()=>{if(id==="presets"){setAmbienceView("presets");setView("ambiences");}else setSceneView(id);})}><span className="core-ws-tool-icon"><Icon size={20}/></span><span className="core-ws-tool-copy"><strong>{tr("nav."+id)}</strong><small>{tr("quick."+id)}</small></span><ArrowRight size={14} className="core-ws-arrow"/></button>)}
       </section>
+      <EnvironmentDisclosure label={tr("quickMore")}><section className="env-shortcuts" aria-label={tr("quickMore")}>{([["zones",Layers],["lights",Lightbulb],["vision",Eye],["diagnostic",Activity]] as const).map(([id,Icon])=><button type="button" className="core-ws-tool" key={id} onClick={()=>navigate(false,()=>{if(id==="zones"||id==="lights"){setMapView(id);setView("map");}else if(id==="vision")setView("vision");else{setSettingsView("diagnostic");setView("settings");}})}><span className="core-ws-tool-icon"><Icon size={20}/></span><span className="core-ws-tool-copy"><strong>{id==="vision"?tr("vision"):tr("nav."+id)}</strong><small>{tr("quick."+id)}</small></span></button>)}</section></EnvironmentDisclosure>
       <section className="core-ws-surface core-ws-section env-calendar-card">
        <h2><CalendarDays size={16}/>{t("environment.calendar")}</h2>
        {!enabled?<p>{t("environment.disabled")}</p>:!preview||!derived?<p role="status">{t("environment."+status)}</p>:<>
@@ -115,7 +123,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
     {gm&&activeSceneView==="events"&&<EnvironmentFxPanel obr={obr} gm={gm} calendarEnabled={enabled} preview={preview}/>}
    </>}
    {view==="map"&&gm&&<>
-    <SectionTabs className="env-subtabs" label={tr("map")} value={mapView} items={subItems(MAP_VIEWS)} onChange={setMapView}/>
+    <SectionTabs className="env-subtabs" label={tr("map")} value={mapView} items={subItems(MAP_VIEWS)} onChange={id=>navigate(id===mapView,()=>setMapView(id))}/>
     {mapView==="zones"?<EnvironmentZonesPanel obr={obr}/>:<EnvironmentLightsPanel obr={obr} system={gameSystem}/>}
    </>}
    {view==="vision"&&<>
@@ -134,16 +142,16 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
   </EnvironmentDisclosure></section>}
    </>}
    {view==="ambiences"&&gm&&<>
-    <SectionTabs className="env-subtabs" label={tr("ambiences")} value={ambienceView} items={subItems(AMBIENCE_VIEWS)} onChange={setAmbienceView}/>
+    <SectionTabs className="env-subtabs" label={tr("ambiences")} value={ambienceView} items={subItems(AMBIENCE_VIEWS)} onChange={id=>navigate(id===ambienceView,()=>setAmbienceView(id))}/>
     {ambienceView==="presets"?<EnvironmentAmbiencePanel obr={obr} calendarEnabled={enabled}/>:<EnvironmentContextPanel obr={obr} gm={gm}/>}
    </>}
    {view==="settings"&&<>
-    <SectionTabs className="env-subtabs" label={tr("settings")} value={activeSettingsView} items={subItems(gm?SETTINGS_VIEWS:SETTINGS_VIEWS.filter(id=>id!=="diagnostic"))} onChange={setSettingsView}/>
+    <SectionTabs className="env-subtabs" label={tr("settings")} value={activeSettingsView} items={subItems(gm?SETTINGS_VIEWS:SETTINGS_VIEWS.filter(id=>id!=="diagnostic"))} onChange={id=>navigate(id===activeSettingsView,()=>setSettingsView(id))}/>
     {activeSettingsView==="display"&&<EnvironmentLocalSettings/>}
     {activeSettingsView==="compatibility"&&<EnvironmentFogCompatibility obr={obr} gm={gm}/>}
     {gm&&activeSettingsView==="diagnostic"&&<EnvironmentDiagnostics obr={obr}/>}
    </>}
-   {gm&&<p className="env-footer-note">{t("environment.ui.saveBeforeTab")}</p>}
+   {gm&&<p className="env-footer-note">{tr("draftScope")}</p>}
   </>}
- </div>;
+ </div></EnvironmentDraftContext.Provider>;
 }

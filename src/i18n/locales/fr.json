@@ -4459,5 +4459,14 @@
   "environment.diagnostics.record.zones": "Zones",
   "environment.diagnostics.record.lights": "Lumières",
   "environment.diagnostics.record.fogCompatibility": "Protection du brouillard",
-  "environment.diagnostics.record.eventSchedule": "Programmation des événements"
+  "environment.diagnostics.record.eventSchedule": "Programmation des événements",
+  "environment.ui.discardNavigation": "Quitter cette configuration et abandonner les modifications non enregistrées ?",
+  "environment.ui.savingNavigation": "Enregistrement en cours — navigation temporairement bloquée.",
+  "environment.ui.unsavedNavigation": "Modifications non enregistrées. Enregistrez avant de quitter.",
+  "environment.ui.draftScope": "Protection des brouillons dans les sections Environnement. Un changement de scène, de rôle ou la fermeture du module peut toujours les effacer.",
+  "environment.ui.quickMore": "Accès rapides — carte, vision et diagnostic",
+  "environment.ui.quick.zones": "Configurer les zones et fluides",
+  "environment.ui.quick.lights": "Sources et éclairages",
+  "environment.ui.quick.vision": "Profils et perception",
+  "environment.ui.quick.diagnostic": "Sécurité et état du rendu"
 }

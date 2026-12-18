@@ -1,3 +1,4 @@
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {Sun,Check,CalendarDays,Moon,Sunrise,Sunset} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
@@ -63,6 +64,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
  const manual=()=>void save(old=>{const {owner,grade,...rest}=old;return {...rest,mode:"manual",minute};});
  const off=()=>void save(old=>{const {owner,grade,...rest}=old;return {...rest,mode:"off"};});
  const profile=()=>{if(!updateSolarHours(state,id,{sunrise:rise,sunset:fall})){setStatus("invalid");return;}void save(old=>updateSolarHours(old,id,{sunrise:rise,sunset:fall}));};
+ useEnvironmentDraft(gm&&ready&&(minute!==state.minute||rise!==hours.sunrise||fall!==hours.sunset||JSON.stringify(colorOn?parseColorGrade(colorDraft)??colorDraft:null)!==colorKey),busy);
  const grade=state.mode==="off"?null:state.mode==="manual"?deriveSolar(state):state.grade??null;
  return <section className="core-ws-surface core-ws-section">
   <h2><Sun size={16} aria-hidden="true"/>{t("environment.solar.title")}</h2>

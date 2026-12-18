@@ -1,3 +1,4 @@
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentFluidFeatures} from "./EnvironmentFluidFeatures";
 import {EditorTabs,EditorGroup,EditorActions} from "./EnvironmentEditorUi";
 import {EnvironmentWeatherPicker} from "./EnvironmentWeatherPicker";
@@ -80,6 +81,9 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
   }catch{if(current())setStatus("failed");}
  };
  const toggleOutline=(checked:boolean)=>{try{localStorage.setItem(LOCAL_ZONE_OUTLINES,checked?"1":"0");setOutlines(checked);}catch{setStatus("failed");}};
+ const dirty=!!draft&&!!editBase.current&&JSON.stringify(draft)!==JSON.stringify(editBase.current);
+ useEnvironmentDraft(dirty,busy);
+ const cancelEdit=()=>{if(busy||dirty&&!window.confirm(t("environment.ui.discardNavigation")))return;editBase.current=null;setDraft(null);};
  return <section className="core-ws-surface core-ws-section">
   <h2><Layers size={19} aria-hidden="true"/>{tr("title")}</h2>
   {!draft&&<p>{tr("help")}</p>}
@@ -88,7 +92,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
    {!draft&&<><div className="env-item"><strong>{tr("drawTarget")}</strong><label>{tr("drawTarget")}<select value={tool.target} onChange={e=>changeTool({target:e.target.value})}><option value="">{tr("newZone")}</option>{state.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{tool.target&&!state.zones.some(z=>z.id===tool.target)&&<option value={tool.target}>{tr("missingTarget")}</option>}</select></label><label><input type="checkbox" checked={tool.erase} disabled={!tool.target} onChange={e=>changeTool({erase:e.target.checked})}/>{tr("erase")}</label><label>{tr("brushRadius")} ({tool.radius} {t("environment.lights.grid")})<input type="range" min={.1} max={4} step={.1} value={tool.radius} onChange={e=>changeTool({radius:e.target.valueAsNumber})}/></label><button type="button" className="env-primary" disabled={busy} onClick={()=>void openTool()}><MousePointer2 size={14}/>{tr("openTool")}</button><small>{tr("drawHelp")}</small></div>
    <EnvironmentDisclosure label={t("environment.ui.details")}><small>{tr("weatherGroups")} : {localWeatherGroups(state.zones).length}/{MAX_LOCAL_WEATHER_GROUPS}</small></EnvironmentDisclosure>
    {!state.zones.length&&<p>{tr("empty")}</p>}</>}
-   {draft&&!state.zones.some(z=>z.id===draft.id)&&<div className="env-item"><p role="status">{tr("conflict")}</p><button type="button" onClick={()=>{editBase.current=null;setDraft(null);}}>{t("environment.editor.back")}</button></div>}
+   {draft&&!state.zones.some(z=>z.id===draft.id)&&<div className="env-item"><p role="status">{tr("conflict")}</p><button type="button" onClick={cancelEdit}>{t("environment.editor.back")}</button></div>}
    {state.zones.map((zone,i)=>draft&&draft.id!==zone.id?null:<div key={zone.id} className="env-item" data-editing={draft?.id===zone.id}>
     <div className="env-item-heading"><strong><Layers size={17} aria-hidden="true"/>{i+1}. {zone.name}</strong><small>{tr(zone.weather)} · {tr(zone.light)}{zone.enabled?"":" · "+t("environment.solar.off")}{zone.darkness==="block"?" · "+tr("magicBlock"):zone.darkness==="clear"?" · "+tr("magicClear"):""}{zone.fx?.fluid&&zone.fx.fluid!=="none"?" · "+fxLabel(zone.fx.fluid):""}{zone.fx?.filter&&zone.fx.filter!=="none"?" · "+fxLabel(zone.fx.filter):""}</small></div>
     {draft?.id===zone.id?<>
@@ -188,7 +192,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
       {operation>0&&draft.operations?.[operation-1]&&<><label>{tr("feather")}<input type="number" min={0} max={200} value={draft.operations[operation-1].feather??draft.feather} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n))patch({operations:draft.operations!.map((op,i)=>i===operation-1?{...op,feather:n}:op)});}}/></label><button type="button" className="core-ws-danger" onClick={()=>{patch({operations:draft.operations!.filter((_,i)=>i!==operation-1)});setOperation(0);}}>{tr("removeOperation")}</button></>}
       {zoneOperations(draft)[operation]?.shape.k==="poly"&&(()=>{const shape=zoneOperations(draft)[operation].shape;if(shape.k!=="poly")return null;return <div className="env-item">{Array.from({length:shape.p.length/2},(_,i)=><div className="core-ws-actions" key={i}><small>{i+1}</small>{([0,1] as const).map(axis=><label key={axis}>{axis===0?"X":"Y"}<input type="number" step={.1} value={shape.p[i*2+axis]} onChange={e=>{const n=e.target.valueAsNumber;if(!Number.isFinite(n))return;const p=[...shape.p];p[i*2+axis]=n;const updated={k:"poly" as const,p};if(operation===0)patch({shape:updated});else patch({operations:draft.operations!.map((op,j)=>j===operation-1?{...op,shape:updated}:op)});}}/></label>)}</div>)}</div>;})()}
      </EditorGroup>
-     <EditorActions busy={busy} onSave={commit} onCancel={()=>{editBase.current=null;setDraft(null);}}/>
+     <EditorActions busy={busy} onSave={commit} onCancel={cancelEdit}/>
     </>:<div className="core-ws-actions">
      <button type="button" disabled={busy} onClick={()=>void openTool(zone.id)}><MousePointer2 size={14}/>{tr("drawHere")}</button>
      <button type="button" disabled={busy} onClick={()=>{editBase.current=zone;setOperation(0);setEditorTab("general");setDraft({...zone});setStatus("");}}><Pencil size={14}/>{t("environment.lights.edit")}</button>

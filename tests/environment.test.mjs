@@ -1887,3 +1887,12 @@ test("context deadline does not rearm on unrelated updates and cancels supersede
  timer.update(3000);const work=[...pending.keys()][0];pending.delete(work);work();assert.equal(runs,1);
  timer.update(null);assert.equal(pending.size,0);
 });
+
+import {draftNavigationDecision} from "../src/features/environment/environmentDraftModel.ts";
+test("environment navigation distinguishes clean drafts, unsaved changes and active writes",()=>{
+ assert.equal(draftNavigationDecision([]),"allow");
+ assert.equal(draftNavigationDecision([{dirty:false,busy:false}]),"allow");
+ assert.equal(draftNavigationDecision([{dirty:true,busy:false},{dirty:false,busy:false}]),"confirm");
+ assert.equal(draftNavigationDecision([{dirty:true,busy:false},{dirty:false,busy:true}]),"busy");
+ assert.equal(draftNavigationDecision([{dirty:true,busy:true}],true),"allow");
+});

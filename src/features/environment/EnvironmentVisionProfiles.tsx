@@ -1,3 +1,4 @@
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {Eye,Save,MousePointer2,Sun,Moon,EyeOff,Stars,UserRound} from "lucide-react";
 import {EnvironmentVisionComparison} from "./EnvironmentVisionComparison";
 import {EnvironmentConditionMonitor} from "./EnvironmentConditionMonitor";
@@ -117,6 +118,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const patchField=(p:Partial<VisionField>)=>setDraft(old=>old?{...old,field:{angle:360,offset:0,...old.field,...p}}:null);
  const patchTemporary=(p:Partial<TemporaryVision>)=>setDraft(old=>old?.temporary?{...old,temporary:{...old.temporary,...p}}:old);
  const conditionLabels=(ids:string[])=>ids.length?ids.map(id=>tr("conditions."+id)).join(", "):tr("noConditions");
+ useEnvironmentDraft(gm&&(!!draft&&!!editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)||savedAmbient!==undefined&&ambientDraft!==savedAmbient),busy);
  return <section className="core-ws-surface core-ws-section">
   <h2><Eye size={16} aria-hidden="true"/>{tr("title")}</h2>
   {!gm?<><p>{tr("own")}</p>{!snapshot?<p role="status">{t("environment.loading")}</p>:!playerTokens.length?<p>{tr("noOwn")}</p>:<>

@@ -4459,5 +4459,14 @@
   "environment.diagnostics.record.zones": "Zones",
   "environment.diagnostics.record.lights": "Lights",
   "environment.diagnostics.record.fogCompatibility": "Fog protection",
-  "environment.diagnostics.record.eventSchedule": "Event schedule"
+  "environment.diagnostics.record.eventSchedule": "Event schedule",
+  "environment.ui.discardNavigation": "Leave this configuration and discard unsaved changes?",
+  "environment.ui.savingNavigation": "Saving — navigation temporarily blocked.",
+  "environment.ui.unsavedNavigation": "Unsaved changes. Save before leaving.",
+  "environment.ui.draftScope": "Draft protection within Environment sections. Changing scene, role or closing the module may still discard drafts.",
+  "environment.ui.quickMore": "Quick access — map, vision and diagnostics",
+  "environment.ui.quick.zones": "Configure zones and fluids",
+  "environment.ui.quick.lights": "Light sources and lighting",
+  "environment.ui.quick.vision": "Profiles and perception",
+  "environment.ui.quick.diagnostic": "Safety and render status"
 }

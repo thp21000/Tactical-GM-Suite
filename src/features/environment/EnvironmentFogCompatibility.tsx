@@ -1,3 +1,4 @@
+import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {Shield,Check} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
@@ -39,6 +40,7 @@ export function EnvironmentFogCompatibility({obr,gm}:{obr:ObrReadyState;gm:boole
   try{const ok=await writeFogCompatibility(draft,current);if(current()){if(ok){setMode(draft);saved.current=draft;}setStatus(ok?"saved":"error");}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
+ useEnvironmentDraft(gm&&ready&&draft!==mode,busy);
  return <section className="core-ws-surface core-ws-section">
   <h2><Shield size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   {!ready?<p>{t("environment.render.noScene")}</p>:<>
