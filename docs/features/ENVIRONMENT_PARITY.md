@@ -45,3 +45,6 @@ Verify GM monitor and saved profile while adding/removing blindness, dazzled (PF
 
 ### Phase 12D — 0.6.18
 In GM Vision > Perception, select a visible target and enable comparison. Compare normal/PF2e darkvision/D&D darkvision under bright, dim, dark, walls, zones, and blindness; unknown geometry or lighting should not be presented as clear. Enable map preview and vary radius; verify only local diagnostic geometry changes and saved profile remains unchanged. This is not a player fog mask. Native pilot live tests and supported Smoke provider contract remain pending.
+
+### Phase 12E — 0.6.19
+GM Settings > Diagnostics > Vision safety and validation: stop requests for both local preview and native pilot, independent inspect button for local tagged PATH/LIGHT counts. Zero is observed at read time only; if nonzero after stop or SDK failure, recheck or reload the isolated room. Eight manual checks for assignment, privacy, GM-local geometry, conditions, wall/light calculation, Smoke non-interference, stop and lifecycle. Use distinct player accounts (not merely GM preview), record actual pass/fail, leave untested if unavailable. No shared metadata or provider writes. Actual runtime test remains required before enabling player visibility enforcement.

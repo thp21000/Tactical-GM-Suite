@@ -3,15 +3,17 @@ import OBR from "@owlbear-rodeo/sdk";
 import {FlaskConical,Square} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {NATIVE_PILOT_REQUEST,NATIVE_PILOT_STATUS,NATIVE_PILOT_MS,NATIVE_PILOT_MAX_CELLS,parseNativePilot} from "./nativeVisionPilotModel";
+import {clearRoomVisionRequest} from "./visionSafetyService";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 export function EnvironmentNativeVisionPilot({token,visible}:{token:string;visible:boolean}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.nativePilot."+key);
  const [confirmed,setConfirmed]=useState(false),[cells,setCells]=useState(6),[state,setState]=useState(""),[running,setRunning]=useState(false);
- const own=useRef(""),expiry=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const own=useRef(""),generation=useRef(0),starting=useRef(false),ownerRoom=useRef(""),expiry=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const stop=()=>{
   if(expiry.current!==undefined)clearTimeout(expiry.current);expiry.current=undefined;
-  try{const req=parseNativePilot(localStorage.getItem(NATIVE_PILOT_REQUEST),Date.now());if(req?.nonce===own.current)localStorage.removeItem(NATIVE_PILOT_REQUEST);}catch{/* unavailable */}
-  own.current="";setRunning(false);
+  generation.current++;starting.current=false;
+  if(own.current&&ownerRoom.current)clearRoomVisionRequest(NATIVE_PILOT_REQUEST,ownerRoom.current,own.current);
+  own.current="";ownerRoom.current="";setRunning(false);
  };
  useEffect(()=>{
   setConfirmed(false);setState("");setRunning(false);
@@ -21,16 +23,18 @@ export function EnvironmentNativeVisionPilot({token,visible}:{token:string;visib
   };
   window.addEventListener("storage",onStorage);
   return()=>{window.removeEventListener("storage",onStorage);stop();};
- },[token]);
+ },[token,visible]);
  const start=async()=>{
-  if(!confirmed||!visible||running||!Number.isInteger(cells)||cells<1||cells>NATIVE_PILOT_MAX_CELLS)return;
+  if(!confirmed||!visible||running||starting.current||!Number.isInteger(cells)||cells<1||cells>NATIVE_PILOT_MAX_CELLS)return;
+  const ticket=++generation.current,room=OBR.room.id;starting.current=true;
   try{
-   if(!OBR.isReady||await OBR.player.getRole()!=="GM")return;
+   if(!OBR.isReady||await OBR.player.getRole()!=="GM"||ticket!==generation.current||room!==OBR.room.id)return;
    const issued=Date.now(),nonce=crypto.randomUUID();
-   own.current=nonce;localStorage.setItem(NATIVE_PILOT_REQUEST,JSON.stringify({room:OBR.room.id,token,nonce,issued,expires:issued+NATIVE_PILOT_MS,cells}));
+   ownerRoom.current=room;own.current=nonce;localStorage.setItem(NATIVE_PILOT_REQUEST,JSON.stringify({room:OBR.room.id,token,nonce,issued,expires:issued+NATIVE_PILOT_MS,cells}));
    setState("requested");setRunning(true);
    expiry.current=setTimeout(()=>{if(own.current===nonce){stop();setState("expired");}},NATIVE_PILOT_MS+100);
-  }catch{stop();setState("error");}
+  }catch{if(ticket===generation.current){stop();setState("error");}}
+  finally{if(ticket===generation.current)starting.current=false;}
  };
  return <EnvironmentDisclosure label={tr("title")}>
   <p>{tr("help")}</p>

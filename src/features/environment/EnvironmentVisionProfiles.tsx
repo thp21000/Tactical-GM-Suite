@@ -194,7 +194,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      </EditorGroup>
      <EditorGroup show={editorTab==="integration"}>
      <p>{t("environment.smokeReview.integrationHint")}</p>
-     <EnvironmentNativeVisionPilot token={source.id} visible={source.visible}/>
+     {editorTab==="integration"&&<EnvironmentNativeVisionPilot token={source.id} visible={source.visible}/>}
      <EnvironmentDisclosure label={tr("smokeTitle")}>
       <p>{tr("smokeHelp")}</p>
       {compatibility&&<div className="env-item"><strong>{tr("compatStatus")}</strong><dl><dt>{tr("compatProtection")}</dt><dd>{tr(compatibility.protected?"compatProtected":"compatStandard")}</dd><dt>{tr("compatWalls")}</dt><dd>{compatibility.wallsKnown?compatibility.walls??tr("unknown"):tr("unknown")}</dd><dt>{tr("compatLights")}</dt><dd>{compatibility.lights??tr("unknown")}</dd><dt>{tr("compatFog")}</dt><dd>{tr(compatibility.fog===null?"unknown":compatibility.fog?"compatDetected":"compatNotDetected")}</dd></dl><p>{tr("compatCaution")}</p></div>}

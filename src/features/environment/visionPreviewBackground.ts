@@ -3,7 +3,9 @@ import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGameSystem";
-import {createRenderQueue} from "./environmentRenderQueue";
+import {visionPreviewOwned} from "./visionSafetyModel";
+import {clearRoomVisionRequest,watchVisionStop} from "./visionSafetyService";
+import {createRenderQueue,createRenderRecovery} from "./environmentRenderQueue";
 import {effectiveVisionProfile} from "./visionConditionModel";
 import {readVisionSnapshot} from "./visionProfileService";
 import {localFogSignature} from "./fogCompatibilityService";
@@ -48,20 +50,20 @@ export function setupVisionPreviewBackground(){
   let epoch=0,signature="",localSeen="",roleSeen:string|undefined,playerSeen:string|undefined;
   const request=()=>{try{return parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));}catch{return null;}};
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
-  const resetRequest=()=>{try{localStorage.removeItem(VISION_PREVIEW_KEY);}catch{/* local storage unavailable */}};
+  const resetRequest=()=>clearRoomVisionRequest(VISION_PREVIEW_KEY,OBR.room.id);
   const clear=async(current:()=>boolean)=>{
    if(!current()||!await OBR.scene.isReady()||!current())return;
-   const items=await OBR.scene.local.getItems(i=>i.metadata[VISION_PREVIEW_OWNER]!==undefined);
+   const items=await OBR.scene.local.getItems(visionPreviewOwned);
    if(current()&&items.length)await OBR.scene.local.deleteItems(items.map(i=>i.id));
   };
   const queue=createRenderQueue(async valid=>{
-   const scene=epoch,room=OBR.room.id,scope=()=>valid()&&scene===epoch&&room===OBR.room.id;
+   const scene=epoch,room=OBR.room.id,sameScene=()=>scene===epoch&&room===OBR.room.id,scope=()=>valid()&&sameScene();
    const wanted=request();
    const current=()=>scope()&&enabled()&&JSON.stringify(request())===JSON.stringify(wanted);
    try{
     if(!scope()||!await OBR.scene.isReady()||!scope())return;
     if(!wanted||wanted.room!==room||!enabled()||await OBR.player.getRole()!=="GM"){
-     signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;planTags.clear();clearContextTimer();await clear(scope);return;
+     signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;planTags.clear();clearContextTimer();await clear(scope);if(scope())recovery.reset();return;
     }
     if(!current())return;
     const system=await readGameSystem();if(!current())return;
@@ -82,9 +84,9 @@ export function setupVisionPreviewBackground(){
     for(const key of planTags.keys())if(!liveKeys.has(key))planTags.delete(key);
     const tagged=plans.map(p=>{let entry=planTags.get(p.key);if(!entry||entry.signature!==p.signature){entry={signature:p.signature,tag:sessionTag+"/"+String(++tagCounter)};planTags.set(p.key,entry);}return {...p,signature:entry.tag};});
     const next=JSON.stringify(tagged.map(({key,signature})=>[key,signature]));
-    if(next===signature)return;
+    if(next===signature){recovery.reset();return;}
     signature="";
-    const items=await OBR.scene.local.getItems(i=>i.metadata[VISION_PREVIEW_OWNER]!==undefined);
+    const items=await OBR.scene.local.getItems(visionPreviewOwned);
     if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
     const existing=items.map(i=>{
      const tag=i.metadata[VISION_PREVIEW_OWNER] as {key?:unknown;signature?:unknown}|undefined;
@@ -95,17 +97,20 @@ export function setupVisionPreviewBackground(){
     if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
     const add=new Set(delta.add),created=tagged.filter(p=>add.has(p.key)).map(p=>p.build(p.signature));
     if(created.length)await OBR.scene.local.addItems(created);
-    if(current())signature=next;
-   }catch(error){signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;try{await clear(scope);}catch{/* best effort */}throw error;}
+    if(current()&&await OBR.player.getRole()==="GM"&&current()){signature=next;recovery.reset();}
+    else if(sameScene()&&created.length){await OBR.scene.local.deleteItems(created.map(i=>i.id));queue.schedule(true);}
+   }catch(error){signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;if(scope()){resetRequest();try{await clear(scope);}catch{/* retry */}if(scope())recovery.fail();}throw error;}
   },error=>console.warn("[TGM vision preview]",error),120);
+  const recovery=createRenderRecovery(()=>queue.schedule(true));
+  watchVisionStop(()=>{resetRequest();signature="";recovery.reset();queue.schedule(true);});
   const expiry=createContextExpiry(()=>{if(request())queue.schedule();});
   const refresh=()=>{if(request())queue.schedule();};
-  const reset=()=>{epoch++;signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;localSeen="";expiry.clear();clearContextTimer();planTags.clear();resetRequest();queue.schedule(true);};
+  const reset=()=>{recovery.reset();epoch++;signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;localSeen="";expiry.clear();clearContextTimer();planTags.clear();resetRequest();queue.schedule(true);};
   subscribeSceneReady(reset);
   subscribeSceneItems(refresh);
   subscribeSceneMetadata(meta=>{if(request()){expiry.update(meta);refresh();}});
   OBR.scene.grid.onChange(refresh);
-  OBR.scene.local.onChange(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;refresh();}});
+  OBR.scene.local.onChange(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;refresh();}if(!request()&&items.some(visionPreviewOwned))queue.schedule();});
   subscribePlayerChange(player=>{
    const changed=roleSeen!==undefined&&(roleSeen!==player.role||playerSeen!==player.id);
    roleSeen=player.role;playerSeen=player.id;

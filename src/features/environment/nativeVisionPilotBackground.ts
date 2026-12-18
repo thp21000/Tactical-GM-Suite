@@ -5,6 +5,7 @@ import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribe
 import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGameSystem";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
+import {clearRoomVisionRequest,watchVisionStop} from "./visionSafetyService";
 import {readVision} from "./visionProfileModel";
 import {isPaused,PAUSE_KEY} from "./environmentSafetyModel";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
@@ -19,7 +20,7 @@ export function setupNativeVisionPilotBackground(){
   const request=()=>{try{return parseNativePilot(localStorage.getItem(NATIVE_PILOT_REQUEST),Date.now());}catch{return null;}};
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
   const clearTimer=()=>{if(timer!==undefined)clearTimeout(timer);timer=undefined;};
-  const clearRequest=()=>{try{localStorage.removeItem(NATIVE_PILOT_REQUEST);}catch{/* unavailable */}};
+  const clearRequest=(nonce?:string)=>clearRoomVisionRequest(NATIVE_PILOT_REQUEST,OBR.room.id,nonce);
   const publish=(req:NativePilotRequest,state:string)=>{try{localStorage.setItem(NATIVE_PILOT_STATUS,JSON.stringify({room:req.room,nonce:req.nonce,state}));}catch{/* local only */}};
   const sourceState=(items:Item[],id:string,system:Awaited<ReturnType<typeof readGameSystem>>)=>{
    const source=items.find(i=>i.id===id&&i.visible===true&&isSupportedTacticalTokenItem(i));
@@ -32,7 +33,7 @@ export function setupNativeVisionPilotBackground(){
    if(ids.length&&current())await OBR.scene.local.deleteItems(ids);
   };
   const queue=createRenderQueue(async valid=>{
-   const room=OBR.room.id,scene=epoch,scope=()=>valid()&&scene===epoch&&room===OBR.room.id;
+   const room=OBR.room.id,scene=epoch,sameScene=()=>scene===epoch&&room===OBR.room.id,scope=()=>valid()&&sameScene();
    const req=request(),current=()=>scope()&&!!req&&request()?.nonce===req.nonce&&enabled();
    clearTimer();
    if(req&&req.room===room)timer=setTimeout(()=>queue.schedule(true),Math.max(1,req.expires-Date.now()+1));
@@ -41,7 +42,7 @@ export function setupNativeVisionPilotBackground(){
     const local=await readFogItems();if(!scope())return;
     if(local===null)throw Error("native pilot local read");
     if(!req||req.room!==room||!enabled()||await OBR.player.getRole()!=="GM"){
-     await clean(local,scope);if(req&&req.room===room&&scope()){publish(req,"inactive");clearRequest();}recovery.reset();return;
+     await clean(local,scope);if(req&&req.room===room&&scope()){publish(req,"inactive");clearRequest(req.nonce);}recovery.reset();return;
     }
     if(!current())return;
     const [meta,items,filled,dpi,scale,system]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.items.getItems(),readFogFilled(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readGameSystem()]);
@@ -50,31 +51,31 @@ export function setupNativeVisionPilotBackground(){
     const plan=nativePilotPlan({gm:true,enabled:enabled(),paused:isPaused(meta),external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",filled,foreignLights:[...items,...local].filter(i=>i.type==="LIGHT"&&!nativePilotOwned(i)).length,token,system,grid:{dpi,rawScale:scale.raw},cells:req.cells});
     if(!plan.ok||!source||![source.position.x,source.position.y].every(Number.isFinite)){
      await clean(local,scope);
-     if(current()){publish(req,plan.ok?"token":plan.reason);clearRequest();}recovery.reset();return;
+     if(current()){publish(req,plan.ok?"token":plan.reason);clearRequest(req.nonce);}recovery.reset();return;
     }
     const owned=local.filter(nativePilotOwned),tag=req.nonce+"/"+String(plan.radius)+"/"+source.id;
-    if(owned.length===1&&owned[0].metadata[NATIVE_PILOT_OWNER]===tag&&owned[0].attachedTo===source.id){if(current())publish(req,"active");recovery.reset();return;}
+    if(owned.length===1&&owned[0].metadata[NATIVE_PILOT_OWNER]===tag&&owned[0].attachedTo===source.id){if(current()&&await OBR.player.getRole()==="GM"&&current()){publish(req,"active");recovery.reset();}else if(sameScene()){await clean(owned,sameScene);queue.schedule(true);}return;}
     await clean(local,scope);
     // Recheck local provider lights, role and fog immediately before creating a local light.
     const [fresh,role,fog,sceneMeta,freshItems]=await Promise.all([readFogItems(),OBR.player.getRole(),readFogFilled(),OBR.scene.getMetadata(),OBR.scene.items.getItems()]);
     if(!current())return;
     if(fresh===null||fresh.some(i=>i.type==="LIGHT")||role!=="GM"||fog!==true||isPaused(sceneMeta)||parseFogCompatibility(sceneMeta[FOG_COMPAT_KEY])==="external"){
-     publish(req,"inactive");clearRequest();queue.schedule(true);return;
+     publish(req,"inactive");clearRequest(req.nonce);queue.schedule(true);return;
     }
     const latest=sourceState(freshItems,req.token,system);
     const latestPlan=nativePilotPlan({gm:role==="GM",enabled:enabled(),paused:isPaused(sceneMeta),external:parseFogCompatibility(sceneMeta[FOG_COMPAT_KEY])==="external",filled:fog,foreignLights:freshItems.filter(i=>i.type==="LIGHT").length,token:latest.token,system,grid:{dpi,rawScale:scale.raw},cells:req.cells});
     if(!latestPlan.ok||!latest.source||![latest.source.position.x,latest.source.position.y].every(Number.isFinite)){
-     publish(req,latestPlan.ok?"token":latestPlan.reason);clearRequest();return;
+     publish(req,latestPlan.ok?"token":latestPlan.reason);clearRequest(req.nonce);return;
     }
     if(latestPlan.radius!==plan.radius){queue.schedule(true);return;}
     const item=buildLight().name("TGM native fog test").position(latest.source.position).attachedTo(source.id).disableAttachmentBehavior(["SCALE","COPY"]).sourceRadius(0).attenuationRadius(plan.radius).falloff(0).innerAngle(360).outerAngle(360).lightType("PRIMARY").zIndex(0).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PILOT_OWNER]:tag}).build();
     if(!current())return;
     await OBR.scene.local.addItems([item]);
     if(current()&&await OBR.player.getRole()==="GM"&&current()){publish(req,"active");recovery.reset();}
-    else if(scope()){await clean([item],scope);queue.schedule(true);}
+    else if(sameScene()){await clean([item],sameScene);queue.schedule(true);}
    }catch(error){
     if(scope()){
-     if(req&&current()){publish(req,"error");clearRequest();}
+     if(req&&current()){publish(req,"error");clearRequest(req.nonce);}
      try{const remaining=await readFogItems();if(remaining&&scope())await clean(remaining,scope);}catch{/* bounded cleanup retry */}
      if(scope())recovery.fail();
     }
@@ -83,6 +84,7 @@ export function setupNativeVisionPilotBackground(){
   },error=>console.warn("[TGM native vision pilot]",error),60);
   const recovery=createRenderRecovery(()=>queue.schedule(true));
   const stop=()=>{clearRequest();clearTimer();recovery.reset();queue.schedule(true);};
+  watchVisionStop(stop);
   subscribeSceneReady(()=>{epoch++;localSeen="";metaSeen="";stop();});
   subscribePlayerChange(player=>{const changed=roleSeen!==""&&(roleSeen!==player.role||playerSeen!==player.id);roleSeen=player.role;playerSeen=player.id;if(changed||player.role!=="GM")stop();});
   subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[FOG_COMPAT_KEY],meta[PAUSE_KEY]]);if(next!==metaSeen){metaSeen=next;if(request())queue.schedule(true);}});

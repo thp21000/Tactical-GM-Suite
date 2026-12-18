@@ -9,6 +9,7 @@ import {readPreferences} from "../../core/storage/preferences";
 import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
 import {reducedMotion} from "./environmentLocalSafety";
 import {environmentDiagnostics,ENVIRONMENT_PREFIX,RENDER_TAGS,type EnvironmentDiagnostic} from "./environmentDiagnosticsModel";
+import {EnvironmentVisionValidation} from "./EnvironmentVisionValidation";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
  const {t,language}=useI18n(),tr=(key:string)=>t("environment.diagnostics."+key);
@@ -32,7 +33,7 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
    const now=Date.now(),enabled=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
    setData(environmentDiagnostics(meta,local,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion(),enabled,now));setStamp(now);
   }catch{if(current())setStatus("error");}
-  finally{if(current()){lock.current=false;setBusy(false);}}
+  finally{if(ticket===epoch.current){lock.current=false;setBusy(false);}}
  };
  const fmt=(n:number)=>new Intl.NumberFormat(language).format(n);
  const pair=(n:number,max:number)=>fmt(n)+" / "+fmt(max);
@@ -40,6 +41,7 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
   <h2><Activity size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   <button type="button" disabled={busy||!obr.isAvailable||!obr.isReady} onClick={()=>void refresh()}><RefreshCw size={14}/>{tr(busy?"reading":"refresh")}</button>
   {status&&<p role="status">{tr(status)}</p>}
+  <EnvironmentVisionValidation obr={obr}/>
   {data&&<>
    <small>{tr("snapshot")} : {new Date(stamp).toLocaleTimeString(language)}</small>
    <dl>

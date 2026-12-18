@@ -1663,3 +1663,23 @@ test("local preview radius bounds the outline, surface and rays without modifyin
  assert.deepEqual(parseVisionPreview('{"room":"r","token":"t","cells":6}'),{room:"r",token:"t",cells:6});
  assert.equal(parseVisionPreview('{"room":"r","token":"t","cells":31}'),null);
 });
+
+import {visionLocalOwned,visionLocalCounts,localVisionRequestMatches,validationTotals,VISION_VALIDATION_CASES} from "../src/features/environment/visionSafetyModel.ts";
+test("vision cleanup allowlist leaves foreign and nonmatching item types untouched",()=>{
+ const items=[{id:"p",type:"PATH",metadata:{[VISION_PREVIEW_OWNER]:{key:"field",signature:"s"}}},{id:"n",type:"LIGHT",metadata:{[NATIVE_PILOT_OWNER]:"test"}},{id:"s",type:"LIGHT",metadata:{"smoke/vision":true}},{id:"x",type:"IMAGE",metadata:{[VISION_PREVIEW_OWNER]:true}},{id:"y",type:"PATH",metadata:{[NATIVE_PILOT_OWNER]:"test"}}];
+ assert.deepEqual(items.filter(visionLocalOwned).map(x=>x.id),["p","n"]);
+ assert.deepEqual(visionLocalCounts(items),{preview:1,pilot:1});assert.equal(visionLocalCounts(null),null);
+});
+test("local stop is room scoped, optionally nonce scoped even for an expired request",()=>{
+ const raw=JSON.stringify({room:"a",nonce:"old",expires:0});
+ assert.equal(localVisionRequestMatches(raw,"a","old"),true);
+ assert.equal(localVisionRequestMatches(raw,"a","new"),false);
+ assert.equal(localVisionRequestMatches(raw,"b"),false);
+ assert.equal(localVisionRequestMatches("bad","a"),false);
+});
+test("manual validation never counts untested or failed cases as passing",()=>{
+ assert.deepEqual(validationTotals({assignment:"pass",privacy:"fail"}),{pass:1,fail:1,untested:6,complete:false});
+ assert.equal(validationTotals(Object.fromEntries(VISION_VALIDATION_CASES.map(k=>[k,"pass"]))).complete,true);
+});
+
+import {VISION_PREVIEW_OWNER} from "../src/features/environment/visionPreviewModel.ts";
