@@ -20,7 +20,7 @@ export function setupEnvironmentBackground(){
   let qualitySeen="",pauseSeen=false,rawSeen="";
   let sceneMeta:Metadata|null=null,gridDpi:number|null=null,gridRevision=0;
   const quality=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
-  const queue=createRenderQueue(async(valid,pending)=>{
+  const queue=createRenderQueue(async(valid,pending,wait)=>{
    renderTelemetry.increment("weather","runs");
    const room=OBR.room.id,scene=epoch,current=()=>valid()&&scene===epoch&&room===OBR.room.id;
    try{
@@ -46,8 +46,8 @@ export function setupEnvironmentBackground(){
      await reconcileWeather(intermediate,q,dpi,zones,current);
      if(!current())return;frame=intermediate;frameScope=scope;
      if(pending())return;
-     if(step<6)await new Promise<void>(resolve=>setTimeout(resolve,200));
-     if(pending())return;
+     if(step<6)await wait(200);
+     if(!current()||pending())return;
     }
    }else{
     await reconcileWeather(target,q,dpi,zones,current);

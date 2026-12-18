@@ -1958,3 +1958,16 @@ test("render input caches reuse independent reads and never overwrite newer even
  let current=true;const cancelled=metadata.read(()=>new Promise(r=>{finish=r;}),()=>current);
  current=false;finish({weather:"wrong scene"});assert.equal(await cancelled,undefined);assert.equal(metadata.peek(),undefined);
 });
+
+import {createInterruptibleRenderWait} from "../src/features/environment/environmentRenderQueue.ts";
+test("render transition wait releases immediately on invalidation and never retains multiple timers",async()=>{
+ const jobs=new Set();let cancelled=0;
+ const schedule=(fn,ms)=>{const job={fn,ms};jobs.add(job);return ()=>{if(jobs.delete(job))cancelled++;};};
+ const gate=createInterruptibleRenderWait(schedule);
+ let completed=false;const first=gate.wait(200).then(()=>{completed=true;});
+ assert.equal(jobs.size,1);assert.equal(completed,false);
+ gate.interrupt();await first;assert.equal(completed,true);assert.equal(jobs.size,0);assert.equal(cancelled,1);
+ const second=gate.wait(200),third=gate.wait(400);await second;assert.equal(jobs.size,1);
+ const job=[...jobs][0];assert.equal(job.ms,400);jobs.delete(job);job.fn();await third;
+ gate.interrupt();assert.equal(jobs.size,0);assert.equal(cancelled,2);
+});

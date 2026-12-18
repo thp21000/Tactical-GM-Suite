@@ -1,17 +1,18 @@
 // Latest-wins, bounded coalescing. Ordinary movement never cancels a whole
 // in-flight snapshot. Hard invalidation (scene/quality/fog change) does.
-export type RenderWork=(current:()=>boolean,pending:()=>boolean)=>Promise<void>;
+export type RenderWork=(current:()=>boolean,pending:()=>boolean,wait:(ms:number)=>Promise<void>)=>Promise<void>;
 export function createRenderQueue(work:RenderWork,onError:(error:unknown)=>void,delay=80){
  let running=false,dirty=false,generation=0,timer:ReturnType<typeof setTimeout>|undefined;
+ const delayGate=createInterruptibleRenderWait();
  const arm=()=>{if(!running&&dirty&&timer===undefined)timer=setTimeout(()=>{timer=undefined;void flush();},delay);};
  const flush=async()=>{
   if(running||!dirty)return;
   dirty=false;running=true;const ticket=generation;
-  try{await work(()=>ticket===generation,()=>dirty);}
+  try{await work(()=>ticket===generation,()=>dirty,ms=>dirty||ticket!==generation?Promise.resolve():delayGate.wait(ms));}
   catch(error){onError(error);}
-  finally{running=false;arm();}
+  finally{delayGate.interrupt();running=false;arm();}
  };
- return {schedule(hard=false){if(hard)generation++;dirty=true;arm();},invalidate(){generation++;dirty=false;if(timer!==undefined)clearTimeout(timer);timer=undefined;}};
+ return {schedule(hard=false){if(hard)generation++;dirty=true;delayGate.interrupt();arm();},invalidate(){generation++;dirty=false;delayGate.interrupt();if(timer!==undefined)clearTimeout(timer);timer=undefined;}};
 }
 export function boundedMemo<T>(limit:number){
  const cache=new Map<string,T>();
@@ -25,6 +26,20 @@ export function boundedMemo<T>(limit:number){
 
 type RecoveryScheduler=(work:()=>void,delay:number)=>()=>void;
 const scheduleRecovery:RecoveryScheduler=(work,delay)=>{const timer=setTimeout(work,delay);return ()=>clearTimeout(timer);};
+// A pending transition delay is only a pacing mechanism: new work wakes it
+// immediately. At most one timer belongs to a serial render queue.
+export function createInterruptibleRenderWait(schedule:RecoveryScheduler=scheduleRecovery){
+ let stop:(()=>void)|undefined;
+ const interrupt=()=>{stop?.();};
+ return {interrupt,wait(ms:number):Promise<void>{
+  interrupt();
+  return new Promise(resolve=>{
+   let done=false;const finish=()=>{if(done)return;done=true;stop=undefined;resolve();};
+   const cancel=schedule(finish,Math.max(0,ms));
+   if(!done)stop=()=>{cancel();finish();};
+  });
+ }};
+}
 export function createRenderRecovery(request:()=>void,delays:readonly number[]=[500,1500],schedule:RecoveryScheduler=scheduleRecovery){
  let attempts=0,cancel:(()=>void)|undefined;
  const reset=()=>{attempts=0;cancel?.();cancel=undefined;};

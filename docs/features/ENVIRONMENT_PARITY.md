@@ -78,3 +78,6 @@ GM Diagnostics > Render engine activity: read counters, wait without changing sc
 
 ### Phase 16D — 0.6.31
 In an isolated room compare render counters before/after unrelated preference updates, repeated unrelated scene metadata, weather changes, FX event fades, grid change and scene switch. Check recovery and local refresh reload both inputs; verify latest metadata wins over a pending read, and no stale geometry survives scene change. Quality/pause/reduced motion and protected fog must retain existing behavior. Counts of reconciler reads are not counts of all input SDK reads; use browser tools to measure actual input-read savings if needed. No live performance claim.
+
+### Phase 16E — 0.6.32
+During weather and solar fades, issue new weather/time, pause, quality, grid, fog or scene changes; verify latest work interrupts the pacing delay and no obsolete frame resumes. For FX combine rapid weather changes with fluid response, then stop/change an event, edit/remove a zone, change scenes and disable/re-enable; verify hard changes invalidate old work, timers do not accumulate, eventual latest state renders, and no residual local effect persists after stabilization. Compare counters at equal quality, with no expectation of a fixed speedup. Test native/external fog independently. No actual runtime or GPU benchmark performed.

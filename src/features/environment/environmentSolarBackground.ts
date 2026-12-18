@@ -31,7 +31,7 @@ export function setupEnvironmentSolarBackground(){
   let syncRequest=0,syncTimer:ReturnType<typeof setTimeout>|undefined,syncQueue=Promise.resolve();
   const requested=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
   let wasRequested=requested();
-  const queue=createRenderQueue(async(valid,pending)=>{
+  const queue=createRenderQueue(async(valid,pending,wait)=>{
    renderTelemetry.increment("solar","runs");
    const scene=epoch,room=OBR.room.id,scope=JSON.stringify([scene,room]),current=()=>valid()&&scene===epoch&&room===OBR.room.id;
    try{
@@ -81,8 +81,8 @@ export function setupEnvironmentSolarBackground(){
      await reconcileSolar(intermediate,zones,lights,enabled,current,protectedMode,intermediateColor??undefined);
      if(!current())return;frame=intermediate;colorFrame=intermediateColor;frameScope=modeScope;
      if(pending())return;
-     if(i<steps)await new Promise<void>(resolve=>setTimeout(resolve,duration/steps));
-     if(pending())return;
+     if(i<steps)await wait(duration/steps);
+     if(!current()||pending())return;
     }
    }else{
     await reconcileSolar(target,zones,lights,enabled,current,protectedMode,targetColor??undefined);
