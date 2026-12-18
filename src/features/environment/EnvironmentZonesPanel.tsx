@@ -118,6 +118,10 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
       {draft.colorGrade&&<>
        <label>{t("environment.grade.preset")}<select value="" onChange={e=>{const p=COLOR_GRADE_PRESETS.find(p=>p.id===e.target.value);if(p){const {vignette,transitionMs,...grade}=p.grade;patch({colorGrade:grade});}}}><option value="">{t("environment.grade.choose")}</option>{COLOR_GRADE_PRESETS.map(p=><option key={p.id} value={p.id}>{t("environment.grade.preset."+p.id)}</option>)}</select></label>
        {(["brightness","contrast","saturation","strength","hue","grain"] as const).map(key=><label key={key}>{t("environment.grade."+key)} <input type="range" min={key==="hue"?-180:0} max={key==="brightness"?150:key==="contrast"||key==="saturation"?200:key==="hue"?180:key==="grain"?25:100} step={5} value={draft.colorGrade![key]??0} onChange={e=>patch({colorGrade:{...draft.colorGrade!,[key]:e.target.valueAsNumber} as ZoneColorGrade})}/> {draft.colorGrade![key]??0}{key==="hue"?"°":"%"}</label>)}
+       <EnvironmentDisclosure label={t("environment.grade.advancedFilters")}>
+        {(["gamma","sepia","posterize"] as const).map(key=><label key={key}>{t("environment.grade."+key)} <input type="range" min={key==="gamma"?50:0} max={key==="gamma"?200:100} step={5} value={draft.colorGrade![key]??(key==="gamma"?100:0)} onChange={e=>patch({colorGrade:{...draft.colorGrade!,[key]:e.target.valueAsNumber}})}/> {draft.colorGrade![key]??(key==="gamma"?100:0)}%</label>)}
+        <small>{t("environment.grade.advancedHelp")}</small>
+       </EnvironmentDisclosure>
        <label>{t("environment.grade.tint")} <input type="color" value={draft.colorGrade.tint} onChange={e=>patch({colorGrade:{...draft.colorGrade!,tint:e.target.value}})}/></label>
       </>}
       <small>{t("environment.grade.zoneHelp")}</small>

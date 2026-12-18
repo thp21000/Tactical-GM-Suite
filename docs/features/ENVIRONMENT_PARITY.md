@@ -54,3 +54,6 @@ Test sources, rocks and masks in a liquid zone, including overlap, local weather
 
 ### Phase 13B — 0.6.21
 Verify the rock wake changes direction when reversing an authored path or global current, texture bending fades away from the rock, and both controls at zero restore the old look. Compare low/medium/high, motion reduced, source rate zero, overlapping rocks, save/reload and Smoke active. The path tangent is nearest-segment approximation, not fluid physics; no writes to fog or providers. Automated tests only check data and generated shader code.
+
+### Phase 14A — 0.6.22
+Validate global and local gamma, sepia and posterization at neutral and extremes; confirm zone order, feather, erased masks, transition, ambience capture, save/reload and existing quality controls. With native or external fog protection active, all post-process color grades must be absent; no hidden pixels sampled by the protected shader. Tests cover data and shader generation only, not GPU rendering. Blur/glitch and other spatial filters remain outside this increment.

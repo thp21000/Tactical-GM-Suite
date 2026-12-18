@@ -4433,5 +4433,13 @@
   "environment.fluidFeature.bend": "Déviation visuelle du courant",
   "environment.fluidFeature.wake": "Sillage en aval",
   "environment.fluidFeature.rate": "Vitesse des ondulations",
-  "environment.fluidFeature.rockHelp": "Déformation et sillage selon la direction locale du courant ; qualité moyenne ou élevée. En qualité faible, seuls la découpe et le contour d’écume restent actifs."
+  "environment.fluidFeature.rockHelp": "Déformation et sillage selon la direction locale du courant ; qualité moyenne ou élevée. En qualité faible, seuls la découpe et le contour d’écume restent actifs.",
+  "environment.grade.advancedFilters": "Filtres de couleur avancés",
+  "environment.grade.gamma": "Gamma (tons moyens)",
+  "environment.grade.sepia": "Sépia",
+  "environment.grade.posterize": "Postérisation",
+  "environment.grade.advancedHelp": "Gamma : 100 % neutre, moins de 100 % assombrit les tons moyens, plus de 100 % les éclaircit. Sépia et postérisation : intensité de l’effet, six niveaux par canal à 100 % de postérisation. Suspendus en mode de protection du brouillard.",
+  "environment.grade.preset.antique": "Photographie ancienne",
+  "environment.grade.preset.ink": "Encre et gravure",
+  "environment.grade.preset.moonlit": "Clair de lune"
 }

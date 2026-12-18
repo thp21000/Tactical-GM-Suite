@@ -4433,5 +4433,13 @@
   "environment.fluidFeature.bend": "Visual current deflection",
   "environment.fluidFeature.wake": "Downstream wake",
   "environment.fluidFeature.rate": "Ripple speed",
-  "environment.fluidFeature.rockHelp": "Texture distortion and wake follow local current direction; medium or high quality. Low quality retains only the cutout and rim foam."
+  "environment.fluidFeature.rockHelp": "Texture distortion and wake follow local current direction; medium or high quality. Low quality retains only the cutout and rim foam.",
+  "environment.grade.advancedFilters": "Advanced color filters",
+  "environment.grade.gamma": "Gamma (midtones)",
+  "environment.grade.sepia": "Sepia",
+  "environment.grade.posterize": "Posterization",
+  "environment.grade.advancedHelp": "Gamma: 100% neutral, below 100% darkens midtones, above 100% brightens them. Sepia and posterization: effect strength, six levels per channel at 100% posterization. Suspended in fog protection mode.",
+  "environment.grade.preset.antique": "Antique photograph",
+  "environment.grade.preset.ink": "Ink and engraving",
+  "environment.grade.preset.moonlit": "Moonlit"
 }

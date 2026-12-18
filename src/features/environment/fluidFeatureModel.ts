@@ -50,5 +50,5 @@ export function rockInteraction(feature:FluidFeature,point:{x:number;y:number},d
  const side=Math.max(-1,Math.min(1,across*2)),bend=(feature.bend??0)/100,wake=(feature.wake??0)/100;
  const warp=feature.r*.35*bend*side*(1-smooth(1,3,d))*smooth(.92,1,d);
  const trail=smooth(0,1,along)*(1-smooth(1,4,along))*(1-smooth(.4,1.3,Math.abs(across)))*smooth(.92,1,d)*wake;
- return {x:nx*warp,y:ny*warp,foam:trail*feature.strength/100,speed:1-.45*trail};
+ return {x:nx*warp||0,y:ny*warp||0,foam:trail*feature.strength/100,speed:1-.45*trail};
 }

@@ -1753,3 +1753,39 @@ test("rock distortion is opt-in, follows flow and is omitted at low quality",()=
  const low=fxPlan(zones,null,"low",false);
  assert.ok(!low.shader.includes("rockFlow0"));assert.ok(low.shader.includes("fluidFeatures0"));
 });
+
+import {extraColorAt,colorExtraUniform} from "../src/features/environment/colorGradeModel.ts";
+test("advanced color filters preserve neutral saves and validate safe ranges",()=>{
+ const neutral=defaultColorGrade(),g={...neutral,gamma:150,sepia:80,posterize:60};
+ assert.deepEqual(parseColorGrade(g),g);
+ assert.deepEqual(parseColorGrade({...neutral,gamma:100,sepia:0,posterize:0}),neutral);
+ for(const patch of [{gamma:0},{gamma:201},{sepia:-1},{posterize:101},{gamma:NaN}])assert.equal(parseColorGrade({...neutral,...patch}),null);
+ assert.deepEqual(colorExtraUniform(neutral),{x:1,y:0,z:0});
+ assert.deepEqual(colorGradeUniforms(g).find(u=>u.name==="colorExtra").value,{x:100/150,y:.8,z:.6});
+ assert.equal(activeColorGrade(g,true),null);
+ assert.ok(activeColorGrade({...neutral,gamma:150},false));
+ assert.ok(activeColorGrade({...neutral,sepia:1},false));
+ assert.ok(activeColorGrade({...neutral,posterize:1},false));
+ assert.equal(blendColorGrade(null,g,.5).gamma,125);
+ assert.equal(blendColorGrade(null,g,.5).sepia,40);
+ assert.equal(blendColorGrade(null,g,.5).posterize,30);
+ assert.deepEqual(parseSolar({...emptySolar(),colorGrade:g}).colorGrade,g);
+});
+test("pointwise filters stay bounded and use matching local uniforms without extra sampling",()=>{
+ const neutral=defaultColorGrade(),rgb=[.2,.4,.6];
+ assert.deepEqual(extraColorAt(rgb,neutral),rgb);
+ assert.ok(extraColorAt(rgb,{...neutral,gamma:200})[1]>.4);
+ assert.ok(extraColorAt(rgb,{...neutral,gamma:50})[1]<.4);
+ assert.deepEqual(extraColorAt([.11,.41,.91],{...neutral,posterize:100}),[.2,.4,1]);
+ assert.ok(extraColorAt([1,1,1],{...neutral,sepia:100}).every(v=>v>=0&&v<=1));
+ const zones=createZone(emptyZones(),"z","Grade",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].colorGrade={...neutral,gamma:80,sepia:50,posterize:25};
+ const plan=zoneColorPlan(zones);
+ assert.match(plan.declarations,/uniform vec3 zoneExtra0/);
+ assert.match(plan.apply,/zoneDetail0,zoneExtra0,screen/);
+ assert.deepEqual(plan.uniforms.find(u=>u.name==="zoneExtra0").value,{x:1.25,y:.5,z:.25});
+ assert.equal(zoneColorPlan(zones,true).uniforms.length,0);
+ assert.doesNotMatch(COLOR_GRADE_HELPER,/scene\.eval|uniform shader|uniform float time/);
+ assert.doesNotMatch(protectedLightingShader(zones,[]),/zoneExtra|colorExtra|scene\.eval/);
+ assert.deepEqual(parseZones(zones),zones);
+});

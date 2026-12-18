@@ -26,7 +26,7 @@ uniform mat3 view;
 uniform float sun_bright;
 uniform vec3 sun_tint;
 uniform float sun_sat;
-${color?"uniform vec4 colorControls;\nuniform vec3 colorTint;\nuniform float colorVignette;\nuniform vec2 colorDetail;\nuniform vec2 size;":""}
+${color?"uniform vec4 colorControls;\nuniform vec3 colorTint;\nuniform float colorVignette;\nuniform vec2 colorDetail;\nuniform vec3 colorExtra;\nuniform vec2 size;":""}
 ${lighting.declarations}
 ${localColor.declarations}
 ${MASK_HELPERS}
