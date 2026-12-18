@@ -2832,3 +2832,63 @@ test("waterfall uses explicit outlets or a bounded downstream mask probe, withou
  assert.equal(fxPlan(scene,null,"high",true).uniforms[0].value.y,0);
  assert.doesNotMatch(fxPlan(scene,null,"low",false).shader,/waterfallMaterial|fallOutlets|travelCoord/);
 });
+
+import {oceanCoastExposure,oceanMaterialSample,oceanMaterialShader} from "../src/features/environment/oceanMaterialModel.ts";
+test("ocean coast exposure is directional, bounded and based on the painted mask",()=>{
+ assert.equal(oceanCoastExposure(1,1,1,1),0);
+ assert.equal(oceanCoastExposure(1,0,0,0),1);
+ assert.equal(oceanCoastExposure(0,0,0,0),0);
+ assert.ok(oceanCoastExposure(1,0,0,0)>oceanCoastExposure(1,1,0,0));
+ assert.ok(oceanCoastExposure(1,1,0,0)>oceanCoastExposure(1,1,1,0));
+ assert.equal(oceanCoastExposure(1,NaN,0,0),0);
+ const coast=x=>x<100?1:0;
+ const exposure=(x,dir)=>oceanCoastExposure(coast(x),coast(x+dir*10),coast(x+dir*20),coast(x+dir*30));
+ assert.equal(exposure(95,1),1);assert.equal(exposure(95,-1),0);assert.equal(exposure(30,1),0);
+});
+test("ocean swell, breakers and backwash are periodic and independently controllable",()=>{
+ let coastal=0,animated=0;
+ for(let i=0;i<100;i++){
+  const p={x:i*.137,y:i*.29},a=oceanMaterialSample(p,2.25,.8,.55,.9,1,.8);
+  const b=oceanMaterialSample({x:p.x+16,y:p.y-16},18.25,.8,.55,.9,1,.8);
+  const offshore=oceanMaterialSample(p,2.25,.8,.55,.9,0,.8);
+  for(const key of ["shade","foam","reflection","noise","breaker","backwash"]){
+   assert.ok(Number.isFinite(a[key])&&a[key]>=0&&a[key]<=1);assert.ok(Math.abs(a[key]-b[key])<1e-10);
+  }
+  assert.ok(a.foam>=offshore.foam);
+  assert.equal(oceanMaterialSample(p,2.25,.8,0,.9,1,0).foam,0);
+  assert.equal(oceanMaterialSample(p,2.25,0,1,.9,1,1).foam,0);
+  assert.equal(oceanMaterialSample(p,2.25,0,1,.9,1,1).reflection,0);
+  if(a.foam>offshore.foam+1e-8)coastal++;
+  if(Math.abs(a.shade-oceanMaterialSample(p,3.25,.8,.55,.9,1,.8).shade)>1e-5)animated++;
+ }
+ assert.ok(coastal>0&&animated>0);
+ assert.equal(oceanMaterialSample({x:NaN,y:0},0,1,1,1,1,1),null);
+ assert.match(oceanMaterialShader(),/float backwash=/);
+});
+test("specialized ocean uses three coast probes only with shore enabled and preserves weather uniforms",()=>{
+ const scene=createZone(emptyZones(),"z","Sea",{k:"rect",x:0,y:0,w:300,h:300});
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"ocean"};
+ const open=fxPlan(scene,null,"high",false);
+ assert.match(open.shader,/vec4 oceanMaterial/);
+ assert.match(open.shader,/seaLook=oceanMaterial\(p,seaTime,surface0.y,surface0.z,localSpeed\*0.5,0.0,0.0\)/);
+ assert.doesNotMatch(open.shader,/fxmask0\(coord\+dir/);
+ assert.equal(open.uniforms.length,2);
+ scene.zones[0].fx={...scene.zones[0].fx,shore:{width:40,foam:75,slow:20},weatherResponse:100};
+ for(const quality of ["medium","high"]){
+  const plan=fxPlan(scene,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/edge=oceanCoastExposure/);
+  assert.equal((packed.shader.match(/fxmask0\(coord\+dir\*reach/g)||[]).length,3);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.doesNotMatch(packed.shader,/scene\.eval|uniform shader|uniform vec4/);
+  assert.equal(plan.uniforms.length,3);
+  assert.equal(fxPlan(scene,null,quality,true).uniforms[0].value.y,0);
+ }
+ assert.doesNotMatch(fxPlan(scene,null,"low",false).shader,/oceanMaterial|oceanCoastExposure/);
+ const wind={...emptyWeather(),kind:"storm"};
+ // Existing weather derivation remains the source of direction/surface values.
+ const driven=weatherDrivenFluid(scene.zones[0].fx,wind);
+ assert.equal(driven.fluid,"ocean");
+ assert.deepEqual(driven.shore,scene.zones[0].fx.shore);
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"lava"};
+ assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/oceanMaterial|oceanCoastExposure/);
+});

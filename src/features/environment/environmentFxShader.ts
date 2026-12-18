@@ -10,6 +10,7 @@ import {networkSegments,nearestNetworkPath} from "./fluidNetworkModel.ts";
 import {waterSurfaceShader} from "./waterSurfaceModel.ts";
 import {aquaticMaterialShader} from "./aquaticMaterialModel.ts";
 import {waterfallMaterialShader,waterfallImpactShader} from "./waterfallMaterialModel.ts";
+import {oceanMaterialShader} from "./oceanMaterialModel.ts";
 import type {FlowPath} from "./fluidFlowModel.ts";
 import {fluidPolygonOffsets,polygonAreaRadius} from "./fluidPolygonModel.ts";
 import {parseFluidFeatures,rockTangent,type FluidFeature} from "./fluidFeatureModel.ts";
@@ -141,6 +142,7 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
  const rocks=features.map((entries,i)=>quality==="low"?"":rockFunction(entries,active[i].fx!.flow,i,active[i].fx!.branches));
  const realisticWater=(fx:ZoneFx)=>quality!=="low"&&(fx.fluid==="water"||fx.fluid==="pool");
  const specializedFall=(fx:ZoneFx)=>quality!=="low"&&fx.fluid==="waterfall";
+ const specializedOcean=(fx:ZoneFx)=>quality!=="low"&&fx.fluid==="ocean";
  const enhanced=(fx:ZoneFx)=>realisticWater(fx)||specializedFall(fx)||!!fx.features?.length||!!fx.appearance||!!fx.shore||!!fx.flow||!!fx.surface||fx.fluid==="ocean"||fx.fluid==="magicFluid";
  const declarations=active.map((z,i)=>"uniform vec4 fx"+i+";"+(enhanced(z.fx!)&&z.fx!.fluid!=="none"?"\nuniform vec4 surface"+i+";":"")+(z.fx!.shore?"\nuniform vec4 shore"+i+";":"")+(z.fx!.appearance?"\nuniform vec4 baseColor"+i+";\nuniform vec4 highlightColor"+i+";\nuniform vec4 crestColor"+i+";":"")+(z.fx!.filterStyle?"\nuniform vec4 overlay"+i+";":"")+(z.fx!.atmosphere?"\nuniform vec4 atmosphereColor"+i+";\nuniform vec2 atmosphereMotion"+i+";":"")).join("\n");
  const uniforms=active.flatMap((z,i)=>{const fx=z.fx!,angle=fx.direction*Math.PI/180;
@@ -158,7 +160,7 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
  const fluidCode=active.map((z,i)=>{
   const kind=z.fx!.fluid;if(kind==="none")return "";
   const [a,b]=fluidColors[kind];
-  const custom=z.fx!.appearance,water=realisticWater(z.fx!),fall=specializedFall(z.fx!);
+  const custom=z.fx!.appearance,water=realisticWater(z.fx!),fall=specializedFall(z.fx!),ocean=specializedOcean(z.fx!);
   if(enhanced(z.fx!)){
    const motion=kind==="pool"?"vec2(0.12,0.07)":kind==="waterfall"?"vec2(2.0,0.0)":kind==="lava"?"vec2(0.24,0.0)":kind==="ocean"?"vec2(0.45,0.0)":kind==="magicFluid"?"vec2(0.38,0.16)":"vec2(1.0,0.0)";
    const stretch=kind==="waterfall"?"vec2(1.1,5.0)":kind==="water"?"vec2(0.75,2.4)":kind==="ocean"?"vec2(0.8,1.2)":kind==="lava"?"vec2(1.1,1.3)":"vec2(1.0,1.0)";
@@ -169,12 +171,13 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
    // the existing feather only; higher tiers add at most four mask reads.
    const shoreCode=z.fx!.shore?`float edge=0.0;
     if(shore${i}.y>0.0||(shore${i}.z>0.0&&localSpeed>0.0)){
-    ${quality==="low"?`edge=clamp(4.0*m${i}*(1.0-m${i}),0.0,1.0);`:`float reach=max(unit,1.0)*shore${i}.x;
+    ${quality==="low"?`edge=clamp(4.0*m${i}*(1.0-m${i}),0.0,1.0);`:ocean?`float reach=max(unit,1.0)*shore${i}.x;
+    edge=oceanCoastExposure(m${i},fxmask${i}(coord+dir*reach*0.33333),fxmask${i}(coord+dir*reach*0.66667),fxmask${i}(coord+dir*reach));`:`float reach=max(unit,1.0)*shore${i}.x;
     float inside=min(min(fxmask${i}(coord+vec2(reach,0.0)),fxmask${i}(coord-vec2(reach,0.0))),min(fxmask${i}(coord+vec2(0.0,reach)),fxmask${i}(coord-vec2(0.0,reach))));
     edge=smoothstep(0.0,1.0,clamp(m${i}-inside,0.0,1.0));`}
     }
     localSpeed*=1.0-edge*shore${i}.z;`:"";
-   const shoreFoam=z.fx!.shore?`foam=max(foam,edge*shore${i}.y*(0.45+0.55*n));`:"";
+   const shoreFoam=z.fx!.shore&&!ocean?`foam=max(foam,edge*shore${i}.y*(0.45+0.55*n));`:"";
    return `{float w=${weight(i,"fluid")}*fx${i}.x;
    if(w>0.001){
     ${features[i].length?`vec3 features=fluidFeatures${i}(coord,clock,fx${i}.y); w*=features.x;`:""}
@@ -197,12 +200,14 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
     float ring=0.5+0.5*sin(0.3926990817*(8.0*p.x-5.0*fallTime));
     vec2 impact=vec2(impactEdge,impactEdge*ring*ring);`}
     vec4 fallLook=waterfallMaterial(p,fallTime,surface${i}.y,surface${i}.z,localSpeed*0.5,impact);
-    float n=fallLook.w; float q=fallLook.x;`:`p-=${motion}*clock*localSpeed*0.5;
+    float n=fallLook.w; float q=fallLook.x;`:ocean?`float seaTime=mod(time*fx${i}.y*0.5/max(surface${i}.x,0.25),16.0);
+    vec4 seaLook=oceanMaterial(p,seaTime,surface${i}.y,surface${i}.z,localSpeed*0.5,${z.fx!.shore?"edge":"0.0"},${z.fx!.shore?`shore${i}.y`:"0.0"});
+    float n=seaLook.w; float q=seaLook.x;`:`p-=${motion}*clock*localSpeed*0.5;
     float n=patternNoise(p*${stretch});
     float wave=0.5+0.5*sin(${phase}+n*1.8);
     float q=mix(n,wave,surface${i}.y*0.75);`}
     ${features[i].length?"q=mix(q,1.0,features.z*0.65);":""}
-    float foam=${water?"waterLook.y":fall?"fallLook.y":"smoothstep(0.84,0.98,q)*surface"+i+".z"};
+    float foam=${water?"waterLook.y":fall?"fallLook.y":ocean?"seaLook.y":"smoothstep(0.84,0.98,q)*surface"+i+".z"};
     ${shoreFoam}
     ${features[i].length?"foam=max(foam,features.y);":""}
     ${rocks[i]?"foam=max(foam,rock.z*(0.5+0.5*n));":""}
@@ -210,7 +215,7 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
     float a=w*${opacity}*highlightColor${i}.w*(0.6+0.4*shade);
     vec3 col=mix(mix(baseColor${i}.xyz,highlightColor${i}.xyz,shade),crestColor${i}.xyz,foam);`:`float a=w*${opacity}*(0.6+0.4*q);
     vec3 col=mix(mix(${a},${b},q),${crest},foam);`}
-    ${water||fall?`col=mix(col,${custom?`crestColor${i}.xyz`:crest},${water?"waterLook":"fallLook"}.z*0.48);`:""}
+    ${water||fall||ocean?`col=mix(col,${custom?`crestColor${i}.xyz`:crest},${water?"waterLook":fall?"fallLook":"seaLook"}.z*0.48);`:""}
     outColor+=vec4(col*a,a);
    }}`;
   }
@@ -252,6 +257,7 @@ ${active.some(z=>realisticWater(z.fx!))?waterSurfaceShader(quality==="high"):""}
 ${aquaticMaterialShader(quality!=="low"&&active.some(z=>z.fx!.fluid==="water"),quality!=="low"&&active.some(z=>z.fx!.fluid==="pool"))}
 ${active.some(z=>specializedFall(z.fx!))?waterfallMaterialShader(fallOutlets.some(Boolean)):""}
 ${fallOutlets.join("\n")}
+${active.some(z=>specializedOcean(z.fx!))?oceanMaterialShader():""}
 half4 main(float2 coord){
  float clock=mod(time,1000.0);
  vec4 outColor=vec4(0.0);

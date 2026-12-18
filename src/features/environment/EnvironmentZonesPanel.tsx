@@ -201,7 +201,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
         {(["width","foam","slow"] as const).map(key=><label key={key}>{fxLabel("shore."+key)} <input type="range" min={key==="width"?5:0} max={100} step={5} value={draft.fx!.shore![key]} onChange={e=>patchShore({[key]:e.target.valueAsNumber})}/> {draft.fx!.shore![key]}%</label>)}
         <button type="button" onClick={()=>patchFx({shore:defaultFluidShore()})}>{fxLabel("shoreReset")}</button>
        </>}
-       <small>{fxLabel("shoreHelp")}</small>
+       <small>{fxLabel(draft.fx.fluid==="ocean"?"oceanShoreHelp":"shoreHelp")}</small>
       </EnvironmentDisclosure>}
       {supportsFlow(draft.fx.fluid)&&<EnvironmentDisclosure label={fxLabel("flowTitle")}>
        <p>{fxLabel("flowHelp")}</p>

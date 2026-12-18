@@ -3995,6 +3995,7 @@
   "environment.fx.shore.foam": "Écume / liseré lumineux",
   "environment.fx.shore.slow": "Ralentissement du courant",
   "environment.fx.shoreReset": "Rétablir les réglages de bord",
+  "environment.fx.oceanShoreHelp": "En qualité moyenne/haute, orientez la houle vers la côte. La largeur de berge règle la portée de détection ; l’écume de berge contrôle le déferlement et le ressac à l’intérieur de la zone peinte. En qualité basse, le repère de berge simple est conservé.",
   "environment.fx.shoreHelp": "Effet décoratif le long des limites peintes et des découpes de la zone. Gommez les rochers, îlots ou ponts pour créer une limite. En qualité basse, seul le fondu existant est utilisé : la largeur personnalisée n’est pas appliquée. Pas de détection automatique des objets ni de simulation de déviation.",
   "environment.fx.fluidPreset": "Préréglage de surface",
   "environment.fx.chooseFluidPreset": "Choisir un préréglage",

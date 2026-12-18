@@ -180,3 +180,6 @@ Comparer un ruisseau et des rapides avec même tracé et des vitesses locales di
 
 ### Phase 19E.2 — 0.6.59
 Comparer une cascade sans trajet (bord aval) puis avec trajet et branches (exutoires), inverser la direction/tracé, modifier largeur terminale, vitesse, écume et vagues, vérifier projections et remous dans le masque seulement, obstacles, qualité moyenne/haute, mouvement réduit, F5 et plusieurs clients. Pas de brume hors zone ni de simulation 3D ; recette réelle non effectuée.
+
+### Phase 19E.3 — 0.6.60
+Tester mer ouverte puis littoral peint avec berge activée : tourner la direction de 180°, ajuster largeur de berge/écume/vagues/vitesse, comparer côte exposée et abritée, vérifier ressac, météo via Calendrier, mouvement réduit, qualité basse/moyenne/haute, F5, plusieurs clients et confinement au masque. Pas de simulation physique ni marée. Recette réelle non effectuée.
