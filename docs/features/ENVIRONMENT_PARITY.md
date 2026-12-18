@@ -87,3 +87,6 @@ In Zones > atmospheric effects test thermal mirage, arcane ripples and soft inte
 
 ### Phase 17B — 0.6.34
 Open Diagnostics > Spatial filter lab; test all six modes, intensity zero/max, zone clip, reset and FR/EN. Verify before/after only changes the synthetic map and closing panel has no effect on the Owlbear scene. In Fog Compatibility, verify unknown/protected/unverified status; live sampling remains blocked in every case. The demonstration mask clips output only and does not authorize reading source pixels. No real shader, native/provider visibility or performance validation claimed.
+
+### Phase 17C — 0.6.35
+In spatial lab open simulated sampling. Test all six modes, quality, intensity and toggle synthetic fog; changing hidden content must not change output or counters when fog is enabled. Rejected taps substitute center, hidden destination is constant, no sample crosses into concealed data. Blur tap budget 3/5/9, chromatic 3, displacement 1. This is a CPU nearest-neighbor fixture test, not a proof of real Owlbear/GPU authorization; all live filters remain blocked.

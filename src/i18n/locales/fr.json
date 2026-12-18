@@ -4541,5 +4541,14 @@
   "environment.spatial.glitch": "Glitch spatial statique",
   "environment.spatial.unknown": "Filtres spatiaux sur la scène : bloqués, état du brouillard inconnu.",
   "environment.spatial.protected": "Filtres spatiaux sur la scène : bloqués, protection du brouillard active.",
-  "environment.spatial.unverified": "Filtres spatiaux sur la scène : bloqués. L’absence d’indices de brouillard ne prouve pas la visibilité des pixels voisins."
+  "environment.spatial.unverified": "Filtres spatiaux sur la scène : bloqués. L’absence d’indices de brouillard ne prouve pas la visibilité des pixels voisins.",
+  "environment.spatial.samplingTitle": "Échantillonnage avec masque simulé",
+  "environment.spatial.samplingHelp": "Deuxième aperçu, sur une grille synthétique indépendante. Les pixels masqués et hors image sont refusés avant lecture ; le pixel central autorisé sert de remplacement. Changez le contenu caché pour vérifier que l’image visible reste identique.",
+  "environment.spatial.samplingQuality": "Qualité d’échantillonnage",
+  "environment.spatial.samplingFog": "Simuler des zones masquées",
+  "environment.spatial.samplingSecret": "Changer le contenu caché",
+  "environment.spatial.samplingBudget": "Budget d’échantillons du filtre / pixel",
+  "environment.spatial.samplingAccepted": "Échantillons autorisés (filtre)",
+  "environment.spatial.samplingRejected": "Échantillons refusés (filtre)",
+  "environment.spatial.samplingNote": "Calcul local statique, au plus 9 échantillons de filtre par pixel visible, plus le pixel central. Le masque est fictif : aucune autorisation de vision Owlbear, aucun rendu réel ni mesure GPU."
 }

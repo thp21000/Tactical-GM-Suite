@@ -1,5 +1,6 @@
 import {useId,useState} from "react";
 import {useI18n} from "../../i18n";
+import {EnvironmentSpatialSampling} from "./EnvironmentSpatialSampling";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {SPATIAL_PREVIEW_KINDS,spatialPreviewParameters,type SpatialPreviewKind} from "./spatialFilterPreviewModel";
 // This fixture is authored SVG geometry only: no map image, SDK, room data,
@@ -57,6 +58,7 @@ export function EnvironmentSpatialPreview(){
    <div className="env-grade-comparison"><div><small>{tr("before")}</small><Sample kind={kind} intensity={0} local={false}/></div><div><small>{tr("after")}</small><Sample kind={kind} intensity={intensity} local={local}/></div></div>
    <small>{tr("maskNote")}</small>
    <button type="button" onClick={()=>{setKind("thermal");setIntensity(60);setLocal(true);}}>{tr("reset")}</button>
+   <EnvironmentSpatialSampling kind={kind} intensity={intensity}/>
   </EnvironmentDisclosure>
  </section>;
 }

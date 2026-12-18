@@ -2013,3 +2013,26 @@ test("spatial filters are preview only; fog indicators never establish pixel vis
   assert.ok(max.displacement<=16&&max.blur<=3&&max.chromatic<=3);
  }
 });
+
+import {sampleSpatialFixture,spatialFixture,SPATIAL_QUALITIES,spatialTapBudget} from "../src/features/environment/spatialSamplingModel.ts";
+test("synthetic spatial sampler cannot expose different hidden source pixels",()=>{
+ const a=spatialFixture(false,true),b=spatialFixture(true,true);
+ assert.notDeepEqual(a.source,b.source);assert.deepEqual(a.mask,b.mask);
+ const visible=a.mask.reduce((n,x)=>n+x,0);
+ for(const kind of SPATIAL_PREVIEW_KINDS)for(const quality of SPATIAL_QUALITIES){
+  const first=sampleSpatialFixture(a.source,a.mask,a.width,a.height,kind,100,quality);
+  const second=sampleSpatialFixture(b.source,b.mask,b.width,b.height,kind,100,quality);
+  assert.deepEqual(first,second);
+  assert.ok(first.accepted+first.rejected<=visible*spatialTapBudget(kind,quality));
+  assert.ok(first.rejected>0);
+  const zero=sampleSpatialFixture(a.source,a.mask,a.width,a.height,kind,0,quality);
+  assert.equal(zero.accepted+zero.rejected,0);
+  for(let i=0;i<a.mask.length;i++)if(a.mask[i]===1)assert.deepEqual(zero.output.slice(i*4,i*4+4),a.source.slice(i*4,i*4+4));
+ }
+ assert.equal(sampleSpatialFixture(a.source,new Uint8Array(1),a.width,a.height,"blur",100,"high"),null);
+ assert.equal(sampleSpatialFixture(a.source,a.mask,321,104,"blur",100,"high"),null);
+ const none=new Uint8Array(a.mask.length);
+ const blocked=sampleSpatialFixture(a.source,none,a.width,a.height,"blur",100,"high");
+ assert.equal(blocked.accepted+blocked.rejected,0);
+ assert.deepEqual(blocked.output.slice(0,4),new Uint8ClampedArray([24,28,37,255]));
+});

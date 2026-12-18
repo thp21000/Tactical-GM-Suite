@@ -4541,5 +4541,14 @@
   "environment.spatial.glitch": "Static spatial glitch",
   "environment.spatial.unknown": "Live spatial filters: blocked, fog state unknown.",
   "environment.spatial.protected": "Live spatial filters: blocked, fog protection active.",
-  "environment.spatial.unverified": "Live spatial filters: blocked. Absence of fog indicators does not prove neighboring pixels are visible."
+  "environment.spatial.unverified": "Live spatial filters: blocked. Absence of fog indicators does not prove neighboring pixels are visible.",
+  "environment.spatial.samplingTitle": "Sampling with simulated visibility mask",
+  "environment.spatial.samplingHelp": "Second preview on an independent synthetic grid. Hidden and out-of-image taps are rejected before reading; the authorized center pixel is substituted. Change concealed content to verify that visible output remains identical.",
+  "environment.spatial.samplingQuality": "Sampling quality",
+  "environment.spatial.samplingFog": "Simulate concealed areas",
+  "environment.spatial.samplingSecret": "Change concealed content",
+  "environment.spatial.samplingBudget": "Filter tap budget / pixel",
+  "environment.spatial.samplingAccepted": "Accepted taps (filter)",
+  "environment.spatial.samplingRejected": "Rejected taps (filter)",
+  "environment.spatial.samplingNote": "Static local computation, at most 9 filter taps per visible pixel plus the center pixel. The mask is fictional: no Owlbear vision authorization, live render or GPU measurement."
 }
