@@ -177,3 +177,6 @@ En mode édition du courant et des bras, vérifier rubans, losanges, glissement 
 
 ### Phase 19E.1 — 0.6.58
 Comparer un ruisseau et des rapides avec même tracé et des vitesses locales distinctes, puis un lac calme et un marais : vérifier filaments d’écume, ondulations croisées, vitesse nulle, vagues/écume à zéro, réponse météo, masques et obstacles, rendu moyen/haut, chemin bas inchangé et absence de nouveaux canaux. Contrôler F5 et plusieurs clients ; aucune recette visuelle réelle effectuée.
+
+### Phase 19E.2 — 0.6.59
+Comparer une cascade sans trajet (bord aval) puis avec trajet et branches (exutoires), inverser la direction/tracé, modifier largeur terminale, vitesse, écume et vagues, vérifier projections et remous dans le masque seulement, obstacles, qualité moyenne/haute, mouvement réduit, F5 et plusieurs clients. Pas de brume hors zone ni de simulation 3D ; recette réelle non effectuée.

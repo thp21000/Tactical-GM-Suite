@@ -2782,3 +2782,53 @@ test("specialized aquatic shader helpers are scene-specific, preserve mask and r
  scene.zones[0].fx={...defaultZoneFx(),fluid:"lava"};
  assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/riverMaterial|poolMaterial/);
 });
+
+import {waterfallOutlets,waterfallImpact,waterfallMaterialSample,waterfallMaterialShader} from "../src/features/environment/waterfallMaterialModel.ts";
+test("waterfall outlets follow the network, skip incoming junctions and bound impact downstream",()=>{
+ const main={p:[0,0,100,0,100,100],speeds:[100,100],widths:[100,100,200]};
+ const out=connectBranch(main,{p:[50,0,50,100],speeds:[100]},"start");
+ const incoming=connectBranch(main,{p:[10,100,10,0],speeds:[100]},"end");
+ assert.deepEqual(waterfallOutlets(main,[out,incoming]),[{point:{x:100,y:100},dir:{x:0,y:1},width:2},{point:{x:50,y:100},dir:{x:0,y:1},width:1}]);
+ assert.deepEqual(waterfallOutlets(undefined),[]);
+ const dir={x:1,y:0};
+ assert.equal(waterfallImpact({x:-2,y:0},dir,1,1).envelope,0);
+ assert.equal(waterfallImpact({x:3,y:0},dir,1,1).envelope,0);
+ assert.equal(waterfallImpact({x:0,y:2},dir,1,1).envelope,0);
+ assert.equal(waterfallImpact({x:0,y:0},dir,1,1).envelope,1);
+ assert.ok(waterfallImpact({x:0,y:1},dir,2,1).envelope>waterfallImpact({x:0,y:1},dir,1,1).envelope);
+ assert.equal(waterfallImpact({x:NaN,y:0},dir,1,1),null);
+});
+test("waterfall procedural material is periodic, bounded, and foam is controllable",()=>{
+ let changed=0,animated=0;
+ for(let i=0;i<80;i++){
+  const p={x:i*.17,y:i*.29},impact=waterfallImpact({x:.25,y:.1},{x:1,y:0},1,2.25),dry={envelope:0,rings:0};
+  const a=waterfallMaterialSample(p,2.25,.8,.8,.9,impact),b=waterfallMaterialSample({x:p.x+16,y:p.y-16},18.25,.8,.8,.9,impact);
+  for(const key of ["shade","foam","reflection","noise"]){assert.ok(a[key]>=0&&a[key]<=1);assert.ok(Math.abs(a[key]-b[key])<1e-10);}
+  assert.equal(waterfallMaterialSample(p,2.25,1,0,1,impact).foam,0);
+  if(a.foam>waterfallMaterialSample(p,2.25,.8,.8,.9,dry).foam+1e-8)changed++;
+  if(Math.abs(a.shade-waterfallMaterialSample(p,3.25,.8,.8,.9,impact).shade)>1e-5)animated++;
+ }
+ assert.ok(changed>0&&animated>0);
+ assert.doesNotMatch(waterfallMaterialShader(false),/vec2 fallImpact/);
+});
+test("waterfall uses explicit outlets or a bounded downstream mask probe, without new uniforms",()=>{
+ const scene=createZone(emptyZones(),"z","Falls",{k:"rect",x:0,y:0,w:300,h:300});
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"waterfall"};
+ for(const quality of ["medium","high"]){
+  const plan=fxPlan(scene,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/vec4 waterfallMaterial/);
+  assert.match(packed.shader,/downstream=fxmask0\(coord\+dir/);
+  assert.doesNotMatch(packed.shader,/vec2 fallOutlets|vec2 fallImpact|scene\.eval|uniform shader|uniform vec4/);
+  assert.equal(plan.uniforms.length,2);
+ }
+ const main={p:[20,100,200,100],speeds:[150]};
+ scene.zones[0].fx={...scene.zones[0].fx,flow:main};
+ const plan=fxPlan(scene,null,"high",false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+ assert.match(packed.shader,/vec2 fallOutlets0/);
+ assert.match(packed.shader,/vec2\(200\.00000,100\.00000\)/);
+ assert.match(packed.shader,/float travelCoord=/);
+ assert.match(packed.shader,/impact=fallOutlets0\(coord,fallTime\)/);
+ assert.doesNotMatch(packed.shader,/downstream=fxmask0|scene\.eval|uniform shader|uniform vec4/);
+ assert.equal(fxPlan(scene,null,"high",true).uniforms[0].value.y,0);
+ assert.doesNotMatch(fxPlan(scene,null,"low",false).shader,/waterfallMaterial|fallOutlets|travelCoord/);
+});
