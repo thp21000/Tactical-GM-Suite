@@ -1,10 +1,11 @@
-import {CloudSun,Map,Eye,Library,Settings2,CalendarDays,ArrowRight,CloudRain,Sun,Sparkles,Layers,Lightbulb,Workflow,Monitor,Shield,Activity,LayoutDashboard,Clock,Wind,Thermometer,type LucideIcon} from "lucide-react";
+import {CloudSun,Map,Eye,Library,Settings2,CalendarDays,ArrowRight,CloudRain,Sun,Sparkles,Layers,Lightbulb,Workflow,Monitor,Shield,Activity,FlaskConical,LayoutDashboard,Clock,Wind,Thermometer,type LucideIcon} from "lucide-react";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {useRememberedChoice} from "../../shared/hooks/useRememberedUi";
 import {AlertTriangle,Save} from "lucide-react";
 import {EnvironmentDraftContext,useEnvironmentDraftRegistry} from "./EnvironmentDraftGuard";
 import {EnvironmentOverview} from "./EnvironmentOverview";
 import {EnvironmentDiagnostics} from "./EnvironmentDiagnostics";
+import {EnvironmentSpatialPreview} from "./EnvironmentSpatialPreview";
 import {EnvironmentLocalSettings} from "./EnvironmentLocalSettings";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import "./environmentWorkspace.css";
@@ -36,8 +37,8 @@ const TAB_ICONS={scene:CloudSun,map:Map,vision:Eye,ambiences:Library,settings:Se
 const SCENE_VIEWS=["overview","weather","solar","events"] as const;
 const MAP_VIEWS=["zones","lights"] as const;
 const AMBIENCE_VIEWS=["presets","automation"] as const;
-const SETTINGS_VIEWS=["display","compatibility","diagnostic"] as const;
-const SUB_ICONS={overview:LayoutDashboard,weather:CloudRain,solar:Sun,events:Sparkles,zones:Layers,lights:Lightbulb,presets:Library,automation:Workflow,display:Monitor,compatibility:Shield,diagnostic:Activity};
+const SETTINGS_VIEWS=["display","compatibility","diagnostic","laboratory"] as const;
+const SUB_ICONS={overview:LayoutDashboard,weather:CloudRain,solar:Sun,events:Sparkles,zones:Layers,lights:Lightbulb,presets:Library,automation:Workflow,display:Monitor,compatibility:Shield,diagnostic:Activity,laboratory:FlaskConical};
 export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const {t,language}=useI18n();
  const {moduleStates,gameSystem}=useAppPreferences();
@@ -53,7 +54,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const [mapView,setMapView]=useState<typeof MAP_VIEWS[number]>("zones");
  const [ambienceView,setAmbienceView]=useState<typeof AMBIENCE_VIEWS[number]>("presets");
  const [settingsView,setSettingsView]=useState<typeof SETTINGS_VIEWS[number]>("display");
- const activeSceneView=gm?sceneView:"overview",activeSettingsView=gm?settingsView:settingsView==="diagnostic"?"display":settingsView;
+ const activeSceneView=gm?sceneView:"overview",activeSettingsView=gm?settingsView:settingsView==="compatibility"?"compatibility":"display";
  const subView=view==="scene"?activeSceneView:view==="map"?mapView:view==="ambiences"?ambienceView:view==="settings"?activeSettingsView:"profiles";
  const tr=(key:string)=>t("environment.ui."+key);
  const navigate=(same:boolean,change:()=>void)=>{if(same)return;const decision=drafts.current();if(decision==="busy")return;if(decision==="confirm"&&!window.confirm(tr("discardNavigation")))return;change();};
@@ -146,10 +147,11 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
     {ambienceView==="presets"?<EnvironmentAmbiencePanel obr={obr} calendarEnabled={enabled}/>:<EnvironmentContextPanel obr={obr} gm={gm}/>}
    </>}
    {view==="settings"&&<>
-    <SectionTabs className="env-subtabs" label={tr("settings")} value={activeSettingsView} items={subItems(gm?SETTINGS_VIEWS:SETTINGS_VIEWS.filter(id=>id!=="diagnostic"))} onChange={id=>navigate(id===activeSettingsView,()=>setSettingsView(id))}/>
+    <SectionTabs className="env-subtabs" label={tr("settings")} value={activeSettingsView} items={subItems(gm?SETTINGS_VIEWS:SETTINGS_VIEWS.filter(id=>id==="display"||id==="compatibility"))} onChange={id=>navigate(id===activeSettingsView,()=>setSettingsView(id))}/>
     {activeSettingsView==="display"&&<EnvironmentLocalSettings/>}
     {activeSettingsView==="compatibility"&&<EnvironmentFogCompatibility obr={obr} gm={gm}/>}
     {gm&&activeSettingsView==="diagnostic"&&<EnvironmentDiagnostics obr={obr}/>}
+    {gm&&activeSettingsView==="laboratory"&&<section className="core-ws-surface core-ws-section"><h2><FlaskConical size={16} aria-hidden="true"/>{tr("nav.laboratory")}</h2><p>{tr("laboratoryHelp")}</p><EnvironmentSpatialPreview/></section>}
    </>}
    {gm&&<p className="env-footer-note">{tr("draftScope")}</p>}
   </>}

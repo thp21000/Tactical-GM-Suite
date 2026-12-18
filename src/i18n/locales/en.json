@@ -4575,5 +4575,10 @@
   "environment.spatial.matrixFailed": "Failures",
   "environment.spatial.matrixUnavailable": "Unavailable",
   "environment.spatial.matrixZero": "Zero-intensity differing pixels",
-  "environment.spatial.matrixNote": "Any concealed-content or zero-intensity difference is a failure. Other CPU/WebGL differences are reported without an arbitrary threshold. Partial results can be exported after stopping. No pixels, room IDs or hardware identifiers are exported. This test does not certify live vision."
+  "environment.spatial.matrixNote": "Any concealed-content or zero-intensity difference is a failure. Other CPU/WebGL differences are reported without an arbitrary threshold. Partial results can be exported after stopping. No pixels, room IDs or hardware identifiers are exported. This test does not certify live vision.",
+  "environment.ui.nav.laboratory": "Laboratory",
+  "environment.ui.laboratoryHelp": "Experimental features on fictional maps only. Settings on this page do not change the scene, fog or player vision. For live checks, use Diagnostics.",
+  "environment.validation.case.statTracker": "Stat Tracker: blindness, PF2e dazzled, temporary sense linked to a condition; verify revocation and player permissions.",
+  "environment.validation.case.initiativeBoss": "Initiative and Boss: combat start/end, intro/victory, ambience priority and no duplicate replay.",
+  "environment.validation.case.tavern": "Tavern: activate then leave the configured establishment, verify restoration of previous ambience and module disable."
 }

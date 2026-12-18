@@ -10,7 +10,6 @@ import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
 import {reducedMotion} from "./environmentLocalSafety";
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import {environmentDiagnostics,RENDER_TAGS,type EnvironmentDiagnostic} from "./environmentDiagnosticsModel";
-import {EnvironmentSpatialPreview} from "./EnvironmentSpatialPreview";
 import {EnvironmentRenderTelemetry} from "./EnvironmentRenderTelemetry";
 import {EnvironmentValidation} from "./EnvironmentValidation";
 import {EnvironmentVisionValidation} from "./EnvironmentVisionValidation";
@@ -48,7 +47,6 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
   <h2><Activity size={16} aria-hidden="true"/>{tr("title")}</h2><p>{tr("help")}</p>
   <button type="button" disabled={busy||!obr.isAvailable||!obr.isReady} onClick={()=>void refresh()}><RefreshCw size={14}/>{tr(busy?"reading":"refresh")}</button>
   {status&&<p role="status">{tr(status)}</p>}
-  <EnvironmentSpatialPreview/>
   <EnvironmentRenderTelemetry obr={obr}/>
   <EnvironmentValidation obr={obr}/>
   <EnvironmentVisionValidation obr={obr}/>

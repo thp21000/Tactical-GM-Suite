@@ -1,19 +1,40 @@
-# Environnement — matrice de parité Tempest! et recette réelle
-Révision de comparaison : Tactical GM Suite 0.6.10 et [Tempest! aea550f](https://github.com/misterjj/tempest-/tree/aea550f2d26a527f5f31c832c0c9a96f3d615fd0), révision épinglée lors de l'intégration. Audit statique, pas une comparaison visuelle exécutée ni une affirmation sur la dernière version de Tempest.
+# Environnement — audit de parité Tempest! et recette réelle (0.6.38)
 
-| Domaine | État dans TGM | Écart / priorité |
+Audit du 18 décembre 2026, sur TGM 0.6.37 ([7391df4](https://github.com/thp21000/Tactical-GM-Suite/commit/7391df49074c6172123fa44450dd07a702983fa6)) et Tempest! 1.3.0, branche master [aea550f](https://github.com/misterjj/tempest-/tree/aea550f2d26a527f5f31c832c0c9a96f3d615fd0), commit du 15 décembre 2026, toujours tête de master lors de la lecture GitHub. Le guide web français n'a pas été accessible lors de cette consultation. Audit statique : « intégré » signifie présent dans le code, non validé en partie. Aucun pourcentage global de parité, faute de pondération pertinente.
+
+| Domaine | TGM : implémentation constatée | Écart / priorité |
 |---|---|---|
-| Météo, styles, paramètres par effet | 13 types météo, 3 globaux + 3 groupes locaux, profils manuels et Calendrier | Tempest possède 14 types dont heat, limite dure 12 effets par zone ; chaleur TGM décorative seulement. Conserver les quotas tant que les coûts ne sont pas mesurés. |
-| Zones peintes | Rectangle, cercle, polygone, pinceau, effacement, historique, sommets, plume | Tempest dispose aussi de palettes flottantes et de supports carte/forme ; TGM zone géométrique de scène, pas équivalence complète des supports. |
-| Éclairage | Fixe, token, forme, cône, animations, masques, rayons de règles, murs natifs | Tempest limite dure 64 lampes contre 12 TGM ; marqueurs et édition de formes non équivalents. Ne pas augmenter sans mesures. |
-| Fluides | Eau, bassin, cascade, océan, lave, fumée, magie, trajectoire, bords, météo | Tempest possède type shore, rochers, sources et masques fluides dédiés. TGM découpe par zones, pas déviation réelle autour d'obstacles ni sources dédiées. Priorité P2. |
-| Filtres | Luminosité, contraste, saturation, teinte, grain, vignette, superpositions, atmosphère | Flou, glitch, vraie distorsion thermique et réfraction non implémentés ; pas de sampling voisin sous protection. Priorité P3 après validation fog/accessibilité. |
-| Jour/nuit et lunes | Calendrier, saison, biome, courbes, profils lunaires et prévisualisation | Tempest avance l'heure par rythme propre ; TGM choisit Calendrier, pas un deuxième moteur. Calendrier 24 h. |
-| Ambiances, événements | Bibliothèques, export, séquences, déclencheurs contextuels et horaires | Pas de flash rapide ni de remplacement automatique des événements ; choix conservateur accessibilité. |
-| Vision réelle | Diagnostic PF2e/D&D, conditions, murs, lumière, aperçu local GM | Pas de masque de vision par joueur, ni de synchronisation automatique Smoke & Spectre. Priorité P1 ; contrat et recette avant écritures externes. |
-| Qualité et performance | Qualité locale, pause, mouvement réduit, file de rendu coalescée, quotas | Mesures GPU/latence et validation réelle manquantes ; diagnostic 0.6.10 uniquement ponctuel. P0. |
+| Météo | 13 types sur 14 ; chaleur séparée en superposition ; trois globaux + trois groupes locaux, profils, styles, paramètres | Pas de vraie distorsion thermique ni de parité intégrale des options ; Tempest plafond 12 effets/zone. P2 : options manquantes, sans lever les quotas. |
+| Zones | Rectangle, cercle, polygone, pinceau, gomme, sommets, plume, historique ; 8 zones, 24 opérations/zone, 240 segments scène | Tempest palettes flottantes, zones sur carte/forme ; TGM géométrie scène, pas d'ancrage équivalent. P1 : ergonomie et ancrage après validation. |
+| Lumières | Fixe/token/forme, cercle/cône, flicker/pulse/breathe, masques, rayons mécaniques, murs ; 12 sources, 5 KB | Tempest 64 maximum, marqueurs/palettes propres ; pas d'équivalence de toutes les manipulations. P2 : confort d'édition, pas de hausse du plafond sans mesures. |
+| Fluides | Eau, bassin, cascade, océan, lave, fumée, chaleur et magie ; chemins, bords, météo, 4 points (source/rocher/masque) par zone ; remous et courbure visuels | Tempest possède shore autonome, rochers polygonaux, coups de pinceau fluides dédiés, masque de masquage, sources dédiées. TGM approximations procédurales, pas de physique ni équivalence des outils. P1 : outils de placement/édition. |
+| Filtres colorimétriques | Luminosité, contraste, saturation (incl. gris), teinte, grain, vignette, gamma, sépia, postérisation, local/global, aperçu et presets | Post-traitement désactivé sous protection fog ; pas de parité des traitements spatiaux. P0 : vérifier composition réelle. |
+| Filtres spatiaux | Mirage/ondulation/interférence décoratifs utilisables ; vrai échantillonnage CPU/WebGL sur fixture uniquement, matrice 18 cas | Aucun flou, réfraction, glitch spatial ou aberration réelle sur scène ; contrat de visibilité source absent. Bloqué, pas de contournement. |
+| Jour/nuit et lunes | Calendrier, biome, saisons, cycles, profils lunaires, mode manuel et auto | Tempest cadence d'heure autonome ; TGM privilégie une seule horloge, choix de conception. |
+| Ambiances / événements | Bibliothèque, presets, import/export, séquences, déclencheurs horaires et contextuels | Pas de secousse réelle de carte ni flash rapide ; choix d'accessibilité/sécurité. P2 : enrichir effets non spatiaux. |
+| Vision | PF2e/D&D, diagnostic des conditions, profils, murs/lumière, comparaison, aide Smoke manuelle, pilote natif GM local | Pas de masque imposé par joueur ni intégration Smoke automatique. P0/P1 : recette et contrat fournisseur avant écriture. |
+| Performance | Qualité locale, pause, mouvement réduit, files coalescées, caches, quotas, compteurs, diagnostic, lab CPU/WebGL | Aucune mesure réelle multi-client confirmée par cet audit ; P0. Les quotas TGM ne sont pas un défaut de parité à supprimer arbitrairement. |
 
-Sources amont : [README](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/README.md), [state.ts](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/state.ts), [fluids.ts](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/fluids.ts), [palette](https://github.com/misterjj/tempest-/tree/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/tool). Sources TGM : modèles et services sous src/features/environment ; [historique](ENVIRONMENT.md).
+Sources amont : [README](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/README.md), [state](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/state.ts), [limits](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/limits.ts), [fluids](https://github.com/misterjj/tempest-/blob/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/fluids.ts), [tools](https://github.com/misterjj/tempest-/tree/aea550f2d26a527f5f31c832c0c9a96f3d615fd0/src/tool).
+Sources TGM : [modèles, panneaux et services](https://github.com/thp21000/Tactical-GM-Suite/tree/7391df49074c6172123fa44450dd07a702983fa6/src/features/environment), historique [ENVIRONMENT.md](ENVIRONMENT.md).
+
+## Intégrations TGM — audit des liaisons, pas une recette
+
+| Intégration | Liaison vérifiée dans le code | Vérification encore nécessaire |
+|---|---|---|
+| Calendrier | environmentCalendarSync, environmentSolarBackground, calendarBridge, eventScheduleBackground : projection météo/heure et événements, propriétaire MJ et module actif | Changer date, heure, saison, météo, désactiver/réactiver Calendrier, changer de MJ ; tester contexte et horaire simultanés. |
+| Stat Tracker | visionProfileService, visionConditionModel, visionConditionSyncModel : lecture fiche et permissions, cécité, éblouissement, sens temporaire ; diagnostic seulement | Deux joueurs et MJ, condition publique/privée, retrait et expiration, aucun changement non autorisé de visibilité. |
+| Initiative / Boss | contextAmbienceBackground : observeBossScene, isCombatActive, introduction/victoire et fin combat, priorité contextuelle, événements sans remplacement | Démarrer/finir combat, vaincre boss, conflit événement manuel, rechargement, désactiver module. |
+| Tavernes | contextAmbienceBackground : établissement actif local et configuration, module activé | Activer/quitter établissement, restauration d'ambiance et transition vers combat. |
+
+## Plan restant (révisé 18A)
+
+- **P0 / 18B :** recette réelle en salle isolée, MJ + deux joueurs + Cast si disponible ; valider météo, lumière, fluides, fog natif et Smoke, intégrations, cycles et diagnostics. Utiliser export manuel et campagne WebGL séparée. Corriger les échecs avant toute augmentation de limites. Aucun résultat de recette inventé.
+- **P1 / 18C :** améliorer les outils directement utilisables : accès rapide aux fluides, placement/édition graphique des points et parcours, puis étude d'ancrage carte/forme et cycle de vie (déplacement, rotation, suppression). Ne pas élargir les quotas par défaut.
+- **P1 / 18D :** poursuivre vision et Smoke uniquement sur interface supportée ; en son absence conserver diagnostic, aide manuelle et pilote GM isolé. Pas d'écritures de métadonnées étrangères ni de reveal global.
+- **P2 / 18E :** compléter options météo/lumière et effets décoratifs manquants, ergonomie et bibliothèques, sans flash rapide ni échantillonnage de la carte. Pas de deuxième horloge autonome.
+- **Bloqué :** filtres spatiaux en jeu tant qu'une texture/autorisation de visibilité par pixel et une recette multi-client ne sont pas établies. Laboratoire séparé dans Paramètres > Laboratoire à partir de 0.6.38.
+- **P0 continu :** mesures comparables à qualité identique, budget SDK/métadonnées et tests réels. Pas de conclusion de parité totale.
 
 ## Protocole P0 — salle de test, MJ + deux joueurs + Cast si disponible
 Toutes les lignes sont à exécuter. Ne pas utiliser la campagne principale. Noter version/SHA, navigateur, rôle, scène, qualité, scénario, résultat attendu/réel. Pour chaque changement, relever le diagnostic local GM avant/après, attendre la stabilisation visuelle puis actualiser manuellement. Les mesures d'un GM ne décrivent pas les clients joueurs.
@@ -31,7 +52,7 @@ Toutes les lignes sont à exécuter. Ne pas utiliser la campagne principale. Not
 | Deux MJ, conflit et quota | Pas de remplacement automatique ; vérifier état final, noter toute divergence ; ne pas saturer artificiellement le serveur. |
 | Session prolongée / qualité basse vs haute | Relever FPS et temps de frame via outils navigateur si disponibles, observer erreurs/latence ; relevés ponctuels JSON et objets locaux ne sont pas des mesures GPU ou réseau. |
 
-## Suite recommandée
+## Suite recommandée historique (0.6.10, remplacée par le plan 18A ci-dessus)
 P0 : exécuter cette recette et traiter les échecs de sécurité/composition avant les effets avancés. P1 : contrat d'intégration Smoke supporté ou solution native validée par client, avec séparation stricte de l'information privée. P2 : obstacles et sources fluides, interactions et géométrie bornées. P3 : filtres avancés seulement avec validation de composition, performance et accessibilité ; ne pas activer de flash rapide par défaut.
 
 ### Phase 12A — 0.6.15
@@ -96,3 +117,6 @@ Open spatial lab > simulated sampling > WebGL 2 bench. Run all six modes at zero
 
 ### Phase 17E — 0.6.37
 Run the full matrix in supported browser, verify 18 cases, zero identity and hidden difference for each; inspect any CPU/WebGL delta separately. Stop mid-run and export partial JSON, restart and verify fresh results. Close panel during run and check resources are released; unavailable WebGL must report unavailable without fabricated timings. No live map changes or provider authorization proof. Export contains numeric summaries only.
+
+### Phase 18A — 0.6.38
+Settings > Laboratory is GM-only and separate from Diagnostics. On losing GM role, fall back to Display unless Compatibility was selected. Diagnostics keeps live validation and telemetry; the manual checklist now explicitly includes Stat Tracker, Initiative/Boss and Tavern (13 cases, all initially untested). Verify FR/EN and tab access from GM/player, draft navigation and laboratory unmount; no runtime validation performed.

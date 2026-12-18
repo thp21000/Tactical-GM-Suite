@@ -4575,5 +4575,10 @@
   "environment.spatial.matrixFailed": "Échecs",
   "environment.spatial.matrixUnavailable": "Indisponibles",
   "environment.spatial.matrixZero": "Pixels différents à intensité nulle",
-  "environment.spatial.matrixNote": "Tout écart lié au contenu caché ou au contrôle à zéro est un échec. Les autres écarts CPU/WebGL sont signalés sans seuil arbitraire. Les résultats partiels sont exportables après arrêt. Aucun pixel, identifiant de salle ou matériel n’est exporté. Ce test ne certifie pas la vision en jeu."
+  "environment.spatial.matrixNote": "Tout écart lié au contenu caché ou au contrôle à zéro est un échec. Les autres écarts CPU/WebGL sont signalés sans seuil arbitraire. Les résultats partiels sont exportables après arrêt. Aucun pixel, identifiant de salle ou matériel n’est exporté. Ce test ne certifie pas la vision en jeu.",
+  "environment.ui.nav.laboratory": "Laboratoire",
+  "environment.ui.laboratoryHelp": "Fonctions expérimentales uniquement sur des cartes fictives. Les réglages de cette page ne modifient pas la scène, le brouillard ni la vision des joueurs. Pour les contrôles en partie, utilisez Diagnostic.",
+  "environment.validation.case.statTracker": "Stat Tracker : cécité, éblouissement PF2e, sens temporaire lié à une condition ; vérifier la révocation et les droits des joueurs.",
+  "environment.validation.case.initiativeBoss": "Initiative et Boss : début/fin de combat, introduction/victoire, priorité des ambiances et absence de relance en double.",
+  "environment.validation.case.tavern": "Tavernes : activer puis quitter l’établissement configuré, vérifier le retour à l’ambiance précédente et la désactivation du module."
 }

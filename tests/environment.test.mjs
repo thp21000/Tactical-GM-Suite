@@ -2072,3 +2072,12 @@ test("spatial matrix covers 18 unique cases and reports failure separately from 
  assert.equal(report.cases.length,6);assert.equal(report.scope,"synthetic-only");
  assert.doesNotMatch(JSON.stringify(report),/private|secret|output/);
 });
+
+test("live validation explicitly covers suite integrations without inferring results",()=>{
+ for(const id of ["calendar","statTracker","initiativeBoss","tavern"]){
+  assert.ok(ENVIRONMENT_VALIDATION_CASES.includes(id));
+  assert.equal(environmentValidationSummary({}).checks.find(c=>c.id===id).result,"untested");
+ }
+ const report=environmentValidationReport({calendar:"pass",statTracker:"fail",initiativeBoss:"pass",tavern:"untested"},"0.6.38","test",0);
+ assert.equal(report.pass,2);assert.equal(report.fail,1);assert.equal(report.complete,false);
+});

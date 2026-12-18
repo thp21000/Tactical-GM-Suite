@@ -1,4 +1,4 @@
-export const ENVIRONMENT_VALIDATION_CASES=["lifecycle","weather","lighting","fluids","calendar","ambience","motion","fog","drafts","performance"] as const;
+export const ENVIRONMENT_VALIDATION_CASES=["lifecycle","weather","lighting","fluids","calendar","ambience","statTracker","initiativeBoss","tavern","motion","fog","drafts","performance"] as const;
 export type EnvironmentValidationCase=typeof ENVIRONMENT_VALIDATION_CASES[number];
 export type EnvironmentValidationResult="untested"|"pass"|"fail";
 export type EnvironmentValidationResults=Partial<Record<EnvironmentValidationCase,EnvironmentValidationResult>>;
