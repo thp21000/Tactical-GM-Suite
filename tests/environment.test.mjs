@@ -927,7 +927,8 @@ test("enhanced fluid shader has stable uniforms and respects reduced motion",()=
  assert.equal(fxPlan(zones,null,"medium",true).uniforms[0].value.y,0);
  assert.equal(fxPlan(zones,null,"off",false),null);
  zones.zones[0].fx={...defaultZoneFx(),fluid:"water"};
- assert.doesNotMatch(fxPlan(zones,null,"medium",false).shader,/uniform vec4 surface0/);
+ assert.match(fxPlan(zones,null,"medium",false).shader,/uniform vec4 surface0/);
+ assert.doesNotMatch(fxPlan(zones,null,"low",false).shader,/uniform vec4 surface0/);
  zones.zones[0].fx={...defaultZoneFx(),fluid:"magicFluid"};
  assert.match(fxPlan(zones,null,"medium",false).shader,/vec3\(0.78,0.65,1.0\)/);
 });
@@ -2343,4 +2344,64 @@ test("analytical flow is quality bounded and keeps original masks and supported 
   else{assert.match(packed.shader,/distance0-best/);assert.match(packed.shader,/shift\+=\(u\*along-n\*across\)\*potential/);}
   assert.equal(fxPlan(zones,null,quality,true).uniforms[0].value.y,0);
  }
+});
+
+import {flowTravelSegments,segmentTravel} from "../src/features/environment/fluidHydrodynamics.ts";
+import {WATER_PERIOD,waterAdvectedPoint,waterSurfaceSample} from "../src/features/environment/waterSurfaceModel.ts";
+test("travel mapping is cumulative, monotonic and continuous at speed transitions",()=>{
+ const path={p:[0,0,100,0,200,0],speeds:[50,150]},segments=flowTravelSegments(path);
+ const [a,b]=segments;
+ assert.equal(segmentTravel(a,0),0);
+ assert.equal(segmentTravel(a,1),segmentTravel(b,0));
+ const step=.00001;
+ const left=(segmentTravel(a,1)-segmentTravel(a,1-step))/(a.length*step);
+ const right=(segmentTravel(b,step)-segmentTravel(b,0))/(b.length*step);
+ assert.ok(Math.abs(left-right)<1e-6);
+ assert.ok(segmentTravel(a,.75)-segmentTravel(a,.25)>segmentTravel(b,.75)-segmentTravel(b,.25));
+ for(const s of segments)for(let i=-20;i<120;i++)assert.ok(segmentTravel(s,(i+1)/100)>segmentTravel(s,i/100));
+ const straight=flowTravelSegments({p:[0,0,100,0],speeds:[100]})[0];
+ assert.equal(segmentTravel(straight,.5),50);
+});
+test("water field is periodic, bounded, and frozen at zero speed",()=>{
+ const p={x:1.75,y:2.4},motion={x:1,y:0};
+ for(const high of [false,true]){
+  const a=waterSurfaceSample(p,.8,.6,.7,high),b=waterSurfaceSample({x:p.x+WATER_PERIOD,y:p.y-WATER_PERIOD},.8,.6,.7,high);
+  for(const key of Object.keys(a))assert.ok(Math.abs(a[key]-b[key])<1e-7,key);
+  const start=waterAdvectedPoint(p,0,1,motion,1),end=waterAdvectedPoint(p,32,1,motion,1);
+  assert.deepEqual(start,end);
+  assert.deepEqual(waterAdvectedPoint(p,0,0,motion,1),waterAdvectedPoint(p,123456,0,motion,1));
+  assert.equal(waterSurfaceSample(p,0,0,0,high).reflection,0);
+  assert.equal(waterSurfaceSample(p,1,0,1,high).foam,0);
+  const left=waterSurfaceSample(waterAdvectedPoint(p,31.99999,1,motion,1),.8,.6,.7,high);
+  const right=waterSurfaceSample(waterAdvectedPoint(p,32.00001,1,motion,1),.8,.6,.7,high);
+  for(const key of Object.keys(left))assert.ok(Math.abs(left[key]-right[key])<.001,key);
+  for(let i=0;i<200;i++){
+   const s=waterSurfaceSample({x:i*.19,y:i*.27},(i%11)/10,(i%7)/6,(i%5)/4,high);
+   assert.ok(Object.values(s).every(n=>Number.isFinite(n)&&n>=0&&n<=1));
+  }
+ }
+ assert.equal(waterAdvectedPoint(p,Infinity,1,motion,1),null);
+});
+test("realistic water only adds procedural detail in medium and high, keeps SDK uniform contract",()=>{
+ const scene=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"water",flow:{p:[10,20,50,80,150,80],speeds:[50,150]},shore:defaultFluidShore()};
+ for(const quality of ["low","medium","high"]){
+  const plan=fxPlan(scene,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.doesNotMatch(packed.shader,/uniform vec4|scene\.eval|uniform shader/);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  if(quality==="low")assert.doesNotMatch(packed.shader,/waterSurface|travelCoord/);
+  else{
+   assert.match(packed.shader,/vec4 waterSurface/);
+   assert.match(packed.shader,/float travelCoord=/);
+   assert.match(packed.shader,/time\*fx0.y\*0.5/);
+   assert.match(packed.shader,/float caustic=/);
+   assert.match(packed.shader,/float spec=/);
+   assert.equal(packed.shader.includes("float wave2=sin"),quality==="high");
+  }
+  assert.equal(fxPlan(scene,null,quality,true).uniforms[0].value.y,0);
+ }
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"pool"};
+ assert.match(fxPlan(scene,null,"medium",false).shader,/waterSurface\(p,/);
+ scene.zones[0].fx={...defaultZoneFx(),fluid:"lava"};
+ assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/vec4 waterSurface/);
 });

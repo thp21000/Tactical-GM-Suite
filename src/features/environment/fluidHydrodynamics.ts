@@ -1,4 +1,4 @@
-import {flowSegments,smoothFlowSpeed,type FlowPath} from "./fluidFlowModel.ts";
+import {flowSegments,flowSpeedEnds,smoothFlowSpeed,type FlowPath} from "./fluidFlowModel.ts";
 type Point={x:number;y:number};
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -32,4 +32,24 @@ export function cylinderTextureOffset(along:number,across:number,radius:number,b
  const d2=along*along+across*across,d=Math.sqrt(d2);
  const factor=.6*clamp(bend,0,1)*(1-smooth(1.4,3.5,d))*smooth(.92,1,d)/Math.max(1,d2);
  return {along:radius*along*factor,across:-radius*across*factor};
+}
+
+export type TravelSegment={start:number;length:number;inverseStart:number;inverseMiddle:number;inverseEnd:number};
+// Integrate a smoothed reciprocal speed. This gives a monotonic travel
+// coordinate and avoids the growing shear of s - time * localSpeed.
+// Units are scene pixels at nominal speed, not physical seconds.
+export function segmentTravel(s:TravelSegment,fraction:number){
+ const t=clamp(fraction,0,1),u=clamp(t*4,0,1),v=clamp((t-.75)*4,0,1);
+ const a=u-u*u*u+.5*u*u*u*u,b=v*v*v-.5*v*v*v*v;
+ return s.start+s.length*(t*s.inverseMiddle+.25*(s.inverseStart-s.inverseMiddle)*a+.25*(s.inverseEnd-s.inverseMiddle)*b
+  +Math.min(0,fraction)*s.inverseStart+Math.max(0,fraction-1)*s.inverseEnd);
+}
+export function flowTravelSegments(path:FlowPath):TravelSegment[]{
+ let start=0;
+ return flowSegments(path).map((s,i)=>{
+  const ends=flowSpeedEnds(path,i);
+  const segment={start,length:s.length,inverseStart:100/ends.start,inverseMiddle:100/s.speed,inverseEnd:100/ends.end};
+  start=segmentTravel(segment,1);
+  return segment;
+ });
 }

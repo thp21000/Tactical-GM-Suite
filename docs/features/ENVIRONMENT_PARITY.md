@@ -150,3 +150,6 @@ Tester zone eau simple puis avec preset, parcours, source et rocher, qualité ba
 
 ### Phase 19A — 0.6.48
 Tempest! emploie une approximation analytique du courant, pas un solveur physique complet. TGM : continuité des coordonnées aux virages et potentiel autour de rochers en moyenne/haute, basse simplifiée, paramètres et géométrie conservés. Comparer un coude à 90°, deux segments de vitesses différentes, rocher central et masque, qualité basse/moyenne/haute, mouvement réduit, vue jeu et fog. Vérifier aucune disparition du rendu après 0.6.47. Tests CPU et génération de shader seulement ; validation SkSL/runtime et benchmark non effectués. Restent advection, matériaux/relief, confluences, obstacles polygonaux et optimisation (plan 19B–F dans ENVIRONMENT.md).
+
+### Phase 19B — 0.6.49
+Tester une zone d'eau existante avec trajet à vitesses 50/150, un bassin sans trajet, un rocher et une source. Comparer basse/moyenne/haute, vagues/écume à 0 puis 100, transparence et couleurs, vitesse nulle et mouvement réduit, zoom, vue jeu, fog. Les détails d'eau sont synthétiques (pas de lecture de carte), la basse est inchangée et lave/cascade/océan conservent leurs matériaux précédents. Advection longitudinale par temps de parcours, ralentissement latéral seulement visuel. Mesurer coût réel avant augmentation du budget ; aucun test SkSL dans Owlbear effectué.
