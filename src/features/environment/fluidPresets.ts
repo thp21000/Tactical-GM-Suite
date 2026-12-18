@@ -29,5 +29,5 @@ export function applyFluidPreset(fx:ZoneFx|undefined,id:string):ZoneFx|null{
  const spec=FLUID_PRESETS.find(p=>p.id===id);if(!spec||!isLiquid(spec.fluid))return null;
  const old=fx??defaultZoneFx();
  return parseZoneFx({...old,fluid:spec.fluid,speed:spec.speed,surface:spec.surface,appearance:spec.appearance,shore:spec.shore,
-  flow:supportsFlow(spec.fluid)?old.flow:undefined,weatherResponse:isWeatherWater(spec.fluid)?old.weatherResponse:undefined});
+  flow:supportsFlow(spec.fluid)?old.flow:undefined,branches:supportsFlow(spec.fluid)?old.branches:undefined,weatherResponse:isWeatherWater(spec.fluid)?old.weatherResponse:undefined});
 }

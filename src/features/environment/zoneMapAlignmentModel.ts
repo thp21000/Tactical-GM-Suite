@@ -42,6 +42,7 @@ export function alignZoneToMap(zone:EnvironmentZone,from:MapPose,to:MapPose):Env
  }
  const fx=zone.fx?{...zone.fx,direction:Math.round((zone.fx.direction+t.degrees)%360)%360,
   ...(zone.fx.flow?{flow:{...zone.fx.flow,p:transformFlat(zone.fx.flow.p,t)}}:{}),
+  ...(zone.fx.branches?{branches:zone.fx.branches.map(b=>({...b,p:transformFlat(b.p,t)}))}:{}),
   ...(zone.fx.features?{features:zone.fx.features.map(f=>({...f,...t.point(f),r:f.r*t.ratio,...(f.polygon?{polygon:rotateFluidPolygon(f.polygon,t.degrees)}:{})}))}:{})}:undefined;
  return parseZone({...zone,shape:base as ZoneShape,operations,feather:zone.feather*t.ratio,fx});
 }

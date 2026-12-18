@@ -159,3 +159,6 @@ Tester contour concave de rocher et masque sous pont, découpe exacte, écume se
 
 ### Phase 19C.2 — 0.6.52
 Comparer rochers circulaires, rectangles longs et contours concaves, courant horizontal/vertical/inversé, réglages déviation/sillage 0 et 100, source à fréquence 0/100/200, qualité basse/moyenne/haute, mouvement réduit, vue jeu et fog. Le sillage doit suivre le bord aval et la largeur projetée, sans modifier la découpe ni influencer un masque seul. Contrôler fluidité et erreurs SkSL sur une scène de test, notamment avec quatre éléments. Les tests Node vérifient le modèle et la génération du shader, pas l'exécution GPU. Pas de recette réelle effectuée.
+
+### Phase 19D.1 — 0.6.53
+Dans une zone eau avec trajet principal, tracer deux bras sur le diagramme (bifurcation et confluence), régler leurs vitesses, inverser, supprimer, annuler le brouillon, enregistrer/recharger. Vérifier qualité basse/moyenne/haute, jonction, masque, rocher sur un bras, mouvement réduit et fog. Tester quota, ancrage carte, presets, backup et FR/EN. En cas de déplacement du tronc, les bras ne sont pas automatiquement rattachés. Le diagramme ne constitue pas un outil natif de carte ; validation réelle non effectuée.

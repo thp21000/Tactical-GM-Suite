@@ -2497,3 +2497,53 @@ test("polygon wakes preserve original shape indices, masks, quality and uniform 
   assert.equal(fxPlan(zones,null,quality,true).uniforms[0].value.y,0);
  }
 });
+
+import {parseFlowBranches,nearestFlowPoint,nearestNetworkPath,branchPhaseOffset,networkCoordinates,MAX_NETWORK_SEGMENTS} from "../src/features/environment/fluidNetworkModel.ts";
+import {zoneStyleOf} from "../src/features/environment/ambienceModel.ts";
+test("bounded current branches support legacy paths, split and confluence phase anchors",()=>{
+ const main={p:[0,0,100,0,200,0],speeds:[100,100]},split={p:[100,0,100,100],speeds:[50]},merge={p:[100,-100,100,0],speeds:[50]};
+ assert.deepEqual(parseFlowBranches([split,merge],main),[split,merge]);
+ assert.equal(parseFlowBranches([split],undefined),null);
+ assert.equal(parseFlowBranches([split,merge,split],main),null);
+ assert.equal(parseFlowBranches([main],main),null);
+ assert.equal(parseFlowBranches([{p:[0,0,10,0,20,0,30,0,40,0,50,0],speeds:[100,100,100,100,100]}],main),null);
+ const long={p:Array.from({length:9},(_,i)=>[i*10,0]).flat(),speeds:Array(8).fill(100)};
+ const four={p:[0,0,0,10,0,20,0,30,0,40],speeds:Array(4).fill(100)};
+ assert.equal(long.speeds.length+four.speeds.length,MAX_NETWORK_SEGMENTS);
+ assert.ok(parseFlowBranches([four],long));
+ assert.equal(parseFlowBranches([four,merge],long),null);
+ assert.deepEqual(nearestFlowPoint(main,{x:75,y:20}),{x:75,y:0,distance:20});
+ assert.equal(branchPhaseOffset(main,split,false),100);
+ assert.equal(branchPhaseOffset(main,merge,false),0);
+ assert.equal(branchPhaseOffset(main,split,true),100);
+ assert.equal(branchPhaseOffset(main,merge,true),-100);
+ assert.equal(nearestNetworkPath(main,[split],{x:105,y:80}),split);
+ const lower=networkCoordinates(main,[split],{x:100,y:80},100,true);
+ assert.equal(lower.speed,.5);
+ const a=networkCoordinates(main,[split],{x:100,y:0},100,true),b=networkCoordinates(main,[split],{x:100,y:.00001},100,true);
+ assert.ok(Math.abs(a.along-b.along)<.001);
+ assert.ok(Math.abs(a.speed-b.speed)<.001);
+ for(let i=0;i<100;i++){const v=networkCoordinates(main,[split,merge],{x:i*3,y:i-50},100,true);assert.ok(Object.values(v).every(Number.isFinite));}
+});
+test("network saves, map transforms, portable styles and material changes retain correct geometry",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:300,h:300});
+ const main={p:[20,100,200,100],speeds:[100]},branches=[{p:[100,100,100,200],speeds:[50]}];
+ const fx={...defaultZoneFx(),fluid:"water",flow:main,branches};zones.zones[0].fx=fx;
+ assert.deepEqual(parseZones(JSON.parse(JSON.stringify(zones))),zones);
+ assert.equal(parseZoneFx({...fx,flow:undefined}),null);
+ assert.equal(parseZoneFx({...fx,fluid:"pool"}),null);
+ assert.deepEqual(applyFluidPreset(fx,"rapids").branches,branches);
+ assert.equal(applyFluidPreset(fx,"stillLake").branches,undefined);
+ assert.equal(zoneStyleOf(zones.zones[0]).fx.branches,undefined);
+ const pose={id:"map",position:{x:0,y:0},rotation:0,scale:{x:1,y:1}},to={...pose,position:{x:10,y:20}};
+ const moved=alignZoneToMap(zones.zones[0],pose,to);
+ assert.deepEqual(moved.fx.branches,[{p:[110,120,110,220],speeds:[50]}]);
+ for(const quality of ["low","medium","high"]){
+  const plan=fxPlan(zones,null,quality,false),packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/vec2 a=vec2\(100\.00000,100\.00000\),b=vec2\(100\.00000,200\.00000\)/);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.doesNotMatch(packed.shader,/scene\.eval|uniform shader|uniform vec4/);
+  if(quality!=="low")assert.match(packed.shader,/distance1-best/);
+  assert.equal(fxPlan(zones,null,quality,true).uniforms[0].value.y,0);
+ }
+});

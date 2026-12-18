@@ -2,6 +2,7 @@ import {parseAtmosphere,type Atmosphere} from "./atmosphereModel.ts";
 import {validHex} from "./colorGradeModel.ts";
 import {parseFluidFeatures,type FluidFeature} from "./fluidFeatureModel.ts";
 import {parseFlowPath,type FlowPath} from "./fluidFlowModel.ts";
+import {parseFlowBranches} from "./fluidNetworkModel.ts";
 export const FX_EVENT_KEY="fr.quentin.tactical-gm-suite/environment/event";
 export const LOCAL_FX_REDUCE="fr.quentin.tactical-gm-suite/environment/reducedFx";
 export const FLUID_KINDS=["none","water","pool","waterfall","lava","smoke","heat","ocean","magicFluid"] as const;
@@ -11,7 +12,7 @@ export type FluidSurface={scale:number;waves:number;foam:number};
 export type FluidShore={width:number;foam:number;slow:number};
 export const defaultFluidShore=():FluidShore=>({width:25,foam:60,slow:35});
 export type FluidAppearance={base:string;highlight:string;crest:string;depth:number;opacity:number};
-export type ZoneFx={fluid:typeof FLUID_KINDS[number];filter:typeof FILTER_KINDS[number];intensity:number;speed:number;direction:number;surface?:FluidSurface;weatherResponse?:number;flow?:FlowPath;features?:FluidFeature[];shore?:FluidShore;appearance?:FluidAppearance;filterStyle?:{color:string;opacity:number};atmosphere?:Atmosphere};
+export type ZoneFx={fluid:typeof FLUID_KINDS[number];filter:typeof FILTER_KINDS[number];intensity:number;speed:number;direction:number;surface?:FluidSurface;weatherResponse?:number;flow?:FlowPath;branches?:FlowPath[];features?:FluidFeature[];shore?:FluidShore;appearance?:FluidAppearance;filterStyle?:{color:string;opacity:number};atmosphere?:Atmosphere};
 export type EventStep={kind:typeof EVENT_KINDS[number];duration:number;intensity:number;fadeMs?:number};
 export const EVENT_ORIGINS=["manual","calendar","context"] as const;
 export type EnvironmentEvent=EventStep&{v:1;id:string;zoneId?:string;start:number;steps?:EventStep[];origin?:typeof EVENT_ORIGINS[number]};
@@ -45,6 +46,8 @@ export function parseZoneFx(value:unknown):ZoneFx|null{
  if(features===null||features?.length&&!isLiquid(value.fluid))return null;
  const flow=value.flow===undefined?undefined:parseFlowPath(value.flow);
  if(flow===null||flow&&!supportsFlow(value.fluid))return null;
+ const branches=value.branches===undefined?undefined:parseFlowBranches(value.branches,flow??undefined);
+ if(branches===null)return null;
  let appearance:FluidAppearance|undefined;
  if(value.appearance!==undefined){
   const a=value.appearance,hex=(c:unknown):c is string=>typeof c==="string"&&/^#[0-9a-f]{6}$/.test(c);
@@ -63,7 +66,7 @@ export function parseZoneFx(value:unknown):ZoneFx|null{
   if(!isLiquid(value.fluid)||!record(s)||!int(s.scale,25,300)||!int(s.waves,0,100)||!int(s.foam,0,100))return null;
   surface={scale:s.scale,waves:s.waves,foam:s.foam};
  }
- return {fluid:value.fluid,filter:value.filter,intensity:value.intensity,speed:value.speed,direction:value.direction,...(surface?{surface}:{}),...(flow?{flow}:{}),...(features?.length?{features}:{}),...(shore?{shore}:{}),...(appearance?{appearance}:{}),...(filterStyle?{filterStyle}:{}),...(atmosphere?{atmosphere}:{}),...(typeof value.weatherResponse==="number"&&value.weatherResponse>0?{weatherResponse:value.weatherResponse}:{})};
+ return {fluid:value.fluid,filter:value.filter,intensity:value.intensity,speed:value.speed,direction:value.direction,...(surface?{surface}:{}),...(flow?{flow}:{}),...(branches?.length?{branches}:{}),...(features?.length?{features}:{}),...(shore?{shore}:{}),...(appearance?{appearance}:{}),...(filterStyle?{filterStyle}:{}),...(atmosphere?{atmosphere}:{}),...(typeof value.weatherResponse==="number"&&value.weatherResponse>0?{weatherResponse:value.weatherResponse}:{})};
 }
 export function parseEventStep(value:unknown):EventStep|null{
  if(!record(value)||!oneOf(value.kind,EVENT_KINDS)||!int(value.duration,3,60)||!int(value.intensity,0,100))return null;
