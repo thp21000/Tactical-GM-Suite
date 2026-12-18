@@ -57,3 +57,6 @@ Verify the rock wake changes direction when reversing an authored path or global
 
 ### Phase 14A — 0.6.22
 Validate global and local gamma, sepia and posterization at neutral and extremes; confirm zone order, feather, erased masks, transition, ambience capture, save/reload and existing quality controls. With native or external fog protection active, all post-process color grades must be absent; no hidden pixels sampled by the protected shader. Tests cover data and shader generation only, not GPU rendering. Blur/glitch and other spatial filters remain outside this increment.
+
+### Phase 14B — 0.6.23
+Open global and zone grade editors, compare fictional before/after samples, select each preset, reset individual controls and all, save/reload, and verify zone controls omit vignette/transition. Check that edits are drafts until applied, protection still suspends post-processing, and portable ambience never relocates liquid feature coordinates. Sample colors approximate the pointwise GPU math, not actual map rendering. Runtime validation pending.

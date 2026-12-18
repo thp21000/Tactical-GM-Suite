@@ -140,3 +140,15 @@
 
 .environment-ws .env-fluid-diagram{display:block;width:100%;max-height:210px;aspect-ratio:1;cursor:crosshair;background:var(--tgm-ui-glass-soft);border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-md)}
 .environment-ws .env-fluid-features button[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active)}
+
+.environment-ws .env-grade-editor{display:grid;gap:8px;min-width:0}
+.environment-ws .env-grade-comparison,.environment-ws .env-grade-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.environment-ws .env-grade-comparison>div{display:grid;gap:3px;min-width:0}
+.environment-ws .env-grade-editor svg:not(.lucide){width:100%;height:auto;display:block;border-radius:var(--tgm-ui-radius-sm)}
+.environment-ws .env-grade-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.environment-ws .env-grade-tabs button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.environment-ws .env-grade-tabs button[aria-pressed=true]{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active)}
+.environment-ws .env-grade-presets button{min-width:0;overflow-wrap:anywhere}
+.environment-ws .env-grade-control{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end}
+.environment-ws .env-grade-control label{display:grid;gap:4px;min-width:0}
+.environment-ws .env-grade-control button{padding:5px;min-width:28px}

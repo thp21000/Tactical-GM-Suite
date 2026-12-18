@@ -54,10 +54,11 @@ export function flowSegments(path:FlowPath){
 // CPU reference of the shader's nearest-segment mapping, first segment wins ties.
 export function flowCoordinates(path:FlowPath,point:Point){
  let best:{distance:number;along:number;across:number;speed:number;index:number}|null=null;
- flowSegments(path).forEach((s,index)=>{
+ for(const [index,s] of flowSegments(path).entries()){
+  if(s.length<=0)continue;
   const q=projection(point,s.a,s.b);
   if(!best||q.distance<best.distance)best={distance:q.distance,along:s.start+q.t*s.length,across:((point.y-s.a.y)*q.dx-(point.x-s.a.x)*q.dy)/s.length,speed:s.speed,index};
- });
+ }
  return best;
 }
 

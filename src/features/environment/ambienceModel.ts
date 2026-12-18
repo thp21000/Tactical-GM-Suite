@@ -22,14 +22,14 @@ export function canonical(value:unknown):unknown{
 }
 export const equalCanonical=(a:unknown,b:unknown)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 export const emptyAmbiences=():AmbienceLibrary=>({format:AMBIENCE_FORMAT,version:1,presets:[]});
-function portableFx(fx:ZoneFx):ZoneFx{const {flow:_flow,...style}=fx;return structuredClone(style);}
+function portableFx(fx:ZoneFx):ZoneFx{const {flow:_flow,features:_features,...style}=fx;return structuredClone(style);}
 export function zoneStyleOf(z:EnvironmentZone):ZoneStyle{return {weather:z.weather,...(z.weatherProfile?{weatherProfile:structuredClone(z.weatherProfile)}:{}),light:z.light,ruleLight:z.ruleLight??"inherit",feather:z.feather,...(z.fx?{fx:portableFx(z.fx)}:{}),...(z.colorGrade?{colorGrade:structuredClone(z.colorGrade)}:{})};}
 function parseStyle(x:unknown):ZoneStyle|null{
  if(!record(x)||typeof x.weather!=="string"||!["inherit","none","rain","snow","fog","custom"].includes(x.weather)||typeof x.light!=="string"||!["inherit","neutral","dim","dark"].includes(x.light)||typeof x.ruleLight!=="string"||!["inherit","bright","dim","dark"].includes(x.ruleLight)||typeof x.feather!=="number"||!Number.isFinite(x.feather)||x.feather<0||x.feather>200)return null;
  const colorGrade=x.colorGrade===undefined?undefined:parseZoneColorGrade(x.colorGrade);if(colorGrade===null)return null;
  const fx=x.fx===undefined?undefined:parseZoneFx(x.fx);if(fx===null||fx?.flow)return null;
  const weatherProfile=x.weather==="custom"?parseZoneWeatherProfile(x.weatherProfile):undefined;if(weatherProfile===null||x.weather!=="custom"&&x.weatherProfile!==undefined)return null;
- return {weather:x.weather as ZoneStyle["weather"],...(weatherProfile?{weatherProfile}:{}),light:x.light as ZoneStyle["light"],ruleLight:x.ruleLight as ZoneStyle["ruleLight"],feather:x.feather,...(fx?{fx}:{}),...(colorGrade?{colorGrade}:{})};
+ return {weather:x.weather as ZoneStyle["weather"],...(weatherProfile?{weatherProfile}:{}),light:x.light as ZoneStyle["light"],ruleLight:x.ruleLight as ZoneStyle["ruleLight"],feather:x.feather,...(fx?{fx:portableFx(fx)}:{}),...(colorGrade?{colorGrade}:{})};
 }
 export function parseAmbience(x:unknown):Ambience|null{
  if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.category!=="string"||!(AMBIENCE_CATEGORIES as readonly string[]).includes(x.category)||typeof x.followWeather!=="boolean"||typeof x.followSolar!=="boolean"||!["auto","bright","dim","dark"].includes(String(x.ambient)))return null;

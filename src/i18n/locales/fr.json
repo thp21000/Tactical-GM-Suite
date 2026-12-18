@@ -4441,5 +4441,14 @@
   "environment.grade.advancedHelp": "Gamma : 100 % neutre, moins de 100 % assombrit les tons moyens, plus de 100 % les éclaircit. Sépia et postérisation : intensité de l’effet, six niveaux par canal à 100 % de postérisation. Suspendus en mode de protection du brouillard.",
   "environment.grade.preset.antique": "Photographie ancienne",
   "environment.grade.preset.ink": "Encre et gravure",
-  "environment.grade.preset.moonlit": "Clair de lune"
+  "environment.grade.preset.moonlit": "Clair de lune",
+  "environment.grade.before": "Avant",
+  "environment.grade.after": "Après",
+  "environment.grade.previewHelp": "Scène fictive, aperçu du brouillon uniquement. Ne montre pas la carte réelle, le brouillard ni l’éclairage actif. Le grain et la transition ne sont pas simulés ; vignettage indicatif.",
+  "environment.grade.groups": "Catégories de correction",
+  "environment.grade.group.basic": "Tons",
+  "environment.grade.group.color": "Couleur",
+  "environment.grade.group.detail": "Détails",
+  "environment.grade.resetControl": "Réinitialiser",
+  "environment.grade.resetAll": "Réinitialiser tous les réglages"
 }

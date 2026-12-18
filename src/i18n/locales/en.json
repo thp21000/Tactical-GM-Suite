@@ -4441,5 +4441,14 @@
   "environment.grade.advancedHelp": "Gamma: 100% neutral, below 100% darkens midtones, above 100% brightens them. Sepia and posterization: effect strength, six levels per channel at 100% posterization. Suspended in fog protection mode.",
   "environment.grade.preset.antique": "Antique photograph",
   "environment.grade.preset.ink": "Ink and engraving",
-  "environment.grade.preset.moonlit": "Moonlit"
+  "environment.grade.preset.moonlit": "Moonlit",
+  "environment.grade.before": "Before",
+  "environment.grade.after": "After",
+  "environment.grade.previewHelp": "Fictional scene, draft preview only. Does not show the actual map, fog or active lighting. Grain and transitions are not simulated; vignette is indicative.",
+  "environment.grade.groups": "Grade categories",
+  "environment.grade.group.basic": "Tones",
+  "environment.grade.group.color": "Color",
+  "environment.grade.group.detail": "Detail",
+  "environment.grade.resetControl": "Reset",
+  "environment.grade.resetAll": "Reset all controls"
 }

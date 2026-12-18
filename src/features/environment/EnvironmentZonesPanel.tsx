@@ -16,7 +16,8 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {ZONE_SCENE_KEY,LOCAL_ZONE_OUTLINES,emptyZones,parseZones,parseZone,moveZone,type ZoneScene,type EnvironmentZone,type ZoneWeather,type ZoneLight,type ZoneRuleLight,type ZoneDarkness} from "./zoneModel";
 import {defaultZoneFx,FLUID_KINDS,FILTER_KINDS,isLiquid,isWeatherWater,supportsFlow,surfaceDefaults,defaultFluidShore,type FluidSurface,type FluidShore,type FluidAppearance,type ZoneFx} from "./environmentFxModel";
-import {COLOR_GRADE_PRESETS,defaultColorGrade,type ZoneColorGrade} from "./colorGradeModel";
+import {EnvironmentColorGradeEditor} from "./EnvironmentColorGradeEditor";
+import {defaultColorGrade} from "./colorGradeModel";
 import {ATMOSPHERE_KINDS,defaultAtmosphere,ATMOSPHERE_PRESETS,type AtmosphereKind} from "./atmosphereModel";
 import {FLUID_PRESETS,applyFluidPreset,defaultFluidAppearance} from "./fluidPresets";
 import {flowFromBrush,reverseFlow,parseFlowPath} from "./fluidFlowModel";
@@ -115,15 +116,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
      </EnvironmentDisclosure>
      <EnvironmentDisclosure label={t("environment.grade.zoneTitle")}>
       <label><input type="checkbox" checked={!!draft.colorGrade} onChange={e=>patch({colorGrade:e.target.checked?defaultColorGrade():undefined})}/> {t("environment.grade.enable")}</label>
-      {draft.colorGrade&&<>
-       <label>{t("environment.grade.preset")}<select value="" onChange={e=>{const p=COLOR_GRADE_PRESETS.find(p=>p.id===e.target.value);if(p){const {vignette,transitionMs,...grade}=p.grade;patch({colorGrade:grade});}}}><option value="">{t("environment.grade.choose")}</option>{COLOR_GRADE_PRESETS.map(p=><option key={p.id} value={p.id}>{t("environment.grade.preset."+p.id)}</option>)}</select></label>
-       {(["brightness","contrast","saturation","strength","hue","grain"] as const).map(key=><label key={key}>{t("environment.grade."+key)} <input type="range" min={key==="hue"?-180:0} max={key==="brightness"?150:key==="contrast"||key==="saturation"?200:key==="hue"?180:key==="grain"?25:100} step={5} value={draft.colorGrade![key]??0} onChange={e=>patch({colorGrade:{...draft.colorGrade!,[key]:e.target.valueAsNumber} as ZoneColorGrade})}/> {draft.colorGrade![key]??0}{key==="hue"?"°":"%"}</label>)}
-       <EnvironmentDisclosure label={t("environment.grade.advancedFilters")}>
-        {(["gamma","sepia","posterize"] as const).map(key=><label key={key}>{t("environment.grade."+key)} <input type="range" min={key==="gamma"?50:0} max={key==="gamma"?200:100} step={5} value={draft.colorGrade![key]??(key==="gamma"?100:0)} onChange={e=>patch({colorGrade:{...draft.colorGrade!,[key]:e.target.valueAsNumber}})}/> {draft.colorGrade![key]??(key==="gamma"?100:0)}%</label>)}
-        <small>{t("environment.grade.advancedHelp")}</small>
-       </EnvironmentDisclosure>
-       <label>{t("environment.grade.tint")} <input type="color" value={draft.colorGrade.tint} onChange={e=>patch({colorGrade:{...draft.colorGrade!,tint:e.target.value}})}/></label>
-      </>}
+      {draft.colorGrade&&<EnvironmentColorGradeEditor grade={draft.colorGrade} scope="zone" onChange={colorGrade=>patch({colorGrade})} disabled={busy}/>}
       <small>{t("environment.grade.zoneHelp")}</small>
      </EnvironmentDisclosure>
      </EditorGroup>

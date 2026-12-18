@@ -1789,3 +1789,30 @@ test("pointwise filters stay bounded and use matching local uniforms without ext
  assert.doesNotMatch(protectedLightingShader(zones,[]),/zoneExtra|colorExtra|scene\.eval/);
  assert.deepEqual(parseZones(zones),zones);
 });
+
+import {previewGradeRGB,previewGradeHex,gradeForScope,gradeValue,GRADE_CONTROLS} from "../src/features/environment/colorGradePreviewModel.ts";
+test("grade preview uses neutral defaults and bounded color math",()=>{
+ const neutral=defaultColorGrade();
+ assert.equal(previewGradeHex("#337799",neutral),"#337799");
+ assert.equal(previewGradeHex("#337799",{...neutral,brightness:0}),"#000000");
+ const grey=previewGradeRGB([.2,.4,.6],{...neutral,saturation:0});
+ assert.ok(grey.every(x=>Math.abs(x-grey[0])<1e-10));
+ assert.ok(previewGradeRGB([.2,.4,.6],{...neutral,gamma:200})[1]>.4);
+ for(const p of COLOR_GRADE_PRESETS)for(const color of [[0,0,0],[1,1,1],[.2,.4,.6]])assert.ok(previewGradeRGB(color,p.grade).every(x=>Number.isFinite(x)&&x>=0&&x<=1));
+ assert.equal(gradeValue(neutral,GRADE_CONTROLS.find(c=>c.key==="gamma")),100);
+ assert.equal(gradeValue(neutral,GRADE_CONTROLS.find(c=>c.key==="transitionMs")),1200);
+ assert.deepEqual(gradeForScope({...neutral,vignette:40,transitionMs:800,sepia:50},"zone"),{...neutral,sepia:50});
+ assert.deepEqual(gradeForScope({...neutral,vignette:40,transitionMs:800},"global"),{...neutral,vignette:40,transitionMs:800});
+});
+test("portable ambience omits map-specific liquid features while scene saves retain them",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ const features=[{kind:"rock",x:100,y:100,r:20,strength:80,bend:50}];
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",features};
+ assert.deepEqual(parseZones(zones).zones[0].fx.features,features);
+ const preset=captureAmbience("river","River","custom",emptyWeather(),emptySolar(),"auto",zones.zones[0]);
+ assert.ok(preset);assert.equal(preset.zoneStyle.fx.features,undefined);
+ const legacy={...preset,zoneStyle:{...preset.zoneStyle,fx:{...preset.zoneStyle.fx,features}}};
+ const parsed=parseAmbience(legacy);assert.ok(parsed);assert.equal(parsed.zoneStyle.fx.features,undefined);
+});
+
+import {parseAmbience} from "../src/features/environment/ambienceModel.ts";
