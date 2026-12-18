@@ -2241,7 +2241,7 @@ test("persistent map anchors follow only valid poses of the controlling GM",()=>
 import {ZONE_PALETTE,zoneModeId,paletteModeOf,paletteModeAvailable} from "../src/features/environment/zonePaletteModel.ts";
 test("graphic palette has unique mode ids and only enables compatible saved targets",()=>{
  const modes=ZONE_PALETTE.flatMap(g=>g.modes);
- assert.equal(modes.length,14);assert.equal(new Set(modes).size,14);
+ assert.equal(modes.length,16);assert.equal(new Set(modes).size,16);
  for(const mode of modes)assert.equal(paletteModeOf(zoneModeId(mode)),mode);
  assert.equal(paletteModeOf("foreign"),undefined);
  assert.equal(paletteModeAvailable("rect","",undefined),true);
@@ -2546,4 +2546,45 @@ test("network saves, map transforms, portable styles and material changes retain
   if(quality!=="low")assert.match(packed.shader,/distance1-best/);
   assert.equal(fxPlan(zones,null,quality,true).uniforms[0].value.y,0);
  }
+});
+
+import {editableBranches,branchPointLimit,snapBranchPoint,mapBranchPath,appendMapBranch,editMapBranch,reconnectBranchEndpoint,hitNetworkHandle} from "../src/features/environment/flowMapToolModel.ts";
+test("native branch drawing snaps to trunk, validates painted zone and respects total limits",()=>{
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:300,h:300}),z=state.zones[0];
+ z.fx={...defaultZoneFx(),fluid:"water",flow:{p:[20,100,200,100],speeds:[100]}};
+ assert.equal(branchPointLimit(z),5);
+ assert.equal(paletteModeAvailable("branch-draw","z",z),true);
+ assert.equal(paletteModeAvailable("branch-edit","z",z),false);
+ assert.deepEqual(snapBranchPoint(z,{x:100,y:120}),{x:100,y:100});
+ const points=[{x:100,y:120},{x:120,y:180},{x:150,y:240}];
+ assert.deepEqual(mapBranchPath(z,points,false),{p:[100,100,120,180,150,240],speeds:[100,100]});
+ assert.deepEqual(mapBranchPath(z,points,true),{p:[150,240,120,180,100,100],speeds:[100,100]});
+ assert.equal(mapBranchPath(z,[{x:100,y:120},{x:400,y:400}],false),null);
+ assert.equal(mapBranchPath(z,[{x:100,y:120},{x:100,y:100}],false),null);
+ const first=appendMapBranch(state,z,points,false);assert.ok(first);
+ assert.equal(appendMapBranch(first,z,points,false),null);
+ const next=appendMapBranch(first,first.zones[0],[{x:140,y:110},{x:240,y:20}],true);assert.ok(next);
+ assert.equal(branchPointLimit(next.zones[0]),0);
+ assert.equal(paletteModeAvailable("branch-draw","z",next.zones[0]),false);
+ assert.equal(paletteModeAvailable("branch-edit","z",next.zones[0]),true);
+ assert.equal(branchPointLimit({...z,enabled:false}),0);
+});
+test("branch handles edit the selected arm, reconnect endpoints and reject stale edits",()=>{
+ const state=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:300,h:300}),z=state.zones[0];
+ z.fx={...defaultZoneFx(),fluid:"water",flow:{p:[20,100,200,100],speeds:[100]},branches:[{p:[100,130,100,220],speeds:[50]},{p:[160,100,160,20],speeds:[150]}]};
+ const paths=editableBranches(z);
+ assert.equal(hitNetworkHandle(paths,{x:160,y:20},5).pathIndex,1);
+ assert.equal(hitNetworkHandle(paths,{x:290,y:290},5),null);
+ const reconnected=reconnectBranchEndpoint(z,paths[0],0);
+ assert.deepEqual(reconnected,{p:[100,100,100,220],speeds:[50]});
+ const next=editMapBranch(state,z,0,reconnected);assert.ok(next);
+ assert.deepEqual(next.zones[0].fx.branches[1],paths[1]);
+ assert.equal(editMapBranch(next,z,1,null),null);
+ const removed=editMapBranch(next,next.zones[0],1,null);assert.ok(removed);
+ assert.equal(removed.zones[0].fx.branches.length,1);
+ const empty=editMapBranch(removed,removed.zones[0],0,null);assert.ok(empty);
+ assert.equal(empty.zones[0].fx.branches,undefined);
+ assert.deepEqual(empty.zones[0].fx.flow,z.fx.flow);
+ assert.equal(isZoneEditing(ZONE_TOOL_ID,zoneModeId("branch-edit")),true);
+ assert.equal(isZoneEditorGuide({type:"CURVE",layer:"CONTROL",metadata:{[ZONE_TOOL_ID+"/branch-edit/handle"]:true}}),true);
 });

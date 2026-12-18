@@ -162,3 +162,6 @@ Comparer rochers circulaires, rectangles longs et contours concaves, courant hor
 
 ### Phase 19D.1 — 0.6.53
 Dans une zone eau avec trajet principal, tracer deux bras sur le diagramme (bifurcation et confluence), régler leurs vitesses, inverser, supprimer, annuler le brouillon, enregistrer/recharger. Vérifier qualité basse/moyenne/haute, jonction, masque, rocher sur un bras, mouvement réduit et fog. Tester quota, ancrage carte, presets, backup et FR/EN. En cas de déplacement du tronc, les bras ne sont pas automatiquement rattachés. Le diagramme ne constitue pas un outil natif de carte ; validation réelle non effectuée.
+
+### Phase 19D.2A — 0.6.54
+Sur une zone avec courant principal, activer Tracer un bras, créer bifurcation et confluence, contrôler aimantation, limite, refus hors masque, annuler/rétablir, Échap et changement de cible. Modifier les bras : poignées même contours off, glisser, insérer, vitesse, inversion, J sur extrémité, suppression sommet/bras, tronc inchangé. Vérifier conflit, changement de rôle/scène, vue jeu sans guides, F5, FR/EN et quota. Pas de recette réelle effectuée.

@@ -1,4 +1,5 @@
-import {MAX_FLOW_SEGMENTS,parseFlowPath,flowSegments,type FlowPath} from "./fluidFlowModel.ts";
+import {MAX_FLOW_SEGMENTS,parseFlowPath,flowSegments,reverseFlow,type FlowPath} from "./fluidFlowModel.ts";
+import {MAX_FLOW_BRANCHES,MAX_BRANCH_SEGMENTS,MAX_NETWORK_SEGMENTS,nearestFlowPoint,parseFlowBranches} from "./fluidNetworkModel.ts";
 import {supportsFlow} from "./environmentFxModel.ts";
 import {containsZone,parseZones,type EnvironmentZone,type ZoneScene,type ZonePoint} from "./zoneModel.ts";
 export function canDrawFlow(zone:EnvironmentZone|undefined){
@@ -76,4 +77,62 @@ export function editMapFlow(state:ZoneScene,expected:EnvironmentZone,path:FlowPa
  const flow=validateEditedFlow(zone,path);if(!flow)return null;
  const next=parseZones({...state,zones:state.zones.map(z=>z.id===zone.id?{...z,fx:{...zone.fx,flow}}:z)});
  return next.zones.length===state.zones.length?next:null;
+}
+
+
+// Additional paths share the existing scene quota and optimistic write guard.
+export function editableBranches(zone:EnvironmentZone|undefined):FlowPath[]{
+ return editableFlow(zone)?zone?.fx?.branches??[]:[];
+}
+export function branchPointLimit(zone:EnvironmentZone|undefined){
+ const main=editableFlow(zone),branches=editableBranches(zone);
+ if(!main||branches.length>=MAX_FLOW_BRANCHES)return 0;
+ const remaining=Math.min(MAX_BRANCH_SEGMENTS,MAX_NETWORK_SEGMENTS-main.speeds.length-branches.reduce((n,b)=>n+b.speeds.length,0));
+ return remaining>0?remaining+1:0;
+}
+export function snapBranchPoint(zone:EnvironmentZone,point:ZonePoint):ZonePoint|null{
+ const main=editableFlow(zone);if(!main||![point.x,point.y].every(Number.isFinite))return null;
+ const q=nearestFlowPoint(main,point);if(!q)return null;
+ const p={x:Math.round(q.x*10)/10,y:Math.round(q.y*10)/10};
+ return containsZone(zone,p)?p:null;
+}
+export function mapBranchPath(zone:EnvironmentZone,points:readonly ZonePoint[],incoming:boolean):FlowPath|null{
+ const limit=branchPointLimit(zone);
+ if(points.length<2||points.length>limit)return null;
+ const snap=snapBranchPoint(zone,points[0]);if(!snap)return null;
+ const path=mapFlowPath(zone,[snap,...points.slice(1)]);if(!path)return null;
+ return incoming?reverseFlow(path):path;
+}
+function replaceMapBranches(state:ZoneScene,expected:EnvironmentZone,branches:FlowPath[]):ZoneScene|null{
+ const zone=state.zones.find(z=>z.id===expected.id);
+ if(!zone?.fx||!editableFlow(zone)||JSON.stringify(zone)!==JSON.stringify(expected))return null;
+ const value=parseFlowBranches(branches,zone.fx.flow);if(!value)return null;
+ const next=parseZones({...state,zones:state.zones.map(z=>z.id===zone.id?{...z,fx:{...zone.fx,branches:value.length?value:undefined}}:z)});
+ return next.zones.length===state.zones.length?next:null;
+}
+export function appendMapBranch(state:ZoneScene,expected:EnvironmentZone,points:readonly ZonePoint[],incoming:boolean):ZoneScene|null{
+ const path=mapBranchPath(expected,points,incoming);if(!path)return null;
+ return replaceMapBranches(state,expected,[...editableBranches(expected),path]);
+}
+export function editMapBranch(state:ZoneScene,expected:EnvironmentZone,index:number,path:FlowPath|null):ZoneScene|null{
+ const branches=editableBranches(expected);
+ if(!Number.isInteger(index)||index<0||index>=branches.length)return null;
+ if(path){const parsed=validateEditedFlow(expected,path);if(!parsed)return null;return replaceMapBranches(state,expected,branches.map((b,i)=>i===index?parsed:b));}
+ return replaceMapBranches(state,expected,branches.filter((_,i)=>i!==index));
+}
+export function reconnectBranchEndpoint(zone:EnvironmentZone,path:FlowPath,index:number):FlowPath|null{
+ if(index!==0&&index!==path.p.length/2-1)return null;
+ const p=snapBranchPoint(zone,{x:path.p[2*index],y:path.p[2*index+1]});
+ return p?moveFlowVertex(zone,path,index,p):null;
+}
+export type BranchFlowHandle=FlowHandle&{pathIndex:number};
+export function hitNetworkHandle(paths:readonly FlowPath[],point:ZonePoint,tolerance:number):BranchFlowHandle|null{
+ if(!Number.isFinite(tolerance)||tolerance<=0)return null;
+ let best:BranchFlowHandle|null=null,distance=tolerance;
+ for(let i=0;i<paths.length;i++){
+  const h=hitFlowHandle(paths[i],point,tolerance);
+  if(!h)continue;const d=Math.hypot(point.x-h.point.x,point.y-h.point.y);
+  if(d<=distance&&(!best||d<distance)){best={...h,pathIndex:i};distance=d;}
+ }
+ return best;
 }

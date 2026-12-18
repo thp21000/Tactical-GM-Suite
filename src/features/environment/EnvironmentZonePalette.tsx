@@ -6,6 +6,7 @@ import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {ZONE_PALETTE,ZONE_TOOL_ID,paletteModeOf,paletteModeAvailable,paletteModeHelp,zoneModeLabel,type ZonePaletteMode} from "./zonePaletteModel";
 import {MAX_FLUID_FEATURES} from "./fluidFeatureModel";
 import {MAX_FLOW_SEGMENTS} from "./fluidFlowModel";
+import {MAX_FLOW_BRANCHES,MAX_NETWORK_SEGMENTS} from "./fluidNetworkModel";
 import type {ZoneToolSettings} from "./zoneToolSettings";
 import type {ZoneScene} from "./zoneModel";
 type Props={state:ZoneScene;tool:ZoneToolSettings;busy:boolean;change:(change:Partial<ZoneToolSettings>)=>void;activate:(mode:ZonePaletteMode)=>void;play:()=>void};
@@ -38,7 +39,7 @@ export function EnvironmentZonePalette({state,tool,busy,change,activate,play}:Pr
    return <div key={group.id} className="env-zone-palette-group" data-group={group.id}>
     <strong>{tr("palette."+group.id)}</strong>
     {group.id==="fluids"&&zone?.fx&&<small>{tr("paletteFeatures")} : {zone.fx.features?.length??0}/{MAX_FLUID_FEATURES}</small>}
-    {group.id==="flow"&&zone?.fx?.flow&&<small>{tr("paletteSegments")} : {zone.fx.flow.speeds.length}/{MAX_FLOW_SEGMENTS}</small>}
+    {group.id==="flow"&&zone?.fx?.flow&&<><small>{tr("paletteSegments")} : {zone.fx.flow.speeds.length}/{MAX_FLOW_SEGMENTS}</small><small>{tr("paletteBranches")} : {zone.fx.branches?.length??0}/{MAX_FLOW_BRANCHES} · {zone.fx.flow.speeds.length+(zone.fx.branches??[]).reduce((n,b)=>n+b.speeds.length,0)}/{MAX_NETWORK_SEGMENTS} {tr("paletteSegments")}</small></>}
     {!enabled&&<small>{tr(group.id==="fluids"?"paletteFluidUnavailable":group.id==="flow"?"flowUnavailable":"missingTarget")}</small>}
     <div className="env-zone-palette-grid">{group.modes.map(mode=><button key={mode} type="button" disabled={busy||!available(mode)} aria-pressed={active===mode} title={tr(zoneModeLabel(mode))} onClick={()=>activate(mode)}>
      <img src={new URL("environment-zone-"+mode+".svg",window.location.href).href} alt="" width={24} height={24}/>
