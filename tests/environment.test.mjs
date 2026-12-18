@@ -1736,8 +1736,8 @@ test("advanced fluid features validate optional controls and preserve legacy def
  assert.ok(rockInteraction(advanced,{x:130,y:110},dir).foam>0);
  assert.equal(rockInteraction(advanced,{x:70,y:110},dir).foam,0);
  assert.equal(rockInteraction(advanced,{x:300,y:100},dir).foam,0);
- assert.ok(rockInteraction(advanced,{x:100,y:125},dir).y>0);
- assert.ok(rockInteraction(advanced,{x:100,y:75},dir).y<0);
+ assert.ok(rockInteraction(advanced,{x:100,y:125},dir).y<0);
+ assert.ok(rockInteraction(advanced,{x:100,y:75},dir).y>0);
  assert.deepEqual(rockInteraction(rock,{x:130,y:110},dir),{x:0,y:0,foam:0,speed:1});
  assert.deepEqual(rockTangent(rock,{p:[0,0,100,0,100,200],speeds:[100,100]}),{x:0,y:1});
 });
@@ -2300,4 +2300,47 @@ test("FX transport splits vec4 uniforms into SDK-supported vec3 and float withou
   assert.doesNotMatch(packed.shader,/scene\.eval/);
  }
  assert.throws(()=>fxSdkUniforms("uniform vec4 unexpected;",[]),/unsupported/);
+});
+
+import {continuousFlowCoordinates,cylinderTextureOffset} from "../src/features/environment/fluidHydrodynamics.ts";
+test("continuous analytical flow coordinates remove nearest-segment discontinuity at a bend",()=>{
+ const path={p:[0,0,100,0,100,100],speeds:[50,150]};
+ const before=continuousFlowCoordinates(path,{x:90,y:10-.001},100);
+ const after=continuousFlowCoordinates(path,{x:90,y:10+.001},100);
+ for(const key of ["along","across","speed"])assert.ok(Math.abs(before[key]-after[key])<.01,key);
+ const straight=continuousFlowCoordinates({p:[0,0,100,0],speeds:[100]},{x:40,y:12},100);
+ assert.deepEqual(straight,{along:40,across:12,speed:1});
+ assert.equal(continuousFlowCoordinates(path,{x:Infinity,y:0},100),null);
+ const far=continuousFlowCoordinates(path,{x:-100,y:0},100);
+ assert.equal(far.along,-50);
+ for(let i=0;i<200;i++){
+  const p=continuousFlowCoordinates(path,{x:i-50,y:i%50},100);
+  assert.ok(Object.values(p).every(Number.isFinite));
+  assert.ok(p.speed>=.5-1e-8&&p.speed<=1.5+1e-8);
+ }
+});
+test("cylinder potential offset is symmetric, finite, bounded and disabled outside its support",()=>{
+ const a=cylinderTextureOffset(1.5,.5,20,1),b=cylinderTextureOffset(-1.5,-.5,20,1);
+ assert.ok(a.along>0&&a.across<0);
+ assert.ok(Math.abs(a.along+b.along)<1e-8&&Math.abs(a.across+b.across)<1e-8);
+ assert.equal(Math.hypot(...Object.values(cylinderTextureOffset(0,0,20,1))),0);
+ assert.equal(Math.hypot(...Object.values(cylinderTextureOffset(4,0,20,1))),0);
+ assert.equal(Math.hypot(...Object.values(cylinderTextureOffset(1.5,.5,20,0))),0);
+ for(let x=-4;x<=4;x+=.25)for(let y=-4;y<=4;y+=.25){
+  const v=cylinderTextureOffset(x,y,20,1);
+  assert.ok(Math.hypot(v.along,v.across)<=12+1e-8);
+ }
+});
+test("analytical flow is quality bounded and keeps original masks and supported SDK uniforms",()=>{
+ const zones=createZone(emptyZones(),"z","River",{k:"rect",x:0,y:0,w:200,h:200});
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",flow:{p:[10,10,100,10,100,100],speeds:[50,150]},features:[{kind:"rock",x:100,y:50,r:10,strength:80,bend:50,wake:60}]};
+ for(const quality of ["low","medium","high"]){
+  const plan=fxPlan(zones,null,quality,false);
+  const packed=fxSdkUniforms(plan.shader,plan.uniforms);
+  assert.match(packed.shader,/fxmask0\(coord\)/);
+  assert.doesNotMatch(packed.shader,/uniform vec4|scene\.eval/);
+  if(quality==="low"){assert.doesNotMatch(packed.shader,/distance0-best|float potential/);}
+  else{assert.match(packed.shader,/distance0-best/);assert.match(packed.shader,/shift\+=\(u\*along-n\*across\)\*potential/);}
+  assert.equal(fxPlan(zones,null,quality,true).uniforms[0].value.y,0);
+ }
 });

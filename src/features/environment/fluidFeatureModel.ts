@@ -1,5 +1,6 @@
 // Compact, bounded visual features in scene/world coordinates.
 export const MAX_FLUID_FEATURES=4;
+import {cylinderTextureOffset} from "./fluidHydrodynamics.ts";
 import {flowCoordinates,flowSegments,type FlowPath} from "./fluidFlowModel.ts";
 export type FluidFeature={kind:"source"|"rock"|"mask";x:number;y:number;r:number;strength:number;bend?:number;wake?:number;rate?:number};
 const finite=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -47,8 +48,8 @@ export function rockInteraction(feature:FluidFeature,point:{x:number;y:number},d
  if(feature.kind!=="rock"||feature.r<=0)return zero;
  const nx=-dir.y,ny=dir.x,dx=(point.x-feature.x)/feature.r,dy=(point.y-feature.y)/feature.r;
  const along=dx*dir.x+dy*dir.y,across=dx*nx+dy*ny,d=Math.hypot(dx,dy);
- const side=Math.max(-1,Math.min(1,across*2)),bend=(feature.bend??0)/100,wake=(feature.wake??0)/100;
- const warp=feature.r*.35*bend*side*(1-smooth(1,3,d))*smooth(.92,1,d);
+ const bend=(feature.bend??0)/100,wake=(feature.wake??0)/100;
+ const warp=cylinderTextureOffset(along,across,feature.r,bend);
  const trail=smooth(0,1,along)*(1-smooth(1,4,along))*(1-smooth(.4,1.3,Math.abs(across)))*smooth(.92,1,d)*wake;
- return {x:nx*warp||0,y:ny*warp||0,foam:trail*feature.strength/100,speed:1-.45*trail};
+ return {x:dir.x*warp.along+nx*warp.across||0,y:dir.y*warp.along+ny*warp.across||0,foam:trail*feature.strength/100,speed:1-.45*trail};
 }

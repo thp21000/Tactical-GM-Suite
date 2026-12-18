@@ -14,7 +14,33 @@ const filterColors:Record<Exclude<ZoneFx["filter"],"none"|"custom">,string>={fro
 const eventColors:Record<EnvironmentEvent["kind"],string>={lightning:"vec3(0.84,0.89,1.0)",gust:"vec3(0.68,0.59,0.44)",magic:"vec3(0.55,0.33,0.92)",ash:"vec3(0.35,0.33,0.32)",mist:"vec3(0.68,0.78,0.8)"};
 const fluidColors:Record<Exclude<ZoneFx["fluid"],"none">,[string,string]>={water:["vec3(0.07,0.3,0.43)","vec3(0.48,0.78,0.84)"],pool:["vec3(0.10,0.37,0.47)","vec3(0.55,0.83,0.87)"],waterfall:["vec3(0.15,0.38,0.52)","vec3(0.85,0.92,0.95)"],lava:["vec3(0.34,0.045,0.018)","vec3(1.0,0.53,0.12)"],smoke:["vec3(0.24,0.27,0.28)","vec3(0.68,0.72,0.72)"],heat:["vec3(0.72,0.38,0.12)","vec3(1.0,0.78,0.38)"],ocean:["vec3(0.025,0.16,0.3)","vec3(0.12,0.51,0.65)"],magicFluid:["vec3(0.21,0.055,0.38)","vec3(0.7,0.3,0.92)"]};
 // Finite, validated geometry only; no user strings in shader source.
-function flowFunction(path:FlowPath,index:number){
+function flowFunction(path:FlowPath,index:number,quality:WeatherQuality){
+ // Low quality retains the cheaper nearest-segment mapping. Higher tiers
+ // blend in world coordinates with a bounded half-grid transition width.
+ if(quality!=="low"){
+  const segments=flowSegments(path);
+  const samples=segments.map((s,i)=>{const ends=flowSpeedEnds(path,i);return `
+   float distance${i}; vec3 value${i};
+   {
+    vec2 a=vec2(${f(s.a.x)},${f(s.a.y)}),b=vec2(${f(s.b.x)},${f(s.b.y)});
+    vec2 d=b-a; float len=length(d); vec2 u=d/max(len,0.00001);
+    float raw=dot(coord-a,u),t=clamp(raw,0.0,len);
+    distance${i}=length(coord-a-u*t);
+    best=min(best,distance${i});
+    float fraction=t/max(len,0.00001);
+    float speed=mix(${f(ends.start/100)},${f(s.speed/100)},smoothstep(0.0,0.25,fraction));
+    speed=mix(speed,${f(ends.end/100)},smoothstep(0.75,1.0,fraction));
+    value${i}=vec3(${f(s.start)}+clamp(raw,-width,len+width),dot(coord-a,vec2(-u.y,u.x)),speed);
+   }`;}).join("\n");
+  const blend=segments.map((_,i)=>`{float weight=1.0-smoothstep(0.0,width,distance${i}-best);sum+=value${i}*weight;total+=weight;}`).join("\n");
+  return `vec3 flowCoords${index}(vec2 coord){
+   float width=max(1.0,unit*0.5),best=1.0e30;
+   ${samples}
+   vec3 sum=vec3(0.0); float total=0.0;
+   ${blend}
+   return sum/max(total,0.00001);
+  }`;
+ }
  const segments=flowSegments(path).map((s,i)=>{const ends=flowSpeedEnds(path,i);return `{
   vec2 a=vec2(${f(s.a.x)},${f(s.a.y)}),b=vec2(${f(s.b.x)},${f(s.b.y)});
   vec2 d=b-a; float len=length(d); vec2 u=d/max(len,0.00001);
@@ -51,8 +77,8 @@ function rockFunction(features:FluidFeature[],path:FlowPath|undefined,index:numb
    vec2 delta=(coord-vec2(${f(s.x)},${f(s.y)}))/${f(s.r)};
    float along=dot(delta,u),across=dot(delta,n),d=length(delta);
    float rim=smoothstep(0.92,1.0,d);
-   float warp=${f(s.r*.35*(s.bend??0)/100)}*clamp(across*2.0,-1.0,1.0)*(1.0-smoothstep(1.0,3.0,d))*rim;
-   shift+=n*warp;
+   float potential=${f(s.r*.6*(s.bend??0)/100)}*(1.0-smoothstep(1.4,3.5,d))*rim/max(1.0,dot(delta,delta));
+   shift+=(u*along-n*across)*potential;
    float trail=smoothstep(0.0,1.0,along)*(1.0-smoothstep(1.0,4.0,along))*(1.0-smoothstep(0.4,1.3,abs(across)))*rim*${f((s.wake??0)/100)};
    foam=max(foam,trail*${f(s.strength/100)}); speed=min(speed,1.0-0.45*trail);
   }`;
@@ -79,7 +105,7 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
   const s=fx.surface??surfaceDefaults(fx.fluid);
   return [base,...overlay,...atmosphere,{name:"surface"+i,value:{x:s.scale/100,y:s.waves/100,z:s.foam/100,w:0}},...(fx.shore?[{name:"shore"+i,value:{x:fx.shore.width/100,y:fx.shore.foam/100,z:fx.shore.slow/100,w:0}}]:[]),...(fx.appearance?[{name:"baseColor"+i,value:fluidColorUniform(fx.appearance.base,fx.appearance.depth/100)},{name:"highlightColor"+i,value:fluidColorUniform(fx.appearance.highlight,fx.appearance.opacity/100)},{name:"crestColor"+i,value:fluidColorUniform(fx.appearance.crest,0)}]:[])];
  });
- const flows=active.map((z,i)=>z.fx!.flow?flowFunction(z.fx!.flow,i):"").join("\n");
+ const flows=active.map((z,i)=>z.fx!.flow?flowFunction(z.fx!.flow,i,quality):"").join("\n");
  const maskReads=active.map((_,i)=>"float m"+i+" = fxmask"+i+"(coord);").join("\n");
  const weight=(i:number,kind:"fluid"|"filter")=>"m"+i+active.slice(i+1).map((z,j)=>z.fx![kind]!=="none"?" * (1.0-m"+(i+j+1)+")":"").join("");
  const fluidCode=active.map((z,i)=>{
@@ -103,8 +129,8 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
     localSpeed*=1.0-edge*shore${i}.z;`:"";
    const shoreFoam=z.fx!.shore?`foam=max(foam,edge*shore${i}.y*(0.45+0.55*n));`:"";
    return `{float w=${weight(i,"fluid")}*fx${i}.x;
-   ${features[i].length?`vec3 features=fluidFeatures${i}(coord,clock,fx${i}.y); w*=features.x;`:""}
    if(w>0.001){
+    ${features[i].length?`vec3 features=fluidFeatures${i}(coord,clock,fx${i}.y); w*=features.x;`:""}
     vec2 dir=fx${i}.zw;
     ${rocks[i]?`vec4 rock=rockFlow${i}(coord,dir); vec2 sampleCoord=coord+rock.xy;`:"vec2 sampleCoord=coord;"}
     vec2 p=sampleCoord/max(unit,1.0)/max(surface${i}.x,0.25);

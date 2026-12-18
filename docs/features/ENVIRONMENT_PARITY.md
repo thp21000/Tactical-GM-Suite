@@ -147,3 +147,6 @@ Créer zone eau avec contours, fluide et parcours ; passer Vue jeu depuis palett
 
 ### Correctif 0.6.47
 Tester zone eau simple puis avec preset, parcours, source et rocher, qualité basse/moyenne/haute, vue jeu et F5. Vérifier diagnostic FX attendu/observé, reconstruction explicite, disparition des repères mais maintien de l'eau. Si FX présent et invisible, examiner erreurs SkSL dans la console Owlbear ; aucun test réel effectué ici.
+
+### Phase 19A — 0.6.48
+Tempest! emploie une approximation analytique du courant, pas un solveur physique complet. TGM : continuité des coordonnées aux virages et potentiel autour de rochers en moyenne/haute, basse simplifiée, paramètres et géométrie conservés. Comparer un coude à 90°, deux segments de vitesses différentes, rocher central et masque, qualité basse/moyenne/haute, mouvement réduit, vue jeu et fog. Vérifier aucune disparition du rendu après 0.6.47. Tests CPU et génération de shader seulement ; validation SkSL/runtime et benchmark non effectués. Restent advection, matériaux/relief, confluences, obstacles polygonaux et optimisation (plan 19B–F dans ENVIRONMENT.md).
