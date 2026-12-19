@@ -42,7 +42,7 @@ export function startCalendarAutoClock(){
   for(const effect of processed.effects){
    if(!current(run))break;
    const event=effect.event;
-   if(effect.channel==="gm"&&effect.type!=="event"){
+   if(effect.channel==="gm"){
     const title=t(project.locale,effect.type==="weather"?"automaticNotifications.weatherGmTitle":"automaticNotifications.moonGmTitle").replace("{name}",event.name);
     void openLocalPopupNotification({type:effect.type,audience:"gm",title,body:event.gmDescription?.trim()||event.summary||event.name,date:dateLabel,icon:event.icon,summary:event.summary,gmDescription:event.gmDescription}).catch(console.warn);
    }else if(effect.channel==="players"){
