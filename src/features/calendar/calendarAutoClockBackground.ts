@@ -18,11 +18,11 @@ export function startCalendarAutoClock(){
  const current=(run:Run)=>active===run&&run.room===OBR.room.id&&run.epoch===epoch&&enabled();
  const stop=()=>{if(active?.retry!==undefined)clearTimeout(active.retry);active=null;};
  const signature=(meta:Record<string,unknown>)=>{const state=parseSolar(meta[SOLAR_SCENE_KEY]);return JSON.stringify([state.mode,state.owner,state.clockRate??0,isPaused(meta)]);};
- const advance=async(run:Run)=>{
+ const advance=async(run:Run,minutes:number)=>{
   if(!current(run)||await OBR.player.getRole()!=="GM"||!current(run)||await OBR.player.getId()!==run.owner||!current(run)||!await OBR.scene.isReady()||!current(run))return false;
   const meta=await OBR.scene.getMetadata();if(!current(run))return false;
   const solar=parseSolar(meta[SOLAR_SCENE_KEY]);if(isPaused(meta)||solar.mode!=="auto"||solar.owner!==run.owner||solar.clockRate!==run.rate)return false;
-  return advanceStoredCalendar(run.room,()=>current(run),()=>1);
+  return advanceStoredCalendar(run.room,()=>current(run),()=>minutes,true);
  };
  const runClock=async(run:Run)=>{
   try{
@@ -32,7 +32,7 @@ export function startCalendarAutoClock(){
     while(current(run)){
      await new Promise<void>(resolve=>setTimeout(resolve,1000));if(!current(run))break;
      const now=performance.now(),step=clockStep(carry,now-last,run.rate);last=now;carry=step.carry;
-     for(let i=0;i<step.minutes&&current(run);i++){if(!await advance(run)){carry=0;break;}}
+     if(step.minutes>0&&current(run)&&!await advance(run,step.minutes))carry=0;
     }
    });
   }catch(error){console.warn("[TGM Calendar clock]",error);}

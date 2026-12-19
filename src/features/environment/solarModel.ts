@@ -2,7 +2,7 @@ import type {CalendarClimate,DayPhase} from "./environmentModel.ts";
 import {parseColorGrade,type ColorGrade} from "./colorGradeModel.ts";
 import {parseSolarCycles,selectSolarCycle,advancedSolarGrade,type SolarCycleProfile} from "./solarCycleModel.ts";
 import {parseMoonProfiles,combineMoonLight,tintMoonlight,type MoonProfile} from "./moonLightModel.ts";
-import {isClockRate,type ClockRate} from "../calendar/vendor/calendar/autoClockModel.ts";
+import {readClockRate,type ClockRate} from "../calendar/vendor/calendar/autoClockModel.ts";
 export const SOLAR_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/solar";
 export type SolarHours={sunrise:number;sunset:number};
 export type SolarGrade={brightness:number;tint:[number,number,number];saturation:number;phase:DayPhase;moon:number};
@@ -26,7 +26,7 @@ export function parseSolar(value:unknown):SolarScene{
  const mode=value.mode as SolarScene["mode"],owner=value.owner;
  if(mode==="auto"&&(typeof owner!=="string"||!owner.trim()||owner.length>128))return emptySolar();
  const result:SolarScene={v:1,mode,minute:value.minute,moons:value.moons,weather:value.weather,indoor:value.indoor,profiles};
- if(mode==="auto"){result.owner=owner as string;if(value.clockRate!==undefined){if(!isClockRate(value.clockRate))return emptySolar();if(value.clockRate!==0)result.clockRate=value.clockRate;}}
+ if(mode==="auto"){result.owner=owner as string;if(value.clockRate!==undefined){const rate=readClockRate(value.clockRate);if(rate===null)return emptySolar();if(rate!==0)result.clockRate=rate;}}
  if(value.colorGrade!==undefined){const colorGrade=parseColorGrade(value.colorGrade);if(!colorGrade)return emptySolar();result.colorGrade=colorGrade;}
  if(value.cycles!==undefined){const cycles=parseSolarCycles(value.cycles);if(!cycles)return emptySolar();result.cycles=cycles;}
  if(value.moonProfiles!==undefined){const moonProfiles=parseMoonProfiles(value.moonProfiles);if(!moonProfiles)return emptySolar();result.moonProfiles=moonProfiles;}

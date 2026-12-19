@@ -14,7 +14,7 @@ import {EnvironmentSolarChart} from "./EnvironmentSolarChart";
 import {EnvironmentMoonEditor} from "./EnvironmentMoonEditor";
 import {EnvironmentSolarCycleEditor} from "./EnvironmentSolarCycleEditor";
 import {writeSolar} from "./solarSceneService";
-import {CLOCK_RATES,isClockRate,type ClockRate} from "../calendar/vendor/calendar/autoClockModel";
+import {CLOCK_RATES,MAX_CLOCK_RATE,isClockRate,type ClockRate} from "../calendar/vendor/calendar/autoClockModel";
 import {calendarPhaseMinute,nextPhaseDelta,type CalendarPhase} from "./calendarPhaseModel";
 import {advanceStoredCalendar} from "../calendar/calendarTimeService";
 const clock=(minute:number)=>String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
@@ -22,6 +22,10 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
  const {t}=useI18n();
  const [state,setState]=useState<SolarScene>(emptySolar);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+ const [customOpen,setCustomOpen]=useState(false),[customRate,setCustomRate]=useState("10");
+ const savedRate=state.mode==="auto"?state.clockRate??0:0;
+ const isPreset=(CLOCK_RATES as readonly number[]).includes(savedRate);
+ useEffect(()=>{if(!isPreset)setCustomRate(String(savedRate));},[savedRate,isPreset]);
  const [rise,setRise]=useState(6),[fall,setFall]=useState(18),[defaultProfile,setDefaultProfile]=useState(false);
  const [colorDraft,setColorDraft]=useState<ColorGrade>(defaultColorGrade),[colorOn,setColorOn]=useState(false);
  const colorKey=JSON.stringify(state.colorGrade??null);
@@ -38,7 +42,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
     const meta=await OBR.scene.getMetadata();if(active&&ticket===revision&&scene===generation.current){const next=parseSolar(meta[SOLAR_SCENE_KEY]);setState(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);setReady(true);}
    }catch{if(active)setStatus("error");}
   };
-  const stopReady=subscribeSceneReady(()=>{generation.current++;setReady(false);setState(emptySolar());setStatus("");void refresh();});
+  const stopReady=subscribeSceneReady(()=>{generation.current++;setReady(false);setCustomOpen(false);setCustomRate("10");setState(emptySolar());setStatus("");void refresh();});
   const stopMeta=subscribeSceneMetadata(()=>void refresh());
   void refresh();return()=>{active=false;generation.current++;stopReady();stopMeta();};
  },[obr.isAvailable,obr.isReady]);
@@ -99,7 +103,9 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
      <div className="env-day-presets">{([["dawn",Sunrise],["day",Sun],["dusk",Sunset],["night",Moon]] as const).map(([phase,Icon])=><button type="button" key={phase} disabled={!canSet||!preview||calendarPhaseMinute(state,preview.climate,phase)===null} aria-pressed={grade?.phase===phase} onClick={()=>void useCalendar(undefined,phase)}><Icon size={18}/><span>{t("environment.phase."+phase)}</span></button>)}</div>
      <small>{t("environment.solar.phaseForward")}</small>
     </div>
-    <label>{t("environment.solar.clockRate")}<select disabled={!canSet||!navigator.locks} value={state.mode==="auto"?state.clockRate??0:0} onChange={event=>{const rate=Number(event.target.value);if(isClockRate(rate))void useCalendar(rate);}}>{CLOCK_RATES.map(rate=><option key={rate} value={rate}>{t("environment.solar.clockRate."+rate)}</option>)}</select></label>
+    <label>{t("environment.solar.clockRate")}<select disabled={!canSet||!navigator.locks} value={customOpen||!isPreset?"custom":String(savedRate)} onChange={event=>{if(event.target.value==="custom"){setCustomOpen(true);setCustomRate(String(savedRate||10));return;}const rate=Number(event.target.value);if(isClockRate(rate)){setCustomOpen(false);void useCalendar(rate);}}}>{CLOCK_RATES.map(rate=><option key={rate} value={rate}>{t("environment.solar.clockRate."+rate)}</option>)}<option value="custom">{t("environment.solar.clockCustom")}</option></select></label>
+    {(customOpen||!isPreset)&&<div className="env-item"><label>{t("environment.solar.clockCustomRate")}<input type="number" min={1} max={MAX_CLOCK_RATE} step={0.01} value={customRate} disabled={!canSet||!navigator.locks} onChange={event=>setCustomRate(event.target.value)}/></label><button type="button" disabled={!canSet||!navigator.locks||Number(customRate)<1||!isClockRate(Number(customRate))} onClick={()=>{const rate=Number(customRate);if(rate>=1&&isClockRate(rate))void useCalendar(rate);}}>{t("environment.solar.clockApply")}</button></div>}
+    <small>{savedRate===0?t("environment.solar.clockStopped"):t("environment.solar.clockDayDuration")+" : "+new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(1440/savedRate)+" "+t("environment.solar.clockRealMinutes")+" · ×"+new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(savedRate)}</small>
     {!navigator.locks&&<small>{t("environment.solar.clockUnavailable")}</small>}
     {(!calendarEnabled||!preview)&&<small>{t("environment.solar.calendarMissing")}</small>}
     {state.mode!=="auto"&&canSet&&<button type="button" disabled={busy} onClick={()=>void useCalendar()}>{t("environment.solar.retryLink")}</button>}

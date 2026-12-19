@@ -3106,28 +3106,32 @@ test("weather scope edits preserve other effects and independent zone profiles",
  assert.equal(patchWeatherEffect(global,"rain",{intensity:5}).effects.snow.scale,125);
 });
 
-import {CLOCK_RATES,clockStep,clockMultiplier} from "../src/features/calendar/vendor/calendar/autoClockModel.ts";
+import {CLOCK_RATES,clockStep,clockMultiplier,readClockRate,isClockRate} from "../src/features/calendar/vendor/calendar/autoClockModel.ts";
 test("calendar clock rates accumulate fractional minutes and reject sleeping catch-up",()=>{
- const expected=[0,1,1.25,1.5,1.75,1.9];
+ const expected=[0,1,2,4,6,12,24,48];
  assert.deepEqual(CLOCK_RATES.map(clockMultiplier),expected);
- for(const [index,rate] of CLOCK_RATES.entries()){
+ for(const rate of [...CLOCK_RATES,100,1.25,1.9,7.53]){
   let carry=0,minutes=0;
   for(let i=0;i<3600;i++){const next=clockStep(carry,1000,rate);carry=next.carry;minutes+=next.minutes;}
-  assert.equal(minutes,Math.round(60*expected[index]));
+  assert.equal(minutes,Math.floor(60*rate+1e-8));
   assert.ok(carry>=0&&carry<60000);
  }
- assert.deepEqual(clockStep(0,48000,.75),{minutes:1,carry:0});
- assert.deepEqual(clockStep(0,40000,.5),{minutes:1,carry:0});
+ assert.deepEqual(clockStep(0,2500,24),{minutes:1,carry:0});
+ assert.deepEqual(clockStep(0,1250,48),{minutes:1,carry:0});
+ assert.deepEqual(clockStep(0,120000,100),{minutes:200,carry:0});
  assert.deepEqual(clockStep(59000,1000,0),{minutes:0,carry:0});
- assert.deepEqual(clockStep(0,120000,.1),{minutes:3,carry:48000});
- assert.deepEqual(clockStep(59000,180000,1),{minutes:0,carry:0});
+ assert.deepEqual(clockStep(59000,180000,100),{minutes:0,carry:0});
  assert.deepEqual(clockStep(59000,1000,1),{minutes:1,carry:0});
- const auto={...emptySolar(),mode:"auto",owner:"gm",clockRate:.25};
+ assert.deepEqual([.75,.5,.25,.1].map(readClockRate),[1.25,1.5,1.75,1.9]);
+ for(const bad of [.2,-1,101,NaN,Infinity,1.234,"24"]){assert.equal(isClockRate(bad),false);assert.equal(readClockRate(bad),null);}
+ const auto={...emptySolar(),mode:"auto",owner:"gm",clockRate:24};
  assert.deepEqual(parseSolar(auto),auto);
- assert.deepEqual(parseSolar({...auto,clockRate:2}),emptySolar());
+ assert.equal(parseSolar({...auto,clockRate:.25}).clockRate,1.75);
+ assert.equal(parseSolar({...auto,clockRate:1.75}).clockRate,1.75);
+ assert.deepEqual(parseSolar({...auto,clockRate:101}),emptySolar());
  assert.equal(parseSolar({...auto,mode:"manual"}).clockRate,undefined);
  assert.equal(solarSyncKey(auto),solarSyncKey({...auto,minute:300}));
- assert.notEqual(solarSyncKey(auto),solarSyncKey({...auto,clockRate:.75}));
+ assert.notEqual(solarSyncKey(auto),solarSyncKey({...auto,clockRate:48}));
 });
 
 import {parseWeatherRecord} from "../src/features/environment/weatherSceneModel.ts";
