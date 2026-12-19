@@ -1,5 +1,5 @@
 import {equalCanonical} from "./ambienceModel.ts";
-import {WEATHER_SCENE_KEY,emptyWeather,parseWeather} from "./weatherSceneModel.ts";
+import {WEATHER_SCENE_KEY,emptyWeather,parseWeather,parseWeatherRecord} from "./weatherSceneModel.ts";
 import {SOLAR_SCENE_KEY,emptySolar,parseSolar} from "./solarModel.ts";
 import {ZONE_SCENE_KEY,emptyZones,parseZones} from "./zoneModel.ts";
 import {LIGHT_SCENE_KEY,emptyLights,parseLights} from "./lightModel.ts";
@@ -15,6 +15,7 @@ const records=[
 ] as const;
 export function readableEnvironmentRecord(key:string,raw:unknown):boolean{
  if(raw==null)return true;
+ if(key===WEATHER_SCENE_KEY)return parseWeatherRecord(raw)!==null;
  const entry=records.find(e=>e[0]===key);
  if(!entry)return true;
  const parsed=entry[1](raw),neutral=entry[2]();

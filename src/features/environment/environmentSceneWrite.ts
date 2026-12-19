@@ -2,6 +2,7 @@ import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {readableEnvironmentRecord} from "./environmentSceneIntegrity";
 import {serialExecutor} from "./environmentSafetyModel";
+import {equalCanonical} from "./ambienceModel";
 const serial=serialExecutor();
 const prefix="fr.quentin.tactical-gm-suite/environment/";
 /** Final optimistic check and quota check under a same-origin browser lock.
@@ -13,10 +14,10 @@ export async function commitEnvironmentScene(expected:Record<string,unknown>,cha
  const work=async()=>{
   if(!valid()||!await OBR.scene.isReady()||!valid()||await OBR.player.getRole()!=="GM"||!valid())return false;
   const fresh=await OBR.scene.getMetadata();
-  if(!valid()||Object.keys(expected).some(k=>JSON.stringify(expected[k])!==JSON.stringify(fresh[k]))||check&&!check(fresh))return false;
+  if(!valid()||Object.keys(expected).some(k=>!equalCanonical(expected[k],fresh[k]))||check&&!check(fresh))return false;
   if(Object.keys(changes).some(k=>!readableEnvironmentRecord(k,fresh[k])||!readableEnvironmentRecord(k,changes[k])))throw Error("invalidEnvironmentRecord");
   if(jsonBytes({...fresh,...changes})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
-  if(Object.keys(changes).every(k=>JSON.stringify(changes[k])===JSON.stringify(fresh[k])))return true;
+  if(Object.keys(changes).every(k=>equalCanonical(changes[k],fresh[k])))return true;
   if(!valid()||await OBR.player.getRole()!=="GM"||!valid())return false;
   await OBR.scene.setMetadata(changes);return valid();
  };

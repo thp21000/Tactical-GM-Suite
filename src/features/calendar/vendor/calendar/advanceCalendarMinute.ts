@@ -7,8 +7,10 @@ import {createNotificationsFromTriggers,createReminderNotifications} from "./not
 import type {CalendarProject} from "../domain/types";
 // Same progression operations as the Today view's positive time action.
 // Every automatic tick is a whole calendar minute, including midnight.
-export function advanceCalendarMinute(project:CalendarProject){
- const previousTime=project.currentTime,nextTime=addMinutes(previousTime,1);
+export function advanceCalendarTime(project:CalendarProject,minutes:number){
+ if(!Number.isInteger(minutes)||minutes<0||minutes>1440)throw Error("invalidCalendarAdvance");
+ if(minutes===0)return {project,notifications:[]};
+ const previousTime=project.currentTime,nextTime=addMinutes(previousTime,minutes);
  const triggered=getTriggeredEventsBetween(project,previousTime,nextTime);
  const weather=updateWeatherEventLifecycles(project,previousTime,nextTime);
  const moon=getNewlyTriggeredMoonEventsBetween(project,previousTime,nextTime);
@@ -20,3 +22,5 @@ export function advanceCalendarMinute(project:CalendarProject){
  const moonIds=getTriggeredMoonEventsAtTime(updated,nextTime).map(event=>event.id);
  return {project:cleanManualPublicationsForActiveEvents(updated,weatherIds,moonIds),notifications:[...createNotificationsFromTriggers(triggered,[],[],nextTime),...createReminderNotifications(reminders,nextTime)]};
 }
+
+export function advanceCalendarMinute(project:CalendarProject){return advanceCalendarTime(project,1);}

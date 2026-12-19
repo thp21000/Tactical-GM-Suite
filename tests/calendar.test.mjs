@@ -56,3 +56,13 @@ test("automatic calendar minute progresses the actual project across midnight wi
  assert.deepEqual(result.project.currentTime,{absoluteDay:1,hour:0,minute:0});
  assert.equal(JSON.stringify(p),before);assert.ok(Array.isArray(result.notifications));
 });
+
+test("calendar phase jump advances actual time across midnight using calendar lifecycle",async()=>{
+ const {createDefaultCalendarProject}=await load("storage/calendarStorage.ts");
+ const {advanceCalendarTime}=await load("calendar/advanceCalendarMinute.ts");
+ const p=createDefaultCalendarProject();p.currentTime={absoluteDay:0,hour:23,minute:50};
+ const before=JSON.stringify(p),result=advanceCalendarTime(p,340);
+ assert.deepEqual(result.project.currentTime,{absoluteDay:1,hour:5,minute:30});
+ assert.equal(JSON.stringify(p),before);assert.equal(advanceCalendarTime(p,0).project,p);
+ assert.throws(()=>advanceCalendarTime(p,-1));
+});

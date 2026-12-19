@@ -3123,3 +3123,30 @@ test("calendar clock rates accumulate fractional minutes and reject sleeping cat
  assert.equal(solarSyncKey(auto),solarSyncKey({...auto,minute:300}));
  assert.notEqual(solarSyncKey(auto),solarSyncKey({...auto,clockRate:.75}));
 });
+
+import {parseWeatherRecord} from "../src/features/environment/weatherSceneModel.ts";
+import {calendarPhaseMinute,nextPhaseDelta} from "../src/features/environment/calendarPhaseModel.ts";
+test("valid neutral weather with empty overrides is readable; malformed records remain protected",()=>{
+ const raw={...emptyWeather(),effects:{},levels:undefined};
+ assert.deepEqual(parseWeatherRecord(raw),emptyWeather());
+ assert.equal(readableEnvironmentRecord("fr.quentin.tactical-gm-suite/environment/weather",raw),true);
+ assert.equal(parseWeatherRecord({...raw,kinds:["rain"],intensity:101}),null);
+ assert.equal(readableEnvironmentRecord("fr.quentin.tactical-gm-suite/environment/weather",{v:1}),false);
+ const z=createZone(emptyZones(),"z","A",{k:"rect",x:0,y:0,w:100,h:100});
+ const a={...emptyWeather(),kinds:["rain"],effects:{rain:{speed:150,opacity:80}}},b={...a,effects:{rain:{opacity:80,speed:150}}};
+ assert.equal(scopeWeatherSignature(a,z,""),scopeWeatherSignature(b,z,""));
+ assert.equal(setScopedZoneWeather(z,"z",scopeWeatherSignature(a,z,"z"),{...a,intensity:101}),null);
+});
+test("calendar phase shortcuts use effective solar hours and only advance forward",()=>{
+ const climate={absoluteDay:0,hour:12,minute:0,biomeId:"forest"};
+ const state={...emptySolar(),mode:"auto",owner:"gm"};
+ for(const phase of ["dawn","day","dusk","night"]){
+  const minute=calendarPhaseMinute(state,climate,phase);
+  assert.ok(minute>=0&&minute<1440);
+  assert.equal(deriveSolar(state,{...climate,hour:Math.floor(minute/60),minute:minute%60}).phase,phase);
+ }
+ assert.equal(nextPhaseDelta(720,330),1050);
+ assert.equal(nextPhaseDelta(330,330),0);
+ assert.equal(nextPhaseDelta(1439,0),1);
+ assert.equal(nextPhaseDelta(1440,0),null);
+});

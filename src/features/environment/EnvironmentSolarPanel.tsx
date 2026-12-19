@@ -1,5 +1,5 @@
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
-import {Sun,Check,CalendarDays,Moon,Sunrise,Sunset} from "lucide-react";
+import {Sun,Check,Moon,Sunrise,Sunset} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -14,17 +14,19 @@ import {EnvironmentSolarChart} from "./EnvironmentSolarChart";
 import {EnvironmentMoonEditor} from "./EnvironmentMoonEditor";
 import {EnvironmentSolarCycleEditor} from "./EnvironmentSolarCycleEditor";
 import {writeSolar} from "./solarSceneService";
-import {CLOCK_RATES,isClockRate} from "../calendar/vendor/calendar/autoClockModel";
+import {CLOCK_RATES,isClockRate,type ClockRate} from "../calendar/vendor/calendar/autoClockModel";
+import {calendarPhaseMinute,nextPhaseDelta,type CalendarPhase} from "./calendarPhaseModel";
+import {advanceStoredCalendar} from "../calendar/calendarTimeService";
 const clock=(minute:number)=>String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
 export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrReadyState;gm:boolean;calendarEnabled:boolean;preview:ClimatePreview|null}){
  const {t}=useI18n();
  const [state,setState]=useState<SolarScene>(emptySolar);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
- const [minute,setMinute]=useState(720),[rise,setRise]=useState(6),[fall,setFall]=useState(18),[defaultProfile,setDefaultProfile]=useState(false);
+ const [rise,setRise]=useState(6),[fall,setFall]=useState(18),[defaultProfile,setDefaultProfile]=useState(false);
  const [colorDraft,setColorDraft]=useState<ColorGrade>(defaultColorGrade),[colorOn,setColorOn]=useState(false);
  const colorKey=JSON.stringify(state.colorGrade??null);
  useEffect(()=>{const g=parseColorGrade(JSON.parse(colorKey));setColorOn(!!g);setColorDraft(g??defaultColorGrade());},[colorKey]);
- const generation=useRef(0);
+ const generation=useRef(0),autoAttempt=useRef(-1);
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
   let active=true,revision=0;
@@ -32,8 +34,8 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
    const ticket=++revision,scene=generation.current;
    try{
     const ok=await OBR.scene.isReady();if(!active||ticket!==revision||scene!==generation.current)return;
-    setReady(ok);if(!ok)return;
-    const meta=await OBR.scene.getMetadata();if(active&&ticket===revision&&scene===generation.current){const next=parseSolar(meta[SOLAR_SCENE_KEY]);setState(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);}
+    if(!ok){setReady(false);return;}
+    const meta=await OBR.scene.getMetadata();if(active&&ticket===revision&&scene===generation.current){const next=parseSolar(meta[SOLAR_SCENE_KEY]);setState(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);setReady(true);}
    }catch{if(active)setStatus("error");}
   };
   const stopReady=subscribeSceneReady(()=>{generation.current++;setReady(false);setState(emptySolar());setStatus("");void refresh();});
@@ -43,7 +45,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
  const id=defaultProfile?"*":preview?.climate.seasonId??"*";
  const hours=solarHours(state,id==="*"?undefined:id);
  useEffect(()=>{setRise(hours.sunrise);setFall(hours.sunset);},[id,hours.sunrise,hours.sunset]);
- useEffect(()=>{setMinute(state.minute);},[state.minute]);
+
  const save=async(change:(old:SolarScene)=>SolarScene|null)=>{
   if(!gm||!ready||busy)return;
   const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
@@ -53,42 +55,56 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
    if(current()){if(next){setState(next);setStatus("saved");}else setStatus("error");}
   }catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
- const follow=async()=>{
-  if(!calendarEnabled||!gm||!ready||busy)return;
-  const scene=generation.current,room=OBR.room.id;
+ const useCalendar=async(rate?:ClockRate,phase?:CalendarPhase)=>{
+  if(!calendarEnabled||!preview||!gm||!ready||busy)return;
+  const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
+  setBusy(true);setStatus("");
   try{
-   const owner=await OBR.player.getId();
-   if(scene!==generation.current||room!==OBR.room.id)return;
-   await save(old=>({...old,mode:"auto",owner,clockRate:old.mode==="auto"&&old.owner===owner?old.clockRate:undefined}));
-  }catch{setStatus("error");}
+   if(await OBR.player.getRole()!=="GM"||!current())throw Error("scope");
+   const owner=await OBR.player.getId();if(!current())return;
+   const linked=await writeSolar(current,old=>{
+    const next:SolarScene={...old,mode:"auto",owner,clockRate:rate===undefined?(old.mode==="auto"&&old.owner===owner?old.clockRate:undefined):rate||undefined,minute:preview.climate.hour*60+preview.climate.minute};
+    return {...next,grade:deriveSolar(next,preview.climate)};
+   });
+   if(!linked||!current())throw Error("link");
+   setState(linked);
+   if(phase){
+    const target=calendarPhaseMinute(linked,preview.climate,phase);
+    if(target===null||!await advanceStoredCalendar(room,current,project=>nextPhaseDelta(project.currentTime.hour*60+project.currentTime.minute,target)))throw Error("calendarTime");
+   }
+   if(current())setStatus("saved");
+  }catch(error){if(current()){console.warn("[TGM solar calendar]",error);setStatus("calendarLinkError");}}finally{setBusy(false);}
  };
- const manual=()=>void save(old=>{const {owner,grade,clockRate,...rest}=old;return {...rest,mode:"manual",minute:old.mode==="auto"?(preview?preview.climate.hour*60+preview.climate.minute:old.minute):minute};});
- const off=()=>void save(old=>{const {owner,grade,clockRate,...rest}=old;return {...rest,mode:"off"};});
+ // Opening this view links legacy manual/off scenes once. Do not steal a
+ // valid auto scene from another GM without an explicit action.
+ useEffect(()=>{
+  if(!gm||!ready||busy||!calendarEnabled||!preview||state.mode==="auto"||autoAttempt.current===generation.current)return;
+  autoAttempt.current=generation.current;void useCalendar();
+ },[gm,ready,busy,calendarEnabled,preview,state.mode]);
  const profile=()=>{if(!updateSolarHours(state,id,{sunrise:rise,sunset:fall})){setStatus("invalid");return;}void save(old=>updateSolarHours(old,id,{sunrise:rise,sunset:fall}));};
- useEnvironmentDraft(gm&&ready&&(minute!==state.minute||rise!==hours.sunrise||fall!==hours.sunset||JSON.stringify(colorOn?parseColorGrade(colorDraft)??colorDraft:null)!==colorKey),busy);
- const grade=state.mode==="off"?null:state.mode==="manual"?deriveSolar(state):state.grade??null;
+ useEnvironmentDraft(gm&&ready&&(rise!==hours.sunrise||fall!==hours.sunset||JSON.stringify(colorOn?parseColorGrade(colorDraft)??colorDraft:null)!==colorKey),busy);
+ const grade=preview?deriveSolar({...state,mode:"auto"},preview.climate):null;
  const calendarMinute=preview?preview.climate.hour*60+preview.climate.minute:null;
- const shownMinute=state.mode==="auto"?(calendarMinute??state.minute):minute;
+ const shownMinute=calendarMinute;
+ const canSet=gm&&ready&&!busy&&calendarEnabled&&preview!==null;
  return <section className="core-ws-surface core-ws-section">
   <h2><Sun size={16} aria-hidden="true"/>{t("environment.solar.title")}</h2>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
-   <p>{t("environment.solar.active")} : {t("environment.solar."+(state.mode==="auto"?"automatic":state.mode))}</p>
+   <p>{t("environment.solar.calendarOnly")}</p>
    {grade&&<p>{t("environment.phase."+grade.phase)} · {t("environment.solar.brightness")} : {Math.round(grade.brightness*100)}% · {t("environment.solar.moonlight")} : {Math.round(grade.moon)}%</p>}
    {gm&&<>
-    <div className="core-ws-actions">
-     <button type="button" disabled={busy} onClick={off}>{t("environment.solar.off")}</button>
-     <button type="button" className="env-primary" disabled={busy||!calendarEnabled} onClick={()=>void follow()}><CalendarDays size={14}/>{t("environment.solar.auto")}</button>
-    </div>
     <div className="env-day-control">
-     <div className="env-day-clock"><strong>{clock(shownMinute)}</strong><small>{t(state.mode==="auto"?"environment.ui.calendarTimeLive":"environment.ui.timeDraft")}</small></div>
-     <div className="env-day-track"><i style={{left:(shownMinute/1439*100)+"%"}}/>{calendarMinute!==null&&state.mode!=="auto"&&<i className="env-calendar-marker" style={{left:(calendarMinute/1439*100)+"%"}}/>}</div>{calendarMinute!==null&&<small className="env-calendar-time">{t("environment.ui.calendarTimeLive")} : {clock(calendarMinute)}</small>}
-     <input aria-label={t("environment.solar.hour")} type="range" min={0} max={1439} step={1} value={shownMinute} disabled={busy||state.mode==="auto"} onChange={e=>setMinute(e.target.valueAsNumber)}/>
-     <div className="env-day-presets">{([["dawn",360,Sunrise],["day",720,Sun],["dusk",1080,Sunset],["night",0,Moon]] as const).map(([phase,value,Icon])=><button type="button" key={phase} disabled={busy||state.mode==="auto"} aria-pressed={shownMinute===value} onClick={()=>setMinute(value)}><Icon size={18}/><span>{t("environment.phase."+phase)}</span></button>)}</div>
+     <div className="env-day-clock"><strong>{shownMinute===null?"—":clock(shownMinute)}</strong><small>{t("environment.ui.calendarTimeLive")}</small></div>
+     <div className="env-day-track">{shownMinute!==null&&<i className="env-calendar-marker" style={{left:(shownMinute/1439*100)+"%"}}/>}</div>
+     <div className="env-day-presets">{([["dawn",Sunrise],["day",Sun],["dusk",Sunset],["night",Moon]] as const).map(([phase,Icon])=><button type="button" key={phase} disabled={!canSet||!preview||calendarPhaseMinute(state,preview.climate,phase)===null} aria-pressed={grade?.phase===phase} onClick={()=>void useCalendar(undefined,phase)}><Icon size={18}/><span>{t("environment.phase."+phase)}</span></button>)}</div>
+     <small>{t("environment.solar.phaseForward")}</small>
     </div>
-    {state.mode!=="auto"&&<label>{t("environment.solar.hour")} <input type="time" value={clock(minute)} onChange={event=>{const [h,m]=event.target.value.split(":").map(Number);if(Number.isFinite(h)&&Number.isFinite(m))setMinute(h*60+m);}}/></label>}
-    <button type="button" className="env-primary" disabled={busy} onClick={manual}><Check size={14}/>{t("environment.solar.manual")}</button>
+    <label>{t("environment.solar.clockRate")}<select disabled={!canSet||!navigator.locks} value={state.mode==="auto"?state.clockRate??0:0} onChange={event=>{const rate=Number(event.target.value);if(isClockRate(rate))void useCalendar(rate);}}>{CLOCK_RATES.map(rate=><option key={rate} value={rate}>{t("environment.solar.clockRate."+rate)}</option>)}</select></label>
+    {!navigator.locks&&<small>{t("environment.solar.clockUnavailable")}</small>}
+    {(!calendarEnabled||!preview)&&<small>{t("environment.solar.calendarMissing")}</small>}
+    {state.mode!=="auto"&&canSet&&<button type="button" disabled={busy} onClick={()=>void useCalendar()}>{t("environment.solar.retryLink")}</button>}
     <EnvironmentDisclosure label={t("environment.render.options")}>
-    {state.mode==="auto"&&<><label>{t("environment.solar.clockRate")}<select disabled={busy||!calendarEnabled||!preview||!navigator.locks} value={state.clockRate??0} onChange={event=>{const rate=Number(event.target.value);if(isClockRate(rate))void save(old=>old.mode==="auto"&&old.owner===state.owner?{...old,clockRate:rate||undefined}:null);}}>{CLOCK_RATES.map(rate=><option key={rate} value={rate}>{t("environment.solar.clockRate."+rate)}</option>)}</select></label><small>{t("environment.solar.clockHelp")}</small>{!navigator.locks&&<small>{t("environment.solar.clockUnavailable")}</small>}</>}
+    <small>{t("environment.solar.clockHelp")}</small>
     <EnvironmentDisclosure label={t("environment.ui.solarAdvanced")}>
     {(["moons","weather","indoor"] as const).map(key=><label key={key}><input type="checkbox" checked={state[key]} disabled={busy} onChange={event=>{const checked=event.target.checked;void save(old=>({...old,[key]:checked}));}}/> {t("environment.solar."+key)}</label>)}
     <label>{t("environment.solar.season")} <select value={defaultProfile?"default":"season"} onChange={event=>setDefaultProfile(event.target.value==="default")}><option value="season">{preview?.season??t("environment.solar.default")}</option><option value="default">{t("environment.solar.default")}</option></select></label>
@@ -110,7 +126,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
     {state.mode==="auto"&&!calendarEnabled&&<p>{t("environment.solar.retain")}</p>}
    </>}
   </>}
-  {status&&<p role="status">{t(status==="invalid"?"environment.solar.invalid":"environment.render."+status)}</p>}
+  {status&&<p role="status">{t(status==="invalid"?"environment.solar.invalid":status==="calendarLinkError"?"environment.solar.calendarLinkError":"environment.render."+status)}</p>}
   <EnvironmentDisclosure label={t("environment.ui.details")}><p>{t("environment.solar.help")}</p><p>{t("environment.solar.note")}</p></EnvironmentDisclosure>
  </section>;
 }

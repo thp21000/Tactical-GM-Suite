@@ -5,13 +5,7 @@ import {readPreferences} from "../../core/storage/preferences";
 import {SOLAR_SCENE_KEY,parseSolar} from "../environment/solarModel";
 import {isPaused} from "../environment/environmentSafetyModel";
 import {clockStep,type ClockRate} from "./vendor/calendar/autoClockModel";
-import {advanceCalendarMinute} from "./vendor/calendar/advanceCalendarMinute";
-import {processAutomaticEventNotifications} from "./vendor/calendar/automaticEventNotifications";
-import {saveCalendarProject} from "./vendor/storage/calendarStorage";
-import {sanitizeCalendarProject} from "./vendor/importExport/calendarImportExport";
-import {notificationToPopupPayload,openLocalPopupNotification,sendPopupNotificationToPlayers} from "./vendor/obr/popupNotifications";
-import {absoluteDayToCalendarDate} from "./vendor/calendar/dateEngine";
-import {t} from "./vendor/i18n/messages";
+import {advanceStoredCalendar} from "./calendarTimeService";
 type Run={room:string;owner:string;rate:ClockRate;epoch:number;retry?:ReturnType<typeof setTimeout>};
 let initialized=false;
 export function startCalendarAutoClock(){
@@ -28,28 +22,7 @@ export function startCalendarAutoClock(){
   if(!current(run)||await OBR.player.getRole()!=="GM"||!current(run)||await OBR.player.getId()!==run.owner||!current(run)||!await OBR.scene.isReady()||!current(run))return false;
   const meta=await OBR.scene.getMetadata();if(!current(run))return false;
   const solar=parseSolar(meta[SOLAR_SCENE_KEY]);if(isPaused(meta)||solar.mode!=="auto"||solar.owner!==run.owner||solar.clockRate!==run.rate)return false;
-  const key="tgm-calendar.project."+run.room,raw=localStorage.getItem(key);if(!raw)return false;
-  const valid=sanitizeCalendarProject(JSON.parse(raw));if(!valid.ok)return false;
-  const previous=valid.project;
-  const advanced=advanceCalendarMinute(previous);
-  const processed=processAutomaticEventNotifications(previous,advanced.project);
-  // Re-read raw just before synchronous save; never recreate a removed project.
-  if(!current(run)||localStorage.getItem(key)!==raw)return false;
-  const saved=saveCalendarProject(processed.project,key);if(!saved.ok)return false;
-  const project=processed.project,now=project.currentTime;
-  const date=absoluteDayToCalendarDate(now,project.calendarSystem),dateLabel=[date.weekdayName??"",date.dayOfMonth,date.monthName,date.year].join(" ").trim();
-  for(const n of advanced.notifications)void openLocalPopupNotification(notificationToPopupPayload(project,n,now)).catch(console.warn);
-  for(const effect of processed.effects){
-   if(!current(run))break;
-   const event=effect.event;
-   if(effect.channel==="gm"){
-    const title=t(project.locale,effect.type==="weather"?"automaticNotifications.weatherGmTitle":"automaticNotifications.moonGmTitle").replace("{name}",event.name);
-    void openLocalPopupNotification({type:effect.type,audience:"gm",title,body:event.gmDescription?.trim()||event.summary||event.name,date:dateLabel,icon:event.icon,summary:event.summary,gmDescription:event.gmDescription}).catch(console.warn);
-   }else if(effect.channel==="players"){
-    void sendPopupNotificationToPlayers({type:effect.type,audience:"players",title:event.name,body:event.playerDescription?.trim()||event.summary||event.name,date:dateLabel,icon:event.icon,summary:event.summary,playerDescription:event.playerDescription}).catch(console.warn);
-   }
-  }
-  return true;
+  return advanceStoredCalendar(run.room,()=>current(run),()=>1);
  };
  const runClock=async(run:Run)=>{
   try{

@@ -11,10 +11,12 @@ import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
-import {WEATHER_SCENE_KEY,emptyWeather,parseWeather,calendarWeather,manualWeather,type WeatherScene,type WeatherKind} from "./weatherSceneModel";
+import {WEATHER_SCENE_KEY,emptyWeather,parseWeather,parseWeatherRecord,calendarWeather,manualWeather,type WeatherScene,type WeatherKind} from "./weatherSceneModel";
 import {ZONE_SCENE_KEY,emptyZones,parseZones,type ZoneScene} from "./zoneModel";
 import {scopeWeather,scopeWeatherSignature,toggleWeatherEffect,patchWeatherEffect,setScopedZoneWeather} from "./weatherScopeModel";
 import {writeZones} from "./zoneSceneService";
+import {readableEnvironmentRecord} from "./environmentSceneIntegrity";
+import {equalCanonical} from "./ambienceModel";
 export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:ObrReadyState;gm:boolean;suggested:readonly string[];calendarEnabled:boolean}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.render."+key);
  const [draft,setDraft]=useState<WeatherScene>(emptyWeather),[global,setGlobal]=useState<WeatherScene>(emptyWeather),[zones,setZones]=useState<ZoneScene>(emptyZones);
@@ -29,10 +31,10 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
   const refresh=async()=>{
    const request=++revision,scene=generation.current;
    try{const ok=await OBR.scene.isReady();if(!active||request!==revision||scene!==generation.current)return;
-    setReady(ok);if(!ok)return;
+    if(!ok){setReady(false);return;}
     const metadata=await OBR.scene.getMetadata();if(!active||request!==revision||scene!==generation.current)return;
     const g=parseWeather(metadata[WEATHER_SCENE_KEY]),z=parseZones(metadata[ZONE_SCENE_KEY]);
-    setGlobal(g);setZones(z);
+    setGlobal(g);setZones(z);setReady(true);
     const id=scopeRef.current,sig=scopeWeatherSignature(g,z,id);
     if(sig===null){scopeRef.current="";setScope("");setEditor(null);load(g,z,"");setStatus("scopeRemoved");}
     else if(sig!==saved.current){if(JSON.stringify(draftRef.current)===loaded.current||saved.current===null)load(g,z,id);else setStatus("scopeConflict");}
@@ -52,24 +54,26 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
   setBusy(true);setStatus("");
   try{
    if(!current()||await OBR.player.getRole()!=="GM"||!current()||!await OBR.scene.isReady()||!current())throw Error("scope");
+   if(next&&!parseWeatherRecord(next))throw Error("invalidDraft");
    if(id){
-    const value=await writeZones(current,old=>setScopedZoneWeather(old,id,expected,next));
+    const value=await writeZones(current,old=>{if(scopeWeatherSignature(global,old,id)!==expected)throw Error("conflict");return setScopedZoneWeather(old,id,expected,next);});
     if(!value)throw Error("zoneConflictOrQuota");
     if(current()){setZones(value);load(global,value,id);setEditor(null);setStatus("saved");}
     return;
    }
    const metadata=await OBR.scene.getMetadata();if(!current())throw Error("scope");
-   if(!follow&&expected!==JSON.stringify(parseWeather(metadata[WEATHER_SCENE_KEY])))throw Error("conflict");
+   if(!readableEnvironmentRecord(WEATHER_SCENE_KEY,metadata[WEATHER_SCENE_KEY]))throw Error("invalidEnvironmentRecord");
+   if(!follow&&expected!==scopeWeatherSignature(parseWeather(metadata[WEATHER_SCENE_KEY]),zones,""))throw Error("conflict");
    const self=follow?await OBR.player.getId():undefined;
    if(!current())throw Error("scope");
-   const value=parseWeather(follow?{...parseWeather(metadata[WEATHER_SCENE_KEY]),auto:{owner:self}}:next??emptyWeather());
+   const value=parseWeatherRecord(follow?{...parseWeather(metadata[WEATHER_SCENE_KEY]),auto:{owner:self}}:next??emptyWeather());if(!value)throw Error("invalidDraft");
    if(jsonBytes({...metadata,[WEATHER_SCENE_KEY]:value})>=ROOM_LIMIT_BYTES)throw Error("quota");
-   if(JSON.stringify(metadata[WEATHER_SCENE_KEY])!==JSON.stringify(value)){
+   if(!equalCanonical(metadata[WEATHER_SCENE_KEY],value)){
     if(await OBR.player.getRole()!=="GM"||!current())throw Error("scope");
     if(!await commitEnvironmentScene({[WEATHER_SCENE_KEY]:metadata[WEATHER_SCENE_KEY]},{[WEATHER_SCENE_KEY]:value},current))throw Error("conflict");
    }
    if(current()){setGlobal(value);load(value,zones,"");setStatus("saved");}
-  }catch{if(current())setStatus(id?"scopeSaveError":"error");}finally{setBusy(false);}
+  }catch(error){if(current()){const reason=error instanceof Error?error.message:"";console.warn("[TGM Environment weather save]",reason);setStatus(reason==="quota"||reason==="sceneQuota"?"saveQuota":reason==="zoneQuota"||reason==="zoneConflictOrQuota"?"scopeSaveError":reason==="conflict"?"scopeConflict":reason==="invalidEnvironmentRecord"?"saveInvalidRecord":reason==="invalidDraft"?"saveInvalidDraft":reason==="scope"?"saveScopeLost":"saveSdkError");}}finally{setBusy(false);}
  };
  useEnvironmentDraft(gm&&ready&&dirty,busy);
  const zone=zones.zones.find(z=>z.id===scope);
@@ -81,6 +85,7 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
    {zone?<small>{tr(zone.weather==="inherit"?"scopeInherited":"scopeIndependent")}</small>:<div className="core-ws-actions">
     {draft.auto?<button type="button" disabled={busy} onClick={()=>void save(manualWeather(draft))}>{tr("manual")}</button>:<button type="button" disabled={busy||!calendarEnabled} onClick={()=>void save(draft,true)}><CalendarDays size={14}/>{tr("follow")}</button>}
    </div>}
+   {status==="scopeConflict"&&<button type="button" disabled={busy} onClick={()=>{load(global,zones,scope);setEditor(null);setStatus("");}}>{tr("discardScope")}</button>}
    {draft.auto?<small>{tr("autoMetrics")} · {draft.intensity}%{draft.wind===undefined?"":" · "+draft.wind+" km/h"}</small>:<>
     <EnvironmentWeatherPicker kinds={draft.kinds} disabled={busy} onToggle={toggle} onSettings={kind=>setEditor(old=>old===kind?null:kind)} openSettings={selected}/>
     {selected&&<EnvironmentWeatherEffectEditor key={scope+"/"+selected} kind={selected} settings={draft.effects?.[selected]} intensity={draft.levels?.[selected]??draft.intensity} disabled={busy} onChange={settings=>setDraft(old=>patchWeatherEffect(old,selected,settings))}/>}
