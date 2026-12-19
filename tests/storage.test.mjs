@@ -1694,3 +1694,21 @@ test("cancelling one integrated stay frees capacity without altering the other s
  const unpaidCancelled=cancelBookingStay(plan.register,"b1",clock);
  assert.equal(settleCheckoutBookings(unpaidCancelled,plan.order,"cancelled").bookings[1].cancelled,true);
 });
+
+import {externalSceneAnchor,externalSceneBackup,externalSceneDeletePatch,externalSceneRestorePatch} from "../src/core/storage/externalSceneCleanup.ts";
+test("external scene cleanup protects suite keys, detects changes and restores only absent keys",()=>{
+ const a="soulbound/e/p:one",b="soulbound/e/p:two",other="com.tempest/state",own="fr.quentin.tactical-gm-suite/environment/weather";
+ const meta={[a]:{x:1,y:2},[b]:[3],[other]:{v:1},[own]:{v:1}},anchor="a".repeat(64);
+ const backup=externalSceneBackup("room",meta,[a,b],anchor);
+ assert.deepEqual(externalSceneDeletePatch({...meta,[a]:{y:2,x:1}},backup,anchor),{[a]:undefined,[b]:undefined});
+ assert.throws(()=>externalSceneBackup("room",meta,[own],anchor));
+ assert.throws(()=>externalSceneDeletePatch({...meta,[a]:{x:2}},backup,anchor));
+ assert.throws(()=>externalSceneDeletePatch(meta,backup,"b".repeat(64)));
+ const remaining={[other]:meta[other],[own]:meta[own]};
+ assert.equal(externalSceneAnchor(meta,[a,b]),externalSceneAnchor(remaining,[a,b]));
+ assert.deepEqual(externalSceneRestorePatch(remaining,backup,"room",anchor),{[a]:meta[a],[b]:meta[b]});
+ assert.deepEqual(externalSceneRestorePatch({...remaining,[a]:meta[a]},backup,"room",anchor),{[b]:meta[b]});
+ assert.throws(()=>externalSceneRestorePatch({...remaining,[a]:{x:9}},backup,"room",anchor));
+ assert.throws(()=>externalSceneRestorePatch(remaining,backup,"other",anchor));
+ assert.throws(()=>externalSceneRestorePatch(remaining,backup,"room","b".repeat(64)));
+});

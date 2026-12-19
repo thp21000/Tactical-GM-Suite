@@ -15,6 +15,7 @@ import {EnvironmentRenderTelemetry} from "./EnvironmentRenderTelemetry";
 import {EnvironmentValidation} from "./EnvironmentValidation";
 import {EnvironmentVisionValidation} from "./EnvironmentVisionValidation";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
+import {ExternalSceneCleanup} from "./ExternalSceneCleanup";
 export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
  const {t,language}=useI18n(),tr=(key:string)=>t("environment.diagnostics."+key);
  const [data,setData]=useState<EnvironmentDiagnostic|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[stamp,setStamp]=useState(0);
@@ -79,6 +80,7 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
     {data.entries.length===0?<small>{tr("metadataEmpty")}</small>:data.entries.map(entry=><div key={entry.key} className="env-item" style={{overflowWrap:"anywhere"}}><strong>{entry.key}</strong><small>{fmt(entry.bytes)} B · {tr("metadataOwner."+entry.owner)}{entry.removable?" · "+tr("metadataRemovable"):""}</small></div>)}
     <button type="button" disabled={busy||!data.entries.some(x=>x.removable)} onClick={()=>void cleanup()}><Trash2 size={14}/>{tr("metadataCleanup")}</button>
     <small>{tr("metadataCleanupHelp")}</small>
+    <ExternalSceneCleanup entries={data.entries} disabled={busy}/>
    </EnvironmentDisclosure>
    <div className="env-item"><h3 className="env-subheading">{tr("fxHealth")}</h3><dl>
     <dt>{tr("fxFluidZones")}</dt><dd>{fmt(data.fxDiagnostic.fluidZones)}</dd>
