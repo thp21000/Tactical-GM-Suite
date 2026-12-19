@@ -61,11 +61,13 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
    await save(old=>({...old,mode:"auto",owner}));
   }catch{setStatus("error");}
  };
- const manual=()=>void save(old=>{const {owner,grade,...rest}=old;return {...rest,mode:"manual",minute};});
+ const manual=()=>void save(old=>{const {owner,grade,...rest}=old;return {...rest,mode:"manual",minute:old.mode==="auto"?(preview?preview.climate.hour*60+preview.climate.minute:old.minute):minute};});
  const off=()=>void save(old=>{const {owner,grade,...rest}=old;return {...rest,mode:"off"};});
  const profile=()=>{if(!updateSolarHours(state,id,{sunrise:rise,sunset:fall})){setStatus("invalid");return;}void save(old=>updateSolarHours(old,id,{sunrise:rise,sunset:fall}));};
  useEnvironmentDraft(gm&&ready&&(minute!==state.minute||rise!==hours.sunrise||fall!==hours.sunset||JSON.stringify(colorOn?parseColorGrade(colorDraft)??colorDraft:null)!==colorKey),busy);
  const grade=state.mode==="off"?null:state.mode==="manual"?deriveSolar(state):state.grade??null;
+ const calendarMinute=preview?preview.climate.hour*60+preview.climate.minute:null;
+ const shownMinute=state.mode==="auto"?(calendarMinute??state.minute):minute;
  return <section className="core-ws-surface core-ws-section">
   <h2><Sun size={16} aria-hidden="true"/>{t("environment.solar.title")}</h2>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
@@ -77,13 +79,14 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
      <button type="button" className="env-primary" disabled={busy||!calendarEnabled} onClick={()=>void follow()}><CalendarDays size={14}/>{t("environment.solar.auto")}</button>
     </div>
     <div className="env-day-control">
-     <div className="env-day-clock"><strong>{clock(minute)}</strong><small>{t("environment.ui.timeDraft")}</small></div>
-     <div className="env-day-track"><i style={{left:(minute/1439*100)+"%"}}/></div>
-     <input aria-label={t("environment.solar.hour")} type="range" min={0} max={1439} step={1} value={minute} disabled={busy} onChange={e=>setMinute(e.target.valueAsNumber)}/>
-     <div className="env-day-presets">{([["dawn",360,Sunrise],["day",720,Sun],["dusk",1080,Sunset],["night",0,Moon]] as const).map(([phase,value,Icon])=><button type="button" key={phase} disabled={busy} aria-pressed={minute===value} onClick={()=>setMinute(value)}><Icon size={18}/><span>{t("environment.phase."+phase)}</span></button>)}</div>
+     <div className="env-day-clock"><strong>{clock(shownMinute)}</strong><small>{t(state.mode==="auto"?"environment.ui.calendarTimeLive":"environment.ui.timeDraft")}</small></div>
+     <div className="env-day-track"><i style={{left:(shownMinute/1439*100)+"%"}}/>{calendarMinute!==null&&state.mode!=="auto"&&<i className="env-calendar-marker" style={{left:(calendarMinute/1439*100)+"%"}}/>}</div>{calendarMinute!==null&&<small className="env-calendar-time">{t("environment.ui.calendarTimeLive")} : {clock(calendarMinute)}</small>}
+     <input aria-label={t("environment.solar.hour")} type="range" min={0} max={1439} step={1} value={shownMinute} disabled={busy||state.mode==="auto"} onChange={e=>setMinute(e.target.valueAsNumber)}/>
+     <div className="env-day-presets">{([["dawn",360,Sunrise],["day",720,Sun],["dusk",1080,Sunset],["night",0,Moon]] as const).map(([phase,value,Icon])=><button type="button" key={phase} disabled={busy||state.mode==="auto"} aria-pressed={shownMinute===value} onClick={()=>setMinute(value)}><Icon size={18}/><span>{t("environment.phase."+phase)}</span></button>)}</div>
     </div>
-    <label>{t("environment.solar.hour")} <input type="time" value={clock(minute)} onChange={event=>{const [h,m]=event.target.value.split(":").map(Number);if(Number.isFinite(h)&&Number.isFinite(m))setMinute(h*60+m);}}/></label>
+    {state.mode!=="auto"&&<label>{t("environment.solar.hour")} <input type="time" value={clock(minute)} onChange={event=>{const [h,m]=event.target.value.split(":").map(Number);if(Number.isFinite(h)&&Number.isFinite(m))setMinute(h*60+m);}}/></label>}
     <button type="button" className="env-primary" disabled={busy} onClick={manual}><Check size={14}/>{t("environment.solar.manual")}</button>
+    <EnvironmentDisclosure label={t("environment.render.options")}>
     <EnvironmentDisclosure label={t("environment.ui.solarAdvanced")}>
     {(["moons","weather","indoor"] as const).map(key=><label key={key}><input type="checkbox" checked={state[key]} disabled={busy} onChange={event=>{const checked=event.target.checked;void save(old=>({...old,[key]:checked}));}}/> {t("environment.solar."+key)}</label>)}
     <label>{t("environment.solar.season")} <select value={defaultProfile?"default":"season"} onChange={event=>setDefaultProfile(event.target.value==="default")}><option value="season">{preview?.season??t("environment.solar.default")}</option><option value="default">{t("environment.solar.default")}</option></select></label>
@@ -100,6 +103,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
      {colorOn&&<EnvironmentColorGradeEditor grade={colorDraft} scope="global" onChange={setColorDraft} disabled={busy}/>}
      <button type="button" className="env-primary" disabled={busy} onClick={()=>{const g=colorOn?parseColorGrade(colorDraft):undefined;if(colorOn&&!g){setStatus("invalid");return;}void save(old=>JSON.stringify(old.colorGrade??null)===colorKey?{...old,colorGrade:g??undefined}:null);}}><Check size={14}/>{t("environment.grade.apply")}</button>
      <small>{t("environment.grade.protected")}</small>
+    </EnvironmentDisclosure>
     </EnvironmentDisclosure>
     {state.mode==="auto"&&!calendarEnabled&&<p>{t("environment.solar.retain")}</p>}
    </>}

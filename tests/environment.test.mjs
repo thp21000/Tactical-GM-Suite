@@ -3086,3 +3086,20 @@ test("smoke shader has dedicated density without liquid uniforms, preserves mask
  scene.zones[0].fx={...defaultZoneFx(),fluid:"water"};
  assert.doesNotMatch(fxPlan(scene,null,"high",false).shader,/smokeMaterial|smokeNoise/);
 });
+
+import {scopeWeather,scopeWeatherSignature,toggleWeatherEffect,patchWeatherEffect,setScopedZoneWeather} from "../src/features/environment/weatherScopeModel.ts";
+test("weather scope edits preserve other effects and independent zone profiles",()=>{
+ const global={...emptyWeather(),kinds:["rain","snow"],levels:{rain:70,snow:20},effects:{rain:{speed:150},snow:{scale:125}}};
+ const zones=createZone(createZone(emptyZones(),"a","A",{k:"rect",x:0,y:0,w:100,h:100}),"b","B",{k:"rect",x:120,y:0,w:100,h:100});
+ const a=scopeWeather(global,zones,"a"),expected=scopeWeatherSignature(global,zones,"a");
+ const draft=patchWeatherEffect(toggleWeatherEffect(a,"rain"),"rain",{intensity:30,options:{splashes:50}});
+ const next=setScopedZoneWeather(zones,"a",expected,draft);
+ assert.equal(next.zones[0].weather,"custom");assert.deepEqual(next.zones[1],zones.zones[1]);
+ assert.equal(scopeWeather(global,next,"a").effects.rain.intensity,30);
+ assert.equal(scopeWeather(global,next,"").effects.rain.speed,150);
+ assert.equal(setScopedZoneWeather(next,"a",expected,draft),null);
+ assert.equal(setScopedZoneWeather(next,"a",scopeWeatherSignature(global,next,"a"),null).zones[0].weather,"inherit");
+ assert.deepEqual(toggleWeatherEffect(global,"rain").levels,{snow:20});
+ assert.equal(toggleWeatherEffect(global,"rain").effects.rain,undefined);
+ assert.equal(patchWeatherEffect(global,"rain",{intensity:5}).effects.snow.scale,125);
+});

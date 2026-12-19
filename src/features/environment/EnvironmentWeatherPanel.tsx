@@ -1,7 +1,7 @@
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentWeatherPicker} from "./EnvironmentWeatherPicker";
 import {EnvironmentWeatherEffectEditor} from "./EnvironmentWeatherEffectEditor";
-import {keepOverrides,type EffectSettings} from "./weatherEffectSettings";
+import {keepOverrides} from "./weatherEffectSettings";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import {CloudRain,Check,Trash2,CalendarDays} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
@@ -11,73 +11,94 @@ import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
-import {WEATHER_SCENE_KEY,WEATHER_KINDS,MAX_EFFECTS,emptyWeather,parseWeather,calendarWeather,manualWeather,type WeatherScene,type WeatherKind} from "./weatherSceneModel";
+import {WEATHER_SCENE_KEY,emptyWeather,parseWeather,calendarWeather,manualWeather,type WeatherScene,type WeatherKind} from "./weatherSceneModel";
+import {ZONE_SCENE_KEY,emptyZones,parseZones,type ZoneScene} from "./zoneModel";
+import {scopeWeather,scopeWeatherSignature,toggleWeatherEffect,patchWeatherEffect,setScopedZoneWeather} from "./weatherScopeModel";
+import {writeZones} from "./zoneSceneService";
 export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:ObrReadyState;gm:boolean;suggested:readonly string[];calendarEnabled:boolean}){
- const {t}=useI18n();
- const [draft,setDraft]=useState<WeatherScene>(emptyWeather);
+ const {t}=useI18n(),tr=(key:string)=>t("environment.render."+key);
+ const [draft,setDraft]=useState<WeatherScene>(emptyWeather),[global,setGlobal]=useState<WeatherScene>(emptyWeather),[zones,setZones]=useState<ZoneScene>(emptyZones);
+ const [scope,setScope]=useState(""),[editor,setEditor]=useState<WeatherKind|null>(null);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
- const generation=useRef(0),saved=useRef("");
+ const generation=useRef(0),saved=useRef<string|null>(null),loaded=useRef(""),scopeRef=useRef(""),draftRef=useRef(draft);
+ draftRef.current=draft;scopeRef.current=scope;
+ const load=(g:WeatherScene,z:ZoneScene,id:string)=>{const next=scopeWeather(g,z,id)??emptyWeather();saved.current=scopeWeatherSignature(g,z,id);loaded.current=JSON.stringify(next);draftRef.current=next;setDraft(next);};
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
   let active=true,revision=0;
-  const apply=(value:unknown)=>{const next=parseWeather(value),sig=JSON.stringify(next);if(saved.current!==sig){saved.current=sig;setDraft(next);}};
   const refresh=async()=>{
    const request=++revision,scene=generation.current;
    try{const ok=await OBR.scene.isReady();if(!active||request!==revision||scene!==generation.current)return;
     setReady(ok);if(!ok)return;
-    const metadata=await OBR.scene.getMetadata();if(active&&request===revision&&scene===generation.current)apply(metadata[WEATHER_SCENE_KEY]);
+    const metadata=await OBR.scene.getMetadata();if(!active||request!==revision||scene!==generation.current)return;
+    const g=parseWeather(metadata[WEATHER_SCENE_KEY]),z=parseZones(metadata[ZONE_SCENE_KEY]);
+    setGlobal(g);setZones(z);
+    const id=scopeRef.current,sig=scopeWeatherSignature(g,z,id);
+    if(sig===null){scopeRef.current="";setScope("");setEditor(null);load(g,z,"");setStatus("scopeRemoved");}
+    else if(sig!==saved.current){if(JSON.stringify(draftRef.current)===loaded.current||saved.current===null)load(g,z,id);else setStatus("scopeConflict");}
    }catch{if(active)setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setDraft(emptyWeather());setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current=null;loaded.current="";scopeRef.current="";setScope("");setEditor(null);setReady(false);setDraft(emptyWeather());setGlobal(emptyWeather());setZones(emptyZones());setStatus("");void refresh();});
   const offMetadata=subscribeSceneMetadata(()=>{if(active)void refresh();});
-  void refresh();
-  return()=>{active=false;generation.current++;offReady();offMetadata();};
+  void refresh();return()=>{active=false;generation.current++;offReady();offMetadata();};
  },[obr.isAvailable,obr.isReady]);
- const toggle=(kind:WeatherKind)=>setDraft(old=>{const kinds=old.kinds.includes(kind)?old.kinds.filter(x=>x!==kind):old.kinds.length<MAX_EFFECTS?[...old.kinds,kind]:old.kinds;return {...old,kinds,levels:undefined,effects:keepOverrides(old.effects,kinds)};});
- const updateEffect=(kind:WeatherKind,settings:EffectSettings)=>setDraft(old=>({...old,effects:{...old.effects,[kind]:settings}}));
- const save=async(next:WeatherScene,follow=false)=>{
+ const dirty=JSON.stringify(draft)!==loaded.current;
+ const chooseScope=(id:string)=>{if(busy||id===scope)return;if(dirty&&!window.confirm(t("environment.ui.discardNavigation")))return;scopeRef.current=id;setScope(id);setEditor(null);setStatus("");load(global,zones,id);};
+ const toggle=(kind:WeatherKind)=>{if(editor===kind&&draft.kinds.includes(kind))setEditor(null);setDraft(old=>toggleWeatherEffect(old,kind));};
+ const save=async(next:WeatherScene|null,follow=false)=>{
   if(!gm||!ready||busy)return;
-  const scene=generation.current,room=OBR.room.id;
-  const current=()=>scene===generation.current&&room===OBR.room.id;
+  const scene=generation.current,room=OBR.room.id,id=scope,expected=saved.current;
+  const current=()=>scene===generation.current&&room===OBR.room.id&&scopeRef.current===id;
   setBusy(true);setStatus("");
   try{
    if(!current()||await OBR.player.getRole()!=="GM"||!current()||!await OBR.scene.isReady()||!current())throw Error("scope");
+   if(id){
+    const value=await writeZones(current,old=>setScopedZoneWeather(old,id,expected,next));
+    if(!value)throw Error("zoneConflictOrQuota");
+    if(current()){setZones(value);load(global,value,id);setEditor(null);setStatus("saved");}
+    return;
+   }
    const metadata=await OBR.scene.getMetadata();if(!current())throw Error("scope");
-   if(!follow&&saved.current!==JSON.stringify(parseWeather(metadata[WEATHER_SCENE_KEY])))throw Error("conflict");
+   if(!follow&&expected!==JSON.stringify(parseWeather(metadata[WEATHER_SCENE_KEY])))throw Error("conflict");
    const self=follow?await OBR.player.getId():undefined;
    if(!current())throw Error("scope");
-   const value=parseWeather(follow?{...parseWeather(metadata[WEATHER_SCENE_KEY]),auto:{owner:self}}:next);
+   const value=parseWeather(follow?{...parseWeather(metadata[WEATHER_SCENE_KEY]),auto:{owner:self}}:next??emptyWeather());
    if(jsonBytes({...metadata,[WEATHER_SCENE_KEY]:value})>=ROOM_LIMIT_BYTES)throw Error("quota");
    if(JSON.stringify(metadata[WEATHER_SCENE_KEY])!==JSON.stringify(value)){
     if(await OBR.player.getRole()!=="GM"||!current())throw Error("scope");
     if(!await commitEnvironmentScene({[WEATHER_SCENE_KEY]:metadata[WEATHER_SCENE_KEY]},{[WEATHER_SCENE_KEY]:value},current))throw Error("conflict");
    }
-   if(current()){saved.current=JSON.stringify(value);setDraft(value);setStatus("saved");}
-  }catch{if(current())setStatus("error");}finally{setBusy(false);}
+   if(current()){setGlobal(value);load(value,zones,"");setStatus("saved");}
+  }catch{if(current())setStatus(id?"scopeSaveError":"error");}finally{setBusy(false);}
  };
- useEnvironmentDraft(gm&&ready&&!!saved.current&&JSON.stringify(draft)!==saved.current,busy);
+ useEnvironmentDraft(gm&&ready&&dirty,busy);
+ const zone=zones.zones.find(z=>z.id===scope);
+ const selected=editor&&draft.kinds.includes(editor)?editor:null;
  return <section className="core-ws-surface core-ws-section">
-  <h2><CloudRain size={16} aria-hidden="true"/>{t("environment.render.title")}</h2>
-  {gm&&<>{!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
-   <p role="status">{t(draft.auto?"environment.render.autoActive":"environment.render.manualActive")}</p>
-   <div className="core-ws-actions">
-    <button type="button" className={!draft.auto?"env-primary":""} disabled={busy||!calendarEnabled} onClick={()=>void save(draft,true)}><CalendarDays size={14}/>{t("environment.render.follow")}</button>
-    {draft.auto&&<button type="button" disabled={busy} onClick={()=>void save(manualWeather(draft))}>{t("environment.render.manual")}</button>}
-   </div>
-   <EnvironmentDisclosure label={t("environment.ui.calendarDetails")}><small>{t("environment.render.autoHint")}</small></EnvironmentDisclosure>
-   {!calendarEnabled&&<p>{t("environment.render.calendarUnavailable")}</p>}
-   {draft.auto?<p>{t("environment.render.autoMetrics")} {t("environment.render.intensity")}: {draft.intensity}%{draft.wind===undefined?"":" · "+t("environment.render.wind")+": "+draft.wind+" km/h"}</p>:<>
-   <EnvironmentWeatherPicker kinds={draft.kinds} disabled={busy} onToggle={toggle}/>
-   <small>{t("environment.render.limit")}</small>
-   <label>{t("environment.render.intensity")} {draft.intensity}% <input type="range" min={0} max={100} value={draft.intensity} disabled={busy} onChange={event=>setDraft(old=>({...old,levels:undefined,intensity:event.target.valueAsNumber}))}/></label>
-   <label>{t("environment.weatherAdvanced.style")}<select disabled={busy} value={draft.style??"realistic"} onChange={e=>setDraft(old=>({...old,style:e.target.value as WeatherScene["style"]}))}><option value="realistic">{t("environment.weatherAdvanced.realistic")}</option><option value="cartoon">{t("environment.weatherAdvanced.cartoon")}</option></select></label>
-   {draft.kinds.length>0&&<EnvironmentDisclosure label={t("environment.ui.weatherCustomize")}>{draft.kinds.map(kind=><EnvironmentWeatherEffectEditor key={kind} kind={kind} settings={draft.effects?.[kind]} intensity={draft.levels?.[kind]??draft.intensity} disabled={busy} onChange={settings=>updateEffect(kind,settings)}/>)}</EnvironmentDisclosure>}
-   <div className="core-ws-actions">
-    <button type="button" disabled={busy} onClick={()=>setDraft(old=>{const kinds=calendarWeather(suggested);return {...old,levels:undefined,wind:undefined,direction:undefined,kinds,effects:keepOverrides(old.effects,kinds)};})}>{t("environment.render.calendar")}</button>
-    <button type="button" className="env-primary" disabled={busy} onClick={()=>void save(draft)}><Check size={14}/>{t("environment.render.apply")}</button>
-    <button type="button" disabled={busy} onClick={()=>void save(emptyWeather())}><Trash2 size={14}/>{t("environment.render.clear")}</button>
-   </div></>}</>}</>}
-  {status&&<p role="status">{t("environment.render."+status)}</p>}
-  <EnvironmentDisclosure label={t("environment.ui.details")}><p>{t("environment.render.help")}</p><p>{t("environment.render.experimental")}</p></EnvironmentDisclosure>
+  <h2><CloudRain size={16} aria-hidden="true"/>{tr("title")}</h2>
+  {gm&&(!ready?<p role="status">{tr("noScene")}</p>:<>
+   <label>{tr("scope")}<select value={scope} disabled={busy} onChange={e=>chooseScope(e.target.value)}><option value="">{tr("scopeScene")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.enabled?"":" ("+tr("scopeDisabled")+")"}</option>)}</select></label>
+   {zone?<small>{tr(zone.weather==="inherit"?"scopeInherited":"scopeIndependent")}</small>:<div className="core-ws-actions">
+    {draft.auto?<button type="button" disabled={busy} onClick={()=>void save(manualWeather(draft))}>{tr("manual")}</button>:<button type="button" disabled={busy||!calendarEnabled} onClick={()=>void save(draft,true)}><CalendarDays size={14}/>{tr("follow")}</button>}
+   </div>}
+   {draft.auto?<small>{tr("autoMetrics")} · {draft.intensity}%{draft.wind===undefined?"":" · "+draft.wind+" km/h"}</small>:<>
+    <EnvironmentWeatherPicker kinds={draft.kinds} disabled={busy} onToggle={toggle} onSettings={kind=>setEditor(old=>old===kind?null:kind)} openSettings={selected}/>
+    {selected&&<EnvironmentWeatherEffectEditor key={scope+"/"+selected} kind={selected} settings={draft.effects?.[selected]} intensity={draft.levels?.[selected]??draft.intensity} disabled={busy} onChange={settings=>setDraft(old=>patchWeatherEffect(old,selected,settings))}/>}
+    <div className="core-ws-actions">
+     <button type="button" className="env-primary" disabled={busy} onClick={()=>void save(draft)}><Check size={14}/>{tr(scope?"scopeApply":"apply")}</button>
+     <button type="button" disabled={busy} onClick={()=>void save(emptyWeather())}><Trash2 size={14}/>{tr("clear")}</button>
+     {scope&&<button type="button" disabled={busy} onClick={()=>void save(null)}>{tr("scopeInherit")}</button>}
+    </div>
+    <EnvironmentDisclosure label={tr("options")}>
+     <label>{t("environment.weatherAdvanced.style")}<select disabled={busy} value={draft.style??"realistic"} onChange={e=>setDraft(old=>({...old,style:e.target.value as WeatherScene["style"]}))}><option value="realistic">{t("environment.weatherAdvanced.realistic")}</option><option value="cartoon">{t("environment.weatherAdvanced.cartoon")}</option></select></label>
+     <button type="button" disabled={busy||!calendarEnabled} onClick={()=>{setEditor(null);setDraft(old=>{const kinds=calendarWeather(suggested);return {...old,levels:undefined,wind:undefined,direction:undefined,kinds,effects:keepOverrides(old.effects,kinds)};});}}>{tr("calendar")}</button>
+     {dirty&&<button type="button" disabled={busy} onClick={()=>{load(global,zones,scope);setEditor(null);setStatus("");}}>{tr("discardScope")}</button>}
+     <small>{tr("limit")} {tr("scopeLimit")}</small>
+    </EnvironmentDisclosure>
+   </>}
+   {draft.auto&&<EnvironmentDisclosure label={tr("options")}><small>{tr("autoHint")}</small></EnvironmentDisclosure>}
+  </>)}
+  {status&&<p role="status">{tr(status)}</p>}
+  <EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("help")}</p><p>{tr("experimental")}</p></EnvironmentDisclosure>
  </section>;
 }
