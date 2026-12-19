@@ -1,4 +1,4 @@
-import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload,TreePine,Mountain,Waves,Sun,DoorClosed,Building2,Sparkles,SlidersHorizontal,Settings,Search} from "lucide-react";
+import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload,TreePine,Mountain,Waves,Sun,DoorClosed,Building2,Sparkles,SlidersHorizontal,Settings,Search,Palette,Lightbulb,Layers} from "lucide-react";
 import {WeatherGlyph} from "./EnvironmentWeatherPicker";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
@@ -8,7 +8,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
-import {AMBIENCE_CATEGORIES,BUILTIN_AMBIENCES,MAX_AMBIENCE_BYTES,ambienceLibraryKey,emptyAmbiences,defaultAmbienceParts,selectedAmbienceParts,captureAmbience,mergeAmbiences,parseAmbienceLibrary,type AmbienceCategory,type AmbienceLibrary} from "./ambienceModel";
+import {AMBIENCE_CATEGORIES,BUILTIN_AMBIENCES,MAX_AMBIENCE_BYTES,ambienceLibraryKey,emptyAmbiences,defaultAmbienceParts,selectedAmbienceParts,captureAmbience,mergeAmbiences,parseAmbienceLibrary,type Ambience,type AmbienceCategory,type AmbienceLibrary} from "./ambienceModel";
 import {readAmbiences,writeAmbiences,readAmbienceScene,applySceneAmbience} from "./ambienceService";
 import {parseZones,ZONE_SCENE_KEY,emptyZones,type ZoneScene} from "./zoneModel";
 const CATEGORY_ICONS={forest:TreePine,mountain:Mountain,sea:Waves,desert:Sun,underground:DoorClosed,urban:Building2,magic:Sparkles,custom:SlidersHorizontal} as const;
@@ -22,7 +22,8 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
  const identityDirty=JSON.stringify([name,category])!==savedIdentity;
  const acceptIdentity=(nextName:string,nextCategory:AmbienceCategory)=>{setName(nextName);setCategory(nextCategory);setSavedIdentity(JSON.stringify([nextName,nextCategory]));};
  useEnvironmentDraft(identityDirty,busy);
- const epoch=useRef(0),input=useRef<HTMLInputElement>(null),lock=useRef(false);
+ const epoch=useRef(0),input=useRef<HTMLInputElement>(null),lock=useRef(false),optionsPanel=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(optionsOpen)optionsPanel.current?.scrollIntoView({block:"nearest"});},[optionsOpen,id]);
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
   let live=true,rev=0;
@@ -45,9 +46,10 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
  const query=normalize(search.trim());
  const list=(source==="builtin"?BUILTIN_AMBIENCES:library.presets).filter(p=>(!filter||p.category===filter)&&(!query||normalize(source==="builtin"?tr(p.name):p.name).includes(query)));
  const preset=(source==="builtin"?BUILTIN_AMBIENCES:library.presets).find(p=>p.id===id);
- const selectedParts=selectedAmbienceParts({...parts,solar:parts.solar&&!!preset?.solar.colorGrade},!!preset?.zoneStyle&&!!zone);
- const canApply=Object.values(selectedParts).some(Boolean);
- const select=(value:string)=>{if(value===id)return;if(identityDirty&&!window.confirm(t("environment.ui.discardNavigation")))return;const p=list.find(x=>x.id===value);if(p){setId(value);setOptionsOpen(false);acceptIdentity(source==="builtin"?tr(p.name):p.name,p.category);}};
+ const partsFor=(p:Ambience)=>selectedAmbienceParts({...parts,solar:parts.solar&&!!p.solar.colorGrade},!!p.zoneStyle&&!!zone);
+ const canApply=!!preset&&Object.values(partsFor(preset)).some(Boolean);
+ const displayName=(p:Ambience)=>source==="builtin"?tr(p.name):p.name;
+ const select=(value:string,open=false)=>{if(busy)return false;if(value===id){if(open)setOptionsOpen(old=>!old);return true;}if(identityDirty&&!window.confirm(t("environment.ui.discardNavigation")))return false;const p=list.find(x=>x.id===value);if(!p)return false;setId(value);setOptionsOpen(open);acceptIdentity(displayName(p),p.category);return true;};
  const run=async(action:(current:()=>boolean)=>Promise<void>)=>{
   if(lock.current||!room)return;lock.current=true;setBusy(true);setStatus("");
   const generation=epoch.current,current=()=>generation===epoch.current&&room===OBR.room.id;
@@ -61,10 +63,12 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
   const p=captureAmbience(crypto.randomUUID(),name.trim(),category,scene.weather,scene.solar,scene.ambient,selected);if(!p)throw Error("invalid");
   saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setSearch("");setId(p.id);acceptIdentity(p.name,p.category);
  });
- const apply=()=>{if(!preset||!canApply||!window.confirm(tr("confirmParts")))return;void run(async current=>{
-  const ok=await applySceneAmbience(preset,calendarEnabled&&follow,preset.zoneStyle&&zone?zone:undefined,current,selectedParts);
-  if(!ok)throw Error("conflict");if(current())setStatus("applied");
- });};
+ const apply=(p:Ambience)=>{const selected=partsFor(p);if(busy||!ready||!room||!Object.values(selected).some(Boolean))return;
+  if(!window.confirm(displayName(p)+"\n\n"+tr("confirmParts")))return;
+  if(!select(p.id))return;
+  const target=p.zoneStyle&&zone?zone:undefined,followWeather=calendarEnabled&&follow;
+  void run(async current=>{const ok=await applySceneAmbience(p,followWeather,target,current,selected);if(!ok)throw Error("conflict");if(current())setStatus("applied");});
+ };
  const copy=()=>{if(!preset)return;void run(async current=>{const p={...preset,id:crypto.randomUUID(),name:name.trim()||preset.name,category};saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setSearch("");setId(p.id);acceptIdentity(p.name,p.category);});};
  const rename=()=>{if(!preset||source!=="personal")return;void run(async current=>{saveLocal({...library,presets:library.presets.map(p=>p.id===preset.id?{...p,name:name.trim(),category}:p)},current);setFilter("");acceptIdentity(name.trim(),category);});};
  const remove=()=>{if(!preset||source!=="personal"||!window.confirm(tr("deleteConfirm")))return;void run(async current=>{saveLocal({...library,presets:library.presets.filter(p=>p.id!==preset.id)},current);setId("");acceptIdentity("","custom");});};
@@ -72,28 +76,31 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
  const upload=(file:File)=>void run(async current=>{if(file.size>MAX_AMBIENCE_BYTES)throw Error("size");const incoming=parseAmbienceLibrary(JSON.parse(await file.text()));if(!current()||!window.confirm(tr("importConfirm")))return;saveLocal(mergeAmbiences(library,incoming,()=>crypto.randomUUID()),current);});
  return <section className="core-ws-surface core-ws-section">
   <h2><Library size={16} aria-hidden="true"/>{tr("title")}</h2><small>{tr("timeUnchanged")}</small>
-  <SectionTabs<"builtin"|"personal"> label={tr("title")} value={source} items={([{id:"builtin",label:tr("builtin")+" ("+BUILTIN_AMBIENCES.length+")"},{id:"personal",label:tr("personal")+" ("+library.presets.length+")"}] as const)} onChange={s=>{if(!busy&&(!identityDirty||window.confirm(t("environment.ui.discardNavigation")))){setSource(s);setId("");acceptIdentity("","custom");}}}/> 
+  <SectionTabs<"builtin"|"personal"> label={tr("title")} value={source} items={([{id:"builtin",label:tr("builtin")+" ("+BUILTIN_AMBIENCES.length+")"},{id:"personal",label:tr("personal")+" ("+library.presets.length+")"}] as const)} onChange={s=>{if(!busy&&(!identityDirty||window.confirm(t("environment.ui.discardNavigation")))){setSource(s);setId("");setOptionsOpen(false);setFilter("");setSearch("");acceptIdentity("","custom");}}}/> 
   <div className="env-ambience-filters"><label>{tr("category")} <select value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value);}}><option value="">{tr("all")}</option>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
   <label><span className="env-ambience-search"><Search size={12} aria-hidden="true"/>{tr("search")}</span><input type="search" maxLength={80} value={search} disabled={busy} onChange={e=>{setSearch(e.target.value);}}/></label></div>
+  {preset&&optionsOpen&&<div ref={optionsPanel} className="env-item env-ambience-selection">
+   <div className="env-event-heading"><strong>{displayName(preset)}</strong><button type="button" disabled={busy} aria-expanded={optionsOpen} onClick={()=>setOptionsOpen(false)}><Settings size={14} aria-hidden="true"/>{tr("closeOptions")}</button></div>
+   {(["weather","solar","ambient","zone"] as const).map(key=><label key={key}><input type="checkbox" checked={parts[key]&&(key!=="solar"||!!preset.solar.colorGrade)&&(key!=="zone"||!!preset.zoneStyle)} disabled={busy||key==="zone"&&!preset.zoneStyle||key==="solar"&&!preset.solar.colorGrade} onChange={e=>setParts(old=>({...old,[key]:e.target.checked}))}/> {tr("part."+key)}</label>)}
+   {preset.followWeather&&parts.weather&&<label><input type="checkbox" checked={follow&&calendarEnabled} disabled={!calendarEnabled||busy} onChange={e=>setFollow(e.target.checked)}/> {tr("follow")}</label>}
+   {preset.zoneStyle&&parts.zone&&<label>{tr("zone")} <select value={zone} disabled={busy||!ready} onChange={e=>setZone(e.target.value)}><option value="">{tr("noZone")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>}
+   <small>{tr("partsHelp")}</small>
+   <button type="button" disabled={busy||!ready||!canApply} className="env-primary" onClick={()=>apply(preset)}><Check size={14} aria-hidden="true"/>{tr("apply")}</button>
+  </div>}
   <div className="env-library-grid env-ambience-compact" role="group" aria-label={tr("choose")}>
-   {list.map(p=>{const Icon=CATEGORY_ICONS[p.category];return <div className="env-ambience-card" key={p.id}><button type="button" className="env-ambience-tile" disabled={busy} aria-pressed={preset?.id===p.id} onClick={()=>select(p.id)}>
-    <span className="env-ambience-icon" data-category={p.category}><Icon size={24}/>{preset?.id===p.id&&<Check size={14} className="env-tile-check"/>}</span>
-    <strong>{source==="builtin"?tr(p.name):p.name}</strong>
-    <span className="env-ambience-meta">{p.weather.kinds.length?p.weather.kinds.map(k=><WeatherGlyph key={k} kind={k} size={14}/>):<small>{t("environment.none")}</small>}</span>
-   </button>{preset?.id===p.id&&<button type="button" className="env-ambience-gear" disabled={busy} aria-expanded={optionsOpen} aria-label={tr("parts")+" — "+(source==="builtin"?tr(p.name):p.name)} onClick={()=>setOptionsOpen(old=>!old)}><Settings size={14} aria-hidden="true"/></button>}</div>;})}
+   {list.map(p=>{const Icon=CATEGORY_ICONS[p.category],selected=preset?.id===p.id,label=displayName(p),weatherLabel=p.weather.kinds.map(k=>t("environment.render.kind."+k)).join(" · ")||t("environment.none");return <div className="env-ambience-card" data-selected={selected} key={p.id}>
+    <button type="button" className="env-ambience-tile" disabled={busy} aria-pressed={selected} onClick={()=>select(p.id)}>
+     <span className="env-ambience-art" data-category={p.category} aria-hidden="true"><span className="env-ambience-art-icon"><Icon size={34}/></span>{selected&&<Check size={14} className="env-ambience-check"/>}</span>
+     <span className="env-ambience-card-copy"><strong>{label}</strong><small>{tr(p.category)}</small></span>
+     <span className="env-ambience-meta" title={weatherLabel} aria-label={weatherLabel}>{p.weather.kinds.length?p.weather.kinds.map(k=><WeatherGlyph key={k} kind={k} size={13}/>):<small>{t("environment.none")}</small>}{p.solar.colorGrade&&<Palette size={13} aria-label={tr("part.solar")}/>} {p.ambient!=="auto"&&<Lightbulb size={13} aria-label={tr("part.ambient")}/>} {p.zoneStyle&&<Layers size={13} aria-label={tr("part.zone")}/>}</span>
+    </button>
+    <div className="env-ambience-card-actions">
+     <button type="button" className="env-ambience-apply" disabled={busy||!ready||!Object.values(partsFor(p)).some(Boolean)} aria-label={tr("apply")+" — "+label} onClick={()=>apply(p)}><Check size={13} aria-hidden="true"/>{tr("apply")}</button>
+     <button type="button" className="env-ambience-gear" disabled={busy} aria-expanded={selected&&optionsOpen} title={tr("parts")} aria-label={tr("parts")+" — "+label} onClick={()=>select(p.id,true)}><Settings size={15} aria-hidden="true"/></button>
+    </div>
+   </div>;})}
   </div>
   {!list.length&&<p role="status">{t("environment.ui.noAmbiences")}</p>}
-  {preset&&<div className="env-item env-ambience-selection">
-   <div className="env-event-heading"><strong>{source==="builtin"?tr(preset.name):preset.name}</strong><button type="button" disabled={busy} aria-expanded={optionsOpen} onClick={()=>setOptionsOpen(old=>!old)}><Settings size={14} aria-hidden="true"/>{tr("parts")}</button></div>
-   <small>{preset.weather.kinds.map(k=>t("environment.render.kind."+k)).join(" · ")||t("environment.none")}{preset.zoneStyle?.fx?.fluid&&preset.zoneStyle.fx.fluid!=="none"?" · "+t("environment.fx."+preset.zoneStyle.fx.fluid):""}</small>
-   {optionsOpen&&<>
-    {(["weather","solar","ambient","zone"] as const).map(key=><label key={key}><input type="checkbox" checked={parts[key]&&(key!=="solar"||!!preset.solar.colorGrade)&&(key!=="zone"||!!preset.zoneStyle)} disabled={busy||key==="zone"&&!preset.zoneStyle||key==="solar"&&!preset.solar.colorGrade} onChange={e=>setParts(old=>({...old,[key]:e.target.checked}))}/> {tr("part."+key)}</label>)}
-    {preset.followWeather&&parts.weather&&<label><input type="checkbox" checked={follow&&calendarEnabled} disabled={!calendarEnabled||busy} onChange={e=>setFollow(e.target.checked)}/> {tr("follow")}</label>}
-    <small>{tr("partsHelp")}</small>
-   </>}
-   {preset.zoneStyle&&parts.zone&&<label>{tr("zone")} <select value={zone} disabled={busy||!ready} onChange={e=>setZone(e.target.value)}><option value="">{tr("noZone")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>}
-   <button type="button" disabled={busy||!ready||!canApply} className="env-primary" onClick={apply}><Check size={14}/>{tr("apply")}</button>
-  </div>}
   <EnvironmentDisclosure label={t("environment.ui.manageAmbiences")}>
   <label>{tr("zone")} <select value={zone} disabled={busy||!ready} onChange={e=>setZone(e.target.value)}><option value="">{tr("noZone")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
   <label>{tr("name")} <input maxLength={80} disabled={busy} value={name} onChange={e=>setName(e.target.value)}/></label>
