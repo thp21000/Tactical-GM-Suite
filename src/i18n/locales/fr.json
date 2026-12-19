@@ -4220,6 +4220,8 @@
   "environment.ambiences.confirmParts": "Appliquer avec les options actuelles ? L’heure reste inchangée.",
   "environment.fx.sequenceTitle": "Séquence",
   "environment.fx.editStep": "Réglages",
+  "environment.fx.singleStep": "1 étape",
+  "environment.fx.stepCount": "{count} étapes",
   "environment.fx.presetsTitle": "Événements prédéfinis",
   "environment.fx.eventOpacity": "Opacité",
   "environment.fx.transitions": "Transitions",

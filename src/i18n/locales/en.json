@@ -4220,6 +4220,8 @@
   "environment.ambiences.confirmParts": "Apply with the current options? Time remains unchanged.",
   "environment.fx.sequenceTitle": "Sequence",
   "environment.fx.editStep": "Settings",
+  "environment.fx.singleStep": "1 step",
+  "environment.fx.stepCount": "{count} steps",
   "environment.fx.presetsTitle": "Event presets",
   "environment.fx.eventOpacity": "Opacity",
   "environment.fx.transitions": "Transitions",

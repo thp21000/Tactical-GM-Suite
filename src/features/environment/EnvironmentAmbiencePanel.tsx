@@ -87,16 +87,16 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
    <small>{tr("partsHelp")}</small>
    <button type="button" disabled={busy||!ready||!canApply} className="env-primary" onClick={()=>apply(preset)}><Check size={14} aria-hidden="true"/>{tr("apply")}</button>
   </div>}
-  <div className="env-library-grid env-ambience-compact" role="group" aria-label={tr("choose")}>
-   {list.map(p=>{const Icon=CATEGORY_ICONS[p.category],selected=preset?.id===p.id,label=displayName(p),weatherLabel=p.weather.kinds.map(k=>t("environment.render.kind."+k)).join(" · ")||t("environment.none");return <div className="env-ambience-card" data-selected={selected} key={p.id}>
-    <button type="button" className="env-ambience-tile" disabled={busy} aria-pressed={selected} onClick={()=>select(p.id)}>
-     <span className="env-ambience-art" data-category={p.category} aria-hidden="true"><span className="env-ambience-art-icon"><Icon size={34}/></span>{selected&&<Check size={14} className="env-ambience-check"/>}</span>
-     <span className="env-ambience-card-copy"><strong>{label}</strong><small>{tr(p.category)}</small></span>
-     <span className="env-ambience-meta" title={weatherLabel} aria-label={weatherLabel}>{p.weather.kinds.length?p.weather.kinds.map(k=><WeatherGlyph key={k} kind={k} size={13}/>):<small>{t("environment.none")}</small>}{p.solar.colorGrade&&<Palette size={13} aria-label={tr("part.solar")}/>} {p.ambient!=="auto"&&<Lightbulb size={13} aria-label={tr("part.ambient")}/>} {p.zoneStyle&&<Layers size={13} aria-label={tr("part.zone")}/>}</span>
+  <div className="env-library-grid env-preview-grid" role="group" aria-label={tr("choose")}>
+   {list.map(p=>{const Icon=CATEGORY_ICONS[p.category],selected=preset?.id===p.id,label=displayName(p),weatherLabel=p.weather.kinds.map(k=>t("environment.render.kind."+k)).join(" · ")||t("environment.none");return <div className="env-preview-card" data-selected={selected} key={p.id}>
+    <button type="button" className="env-preview-tile" disabled={busy} aria-pressed={selected} onClick={()=>select(p.id)}>
+     <span className="env-preview-art" data-category={p.category} aria-hidden="true"><span className="env-preview-art-icon"><Icon size={34}/></span>{selected&&<Check size={14} className="env-preview-check"/>}</span>
+     <span className="env-preview-card-copy"><strong>{label}</strong><small>{tr(p.category)}</small></span>
+     <span className="env-preview-meta" title={weatherLabel} aria-label={weatherLabel}>{p.weather.kinds.length?p.weather.kinds.map(k=><WeatherGlyph key={k} kind={k} size={13}/>):<small>{t("environment.none")}</small>}{p.solar.colorGrade&&<Palette size={13} aria-label={tr("part.solar")}/>} {p.ambient!=="auto"&&<Lightbulb size={13} aria-label={tr("part.ambient")}/>} {p.zoneStyle&&<Layers size={13} aria-label={tr("part.zone")}/>}</span>
     </button>
-    <div className="env-ambience-card-actions">
-     <button type="button" className="env-ambience-apply" disabled={busy||!ready||!Object.values(partsFor(p)).some(Boolean)} aria-label={tr("apply")+" — "+label} onClick={()=>apply(p)}><Check size={13} aria-hidden="true"/>{tr("apply")}</button>
-     <button type="button" className="env-ambience-gear" disabled={busy} aria-expanded={selected&&optionsOpen} title={tr("parts")} aria-label={tr("parts")+" — "+label} onClick={()=>select(p.id,true)}><Settings size={15} aria-hidden="true"/></button>
+    <div className="env-preview-card-actions">
+     <button type="button" className="env-preview-action" disabled={busy||!ready||!Object.values(partsFor(p)).some(Boolean)} aria-label={tr("apply")+" — "+label} onClick={()=>apply(p)}><Check size={13} aria-hidden="true"/>{tr("apply")}</button>
+     <button type="button" className="env-preview-gear" disabled={busy} aria-expanded={selected&&optionsOpen} title={tr("parts")} aria-label={tr("parts")+" — "+label} onClick={()=>select(p.id,true)}><Settings size={15} aria-hidden="true"/></button>
     </div>
    </div>;})}
   </div>
