@@ -393,3 +393,6 @@ Les intitulés décrivent uniquement la vitesse (arrêté, temps réel, accélé
 
 ### 0.6.76 — cartes d’ambiances, phase 1A
 0.6.75 déployée avec succès. Grille à trois colonnes (deux ou une sur panneau très étroit), emplacement d’illustration 4:3 avec décor CSS et pictogramme de catégorie en attendant les illustrations individuelles, nom, catégorie et pictogrammes de météo/correction/éclairage/style. Boutons Appliquer et Options indépendants sur chaque carte ; options ouvertes au-dessus de la grille, défilement vers le panneau. Confirmation explicite du nom et des options partagées. Bibliothèque personnelle, filtres, import/export conservés. Aucun changement de moteur, de données de scène ou de gestion du temps. Recette visuelle OBR à effectuer.
+
+### 0.6.77 — correctif vertical des cartes d’ambiances
+0.6.76 compilée et déployée avec succès. Correction de la cascade CSS : la règle générique des boutons du workspace imposait inline-flex et disposait l’aperçu, le nom et les pictogrammes côte à côte. Grille interne explicite à une colonne, illustration 4:3 pleine largeur, nom et catégorie centrés, pictogrammes horizontaux sous le texte, actions en pied. Trois cartes par ligne sur largeur normale, adaptation étroite conservée. Aucun changement de logique ou de gestion du temps. Recette visuelle OBR à confirmer.
