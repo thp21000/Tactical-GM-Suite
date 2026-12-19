@@ -1,5 +1,5 @@
-export const CLOCK_RATES=[0,1,2,4,6,12,24,48] as const;
-export const MAX_CLOCK_RATE=100;
+export const CLOCK_RATES=[0,1,2,4,6,12,24,48,96,144,288] as const;
+export const MAX_CLOCK_RATE=288;
 export type ClockRate=number;
 export const isClockRate=(v:unknown):v is ClockRate=>typeof v==="number"&&Number.isFinite(v)&&(v===0||v>=1&&v<=MAX_CLOCK_RATE&&Math.abs(v*100-Math.round(v*100))<1e-8);
 // Legacy saved presets below 1 represented a percentage; preserve the

@@ -3106,11 +3106,12 @@ test("weather scope edits preserve other effects and independent zone profiles",
  assert.equal(patchWeatherEffect(global,"rain",{intensity:5}).effects.snow.scale,125);
 });
 
-import {CLOCK_RATES,clockStep,clockMultiplier,readClockRate,isClockRate} from "../src/features/calendar/vendor/calendar/autoClockModel.ts";
+import {CLOCK_RATES,MAX_CLOCK_RATE,clockStep,clockMultiplier,readClockRate,isClockRate} from "../src/features/calendar/vendor/calendar/autoClockModel.ts";
 test("calendar clock rates accumulate fractional minutes and reject sleeping catch-up",()=>{
- const expected=[0,1,2,4,6,12,24,48];
+ const expected=[0,1,2,4,6,12,24,48,96,144,288];
+ assert.equal(MAX_CLOCK_RATE,288);
  assert.deepEqual(CLOCK_RATES.map(clockMultiplier),expected);
- for(const rate of [...CLOCK_RATES,100,1.25,1.9,7.53]){
+ for(const rate of [...CLOCK_RATES,100,101,287.99,1.25,1.9,7.53]){
   let carry=0,minutes=0;
   for(let i=0;i<3600;i++){const next=clockStep(carry,1000,rate);carry=next.carry;minutes+=next.minutes;}
   assert.equal(minutes,Math.floor(60*rate+1e-8));
@@ -3119,16 +3120,27 @@ test("calendar clock rates accumulate fractional minutes and reject sleeping cat
  assert.deepEqual(clockStep(0,2500,24),{minutes:1,carry:0});
  assert.deepEqual(clockStep(0,1250,48),{minutes:1,carry:0});
  assert.deepEqual(clockStep(0,120000,100),{minutes:200,carry:0});
+ assert.deepEqual(clockStep(0,15000,96),{minutes:24,carry:0});
+ assert.deepEqual(clockStep(0,10000,144),{minutes:24,carry:0});
+ assert.deepEqual(clockStep(0,5000,288),{minutes:24,carry:0});
+ assert.deepEqual(clockStep(59999,120000,MAX_CLOCK_RATE),{minutes:576,carry:59999});
+ assert.ok(clockStep(59999,120000,MAX_CLOCK_RATE).minutes<=1440);
+ for(const [rate,seconds] of [[96,900],[144,600],[288,300]]){
+  let carry=0,minutes=0;
+  for(let i=0;i<seconds;i++){const step=clockStep(carry,1000,rate);minutes+=step.minutes;carry=step.carry;}
+  assert.equal(minutes,1440);assert.equal(carry,0);
+ }
  assert.deepEqual(clockStep(59000,1000,0),{minutes:0,carry:0});
- assert.deepEqual(clockStep(59000,180000,100),{minutes:0,carry:0});
+ assert.deepEqual(clockStep(59000,180000,MAX_CLOCK_RATE),{minutes:0,carry:0});
  assert.deepEqual(clockStep(59000,1000,1),{minutes:1,carry:0});
  assert.deepEqual([.75,.5,.25,.1].map(readClockRate),[1.25,1.5,1.75,1.9]);
- for(const bad of [.2,-1,101,NaN,Infinity,1.234,"24"]){assert.equal(isClockRate(bad),false);assert.equal(readClockRate(bad),null);}
+ for(const bad of [.2,-1,288.01,289,NaN,Infinity,1.234,"24"]){assert.equal(isClockRate(bad),false);assert.equal(readClockRate(bad),null);}
  const auto={...emptySolar(),mode:"auto",owner:"gm",clockRate:24};
  assert.deepEqual(parseSolar(auto),auto);
  assert.equal(parseSolar({...auto,clockRate:.25}).clockRate,1.75);
  assert.equal(parseSolar({...auto,clockRate:1.75}).clockRate,1.75);
- assert.deepEqual(parseSolar({...auto,clockRate:101}),emptySolar());
+ for(const rate of [96,101,144,288])assert.equal(parseSolar({...auto,clockRate:rate}).clockRate,rate);
+ assert.deepEqual(parseSolar({...auto,clockRate:288.01}),emptySolar());
  assert.equal(parseSolar({...auto,mode:"manual"}).clockRate,undefined);
  assert.equal(solarSyncKey(auto),solarSyncKey({...auto,minute:300}));
  assert.notEqual(solarSyncKey(auto),solarSyncKey({...auto,clockRate:48}));
