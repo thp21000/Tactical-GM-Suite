@@ -1,3 +1,4 @@
+import {readableEnvironmentRecord} from "./environmentSceneIntegrity";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR from "@owlbear-rodeo/sdk";
 import {WEATHER_SCENE_KEY,parseWeather} from "./weatherSceneModel";
@@ -23,8 +24,9 @@ export async function applySceneAmbience(preset:Ambience,follow:boolean,target:s
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return false;
  const owner=await OBR.player.getId();if(!current())return false;
  const meta=await OBR.scene.getMetadata();if(!current())return false;
- const value=applyAmbience(preset,owner,follow,parseZones(meta[ZONE_SCENE_KEY]),target,parts);if(!value)return false;
- const changes={...(value.selected.weather?{[WEATHER_SCENE_KEY]:value.weather}:{}),...(value.selected.solar?{[SOLAR_SCENE_KEY]:value.solar}:{}),...(value.selected.ambient?{[VISION_AMBIENT_KEY]:value.ambient}:{}),...(value.zones?{[ZONE_SCENE_KEY]:value.zones}:{})};
+ const value=applyAmbience(preset,owner,follow,parseZones(meta[ZONE_SCENE_KEY]),target,parts,parseSolar(meta[SOLAR_SCENE_KEY]));if(!value)return false;
+ if(value.selected.solar&&preset.solar.colorGrade&&!readableEnvironmentRecord(SOLAR_SCENE_KEY,meta[SOLAR_SCENE_KEY]))return false;
+ const changes={...(value.selected.weather?{[WEATHER_SCENE_KEY]:value.weather}:{}),...(value.selected.solar&&preset.solar.colorGrade?{[SOLAR_SCENE_KEY]:value.solar}:{}),...(value.selected.ambient?{[VISION_AMBIENT_KEY]:value.ambient}:{}),...(value.zones?{[ZONE_SCENE_KEY]:value.zones}:{})};
  if(await OBR.player.getRole()!=="GM"||!current())return false;
  const fresh=await OBR.scene.getMetadata();
  if(!current()||Object.keys(changes).some(key=>!equalCanonical(meta[key],fresh[key])))return false;

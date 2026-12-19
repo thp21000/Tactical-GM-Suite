@@ -1,7 +1,7 @@
 import {parseZoneColorGrade} from "./colorGradeModel.ts";
 import {parseZoneWeatherProfile} from "./zoneWeatherModel.ts";
 import {parseWeather,manualWeather,type WeatherScene} from "./weatherSceneModel.ts";
-import {parseSolar,type SolarScene} from "./solarModel.ts";
+import {emptySolar,parseSolar,type SolarScene} from "./solarModel.ts";
 import {parseZoneFx,type ZoneFx} from "./environmentFxModel.ts";
 import {parseAmbient,type RulesAmbient} from "./visionProfileModel.ts";
 import {parseZones,type EnvironmentZone,type ZoneScene} from "./zoneModel.ts";
@@ -47,19 +47,21 @@ export function parseAmbienceLibrary(value:unknown):AmbienceLibrary{
  return result;
 }
 export function captureAmbience(id:string,name:string,category:AmbienceCategory,weather:WeatherScene,solar:SolarScene,ambient:RulesAmbient,zone?:EnvironmentZone):Ambience|null{
- const {owner:_owner,grade:_grade,cycles,moonProfiles:_moonProfiles,...rest}=solar;
+ const {owner:_owner,grade:_grade,clockRate:_clockRate,cycles,moonProfiles:_moonProfiles,...rest}=solar;
  // Automatic settings are re-bound to the applying GM, never to the source room/player.
- const portableSolar:SolarScene={...rest,mode:solar.mode==="auto"?"manual":solar.mode,profiles:solar.profiles.filter(p=>p.id==="*"),...(cycles?{cycles:cycles.filter(p=>p.seasonId===undefined&&p.biomeId===undefined)}:{})};
+ const portableSolar:SolarScene={...rest,minute:720,mode:solar.mode==="auto"?"manual":solar.mode,profiles:solar.profiles.filter(p=>p.id==="*"),...(cycles?{cycles:cycles.filter(p=>p.seasonId===undefined&&p.biomeId===undefined)}:{})};
  return parseAmbience({id,name,category,weather:manualWeather(weather),solar:portableSolar,followWeather:!!weather.auto,followSolar:solar.mode==="auto",ambient,...(zone?{zoneStyle:zoneStyleOf(zone)}:{})});
 }
 export type AmbienceParts={weather:boolean;solar:boolean;ambient:boolean;zone:boolean};
 export const defaultAmbienceParts=():AmbienceParts=>({weather:true,solar:true,ambient:true,zone:true});
 export function selectedAmbienceParts(parts:AmbienceParts,hasZone:boolean){return {weather:parts.weather,solar:parts.solar,ambient:parts.ambient,zone:parts.zone&&hasZone};}
-export function applyAmbience(p:Ambience,owner:string,follow:boolean,zones:ZoneScene,targetId?:string,parts:AmbienceParts=defaultAmbienceParts()){
+// An ambience may grade colors, but must never override time, clock mode, owner, rate or solar cycle.
+export function ambienceSolar(base:SolarScene,preset:SolarScene):SolarScene{return preset.colorGrade?{...base,colorGrade:preset.colorGrade}:base;}
+export function applyAmbience(p:Ambience,owner:string,follow:boolean,zones:ZoneScene,targetId?:string,parts:AmbienceParts=defaultAmbienceParts(),currentSolar:SolarScene=emptySolar()){
  const preset=parseAmbience(p);if(!preset)return null;
  const selected=selectedAmbienceParts(parts,!!targetId);if(!Object.values(selected).some(Boolean))return null;
  const weather:WeatherScene=follow&&preset.followWeather?{...preset.weather,auto:{owner}}:preset.weather;
- const solar:SolarScene=follow&&preset.followSolar?{...preset.solar,mode:"auto",owner}:preset.solar;
+ const solar=selected.solar?ambienceSolar(currentSolar,preset.solar):currentSolar;
  if(!equalCanonical(weather,parseWeather(weather))||!equalCanonical(solar,parseSolar(solar)))return null;
  let nextZones:ZoneScene|undefined;
  if(selected.zone&&targetId){

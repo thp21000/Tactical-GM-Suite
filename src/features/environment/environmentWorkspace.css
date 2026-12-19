@@ -205,3 +205,16 @@
 .env-event-calendar>svg{flex:none;color:var(--tgm-obr-accent)}
 .env-event-calendar strong{font-size:12px}
 .env-event-date-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:6px;min-width:0}
+/* Event presets and ambience cards share the weather interaction pattern. */
+.environment-ws .env-event-preset-tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))}
+.app-shell .environment-ws .env-event-preset-tiles .env-weather-tile>button:first-child{min-height:77px;padding:8px 5px}
+.env-ambience-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:6px;min-width:0}
+.env-ambience-search{display:flex;align-items:center;gap:4px}
+.environment-ws .env-ambience-compact{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));max-height:none;overflow:visible;padding:0;gap:5px}
+.env-ambience-card{position:relative;min-width:0}
+.app-shell .environment-ws .env-ambience-card>button.env-ambience-tile{width:100%;height:100%;min-height:92px;justify-items:center;text-align:center;padding:6px;gap:4px}
+.env-ambience-card .env-ambience-icon{min-height:27px;background:transparent}
+.env-ambience-card .env-ambience-meta{justify-content:center}
+.app-shell .environment-ws .env-ambience-card button.env-ambience-gear{position:absolute;top:3px;left:3px;width:23px;height:23px;min-height:0;padding:2px;display:grid;place-items:center;z-index:1}
+.env-ambience-gear[aria-expanded=true]{outline:1px solid var(--tgm-obr-accent)}
+.environment-ws .env-ambience-selection{border-color:var(--tgm-obr-accent)}

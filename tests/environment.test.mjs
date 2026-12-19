@@ -353,8 +353,8 @@ test("portable capture strips foreign owner and calendar-specific profiles",()=>
  assert.equal(p.followWeather,true);assert.equal(p.followSolar,true);
  assert.equal(p.weather.auto,undefined);assert.equal(p.solar.owner,undefined);assert.equal(p.solar.profiles.length,1);
  const next=applyAmbience(p,"new-gm",true,emptyZones());
- assert.equal(next.weather.auto.owner,"new-gm");assert.equal(next.solar.owner,"new-gm");
- assert.equal(applyAmbience(p,"new-gm",false,emptyZones()).solar.mode,"manual");
+ assert.equal(next.weather.auto.owner,"new-gm");assert.deepEqual(next.solar,emptySolar());
+ assert.equal(applyAmbience(p,"new-gm",false,emptyZones()).solar.mode,"off");
  const library={...emptyAmbiences(),presets:[p]};
  assert.throws(()=>parseAmbienceLibrary({...library,presets:[{...p,weather:{bad:true}}]}),/invalid/);
  assert.equal(mergeAmbiences(library,library,()=>"unused").presets.length,1);
@@ -379,7 +379,7 @@ test("context priorities fall through missing presets and never mutate base",()=
  assert.equal(chooseContext(config,{...signals,boss:false},BUILTIN_AMBIENCES,1000).slot,"combat");
  assert.equal(chooseContext(config,{...signals,combat:false,boss:false},BUILTIN_AMBIENCES,1000).slot,"tavern");
  const meta={[CONTEXT_CONFIG_KEY]:config,[CONTEXT_ACTIVE_KEY]:{v:1,owner:"gm",revision:"r",slot:selected.slot,expiresAt:1000+CONTEXT_LEASE,...selected.visual}};
- assert.equal(effectiveEnvironment(meta,1000).solar.indoor,true);
+ assert.deepEqual(effectiveEnvironment(meta,1000).solar,emptySolar());
  assert.equal(effectiveEnvironment(meta,1000+CONTEXT_LEASE).context,null);
  assert.equal(effectiveEnvironment({...meta,[CONTEXT_CONFIG_KEY]:{...config,revision:"new"}},1000).context,null);
  assert.equal(effectiveEnvironment(meta,1000+CONTEXT_LEASE).solar.mode,"off");
@@ -3184,4 +3184,20 @@ test("scene diagnostic identifies foreign data and only marks exact neutral Envi
  assert.deepEqual(new Set(neutralSceneKeys(meta)),new Set([weather,zones]));
  assert.deepEqual(neutralSceneKeys({[weather]:{...emptyWeather(),style:"cartoon"},[zones]:{v:2,zones:[]},[solar]:{...emptySolar(),profiles:[{id:"*",sunrise:5,sunset:20}]}}),[]);
  assert.equal(neutralSceneKeys({[prefix+"environment/event"]:{v:1},[prefix+"environment/contextActive"]:{v:1},[prefix+"environment/pause"]:{v:1,paused:false}}).length,3);
+});
+
+test("manual and contextual ambiences preserve solar clock and cycle, even with legacy time presets",()=>{
+ const base={...emptySolar(),mode:"auto",owner:"existing-gm",minute:417,clockRate:288,profiles:[{id:"*",sunrise:5,sunset:20}]};
+ const p=BUILTIN_AMBIENCES.find(p=>p.name==="winterForest");
+ assert.ok(p.solar.colorGrade);
+ const manual=applyAmbience(p,"other-gm",true,emptyZones(),undefined,defaultAmbienceParts(),base);
+ assert.deepEqual(manual.solar,{...base,colorGrade:p.solar.colorGrade});
+ const config={v:1,owner:"gm",revision:"r",slots:{combat:p.id}};
+ const meta={"fr.quentin.tactical-gm-suite/environment/solar":base,[CONTEXT_CONFIG_KEY]:config,[CONTEXT_ACTIVE_KEY]:{v:1,owner:"gm",revision:"r",slot:"combat",expiresAt:1000+CONTEXT_LEASE,weather:p.weather,solar:p.solar,ambient:p.ambient}};
+ assert.deepEqual(effectiveEnvironment(meta,1000).solar,{...base,colorGrade:p.solar.colorGrade});
+ assert.deepEqual(effectiveEnvironment(meta,1000+CONTEXT_LEASE).solar,base);
+ const captured=captureAmbience("auto-capture","Auto","custom",emptyWeather(),base,"auto");
+ assert.ok(captured);assert.equal(captured.solar.minute,720);assert.equal(captured.solar.clockRate,undefined);
+ const legacy=BUILTIN_AMBIENCES.find(p=>p.name==="forestNight");
+ assert.deepEqual(applyAmbience(legacy,"gm",false,emptyZones(),undefined,defaultAmbienceParts(),base).solar,base);
 });

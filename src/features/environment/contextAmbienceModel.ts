@@ -1,7 +1,7 @@
 import {parseWeather,WEATHER_SCENE_KEY,type WeatherScene} from "./weatherSceneModel.ts";
 import {parseSolar,SOLAR_SCENE_KEY,type SolarScene} from "./solarModel.ts";
 import {parseAmbient,VISION_AMBIENT_KEY,type RulesAmbient} from "./visionProfileModel.ts";
-import {equalCanonical,parseAmbience,type Ambience} from "./ambienceModel.ts";
+import {ambienceSolar,equalCanonical,parseAmbience,type Ambience} from "./ambienceModel.ts";
 import {validateEventSteps} from "./eventPresets.ts";
 import {parseEvent,type EventStep} from "./environmentFxModel.ts";
 export const CONTEXT_CONFIG_KEY="fr.quentin.tactical-gm-suite/environment/contextConfig";
@@ -48,7 +48,7 @@ export function activeContext(meta:Record<string,unknown>,now=Date.now()):Contex
 }
 export function effectiveEnvironment(meta:Record<string,unknown>,now=Date.now()){
  const context=activeContext(meta,now);
- return {context,weather:context?.weather??parseWeather(meta[WEATHER_SCENE_KEY]),solar:context?.solar??parseSolar(meta[SOLAR_SCENE_KEY]),ambient:context?.ambient??parseAmbient(meta[VISION_AMBIENT_KEY])};
+ return {context,weather:context?.weather??parseWeather(meta[WEATHER_SCENE_KEY]),solar:context?ambienceSolar(parseSolar(meta[SOLAR_SCENE_KEY]),context.solar):parseSolar(meta[SOLAR_SCENE_KEY]),ambient:context?.ambient??parseAmbient(meta[VISION_AMBIENT_KEY])};
 }
 export type ContextSignals={combat:boolean;boss:boolean;introUntil:number;victoryUntil:number;combatEndUntil:number;tavern:boolean};
 export function contextFlags(signals:ContextSignals,now:number):Record<ContextSlot,boolean>{
