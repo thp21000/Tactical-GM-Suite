@@ -2,22 +2,25 @@ import {WeatherGlyph} from "./EnvironmentWeatherPicker";
 import {useI18n} from "../../i18n";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {defaultEffect} from "./vendor/tempest/state";
+import {NATURAL_TINTS,SHAPE_TINTS} from "./vendor/tempest/render/shaders";
 import {EFFECT_OPTIONS,LEAF_FORMS,type EffectField,type EffectSettings} from "./weatherEffectSettings";
 import type {WeatherKind} from "./weatherSceneModel";
 type Props={kind:WeatherKind;settings?:EffectSettings;intensity:number;disabled:boolean;onChange:(settings:EffectSettings)=>void};
 export function EnvironmentWeatherEffectEditor({kind,settings={},intensity,disabled,onChange}:Props){
  const {t}=useI18n(),tr=(k:string)=>t("environment.weatherAdvanced."+k),base=defaultEffect(kind,"scene",kind);
+ const tint=kind==="leaves"?SHAPE_TINTS[settings.shape??"leaf"]:NATURAL_TINTS[kind];
+ const natural="#"+[tint.x,tint.y,tint.z].map(v=>Math.round(v*255).toString(16).padStart(2,"0")).join("");
  const patch=(x:Partial<EffectSettings>)=>onChange({...settings,...x});
- const slider=(key:EffectField,value:number,min=0,max=100,step=5,suffix="%")=><label key={key}>{tr(key)} · {value}{suffix}<input disabled={disabled} type="range" min={min} max={max} step={step} value={value} onChange={e=>patch({[key]:e.target.valueAsNumber})}/></label>;
+ const slider=(key:EffectField,value:number,min=0,max=100,step=5,suffix="%")=><label key={key} className="env-effect-slider"><span>{tr(key)}<output>{suffix==="x"?"×"+(value/100).toFixed(2).replace(/0+$/,"").replace(/\.$/,""):value+suffix}</output></span><input disabled={disabled} type="range" min={min} max={max} step={step} value={value} onChange={e=>patch({[key]:e.target.valueAsNumber})}/></label>;
  return <div className="env-item">
   <div className="env-item-heading"><strong><WeatherGlyph kind={kind} size={16}/>{t("environment.render.kind."+kind)}</strong></div>
   <label><input disabled={disabled} type="checkbox" checked={settings.enabled!==false} onChange={e=>patch({enabled:e.target.checked})}/>{tr("enabled")}</label>
 
    {slider("direction",settings.direction??base.direction,0,359,1,"°")}
-   {slider("speed",settings.speed??Math.round(base.speed*100),25,300,5)}
+   {slider("speed",settings.speed??Math.round(base.speed*100),25,300,5,"x")}
    {slider("intensity",settings.intensity??intensity)}
-   {slider("scale",settings.scale??Math.round(base.scale*100),25,400,5)}
-   <label>{tr("color")}<input type="color" disabled={disabled} value={settings.color??"#ffffff"} onChange={e=>patch({color:e.target.value})}/></label>
+   {slider("scale",settings.scale??Math.round(base.scale*100),25,400,5,"x")}
+   <label>{tr("color")}<input type="color" disabled={disabled} value={settings.color??natural} onChange={e=>patch({color:e.target.value})}/></label>
    <button type="button" disabled={disabled||settings.color===undefined} onClick={()=>{const {color,...rest}=settings;onChange(rest);}}>{tr("naturalColor")}</button>
    {kind==="leaves"&&<label>{tr("shape")}<select disabled={disabled} value={settings.shape??"leaf"} onChange={e=>patch({shape:e.target.value as EffectSettings["shape"]})}>{LEAF_FORMS.map(s=><option key={s} value={s}>{tr(s)}</option>)}</select></label>}
    {slider("opacity",settings.opacity??Math.round(base.opacity*100))}

@@ -14,6 +14,7 @@ import {EnvironmentSolarChart} from "./EnvironmentSolarChart";
 import {EnvironmentMoonEditor} from "./EnvironmentMoonEditor";
 import {EnvironmentSolarCycleEditor} from "./EnvironmentSolarCycleEditor";
 import {writeSolar} from "./solarSceneService";
+import {CLOCK_RATES,isClockRate} from "../calendar/vendor/calendar/autoClockModel";
 const clock=(minute:number)=>String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");
 export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrReadyState;gm:boolean;calendarEnabled:boolean;preview:ClimatePreview|null}){
  const {t}=useI18n();
@@ -58,11 +59,11 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
   try{
    const owner=await OBR.player.getId();
    if(scene!==generation.current||room!==OBR.room.id)return;
-   await save(old=>({...old,mode:"auto",owner}));
+   await save(old=>({...old,mode:"auto",owner,clockRate:old.mode==="auto"&&old.owner===owner?old.clockRate:undefined}));
   }catch{setStatus("error");}
  };
- const manual=()=>void save(old=>{const {owner,grade,...rest}=old;return {...rest,mode:"manual",minute:old.mode==="auto"?(preview?preview.climate.hour*60+preview.climate.minute:old.minute):minute};});
- const off=()=>void save(old=>{const {owner,grade,...rest}=old;return {...rest,mode:"off"};});
+ const manual=()=>void save(old=>{const {owner,grade,clockRate,...rest}=old;return {...rest,mode:"manual",minute:old.mode==="auto"?(preview?preview.climate.hour*60+preview.climate.minute:old.minute):minute};});
+ const off=()=>void save(old=>{const {owner,grade,clockRate,...rest}=old;return {...rest,mode:"off"};});
  const profile=()=>{if(!updateSolarHours(state,id,{sunrise:rise,sunset:fall})){setStatus("invalid");return;}void save(old=>updateSolarHours(old,id,{sunrise:rise,sunset:fall}));};
  useEnvironmentDraft(gm&&ready&&(minute!==state.minute||rise!==hours.sunrise||fall!==hours.sunset||JSON.stringify(colorOn?parseColorGrade(colorDraft)??colorDraft:null)!==colorKey),busy);
  const grade=state.mode==="off"?null:state.mode==="manual"?deriveSolar(state):state.grade??null;
@@ -87,6 +88,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
     {state.mode!=="auto"&&<label>{t("environment.solar.hour")} <input type="time" value={clock(minute)} onChange={event=>{const [h,m]=event.target.value.split(":").map(Number);if(Number.isFinite(h)&&Number.isFinite(m))setMinute(h*60+m);}}/></label>}
     <button type="button" className="env-primary" disabled={busy} onClick={manual}><Check size={14}/>{t("environment.solar.manual")}</button>
     <EnvironmentDisclosure label={t("environment.render.options")}>
+    {state.mode==="auto"&&<><label>{t("environment.solar.clockRate")}<select disabled={busy||!calendarEnabled||!preview||!navigator.locks} value={state.clockRate??0} onChange={event=>{const rate=Number(event.target.value);if(isClockRate(rate))void save(old=>old.mode==="auto"&&old.owner===state.owner?{...old,clockRate:rate||undefined}:null);}}>{CLOCK_RATES.map(rate=><option key={rate} value={rate}>{t("environment.solar.clockRate."+rate)}</option>)}</select></label><small>{t("environment.solar.clockHelp")}</small>{!navigator.locks&&<small>{t("environment.solar.clockUnavailable")}</small>}</>}
     <EnvironmentDisclosure label={t("environment.ui.solarAdvanced")}>
     {(["moons","weather","indoor"] as const).map(key=><label key={key}><input type="checkbox" checked={state[key]} disabled={busy} onChange={event=>{const checked=event.target.checked;void save(old=>({...old,[key]:checked}));}}/> {t("environment.solar."+key)}</label>)}
     <label>{t("environment.solar.season")} <select value={defaultProfile?"default":"season"} onChange={event=>setDefaultProfile(event.target.value==="default")}><option value="season">{preview?.season??t("environment.solar.default")}</option><option value="default">{t("environment.solar.default")}</option></select></label>

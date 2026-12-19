@@ -119,18 +119,17 @@ function setup({ low, turbulent, patchy }: Required<Pick<WeatherLook, "low" | "t
 
 /** Éclairs, pour la pluie et la grêle. */
 const LIGHTNING = `
-  // Éclairs : par fenêtres de 2,5 s, une chance de coup de tonnerre, avec un double éclat.
+  // Single soft illumination, never a strobe or double flash. Use a
+  // 20-second period dividing the existing 1000-second shader clock.
   if (o_lightning > 0.0) {
-    float window = clock() * 0.4;
-    float bin = floor(window);
-    float flash = 0.0;
-    if (rnd(vec2(bin, 3.7)) < o_lightning * 0.45) {
-      float since = fract(window) * 2.5 - rnd(vec2(bin, 9.1)) * 1.5;
-      if (since > 0.0) flash = exp(-since * 9.0) + 0.7 * exp(-max(since - 0.18, 0.0) * 12.0) * step(0.18, since);
-    }
-    flash = clamp(flash, 0.0, 1.0);
-    color = mix(color, vec3(1.0, 1.0, 0.97), flash);
-    alpha = max(alpha, flash * 0.45);
+    float lightningWindow = clock() / 20.0;
+    float lightningBin = floor(lightningWindow);
+    float since = fract(lightningWindow) * 20.0;
+    float onset = 2.0 + rnd(vec2(lightningBin, 9.1)) * 8.0;
+    float pulse = smoothstep(onset,onset+0.8,since)*(1.0-smoothstep(onset+1.2,onset+3.0,since));
+    float glow = pulse * o_lightning * 0.10 * step(rnd(vec2(lightningBin,3.7)),o_lightning);
+    color = mix(color, vec3(1.0,1.0,0.97), glow);
+    alpha = max(alpha, glow);
   }`;
 
 /** Corps de chaque météo : calcule `alpha` (0 à 1) et `color`. */

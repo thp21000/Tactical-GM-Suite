@@ -32,7 +32,7 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
    {name:"density",value:layer.intensity/100*factor[quality]},{name:"drops",value:settings?.scale!==undefined?settings.scale/100:effect.scale},
    {name:"opacity",value:(settings?.opacity!==undefined?settings.opacity/100:effect.opacity)*layer.opacity},{name:"layers",value:layers[quality]},{name:"tint",value:tint},
    {name:"turbulence",value:turbulence},{name:"gusts",value:settings?.gusts!==undefined?settings.gusts/100:effect.gusts},{name:"variety",value:settings?.variety!==undefined?settings.variety/100:effect.variety},{name:"patches",value:patches},
-   ...optionsOf(kind).map(key=>({name:"o_"+key,value:key==="lightning"?0:settings?.options?.[key]!==undefined?settings.options[key]/100:effect.options[key]??0})),
+   ...optionsOf(kind).map(key=>({name:"o_"+key,value:settings?.options?.[key]!==undefined?settings.options[key]/100:effect.options[key]??0})),
    ...(shape==="confetti"?[{name:"multi",value:settings?.color?0:1}]:[])
   ];
   const signature=JSON.stringify([kind,layer.group,quality==="low",shape,cartoon,turbulence>0,patches>0]);

@@ -47,3 +47,12 @@ test("public projection omits disabled today and month sections",async()=>{
  const p=createDefaultCalendarProject();p.uiSettings.playerView=normalizePlayerViewSettings({enabledTabs:{today:true,month:false},today:{showMoons:false,showWeather:false,showBiome:false,showSeason:false,showEvents:false,showDayNotes:false,showHourlyForecast:false}});
  const s=createPublicCalendarTodaySnapshot(p,1);assert.equal(s.month,undefined);assert.equal(s.weather,undefined);assert.equal(s.season,undefined);assert.deepEqual(s.moons,[]);assert.deepEqual(s.dayNotesToday,[]);assert.deepEqual(s.eventsToday,[]);assert.equal(s.weatherBiome.name,"");
 });
+
+test("automatic calendar minute progresses the actual project across midnight without mutating input",async()=>{
+ const {createDefaultCalendarProject}=await load("storage/calendarStorage.ts");
+ const {advanceCalendarMinute}=await load("calendar/advanceCalendarMinute.ts");
+ const p=createDefaultCalendarProject();p.currentTime={absoluteDay:0,hour:23,minute:59};
+ const before=JSON.stringify(p),result=advanceCalendarMinute(p);
+ assert.deepEqual(result.project.currentTime,{absoluteDay:1,hour:0,minute:0});
+ assert.equal(JSON.stringify(p),before);assert.ok(Array.isArray(result.notifications));
+});

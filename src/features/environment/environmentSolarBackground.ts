@@ -110,7 +110,7 @@ export function setupEnvironmentSolarBackground(){
     // Keep options from the latest scene config, not the earlier read.
     await writeSolar(current,old=>{
      if(old.mode!=="auto"||old.owner!==self)return null;
-     const grade=deriveSolar(old,climate);return JSON.stringify(old.grade)===JSON.stringify(grade)?null:{...old,grade};
+     const grade=deriveSolar(old,climate),minute=climate.hour*60+climate.minute;return old.minute===minute&&JSON.stringify(old.grade)===JSON.stringify(grade)?null:{...old,minute,grade};
     });
    }).catch(error=>console.warn("[TGM solar sync]",error));},450);
   };

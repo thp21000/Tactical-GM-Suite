@@ -15,6 +15,7 @@ import {applySceneWeatherProfile,disableSceneWeatherForScene,hasActiveSceneWeath
 import {toAbsoluteMinutes} from "./vendor/calendar/weatherEventsLogic";
 import {sanitizeCalendarProject} from "./vendor/importExport/calendarImportExport";
 
+import {startCalendarAutoClock} from "./calendarAutoClockBackground";
 const TOOL="tgm-calendar/scene-weather-tool",ACTION="tgm-calendar/scene-weather-action";
 const MODAL="tgm-calendar/scene-weather-modal",CONFIRM="tgm-calendar/scene-weather-confirm-modal";
 let initialized=false;
@@ -24,6 +25,7 @@ const report=(error:unknown)=>console.warn("[TGM Calendar background]",error);
 export function setupCalendarBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
+  startCalendarAutoClock();
   let timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false,weatherDirty=false,allowPrompt=false;
   let scopeKey:string|undefined,role:string|undefined,stopPopup:(()=>void)|undefined,stopResponder:(()=>void)|undefined,lastPrompt:string|undefined,lastPublishedRaw:string|undefined,lastLanguage:string|undefined;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.CALENDAR]===true;

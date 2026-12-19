@@ -522,7 +522,9 @@ test("weather overrides validate per-kind controls and preserve legacy defaults"
  assert.equal(state.style,"cartoon");assert.equal(weatherFrame(state).length,1);
  assert.equal(weatherFrame(state)[0].intensity,80);assert.equal(weatherFrame(state)[0].angle,90);assert.equal(weatherFrame(state)[0].speed,1.5);
  assert.equal(weatherFrame({...state,auto:{owner:"gm"}})[0].intensity,50);
- assert.equal(parseEffectSettings("rain",{options:{lightning:100}}),null);
+ assert.deepEqual(parseEffectSettings("rain",{options:{lightning:100}}),{options:{lightning:100}});
+ assert.deepEqual(parseEffectSettings("hail",{options:{lightning:35}}),{options:{lightning:35}});
+ assert.equal(parseEffectSettings("snow",{options:{lightning:100}}),null);
  assert.equal(parseEffectSettings("snow",{shape:"leaf"}),null);
  assert.equal(parseEffectSettings("rain",{speed:301}),null);
  assert.equal(parseEffectSettings("rain",{color:"url(x)"}),null);
@@ -3102,4 +3104,22 @@ test("weather scope edits preserve other effects and independent zone profiles",
  assert.deepEqual(toggleWeatherEffect(global,"rain").levels,{snow:20});
  assert.equal(toggleWeatherEffect(global,"rain").effects.rain,undefined);
  assert.equal(patchWeatherEffect(global,"rain",{intensity:5}).effects.snow.scale,125);
+});
+
+import {CLOCK_RATES,clockStep} from "../src/features/calendar/vendor/calendar/autoClockModel.ts";
+test("calendar clock rates accumulate fractional minutes and reject sleeping catch-up",()=>{
+ for(const rate of CLOCK_RATES){
+  let carry=0,minutes=0;
+  for(let i=0;i<600;i++){const next=clockStep(carry,1000,rate);carry=next.carry;minutes+=next.minutes;}
+  assert.equal(minutes,Math.floor(10*rate));
+  assert.ok(carry>=0&&carry<60000);
+ }
+ assert.deepEqual(clockStep(59000,180000,1),{minutes:0,carry:0});
+ assert.deepEqual(clockStep(59000,1000,1),{minutes:1,carry:0});
+ const auto={...emptySolar(),mode:"auto",owner:"gm",clockRate:.25};
+ assert.deepEqual(parseSolar(auto),auto);
+ assert.deepEqual(parseSolar({...auto,clockRate:2}),emptySolar());
+ assert.equal(parseSolar({...auto,mode:"manual"}).clockRate,undefined);
+ assert.equal(solarSyncKey(auto),solarSyncKey({...auto,minute:300}));
+ assert.notEqual(solarSyncKey(auto),solarSyncKey({...auto,clockRate:.75}));
 });
