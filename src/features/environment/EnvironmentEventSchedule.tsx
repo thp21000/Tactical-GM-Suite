@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import {CalendarDays,Clock,Trash2} from "lucide-react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
@@ -27,25 +28,25 @@ export function EnvironmentEventSchedule({config,preview,calendarEnabled,zone,zo
  };
  const add=()=>{if(due===null||now===null||due<=now||!validSteps||!calendarEnabled)return;void run({kind:"add",entry:{id:crypto.randomUUID(),nextMinute:due,repeat,...(zone?{zoneId:zone}:{}),steps:validSteps}});};
  const label=(n:number)=>{const d=scheduleClock(n);return tr("absoluteDay")+" "+d.day+" · "+pad(d.hour)+":"+pad(d.minute);};
- return <EnvironmentDisclosure label={tr("scheduleTitle")}>
-  <small>{tr("scheduleHelp")}</small>
+ return <EnvironmentDisclosure label={tr("scheduleTitle")+" · "+(config?.entries.length??0)}>
   {(paused||reserved)&&<p role="status">{tr(paused?"schedulePaused":"scheduleBusy")}</p>}
-  {!calendarEnabled||now===null?<p>{tr("calendarUnavailable")}</p>:<small>{tr("calendarNow")} : {label(now)}</small>}
+  {!calendarEnabled||now===null?<p>{tr("calendarUnavailable")}</p>:<div className="env-event-calendar"><Clock size={15} aria-hidden="true"/><span><small>{tr("calendarNow")}</small><strong>{label(now)}</strong></span></div>}
   {!mine&&<><p>{tr("otherOwner")}</p><button type="button" disabled={disabled} onClick={()=>{if(window.confirm(tr("takeoverConfirm")))void run({kind:"takeover"});}}>{tr("takeover")}</button></>}
-  <label>{tr("days")} <input type="number" min={0} max={3650} step={1} value={Number.isFinite(days)?days:""} disabled={disabled||!mine||!calendarEnabled} onChange={e=>setDays(e.target.valueAsNumber)}/></label>
-  <label>{tr("atTime")} <input type="time" value={time} disabled={disabled||!mine||!calendarEnabled} onChange={e=>setTime(e.target.value)}/></label>
+  <div className="env-event-date-fields"><label>{tr("days")} <input type="number" min={0} max={3650} step={1} value={Number.isFinite(days)?days:""} disabled={disabled||!mine||!calendarEnabled} onChange={e=>setDays(e.target.valueAsNumber)}/></label>
+  <label>{tr("atTime")} <input type="time" value={time} disabled={disabled||!mine||!calendarEnabled} onChange={e=>setTime(e.target.value)}/></label></div>
   <label>{tr("recurrence")} <select value={repeat} disabled={disabled||!mine||!calendarEnabled} onChange={e=>setRepeat(e.target.value as ScheduledEvent["repeat"])}><option value="once">{tr("once")}</option><option value="daily">{tr("daily")}</option></select></label>
   {due!==null&&<small>{label(due)}{now!==null&&due<=now?" · "+tr("futureOnly"):""}</small>}
-  <button type="button" className="env-primary" disabled={disabled||!mine||!calendarEnabled||now===null||due===null||due<=now||!validSteps||!!zone&&!zones.some(z=>z.id===zone&&z.enabled)||(config?.entries.length??0)>=MAX_EVENT_SCHEDULES} onClick={add}>{tr("scheduleDraft")}</button>
-  <small>{tr("pending")} : {config?.entries.length??0}/{MAX_EVENT_SCHEDULES}</small>
+  <button type="button" className="env-primary" disabled={disabled||!mine||!calendarEnabled||now===null||due===null||due<=now||!validSteps||!!zone&&!zones.some(z=>z.id===zone&&z.enabled)||(config?.entries.length??0)>=MAX_EVENT_SCHEDULES} onClick={add}><CalendarDays size={14} aria-hidden="true"/>{tr("scheduleDraft")}</button>
+  <div className="env-event-heading"><strong>{tr("pending")}</strong><small>{config?.entries.length??0}/{MAX_EVENT_SCHEDULES}</small></div>
   {config?.entries.map(e=><div className="env-item" key={e.id}>
    <strong>{label(e.nextMinute)} · {tr(e.repeat)}</strong>
    <small>{e.steps.map(s=>t("environment.fx."+s.kind)).join(" → ")} · {e.steps.reduce((n,s)=>n+s.duration,0)} s</small>
    <small>{e.zoneId?zones.find(z=>z.id===e.zoneId)?.name??t("environment.fx.disabledZone"):t("environment.fx.scene")}</small>
    {e.zoneId&&!zones.some(z=>z.id===e.zoneId&&z.enabled)&&<small>{tr("scheduleZoneDisabled")}</small>}
    {now!==null&&e.nextMinute<=now&&<small>{tr("scheduleDue")}</small>}
-   <button type="button" disabled={disabled||!mine} onClick={()=>{if(window.confirm(tr("cancelConfirm")))void run({kind:"remove",id:e.id});}}>{tr("cancel")}</button>
+   <button type="button" disabled={disabled||!mine} onClick={()=>{if(window.confirm(tr("cancelConfirm")))void run({kind:"remove",id:e.id});}}><Trash2 size={14} aria-hidden="true"/>{tr("cancel")}</button>
   </div>)}
   {status&&<p role="status">{tr(status)}</p>}
+  <EnvironmentDisclosure label={t("environment.ui.details")}><small>{tr("scheduleHelp")}</small></EnvironmentDisclosure>
  </EnvironmentDisclosure>;
 }

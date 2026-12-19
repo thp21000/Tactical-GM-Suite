@@ -1,5 +1,5 @@
 import {PAUSE_KEY,isPaused} from "./environmentSafetyModel";
-import {Sparkles,Play,Square} from "lucide-react";
+import {Sparkles,Play,Square,Zap,Wind,Flame,CloudFog,Plus,ArrowLeft,ArrowRight,Trash2,Check,Layers} from "lucide-react";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
@@ -15,20 +15,25 @@ import {EnvironmentEventSchedule} from "./EnvironmentEventSchedule";
 import {EVENT_SCHEDULE_KEY,parseEventSchedule,type EventSchedule} from "./eventScheduleModel";
 import type {ClimatePreview} from "./calendarBridge";
 import {writeEvent} from "./environmentFxService";
+const EVENT_ICONS={lightning:Zap,gust:Wind,magic:Sparkles,ash:Flame,mist:CloudFog} as const;
 export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrReadyState;gm:boolean;calendarEnabled:boolean;preview:ClimatePreview|null}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.fx."+key);
  const [zones,setZones]=useState<ZoneScene>(emptyZones),[event,setEvent]=useState<EnvironmentEvent|null>(null);
  const [paused,setPaused]=useState(false);
  const [config,setConfig]=useState<EventSchedule|null>(null);
  const [zone,setZone]=useState(""),[steps,setSteps]=useState<EventStep[]>([{kind:"mist",duration:15,intensity:60}]);
+ const [selectedStep,setSelectedStep]=useState(0);
  const [savedSteps,setSavedSteps]=useState(()=>JSON.stringify(steps)),[savedZone,setSavedZone]=useState("");
  const stepsDirty=JSON.stringify(steps)!==savedSteps,zoneDirty=zone!==savedZone;
- const loadSteps=(next:EventStep[])=>{if(stepsDirty&&!window.confirm(t("environment.ui.discardNavigation")))return false;setSteps(next);setSavedSteps(JSON.stringify(next));return true;};
+ const loadSteps=(next:EventStep[])=>{if(stepsDirty&&!window.confirm(t("environment.ui.discardNavigation")))return false;setSteps(next);setSelectedStep(0);setSavedSteps(JSON.stringify(next));return true;};
  const acknowledgeSteps=()=>setSavedSteps(JSON.stringify(steps));
  const acknowledgeEvent=()=>{acknowledgeSteps();setSavedZone(zone);};
  const validSteps=validateEventSteps(steps),total=steps.reduce((n,s)=>n+(Number.isFinite(s.duration)?s.duration:0),0);
  const patchStep=(i:number,change:Partial<EventStep>)=>setSteps(old=>old.map((s,j)=>i===j?{...s,...change}:s));
- const moveStep=(i:number,delta:number)=>setSteps(old=>{const j=i+delta;if(j<0||j>=old.length)return old;const next=[...old];[next[i],next[j]]=[next[j],next[i]];return next;});
+ const activeIndex=Math.min(selectedStep,steps.length-1),activeStep=steps[activeIndex];
+ const moveStep=(i:number,delta:number)=>{const j=i+delta;if(j<0||j>=steps.length)return;setSteps(old=>{const next=[...old];[next[i],next[j]]=[next[j],next[i]];return next;});setSelectedStep(j);};
+ const addStep=()=>{if(steps.length>=MAX_EVENT_STEPS||total+3>MAX_EVENT_SECONDS)return;setSelectedStep(steps.length);setSteps(old=>[...old,{kind:"mist",duration:Math.min(15,MAX_EVENT_SECONDS-total),intensity:60}]);};
+ const removeStep=(i:number)=>{if(steps.length<=1)return;setSteps(old=>old.filter((_,j)=>j!==i));setSelectedStep(Math.min(i,steps.length-2));};
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[now,setNow]=useState(Date.now);
  useEnvironmentDraft(gm&&(stepsDirty||zoneDirty),gm&&busy);
  const epoch=useRef(0),role=useRef(gm);role.current=gm;
@@ -48,7 +53,7 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
     const meta=await OBR.scene.getMetadata();if(!current())return;setEvent(parseEvent(meta[FX_EVENT_KEY]));setPaused(isPaused(meta));setConfig(gm?parseEventSchedule(meta[EVENT_SCHEDULE_KEY]):null);setZones(parseZones(meta[ZONE_SCENE_KEY]));setNow(Date.now());
    }catch{if(current())setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{epoch.current++;setReady(false);setPaused(false);setEvent(null);setConfig(null);setZones(emptyZones());setZone("");setSavedZone("");setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{epoch.current++;setReady(false);setPaused(false);setEvent(null);setConfig(null);setZones(emptyZones());setZone("");setSavedZone("");setSelectedStep(0);setStatus("");void refresh();});
   let seen="";
   const offMeta=subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[FX_EVENT_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[EVENT_SCHEDULE_KEY]??null,meta[PAUSE_KEY]??null]);if(next!==seen){seen=next;void refresh();}});
   void refresh();return()=>{live=false;epoch.current++;offReady();offMeta();};
@@ -64,37 +69,52 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const phase=eventPlayback(event,now),reserved=eventReserved(event,now),activeZones=zones.zones.filter(z=>z.enabled),zoneMissing=!!event?.zoneId&&!activeZones.some(z=>z.id===event.zoneId);
- return <section className="core-ws-surface core-ws-section">
+ return <section className="core-ws-surface core-ws-section env-events">
   <h2><Sparkles size={16} aria-hidden="true"/>{t("environment.ui.events")}</h2>
-  {!ready?<p>{t("environment.render.noScene")}</p>:<>
-   <p role="status">{event&&phase.active?<><strong>{tr(phase.event!.kind)}</strong> · {tr("step")} {phase.index+1}/{phase.count} · {tr("remaining")} : {Math.ceil(phase.remaining)} s {zoneMissing&&<small>{tr("disabledZone")}</small>}</>:reserved?tr("starting"):tr("inactive")}</p>
-   {reserved&&<small>{tr("origin")} : {tr("origin."+(event?.origin??"unknown"))}</small>}
+  {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
+   <div className="env-event-status" data-active={reserved}>
+    <div className="env-event-status-copy" role="status">
+     <strong><span className="env-event-dot" aria-hidden="true"/>{event&&phase.active?tr(phase.event!.kind):reserved?tr("starting"):tr("inactive")}</strong>
+     {event&&phase.active&&<small>{tr("step")} {phase.index+1}/{phase.count} · {tr("remaining")} : {Math.ceil(phase.remaining)} s</small>}
+     {reserved&&<small>{tr("origin")} : {tr("origin."+(event?.origin??"unknown"))}</small>}
+     {zoneMissing&&reserved&&<small>{tr("disabledZone")}</small>}
+    </div>
+    {gm&&reserved&&<button type="button" disabled={busy} onClick={()=>void send(true)}><Square size={14} aria-hidden="true"/>{tr("stop")}</button>}
+   </div>
    {paused&&<p role="status">{tr("pausedEvents")}</p>}
    {gm&&<>
-    <label>{tr("eventPreset")} <select value="" disabled={busy} onChange={e=>{const p=eventPreset(e.target.value);if(p)loadSteps(p);}}><option value="">{tr("chooseEventPreset")}</option>{EVENT_PRESETS.map(p=><option key={p.id} value={p.id}>{tr("eventPreset."+p.id)}</option>)}</select></label>
-    <label>{tr("scope")} <select disabled={busy} value={zone} onChange={e=>setZone(e.target.value)}><option value="">{tr("scene")}</option>{activeZones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{zone&&!activeZones.some(z=>z.id===zone)&&<option value={zone} disabled>{tr("disabledZone")}</option>}</select></label>
-    <div className="env-event-timeline" aria-label={tr("totalDuration")}>
-     {steps.map((step,i)=><div key={i} style={{flex:Math.max(1,Number.isFinite(step.duration)?step.duration:1)}} data-kind={step.kind}><strong>{i+1}</strong><span>{tr(step.kind)}</span><small>{Number.isFinite(step.duration)?step.duration:"—"} s</small></div>)}
+    <label>{tr("scope")}<select disabled={busy} value={zone} onChange={e=>setZone(e.target.value)}><option value="">{tr("scene")}</option>{activeZones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{zone&&!activeZones.some(z=>z.id===zone)&&<option value={zone} disabled>{tr("disabledZone")}</option>}</select></label>
+    <div className="env-event-heading"><strong><Layers size={15} aria-hidden="true"/>{tr("sequenceTitle")}</strong><small>{tr("totalDuration")} : {total} s · {steps.length}/{MAX_EVENT_STEPS}</small></div>
+    <div className="env-event-steps" role="group" aria-label={tr("sequenceTitle")}>
+     {steps.map((step,i)=>{const Icon=EVENT_ICONS[step.kind];return <button key={i} type="button" data-kind={step.kind} aria-pressed={i===activeIndex} disabled={busy} onClick={()=>setSelectedStep(i)} aria-label={tr("step")+" "+(i+1)+" — "+tr(step.kind)+" — "+(Number.isFinite(step.duration)?step.duration:"—")+" s"}><span className="env-event-step-index">{i+1}</span><Icon size={18} aria-hidden="true"/><span>{tr("kindShort."+step.kind)}</span><small>{Number.isFinite(step.duration)?step.duration:"—"} s</small></button>;})}
+     {steps.length<MAX_EVENT_STEPS&&<button type="button" className="env-event-add" disabled={busy||total+3>MAX_EVENT_SECONDS} onClick={addStep}><Plus size={18} aria-hidden="true"/><span>{tr("addStep")}</span></button>}
     </div>
-    {steps.map((s,i)=><div className="env-item" key={i}>
-     <strong>{tr("step")} {i+1}</strong>
-     <label>{tr("event")} <select disabled={busy} value={s.kind} onChange={e=>patchStep(i,{kind:e.target.value as EventStep["kind"]})}>{EVENT_KINDS.map(k=><option key={k} value={k}>{tr(k)}</option>)}</select></label>
-     <label>{tr("duration")} <input disabled={busy} type="number" min={3} max={60} step={1} value={Number.isFinite(s.duration)?s.duration:""} onChange={e=>{const duration=e.target.valueAsNumber;patchStep(i,{duration,...(s.fadeMs!==undefined&&Number.isFinite(duration)?{fadeMs:Math.min(s.fadeMs,Math.max(500,duration*500))}:{})});}}/></label>
-     <label>{tr("intensity")} <input disabled={busy} type="range" min={0} max={100} value={s.intensity} onChange={e=>patchStep(i,{intensity:e.target.valueAsNumber})}/> {s.intensity}%</label>
-     <label><input disabled={busy} type="checkbox" checked={s.fadeMs!==undefined} onChange={e=>patchStep(i,{fadeMs:e.target.checked?1000:undefined})}/> {tr("customFade")}</label>
-     {s.fadeMs!==undefined&&<label>{tr("fadeSeconds")} <input disabled={busy} type="number" min={.5} max={Math.min(5,Math.max(.5,s.duration/2))} step={.5} value={Number.isFinite(s.fadeMs)?s.fadeMs/1000:""} onChange={e=>patchStep(i,{fadeMs:Math.round(e.target.valueAsNumber*1000)})}/></label>}
-     {steps.length>1&&<div className="core-ws-actions"><button type="button" disabled={busy||i===0} onClick={()=>moveStep(i,-1)}>{tr("moveEarlier")}</button><button type="button" disabled={busy||i===steps.length-1} onClick={()=>moveStep(i,1)}>{tr("moveLater")}</button><button type="button" disabled={busy} onClick={()=>setSteps(old=>old.filter((_,j)=>j!==i))}>{tr("removeStep")}</button></div>}
-    </div>)}
-    <button type="button" disabled={busy||steps.length>=MAX_EVENT_STEPS||total+3>MAX_EVENT_SECONDS} onClick={()=>setSteps(old=>[...old,{kind:"mist",duration:Math.min(15,MAX_EVENT_SECONDS-total),intensity:60}])}>{tr("addStep")}</button>
-    <small>{tr("totalDuration")} : {total}/{MAX_EVENT_SECONDS} s · {steps.length}/{MAX_EVENT_STEPS}</small>
-    {!validSteps&&<p role="status">{tr("invalidSequence")}</p>}
-    <small>{tr("sequenceHelp")}</small>
-    <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||paused||!validSteps||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}><Play size={14}/>{tr("launch")}</button><button type="button" disabled={busy||!reserved} onClick={()=>void send(true)}><Square size={14}/>{tr("stop")}</button></div>
+    {activeStep&&<div className="env-item env-event-editor">
+     <div className="env-event-heading"><strong>{tr("step")} {activeIndex+1} · {tr("editStep")}</strong>{steps.length>1&&<div className="env-event-tools">
+      <button type="button" title={tr("moveEarlier")} aria-label={tr("moveEarlier")} disabled={busy||activeIndex===0} onClick={()=>moveStep(activeIndex,-1)}><ArrowLeft size={15} aria-hidden="true"/></button>
+      <button type="button" title={tr("moveLater")} aria-label={tr("moveLater")} disabled={busy||activeIndex===steps.length-1} onClick={()=>moveStep(activeIndex,1)}><ArrowRight size={15} aria-hidden="true"/></button>
+      <button type="button" title={tr("removeStep")} aria-label={tr("removeStep")} disabled={busy} onClick={()=>removeStep(activeIndex)}><Trash2 size={15} aria-hidden="true"/></button>
+     </div>}</div>
+     <div className="env-weather-tiles env-event-kinds" role="group" aria-label={tr("event")}>
+      {EVENT_KINDS.map(kind=>{const Icon=EVENT_ICONS[kind],selected=kind===activeStep.kind;return <button key={kind} type="button" aria-pressed={selected} title={tr(kind)} aria-label={tr(kind)} disabled={busy} onClick={()=>patchStep(activeIndex,{kind})}><Icon size={20} aria-hidden="true"/><span>{tr("kindShort."+kind)}</span>{selected&&<Check className="env-tile-check" size={12} aria-hidden="true"/>}</button>;})}
+     </div>
+     <label>{tr("duration")}<input disabled={busy} type="number" min={3} max={60} step={1} value={Number.isFinite(activeStep.duration)?activeStep.duration:""} onChange={e=>{const duration=e.target.valueAsNumber;patchStep(activeIndex,{duration,...(activeStep.fadeMs!==undefined&&Number.isFinite(duration)?{fadeMs:Math.min(activeStep.fadeMs,Math.max(500,duration*500))}:{})});}}/></label>
+     <label className="env-effect-slider"><span>{tr("eventOpacity")}<output>{activeStep.intensity}%</output></span><input disabled={busy} type="range" min={0} max={100} value={activeStep.intensity} onChange={e=>patchStep(activeIndex,{intensity:e.target.valueAsNumber})}/></label>
+     <EnvironmentDisclosure key={activeIndex} label={tr("transitions")+(activeStep.fadeMs!==undefined?" · "+(Number.isFinite(activeStep.fadeMs)?activeStep.fadeMs/1000:"—")+" s":"")}>
+      <label><input disabled={busy} type="checkbox" checked={activeStep.fadeMs!==undefined} onChange={e=>patchStep(activeIndex,{fadeMs:e.target.checked?1000:undefined})}/>{tr("customFade")}</label>
+      {activeStep.fadeMs!==undefined&&<label>{tr("fadeSeconds")}<input disabled={busy} type="number" min={.5} max={Math.min(5,Math.max(.5,activeStep.duration/2))} step={.5} value={Number.isFinite(activeStep.fadeMs)?activeStep.fadeMs/1000:""} onChange={e=>patchStep(activeIndex,{fadeMs:Math.round(e.target.valueAsNumber*1000)})}/></label>}
+     </EnvironmentDisclosure>
+    </div>}
+    {!validSteps&&<p className="core-ws-error" role="status">{tr("invalidSequence")}</p>}
+    <div className="env-event-launch"><button type="button" className="env-primary" disabled={busy||paused||!validSteps||!!zone&&!activeZones.some(z=>z.id===zone)} onClick={()=>void send()}><Play size={16} aria-hidden="true"/>{tr("launch")} · {total} s</button></div>
+    <EnvironmentDisclosure label={tr("presetsTitle")}>
+     <div className="env-event-presets">{EVENT_PRESETS.map(p=>{const Icon=EVENT_ICONS[p.steps[0].kind];return <button key={p.id} type="button" disabled={busy} onClick={()=>{const preset=eventPreset(p.id);if(preset)loadSteps(preset);}}><Icon size={19} aria-hidden="true"/><span><strong>{tr("eventPreset."+p.id)}</strong><small>{p.steps.length} / {MAX_EVENT_STEPS} · {p.steps.reduce((n,step)=>n+step.duration,0)} s</small></span></button>;})}</div>
+    </EnvironmentDisclosure>
     {roomId&&<EnvironmentEventLibrary key={roomId} room={roomId} steps={steps} busy={busy} onLoad={loadSteps} onSaved={acknowledgeSteps}/>}
     <EnvironmentEventSchedule key={sceneEpoch} config={config} preview={preview} calendarEnabled={calendarEnabled} zone={zone} zones={zones.zones} steps={steps} paused={paused} reserved={reserved} busy={busy} current={scopeCurrent} onAdded={acknowledgeEvent}/>
-
    </>}
   </>}
-  {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("note")}</p></EnvironmentDisclosure>
+  {status&&<p role="status">{tr(status)}</p>}
+  <EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("sequenceHelp")}</p></EnvironmentDisclosure>
  </section>;
 }
