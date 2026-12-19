@@ -3150,3 +3150,16 @@ test("calendar phase shortcuts use effective solar hours and only advance forwar
  assert.equal(nextPhaseDelta(1439,0),1);
  assert.equal(nextPhaseDelta(1440,0),null);
 });
+
+import {sceneMetadataEntries,neutralSceneKeys,SCENE_ADVISORY_BYTES} from "../src/features/environment/sceneMetadataModel.ts";
+test("scene diagnostic identifies foreign data and only marks exact neutral Environment records",()=>{
+ const prefix="fr.quentin.tactical-gm-suite/";
+ const foreign="other-addon/data",weather=prefix+"environment/weather",zones=prefix+"environment/zones",solar=prefix+"environment/solar";
+ const meta={[foreign]:"x".repeat(16154),[weather]:emptyWeather(),[zones]:emptyZones(),[solar]:{...emptySolar(),mode:"manual",minute:600},[prefix+"initiative-state"]:{participants:[]},[prefix+"environment/unknown"]:{v:1}};
+ const entries=sceneMetadataEntries(meta);
+ assert.ok(entries[0].bytes>SCENE_ADVISORY_BYTES);
+ assert.equal(entries[0].key,foreign);assert.equal(entries[0].owner,"external");assert.equal(entries[0].removable,false);
+ assert.deepEqual(new Set(neutralSceneKeys(meta)),new Set([weather,zones]));
+ assert.deepEqual(neutralSceneKeys({[weather]:{...emptyWeather(),style:"cartoon"},[zones]:{v:2,zones:[]},[solar]:{...emptySolar(),profiles:[{id:"*",sunrise:5,sunset:20}]}}),[]);
+ assert.equal(neutralSceneKeys({[prefix+"environment/event"]:{v:1},[prefix+"environment/contextActive"]:{v:1},[prefix+"environment/pause"]:{v:1,paused:false}}).length,3);
+});

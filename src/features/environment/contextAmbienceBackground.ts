@@ -5,7 +5,6 @@ import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneReady,subscribeSceneMetadata,subscribePlayerChange} from "../../core/obr/sdkEvents";
-import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {observeBossScene,type BossScene} from "../boss/bossScene";
 import {bossIntroRemaining,visibleEncounterBosses} from "../boss/bossModel";
 import {createBossVictoryObserver,BOSS_VICTORY_DURATION} from "../boss/bossVictory";
@@ -64,7 +63,6 @@ export function setupContextAmbienceBackground(){
      const fresh=await OBR.scene.getMetadata();
      if(!current()||!equalCanonical(fresh[CONTEXT_CONFIG_KEY],meta[CONTEXT_CONFIG_KEY])||!equalCanonical(fresh[CONTEXT_ACTIVE_KEY],meta[CONTEXT_ACTIVE_KEY])){if(current())schedule();return;}
      const changes={[CONTEXT_ACTIVE_KEY]:next??{v:1}};
-     if(jsonBytes({...fresh,...changes})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
      if(!await commitEnvironmentScene({[CONTEXT_CONFIG_KEY]:meta[CONTEXT_CONFIG_KEY],[CONTEXT_ACTIVE_KEY]:meta[CONTEXT_ACTIVE_KEY]},changes,current)){if(current())schedule();return;}if(!current())return;
     }
     // Even an event-only configuration must observe short-lived signals falling

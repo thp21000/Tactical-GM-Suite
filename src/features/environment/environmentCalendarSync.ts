@@ -4,7 +4,6 @@ import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
 import {WEATHER_SCENE_KEY,parseWeather} from "./weatherSceneModel";
 import {projectCalendarWeather} from "./calendarWeatherProjection";
@@ -35,7 +34,6 @@ export function setupEnvironmentCalendarSync(){
      if(await OBR.player.getRole()!=="GM"||!current()||!await OBR.scene.isReady()||!current())return;
      const latest=await OBR.scene.getMetadata();
      if(!current()||JSON.stringify(latest[WEATHER_SCENE_KEY])!==JSON.stringify(raw))return;
-     if(jsonBytes({...latest,[WEATHER_SCENE_KEY]:next})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
      if(current())await commitEnvironmentScene({[WEATHER_SCENE_KEY]:raw},{[WEATHER_SCENE_KEY]:next},current);
     }).catch(error=>console.warn("[TGM Environment Calendar]",error));
    },450);

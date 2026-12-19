@@ -1,4 +1,5 @@
-import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget.ts";
+import {jsonBytes} from "../../core/storage/roomBudget.ts";
+import {SCENE_ADVISORY_BYTES,sceneMetadataEntries} from "./sceneMetadataModel.ts";
 import {parseZones,ZONE_SCENE_KEY,zoneCost,MAX_ZONES,MAX_SCENE_SEGMENTS,ZONE_BYTES} from "./zoneModel.ts";
 import {parseLights,LIGHT_SCENE_KEY,MAX_LIGHTS,LIGHT_BYTES} from "./lightModel.ts";
 import {effectiveEnvironment} from "./contextAmbienceModel.ts";
@@ -37,7 +38,7 @@ export function environmentDiagnostics(meta:Record<string,unknown>,items:readonl
  const own=Object.fromEntries(Object.entries(meta).filter(([k,v])=>k.startsWith(ENVIRONMENT_PREFIX)&&v!==undefined));
  const zones=parseZones(meta[ZONE_SCENE_KEY]),lights=parseLights(meta[LIGHT_SCENE_KEY]);
  const effective=effectiveEnvironment(meta,now),paused=isPaused(meta),policy=renderPolicy(enabled?quality:"off",paused,reduced);
- const total=jsonBytes(meta),environment=Object.keys(own).length?jsonBytes(own):0;
+ const total=jsonBytes(meta),environment=Object.keys(own).length?jsonBytes(own):0,entries=sceneMetadataEntries(meta);
  const schedule=parseEventSchedule(meta[EVENT_SCHEDULE_KEY]);
  const event=parseEvent(meta[FX_EVENT_KEY]);
  const render=renderEnvironment(meta,now),local=localRenderCounts(items),active=eventPlayback(event,now);
@@ -49,7 +50,7 @@ export function environmentDiagnostics(meta:Record<string,unknown>,items:readonl
  const fxDiagnostic={fluidZones,expected:wanted.localFx,observed:fxItems?.length??null};
  const missing=local?RENDER_TAGS.filter(tag=>wanted[tag]&&local[tag]===0):[];
  const anomalies=renderAnomalies(items,policy,render.frame.length+localWeatherGroups(zones.zones).length);
- return {fxDiagnostic,invalid:unreadableEnvironmentRecords(meta).map(key=>key.slice(ENVIRONMENT_PREFIX.length)),total,environment,limit:ROOM_LIMIT_BYTES,nearLimit:total>=ROOM_LIMIT_BYTES*.8,wanted,missing,anomalies,
+ return {fxDiagnostic,invalid:unreadableEnvironmentRecords(meta).map(key=>key.slice(ENVIRONMENT_PREFIX.length)),total,environment,entries,limit:SCENE_ADVISORY_BYTES,nearLimit:total>=SCENE_ADVISORY_BYTES*.8,wanted,missing,anomalies,
   zones:zones.zones.length,enabledZones:zones.zones.filter(z=>z.enabled).length,maxZones:MAX_ZONES,segments:zones.zones.reduce((n,z)=>n+zoneCost(z),0),maxSegments:MAX_SCENE_SEGMENTS,
   zoneBytes:jsonBytes(meta[ZONE_SCENE_KEY]),maxZoneBytes:ZONE_BYTES,
   lights:lights.lights.length,enabledLights:lights.lights.filter(l=>l.enabled).length,maxLights:MAX_LIGHTS,lightBytes:jsonBytes(meta[LIGHT_SCENE_KEY]),maxLightBytes:LIGHT_BYTES,

@@ -10,7 +10,6 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {WEATHER_SCENE_KEY,emptyWeather,parseWeather,parseWeatherRecord,calendarWeather,manualWeather,type WeatherScene,type WeatherKind} from "./weatherSceneModel";
 import {ZONE_SCENE_KEY,emptyZones,parseZones,type ZoneScene} from "./zoneModel";
 import {scopeWeather,scopeWeatherSignature,toggleWeatherEffect,patchWeatherEffect,setScopedZoneWeather} from "./weatherScopeModel";
@@ -67,7 +66,6 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
    const self=follow?await OBR.player.getId():undefined;
    if(!current())throw Error("scope");
    const value=parseWeatherRecord(follow?{...parseWeather(metadata[WEATHER_SCENE_KEY]),auto:{owner:self}}:next??emptyWeather());if(!value)throw Error("invalidDraft");
-   if(jsonBytes({...metadata,[WEATHER_SCENE_KEY]:value})>=ROOM_LIMIT_BYTES)throw Error("quota");
    if(!equalCanonical(metadata[WEATHER_SCENE_KEY],value)){
     if(await OBR.player.getRole()!=="GM"||!current())throw Error("scope");
     if(!await commitEnvironmentScene({[WEATHER_SCENE_KEY]:metadata[WEATHER_SCENE_KEY]},{[WEATHER_SCENE_KEY]:value},current))throw Error("conflict");

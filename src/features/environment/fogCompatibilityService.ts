@@ -1,6 +1,5 @@
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{isWall,type Item} from "@owlbear-rodeo/sdk";
-import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {FOG_COMPAT_KEY,parseFogCompatibility,unknownFog,mergeById,type FogCompatibility,type FogIndicators} from "./fogCompatibilityModel";
 import {sharedWallSegments} from "./lightModel";
 export function nativeWalls(shared:Item[],local:Item[]){
@@ -28,7 +27,6 @@ export async function writeFogCompatibility(mode:FogCompatibility,current:()=>bo
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return false;
  const meta=await OBR.scene.getMetadata();if(!current())return false;
  if(parseFogCompatibility(meta[FOG_COMPAT_KEY])===mode)return true;
- if(jsonBytes({...meta,[FOG_COMPAT_KEY]:mode})>=ROOM_LIMIT_BYTES)return false;
  if(await OBR.player.getRole()!=="GM"||!current())return false;
  const fresh=await OBR.scene.getMetadata();
  if(!current()||fresh[FOG_COMPAT_KEY]!==meta[FOG_COMPAT_KEY])return false;

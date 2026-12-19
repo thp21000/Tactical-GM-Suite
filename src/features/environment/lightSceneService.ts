@@ -1,9 +1,9 @@
+import {jsonBytes} from "../../core/storage/roomBudget";
 import {shapeEmitter} from "./lightCarrierGeometry";
 import {ZONE_SCENE_KEY,parseZones,type ZoneScene} from "./zoneModel";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{isWall,type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
-import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import {nativeWallSegments} from "./fogCompatibilityService";
 import {LIGHT_SCENE_KEY,LIGHT_BYTES,parseLights,resolveLights,type LightScene} from "./lightModel";
 export async function writeLights(current:()=>boolean,change:(old:LightScene)=>LightScene|null):Promise<LightScene|null>{
@@ -16,7 +16,6 @@ export async function writeLights(current:()=>boolean,change:(old:LightScene)=>L
  if(await OBR.player.getRole()!=="GM"||!current())return null;
  const fresh=await OBR.scene.getMetadata();
  if(!current()||JSON.stringify(fresh[LIGHT_SCENE_KEY])!==JSON.stringify(raw))return null;
- if(jsonBytes({...fresh,[LIGHT_SCENE_KEY]:value})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
  return await commitEnvironmentScene({[LIGHT_SCENE_KEY]:raw},{[LIGHT_SCENE_KEY]:value},current,meta=>value.lights.every(l=>!l.zoneId||parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.id===l.zoneId)||parseLights(raw).lights.some(old=>old.id===l.id&&old.zoneId===l.zoneId)))?value:null;
 }
 export function isSupportedLightShape(item:Item){return item.type==="SHAPE"&&(item.layer==="DRAWING"||item.layer==="PROP")&&shapeEmitter(item)!==null;}

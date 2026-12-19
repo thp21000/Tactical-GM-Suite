@@ -1,4 +1,5 @@
-import {Activity,RefreshCw} from "lucide-react";
+import {Activity,RefreshCw,Trash2} from "lucide-react";
+import {pruneNeutralEnvironmentMetadata} from "./environmentSceneWrite";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
@@ -41,6 +42,15 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
   }catch{if(current())setStatus("error");}
   finally{if(ticket===epoch.current){lock.current=false;setBusy(false);}}
  };
+ const cleanup=async()=>{
+  if(lock.current||!data?.entries.some(x=>x.removable))return;
+  const ticket=++epoch.current,room=OBR.room.id,current=()=>ticket===epoch.current&&room===OBR.room.id;
+  lock.current=true;setBusy(true);setStatus("");
+  let removed=0,failed=false;
+  try{removed=await pruneNeutralEnvironmentMetadata(current);}catch(error){failed=true;console.warn("[TGM scene cleanup]",error);}
+  finally{if(current()){lock.current=false;setBusy(false);}}
+  if(current()){const refreshTicket=epoch.current+1;await refresh();if(room===OBR.room.id&&epoch.current===refreshTicket)setStatus(failed?"cleanupError":removed>0?"cleanupDone":"cleanupNone");}
+ };
  const fmt=(n:number)=>new Intl.NumberFormat(language).format(n);
  const pair=(n:number,max:number)=>fmt(n)+" / "+fmt(max);
  return <section className="core-ws-surface core-ws-section">
@@ -54,7 +64,7 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
   {data&&<>
    <small>{tr("snapshot")} : {new Date(stamp).toLocaleTimeString(language)}</small>
    <dl>
-    <dt>{tr("sceneBytes")}</dt><dd>{pair(data.total,data.limit)} B</dd>
+    <dt>{tr("sceneBytes")}</dt><dd>{fmt(data.total)} B</dd>
     <dt>{tr("environmentBytes")}</dt><dd>{fmt(data.environment)} B</dd>
     <dt>{tr("localEffects")}</dt><dd>{data.local?fmt(data.local.localWeather+data.local.localSolar+data.local.localFx):tr("unknown")}</dd>
     <dt>{tr("quality")}</dt><dd>{t("environment.render."+data.quality)} · {tr(data.paused?"paused":data.enabled?"enabled":"disabled")}</dd>
@@ -63,6 +73,13 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
    {data.missing.length>0&&<p role="status">{t("environment.recovery.missing")} : {data.missing.map(tag=>t("environment.recovery."+tag)).join(", ")}. {t("environment.recovery.missingHelp")}</p>}
    {data.invalid.length>0&&<p role="alert">{tr("invalidRecords")} : {data.invalid.map(key=>tr("record."+key)).join(", ")}. {tr("invalidHelp")}</p>}
    {data.nearLimit&&<p role="status">{tr("nearLimit")}</p>}
+   <EnvironmentDisclosure label={tr("metadataBreakdown")}>
+    <small>{tr("metadataBreakdownHelp")}</small>
+    <dl>{(["environment","suite","external"] as const).map(owner=><div key={owner}><dt>{tr("metadataOwner."+owner)}</dt><dd>{fmt(data.entries.filter(x=>x.owner===owner).reduce((n,x)=>n+x.bytes,0))} B</dd></div>)}</dl>
+    {data.entries.length===0?<small>{tr("metadataEmpty")}</small>:data.entries.map(entry=><div key={entry.key} className="env-item" style={{overflowWrap:"anywhere"}}><strong>{entry.key}</strong><small>{fmt(entry.bytes)} B · {tr("metadataOwner."+entry.owner)}{entry.removable?" · "+tr("metadataRemovable"):""}</small></div>)}
+    <button type="button" disabled={busy||!data.entries.some(x=>x.removable)} onClick={()=>void cleanup()}><Trash2 size={14}/>{tr("metadataCleanup")}</button>
+    <small>{tr("metadataCleanupHelp")}</small>
+   </EnvironmentDisclosure>
    <div className="env-item"><h3 className="env-subheading">{tr("fxHealth")}</h3><dl>
     <dt>{tr("fxFluidZones")}</dt><dd>{fmt(data.fxDiagnostic.fluidZones)}</dd>
     <dt>{tr("fxExpected")}</dt><dd>{tr(data.fxDiagnostic.expected?"yes":"no")}</dd>

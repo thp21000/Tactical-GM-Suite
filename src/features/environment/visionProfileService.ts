@@ -35,7 +35,6 @@ export async function writeRulesAmbient(mode:RulesAmbient,current:()=>boolean){
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return false;
  const meta=await OBR.scene.getMetadata();if(!current())return false;
  if(parseAmbient(meta[VISION_AMBIENT_KEY])===mode)return true;
- if(jsonBytes({...meta,[VISION_AMBIENT_KEY]:mode})>=ROOM_LIMIT_BYTES)throw Error("sceneQuota");
  if(await OBR.player.getRole()!=="GM"||!current())return false;
  const fresh=await OBR.scene.getMetadata();
  if(!current()||fresh[VISION_AMBIENT_KEY]!==meta[VISION_AMBIENT_KEY])return false;
