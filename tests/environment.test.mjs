@@ -3106,14 +3106,20 @@ test("weather scope edits preserve other effects and independent zone profiles",
  assert.equal(patchWeatherEffect(global,"rain",{intensity:5}).effects.snow.scale,125);
 });
 
-import {CLOCK_RATES,clockStep} from "../src/features/calendar/vendor/calendar/autoClockModel.ts";
+import {CLOCK_RATES,clockStep,clockMultiplier} from "../src/features/calendar/vendor/calendar/autoClockModel.ts";
 test("calendar clock rates accumulate fractional minutes and reject sleeping catch-up",()=>{
- for(const rate of CLOCK_RATES){
+ const expected=[0,1,1.25,1.5,1.75,1.9];
+ assert.deepEqual(CLOCK_RATES.map(clockMultiplier),expected);
+ for(const [index,rate] of CLOCK_RATES.entries()){
   let carry=0,minutes=0;
-  for(let i=0;i<600;i++){const next=clockStep(carry,1000,rate);carry=next.carry;minutes+=next.minutes;}
-  assert.equal(minutes,Math.floor(10*rate));
+  for(let i=0;i<3600;i++){const next=clockStep(carry,1000,rate);carry=next.carry;minutes+=next.minutes;}
+  assert.equal(minutes,Math.round(60*expected[index]));
   assert.ok(carry>=0&&carry<60000);
  }
+ assert.deepEqual(clockStep(0,48000,.75),{minutes:1,carry:0});
+ assert.deepEqual(clockStep(0,40000,.5),{minutes:1,carry:0});
+ assert.deepEqual(clockStep(59000,1000,0),{minutes:0,carry:0});
+ assert.deepEqual(clockStep(0,120000,.1),{minutes:3,carry:48000});
  assert.deepEqual(clockStep(59000,180000,1),{minutes:0,carry:0});
  assert.deepEqual(clockStep(59000,1000,1),{minutes:1,carry:0});
  const auto={...emptySolar(),mode:"auto",owner:"gm",clockRate:.25};
