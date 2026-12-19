@@ -253,3 +253,31 @@
 .env-preview-art[data-event=sandGust]{color:#fff0c8;background:radial-gradient(ellipse at 75% 15%,#f2c97b99,transparent 65%),linear-gradient(145deg,#b38a50,#684b39)}
 .env-preview-art[data-event=quietMist]{color:#e0e9f1;background:radial-gradient(ellipse at 48% 72%,#d1e4ee99,transparent 65%),linear-gradient(145deg,#607b89,#30414d)}
 .environment-ws .env-event-art[data-event=quietMist]::before,.environment-ws .env-event-art[data-event=spectralArrival]::before{background:repeating-linear-gradient(0deg,transparent 0 10px,#e6fff61c 13px 15px,transparent 20px 30px)}
+
+/* Phase 1C: weather cards use the shared, explicitly vertical preview layout. Static artwork until illustrated assets are provided. */
+.env-weather-art::before,.env-weather-art::after{inset:0;height:100%;clip-path:none;transform:none;background:radial-gradient(ellipse at 50% 8%,#ffffff22,transparent 65%)}
+.env-weather-art::after{inset:0;background:linear-gradient(0deg,#0005,transparent 50%)}
+.env-preview-art[data-weather=rain]{color:#d1eaff;background:linear-gradient(145deg,#537890,#24394c)}
+.env-weather-art[data-weather=rain]::before{background:repeating-linear-gradient(115deg,transparent 0 12px,#c3e9ff33 13px 15px,transparent 16px 23px)}
+.env-preview-art[data-weather=snow]{color:#f5fbff;background:linear-gradient(145deg,#869eb5,#3c536c)}
+.env-weather-art[data-weather=snow]::before,.env-weather-art[data-weather=hail]::before{background:radial-gradient(circle,#fff8 1.5px,transparent 2.5px) 2px 3px/18px 22px,radial-gradient(circle,#fff5 1px,transparent 2px) 9px 14px/23px 19px}
+.env-preview-art[data-weather=hail]{color:#e4f6ff;background:linear-gradient(145deg,#6e8799,#303e53)}
+.env-preview-art[data-weather=fog]{color:#e3eef1;background:linear-gradient(145deg,#8b9b9e,#42515c)}
+.env-weather-art[data-weather=fog]::before,.env-weather-art[data-weather=clouds]::before{background:radial-gradient(ellipse at 20% 65%,#f0fcff55,transparent 65%),radial-gradient(ellipse at 85% 30%,#e0ebee55,transparent 70%)}
+.env-preview-art[data-weather=sand]{color:#fff1cf;background:linear-gradient(145deg,#b38a50,#694b38)}
+.env-weather-art[data-weather=sand]::before,.env-weather-art[data-weather=wind]::before{background:repeating-linear-gradient(155deg,transparent 0 17px,#fff3 18px 19px,transparent 20px 34px)}
+.env-preview-art[data-weather=wind]{color:#e5f6ed;background:linear-gradient(145deg,#658d88,#28434b)}
+.env-preview-art[data-weather=embers]{color:#ffd2a1;background:radial-gradient(ellipse at 50% 90%,#b85635,#352730 75%)}
+.env-weather-art[data-weather=embers]::before{background:radial-gradient(circle,#ffae66aa 1.5px,transparent 3px) 2px 1px/25px 22px,radial-gradient(circle,#ffcda66a 1px,transparent 2px) 12px 9px/19px 25px}
+.env-preview-art[data-weather=leaves]{color:#f3e0af;background:linear-gradient(145deg,#927f45,#394b35)}
+.env-preview-art[data-weather=fireflies]{color:#eeffb8;background:radial-gradient(ellipse at 65% 30%,#627e4a,#1e3636 75%)}
+.env-weather-art[data-weather=fireflies]::before,.env-weather-art[data-weather=stars]::before{background:radial-gradient(circle,#f4ffcd99 1px,transparent 3px) 3px 4px/22px 26px,radial-gradient(circle,#f4ffcd66 1px,transparent 2px) 12px 9px/31px 19px}
+.env-preview-art[data-weather=clouds]{color:#f0f3f5;background:linear-gradient(145deg,#8c9cae,#465467)}
+.env-preview-art[data-weather=sunrays]{color:#fff6bc;background:radial-gradient(ellipse at 75% 0%,#d6a957,#537c92 80%)}
+.env-weather-art[data-weather=sunrays]::before{background:conic-gradient(from 130deg at 75% 0%,transparent 0deg,#fff1 10deg,#fff5 19deg,transparent 26deg,transparent 42deg,#fff4 50deg,transparent 60deg)}
+.env-preview-art[data-weather=stars]{color:#e9e9ff;background:linear-gradient(145deg,#514c85,#171d3a)}
+.env-preview-art[data-weather=bubbles]{color:#d1f6ff;background:linear-gradient(145deg,#408d9f,#173b56)}
+.env-weather-art[data-weather=bubbles]::before{background:radial-gradient(circle,transparent 4px,#c8f5ff55 5px,transparent 6px) 4px 5px/24px 28px}
+.env-weather-level-track{display:block;width:85%;height:4px;overflow:hidden;border-radius:4px;background:var(--tgm-obr-border)}
+.env-weather-level-track>span{display:block;height:100%;background:var(--tgm-obr-accent);border-radius:4px}
+.env-weather-editor-panel{min-width:0;scroll-margin-block:8px}
