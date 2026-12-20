@@ -3202,7 +3202,7 @@ test("manual and contextual ambiences preserve solar clock and cycle, even with 
  assert.deepEqual(applyAmbience(legacy,"gm",false,emptyZones(),undefined,defaultAmbienceParts(),base).solar,base);
 });
 
-import {PREVIEW_BRIEFS,PREVIEW_STYLE,previewAssetKey} from "../src/features/environment/environmentPreviewCatalog.ts";
+import {PREVIEW_BRIEFS,PREVIEW_STYLE,PREVIEW_FAMILY_STYLE,previewAssetKey,previewPrompt} from "../src/features/environment/environmentPreviewCatalog.ts";
 import {WEATHER_KINDS as PREVIEW_WEATHER_KINDS} from "../src/features/environment/weatherSceneModel.ts";
 test("artwork briefs cover every built-in card and use stable safe paths",()=>{
  const catalog={weather:PREVIEW_WEATHER_KINDS,event:EVENT_PRESETS.map(p=>p.id),ambience:BUILTIN_AMBIENCES.map(p=>p.id)};
@@ -3215,4 +3215,20 @@ test("artwork briefs cover every built-in card and use stable safe paths",()=>{
  assert.equal(previewAssetKey("event","__proto__"),null);
  assert.equal(previewAssetKey("missing","rain"),null);
  assert.ok(PREVIEW_STYLE.includes("4:3"));
+});
+
+test("production prompts combine universal art direction and exact card briefs",()=>{
+ for(const [collection,briefs] of Object.entries(PREVIEW_BRIEFS)){
+  for(const [id,brief] of Object.entries(briefs)){
+   const prompt=previewPrompt(collection,id);
+   assert.equal(prompt,[PREVIEW_STYLE,PREVIEW_FAMILY_STYLE[collection],brief].join("\n\n"));
+   assert.ok(prompt.includes("Genre-neutral"));
+   assert.ok(prompt.includes("science-fiction"));
+   assert.ok(prompt.includes("4:3"));
+   assert.ok(prompt.includes("never implies a change of in-game time"));
+  }
+ }
+ assert.equal(previewPrompt("weather","unknown"),null);
+ assert.equal(previewPrompt("ambience","__proto__"),null);
+ assert.equal(previewPrompt("missing","rain"),null);
 });
