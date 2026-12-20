@@ -3540,3 +3540,55 @@ test("visual light presets are valid and preserve mechanical rule ranges and car
  assert.match(lightShader(resolved).apply,/dayGlow\*0\.34/);
  const protectedCode=protectedLightingShader(emptyZones(),resolved);assert.match(protectedCode,/lightFalloff/);assert.doesNotMatch(protectedCode,/scene\.eval|uniform shader|dayGlow/);
 });
+
+import {createSnapshotMemo} from "../src/features/environment/environmentRenderQueue.ts";
+import {createWeatherMaskPlan,localWeatherMask as uncachedLocalMask} from "../src/features/environment/zoneMasks.ts";
+import {weatherNeedsTransition} from "../src/features/environment/weatherRenderFrame.ts";
+import {createFxRenderProjection} from "../src/features/environment/environmentFxRenderProjection.ts";
+test("snapshot memo reuses exact inputs, invalidates on geometry or scene changes and retains one entry",()=>{
+ const memo=createSnapshotMemo(),items=[],grid={dpi:100};let calls=0;
+ const build=()=>++calls;
+ assert.equal(memo.get(["scene1",items,grid],build),1);
+ assert.equal(memo.get(["scene1",items,grid],build),1);
+ assert.equal(memo.get(["scene1",[],grid],build),2);
+ assert.equal(memo.get(["scene1",items,grid],build),3);
+ assert.equal(memo.get(["scene2",items,grid],build),4);
+ memo.clear();assert.equal(memo.get(["scene2",items,grid],build),5);
+});
+test("shared weather mask plan preserves global and local masking",()=>{
+ let zones=createZone(emptyZones(),"a","A",{k:"rect",x:0,y:0,w:40,h:60});
+ zones=createZone(zones,"b","B",{k:"circle",x:20,y:20,r:10});
+ zones.zones[0].weather="rain";zones.zones[1].weather="fog";
+ const plan=createWeatherMaskPlan(zones);
+ assert.equal(plan.global,weatherMask(zones));
+ assert.equal(plan.local([0]),weatherMask(zones,"rain"));
+ assert.equal(plan.local([1]),weatherMask(zones,"fog"));
+ assert.equal(plan.local([0,1]),uncachedLocalMask(zones,[0,1]));
+ assert.match(plan.local([]),/return clamp\(0\.0, 0\.0, 1\.0\)/);
+ assert.equal(createWeatherMaskPlan(emptyZones()).global,weatherMask(emptyZones()));
+});
+test("weather transitions run only when the visual envelope changes",()=>{
+ const rain=weatherFrame({v:1,kinds:["rain"],intensity:60});
+ const color=weatherFrame({v:1,kinds:["rain"],intensity:60,effects:{rain:{color:"#abcdee",direction:110,scale:130,opacity:50}}});
+ assert.equal(weatherNeedsTransition(rain,color),false);
+ assert.equal(weatherNeedsTransition(rain,weatherFrame({v:1,kinds:["rain"],intensity:65})),true);
+ assert.equal(weatherNeedsTransition(rain,[]),true);
+ assert.equal(weatherNeedsTransition(rain,weatherFrame({v:1,kinds:["snow"],intensity:60})),true);
+ assert.equal(weatherNeedsTransition(rain,[{...rain[0],opacity:.5}]),true);
+});
+test("FX render projection reuses geometry across event ticks but responds to weather and context expiry",()=>{
+ const zones=createZone(emptyZones(),"pool","Pool",{k:"rect",x:0,y:0,w:100,h:100});
+ zones.zones[0].fx={...defaultZoneFx(),fluid:"water",weatherResponse:100};
+ const config={v:1,owner:"gm",revision:"r",slots:{combat:"builtin-forestRain"}};
+ const visual=chooseContext(config,{combat:true,boss:false,introUntil:0,victoryUntil:0,combatEndUntil:0,tavern:false},BUILTIN_AMBIENCES,1000).visual;
+ const event={v:1,id:"e",start:1000,kind:"mist",duration:20,intensity:50};
+ const meta={[ZONE_SCENE_KEY]:zones,[WEATHER_SCENE_KEY]:emptyWeather(),[FX_EVENT_KEY]:event,[CONTEXT_CONFIG_KEY]:config,[CONTEXT_ACTIVE_KEY]:{v:1,owner:"gm",revision:"r",slot:"combat",expiresAt:30000,...visual}};
+ const projection=createFxRenderProjection(),a=projection.read(meta,1000),b=projection.read(meta,1500);
+ assert.equal(a.zones,b.zones);assert.equal(a.event,b.event);assert.equal(a.key,b.key);assert.equal(a.follows,true);
+ const expired=projection.read(meta,30000);assert.notEqual(expired.zones,a.zones);assert.notEqual(expired.key,a.key);
+ const renewed=projection.read({...meta,[CONTEXT_ACTIVE_KEY]:{...meta[CONTEXT_ACTIVE_KEY],expiresAt:40000}},31000);
+ assert.notEqual(renewed.key,expired.key);
+ const moved={...zones,zones:zones.zones.map(z=>({...z,shape:{...z.shape,x:10}}))};
+ assert.notEqual(projection.read({...meta,[ZONE_SCENE_KEY]:moved},1000).key,a.key);
+ projection.clear();assert.notEqual(projection.read(meta,1000).zones,a.zones);
+});

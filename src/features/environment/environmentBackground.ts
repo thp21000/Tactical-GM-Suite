@@ -8,7 +8,7 @@ import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEven
 import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,qualityOf} from "./weatherSceneModel";
 import {ZONE_SCENE_KEY} from "./zoneModel";
 import {CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
-import {blendWeatherFrames,type WeatherRenderFrame} from "./weatherRenderFrame";
+import {blendWeatherFrames,weatherNeedsTransition,type WeatherRenderFrame} from "./weatherRenderFrame";
 import {createContextExpiry} from "./contextAmbienceService";
 import {createRenderQueue,createRenderRecovery} from "./environmentRenderQueue";
 import {renderEnvironment,weatherZoneKey} from "./environmentRenderInputs";
@@ -39,7 +39,7 @@ export function setupEnvironmentBackground(){
    const {reconcileWeather}=await import("./environmentWeatherRenderer");if(!current())return;
    signature="";
    const scope=JSON.stringify([scene,room,q,dpi,weatherZoneKey(zones)]),previous=frameScope===scope?frame:null;
-   if(previous&&q!=="off"&&JSON.stringify(previous)!==JSON.stringify(target)){
+   if(previous&&q!=="off"&&weatherNeedsTransition(previous,target)){
     for(let step=1;step<=6;step++){
      if(!current())return;
      const intermediate=blendWeatherFrames(previous,target,step/6);

@@ -15,7 +15,7 @@ import {resolveSceneLights,lightingItemSignature} from "./lightSceneService";
 import {FOG_COMPAT_KEY,parseFogCompatibility,protectFog} from "./fogCompatibilityModel";
 import {readFogItems,readFogFilled,fogIndicators,localFogSignature} from "./fogCompatibilityService";
 import {createContextExpiry} from "./contextAmbienceService";
-import {createRenderQueue,createRenderRecovery} from "./environmentRenderQueue";
+import {createRenderQueue,createRenderRecovery,createSnapshotMemo} from "./environmentRenderQueue";
 import {zoneColorKey,colorZones} from "./zoneColorGrade";
 import {activeColorGrade,blendColorGrade,colorTransitionMs,type ColorGrade} from "./colorGradeModel";
 import {renderEnvironment,gradeKey,solarZoneKey} from "./environmentRenderInputs";
@@ -28,6 +28,7 @@ export function setupEnvironmentSolarBackground(){
   let epoch=0,seen="",renderSeen="",rawRenderSeen="",itemSeen="",localSeen="",sharedFogSeen="",signature="",frame:SolarGrade|null=null,frameScope="";
   let colorFrame:ColorGrade|null=null;
   let lightState:LightScene=emptyLights();
+  const lightMemo=createSnapshotMemo<ReturnType<typeof resolveSceneLights>["sources"]>();
   let sceneMeta:Metadata|null=null,shared:Item[]|null=null,local:Item[]|null=null,filled:boolean|null=null,grid:{dpi:number;raw:string}|null=null;
   let syncRequest=0,syncTimer:ReturnType<typeof setTimeout>|undefined,syncQueue=Promise.resolve();
   const requested=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
@@ -57,9 +58,14 @@ export function setupEnvironmentSolarBackground(){
     enabled=signals.known;
     if(enabled&&lightState.lights.some(l=>l.enabled&&l.intensity>0)){
      if(!grid){const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return;grid??={dpi,raw:scale.raw};}
-     lights=resolveSceneLights(lightState,shared??[],grid.dpi,grid.raw,local,zones).sources.map(l=>animate?l:{...l,animation:"steady" as const});
+     const currentGrid=grid,currentShared=shared,currentLocal=local;
+     // Exact scene/item/fog snapshots and grid revision participate in the key.
+     // Never reuse a previous scene or a prior wall/visibility snapshot.
+     const clipKey=JSON.stringify(zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]));
+     lights=lightMemo.get([scope,JSON.stringify(lightState),currentShared,currentLocal,currentGrid,clipKey,animate],()=>resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,zones).sources.map(l=>animate?l:{...l,animation:"steady" as const}));
     }
    }
+   if(!enabled||!lightState.lights.some(l=>l.enabled&&l.intensity>0))lightMemo.clear();
    if(enabled&&!protectedMode&&heatWanted&&!grid){
     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return;grid??={dpi,raw:scale.raw};
    }
@@ -97,8 +103,8 @@ export function setupEnvironmentSolarBackground(){
    if(current()){signature=next;if(!wanted||enabled)recovery.reset();}
    }catch(error){if(current()){signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);if(current())recovery.fail();}throw error;}
   },error=>{renderTelemetry.increment("solar","errors");signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);});
-  const recovery=createRenderRecovery(()=>{renderTelemetry.increment("solar","retries");sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";queue.schedule();});
-  watchRenderRefresh(()=>{renderTelemetry.increment("solar","refreshes");recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
+  const recovery=createRenderRecovery(()=>{lightMemo.clear();renderTelemetry.increment("solar","retries");sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";queue.schedule();});
+  watchRenderRefresh(()=>{lightMemo.clear();renderTelemetry.increment("solar","refreshes");recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
   const render=()=>queue.schedule();
   const sync=()=>{
    const ticket=++syncRequest;if(syncTimer!==undefined)clearTimeout(syncTimer);
@@ -122,7 +128,7 @@ export function setupEnvironmentSolarBackground(){
   };
 
   const expiry=createContextExpiry(render);
-  subscribeSceneReady(()=>{recovery.reset();queue.invalidate();expiry.clear();epoch++;seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
+  subscribeSceneReady(()=>{recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
   let fogMode:string|undefined;
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
@@ -147,7 +153,7 @@ export function setupEnvironmentSolarBackground(){
   OBR.scene.fog.onChange(()=>{filled=null;if(requested())queue.schedule(true);});
   OBR.scene.grid.onChange(()=>{grid=null;if(requested())queue.schedule(true);});
   let role:string|undefined;
-  subscribePlayerChange(player=>{if(player.role!==role){role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;filled=null;grid=null;queue.schedule(true);sync();}});
+  subscribePlayerChange(player=>{if(player.role!==role){lightMemo.clear();role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;filled=null;grid=null;queue.schedule(true);sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});
   window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=requested(),q=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));if(next!==wasRequested||q!==qualitySeen){wasRequested=next;qualitySeen=q;recovery.reset();queue.schedule(true);}sync();}});
   watchMotion(()=>queue.schedule(true));render();sync();

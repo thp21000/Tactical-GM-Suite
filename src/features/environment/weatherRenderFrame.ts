@@ -36,3 +36,12 @@ export function blendWeatherFrames(from:WeatherRenderFrame,to:WeatherRenderFrame
  const changing=t<.5?from.filter(x=>!next.has(x.kind)).map(x=>({...x,opacity:x.opacity*(1-t*2)})):to.filter(x=>!old.has(x.kind)).map(x=>({...x,opacity:x.opacity*(t*2-1)}));
  return [...shared,...changing].filter(x=>x.opacity>.001);
 }
+
+// Settings, color, direction and style already take effect on the first
+// reconciliation. Only changing layer membership/intensity/opacity needs
+// the six-step envelope; don't repeat identical SDK reads for slider edits.
+export function weatherNeedsTransition(from:WeatherRenderFrame,to:WeatherRenderFrame){
+ if(from.length!==to.length)return true;
+ const previous=new Map(from.map(l=>[l.kind,l]));
+ return to.some(l=>{const old=previous.get(l.kind);return !old||old.intensity!==l.intensity||old.opacity!==l.opacity;});
+}

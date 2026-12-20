@@ -9,11 +9,10 @@ import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,qualityOf} from "./weatherSceneModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones} from "./zoneModel";
-import {fxZoneKey} from "./environmentRenderInputs";
-import {effectiveEnvironment,CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
+import {createFxRenderProjection} from "./environmentFxRenderProjection";
+import {CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
 import {createContextExpiry} from "./contextAmbienceService";
-import {weatherDrivenZones} from "./fluidWeatherModel";
-import {FX_EVENT_KEY,parseEvent,eventPlayback,futureEventDelay,nextFxEventDelay} from "./environmentFxModel";
+import {FX_EVENT_KEY,eventPlayback,futureEventDelay,nextFxEventDelay} from "./environmentFxModel";
 let initialized=false;
 export function setupEnvironmentFxBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
@@ -23,7 +22,8 @@ export function setupEnvironmentFxBackground(){
   let zoneSeen:string|undefined,zoneFollows=false;
   const metadata=createRenderInputCache<Metadata>(),grid=createRenderInputCache<number>();
   let cacheRoom=OBR.room.id;
-  const clearInputs=()=>{metadata.clear();grid.clear();};
+  const projection=createFxRenderProjection();
+  const clearInputs=()=>{metadata.clear();grid.clear();projection.clear();};
   const preferenceKey=()=>JSON.stringify([readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion()]);
   let preferencesSeen=preferenceKey();
   let tick:ReturnType<typeof setTimeout>|undefined;
@@ -42,14 +42,12 @@ export function setupEnvironmentFxBackground(){
     const quality=renderPolicy(readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off",isPaused(meta),false).fx;
     const reduced=reducedMotion();
     const now=Date.now();
-    const baseZones=parseZones(meta[ZONE_SCENE_KEY]),event=parseEvent(meta[FX_EVENT_KEY]);
-    const follows=baseZones.zones.some(z=>z.enabled&&z.fx?.weatherResponse);
-    const zones=follows?weatherDrivenZones(baseZones,effectiveEnvironment(meta,now).weather):baseZones;
+    const {zones,event,follows,key:zoneKey}=projection.read(meta,now);
     if(follows&&quality!=="off")expiry.update(meta);else expiry.clear();
     const phase=eventPlayback(event,now),active=quality!=="off"&&!reduced&&phase.active?phase.event:null;
     const dpi=Number.isFinite(rawDpi)&&rawDpi>0?rawDpi:150;
     const eventZone=active?.zoneId?zones.zones.find(z=>z.id===active.zoneId&&z.enabled):undefined;
-    const next=JSON.stringify([scene,room,quality,quality==="off"?null:[fxZoneKey(zones),active,eventZone?[eventZone.shape,eventZone.operations??[],eventZone.feather]:null,active?phase.alpha:0,dpi,reduced]]);
+    const next=JSON.stringify([scene,room,quality,quality==="off"?null:[zoneKey,active,eventZone?[eventZone.shape,eventZone.operations??[],eventZone.feather]:null,active?phase.alpha:0,dpi,reduced]]);
     const force=forceRevision!==appliedForce,requestedForce=forceRevision;
     if(next!==signature||force){
      const {reconcileFx}=await import("./environmentFxRenderer");if(!current())return;

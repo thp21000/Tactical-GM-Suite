@@ -6,20 +6,23 @@ import {tintOf} from "./weatherEffectSettings";
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
 import {defaultEffect,optionsOf} from "./vendor/tempest/state";
 import {weatherSksl,NATURAL_TINTS,SHAPE_TINTS} from "./vendor/tempest/render/shaders";
-import {weatherMask,localWeatherMask} from "./zoneMasks";
+import {createWeatherMaskPlan} from "./zoneMasks";
 import type {ZoneScene} from "./zoneModel";
 import type {WeatherQuality} from "./weatherSceneModel";
 import type {WeatherLayer,WeatherRenderFrame} from "./weatherRenderFrame";
-import {boundedMemo} from "./environmentRenderQueue";
+import {boundedMemo,createSnapshotMemo} from "./environmentRenderQueue";
 import {weatherMaskGeometryKey} from "./environmentRenderInputs";
 const shaderMemo=boundedMemo<string>(24);
+const maskMemo=boundedMemo<ReturnType<typeof createWeatherMaskPlan>>(4);
+const zoneGroupsMemo=createSnapshotMemo<ReturnType<typeof localWeatherGroups>>();
 const OWNER="fr.quentin.tactical-gm-suite/environment/localWeather";
 
 
 export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQuality,dpi:number,zones:ZoneScene,current:()=>boolean){
  renderTelemetry.increment("weather","reconciles");
- const localLayers:(WeatherLayer&{local:boolean;indices:number[];group:number})[]=localWeatherGroups(zones.zones).map((g,group)=>({...g.layer,local:true,indices:g.indices,group}));
- const inputs=[...frame.map(layer=>({...layer,local:false,indices:[] as number[],group:-1})),...localLayers];
+ const localLayers:(WeatherLayer&{local:boolean;indices:number[];group:number})[]=quality==="off"?[]:zoneGroupsMemo.get([zones],()=>localWeatherGroups(zones.zones)).map((g,group)=>({...g.layer,local:true,indices:g.indices,group}));
+ const inputs=quality==="off"?[]:[...frame.map(layer=>({...layer,local:false,indices:[] as number[],group:-1})),...localLayers];
+ const geometry=inputs.length?weatherMaskGeometryKey(zones):"";
  // Heat is drawn by the existing solar post-process, never by a competing viewport pass.
  const wanted=quality==="off"?[]:inputs.filter(layer=>layer.kind!=="heat").map(layer=>{
   const kind=layer.kind;
@@ -37,7 +40,7 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
    ...(shape==="confetti"?[{name:"multi",value:settings?.color?0:1}]:[])
   ];
   const signature=JSON.stringify([kind,layer.group,quality==="low",shape,cartoon,turbulence>0,patches>0]);
-  const sksl=shaderMemo(JSON.stringify([signature,weatherMaskGeometryKey(zones),layer.indices]),()=>weatherSksl(kind,layer.local?localWeatherMask(zones,layer.indices):weatherMask(zones),{low:quality==="low",shape,cartoon,turbulent:turbulence>0,patchy:patches>0}));
+  const sksl=shaderMemo(JSON.stringify([signature,geometry,layer.indices]),()=>{const mask=maskMemo(geometry,()=>createWeatherMaskPlan(zones));return weatherSksl(kind,layer.local?mask.local(layer.indices):mask.global,{low:quality==="low",shape,cartoon,turbulent:turbulence>0,patchy:patches>0});});
   return {kind,shape:signature,sksl,uniforms};
  });
  if(!current())return;
@@ -45,8 +48,10 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localWeather"));
  if(!current())return;
  const keep=new Set<string>(),add:ReturnType<ReturnType<typeof buildEffect>["build"]>[]=[],updates=new Map<string,Uniform[]>();
+ const byShape=new Map<string,typeof items>();
+ for(const item of items){const key=item.metadata[OWNER];if(typeof key!=="string"||!isEffect(item)||item.layer!=="DRAWING"||item.effectType!=="VIEWPORT"||!item.visible)continue;const list=byShape.get(key);if(list)list.push(item);else byShape.set(key,[item]);}
  for(const plan of wanted){
-  const found=items.find(item=>isEffect(item)&&item.metadata[OWNER]===plan.shape&&item.sksl===plan.sksl&&item.layer==="DRAWING");
+  const found=byShape.get(plan.shape)?.find(item=>!keep.has(item.id)&&isEffect(item)&&item.sksl===plan.sksl);
   if(found&&isEffect(found)){
    keep.add(found.id);
    if(JSON.stringify(found.uniforms)!==JSON.stringify(plan.uniforms))updates.set(found.id,plan.uniforms);

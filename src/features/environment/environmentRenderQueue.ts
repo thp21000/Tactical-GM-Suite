@@ -82,3 +82,16 @@ export function createRenderInputCache<T>(){
   }
  };
 }
+
+// A single immutable input snapshot. Scalar keys are compared by value and
+// object keys by identity. No stale fallback read or unbounded cache.
+export function createSnapshotMemo<T>(){
+ let entry:{keys:readonly unknown[];value:T}|undefined;
+ return {
+  get(keys:readonly unknown[],build:()=>T):T{
+   if(entry&&entry.keys.length===keys.length&&keys.every((key,i)=>Object.is(key,entry!.keys[i])))return entry.value;
+   const value=build();entry={keys:[...keys],value};return value;
+  },
+  clear(){entry=undefined;}
+ };
+}

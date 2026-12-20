@@ -17,12 +17,16 @@ export function weatherMask(state:ZoneScene,local?:"rain"|"snow"|"fog"){
  const expression=local?terms.length?terms.map(s=>"("+s+")").join(" + "):"0.0":base;
  return code+"\nfloat mask(vec2 p) { return clamp("+expression+", 0.0, 1.0); }";
 }
-export function localWeatherMask(state:ZoneScene,indices:readonly number[]){
- const zones=state.zones.filter(z=>z.enabled&&z.weather!=="inherit");
- const {code,weights}=partition(zones);
- const terms=weights.filter((_,i)=>indices.includes(i)).map(w=>"("+w+")");
- return code+"\nfloat mask(vec2 p) { return clamp("+(terms.join(" + ")||"0.0")+", 0.0, 1.0); }";
+// Build the expensive polygon/brush code once for all weather layers.
+export function createWeatherMaskPlan(state:ZoneScene){
+ const {code,base,weights}=partition(state.zones.filter(z=>z.enabled&&z.weather!=="inherit"));
+ const wrap=(expression:string)=>code+"\nfloat mask(vec2 p) { return clamp("+expression+", 0.0, 1.0); }";
+ return {global:wrap(base),local(indices:readonly number[]){
+  const terms=weights.filter((_,i)=>indices.includes(i)).map(w=>"("+w+")");
+  return wrap(terms.join(" + ")||"0.0");
+ }};
 }
+export function localWeatherMask(state:ZoneScene,indices:readonly number[]){return createWeatherMaskPlan(state).local(indices);}
 export const hasLocalWeather=(state:ZoneScene,kind:string)=>state.zones.some(z=>z.enabled&&z.weather===kind);
 export function lightMasks(state:ZoneScene){
  const zones=state.zones.filter(z=>z.enabled&&z.light!=="inherit");
