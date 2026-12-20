@@ -1,3 +1,4 @@
+import type {HeatPlan} from "./heatWeatherModel";
 import {renderTelemetry} from "./renderTelemetry";
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
@@ -14,7 +15,7 @@ import {zoneColorPlan,zoneColorGeometryKey,colorZones,zoneColorUniforms} from ".
 import {solarZoneKey,lightGeometryKey} from "./environmentRenderInputs";
 const shaderMemo=boundedMemo<string>(8);
 const OWNER="fr.quentin.tactical-gm-suite/environment/localSolar";
-export function zoneSolarShader(zones:ZoneScene,lights:ResolvedLight[]=[],color=false){
+export function zoneSolarShader(zones:ZoneScene,lights:ResolvedLight[]=[],color=false,heat?:HeatPlan|null){
  const {zones:active,code,weights}=lightMasks(zones);
  const lighting=lightShader(lights),localColor=zoneColorPlan(zones);
  const overrides=active.map((z,i)=>{
@@ -30,10 +31,13 @@ uniform vec3 sun_tint;
 uniform float sun_sat;
 ${color?"uniform vec4 colorControls;\nuniform vec3 colorTint;\nuniform float colorVignette;\nuniform vec2 colorDetail;\nuniform vec3 colorExtra;\nuniform vec2 size;":""}
 ${lighting.declarations}
+${heat&&!lights.length?"uniform float time;":""}
+${heat?.declarations??""}
 ${localColor.declarations}
 ${MASK_HELPERS}
 ${code}
 ${lighting.functions}
+${heat?.functions??""}
 ${localColor.masks}
 ${color||localColor.active?COLOR_GRADE_HELPER:""}
 ${color?COLOR_GRADE_SHADER:""}
@@ -42,7 +46,9 @@ vec3 grade(vec3 rgb, float bright, vec3 tint, float sat) {
 }
 half4 main(float2 coord) {
  vec2 screen = (vec3(coord,1.0)*view).xy;
- half4 base = scene.eval(screen);
+ ${heat?.apply??""}
+ ${heat?"vec2 heatDelta=(vec3(heatCoord,1.0)*view).xy-screen; heatDelta*=min(1.0,6.0/max(length(heatDelta),0.001));":""}
+ half4 base = scene.eval(${heat?"screen+heatDelta":"screen"});
  if (base.a <= 0.0) return base;
  vec3 rgb = vec3(base.rgb)/float(base.a);
  vec3 graded=vec3(0.0);
@@ -56,12 +62,14 @@ ${overrides}
  return half4(half3(clamp(graded,0.0,1.0))*base.a,base.a);
 }`;
 }
-export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,lights:ResolvedLight[],enabled:boolean,current:()=>boolean,protectedMode=false,colorGrade?:ColorGrade){
+export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,lights:ResolvedLight[],enabled:boolean,current:()=>boolean,protectedMode=false,colorGrade?:ColorGrade,heat?:HeatPlan|null){
  renderTelemetry.increment("solar","reconciles");
  if(!current())return;
  const color=activeColorGrade(colorGrade,protectedMode);
- const active=enabled&&(colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
- const shader=active?shaderMemo(JSON.stringify([protectedMode,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode)]),()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color)):"";
+ // The protected path can never sample a displaced pixel or restore fog.
+ const activeHeat=protectedMode?null:heat;
+ const active=enabled&&(!!activeHeat||colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
+ const shader=active?shaderMemo(JSON.stringify([protectedMode,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode),activeHeat?.key??null]),()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color,activeHeat)):"";
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
  renderTelemetry.increment("solar","reads");
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
@@ -70,7 +78,7 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  if(remove.length)await (renderTelemetry.increment("solar","deletes"), OBR.scene.local.deleteItems(remove));
  if(!current()||!active)return;
  const g=grade??neutralSolarGrade();
- const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniformValues(lights),...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode)];
+ const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniformValues(lights),...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode),...(activeHeat?.uniforms??[])];
  if(existing&&isEffect(existing)){
   if(JSON.stringify(existing.uniforms)!==JSON.stringify(uniforms))await (renderTelemetry.increment("solar","updates"), OBR.scene.local.updateItems([existing.id],items=>{for(const item of items)if(isEffect(item))item.uniforms=uniforms;}));
  }else await (renderTelemetry.increment("solar","adds"), OBR.scene.local.addItems([buildEffect().effectType("VIEWPORT").sksl(shader).position({x:0,y:0}).uniforms(uniforms).layer(layer).blendMode("SRC_OVER").locked(true).disableHit(true).metadata({[OWNER]:true}).build()]));

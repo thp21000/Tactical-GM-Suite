@@ -1,3 +1,4 @@
+import {heatWeatherKey} from "./heatWeatherModel.ts";
 import type {ZoneScene} from "./zoneModel.ts";
 import type {ResolvedLight} from "./lightModel.ts";
 import type {SolarGrade} from "./solarModel.ts";
@@ -19,5 +20,5 @@ export function renderEnvironment(meta:Record<string,unknown>,now=Date.now()){
  const zones=parseZones(meta[ZONE_SCENE_KEY]);
  const frame=weatherFrame(weather);
  const grade=solar.mode==="off"?null:solar.mode==="manual"?deriveSolar(solar):solar.grade??null;
- return {zones,frame,grade,colorGrade:solar.colorGrade,weatherKey:JSON.stringify([frame,weatherZoneKey(zones)]),solarKey:JSON.stringify([gradeKey(grade),solar.colorGrade??null,solarZoneKey(zones),zoneColorKey(zones)])};
+ return {zones,frame,grade,colorGrade:solar.colorGrade,weatherKey:JSON.stringify([frame,weatherZoneKey(zones)]),solarKey:JSON.stringify([gradeKey(grade),solar.colorGrade??null,solarZoneKey(zones),zoneColorKey(zones),heatWeatherKey(frame,zones)])};
 }

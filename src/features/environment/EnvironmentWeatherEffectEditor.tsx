@@ -16,21 +16,23 @@ export function EnvironmentWeatherEffectEditor({kind,settings={},intensity,disab
   <div className="env-item-heading"><strong><WeatherGlyph kind={kind} size={16}/>{t("environment.render.kind."+kind)}</strong></div>
   <label><input disabled={disabled} type="checkbox" checked={settings.enabled!==false} onChange={e=>patch({enabled:e.target.checked})}/>{tr("enabled")}</label>
 
-   {slider("direction",settings.direction??base.direction,0,359,1,"°")}
-   {slider("speed",settings.speed??Math.round(base.speed*100),25,300,5,"x")}
+   {kind!=="lightning"&&slider("direction",settings.direction??base.direction,0,359,1,"°")}
+   {kind!=="lightning"&&slider("speed",settings.speed??Math.round(base.speed*100),25,300,5,"x")}
    {slider("intensity",settings.intensity??intensity)}
-   {slider("scale",settings.scale??Math.round(base.scale*100),25,400,5,"x")}
-   <label>{tr("color")}<input type="color" disabled={disabled} value={settings.color??natural} onChange={e=>patch({color:e.target.value})}/></label>
-   <button type="button" disabled={disabled||settings.color===undefined} onClick={()=>{const {color,...rest}=settings;onChange(rest);}}>{tr("naturalColor")}</button>
+   {kind!=="lightning"&&slider("scale",settings.scale??Math.round(base.scale*100),25,400,5,"x")}
+   {kind!=="heat"&&<><label>{tr("color")}<input type="color" disabled={disabled} value={settings.color??natural} onChange={e=>patch({color:e.target.value})}/></label>
+   <button type="button" disabled={disabled||settings.color===undefined} onClick={()=>{const {color,...rest}=settings;onChange(rest);}}>{tr("naturalColor")}</button></>}
+   {kind==="heat"&&<small>{tr("heatSafety")}</small>}
+   {kind==="lightning"&&<small>{tr("lightningSafety")}</small>}
    {kind==="leaves"&&<label>{tr("shape")}<select disabled={disabled} value={settings.shape??"leaf"} onChange={e=>patch({shape:e.target.value as EffectSettings["shape"]})}>{LEAF_FORMS.map(s=><option key={s} value={s}>{tr(s)}</option>)}</select></label>}
    {slider("opacity",settings.opacity??Math.round(base.opacity*100))}
    {EFFECT_OPTIONS[kind].map(k=><label key={k}>{tr(k)} · {settings.options?.[k]??Math.round((base.options[k]??0)*100)}%<input disabled={disabled} type="range" min={0} max={100} step={5} value={settings.options?.[k]??Math.round((base.options[k]??0)*100)} onChange={e=>patch({options:{...settings.options,[k]:e.target.valueAsNumber}})}/></label>)}
-   <EnvironmentDisclosure label={tr("naturalVariations")}>
+   {kind!=="lightning"&&<EnvironmentDisclosure label={tr("naturalVariations")}>
    {slider("turbulence",settings.turbulence??Math.round(base.turbulence*100))}
    {slider("gusts",settings.gusts??Math.round(base.gusts*100))}
-   {slider("variety",settings.variety??Math.round(base.variety*100))}
+   {kind!=="heat"&&slider("variety",settings.variety??Math.round(base.variety*100))}
    {slider("patches",settings.patches??Math.round(base.patches*100))}
-   </EnvironmentDisclosure>
+   </EnvironmentDisclosure>}
    <button type="button" disabled={disabled} onClick={()=>onChange({})}>{tr("reset")}</button>
  </div>;
 }

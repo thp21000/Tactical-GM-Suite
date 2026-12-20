@@ -2,7 +2,7 @@
 import type {WeatherKind} from "./weatherSceneModel.ts";
 export const LEAF_FORMS=["leaf","maple","petal","feather","confetti","coin"] as const;
 export type LeafForm=typeof LEAF_FORMS[number];
-export const EFFECT_OPTIONS={rain:["splashes","lightning","veil"],snow:["nearFlakes"],hail:["lightning"],fog:["wisps"],sand:["whirls"],wind:["debris"],embers:["crackle","glow"],leaves:[],fireflies:["glow"],clouds:[],sunrays:["motes"],stars:["deepSpace","nebula","shootingStars"],bubbles:["caustics"]} as const satisfies Record<WeatherKind,readonly string[]>;
+export const EFFECT_OPTIONS={rain:["splashes","lightning","veil"],snow:["nearFlakes"],hail:["lightning"],fog:["wisps"],sand:["whirls"],wind:["debris"],embers:["crackle","glow"],leaves:[],fireflies:["glow"],clouds:[],sunrays:["motes"],stars:["deepSpace","nebula","shootingStars"],bubbles:["caustics"],heat:[],lightning:[]} as const satisfies Record<WeatherKind,readonly string[]>;
 export const EFFECT_FIELDS=["intensity","direction","speed","scale","opacity","turbulence","gusts","variety","patches"] as const;
 export type EffectField=typeof EFFECT_FIELDS[number];
 export type EffectSettings=Partial<Record<EffectField,number>>&{enabled?:boolean;color?:string;shape?:LeafForm;options?:Record<string,number>};

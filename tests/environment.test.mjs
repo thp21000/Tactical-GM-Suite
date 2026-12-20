@@ -34,7 +34,7 @@ import {parseWeather,emptyWeather,calendarWeather,qualityOf} from "../src/featur
 test("weather projection is bounded, versioned and rejects untrusted input",()=>{
  assert.deepEqual(parseWeather({v:1,kinds:["rain","wind"],intensity:80}),{v:1,kinds:["rain","wind"],intensity:80});
  for(const value of [{v:2,kinds:["rain"],intensity:50},{v:1,kinds:["rain","rain"],intensity:50},{v:1,kinds:["heat"],intensity:50},{v:1,kinds:["rain"],intensity:101},{v:1,kinds:["rain","snow","wind","fog"],intensity:50}])assert.deepEqual(parseWeather(value),emptyWeather());
- assert.deepEqual(calendarWeather(["rain","wind","lightning","ash"]),["rain","wind","embers"]);
+ assert.deepEqual(calendarWeather(["rain","wind","lightning","ash"]),["rain","wind","lightning"]);
  assert.equal(qualityOf("bad"),"medium");
 });
 
@@ -3339,7 +3339,7 @@ test("every built-in illustration uses 480x360 dimensions and the combined budge
 
 import {WEATHER_PRESETS,WEATHER_PRESET_CATEGORIES,weatherPresetDraft} from "../src/features/environment/weatherPresetCatalog.ts";
 test("weather preset catalog uses valid existing effects and does not exceed scene capacity",()=>{
- assert.equal(WEATHER_PRESETS.length,20);
+ assert.equal(WEATHER_PRESETS.length,21);
  assert.equal(new Set(WEATHER_PRESETS.map(p=>p.id)).size,WEATHER_PRESETS.length);
  for(const p of WEATHER_PRESETS){
   assert.ok(WEATHER_PRESET_CATEGORIES.includes(p.category));
@@ -3368,4 +3368,44 @@ test("each weather preset has a unique dedicated artwork key and a valid weather
  }
  assert.equal(keys.size,WEATHER_PRESETS.length);
  assert.equal(previewAssetKey("weatherPreset","rain"),null);
+});
+
+import {planHeatWeather,heatWeatherKey,hasHeatWeather} from "../src/features/environment/heatWeatherModel.ts";
+test("heat shimmer is a bounded masked post-processing plan, disabled by protection and reduced motion",()=>{
+ const weather={v:1,kinds:["heat","rain"],intensity:70,effects:{heat:{speed:150,scale:125,opacity:80}}};
+ assert.deepEqual(parseWeatherRecord(weather),weather);
+ const frame=weatherFrame(weather),zones=emptyZones();
+ assert.equal(hasHeatWeather(frame,zones),true);
+ const plan=planHeatWeather(frame,zones,"high",150);
+ assert.ok(plan);assert.match(plan.functions,/heatShift\(/);assert.match(plan.functions,/min\(heatUnit\*0\.08,12\.0\)/);
+ assert.match(plan.apply,/min\(m,heatMask0\(coord\+shift\)\)/);
+ assert.equal(plan.uniforms.find(x=>x.name==="heatCtrl0").value.y,1.5);
+ assert.ok(Math.abs(plan.uniforms.find(x=>x.name==="heatCtrl0").value.z-.56)<1e-8);
+ assert.equal(planHeatWeather(frame,zones,"off",150),null);
+ assert.equal(planHeatWeather(frame,zones,"high",150,true),null);
+ assert.equal(planHeatWeather(frame,zones,"high",150,false,true),null);
+ assert.equal(planHeatWeather(weatherFrame(emptyWeather()),zones,"high",150),null);
+ assert.equal(heatWeatherKey(weatherFrame({v:1,kinds:["rain"],intensity:20}),zones),"");
+ assert.equal(planHeatWeather(frame,zones,"low",150).key,plan.key);
+ assert.ok(planHeatWeather(frame,zones,"low",150).uniforms[1].value.z<plan.uniforms[1].value.z);
+ const local=createZone(zones,"heat-zone","Heat",{k:"rect",x:0,y:0,w:100,h:100});
+ local.zones[0].weather="custom";local.zones[0].weatherProfile={v:1,kinds:["heat"],intensity:40};
+ const localPlan=planHeatWeather(weatherFrame(emptyWeather()),local,"medium",150);
+ assert.ok(localPlan);assert.match(localPlan.functions,/heatZone0\(p\)/);
+ assert.ok(heatWeatherKey(weatherFrame(emptyWeather()),local));
+ assert.notEqual(heatWeatherKey(frame,local),heatWeatherKey(frame,zones));
+ const shader=readPreviewBytes(new URL("../src/features/environment/solarRenderer.ts",import.meta.url),"utf8");
+ assert.match(shader,/protectedMode\?null:heat/);
+ assert.match(shader,/6\.0\/max\(length\(heatDelta\)/);
+});
+test("standalone lightning is valid without rain and calendar storms project it as a third effect",()=>{
+ const dry=weatherPresetDraft("dryStorm",emptyWeather());
+ assert.deepEqual(dry.kinds,["lightning","clouds","wind"]);assert.deepEqual(parseWeatherRecord(dry),dry);
+ assert.equal(weatherFrame(dry).find(l=>l.kind==="lightning").intensity,85);
+ assert.deepEqual(calendarWeather(["lightning"]),["lightning"]);
+ const storm=projectCalendarWeather({...climate,weatherState:"tempest",windSpeed:100,rain:30},"gm");
+ assert.deepEqual(storm.kinds,["rain","wind","lightning"]);assert.equal(storm.levels.lightning,85);
+ const source=readPreviewBytes(new URL("../src/features/environment/vendor/tempest/render/shaders.ts",import.meta.url),"utf8");
+ assert.match(source,/lightning: `[\s\S]*?clock\(\) \/ 20\.0[\s\S]*?density \* 0\.12/);
+ assert.match(source,/if \(kind === "lightning"\) cartoon = false/);
 });

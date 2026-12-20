@@ -615,6 +615,15 @@ ${LIGHTNING}`,
   }`,
   // La brume de chaleur déforme l'image : elle est faite dans l'après-rendu, voir postSksl.
   heat: "",
+  // Sheet lightning: at most one soft illumination per twenty seconds, no rain or strobe.
+  lightning: `
+    float interval = clock() / 20.0;
+    float bin = floor(interval);
+    float since = fract(interval) * 20.0;
+    float onset = 2.0 + rnd(vec2(bin, 9.1)) * 8.0;
+    float pulse = smoothstep(onset, onset + 0.8, since) * (1.0 - smoothstep(onset + 1.2, onset + 3.0, since));
+    alpha = pulse * density * 0.12 * step(rnd(vec2(bin, 3.7)), density);
+  `,
   // Étoiles, sur trois profondeurs : beaucoup de petites, quelques brillantes avec une croix de
   // lumière. Elles dérivent à peine ; l'air agité (turbulence) les fait scintiller. Le vide et la
   // nébuleuse passent dessous (voir BACKDROP).
@@ -770,6 +779,7 @@ const TOON_LEVELS: Record<WeatherKind, [number, number, number, number]> = {
   clouds: [0.22, 0, 0.45, 0],
   sunrays: [0.25, 0, 0.5, 0],
   heat: [0.35, 0, 1, 0],
+  lightning: [0.35, 0, 1, 0],
   stars: [0.3, 0, 0.95, 1],
   bubbles: [0.35, 0.15, 0.9, 0],
 };
@@ -785,6 +795,7 @@ export interface WeatherLook {
 }
 
 export function weatherSksl(kind: WeatherKind, mask: string, { cartoon = false, shape = "leaf", low = false, turbulent = true, patchy = true }: WeatherLook = {}) {
+  if (kind === "lightning") cartoon = false; // Never amplify the bounded diffuse flash with the cartoon transfer.
   const thickCartoonRain = () =>
     BODIES.rain.replace("float thin = size * 0.022 * sizeOf(seed);", "float thin = size * 0.06 * sizeOf(seed);").replace("float len = min(", "float len = 0.55 * min(");
   const body = kind === "leaves" ? leavesBody(shape) : kind === "sand" ? sandBody(low) : cartoon && kind === "rain" ? thickCartoonRain() : BODIES[kind];
@@ -824,6 +835,7 @@ export const NATURAL_TINTS: Record<WeatherKind, { x: number; y: number; z: numbe
   sunrays: { x: 1, y: 0.9, z: 0.65 },
   wind: { x: 0.95, y: 0.97, z: 1 },
   heat: { x: 1, y: 1, z: 1 },
+  lightning: { x: 0.95, y: 0.96, z: 1 },
   stars: { x: 0.92, y: 0.95, z: 1 },
   bubbles: { x: 0.82, y: 0.95, z: 1 },
 };

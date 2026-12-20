@@ -98,6 +98,25 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     }
   },
   {
+    "id": "dryStorm",
+    "category": "precipitation",
+    "art": "lightning",
+    "effects": {
+      "lightning": {
+        "intensity": 85,
+        "opacity": 90
+      },
+      "clouds": {
+        "intensity": 85,
+        "opacity": 75
+      },
+      "wind": {
+        "intensity": 65,
+        "gusts": 80
+      }
+    }
+  },
+  {
     "id": "lightSnow",
     "category": "cold",
     "art": "snow",

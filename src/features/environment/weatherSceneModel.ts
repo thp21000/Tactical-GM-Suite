@@ -1,7 +1,7 @@
 import {parseEffectOverrides,type EffectSettings,type WeatherStyle} from "./weatherEffectSettings.ts";
 export const WEATHER_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/weather";
 export const LOCAL_WEATHER_KEY="fr.quentin.tactical-gm-suite/environment/weatherQuality";
-export const WEATHER_KINDS=["rain","snow","hail","fog","sand","wind","embers","leaves","fireflies","clouds","sunrays","stars","bubbles"] as const;
+export const WEATHER_KINDS=["rain","snow","hail","fog","sand","wind","embers","leaves","fireflies","clouds","sunrays","stars","bubbles","heat","lightning"] as const;
 export type WeatherKind=typeof WEATHER_KINDS[number];
 export type WeatherQuality="off"|"low"|"medium"|"high";
 export type WeatherScene={v:1;kinds:WeatherKind[];intensity:number;auto?:{owner:string};levels?:Partial<Record<WeatherKind,number>>;wind?:number;direction?:number;effects?:Partial<Record<WeatherKind,EffectSettings>>;style?:WeatherStyle};

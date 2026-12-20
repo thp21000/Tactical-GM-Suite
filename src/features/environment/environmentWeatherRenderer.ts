@@ -20,7 +20,8 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
  renderTelemetry.increment("weather","reconciles");
  const localLayers:(WeatherLayer&{local:boolean;indices:number[];group:number})[]=localWeatherGroups(zones.zones).map((g,group)=>({...g.layer,local:true,indices:g.indices,group}));
  const inputs=[...frame.map(layer=>({...layer,local:false,indices:[] as number[],group:-1})),...localLayers];
- const wanted=quality==="off"?[]:inputs.map(layer=>{
+ // Heat is drawn by the existing solar post-process, never by a competing viewport pass.
+ const wanted=quality==="off"?[]:inputs.filter(layer=>layer.kind!=="heat").map(layer=>{
   const kind=layer.kind;
   const effect=defaultEffect(kind,"scene",kind),settings=layer.settings;
   const shape=kind==="leaves"?settings?.shape??effect.shape:undefined;

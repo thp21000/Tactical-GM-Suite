@@ -1,3 +1,4 @@
+import {hasHeatWeather,planHeatWeather} from "./heatWeatherModel";
 import {renderTelemetry} from "./renderTelemetry";
 import {isPaused} from "./environmentSafetyModel";
 import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./environmentLocalSafety";
@@ -7,7 +8,7 @@ import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
 import {SOLAR_SCENE_KEY,parseSolar,deriveSolar,blendSolar,solarSyncKey,type SolarGrade} from "./solarModel";
-import {LOCAL_WEATHER_KEY,qualityOf} from "./weatherSceneModel";
+import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,qualityOf} from "./weatherSceneModel";
 import {writeSolar} from "./solarSceneService";
 import {LIGHT_SCENE_KEY,emptyLights,parseLights,type LightScene} from "./lightModel";
 import {resolveSceneLights,lightingItemSignature} from "./lightSceneService";
@@ -30,7 +31,7 @@ export function setupEnvironmentSolarBackground(){
   let sceneMeta:Metadata|null=null,shared:Item[]|null=null,local:Item[]|null=null,filled:boolean|null=null,grid:{dpi:number;raw:string}|null=null;
   let syncRequest=0,syncTimer:ReturnType<typeof setTimeout>|undefined,syncQueue=Promise.resolve();
   const requested=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
-  let wasRequested=requested();
+  let wasRequested=requested(),qualitySeen=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));
   const queue=createRenderQueue(async(valid,pending,wait)=>{
    renderTelemetry.increment("solar","runs");
    const scene=epoch,room=OBR.room.id,scope=JSON.stringify([scene,room]),current=()=>valid()&&scene===epoch&&room===OBR.room.id;
@@ -41,10 +42,11 @@ export function setupEnvironmentSolarBackground(){
    const metadata=sceneMeta??await OBR.scene.getMetadata();if(!current())return;
    if(sceneMeta===null)sceneMeta=metadata;
    expiry.update(sceneMeta);
-   const {grade,zones,colorGrade}=renderEnvironment(sceneMeta);
+   const {grade,zones,colorGrade,frame:weatherFrame}=renderEnvironment(sceneMeta);
    lightState=parseLights(sceneMeta[LIGHT_SCENE_KEY]);
-   const animate=!reducedMotion();
-   const wanted=requested()&&!isPaused(sceneMeta)&&(colorZones(zones).length>0||activeColorGrade(colorGrade,false)!==null||colorFrame!==null||grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
+   const animate=!reducedMotion(),quality=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));
+   const heatWanted=animate&&quality!=="off"&&hasHeatWeather(weatherFrame,zones);
+   const wanted=requested()&&!isPaused(sceneMeta)&&(heatWanted||colorZones(zones).length>0||activeColorGrade(colorGrade,false)!==null||colorFrame!==null||grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
    let protectedMode=false,enabled=false,lights:ReturnType<typeof resolveSceneLights>["sources"]=[];
    if(wanted){
     const [items,walls,fog]=await Promise.all([shared??OBR.scene.items.getItems().catch(()=>null),local??readFogItems(),filled??readFogFilled()]);
@@ -58,9 +60,13 @@ export function setupEnvironmentSolarBackground(){
      lights=resolveSceneLights(lightState,shared??[],grid.dpi,grid.raw,local,zones).sources.map(l=>animate?l:{...l,animation:"steady" as const});
     }
    }
+   if(enabled&&!protectedMode&&heatWanted&&!grid){
+    const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return;grid??={dpi,raw:scale.raw};
+   }
+   const heat=enabled?planHeatWeather(weatherFrame,zones,quality,grid?.dpi??150,!animate,protectedMode):null;
    const target=enabled?grade:null;
    const targetColor=enabled?activeColorGrade(colorGrade,protectedMode):null;
-   const next=JSON.stringify([scope,enabled,protectedMode,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights]:null]);
+   const next=JSON.stringify([scope,enabled,protectedMode,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights,heat?.key??null,heat?.uniforms??null]:null]);
    if(wanted&&!enabled)recovery.fail();
    if(next===signature){renderTelemetry.increment("solar","skipped");if(!wanted||enabled)recovery.reset();return;}
    const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
@@ -78,14 +84,14 @@ export function setupEnvironmentSolarBackground(){
      const elapsed=duration*i/steps;
      const intermediate=solarFade&&start&&target?blendSolar(start,target,Math.min(1,elapsed/1200)):target;
      const intermediateColor=colorFade?blendColorGrade(fromColor,targetColor,Math.min(1,elapsed/colorDuration)):targetColor;
-     await reconcileSolar(intermediate,zones,lights,enabled,current,protectedMode,intermediateColor??undefined);
+     await reconcileSolar(intermediate,zones,lights,enabled,current,protectedMode,intermediateColor??undefined,heat);
      if(!current())return;frame=intermediate;colorFrame=intermediateColor;frameScope=modeScope;
      if(pending())return;
      if(i<steps)await wait(duration/steps);
      if(!current()||pending())return;
     }
    }else{
-    await reconcileSolar(target,zones,lights,enabled,current,protectedMode,targetColor??undefined);
+    await reconcileSolar(target,zones,lights,enabled,current,protectedMode,targetColor??undefined,heat);
     if(!current())return;frame=target;colorFrame=targetColor;frameScope=modeScope;
    }
    if(current()){signature=next;if(!wanted||enabled)recovery.reset();}
@@ -122,7 +128,7 @@ export function setupEnvironmentSolarBackground(){
    sceneMeta=meta;expiry.update(meta);
    const solar=parseSolar(meta[SOLAR_SCENE_KEY]),raw=solarSyncKey(solar);if(raw!==seen){seen=raw;sync();}
    const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta)]),hard=mode!==fogMode;fogMode=mode;
-   const rawRender=JSON.stringify([mode,meta[SOLAR_SCENE_KEY]??null,meta[LIGHT_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]);
+   const rawRender=JSON.stringify([mode,meta[SOLAR_SCENE_KEY]??null,meta[LIGHT_SCENE_KEY]??null,meta[WEATHER_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]);
    if(rawRender===rawRenderSeen)return;rawRenderSeen=rawRender;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
    const inputs=renderEnvironment(meta);
@@ -139,11 +145,11 @@ export function setupEnvironmentSolarBackground(){
    if(next!==localSeen){localSeen=next;local=items.filter(i=>i.type==="WALL"||i.type==="LIGHT"||i.layer==="FOG");if(requested())queue.schedule(true);}
   });
   OBR.scene.fog.onChange(()=>{filled=null;if(requested())queue.schedule(true);});
-  OBR.scene.grid.onChange(()=>{grid=null;if(requested()&&lightState.lights.length)queue.schedule(true);});
+  OBR.scene.grid.onChange(()=>{grid=null;if(requested())queue.schedule(true);});
   let role:string|undefined;
   subscribePlayerChange(player=>{if(player.role!==role){role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;filled=null;grid=null;queue.schedule(true);sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});
-  window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=requested();if(next!==wasRequested){wasRequested=next;recovery.reset();queue.schedule(true);}sync();}});
+  window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=requested(),q=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));if(next!==wasRequested||q!==qualitySeen){wasRequested=next;qualitySeen=q;recovery.reset();queue.schedule(true);}sync();}});
   watchMotion(()=>queue.schedule(true));render();sync();
  });
 }

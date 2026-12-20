@@ -14,7 +14,9 @@ export const PREVIEW_BRIEFS = {
     "clouds": "Broad overlapping banks of soft silver-gray clouds, recognizable rounded forms with depth and diffuse sky light.",
     "sunrays": "Clearly defined warm shafts of sunlight breaking through a gap in soft clouds, illuminated dust motes and a simple distant horizon.",
     "stars": "A deep indigo open sky filled with crisp small stars and subtle celestial haze, no recognizable constellations or objects.",
-    "bubbles": "Transparent round bubbles rising through clear blue-green water, softly refracted light and a simple aquatic background."
+    "bubbles": "Transparent round bubbles rising through clear blue-green water, softly refracted light and a simple aquatic background.",
+    "heat": "A hot arid rocky surface, distant terrain visibly distorted by rising heat shimmer, diffuse golden light.",
+    "lightning": "Diffuse pale violet sheet lightning illuminating a dark cloud bank above open hills, without falling rain."
   },
   "event": {
     "stormFront": "An advancing wall of dark storm clouds, one bright branching lightning bolt, rolling low mist and wind-driven natural debris over open terrain.",
@@ -74,7 +76,8 @@ export const PREVIEW_BRIEFS = {
     "confetti": "Colorful small paper confetti pieces tumbling through softly illuminated neutral air.",
     "sunbeams": "Golden shafts of sunlight breaking through a dark cloud bank onto a distant landscape.",
     "starfall": "Several bright meteor trails crossing a deep blue starry sky above a simple dark horizon.",
-    "nebula": "A luminous purple-blue celestial nebula with rich star fields, no recognizable objects."
+    "nebula": "A luminous purple-blue celestial nebula with rich star fields, no recognizable objects.",
+    "dryStorm": "A dry storm over bare arid terrain, rolling clouds with lightning and windblown dust, no rain."
   }
 } as const;
 export type PreviewCollection=keyof typeof PREVIEW_BRIEFS;

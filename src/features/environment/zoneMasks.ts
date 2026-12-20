@@ -3,11 +3,11 @@ import {maskFunction} from "./vendor/tempest/render/mask.ts";
 import type {ZoneScene,EnvironmentZone} from "./zoneModel.ts";
 export const LOCAL_KINDS=["rain","snow","fog"] as const;
 const product=(terms:string[])=>terms.length?terms.join(" * "):"1.0";
-export function partition(zones:EnvironmentZone[]){
+export function partition(zones:EnvironmentZone[],prefix="z"){
  // Stable generated identifiers; never interpolate user names or IDs into SkSL.
- const code=zones.map((z,i)=>maskFunction("z"+i,zoneStrokes(z),z.feather)).join("\n");
- const base=product(zones.map((_,i)=>"(1.0 - z"+i+"(p))"));
- const weights=zones.map((_,i)=>"z"+i+"(p) * "+product(zones.slice(i+1).map((_,j)=>"(1.0 - z"+(i+j+1)+"(p))")));
+ const code=zones.map((z,i)=>maskFunction(prefix+i,zoneStrokes(z),z.feather)).join("\n");
+ const base=product(zones.map((_,i)=>"(1.0 - "+prefix+i+"(p))"));
+ const weights=zones.map((_,i)=>prefix+i+"(p) * "+product(zones.slice(i+1).map((_,j)=>"(1.0 - "+prefix+(i+j+1)+"(p))")));
  return {code,base,weights};
 }
 export function weatherMask(state:ZoneScene,local?:"rain"|"snow"|"fog"){

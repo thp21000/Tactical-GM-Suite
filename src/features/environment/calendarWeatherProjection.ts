@@ -22,6 +22,7 @@ export function projectCalendarWeather(climate:CalendarClimate,owner:string):Wea
   if(kind==="clouds")level=climate.weatherState==="overcast"?85:45;
   if(kind==="fog")level=climate.weatherState==="seaFog"?75:60;
   if(kind==="embers")level=55;
+  if(kind==="lightning")level=severe?85:55;
   levels[kind]=quantize(level);
  }
  const intensity=kinds.length?Math.max(...kinds.map(k=>levels[k]??0)):0;
