@@ -3576,19 +3576,20 @@ test("weather transitions run only when the visual envelope changes",()=>{
  assert.equal(weatherNeedsTransition(rain,weatherFrame({v:1,kinds:["snow"],intensity:60})),true);
  assert.equal(weatherNeedsTransition(rain,[{...rain[0],opacity:.5}]),true);
 });
+import {FX_EVENT_KEY} from "../src/features/environment/environmentFxModel.ts";
 test("FX render projection reuses geometry across event ticks but responds to weather and context expiry",()=>{
  const zones=createZone(emptyZones(),"pool","Pool",{k:"rect",x:0,y:0,w:100,h:100});
  zones.zones[0].fx={...defaultZoneFx(),fluid:"water",weatherResponse:100};
  const config={v:1,owner:"gm",revision:"r",slots:{combat:"builtin-forestRain"}};
  const visual=chooseContext(config,{combat:true,boss:false,introUntil:0,victoryUntil:0,combatEndUntil:0,tavern:false},BUILTIN_AMBIENCES,1000).visual;
  const event={v:1,id:"e",start:1000,kind:"mist",duration:20,intensity:50};
- const meta={[ZONE_SCENE_KEY]:zones,[WEATHER_SCENE_KEY]:emptyWeather(),[FX_EVENT_KEY]:event,[CONTEXT_CONFIG_KEY]:config,[CONTEXT_ACTIVE_KEY]:{v:1,owner:"gm",revision:"r",slot:"combat",expiresAt:30000,...visual}};
+ const meta={[AZ]:zones,[AW]:emptyWeather(),[FX_EVENT_KEY]:event,[CONTEXT_CONFIG_KEY]:config,[CONTEXT_ACTIVE_KEY]:{v:1,owner:"gm",revision:"r",slot:"combat",expiresAt:30000,...visual}};
  const projection=createFxRenderProjection(),a=projection.read(meta,1000),b=projection.read(meta,1500);
  assert.equal(a.zones,b.zones);assert.equal(a.event,b.event);assert.equal(a.key,b.key);assert.equal(a.follows,true);
  const expired=projection.read(meta,30000);assert.notEqual(expired.zones,a.zones);assert.notEqual(expired.key,a.key);
  const renewed=projection.read({...meta,[CONTEXT_ACTIVE_KEY]:{...meta[CONTEXT_ACTIVE_KEY],expiresAt:40000}},31000);
  assert.notEqual(renewed.key,expired.key);
  const moved={...zones,zones:zones.zones.map(z=>({...z,shape:{...z.shape,x:10}}))};
- assert.notEqual(projection.read({...meta,[ZONE_SCENE_KEY]:moved},1000).key,a.key);
+ assert.notEqual(projection.read({...meta,[AZ]:moved},1000).key,a.key);
  projection.clear();assert.notEqual(projection.read(meta,1000).zones,a.zones);
 });
