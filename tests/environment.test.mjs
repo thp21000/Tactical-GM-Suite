@@ -3472,3 +3472,19 @@ test("catalog search is accent-insensitive, matches multiple words and searches 
  assert.equal(catalogMatches("neige pluie","Forêt","Pluie"),false);
  assert.equal(catalogMatches("anomalie","Anomalie énergétique"),true);
 });
+
+test("direct weather card toggles preserve other active effects and remove only the clicked one",()=>{
+ const initial={...emptyWeather(),kinds:["rain","wind"],levels:{rain:50,wind:80},effects:{rain:{intensity:25},wind:{gusts:80}}};
+ const added=toggleWeatherEffect(initial,"fog");
+ assert.deepEqual(added.kinds,["rain","wind","fog"]);
+ assert.deepEqual(added.effects,initial.effects);
+ const removed=toggleWeatherEffect(added,"rain");
+ assert.deepEqual(removed.kinds,["wind","fog"]);
+ assert.deepEqual(removed.levels,{wind:80});
+ assert.deepEqual(removed.effects,{wind:{gusts:80}});
+ assert.deepEqual(toggleWeatherEffect(added,"snow").kinds,added.kinds);
+ assert.ok(parseWeatherRecord(removed));
+ const zones=createZone(emptyZones(),"direct","Direct",{k:"rect",x:0,y:0,w:100,h:100});
+ const next=setScopedZoneWeather(zones,"direct",scopeWeatherSignature(initial,zones,"direct"),toggleWeatherEffect(scopeWeather(initial,zones,"direct"),"snow"));
+ assert.ok(next);assert.deepEqual(scopeWeather(initial,next,"direct").kinds,["snow"]);assert.deepEqual(initial.kinds,["rain","wind"]);
+});
