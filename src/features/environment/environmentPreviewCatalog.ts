@@ -24,7 +24,16 @@ export const PREVIEW_BRIEFS = {
     "volcanicAsh": "A sudden dense charcoal-gray ash plume rolling sideways over dark rock, scattered orange sparks and warm reflected light.",
     "spectralArrival": "An unusual cold teal glow condensing into a diffuse translucent column of mist, with pale drifting particles and subtle air distortion, no humanoid figure.",
     "sandGust": "A sudden curved wall of golden-brown sand and dust racing across bare ground, strong horizontal movement and a clear sweeping edge.",
-    "quietMist": "A low wide bank of silvery mist gradually flowing across an empty neutral ground surface, soft rounded edges and layered translucency."
+    "quietMist": "A low wide bank of silvery mist gradually flowing across an empty neutral ground surface, soft rounded edges and layered translucency.",
+    "suddenRain": "Dense slanting rain falling onto wet natural ground, visible splashes and cool light.",
+    "iceBreath": "A blue-white wave of icy wind with drifting frost crystals and frozen vegetation.",
+    "sparkShower": "Warm golden sparks and glowing streaks streaming diagonally through dark air.",
+    "smokeRise": "Thick gray smoke curling upward above bare rocky terrain.",
+    "sandBurst": "A dense golden-brown wave of wind-driven dust crossing dry open terrain.",
+    "leafFall": "Golden and rust-orange leaves whirling in a sudden gust over a natural ground plane.",
+    "arcanePulse": "A violet luminous wave of abstract energy and drifting particles over unadorned rock.",
+    "ashBurst": "A dense charcoal volcanic ash plume with falling dark particles and subtle orange embers.",
+    "distantLightning": "Pale violet sheet lightning illuminating a dark distant cloud bank above simple hills."
   },
   "ambience": {
     "builtin-forestNight": "A deep woodland with silhouetted trunks, low blue-green mist and scattered warm fireflies beneath a star-dotted canopy.",

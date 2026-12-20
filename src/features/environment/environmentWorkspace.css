@@ -296,3 +296,4 @@
 .app-shell .environment-ws .env-weather-preset-action button{min-height:30px;font-size:10px;padding:4px;gap:3px}
 .env-preview-art[data-weather=heat]{color:#fff0c8;background:linear-gradient(145deg,#c59a58,#754c32)}
 .env-preview-art[data-weather=lightning]{color:#e9eaff;background:linear-gradient(145deg,#635b8f,#20253e)}
+.env-event-search{display:grid;gap:4px;min-width:0}.env-event-search>span{display:flex;align-items:center;gap:5px}.env-event-search input{width:100%;min-width:0}

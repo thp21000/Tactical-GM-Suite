@@ -20,7 +20,15 @@ import {parseFluidFeatures,rockTangent,type FluidFeature} from "./fluidFeatureMo
 import type {WeatherQuality} from "./weatherSceneModel.ts";
 const f=(n:number)=>{const v=n.toFixed(5);return v;};
 const filterColors:Record<Exclude<ZoneFx["filter"],"none"|"custom">,string>={frost:"vec3(0.5,0.78,1.0)",sepia:"vec3(0.66,0.44,0.24)",arcane:"vec3(0.55,0.22,0.8)",gloom:"vec3(0.0,0.0,0.0)",toxic:"vec3(0.38,0.64,0.18)"};
-const eventColors:Record<EnvironmentEvent["kind"],string>={lightning:"vec3(0.84,0.89,1.0)",gust:"vec3(0.68,0.59,0.44)",magic:"vec3(0.55,0.33,0.92)",ash:"vec3(0.35,0.33,0.32)",mist:"vec3(0.68,0.78,0.8)"};
+const eventColors:Record<EnvironmentEvent["kind"],string>={lightning:"vec3(0.84,0.89,1.0)",gust:"vec3(0.68,0.59,0.44)",magic:"vec3(0.55,0.33,0.92)",ash:"vec3(0.35,0.33,0.32)",mist:"vec3(0.68,0.78,0.8)",rain:"vec3(0.67,0.82,0.96)",frost:"vec3(0.76,0.91,1.0)",sparks:"vec3(1.0,0.65,0.21)",smoke:"vec3(0.31,0.33,0.35)",sand:"vec3(0.75,0.49,0.23)",leaves:"vec3(0.76,0.39,0.12)"};
+const eventPatterns:Partial<Record<EnvironmentEvent["kind"],string>>={
+  "rain": "vec2 q=coord/max(unit,1.0); q=vec2(q.x*8.0+q.y*2.0,q.y*3.0-clock*5.0); vec2 cell=floor(q); vec2 v=fract(q); float seed=hashFx(cell); float streak=(1.0-smoothstep(0.025,0.09,abs(v.x-(0.18+0.64*seed))))*smoothstep(0.02,0.15,v.y)*(1.0-smoothstep(0.5,0.86,v.y)); a*=0.12+0.88*streak*step(0.25,seed);",
+  "frost": "vec2 p=coord/max(unit,1.0); vec2 q=p*4.5-vec2(clock*1.1,-clock*0.25); vec2 cell=floor(q); vec2 v=fract(q)-vec2(0.5); float seed=hashFx(cell); float crystal=(1.0-smoothstep(0.025,0.075,min(abs(v.x),abs(v.x*0.5+v.y*0.866))))*(1.0-smoothstep(0.10,0.30,length(v))); a*=0.18+0.45*patternNoise(p*2.0-vec2(clock*0.6,0.0))+0.37*crystal*step(0.3,seed);",
+  "sparks": "vec2 p=coord/max(unit,1.0); vec2 q=vec2(p.x*5.0-p.y*1.8,p.y*5.0+clock*3.0); vec2 cell=floor(q); vec2 v=fract(q)-vec2(0.5); float seed=hashFx(cell); float spark=(1.0-smoothstep(0.018,0.07,abs(v.x)))*(1.0-smoothstep(0.06,0.35,abs(v.y))); a*=spark*step(0.55,seed);",
+  "smoke": "vec2 p=coord/max(unit,1.0); float billow=patternNoise(p*0.8+vec2(-clock*0.12,clock*0.3)); float detail=patternNoise(p*2.0+vec2(clock*0.07,clock*0.4)); a*=smoothstep(0.24,0.76,billow*0.75+detail*0.25);",
+  "sand": "vec2 p=coord/max(unit,1.0); float wall=patternNoise(p*vec2(0.85,1.8)-vec2(clock*1.8,clock*0.15)); float grains=noiseFx(p*vec2(9.0,15.0)-vec2(clock*10.0,0.0)); a*=smoothstep(0.15,0.8,wall*0.78+grains*0.22);",
+  "leaves": "vec2 p=coord/max(unit,1.0); vec2 q=p*2.8-vec2(clock*0.7,-clock*0.35); vec2 cell=floor(q); float seed=hashFx(cell); vec2 v=fract(q)-vec2(0.5+0.16*sin(clock*1.5+seed*6.28),0.5); float angle=seed*6.28+clock*0.9; vec2 u=vec2(cos(angle),sin(angle)); vec2 oval=vec2(dot(v,u),dot(v,vec2(-u.y,u.x))); float leaf=1.0-smoothstep(0.7,1.0,length(oval/vec2(0.17,0.07))); a*=leaf*step(0.32,seed);"
+};
 const fluidColors:Record<Exclude<ZoneFx["fluid"],"none">,[string,string]>={water:["vec3(0.07,0.3,0.43)","vec3(0.48,0.78,0.84)"],pool:["vec3(0.10,0.37,0.47)","vec3(0.55,0.83,0.87)"],waterfall:["vec3(0.15,0.38,0.52)","vec3(0.85,0.92,0.95)"],lava:["vec3(0.34,0.045,0.018)","vec3(1.0,0.53,0.12)"],smoke:["vec3(0.24,0.27,0.28)","vec3(0.68,0.72,0.72)"],heat:["vec3(0.72,0.38,0.12)","vec3(1.0,0.78,0.38)"],ocean:["vec3(0.025,0.16,0.3)","vec3(0.12,0.51,0.65)"],magicFluid:["vec3(0.21,0.055,0.38)","vec3(0.7,0.3,0.92)"]};
 // Finite, validated geometry only; no user strings in shader source.
 function flowFunction(path:FlowPath,index:number,quality:WeatherQuality,travel=false,branches:FlowPath[]=[]){
@@ -260,7 +268,7 @@ export function fxPlan(zones:ZoneScene,event:EnvironmentEvent|null,quality:Weath
   return `{float a=${weight(i,"filter")}*fx${i}.x*${opacity}; vec4 c=vec4(${tint}*a,a); outColor=c+outColor*(1.0-a);}`;
  }).join("\n");
  const atmosphereCode=active.map((z,i)=>z.fx!.atmosphere?atmosphereShader(z.fx!.atmosphere,i,"m"+i+active.slice(i+1).map((next,j)=>next.fx!.atmosphere?" * (1.0-m"+(i+j+1)+")":"").join("")):"").join("\n");
- const ev=visibleEvent?`{float a=eventMask(coord)*eventAlpha*${visibleEvent.kind==="lightning"?"0.18":"0.32"};${visibleEvent.kind==="lightning"?"":"a *= 0.35+0.65*patternNoise(coord/max(unit,1.0)-vec2(clock*0.35,clock*0.15));"} vec4 c=vec4(${eventColors[visibleEvent.kind]}*a,a);outColor=c+outColor*(1.0-a);}`:"";
+ const ev=visibleEvent?`{float a=eventMask(coord)*eventAlpha*${visibleEvent.kind==="lightning"?"0.18":"0.32"};${visibleEvent.kind==="lightning"?"":eventPatterns[visibleEvent.kind]??"a *= 0.35+0.65*patternNoise(coord/max(unit,1.0)-vec2(clock*0.35,clock*0.15));"} vec4 c=vec4(${eventColors[visibleEvent.kind]}*a,a);outColor=c+outColor*(1.0-a);}`:"";
  const shader=`uniform float time;
 uniform float unit;
 ${declarations}

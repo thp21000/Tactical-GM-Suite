@@ -1,6 +1,6 @@
 import {EnvironmentPreviewArt} from "./EnvironmentPreviewArt";
 import {PAUSE_KEY,isPaused} from "./environmentSafetyModel";
-import {Sparkles,Play,Square,Zap,Wind,Flame,CloudFog,Plus,ArrowLeft,ArrowRight,Trash2,Check,Layers,Settings,CloudLightning,Ghost} from "lucide-react";
+import {Sparkles,Play,Square,Zap,Wind,Flame,CloudFog,Plus,ArrowLeft,ArrowRight,Trash2,Check,Layers,Settings,CloudLightning,Ghost,CloudRain,Snowflake,Cloud,Leaf,Search} from "lucide-react";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
@@ -16,12 +16,14 @@ import {EnvironmentEventSchedule} from "./EnvironmentEventSchedule";
 import {EVENT_SCHEDULE_KEY,parseEventSchedule,type EventSchedule} from "./eventScheduleModel";
 import type {ClimatePreview} from "./calendarBridge";
 import {writeEvent} from "./environmentFxService";
-const EVENT_ICONS={lightning:Zap,gust:Wind,magic:Sparkles,ash:Flame,mist:CloudFog} as const;
+const EVENT_ICONS={lightning:Zap,gust:Wind,magic:Sparkles,ash:Flame,mist:CloudFog,rain:CloudRain,frost:Snowflake,sparks:Sparkles,smoke:Cloud,sand:Wind,leaves:Leaf} as const;
 const PRESET_ICONS:Record<string,typeof Zap>={stormFront:CloudLightning,arcaneRitual:Sparkles,volcanicAsh:Flame,spectralArrival:Ghost,sandGust:Wind,quietMist:CloudFog};
 export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrReadyState;gm:boolean;calendarEnabled:boolean;preview:ClimatePreview|null}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.fx."+key);
  const [zones,setZones]=useState<ZoneScene>(emptyZones),[event,setEvent]=useState<EnvironmentEvent|null>(null);
  const [paused,setPaused]=useState(false);
+ const [query,setQuery]=useState("");
+ const filteredPresets=EVENT_PRESETS.filter(p=>tr("eventPreset."+p.id).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
  const [config,setConfig]=useState<EventSchedule|null>(null);
  const [zone,setZone]=useState(""),[steps,setSteps]=useState<EventStep[]>([{kind:"mist",duration:15,intensity:60}]);
  const [selectedStep,setSelectedStep]=useState(0),[editorOpen,setEditorOpen]=useState(false),[presetId,setPresetId]=useState("");
@@ -95,9 +97,10 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
    {paused&&<p role="status">{tr("pausedEvents")}</p>}
    {gm&&<>
     <label>{tr("scope")}<select disabled={busy} value={zone} onChange={e=>setZone(e.target.value)}><option value="">{tr("scene")}</option>{activeZones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}{zone&&!activeZones.some(z=>z.id===zone)&&<option value={zone} disabled>{tr("disabledZone")}</option>}</select></label>
-    <div className="env-event-heading"><strong>{tr("presetsTitle")}</strong></div>
+    <div className="env-event-heading"><strong>{tr("presetsTitle")}</strong><small>{filteredPresets.length}/{EVENT_PRESETS.length}</small></div>
+    <label className="env-event-search"><span><Search size={14} aria-hidden="true"/>{tr("searchPresets")}</span><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={tr("searchPresets")}/></label>
     <div className="env-library-grid env-preview-grid env-event-catalog" role="group" aria-label={tr("presetsTitle")}>
-     {EVENT_PRESETS.map(p=>{
+     {filteredPresets.map(p=>{
       const selected=presetId===p.id,label=tr("eventPreset."+p.id),sequence=selected?steps:p.steps,duration=sequence.reduce((n,step)=>n+(Number.isFinite(step.duration)?step.duration:0),0),kinds=[...new Set(sequence.map(step=>step.kind))],Icon=PRESET_ICONS[p.id]??EVENT_ICONS[p.steps[0].kind];
       const disabled=busy||paused||!!zone&&!activeZones.some(z=>z.id===zone)||!validateEventSteps(sequence);
       return <div key={p.id} className="env-preview-card" data-selected={selected}>
@@ -113,6 +116,7 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
       </div>;
      })}
     </div>
+    {!filteredPresets.length&&<p role="status">{tr("noPresets")}</p>}
     <div className="env-event-heading"><strong><Layers size={15} aria-hidden="true"/>{tr("sequenceTitle")}</strong><small>{total} s · {steps.length}/{MAX_EVENT_STEPS}</small><button type="button" disabled={busy} aria-expanded={editorOpen} onClick={()=>setEditorOpen(old=>!old)}><Settings size={14} aria-hidden="true"/>{tr("editStep")}</button></div>
     {editorOpen&&<div className="env-event-composer" ref={editorPanel}>
     <div className="env-event-steps" role="group" aria-label={tr("sequenceTitle")}>

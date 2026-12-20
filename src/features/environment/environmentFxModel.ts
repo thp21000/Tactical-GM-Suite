@@ -7,7 +7,7 @@ export const FX_EVENT_KEY="fr.quentin.tactical-gm-suite/environment/event";
 export const LOCAL_FX_REDUCE="fr.quentin.tactical-gm-suite/environment/reducedFx";
 export const FLUID_KINDS=["none","water","pool","waterfall","lava","smoke","heat","ocean","magicFluid"] as const;
 export const FILTER_KINDS=["none","frost","sepia","arcane","gloom","toxic","custom"] as const;
-export const EVENT_KINDS=["lightning","gust","magic","ash","mist"] as const;
+export const EVENT_KINDS=["lightning","gust","magic","ash","mist","rain","frost","sparks","smoke","sand","leaves"] as const;
 export type FluidSurface={scale:number;waves:number;foam:number};
 export type FluidShore={width:number;foam:number;slow:number};
 export const defaultFluidShore=():FluidShore=>({width:25,foam:60,slow:35});

@@ -16,3 +16,5 @@ The 47 production briefs are ready. The 13 weather illustrations are included in
 Version 0.6.88 adds 20 dedicated weather-preset illustrations under `weatherPreset/`, distinct from the 13 base weather effects. The generated 4 × 5 sheet was cropped and resized to 480 × 360 WebP (480,186 bytes). Missing or failed preset art falls back to its primary weather illustration, then the CSS icon. All 67 built-in previews total 1,610,768 bytes. Use `previewPrompt("weatherPreset", id)` for future variants.
 
 Version 0.6.89 adds `weather/heat.webp`, `weather/lightning.webp` and `weatherPreset/dryStorm.webp` (69,970 bytes, 480 × 360 WebP). All 70 previews now total 1,680,738 bytes.
+
+Version 0.6.91 adds nine event previews (234,998 bytes, 480 × 360 WebP). All 79 previews total 1,915,736 bytes.

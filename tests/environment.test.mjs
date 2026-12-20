@@ -1422,7 +1422,7 @@ test("event playback reconstructs current step after late join and stops at expi
  assert.equal(fxPlan(zones,next.event,"medium",true),null);
 });
 test("event catalogue returns validated independent editable drafts",()=>{
- assert.equal(EVENT_PRESETS.length,6);
+ assert.equal(EVENT_PRESETS.length,15);
  for(const p of EVENT_PRESETS)assert.deepEqual(eventPreset(p.id),p.steps);
  const draft=eventPreset("stormFront");draft[0].intensity=0;
  assert.notEqual(eventPreset("stormFront")[0].intensity,0);
@@ -3261,7 +3261,7 @@ test("all event cards have lightweight local WebP illustrations",()=>{
   assert.ok(bytes.length>0&&bytes.length<=70*1024,event.id);
   total+=bytes.length;
  }
- assert.ok(total<=300*1024);
+ assert.ok(total<=550*1024);
 });
 
 test("all built-in ambience cards have lightweight local WebP illustrations",()=>{
@@ -3412,4 +3412,31 @@ test("standalone lightning is valid without rain and calendar storms project it 
  const source=readPreviewBytes(new URL("../src/features/environment/vendor/tempest/render/shaders.ts",import.meta.url),"utf8");
  assert.match(source,/lightning: `[\s\S]*?clock\(\) \/ 20\.0[\s\S]*?density \* 0\.12/);
  assert.match(source,/if \(kind === "lightning"\) cartoon = false/);
+});
+
+test("six new temporary event types use distinct masked procedural patterns",()=>{
+ const zone=createZone(emptyZones(),"event-zone","Event",{k:"rect",x:0,y:0,w:100,h:100});
+ const patterns={rain:"streak",frost:"crystal",sparks:"spark",smoke:"billow",sand:"grains",leaves:"leaf"};
+ const shaders=new Set();
+ for(const [kind,pattern] of Object.entries(patterns)){
+  const step={kind,duration:12,intensity:75,fadeMs:1500};
+  assert.deepEqual(parseEventStep(step),step);
+  const event={v:1,id:"test-event",start:1000,zoneId:"event-zone",...step};
+  assert.deepEqual(parseEvent(event),event);
+  const plan=fxPlan(zone,event,"medium",false);
+  assert.ok(plan?.hasEvent);assert.match(plan.shader,new RegExp("float "+pattern));
+  assert.match(plan.shader,/eventMask\(coord\)/);assert.doesNotMatch(plan.shader,/uniform shader|scene\.eval/);
+  assert.equal(fxPlan(zone,event,"off",false),null);
+  assert.equal(fxPlan(zone,event,"high",true),null);
+  assert.equal(fxPlan(emptyZones(),event,"medium",false),null);
+  shaders.add(plan.shader);
+ }
+ assert.equal(shaders.size,6);
+ for(const p of EVENT_PRESETS){
+  const steps=eventPreset(p.id),duration=steps.reduce((n,s)=>n+s.duration,0);
+  assert.ok(steps.length<=4&&duration<=180);
+  const event=parseEvent({v:1,id:p.id,start:1000,...steps[0],...(steps.length>1?{steps:steps.slice(1)}:{})});
+  assert.ok(event);assert.equal(eventDuration(event),duration);
+  assert.equal(eventPlayback(event,1000+duration*1000).active,false);
+ }
 });
