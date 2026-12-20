@@ -1,7 +1,7 @@
 import {parseWeather,emptyWeather,type WeatherScene} from "./weatherSceneModel.ts";
 import {weatherFrame,type WeatherLayer} from "./weatherRenderFrame.ts";
 import type {EnvironmentZone} from "./zoneModel.ts";
-export const MAX_LOCAL_WEATHER_GROUPS=3;
+export const MAX_LOCAL_WEATHER_GROUPS=8;
 const canonical=(x:unknown):unknown=>Array.isArray(x)?x.map(canonical):x&&typeof x==="object"?Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>[k,canonical(v)])):x;
 export const weatherGroupKey=(layer:WeatherLayer)=>JSON.stringify(canonical(layer));
 export function parseZoneWeatherProfile(x:unknown):WeatherScene|null{

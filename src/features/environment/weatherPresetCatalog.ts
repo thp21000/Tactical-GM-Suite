@@ -12,14 +12,14 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "art": "rain",
     "effects": {
       "rain": {
-        "intensity": 20,
-        "scale": 45,
+        "intensity": 25,
+        "scale": 70,
         "speed": 60,
-        "opacity": 50,
+        "opacity": 80,
         "options": {
-          "splashes": 10,
+          "splashes": 20,
           "lightning": 0,
-          "veil": 10
+          "veil": 5
         }
       }
     }
@@ -31,18 +31,20 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "effects": {
       "rain": {
         "intensity": 95,
-        "scale": 115,
+        "scale": 100,
         "speed": 155,
-        "opacity": 90,
+        "opacity": 100,
         "options": {
           "splashes": 85,
           "lightning": 0,
           "veil": 65
-        }
+        },
+        "direction": 165
       },
       "clouds": {
         "intensity": 75,
-        "opacity": 65
+        "opacity": 65,
+        "speed": 70
       }
     }
   },
@@ -55,17 +57,24 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
         "intensity": 75,
         "speed": 130,
         "options": {
-          "lightning": 45,
-          "splashes": 60
-        }
+          "lightning": 0,
+          "splashes": 60,
+          "veil": 35
+        },
+        "direction": 155,
+        "opacity": 100
       },
       "clouds": {
         "intensity": 85,
-        "opacity": 75
+        "opacity": 70
       },
       "wind": {
-        "intensity": 60,
+        "intensity": 70,
         "gusts": 75
+      },
+      "lightning": {
+        "intensity": 78,
+        "opacity": 95
       }
     }
   },
@@ -78,22 +87,33 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
         "intensity": 100,
         "speed": 180,
         "options": {
-          "lightning": 90,
+          "lightning": 0,
           "splashes": 90,
           "veil": 75
-        }
+        },
+        "direction": 140,
+        "opacity": 100
       },
       "hail": {
         "intensity": 65,
         "speed": 150,
         "options": {
           "lightning": 0
-        }
+        },
+        "direction": 150
       },
       "wind": {
         "intensity": 95,
         "gusts": 100,
         "turbulence": 85
+      },
+      "clouds": {
+        "intensity": 95,
+        "opacity": 75
+      },
+      "lightning": {
+        "intensity": 100,
+        "opacity": 100
       }
     }
   },
@@ -103,16 +123,20 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "art": "lightning",
     "effects": {
       "lightning": {
-        "intensity": 85,
-        "opacity": 90
+        "intensity": 95,
+        "opacity": 100
       },
       "clouds": {
         "intensity": 85,
-        "opacity": 75
+        "opacity": 75,
+        "speed": 70
       },
       "wind": {
-        "intensity": 65,
-        "gusts": 80
+        "intensity": 75,
+        "gusts": 80,
+        "options": {
+          "debris": 30
+        }
       }
     }
   },
@@ -122,12 +146,13 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "art": "snow",
     "effects": {
       "snow": {
-        "intensity": 25,
+        "intensity": 32,
         "scale": 75,
         "speed": 65,
         "options": {
-          "nearFlakes": 20
-        }
+          "nearFlakes": 25
+        },
+        "opacity": 95
       }
     }
   },
@@ -138,15 +163,16 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "effects": {
       "snow": {
         "intensity": 90,
-        "scale": 125,
+        "scale": 95,
         "speed": 100,
         "options": {
           "nearFlakes": 70
-        }
+        },
+        "opacity": 100
       },
       "clouds": {
         "intensity": 70,
-        "opacity": 60
+        "opacity": 48
       }
     }
   },
@@ -157,21 +183,28 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "effects": {
       "snow": {
         "intensity": 100,
-        "direction": 110,
+        "direction": 125,
         "speed": 190,
         "turbulence": 85,
         "options": {
           "nearFlakes": 90
-        }
+        },
+        "scale": 90,
+        "opacity": 100
       },
       "wind": {
         "intensity": 95,
         "direction": 90,
-        "gusts": 100
+        "gusts": 100,
+        "opacity": 90
       },
       "fog": {
         "intensity": 70,
-        "opacity": 70
+        "opacity": 60
+      },
+      "clouds": {
+        "intensity": 65,
+        "opacity": 40
       }
     }
   },
@@ -182,11 +215,13 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "effects": {
       "hail": {
         "intensity": 90,
-        "scale": 130,
+        "scale": 100,
         "speed": 140,
         "options": {
           "lightning": 0
-        }
+        },
+        "direction": 165,
+        "opacity": 100
       },
       "clouds": {
         "intensity": 70,
@@ -200,12 +235,13 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "art": "fog",
     "effects": {
       "fog": {
-        "intensity": 25,
-        "opacity": 35,
+        "intensity": 36,
+        "opacity": 50,
         "speed": 50,
         "options": {
           "wisps": 35
-        }
+        },
+        "scale": 120
       }
     }
   },
@@ -216,9 +252,9 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "effects": {
       "fog": {
         "intensity": 100,
-        "opacity": 90,
+        "opacity": 95,
         "scale": 150,
-        "speed": 50,
+        "speed": 40,
         "patches": 50,
         "options": {
           "wisps": 30
@@ -232,12 +268,13 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "art": "wind",
     "effects": {
       "wind": {
-        "intensity": 25,
+        "intensity": 35,
         "speed": 65,
         "gusts": 20,
         "options": {
-          "debris": 10
-        }
+          "debris": 18
+        },
+        "opacity": 85
       }
     }
   },
@@ -253,7 +290,9 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
         "turbulence": 80,
         "options": {
           "debris": 65
-        }
+        },
+        "opacity": 95,
+        "direction": 90
       }
     }
   },
@@ -264,7 +303,7 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "effects": {
       "clouds": {
         "intensity": 95,
-        "opacity": 80,
+        "opacity": 85,
         "speed": 55,
         "scale": 150
       }
@@ -277,15 +316,21 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "effects": {
       "sand": {
         "intensity": 100,
-        "opacity": 85,
+        "opacity": 95,
         "speed": 165,
         "options": {
           "whirls": 80
-        }
+        },
+        "scale": 95
       },
       "wind": {
         "intensity": 85,
-        "gusts": 95
+        "gusts": 95,
+        "opacity": 85
+      },
+      "clouds": {
+        "intensity": 45,
+        "opacity": 30
       }
     }
   },
@@ -302,12 +347,14 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
         "options": {
           "crackle": 0,
           "glow": 0
-        }
+        },
+        "scale": 75,
+        "opacity": 95
       },
       "fog": {
-        "intensity": 45,
+        "intensity": 60,
         "color": "#74747a",
-        "opacity": 45
+        "opacity": 60
       }
     }
   },
@@ -317,11 +364,12 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "art": "leaves",
     "effects": {
       "leaves": {
-        "intensity": 55,
+        "intensity": 65,
         "shape": "petal",
         "speed": 65,
-        "scale": 90,
-        "gusts": 35
+        "scale": 80,
+        "gusts": 35,
+        "opacity": 100
       }
     }
   },
@@ -334,8 +382,9 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
         "intensity": 85,
         "shape": "confetti",
         "speed": 90,
-        "scale": 100,
-        "gusts": 45
+        "scale": 85,
+        "gusts": 45,
+        "opacity": 100
       }
     }
   },
@@ -345,15 +394,18 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "art": "sunrays",
     "effects": {
       "sunrays": {
-        "intensity": 80,
-        "opacity": 75,
+        "intensity": 90,
+        "opacity": 100,
         "options": {
-          "motes": 65
-        }
+          "motes": 75
+        },
+        "direction": 150,
+        "speed": 50,
+        "scale": 115
       },
       "clouds": {
-        "intensity": 35,
-        "opacity": 30
+        "intensity": 28,
+        "opacity": 25
       }
     }
   },
@@ -363,12 +415,14 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
     "art": "stars",
     "effects": {
       "stars": {
-        "intensity": 80,
+        "intensity": 85,
         "options": {
-          "deepSpace": 60,
+          "deepSpace": 30,
           "shootingStars": 90,
-          "nebula": 10
-        }
+          "nebula": 5
+        },
+        "opacity": 100,
+        "speed": 35
       }
     }
   },
@@ -381,10 +435,12 @@ export const WEATHER_PRESETS:readonly WeatherPreset[]=[
         "intensity": 85,
         "color": "#c0b9ff",
         "options": {
-          "deepSpace": 85,
-          "nebula": 90,
-          "shootingStars": 10
-        }
+          "deepSpace": 55,
+          "nebula": 85,
+          "shootingStars": 5
+        },
+        "opacity": 100,
+        "speed": 25
       }
     }
   }

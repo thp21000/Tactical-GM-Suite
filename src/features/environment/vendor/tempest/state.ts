@@ -19,17 +19,17 @@ export type OptionKey = (typeof OPTION_KEYS)[number];
 
 /** Options de chaque météo, dans l'ordre du panneau, avec leur valeur de départ. */
 export const KIND_OPTIONS: Record<WeatherKind, Partial<Record<OptionKey, number>>> = {
-  rain: { splashes: 0, lightning: 0, veil: 0 },
-  snow: { nearFlakes: 0 },
+  rain: { splashes: 0.35, lightning: 0, veil: 0.12 },
+  snow: { nearFlakes: 0.35 },
   hail: { lightning: 0 },
-  fog: { wisps: 0 },
-  sand: { whirls: 0 },
-  embers: { crackle: 0, glow: 0 },
+  fog: { wisps: 0.35 },
+  sand: { whirls: 0.25 },
+  embers: { crackle: 0.12, glow: 0.65 },
   leaves: {},
-  fireflies: { glow: 0.5 },
+  fireflies: { glow: 0.8 },
   clouds: {},
-  sunrays: { motes: 0.4 },
-  wind: { debris: 0 },
+  sunrays: { motes: 0.55 },
+  wind: { debris: 0.18 },
   heat: {},
   lightning: {},
   stars: { deepSpace: 0.4, nebula: 0, shootingStars: 0.2 },
@@ -286,6 +286,25 @@ const DEFAULT_VARIATIONS: Record<WeatherKind, Pick<WeatherEffect, "turbulence" |
   bubbles: { turbulence: 0.4, gusts: 0.15, variety: 0.6, patches: 0.4 },
 };
 
+// Visual tuning only: stored explicit overrides still take priority.
+const DEFAULT_VISUAL: Record<WeatherKind, Pick<WeatherEffect,"speed"|"scale"|"opacity">> = {
+  rain: {speed:1.05,scale:1,opacity:1},
+  snow: {speed:0.8,scale:0.85,opacity:1},
+  hail: {speed:1.2,scale:0.9,opacity:1},
+  fog: {speed:0.5,scale:1.15,opacity:0.85},
+  sand: {speed:1.15,scale:0.85,opacity:0.85},
+  wind: {speed:1.05,scale:0.8,opacity:0.82},
+  embers: {speed:0.75,scale:0.8,opacity:1},
+  leaves: {speed:0.65,scale:0.85,opacity:0.95},
+  fireflies: {speed:0.65,scale:0.72,opacity:1},
+  clouds: {speed:0.55,scale:1.15,opacity:0.78},
+  sunrays: {speed:0.5,scale:1.15,opacity:1},
+  heat: {speed:0.8,scale:1,opacity:1},
+  lightning: {speed:1,scale:1,opacity:1},
+  stars: {speed:0.35,scale:0.8,opacity:0.95},
+  bubbles: {speed:0.65,scale:0.85,opacity:0.9},
+};
+
 export function defaultEffect(kind: WeatherKind, zone: string = SCENE_ZONE, id: string = shortId()): WeatherEffect {
   return {
     id,
@@ -293,11 +312,9 @@ export function defaultEffect(kind: WeatherKind, zone: string = SCENE_ZONE, id: 
     zone,
     enabled: true,
     direction: DEFAULT_DIRECTION[kind],
-    speed: 1,
+    ...DEFAULT_VISUAL[kind],
     intensity: 0.5,
-    scale: 1,
     color: null,
-    opacity: 1,
     // Un peu d'irrégularité par défaut, selon la météo : un effet trop régulier paraît artificiel.
     ...DEFAULT_VARIATIONS[kind],
     options: { ...KIND_OPTIONS[kind] },

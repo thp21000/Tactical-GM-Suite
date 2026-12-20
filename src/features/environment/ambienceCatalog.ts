@@ -62,4 +62,429 @@ function buildRich(s:RichSpec):Ambience{
  return {id:"builtin-"+s.id,name:s.id,category:s.category,weather,solar:{...emptySolar(),mode:"manual",minute:s.minute,indoor:!!s.indoor,cycles:[{cycle}],...(colorGrade?{colorGrade:{...colorGrade}}:{})},followWeather:false,followSolar:false,ambient:s.ambient??"auto",
  ...(fluid||atmosphere||s.style||s.zoneWeather?{zoneStyle:{weather:s.zoneWeather??"inherit",light:"inherit",ruleLight:"inherit",feather:8,fx:{...defaultZoneFx(),...fluid,...s.style,...(atmosphere?{atmosphere:{...atmosphere}}:{})}}}:{})};
 }
-export const BUILTIN_AMBIENCES:Ambience[]=[...legacyAmbiences,...rich.map(buildRich)];
+const visualTuning:Record<string,NonNullable<WeatherScene["effects"]>>={
+  "forestNight": {
+    "fireflies": {
+      "intensity": 55,
+      "options": {
+        "glow": 85
+      }
+    },
+    "fog": {
+      "intensity": 22,
+      "opacity": 40
+    },
+    "stars": {
+      "intensity": 30,
+      "options": {
+        "deepSpace": 0,
+        "nebula": 0,
+        "shootingStars": 0
+      }
+    }
+  },
+  "forestDawn": {
+    "fog": {
+      "intensity": 35,
+      "opacity": 45
+    },
+    "sunrays": {
+      "intensity": 75,
+      "opacity": 90,
+      "options": {
+        "motes": 65
+      }
+    },
+    "leaves": {
+      "intensity": 20
+    }
+  },
+  "forestRain": {},
+  "mountainSnow": {
+    "snow": {
+      "intensity": 80,
+      "options": {
+        "nearFlakes": 60
+      }
+    },
+    "wind": {
+      "intensity": 55,
+      "gusts": 65
+    }
+  },
+  "mountainClear": {
+    "clouds": {
+      "intensity": 25,
+      "opacity": 30
+    },
+    "sunrays": {
+      "intensity": 70,
+      "opacity": 85
+    }
+  },
+  "seaStorm": {
+    "rain": {
+      "intensity": 95,
+      "direction": 145,
+      "options": {
+        "splashes": 70,
+        "veil": 45,
+        "lightning": 0
+      }
+    },
+    "wind": {
+      "intensity": 95,
+      "gusts": 90
+    },
+    "clouds": {
+      "intensity": 85,
+      "opacity": 70
+    },
+    "lightning": {
+      "intensity": 80
+    }
+  },
+  "seaMist": {
+    "fog": {
+      "intensity": 72,
+      "opacity": 70,
+      "speed": 40
+    },
+    "clouds": {
+      "intensity": 55,
+      "opacity": 40
+    }
+  },
+  "desertHeat": {
+    "sand": {
+      "intensity": 30,
+      "opacity": 55
+    },
+    "wind": {
+      "intensity": 35
+    },
+    "heat": {
+      "intensity": 75,
+      "opacity": 90
+    }
+  },
+  "desertNight": {
+    "stars": {
+      "intensity": 50,
+      "options": {
+        "deepSpace": 0,
+        "nebula": 0,
+        "shootingStars": 15
+      }
+    },
+    "wind": {
+      "intensity": 15
+    }
+  },
+  "dungeon": {},
+  "volcano": {
+    "embers": {
+      "intensity": 80,
+      "options": {
+        "glow": 90,
+        "crackle": 25
+      }
+    },
+    "heat": {
+      "intensity": 65
+    }
+  },
+  "caveWater": {},
+  "cityRain": {
+    "rain": {
+      "intensity": 65,
+      "options": {
+        "splashes": 65,
+        "veil": 18
+      }
+    },
+    "clouds": {
+      "intensity": 55,
+      "opacity": 55
+    }
+  },
+  "cityNight": {
+    "fog": {
+      "intensity": 35,
+      "opacity": 40
+    }
+  },
+  "magicForest": {
+    "fireflies": {
+      "intensity": 70,
+      "options": {
+        "glow": 90
+      }
+    },
+    "stars": {
+      "intensity": 40,
+      "options": {
+        "deepSpace": 0,
+        "nebula": 10,
+        "shootingStars": 5
+      }
+    },
+    "leaves": {
+      "intensity": 25
+    }
+  },
+  "haunted": {
+    "fog": {
+      "intensity": 70,
+      "opacity": 65
+    },
+    "wind": {
+      "intensity": 25
+    }
+  },
+  "winterForest": {
+    "snow": {
+      "intensity": 55,
+      "options": {
+        "nearFlakes": 45
+      }
+    },
+    "wind": {
+      "intensity": 28
+    }
+  },
+  "riverRapids": {
+    "rain": {
+      "intensity": 62,
+      "options": {
+        "splashes": 55
+      }
+    },
+    "wind": {
+      "intensity": 48
+    }
+  },
+  "marshMist": {
+    "fog": {
+      "intensity": 65,
+      "opacity": 60
+    },
+    "fireflies": {
+      "intensity": 50,
+      "options": {
+        "glow": 80
+      }
+    }
+  },
+  "alpineFalls": {
+    "clouds": {
+      "intensity": 30,
+      "opacity": 35
+    },
+    "sunrays": {
+      "intensity": 70,
+      "opacity": 90
+    }
+  },
+  "frozenLake": {
+    "snow": {
+      "intensity": 45,
+      "options": {
+        "nearFlakes": 35
+      }
+    },
+    "wind": {
+      "intensity": 25
+    }
+  },
+  "oceanTempest": {
+    "rain": {
+      "intensity": 95,
+      "direction": 135,
+      "options": {
+        "lightning": 0,
+        "splashes": 85,
+        "veil": 55
+      }
+    },
+    "wind": {
+      "intensity": 100,
+      "gusts": 100
+    },
+    "clouds": {
+      "intensity": 95,
+      "opacity": 75
+    },
+    "lightning": {
+      "intensity": 90
+    }
+  },
+  "desertOasis": {
+    "sunrays": {
+      "intensity": 65,
+      "opacity": 85
+    },
+    "wind": {
+      "intensity": 20
+    },
+    "heat": {
+      "intensity": 35,
+      "opacity": 65
+    }
+  },
+  "volcanicForge": {
+    "embers": {
+      "intensity": 80,
+      "options": {
+        "glow": 95,
+        "crackle": 20
+      }
+    },
+    "heat": {
+      "intensity": 60
+    }
+  },
+  "toxicCavern": {},
+  "cityFestival": {
+    "leaves": {
+      "shape": "confetti",
+      "intensity": 70
+    },
+    "sunrays": {
+      "intensity": 55,
+      "opacity": 75
+    }
+  },
+  "arcaneSanctuary": {
+    "fireflies": {
+      "intensity": 75,
+      "color": "#c4b5ff",
+      "options": {
+        "glow": 100
+      }
+    },
+    "stars": {
+      "intensity": 48,
+      "options": {
+        "deepSpace": 0,
+        "nebula": 20,
+        "shootingStars": 10
+      }
+    }
+  },
+  "spectralRuins": {
+    "fog": {
+      "intensity": 65,
+      "opacity": 60
+    },
+    "wind": {
+      "intensity": 30
+    }
+  },
+  "springGlade": {
+    "leaves": {
+      "intensity": 42
+    },
+    "sunrays": {
+      "intensity": 70,
+      "opacity": 90,
+      "options": {
+        "motes": 65
+      }
+    }
+  },
+  "humidJungle": {
+    "rain": {
+      "intensity": 78,
+      "options": {
+        "splashes": 75
+      }
+    },
+    "fog": {
+      "intensity": 48,
+      "opacity": 48
+    },
+    "leaves": {
+      "intensity": 28
+    }
+  },
+  "windyPass": {
+    "wind": {
+      "intensity": 90,
+      "opacity": 95
+    },
+    "snow": {
+      "intensity": 38
+    },
+    "clouds": {
+      "intensity": 55,
+      "opacity": 48
+    }
+  },
+  "calmCoast": {
+    "wind": {
+      "intensity": 18
+    },
+    "clouds": {
+      "intensity": 20,
+      "opacity": 25
+    },
+    "sunrays": {
+      "intensity": 60,
+      "opacity": 80
+    }
+  },
+  "dryDesertStorm": {
+    "lightning": {
+      "intensity": 95,
+      "opacity": 100
+    },
+    "sand": {
+      "intensity": 80,
+      "opacity": 85
+    },
+    "heat": {
+      "intensity": 45,
+      "opacity": 75
+    }
+  },
+  "iceCave": {},
+  "industrialHaze": {
+    "fog": {
+      "intensity": 68,
+      "opacity": 65
+    },
+    "embers": {
+      "intensity": 28,
+      "options": {
+        "glow": 55,
+        "crackle": 0
+      }
+    }
+  },
+  "confinedPassage": {},
+  "energyAnomaly": {
+    "fireflies": {
+      "intensity": 78,
+      "options": {
+        "glow": 100
+      }
+    },
+    "stars": {
+      "intensity": 55,
+      "options": {
+        "deepSpace": 0,
+        "nebula": 50,
+        "shootingStars": 5
+      }
+    }
+  }
+};
+function tuneAmbience(p:Ambience):Ambience{
+ const changes=visualTuning[p.name];if(!changes)throw Error("Missing ambience tuning "+p.name);
+ const kinds=[...new Set([...p.weather.kinds,...Object.keys(changes) as WeatherKind[]])];
+ const effects={...p.weather.effects};
+ for(const kind of kinds){const patch=changes[kind];if(!patch)continue;const old=effects[kind];effects[kind]={...old,...patch,...(old?.options||patch.options?{options:{...old?.options,...patch.options}}:{})};}
+ return {...p,weather:{...p.weather,kinds,intensity:p.name==="forestRain"?70:p.weather.intensity,...(Object.keys(effects).length?{effects}:{})}};
+}
+export const BUILTIN_AMBIENCES:Ambience[]=[...legacyAmbiences,...rich.map(buildRich)].map(tuneAmbience);

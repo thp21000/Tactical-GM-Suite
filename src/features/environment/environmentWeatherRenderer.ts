@@ -1,3 +1,4 @@
+import {weatherDensityFactor,weatherParticleDepth} from "./weatherVisualTuning";
 import {renderTelemetry} from "./renderTelemetry";
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import {localWeatherGroups} from "./zoneWeatherModel";
@@ -14,8 +15,7 @@ import {weatherMaskGeometryKey} from "./environmentRenderInputs";
 const shaderMemo=boundedMemo<string>(24);
 const OWNER="fr.quentin.tactical-gm-suite/environment/localWeather";
 
-const factor={low:.25,medium:.6,high:1};
-const layers={low:1,medium:2,high:3};
+
 export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQuality,dpi:number,zones:ZoneScene,current:()=>boolean){
  renderTelemetry.increment("weather","reconciles");
  const localLayers:(WeatherLayer&{local:boolean;indices:number[];group:number})[]=localWeatherGroups(zones.zones).map((g,group)=>({...g.layer,local:true,indices:g.indices,group}));
@@ -30,8 +30,8 @@ export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQ
   const tint=settings?.color?tintOf(settings.color):shape?SHAPE_TINTS[shape]:NATURAL_TINTS[kind];
   const uniforms:Uniform[]=[
    {name:"unit",value:dpi},{name:"angle",value:layer.angle??effect.direction},{name:"speed",value:layer.speed??effect.speed},
-   {name:"density",value:layer.intensity/100*factor[quality]},{name:"drops",value:settings?.scale!==undefined?settings.scale/100:effect.scale},
-   {name:"opacity",value:(settings?.opacity!==undefined?settings.opacity/100:effect.opacity)*layer.opacity},{name:"layers",value:layers[quality]},{name:"tint",value:tint},
+   {name:"density",value:layer.intensity/100*weatherDensityFactor(kind,quality)},{name:"drops",value:settings?.scale!==undefined?settings.scale/100:effect.scale},
+   {name:"opacity",value:(settings?.opacity!==undefined?settings.opacity/100:effect.opacity)*layer.opacity},{name:"layers",value:weatherParticleDepth(quality,inputs.length)},{name:"tint",value:tint},
    {name:"turbulence",value:turbulence},{name:"gusts",value:settings?.gusts!==undefined?settings.gusts/100:effect.gusts},{name:"variety",value:settings?.variety!==undefined?settings.variety/100:effect.variety},{name:"patches",value:patches},
    ...optionsOf(kind).map(key=>({name:"o_"+key,value:settings?.options?.[key]!==undefined?settings.options[key]/100:effect.options[key]??0})),
    ...(shape==="confetti"?[{name:"multi",value:settings?.color?0:1}]:[])

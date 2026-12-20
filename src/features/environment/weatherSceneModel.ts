@@ -5,7 +5,7 @@ export const WEATHER_KINDS=["rain","snow","hail","fog","sand","wind","embers","l
 export type WeatherKind=typeof WEATHER_KINDS[number];
 export type WeatherQuality="off"|"low"|"medium"|"high";
 export type WeatherScene={v:1;kinds:WeatherKind[];intensity:number;auto?:{owner:string};levels?:Partial<Record<WeatherKind,number>>;wind?:number;direction?:number;effects?:Partial<Record<WeatherKind,EffectSettings>>;style?:WeatherStyle};
-export const MAX_EFFECTS=3;
+export const MAX_EFFECTS=6;
 export const emptyWeather=():WeatherScene=>({v:1,kinds:[],intensity:50});
 const boundedInt=(value:unknown,min:number,max:number):value is number=>typeof value==="number"&&Number.isInteger(value)&&value>=min&&value<=max;
 export function parseWeatherRecord(value:unknown):WeatherScene|null{

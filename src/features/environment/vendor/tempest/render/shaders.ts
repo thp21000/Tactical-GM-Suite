@@ -510,8 +510,8 @@ ${LIGHTNING}`,
     float c = clock() * (0.25 + 0.2 * seed) * (0.5 + turbulence);
     vec2 wander = vec2(sin(c + seed * 6.28) + 0.3 * sin(c * 2.3 + seed * 3.0), cos(c * 0.8 + seed * 9.0) + 0.3 * sin(c * 1.7)) / 1.3;
     float d = length(g - cell - 0.5 - 0.3 * wander);
-    float r = 0.035 * sizeOf(seed);
-    float light = exp(-d * d / (r * r)) + o_glow * 0.45 * exp(-d * d / (r * r * 16.0));
+    float r = 0.045 * sizeOf(seed);
+    float light = exp(-d * d / (r * r)) + o_glow * 0.60 * exp(-d * d / (r * r * 20.0));
     float pulse = smoothstep(0.3, 1.0, 0.5 + 0.5 * sin(clock() * (0.6 + seed * 0.8) + seed * 30.0));
     glowSum = max(glowSum, light * pulse);
   }
@@ -534,16 +534,16 @@ ${LIGHTNING}`,
   float along = dot(p, down) / (size * 30.0);
   float c = clock() * 0.05 * speed;
   float bands = vnoise(vec2(across + c, along * 0.3 + c * 0.2)) * 0.7 + vnoise(vec2(across * 2.3 - c * 1.3, along * 0.5 + 4.0)) * 0.45;
-  float edge = 0.9 - min(dens, 1.0) * 0.4;
-  float beam = smoothstep(edge, edge + 0.16, bands);
-  float fade = 0.4 + 0.6 * vnoise(vec2(across * 0.3, along * 2.0 + c));
-  float shimmer = 0.85 + 0.15 * sin(clock() * (1.5 + gusts * 3.0) + across * 3.0);
-  alpha = beam * fade * shimmer * 0.7;
+  float edge = 0.72 - min(dens, 1.0) * 0.38;
+  float beam = smoothstep(edge, edge + 0.20, bands);
+  float fade = 0.58 + 0.42 * vnoise(vec2(across * 0.3, along * 2.0 + c));
+  float shimmer = 0.94 + 0.06 * sin(clock() * (0.7 + gusts) + across * 3.0);
+  alpha = beam * fade * shimmer * min(density * 1.5, 1.0) * 0.88;
   if (o_motes > 0.0) {
     vec2 g = (p - down * travel(size * 0.08 * speed)) / (size * 0.6);
     vec2 cell = floor(g);
     float seed = rnd(cell + 61.0);
-    if (seed < o_motes * 0.35) {
+    if (seed < o_motes * 0.35 * min(density * 1.5, 1.0)) {
       float t2 = clock() * (0.2 + seed * 0.3);
       vec2 d = g - cell - 0.5 - 0.3 * vec2(sin(t2 + seed * 6.28), cos(t2 * 0.8 + seed * 3.0));
       float r = 0.06 * sizeOf(seed);
@@ -640,7 +640,7 @@ ${LIGHTNING}`,
     if (present <= 0.0) continue;
     vec2 d = g - cell - (0.3 + 0.4 * vec2(fract(seed * 7.3), fract(seed * 3.9)));
     float shine = pow(fract(seed * 11.7), 4.0);
-    float r = (0.04 + 0.06 * shine) * sizeOf(seed);
+    float r = (0.045 + 0.07 * shine) * sizeOf(seed);
     vec2 ad = abs(d);
     float star = exp(-dot(d, d) / (r * r)) + shine * 0.6 * (exp(-ad.x / (r * 0.12) - ad.y / (r * 1.2)) + exp(-ad.y / (r * 0.12) - ad.x / (r * 1.2)));
     float twinkle = 1.0 - turbulence * 0.6 * (0.5 + 0.5 * sin(clock() * (1.5 + 3.0 * fract(seed * 5.3)) + seed * 40.0));
@@ -832,7 +832,7 @@ export const NATURAL_TINTS: Record<WeatherKind, { x: number; y: number; z: numbe
   leaves: { x: 0.85, y: 0.42, z: 0.12 },
   fireflies: { x: 0.8, y: 1, z: 0.35 },
   clouds: { x: 0.04, y: 0.06, z: 0.1 },
-  sunrays: { x: 1, y: 0.9, z: 0.65 },
+  sunrays: { x: 1, y: 0.94, z: 0.78 },
   wind: { x: 0.95, y: 0.97, z: 1 },
   heat: { x: 1, y: 1, z: 1 },
   lightning: { x: 0.95, y: 0.96, z: 1 },

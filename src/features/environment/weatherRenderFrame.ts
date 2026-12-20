@@ -6,8 +6,11 @@ const horizontal=new Set<WeatherKind>(["wind","sand","fog","clouds","leaves","em
 const falling=new Set<WeatherKind>(["rain","snow","hail"]);
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 export function weatherFrame(state:WeatherScene):WeatherRenderFrame{
+ const active=(kind:WeatherKind)=>state.kinds.includes(kind)&&state.effects?.[kind]?.enabled!==false&&((!state.auto?state.effects?.[kind]?.intensity:undefined)??state.levels?.[kind]??state.intensity)>0;
+ const standalone=active("lightning"),rainFlash=active("rain")&&(state.effects?.rain?.options?.lightning??0)>0;
  return state.kinds.flatMap(kind=>{
-  const settings=state.effects?.[kind];
+  const raw=state.effects?.[kind];
+  const settings=(kind==="rain"&&standalone||kind==="hail"&&(standalone||rainFlash))&&(raw?.options?.lightning??0)>0?{...raw,options:{...raw?.options,lightning:0}}:raw;
   const intensity=(!state.auto?settings?.intensity:undefined)??state.levels?.[kind]??state.intensity;
   if(!intensity||settings?.enabled===false)return [];
   const wind=state.wind;
@@ -28,7 +31,7 @@ export function blendWeatherFrames(from:WeatherRenderFrame,to:WeatherRenderFrame
  const t=clamp(progress,0,1);if(t===0)return from;if(t===1)return to;
  const old=new Map(from.map(x=>[x.kind,x])),next=new Map(to.map(x=>[x.kind,x]));
  // Do not blend angle/speed: the upstream shader bases particle travel on an absolute clock.
- // Fade retired layers first, then introduce new layers, keeping the cap of three.
+ // Fade retired layers first, then introduce new layers, keeping the configured per-scope cap.
  const shared=to.filter(x=>old.has(x.kind)).map(x=>({...x,intensity:mix(old.get(x.kind)!.intensity,x.intensity,t),opacity:mix(old.get(x.kind)!.opacity,x.opacity,t)}));
  const changing=t<.5?from.filter(x=>!next.has(x.kind)).map(x=>({...x,opacity:x.opacity*(1-t*2)})):to.filter(x=>!old.has(x.kind)).map(x=>({...x,opacity:x.opacity*(t*2-1)}));
  return [...shared,...changing].filter(x=>x.opacity>.001);

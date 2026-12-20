@@ -37,8 +37,8 @@ test("weather projection is bounded, versioned and rejects untrusted input",()=>
   const valid={v:1,kinds:[kind],intensity:50};
   assert.deepEqual(parseWeather(valid),valid);
  }
- for(const value of [{v:2,kinds:["rain"],intensity:50},{v:1,kinds:["rain","rain"],intensity:50},{v:1,kinds:["unknownWeather"],intensity:50},{v:1,kinds:["rain"],intensity:101},{v:1,kinds:["rain","snow","wind","fog"],intensity:50}])assert.deepEqual(parseWeather(value),emptyWeather());
- assert.deepEqual(calendarWeather(["rain","wind","lightning","ash"]),["rain","wind","lightning"]);
+ for(const value of [{v:2,kinds:["rain"],intensity:50},{v:1,kinds:["rain","rain"],intensity:50},{v:1,kinds:["unknownWeather"],intensity:50},{v:1,kinds:["rain"],intensity:101},{v:1,kinds:["rain","snow","wind","fog","sand","clouds","heat"],intensity:50}])assert.deepEqual(parseWeather(value),emptyWeather());
+ assert.deepEqual(calendarWeather(["rain","wind","lightning","ash"]),["rain","wind","lightning","embers"]);
  assert.equal(qualityOf("bad"),"medium");
 });
 
@@ -550,7 +550,10 @@ test("custom local weather groups share equal effects, preserve priority and rej
  assert.match(localWeatherMask(s,[0]),/z0\(p\) \* \(1\.0 - z1\(p\)\)/);
  assert.match(weatherMask(s),/1\.0 - z1\(p\)/);
  s.zones[1].weather="custom";s.zones[1].weatherProfile={v:1,kinds:["fog","snow"],intensity:40};
- assert.equal(localWeatherGroups(s.zones).length,4);assert.deepEqual(parseZones(s),emptyZones());
+ assert.equal(localWeatherGroups(s.zones).length,4);assert.deepEqual(parseZones(s),s);
+ s.zones[1].weatherProfile={v:1,kinds:["fog","snow","sand","wind","clouds","heat"],intensity:40};
+ assert.equal(localWeatherGroups(s.zones).length,8);assert.deepEqual(parseZones(s),s);
+ s.zones[0].weatherProfile.kinds.push("embers");assert.equal(localWeatherGroups(s.zones).length,9);assert.deepEqual(parseZones(s),emptyZones());
  assert.equal(parseZoneWeatherProfile({v:1,kinds:["rain"],intensity:50,auto:{owner:"gm"}}),null);
  assert.equal(parseZoneWeatherProfile({v:1,kinds:["rain"],intensity:101}),null);
 });
@@ -3350,15 +3353,16 @@ test("weather preset catalog uses valid existing effects and does not exceed sce
   assert.ok(PREVIEW_WEATHER_KINDS.includes(p.art));
   const next=weatherPresetDraft(p.id,{...emptyWeather(),kinds:["fog"],style:"cartoon",wind:20});
   assert.ok(next,p.id);assert.deepEqual(parseWeatherRecord(next),next);
-  assert.ok(next.kinds.length>=1&&next.kinds.length<=3);
+  assert.ok(next.kinds.length>=1&&next.kinds.length<=6);
   assert.equal(next.style,"cartoon");assert.equal(next.wind,undefined);assert.equal(next.auto,undefined);
   assert.deepEqual(next.effects,p.effects);
   assert.ok(next.kinds.includes(p.art));
  }
  assert.equal(weatherPresetDraft("missing",emptyWeather()),null);
  assert.equal(weatherPresetDraft("drizzle",{...emptyWeather(),auto:{owner:"gm"}}),null);
- assert.equal(weatherPresetDraft("drizzle",emptyWeather()).effects.rain.intensity,20);
- assert.equal(weatherPresetDraft("severeStorm",emptyWeather()).effects.rain.options.lightning,90);
+ assert.equal(weatherPresetDraft("drizzle",emptyWeather()).effects.rain.intensity,25);
+ assert.equal(weatherPresetDraft("severeStorm",emptyWeather()).effects.rain.options.lightning,0);
+ assert.equal(weatherPresetDraft("severeStorm",emptyWeather()).effects.lightning.intensity,100);
  assert.equal(weatherPresetDraft("confetti",emptyWeather()).effects.leaves.shape,"confetti");
 });
 
@@ -3405,7 +3409,7 @@ test("heat shimmer is a bounded masked post-processing plan, disabled by protect
 test("standalone lightning is valid without rain and calendar storms project it as a third effect",()=>{
  const dry=weatherPresetDraft("dryStorm",emptyWeather());
  assert.deepEqual(dry.kinds,["lightning","clouds","wind"]);assert.deepEqual(parseWeatherRecord(dry),dry);
- assert.equal(weatherFrame(dry).find(l=>l.kind==="lightning").intensity,85);
+ assert.equal(weatherFrame(dry).find(l=>l.kind==="lightning").intensity,95);
  assert.deepEqual(calendarWeather(["lightning"]),["lightning"]);
  const storm=projectCalendarWeather({...climate,weatherState:"tempest",windSpeed:100,rain:30},"gm");
  assert.deepEqual(storm.kinds,["rain","wind","lightning"]);assert.equal(storm.levels.lightning,85);
@@ -3482,9 +3486,28 @@ test("direct weather card toggles preserve other active effects and remove only 
  assert.deepEqual(removed.kinds,["wind","fog"]);
  assert.deepEqual(removed.levels,{wind:80});
  assert.deepEqual(removed.effects,{wind:{gusts:80}});
- assert.deepEqual(toggleWeatherEffect(added,"snow").kinds,added.kinds);
+ let full=added;for(const kind of ["snow","sand","heat"])full=toggleWeatherEffect(full,kind);
+ assert.equal(full.kinds.length,6);assert.deepEqual(toggleWeatherEffect(full,"stars").kinds,full.kinds);
  assert.ok(parseWeatherRecord(removed));
  const zones=createZone(emptyZones(),"direct","Direct",{k:"rect",x:0,y:0,w:100,h:100});
  const next=setScopedZoneWeather(zones,"direct",scopeWeatherSignature(initial,zones,"direct"),toggleWeatherEffect(scopeWeather(initial,zones,"direct"),"snow"));
  assert.ok(next);assert.deepEqual(scopeWeather(initial,next,"direct").kinds,["snow"]);assert.deepEqual(initial.kinds,["rain","wind"]);
+});
+
+import {weatherDensityFactor,weatherParticleDepth} from "../src/features/environment/weatherVisualTuning.ts";
+test("expanded weather limits, adaptive particle depth and luminous effects preserve quality controls",()=>{
+ const a={v:1,kinds:["rain","wind","snow","fog","sunrays","lightning"],intensity:60,effects:{rain:{options:{lightning:100}}}};
+ assert.deepEqual(parseWeatherRecord(a),a);
+ assert.equal(weatherFrame(a).length,6);
+ assert.equal(weatherFrame(a).find(l=>l.kind==="rain").settings.options.lightning,0);
+ assert.equal(a.effects.rain.options.lightning,100);
+ assert.equal(weatherFrame({...a,kinds:["rain","hail"],effects:{rain:{options:{lightning:80}},hail:{options:{lightning:90}}}}).find(l=>l.kind==="hail").settings.options.lightning,0);
+ for(const q of ["low","medium","high"]){assert.ok(weatherDensityFactor("sunrays",q)>=weatherDensityFactor("rain",q));assert.ok(weatherParticleDepth(q,14)<=weatherParticleDepth(q,4));}
+ assert.equal(weatherParticleDepth("high",14),1);
+ const other=weatherFrame({...a,kinds:["hail","sand","clouds","embers","stars","heat"],effects:undefined});
+ for(let i=0;i<=10;i++)assert.ok(blendWeatherFrames(weatherFrame(a),other,i/10).length<=6);
+ for(const p of BUILTIN_AMBIENCES){assert.ok(parseWeatherRecord(p.weather),p.id);assert.ok(p.weather.kinds.length<=6,p.id);}
+ assert.ok(BUILTIN_AMBIENCES.find(p=>p.name==="forestDawn").weather.effects.sunrays.intensity>=70);
+ assert.ok(BUILTIN_AMBIENCES.find(p=>p.name==="desertHeat").weather.kinds.includes("heat"));
+ assert.ok(weatherPresetDraft("severeStorm",emptyWeather()).kinds.includes("lightning"));
 });
