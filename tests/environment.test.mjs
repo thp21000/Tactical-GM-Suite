@@ -383,7 +383,7 @@ test("context priorities fall through missing presets and never mutate base",()=
  assert.equal(chooseContext(config,{...signals,boss:false},BUILTIN_AMBIENCES,1000).slot,"combat");
  assert.equal(chooseContext(config,{...signals,combat:false,boss:false},BUILTIN_AMBIENCES,1000).slot,"tavern");
  const meta={[CONTEXT_CONFIG_KEY]:config,[CONTEXT_ACTIVE_KEY]:{v:1,owner:"gm",revision:"r",slot:selected.slot,expiresAt:1000+CONTEXT_LEASE,...selected.visual}};
- assert.deepEqual(effectiveEnvironment(meta,1000).solar,emptySolar());
+ assert.deepEqual(effectiveEnvironment(meta,1000).solar,{...emptySolar(),colorGrade:BUILTIN_AMBIENCES.find(p=>p.name==="volcano").solar.colorGrade});
  assert.equal(effectiveEnvironment(meta,1000+CONTEXT_LEASE).context,null);
  assert.equal(effectiveEnvironment({...meta,[CONTEXT_CONFIG_KEY]:{...config,revision:"new"}},1000).context,null);
  assert.equal(effectiveEnvironment(meta,1000+CONTEXT_LEASE).solar.mode,"off");
@@ -3415,7 +3415,7 @@ test("standalone lightning is valid without rain and calendar storms project it 
  const storm=projectCalendarWeather({...climate,weatherState:"tempest",windSpeed:100,rain:30},"gm");
  assert.deepEqual(storm.kinds,["rain","wind","lightning"]);assert.equal(storm.levels.lightning,85);
  const source=readPreviewBytes(new URL("../src/features/environment/vendor/tempest/render/shaders.ts",import.meta.url),"utf8");
- assert.match(source,/lightning: `[\s\S]*?clock\(\) \/ 20\.0[\s\S]*?density \* 0\.12/);
+ assert.match(source,/lightning: `[\s\S]*?clock\(\) \/ 20\.0[\s\S]*?density \* 0\.18/);
  assert.match(source,/if \(kind === "lightning"\) cartoon = false/);
 });
 

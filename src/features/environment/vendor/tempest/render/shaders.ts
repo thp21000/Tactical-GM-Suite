@@ -127,8 +127,8 @@ const LIGHTNING = `
     float since = fract(lightningWindow) * 20.0;
     float onset = 2.0 + rnd(vec2(lightningBin, 9.1)) * 8.0;
     float pulse = smoothstep(onset,onset+0.8,since)*(1.0-smoothstep(onset+1.2,onset+3.0,since));
-    float glow = pulse * o_lightning * 0.10 * step(rnd(vec2(lightningBin,3.7)),o_lightning);
-    color = mix(color, vec3(1.0,1.0,0.97), glow);
+    float glow = pulse * o_lightning * 0.18;
+    color = mix(color, vec3(1.0,1.0,0.97), pulse * o_lightning);
     alpha = max(alpha, glow);
   }`;
 
@@ -530,15 +530,15 @@ ${LIGHTNING}`,
   // Rayons de soleil qui traversent un feuillage : des bandes de lumière parallèles qui
   // frémissent avec les feuilles, et de la poussière qui y danse.
   sunrays: `
-  float across = dot(p, side) / (size * 0.8);
+  float across = dot(p, side) / (size * 0.48);
   float along = dot(p, down) / (size * 30.0);
   float c = clock() * 0.05 * speed;
   float bands = vnoise(vec2(across + c, along * 0.3 + c * 0.2)) * 0.7 + vnoise(vec2(across * 2.3 - c * 1.3, along * 0.5 + 4.0)) * 0.45;
-  float edge = 0.72 - min(dens, 1.0) * 0.38;
-  float beam = smoothstep(edge, edge + 0.20, bands);
+  float edge = 0.82 - min(dens, 1.0) * 0.25;
+  float beam = smoothstep(edge, edge + 0.19, bands);
   float fade = 0.58 + 0.42 * vnoise(vec2(across * 0.3, along * 2.0 + c));
   float shimmer = 0.94 + 0.06 * sin(clock() * (0.7 + gusts) + across * 3.0);
-  alpha = beam * fade * shimmer * min(density * 1.5, 1.0) * 0.88;
+  alpha = beam * fade * shimmer * min(density * 1.2, 1.0) * 0.55;
   if (o_motes > 0.0) {
     vec2 g = (p - down * travel(size * 0.08 * speed)) / (size * 0.6);
     vec2 cell = floor(g);
@@ -622,7 +622,7 @@ ${LIGHTNING}`,
     float since = fract(interval) * 20.0;
     float onset = 2.0 + rnd(vec2(bin, 9.1)) * 8.0;
     float pulse = smoothstep(onset, onset + 0.8, since) * (1.0 - smoothstep(onset + 1.2, onset + 3.0, since));
-    alpha = pulse * density * 0.12 * step(rnd(vec2(bin, 3.7)), density);
+    alpha = pulse * density * 0.18;
   `,
   // Étoiles, sur trois profondeurs : beaucoup de petites, quelques brillantes avec une croix de
   // lumière. Elles dérivent à peine ; l'air agité (turbulence) les fait scintiller. Le vide et la
