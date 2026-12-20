@@ -118,7 +118,8 @@ export function eventTime(event:EnvironmentEvent|null,now:number){
  if(elapsed<0||elapsed>=event.duration)return {remaining:0,alpha:0,active:false};
  const fade=event.fadeMs!==undefined?event.fadeMs/1000:Math.min(1.5,event.duration/3);
  const envelope=Math.min(1,elapsed/fade,remaining/fade);
- return {remaining,alpha:Math.round(envelope*event.intensity)/100,active:true};
+ const eased=envelope*envelope*(3-2*envelope);
+ return {remaining,alpha:eased*event.intensity/100,active:true};
 }
 export function futureEventDelay(event:EnvironmentEvent|null,now:number){
  const delay=event?event.start-now:0;
@@ -130,13 +131,13 @@ export function futureEventDelay(event:EnvironmentEvent|null,now:number){
 // animating at full speed. Skip the constant-opacity plateau, but always
 // wake at the next fade/step boundary. Use absolute wall-clock time.
 export function nextFxEventDelay(step:EnvironmentEvent,now:number):number{
- if(!Number.isFinite(now))return 250;
+ if(!Number.isFinite(now))return 80;
  const end=step.start+step.duration*1000;
  const fade=step.fadeMs??Math.min(1500,step.duration*1000/3);
  const fadeInEnd=step.start+fade,fadeOutStart=end-fade;
  if(now<step.start)return Math.max(1,step.start-now);
  if(now>=end)return 1;
- if(now<fadeInEnd)return Math.max(1,Math.min(250,fadeInEnd-now));
+ if(now<fadeInEnd)return Math.max(1,Math.min(80,fadeInEnd-now));
  if(now<fadeOutStart)return Math.max(1,Math.ceil(fadeOutStart-now));
- return Math.max(1,Math.min(250,end-now));
+ return Math.max(1,Math.min(80,end-now));
 }

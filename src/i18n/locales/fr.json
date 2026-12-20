@@ -3485,7 +3485,7 @@
   "environment.weatherPresets.air": "Air et visibilité",
   "environment.weatherPresets.particles": "Particules",
   "environment.weatherPresets.sky": "Ciel et lumière",
-  "environment.weatherPresets.help": "Appliquez un préréglage pour remplacer immédiatement la météo de la scène ou de la zone. Les effets restent modifiables individuellement.",
+  "environment.weatherPresets.help": "Préparez un préréglage dans le brouillon météo. Publiez-le avec « Afficher aux joueurs » pour remplacer la météo actuelle.",
   "environment.weatherPresets.load": "Appliquer",
   "environment.weatherPresets.replaceDraft": "Remplacer la configuration météo non enregistrée par ce préréglage ?",
   "environment.weatherPresets.preset.drizzle": "Bruine",
@@ -4899,5 +4899,11 @@
   "environment.zones.fluid-mask-poly": "Masque polygonal",
   "environment.zones.fluidPolygonHelp": "Cliquez les 3 à 12 sommets du contour, Entrée valide, Retour arrière retire le dernier point, Échap annule. Le contour ne doit pas se croiser.",
   "environment.zones.fluidPolygonInvalid": "Contour invalide, trop petit, croisé, hors limites ou quota atteint.",
-  "environment.fluidFeature.polygon": "Polygone"
+  "environment.fluidFeature.polygon": "Polygone",
+  "environment.render.publishDraft": "Afficher aux joueurs",
+  "environment.render.cancelDraft": "Annuler les modifications",
+  "environment.render.draftPending": "Brouillon local : les joueurs voient encore la météo publiée.",
+  "environment.render.draftPublished": "Météo publiée.",
+  "environment.ambiences.zoneRequiredHint": "Style de zone non appliqué : créez une zone puis choisissez-la dans les options de l’ambiance.",
+  "environment.ambiences.protectedGradeHint": "La correction colorimétrique est neutralisée en mode de protection du brouillard, notamment avec Smoke & Spectre."
 }

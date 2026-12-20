@@ -6,7 +6,7 @@ import {EnvironmentWeatherPicker} from "./EnvironmentWeatherPicker";
 import {EnvironmentWeatherEffectEditor} from "./EnvironmentWeatherEffectEditor";
 import {keepOverrides} from "./weatherEffectSettings";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
-import {CloudRain,CalendarDays} from "lucide-react";
+import {CloudRain,CalendarDays,Check,Undo2} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -81,18 +81,11 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
    return false;
   }finally{writeLock.current=false;setBusy(false);}
  };
- // Card and preset actions commit directly. Sliders keep a short local draft
- // so dragging does not write scene metadata on every input event.
- const saveRef=useRef(save);saveRef.current=save;
- useEffect(()=>{
-  if(!gm||!ready||busy||!dirty||status||draft.auto)return;
-  const timer=window.setTimeout(()=>{void saveRef.current(draft);},400);
-  return()=>window.clearTimeout(timer);
- },[gm,ready,busy,dirty,status,draft]);
+ // Manual effects, presets and their settings remain local until explicitly published.
  const toggle=(kind:WeatherKind)=>{
   if(writeLock.current||busy||draft.auto)return;
   const next=toggleWeatherEffect(draftRef.current,kind);
-  if(!equalCanonical(next,draftRef.current))void save(next);
+  if(!equalCanonical(next,draftRef.current)){setStatus("");setDraft(next);}
  };
  const editSettings=(kind:WeatherKind,settings:Parameters<typeof patchWeatherEffect>[2])=>{
   if(writeLock.current||busy)return;
@@ -106,18 +99,19 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
   {gm&&(!ready?<p role="status">{tr("noScene")}</p>:<>
    <label>{tr("scope")}<select value={scope} disabled={busy} onChange={e=>chooseScope(e.target.value)}><option value="">{tr("scopeScene")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.enabled?"":" ("+tr("scopeDisabled")+")"}</option>)}</select></label>
    {zone?<small>{tr(zone.weather==="inherit"?"scopeInherited":"scopeIndependent")}</small>:<div className="core-ws-actions">
-    {draft.auto?<button type="button" disabled={busy} onClick={()=>void save(manualWeather(draft))}>{tr("manual")}</button>:<button type="button" disabled={busy||!calendarEnabled} onClick={()=>void save(draft,true)}><CalendarDays size={14}/>{tr("follow")}</button>}
+    {draft.auto?<button type="button" disabled={busy} onClick={()=>void save(manualWeather(draft))}>{tr("manual")}</button>:<button type="button" disabled={busy||!calendarEnabled} onClick={()=>{if(!dirty||window.confirm(t("environment.ui.discardNavigation")))void save(draft,true);}}><CalendarDays size={14}/>{tr("follow")}</button>}
    </div>}
    {status==="scopeConflict"&&<button type="button" disabled={busy} onClick={()=>{load(global,zones,scope);setEditor(null);setStatus("");}}>{tr("discardScope")}</button>}
    {draft.auto?<small>{tr("autoMetrics")} · {draft.intensity}%{draft.wind===undefined?"":" · "+draft.wind+" km/h"}</small>:<>
+    <div className="core-ws-actions"><button type="button" className="env-primary" disabled={busy||!dirty||status==="scopeConflict"} onClick={()=>void save(draft)}><Check size={14}/>{tr("publishDraft")}</button><button type="button" disabled={busy||!dirty} onClick={()=>{load(global,zones,scope);setStatus("");}}><Undo2 size={14}/>{tr("cancelDraft")}</button></div><small role="status">{tr(dirty?"draftPending":"draftPublished")}</small>
     <div className="env-event-heading"><strong>{tr("effectsTitle")}</strong><small role="status">{draft.kinds.length}/{MAX_EFFECTS} · {tr("selectedEffects")}</small></div>
     <SectionTabs<"effects"|"presets"> label={t("environment.weatherPresets.title")} value={catalog} items={[{id:"effects",label:t("environment.weatherPresets.effects")+" ("+WEATHER_KINDS.length+")"},{id:"presets",label:t("environment.weatherPresets.title")+" ("+WEATHER_PRESETS.length+")"}]} onChange={setCatalog}/>
     {catalog==="effects"&&selected&&<div className="env-weather-editor-panel" ref={editorPanel}><EnvironmentWeatherEffectEditor key={scope+"/"+selected} kind={selected} settings={draft.effects?.[selected]} intensity={draft.levels?.[selected]??draft.intensity} disabled={busy} onChange={settings=>editSettings(selected,settings)}/></div>}
-    {catalog==="presets"?<EnvironmentWeatherPresets draft={draft} disabled={busy} onChoose={next=>{if(writeLock.current||busy)return;if(dirty&&!window.confirm(t("environment.weatherPresets.replaceDraft")))return;void save(next).then(ok=>{if(ok){setEditor(null);setCatalog("effects");}});}}/>:<EnvironmentWeatherPicker preview={draft} kinds={draft.kinds} disabled={busy} onToggle={toggle} onSettings={kind=>setEditor(old=>old===kind?null:kind)} openSettings={selected}/>}
+    <div style={{display:catalog==="presets"?undefined:"none"}}><EnvironmentWeatherPresets draft={draft} disabled={busy} onChoose={next=>{if(writeLock.current||busy)return;if(dirty&&!window.confirm(t("environment.weatherPresets.replaceDraft")))return;setStatus("");setDraft(next);}}/></div><div style={{display:catalog==="effects"?undefined:"none"}}><EnvironmentWeatherPicker preview={draft} kinds={draft.kinds} disabled={busy} onToggle={toggle} onSettings={kind=>setEditor(old=>old===kind?null:kind)} openSettings={selected}/></div>
     <EnvironmentDisclosure label={tr("options")}>
-     <label>{t("environment.weatherAdvanced.style")}<select disabled={busy} value={draft.style??"realistic"} onChange={e=>void save({...draftRef.current,style:e.target.value as WeatherScene["style"]})}><option value="realistic">{t("environment.weatherAdvanced.realistic")}</option><option value="cartoon">{t("environment.weatherAdvanced.cartoon")}</option></select></label>
-     <button type="button" disabled={busy||!calendarEnabled} onClick={()=>{const old=draftRef.current,kinds=calendarWeather(suggested);void save({...old,levels:undefined,wind:undefined,direction:undefined,kinds,effects:keepOverrides(old.effects,kinds)}).then(ok=>{if(ok)setEditor(null);});}}>{tr("calendar")}</button>
-     {scope&&<button type="button" disabled={busy||zone?.weather==="inherit"} onClick={()=>void save(null)}>{tr("scopeInherit")}</button>}
+     <label>{t("environment.weatherAdvanced.style")}<select disabled={busy} value={draft.style??"realistic"} onChange={e=>{setStatus("");setDraft({...draftRef.current,style:e.target.value as WeatherScene["style"]});}}><option value="realistic">{t("environment.weatherAdvanced.realistic")}</option><option value="cartoon">{t("environment.weatherAdvanced.cartoon")}</option></select></label>
+     <button type="button" disabled={busy||!calendarEnabled} onClick={()=>{const old=draftRef.current,kinds=calendarWeather(suggested);setStatus("");setDraft({...old,levels:undefined,wind:undefined,direction:undefined,kinds,effects:keepOverrides(old.effects,kinds)});}}>{tr("calendar")}</button>
+     {scope&&<button type="button" disabled={busy||zone?.weather==="inherit"} onClick={()=>{if(!dirty||window.confirm(t("environment.ui.discardNavigation")))void save(null);}}>{tr("scopeInherit")}</button>}
      <small>{tr("limit")} {tr("scopeLimit")}</small>
     </EnvironmentDisclosure>
    </>}

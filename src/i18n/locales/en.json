@@ -3485,7 +3485,7 @@
   "environment.weatherPresets.air": "Air and visibility",
   "environment.weatherPresets.particles": "Particles",
   "environment.weatherPresets.sky": "Sky and light",
-  "environment.weatherPresets.help": "Apply a preset to immediately replace scene or zone weather. Individual effects can still be adjusted.",
+  "environment.weatherPresets.help": "Prepare a preset in the weather draft. Publish it with Show to players to replace the current weather.",
   "environment.weatherPresets.load": "Apply",
   "environment.weatherPresets.replaceDraft": "Replace the unsaved weather draft with this preset?",
   "environment.weatherPresets.preset.drizzle": "Drizzle",
@@ -4899,5 +4899,11 @@
   "environment.zones.fluid-mask-poly": "Polygon mask",
   "environment.zones.fluidPolygonHelp": "Click the 3 to 12 outline vertices, Enter saves, Backspace removes the last point, Escape cancels. Outline must not self-intersect.",
   "environment.zones.fluidPolygonInvalid": "Invalid, too small, self-intersecting, out of bounds or quota reached.",
-  "environment.fluidFeature.polygon": "Polygon"
+  "environment.fluidFeature.polygon": "Polygon",
+  "environment.render.publishDraft": "Show to players",
+  "environment.render.cancelDraft": "Discard changes",
+  "environment.render.draftPending": "Local draft: players still see the published weather.",
+  "environment.render.draftPublished": "Weather published.",
+  "environment.ambiences.zoneRequiredHint": "Zone style not applied: create a zone and select it in the ambience options.",
+  "environment.ambiences.protectedGradeHint": "Color grading is disabled in fog protection mode, including with Smoke & Spectre."
 }

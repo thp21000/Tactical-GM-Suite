@@ -1886,14 +1886,14 @@ test("FX plans reuse static uniforms and shader across event identity and envelo
 });
 test("event timer skips constant opacity and wakes at fade and step boundaries",()=>{
  const step={v:1,id:"e",kind:"mist",start:10000,duration:30,intensity:80,fadeMs:1000};
- assert.equal(nextFxEventDelay(step,10000),250);
+ assert.equal(nextFxEventDelay(step,10000),80);
  assert.equal(nextFxEventDelay(step,10990),10);
  assert.equal(nextFxEventDelay(step,11000),28000);
- assert.equal(nextFxEventDelay(step,39000),250);
+ assert.equal(nextFxEventDelay(step,39000),80);
  assert.equal(nextFxEventDelay(step,39990),10);
  assert.equal(nextFxEventDelay(step,40000),1);
  assert.equal(eventTime(step,11000).alpha,eventTime(step,38999).alpha);
- assert.equal(nextFxEventDelay({...step,duration:3,fadeMs:1500},11500),250);
+ assert.equal(nextFxEventDelay({...step,duration:3,fadeMs:1500},11500),80);
 });
 test("context deadline does not rearm on unrelated updates and cancels superseded leases",()=>{
  let now=1000,runs=0;const pending=new Map(),delays=[];
@@ -3206,7 +3206,8 @@ test("manual and contextual ambiences preserve solar clock and cycle, even with 
  const captured=captureAmbience("auto-capture","Auto","custom",emptyWeather(),base,"auto");
  assert.ok(captured);assert.equal(captured.solar.minute,720);assert.equal(captured.solar.clockRate,undefined);
  const legacy=BUILTIN_AMBIENCES.find(p=>p.name==="forestNight");
- assert.deepEqual(applyAmbience(legacy,"gm",false,emptyZones(),undefined,defaultAmbienceParts(),base).solar,base);
+ assert.ok(legacy.solar.colorGrade);
+ assert.deepEqual(applyAmbience(legacy,"gm",false,emptyZones(),undefined,defaultAmbienceParts(),base).solar,{...base,colorGrade:legacy.solar.colorGrade});
 });
 
 import {PREVIEW_BRIEFS,PREVIEW_STYLE,PREVIEW_FAMILY_STYLE,previewAssetKey,previewPrompt} from "../src/features/environment/environmentPreviewCatalog.ts";
@@ -3594,3 +3595,12 @@ test("FX render projection reuses geometry across event ticks but responds to we
  assert.notEqual(projection.read({...meta,[AZ]:moved},1000).key,a.key);
  projection.clear();assert.notEqual(projection.read(meta,1000).zones,a.zones);
 });
+
+ test("event fade eases in and out without percent quantization",()=>{
+ const step={v:1,id:"fade",kind:"mist",start:10000,duration:8,intensity:80,fadeMs:2000};
+ assert.ok(eventTime(step,10500).alpha<.2);
+ assert.ok(eventTime(step,11500).alpha>.6);
+ assert.equal(eventTime(step,12000).alpha,.8);
+ assert.equal(eventTime(step,17500).alpha,eventTime(step,10500).alpha);
+ assert.equal(nextFxEventDelay(step,10500),80);
+ });

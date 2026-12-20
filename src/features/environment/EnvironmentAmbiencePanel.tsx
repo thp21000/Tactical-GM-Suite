@@ -72,7 +72,7 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
  const deactivate=()=>{if(!active||busy||!ready||!room)return;const token=active.token;void run(async current=>{const result=await removeSceneAmbience(token,current);if(!result)throw Error("conflict");if(current()){setActive(old=>old?.token===token?null:old);setStatus(result.skipped?"removedPartial":"removed");}});};
  const apply=(p:Ambience)=>{const selected=partsFor(p);if(busy||!ready||!room||!Object.values(selected).some(Boolean))return;
   if(active?.id===p.id){deactivate();return;}
-  if(!window.confirm(displayName(p)+"\n\n"+tr(active?"replaceActive":"confirmParts")))return;
+  if(!window.confirm(displayName(p)+"\n\n"+tr(active?"replaceActive":"confirmParts")+(p.zoneStyle&&parts.zone&&!zone?"\n\n"+tr("zoneRequiredHint"):"")))return;
   if(!select(p.id))return;
   const target=p.zoneStyle&&zone?zone:undefined,followWeather=calendarEnabled&&follow;
   void run(async current=>{const result=await applySceneAmbience(p,followWeather,target,current,selected,active?.token);if(!result)throw Error("conflict");if(current()){const scene=await OBR.scene.getMetadata();if(current()){setActive(parseActiveAmbience(scene[ACTIVE_AMBIENCE_KEY]));setStatus(result.skipped?"appliedPartial":"applied");}}});
@@ -92,7 +92,7 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
    {(["weather","solar","ambient","zone"] as const).map(key=><label key={key}><input type="checkbox" checked={parts[key]&&(key!=="solar"||!!preset.solar.colorGrade)&&(key!=="zone"||!!preset.zoneStyle)} disabled={busy||key==="zone"&&!preset.zoneStyle||key==="solar"&&!preset.solar.colorGrade} onChange={e=>setParts(old=>({...old,[key]:e.target.checked}))}/> {tr("part."+key)}</label>)}
    {preset.followWeather&&parts.weather&&<label><input type="checkbox" checked={follow&&calendarEnabled} disabled={!calendarEnabled||busy} onChange={e=>setFollow(e.target.checked)}/> {tr("follow")}</label>}
    {preset.zoneStyle&&parts.zone&&<label>{tr("zone")} <select value={zone} disabled={busy||!ready} onChange={e=>setZone(e.target.value)}><option value="">{tr("noZone")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>}
-   <small>{tr("partsHelp")}</small>
+   <small>{tr("partsHelp")}</small>{preset.zoneStyle&&parts.zone&&!zone&&<p role="status">{tr("zoneRequiredHint")}</p>}{preset.solar.colorGrade&&parts.solar&&<small>{tr("protectedGradeHint")}</small>}
    <button type="button" disabled={busy||!ready||active?.id!==preset.id&&!canApply} className="env-primary" onClick={()=>active?.id===preset.id?deactivate():apply(preset)}>{active?.id===preset.id?<Minus size={14} aria-hidden="true"/>:<Check size={14} aria-hidden="true"/>}{tr(active?.id===preset.id?"deactivate":"apply")}</button>
   </div>}
   <div className="env-library-grid env-preview-grid" role="group" aria-label={tr("choose")}>
@@ -100,7 +100,7 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
     <button type="button" className="env-preview-tile" disabled={busy} aria-pressed={selected} onClick={()=>select(p.id)}>
      <EnvironmentPreviewArt collection="ambience" id={source==="builtin"?p.id:""} category={p.category} selected={isActive}><Icon size={34}/></EnvironmentPreviewArt>
      <span className="env-preview-card-copy"><strong>{label}</strong><small>{tr(p.category)}{isActive?" · "+tr("activeShort"):""}</small></span>
-     <span className="env-preview-meta" title={weatherLabel} aria-label={weatherLabel}>{p.weather.kinds.length?p.weather.kinds.map(k=><WeatherGlyph key={k} kind={k} size={13}/>):<small>{t("environment.none")}</small>}{p.solar.colorGrade&&<Palette size={13} aria-label={tr("part.solar")}/>} {p.ambient!=="auto"&&<Lightbulb size={13} aria-label={tr("part.ambient")}/>} {p.zoneStyle&&<Layers size={13} aria-label={tr("part.zone")}/>}</span>
+     <span className="env-preview-meta" title={[weatherLabel,p.solar.colorGrade&&tr("part.solar"),p.ambient!=="auto"&&tr("part.ambient"),p.zoneStyle&&tr("part.zone")].filter(Boolean).join(" · ")}>{p.weather.kinds.length?p.weather.kinds.map(k=><span key={k} title={t("environment.render.kind."+k)} aria-label={t("environment.render.kind."+k)}><WeatherGlyph kind={k} size={13}/></span>):<small>{t("environment.none")}</small>}{p.solar.colorGrade&&<span title={tr("part.solar")} aria-label={tr("part.solar")}><Palette size={13}/></span>} {p.ambient!=="auto"&&<span title={tr("part.ambient")} aria-label={tr("part.ambient")}><Lightbulb size={13}/></span>} {p.zoneStyle&&<span title={tr("part.zone")} aria-label={tr("part.zone")}><Layers size={13}/></span>}</span>
     </button>
     <div className="env-preview-card-actions">
      <button type="button" className="env-preview-action" disabled={busy||!ready||!isActive&&!Object.values(partsFor(p)).some(Boolean)} aria-label={tr(isActive?"deactivate":"apply")+" — "+label} onClick={()=>isActive?deactivate():apply(p)}>{isActive?<Minus size={13} aria-hidden="true"/>:<Check size={13} aria-hidden="true"/>}{tr(isActive?"deactivate":"apply")}</button>

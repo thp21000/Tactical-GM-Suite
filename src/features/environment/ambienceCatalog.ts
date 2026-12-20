@@ -4,7 +4,7 @@ import {defaultZoneFx,type ZoneFx} from "./environmentFxModel.ts";
 import {applyFluidPreset} from "./fluidPresets.ts";
 import {ATMOSPHERE_PRESETS} from "./atmosphereModel.ts";
 import {solarPreset} from "./solarPresets.ts";
-import {COLOR_GRADE_PRESETS} from "./colorGradeModel.ts";
+import {COLOR_GRADE_PRESETS,defaultColorGrade} from "./colorGradeModel.ts";
 import type {Ambience,AmbienceCategory,ZoneStyle} from "./ambienceModel.ts";
 import type {RulesAmbient} from "./visionProfileModel.ts";
 type BuiltinSpec={id:string;category:AmbienceCategory;kinds:WeatherKind[];intensity:number;minute:number;indoor?:boolean;ambient?:RulesAmbient;style?:Partial<ZoneFx>;zoneWeather?:ZoneStyle["weather"]};
@@ -485,6 +485,8 @@ function tuneAmbience(p:Ambience):Ambience{
  const kinds=[...new Set([...p.weather.kinds,...Object.keys(changes) as WeatherKind[]])];
  const effects={...p.weather.effects};
  for(const kind of kinds){const patch=changes[kind];if(!patch)continue;const old=effects[kind];effects[kind]={...old,...patch,...(old?.options||patch.options?{options:{...old?.options,...patch.options}}:{})};}
- return {...p,weather:{...p.weather,kinds,intensity:p.name==="forestRain"?70:p.weather.intensity,...(Object.keys(effects).length?{effects}:{})}};
+ const grades:Record<string,{brightness:number;tint:string;strength:number}>={forestNight:{brightness:63,tint:"#b4ceff",strength:32},forestDawn:{brightness:108,tint:"#ffe2b5",strength:30},desertNight:{brightness:65,tint:"#c5d5ff",strength:25},dungeon:{brightness:48,tint:"#d3d8e3",strength:15},caveWater:{brightness:65,tint:"#a8d7f0",strength:35},cityNight:{brightness:70,tint:"#c5d7ff",strength:25},haunted:{brightness:73,tint:"#b8c5ce",strength:30},volcano:{brightness:78,tint:"#ffbd87",strength:35}};
+ const grade=grades[p.name];
+ return {...p,...(grade?{solar:{...p.solar,colorGrade:{...defaultColorGrade(),...grade}}}:{}),weather:{...p.weather,kinds,intensity:p.name==="forestRain"?70:p.weather.intensity,...(Object.keys(effects).length?{effects}:{})}};
 }
 export const BUILTIN_AMBIENCES:Ambience[]=[...legacyAmbiences,...rich.map(buildRich)].map(tuneAmbience);
