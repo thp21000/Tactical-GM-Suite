@@ -33,7 +33,11 @@ test("D&D 5e 2014 darkvision has a range and treats darkness as dim",()=>{
 import {parseWeather,emptyWeather,calendarWeather,qualityOf} from "../src/features/environment/weatherSceneModel.ts";
 test("weather projection is bounded, versioned and rejects untrusted input",()=>{
  assert.deepEqual(parseWeather({v:1,kinds:["rain","wind"],intensity:80}),{v:1,kinds:["rain","wind"],intensity:80});
- for(const value of [{v:2,kinds:["rain"],intensity:50},{v:1,kinds:["rain","rain"],intensity:50},{v:1,kinds:["heat"],intensity:50},{v:1,kinds:["rain"],intensity:101},{v:1,kinds:["rain","snow","wind","fog"],intensity:50}])assert.deepEqual(parseWeather(value),emptyWeather());
+ for(const kind of ["heat","lightning"]){
+  const valid={v:1,kinds:[kind],intensity:50};
+  assert.deepEqual(parseWeather(valid),valid);
+ }
+ for(const value of [{v:2,kinds:["rain"],intensity:50},{v:1,kinds:["rain","rain"],intensity:50},{v:1,kinds:["unknownWeather"],intensity:50},{v:1,kinds:["rain"],intensity:101},{v:1,kinds:["rain","snow","wind","fog"],intensity:50}])assert.deepEqual(parseWeather(value),emptyWeather());
  assert.deepEqual(calendarWeather(["rain","wind","lightning","ash"]),["rain","wind","lightning"]);
  assert.equal(qualityOf("bad"),"medium");
 });
