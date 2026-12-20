@@ -297,3 +297,17 @@
 .env-preview-art[data-weather=heat]{color:#fff0c8;background:linear-gradient(145deg,#c59a58,#754c32)}
 .env-preview-art[data-weather=lightning]{color:#e9eaff;background:linear-gradient(145deg,#635b8f,#20253e)}
 .env-event-search{display:grid;gap:4px;min-width:0}.env-event-search>span{display:flex;align-items:center;gap:5px}.env-event-search input{width:100%;min-width:0}
+
+/* Shared catalog navigation. Controls remain above the long three-column grids. */
+.environment-ws .env-catalog-toolbar,.environment-ws .env-catalog-command{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;padding:7px;border:1px solid var(--tgm-obr-border);border-radius:var(--tgm-ui-radius-md);background:var(--tgm-ui-glass-soft)}
+.env-catalog-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px;min-width:0}
+.env-catalog-fields label{min-width:0}
+.env-catalog-fields label>span{display:flex;align-items:center;gap:4px}
+.env-catalog-fields input,.env-catalog-fields select{width:100%;min-width:0}
+.env-catalog-summary{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.app-shell .environment-ws .env-catalog-summary button{min-height:28px;padding:3px 6px;font-size:11px}
+.env-catalog-chips{display:flex;flex-wrap:wrap;gap:5px}
+.app-shell .environment-ws .env-catalog-chips button{min-height:28px;padding:4px 8px;font-size:11px;max-width:100%;white-space:normal}
+.env-catalog-chips button[aria-expanded=true]{outline:1px solid var(--tgm-obr-accent)}
+.env-catalog-command .core-ws-actions{flex-wrap:wrap}
+.environment-ws .env-preview-card button:focus-visible{outline:2px solid var(--tgm-obr-accent);outline-offset:-2px}

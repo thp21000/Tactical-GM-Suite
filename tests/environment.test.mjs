@@ -3461,3 +3461,14 @@ test("expanded ambiences are reversible, valid and independent of the scene cloc
  const dry=BUILTIN_AMBIENCES.find(p=>p.id==="builtin-dryDesertStorm");assert.deepEqual(dry.weather.kinds,["lightning","sand","heat"]);
  assert.equal(BUILTIN_AMBIENCES.find(p=>p.id==="builtin-springGlade").weather.effects.leaves.shape,"petal");
 });
+
+import {catalogMatches,normalizeCatalogText} from "../src/features/environment/environmentCatalogSearch.ts";
+test("catalog search is accent-insensitive, matches multiple words and searches across labels",()=>{
+ assert.equal(normalizeCatalogText("  ÉCLAIR et CŒUR  "),"eclair et coeur");
+ assert.equal(catalogMatches("foret pluie","Forêt humide","Pluie battante"),true);
+ assert.equal(catalogMatches("PLUIE forêt","Forêt humide","Pluie battante"),true);
+ assert.equal(catalogMatches("givre","Souffle glacé","Cristaux de givre"),true);
+ assert.equal(catalogMatches("  ","any"),true);
+ assert.equal(catalogMatches("neige pluie","Forêt","Pluie"),false);
+ assert.equal(catalogMatches("anomalie","Anomalie énergétique"),true);
+});

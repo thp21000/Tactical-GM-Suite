@@ -1,3 +1,6 @@
+import {useState} from "react";
+import {EnvironmentCatalogToolbar} from "./EnvironmentCatalogToolbar";
+import {catalogMatches} from "./environmentCatalogSearch";
 import {EnvironmentPreviewArt} from "./EnvironmentPreviewArt";
 import {CloudRain,Snowflake,CloudHail,CloudFog,Wind,Flame,Leaf,Sparkles,Cloud,Sun,Star,CircleDot,Check,Settings,Plus,Minus,ThermometerSun,Zap} from "lucide-react";
 import {useI18n} from "../../i18n";
@@ -8,8 +11,10 @@ export function WeatherGlyph({kind,size=20}:{kind:WeatherKind;size?:number}){
 }
 export function EnvironmentWeatherPicker({kinds,disabled,onToggle,onSettings,openSettings,preview}:{kinds:readonly WeatherKind[];disabled:boolean;onToggle:(kind:WeatherKind)=>void;onSettings?:(kind:WeatherKind)=>void;openSettings?:WeatherKind|null;preview?:WeatherScene}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.render."+key);
- if(preview)return <div className="env-library-grid env-preview-grid env-weather-catalog" role="group" aria-label={t("environment.weather")}>
-  {WEATHER_KINDS.map(kind=>{
+ const [query,setQuery]=useState(""),[filter,setFilter]=useState("");
+ const list=WEATHER_KINDS.filter(kind=>(filter!=="selected"||kinds.includes(kind))&&catalogMatches(query,tr("kind."+kind)));
+ if(preview)return <><EnvironmentCatalogToolbar query={query} onQuery={setQuery} count={list.length} total={WEATHER_KINDS.length} disabled={disabled} filter={filter} onFilter={setFilter} choices={[{value:"selected",label:t("environment.catalog.selectedOnly")}]}/><div className="env-library-grid env-preview-grid env-weather-catalog" role="group" aria-label={t("environment.weather")}>
+  {list.map(kind=>{
    const selected=kinds.includes(kind),locked=disabled||!selected&&kinds.length>=MAX_EFFECTS,label=tr("kind."+kind);
    const settings=preview.effects?.[kind],intensity=settings?.intensity??preview.levels?.[kind]??preview.intensity;
    const action=tr(selected?"removeEffect":"selectEffect");
@@ -25,7 +30,7 @@ export function EnvironmentWeatherPicker({kinds,disabled,onToggle,onSettings,ope
     </div>
    </div>;
   })}
- </div>;
+ </div></>;
  return <div className="env-weather-tiles" role="group" aria-label={t("environment.weather")}>{WEATHER_KINDS.map(kind=>{
   const selected=kinds.includes(kind);
   return <div key={kind} className="env-weather-tile"><button type="button" aria-pressed={selected} disabled={disabled||!selected&&kinds.length>=MAX_EFFECTS} onClick={()=>onToggle(kind)}><WeatherGlyph kind={kind}/><span>{t("environment.render.kind."+kind)}</span>{selected&&<Check className="env-tile-check" size={12} aria-hidden="true"/>}</button>{selected&&onSettings&&<button type="button" className="env-weather-gear" aria-label={t("environment.render.effectSettings")+" — "+t("environment.render.kind."+kind)} aria-expanded={openSettings===kind} disabled={disabled} onClick={()=>onSettings(kind)}><Settings size={13}/></button>}</div>;

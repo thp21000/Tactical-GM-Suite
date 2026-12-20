@@ -1,3 +1,5 @@
+import {EnvironmentCatalogToolbar} from "./EnvironmentCatalogToolbar";
+import {catalogMatches} from "./environmentCatalogSearch";
 import {useState} from "react";
 import {Check} from "lucide-react";
 import {useI18n} from "../../i18n";
@@ -8,11 +10,11 @@ import type {WeatherScene,WeatherKind} from "./weatherSceneModel";
 type Props={draft:WeatherScene;disabled:boolean;onChoose:(next:WeatherScene)=>void};
 export function EnvironmentWeatherPresets({draft,disabled,onChoose}:Props){
  const {t}=useI18n(),tr=(key:string)=>t("environment.weatherPresets."+key);
- const [category,setCategory]=useState<WeatherPresetCategory|"">("");
- const list=WEATHER_PRESETS.filter(p=>!category||p.category===category);
+ const [category,setCategory]=useState<WeatherPresetCategory|"">(""),[query,setQuery]=useState("");
+ const list=WEATHER_PRESETS.filter(p=>(!category||p.category===category)&&catalogMatches(query,tr("preset."+p.id),tr(p.category),...Object.keys(p.effects).map(kind=>t("environment.render.kind."+kind))));
  return <div className="env-weather-presets">
   <small>{tr("help")}</small>
-  <label>{tr("category")}<select disabled={disabled} value={category} onChange={e=>setCategory(e.target.value as WeatherPresetCategory|"")}><option value="">{tr("all")}</option>{WEATHER_PRESET_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
+  <EnvironmentCatalogToolbar query={query} onQuery={setQuery} count={list.length} total={WEATHER_PRESETS.length} disabled={disabled} filter={category} onFilter={value=>setCategory(value as WeatherPresetCategory|"")} filterLabel={tr("category")} choices={WEATHER_PRESET_CATEGORIES.map(c=>({value:c,label:tr(c)}))}/>
   <div className="env-library-grid env-preview-grid" role="group" aria-label={tr("title")}>
    {list.map(p=>{const kinds=Object.keys(p.effects) as WeatherKind[],label=tr("preset."+p.id);const load=()=>{const next=weatherPresetDraft(p.id,draft);if(next)onChoose(next);};
     return <div key={p.id} className="env-preview-card">

@@ -1,6 +1,8 @@
+import {EnvironmentCatalogToolbar} from "./EnvironmentCatalogToolbar";
+import {catalogMatches} from "./environmentCatalogSearch";
 import {ACTIVE_AMBIENCE_KEY,parseActiveAmbience,type ActiveAmbience} from "./ambienceActiveModel";
 import {EnvironmentPreviewArt} from "./EnvironmentPreviewArt";
-import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload,TreePine,Mountain,Waves,Sun,DoorClosed,Building2,Sparkles,SlidersHorizontal,Settings,Search,Palette,Lightbulb,Layers,Minus} from "lucide-react";
+import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload,TreePine,Mountain,Waves,Sun,DoorClosed,Building2,Sparkles,SlidersHorizontal,Settings,Palette,Lightbulb,Layers,Minus} from "lucide-react";
 import {WeatherGlyph} from "./EnvironmentWeatherPicker";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
@@ -45,9 +47,8 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
   window.addEventListener("storage",storage);void refresh();
   return()=>{live=false;epoch.current++;offs.forEach(off=>off());window.removeEventListener("storage",storage);};
  },[obr.isAvailable,obr.isReady]);
- const normalize=(s:string)=>s.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
- const query=normalize(search.trim());
- const list=(source==="builtin"?BUILTIN_AMBIENCES:library.presets).filter(p=>(!filter||p.category===filter)&&(!query||normalize(source==="builtin"?tr(p.name):p.name).includes(query)));
+ const available=source==="builtin"?BUILTIN_AMBIENCES:library.presets;
+ const list=available.filter(p=>(!filter||p.category===filter)&&catalogMatches(search,source==="builtin"?tr(p.name):p.name,tr(p.category),...p.weather.kinds.map(k=>t("environment.render.kind."+k))));
  const preset=(source==="builtin"?BUILTIN_AMBIENCES:library.presets).find(p=>p.id===id);
  const partsFor=(p:Ambience)=>selectedAmbienceParts({...parts,solar:parts.solar&&!!p.solar.colorGrade},!!p.zoneStyle&&!!zone);
  const canApply=!!preset&&Object.values(partsFor(preset)).some(Boolean);
@@ -85,8 +86,7 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
   <h2><Library size={16} aria-hidden="true"/>{tr("title")}</h2><small>{tr("timeUnchanged")}</small>
   {active&&<div className="env-event-status env-active-ambience" data-active="true"><div className="env-event-status-copy"><strong>{tr("active")}</strong><span>{activeName}</span></div><button type="button" disabled={busy||!ready} onClick={deactivate}><Minus size={14} aria-hidden="true"/>{tr("deactivate")}</button></div>}
   <SectionTabs<"builtin"|"personal"> label={tr("title")} value={source} items={([{id:"builtin",label:tr("builtin")+" ("+BUILTIN_AMBIENCES.length+")"},{id:"personal",label:tr("personal")+" ("+library.presets.length+")"}] as const)} onChange={s=>{if(!busy&&(!identityDirty||window.confirm(t("environment.ui.discardNavigation")))){setSource(s);setId("");setOptionsOpen(false);setFilter("");setSearch("");acceptIdentity("","custom");}}}/> 
-  <div className="env-ambience-filters"><label>{tr("category")} <select value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value);}}><option value="">{tr("all")}</option>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
-  <label><span className="env-ambience-search"><Search size={12} aria-hidden="true"/>{tr("search")}</span><input type="search" maxLength={80} value={search} disabled={busy} onChange={e=>{setSearch(e.target.value);}}/></label></div>
+  <EnvironmentCatalogToolbar query={search} onQuery={setSearch} count={list.length} total={available.length} disabled={busy} filter={filter} onFilter={setFilter} filterLabel={tr("category")} choices={AMBIENCE_CATEGORIES.filter(c=>available.some(p=>p.category===c)).map(c=>({value:c,label:tr(c)}))} placeholder={tr("search")}/>
   {preset&&optionsOpen&&<div ref={optionsPanel} className="env-item env-ambience-selection">
    <div className="env-event-heading"><strong>{displayName(preset)}</strong><button type="button" disabled={busy} aria-expanded={optionsOpen} onClick={()=>setOptionsOpen(false)}><Settings size={14} aria-hidden="true"/>{tr("closeOptions")}</button></div>
    {(["weather","solar","ambient","zone"] as const).map(key=><label key={key}><input type="checkbox" checked={parts[key]&&(key!=="solar"||!!preset.solar.colorGrade)&&(key!=="zone"||!!preset.zoneStyle)} disabled={busy||key==="zone"&&!preset.zoneStyle||key==="solar"&&!preset.solar.colorGrade} onChange={e=>setParts(old=>({...old,[key]:e.target.checked}))}/> {tr("part."+key)}</label>)}
@@ -108,7 +108,6 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
     </div>
    </div>;})}
   </div>
-  {!list.length&&<p role="status">{t("environment.ui.noAmbiences")}</p>}
   <EnvironmentDisclosure label={t("environment.ui.manageAmbiences")}>
   <label>{tr("zone")} <select value={zone} disabled={busy||!ready} onChange={e=>setZone(e.target.value)}><option value="">{tr("noZone")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
   <label>{tr("name")} <input maxLength={80} disabled={busy} value={name} onChange={e=>setName(e.target.value)}/></label>
