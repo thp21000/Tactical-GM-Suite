@@ -115,7 +115,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      </EditorGroup>
      <EditorGroup show={editorTab==="appearance"}>
      <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
-     {numeric("intensity",0,100)}
+     <label>{tr("intensity")} · {draft.intensity}%<input type="range" min={0} max={100} step={1} value={draft.intensity} onChange={e=>patch({intensity:e.target.valueAsNumber})}/></label><small>{tr("falloffHelp")}</small>
 
      <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse","breathe"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label><input type="checkbox" checked={draft.day===true} onChange={e=>patch({day:e.target.checked})}/>{tr("day")}</label><small>{tr("dayHelp")}</small>

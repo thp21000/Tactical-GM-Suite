@@ -52,10 +52,114 @@ export const LIGHT_PRESETS={
  spotlight:{bright:18,outer:30,color:"#fff4dc",shape:"cone",animation:"steady",coneAngle:30},
  window:{bright:.5,outer:3,color:"#ffcf8a",shape:"circle",animation:"steady",coneAngle:60},
  glow:{bright:.5,outer:2,color:"#b48cff",shape:"circle",animation:"pulse",coneAngle:60},
- embers:{bright:.5,outer:2,color:"#ff6a2a",shape:"circle",animation:"breathe",coneAngle:60}
+ embers:{bright:.5,outer:2,color:"#ff6a2a",shape:"circle",animation:"breathe",coneAngle:60},
+ flashlight:{bright:8,outer:18,color:"#e5efff",shape:"cone",animation:"steady",coneAngle:38},
+ streetLamp:{bright:5,outer:10,color:"#ffe1aa",shape:"circle",animation:"steady",coneAngle:60},
+ neon:{bright:1.5,outer:5,color:"#ec65ff",shape:"circle",animation:"steady",coneAngle:60},
+ emergency:{bright:3,outer:7,color:"#ff5145",shape:"circle",animation:"pulse",coneAngle:60},
+ reactor:{bright:5,outer:12,color:"#70eaff",shape:"circle",animation:"breathe",coneAngle:60}
 } as const;
 export type LightPreset=keyof typeof LIGHT_PRESETS;
-export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{return {...source,...LIGHT_PRESETS[preset],unit:"grid",animationStrength:undefined,animationSpeed:undefined};}
+// Artistic values, not photometric measurements. Rule presets override ranges separately.
+export const LIGHT_VISUAL_PRESETS:Record<LightPreset,Pick<LightSource,"intensity"|"animationStrength"|"animationSpeed"|"day">>={
+  "torch": {
+    "intensity": 92,
+    "animationStrength": 65,
+    "animationSpeed": 1.15,
+    "day": false
+  },
+  "lantern": {
+    "intensity": 90,
+    "animationStrength": 0,
+    "animationSpeed": 1,
+    "day": false
+  },
+  "campfire": {
+    "intensity": 100,
+    "animationStrength": 80,
+    "animationSpeed": 1.1,
+    "day": true
+  },
+  "magic": {
+    "intensity": 92,
+    "animationStrength": 35,
+    "animationSpeed": 0.65,
+    "day": true
+  },
+  "beam": {
+    "intensity": 100,
+    "animationStrength": 0,
+    "animationSpeed": 1,
+    "day": true
+  },
+  "candle": {
+    "intensity": 75,
+    "animationStrength": 60,
+    "animationSpeed": 1.1,
+    "day": false
+  },
+  "hooded": {
+    "intensity": 94,
+    "animationStrength": 20,
+    "animationSpeed": 0.85,
+    "day": false
+  },
+  "spotlight": {
+    "intensity": 100,
+    "animationStrength": 0,
+    "animationSpeed": 1,
+    "day": true
+  },
+  "window": {
+    "intensity": 82,
+    "animationStrength": 0,
+    "animationSpeed": 1,
+    "day": true
+  },
+  "glow": {
+    "intensity": 88,
+    "animationStrength": 40,
+    "animationSpeed": 0.65,
+    "day": true
+  },
+  "embers": {
+    "intensity": 70,
+    "animationStrength": 50,
+    "animationSpeed": 0.6,
+    "day": false
+  },
+  "flashlight": {
+    "intensity": 100,
+    "animationStrength": 0,
+    "animationSpeed": 1,
+    "day": true
+  },
+  "streetLamp": {
+    "intensity": 88,
+    "animationStrength": 0,
+    "animationSpeed": 1,
+    "day": true
+  },
+  "neon": {
+    "intensity": 85,
+    "animationStrength": 0,
+    "animationSpeed": 1,
+    "day": true
+  },
+  "emergency": {
+    "intensity": 80,
+    "animationStrength": 45,
+    "animationSpeed": 0.5,
+    "day": true
+  },
+  "reactor": {
+    "intensity": 95,
+    "animationStrength": 35,
+    "animationSpeed": 0.6,
+    "day": true
+  }
+};
+export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{return {...source,...LIGHT_PRESETS[preset],...LIGHT_VISUAL_PRESETS[preset],unit:"grid"};}
 export function newLight(id:string,name:string,anchor:LightAnchor):LightSource{
  return {id,name,anchor,enabled:true,unit:"grid",...LIGHT_PRESETS.torch,direction:0,intensity:85,walls:true};
 }

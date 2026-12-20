@@ -3511,3 +3511,32 @@ test("expanded weather limits, adaptive particle depth and luminous effects pres
  assert.ok(BUILTIN_AMBIENCES.find(p=>p.name==="desertHeat").weather.kinds.includes("heat"));
  assert.ok(weatherPresetDraft("severeStorm",emptyWeather()).kinds.includes("lightning"));
 });
+
+import {LIGHT_PRESETS,LIGHT_VISUAL_PRESETS,applyLightPreset} from "../src/features/environment/lightModel.ts";
+import {lightFalloff,coneFalloff} from "../src/features/environment/lightVisualModel.ts";
+test("light falloff is gradual, bounded and never exceeds the physical radius",()=>{
+ for(const [bright,outer] of [[4,8],[0,8],[8,8],[.5,2]]){
+  let previous=1;
+  for(let i=0;i<=100;i++){const v=lightFalloff(outer*i/100,bright,outer);assert.ok(v>=0&&v<=previous+1e-8);previous=v;}
+  assert.equal(lightFalloff(outer,bright,outer),0);assert.equal(lightFalloff(outer+1,bright,outer),0);
+ }
+ assert.equal(lightFalloff(0,4,8),1);assert.ok(lightFalloff(6,4,8)<lightFalloff(4,4,8));
+ assert.equal(coneFalloff(.6,.7),0);assert.ok(coneFalloff(.76,.7)>0);assert.equal(coneFalloff(1,.7),1);
+ assert.equal(coneFalloff(0,-2),1);
+});
+test("visual light presets are valid and preserve mechanical rule ranges and carrier identity",()=>{
+ const source={...newLight("x","Lamp",{kind:"token",itemId:"token"}),decorative:true,zoneId:"zone"};
+ assert.equal(Object.keys(LIGHT_PRESETS).length,16);assert.equal(Object.keys(LIGHT_VISUAL_PRESETS).length,16);
+ for(const id of Object.keys(LIGHT_PRESETS)){
+  const next=applyLightPreset(source,id);assert.deepEqual(parseLight(next),next,id);
+  assert.deepEqual(next.anchor,source.anchor);assert.equal(next.zoneId,"zone");assert.equal(next.decorative,true);
+ }
+ assert.equal(applyRuleLightPreset(source,"PF2E","ruleTorch").bright,20);
+ assert.equal(applyRuleLightPreset(source,"PF2E","ruleTorch").outer,40);
+ assert.equal(applyRuleLightPreset(source,"PF2E","ruleTorch").decorative,undefined);
+ const resolved=resolveLights({v:1,lights:[newLight("a","A",{kind:"fixed",x:0,y:0})]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ assert.equal(artificialLightAt(resolved,{x:400,y:0}),"bright");assert.equal(artificialLightAt(resolved,{x:800,y:0}),"dim");assert.equal(artificialLightAt(resolved,{x:801,y:0}),"dark");
+ assert.match(lightShader(resolved).functions,/lightFalloff\(d,bright,outer\)/);
+ assert.match(lightShader(resolved).apply,/dayGlow\*0\.34/);
+ const protectedCode=protectedLightingShader(emptyZones(),resolved);assert.match(protectedCode,/lightFalloff/);assert.doesNotMatch(protectedCode,/scene\.eval|uniform shader|dayGlow/);
+});

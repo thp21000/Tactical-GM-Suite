@@ -1,3 +1,4 @@
+import {LIGHT_FALLOFF_SHADER} from "./lightVisualModel.ts";
 import {maskFunction,polygonFunction} from "./vendor/tempest/render/mask.ts";
 import {zoneStrokes} from "./zoneModel.ts";
 import type {ResolvedLight,LightWall} from "./lightModel.ts";
@@ -7,7 +8,7 @@ const wallTest=(w:LightWall)=>"  if (rayWall(origin, p, "+vec(w.a)+", "+vec(w.b)
 export function lightShader(sources:ResolvedLight[]){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
  const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec4 lp"+i+"; uniform vec4 lc"+i+"; uniform vec4 la"+i+"; uniform vec3 lm"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")).join("\n");
- const functions=`float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
+ const functions=`${LIGHT_FALLOFF_SHADER}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  vec2 r=target-source; vec2 s=b-a; vec2 q=a-source;
  if(one>0.5 && cross2(s,source-a)<=0.0) return false;
@@ -23,19 +24,23 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  float breathe=la${i}.w>2.5?1.0-0.18*lm${i}.x*(0.5+0.5*sin(clock*1.5+${i}.0)):1.0;
  float outer=lp${i}.w*breathe; float bright=lp${i}.z*breathe;
  if(d>outer) return 0.0;
- if(la${i}.z>-1.5 && centerDistance>0.00001 && dot(delta/centerDistance,la${i}.xy)<la${i}.z) return 0.0;
+ float cone=centerDistance>0.00001?coneFalloff(dot(delta/centerDistance,la${i}.xy),la${i}.z):1.0;
+ if(cone<=0.0)return 0.0;
 ${l.segments.map(wallTest).join("\n")}
- float edge=min(0.1*outer,max(1.0,outer*0.04));
- float inner=bright>0.0?1.0-smoothstep(max(0.0,bright-edge),bright+edge,d):0.0;
- float strength=mix(0.48,1.0,inner)*(1.0-smoothstep(max(0.0,outer-edge),outer,d));
- float motion=la${i}.w<0.5||la${i}.w>2.5?1.0:la${i}.w<1.5?1.0-lm${i}.x*(0.06-0.04*sin(clock*4.0+${i}.0)-0.02*sin(clock*7.0)):1.0-lm${i}.x*(0.1-0.1*sin(clock*1.5+${i}.0));
+ float strength=lightFalloff(d,bright,outer)*cone;
+ float motion=la${i}.w<0.5||la${i}.w>2.5?1.0:la${i}.w<1.5?1.0-lm${i}.x*(0.09-0.055*sin(clock*3.1+${i}.0)-0.025*sin(clock*5.7+${i}.0)):1.0-lm${i}.x*(0.14-0.14*sin(clock*1.2+${i}.0));
  return clamp(strength*lc${i}.a*motion${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
 }`).join("\n");
  const apply="  float lightSum=0.0; vec3 lightTint=vec3(0.0); float peak=0.0; vec3 dayGlow=vec3(0.0);\n"+sources.map((_,i)=>`  float l${i}=light${i}(coord); lightSum+=l${i}; peak=max(peak,l${i}); lightTint+=lc${i}.rgb*l${i}; dayGlow=max(dayGlow,lc${i}.rgb*l${i}*lm${i}.z);`).join("\n")+`
  if(lightSum>0.001){
-  vec3 lit=rgb*mix(vec3(1.0),lightTint/lightSum,0.35);
-  graded=mix(graded,max(graded,lit),peak);
-  graded=graded+(vec3(1.0)-graded)*clamp(dayGlow*0.25,0.0,0.25);
+  vec3 tint=clamp(lightTint/lightSum,0.0,1.0);
+  // Mix illumination in approximate linear light, with bounded colored diffusion.
+  vec3 original=clamp(rgb,0.0,1.0);
+  vec3 lit=original*mix(vec3(1.0),tint,0.45);
+  vec3 restored=sqrt(max(mix(graded*graded,original*original,peak),vec3(0.0)));
+  graded=mix(restored,restored*mix(vec3(1.0),tint,0.38),peak);
+  graded=max(graded,mix(restored,lit,peak*0.25));
+  graded=graded+(vec3(1.0)-graded)*clamp(dayGlow*0.34,0.0,0.34);
  }`;
  return {declarations,functions,apply};
 }
