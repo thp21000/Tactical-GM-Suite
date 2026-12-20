@@ -3334,3 +3334,24 @@ test("every built-in illustration uses 480x360 dimensions and the combined budge
  }
  assert.ok(total<=2*1024*1024);
 });
+
+import {WEATHER_PRESETS,WEATHER_PRESET_CATEGORIES,weatherPresetDraft} from "../src/features/environment/weatherPresetCatalog.ts";
+test("weather preset catalog uses valid existing effects and does not exceed scene capacity",()=>{
+ assert.equal(WEATHER_PRESETS.length,20);
+ assert.equal(new Set(WEATHER_PRESETS.map(p=>p.id)).size,WEATHER_PRESETS.length);
+ for(const p of WEATHER_PRESETS){
+  assert.ok(WEATHER_PRESET_CATEGORIES.includes(p.category));
+  assert.ok(PREVIEW_WEATHER_KINDS.includes(p.art));
+  const next=weatherPresetDraft(p.id,{...emptyWeather(),kinds:["fog"],style:"cartoon",wind:20});
+  assert.ok(next,p.id);assert.deepEqual(parseWeatherRecord(next),next);
+  assert.ok(next.kinds.length>=1&&next.kinds.length<=3);
+  assert.equal(next.style,"cartoon");assert.equal(next.wind,undefined);assert.equal(next.auto,undefined);
+  assert.deepEqual(next.effects,p.effects);
+  assert.ok(next.kinds.includes(p.art));
+ }
+ assert.equal(weatherPresetDraft("missing",emptyWeather()),null);
+ assert.equal(weatherPresetDraft("drizzle",{...emptyWeather(),auto:{owner:"gm"}}),null);
+ assert.equal(weatherPresetDraft("drizzle",emptyWeather()).effects.rain.intensity,20);
+ assert.equal(weatherPresetDraft("severeStorm",emptyWeather()).effects.rain.options.lightning,90);
+ assert.equal(weatherPresetDraft("confetti",emptyWeather()).effects.leaves.shape,"confetti");
+});

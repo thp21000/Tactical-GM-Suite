@@ -1,3 +1,6 @@
+import {EnvironmentWeatherPresets} from "./EnvironmentWeatherPresets";
+import {WEATHER_PRESETS} from "./weatherPresetCatalog";
+import {SectionTabs} from "../../shared/components/SectionTabs";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EnvironmentWeatherPicker} from "./EnvironmentWeatherPicker";
 import {EnvironmentWeatherEffectEditor} from "./EnvironmentWeatherEffectEditor";
@@ -10,7 +13,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {WEATHER_SCENE_KEY,emptyWeather,parseWeather,parseWeatherRecord,calendarWeather,manualWeather,MAX_EFFECTS,type WeatherScene,type WeatherKind} from "./weatherSceneModel";
+import {WEATHER_SCENE_KEY,emptyWeather,parseWeather,parseWeatherRecord,calendarWeather,manualWeather,MAX_EFFECTS,WEATHER_KINDS,type WeatherScene,type WeatherKind} from "./weatherSceneModel";
 import {ZONE_SCENE_KEY,emptyZones,parseZones,type ZoneScene} from "./zoneModel";
 import {scopeWeather,scopeWeatherSignature,toggleWeatherEffect,patchWeatherEffect,setScopedZoneWeather} from "./weatherScopeModel";
 import {writeZones} from "./zoneSceneService";
@@ -19,6 +22,7 @@ import {equalCanonical} from "./ambienceModel";
 export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:ObrReadyState;gm:boolean;suggested:readonly string[];calendarEnabled:boolean}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.render."+key);
  const [draft,setDraft]=useState<WeatherScene>(emptyWeather),[global,setGlobal]=useState<WeatherScene>(emptyWeather),[zones,setZones]=useState<ZoneScene>(emptyZones);
+ const [catalog,setCatalog]=useState<"effects"|"presets">("effects");
  const [scope,setScope]=useState(""),[editor,setEditor]=useState<WeatherKind|null>(null);
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const editorPanel=useRef<HTMLDivElement>(null);
@@ -88,8 +92,9 @@ export function EnvironmentWeatherPanel({obr,gm,suggested,calendarEnabled}:{obr:
    {status==="scopeConflict"&&<button type="button" disabled={busy} onClick={()=>{load(global,zones,scope);setEditor(null);setStatus("");}}>{tr("discardScope")}</button>}
    {draft.auto?<small>{tr("autoMetrics")} · {draft.intensity}%{draft.wind===undefined?"":" · "+draft.wind+" km/h"}</small>:<>
     <div className="env-event-heading"><strong>{tr("effectsTitle")}</strong><small role="status">{draft.kinds.length}/{MAX_EFFECTS} · {tr("selectedEffects")}</small></div>
-    <EnvironmentWeatherPicker preview={draft} kinds={draft.kinds} disabled={busy} onToggle={toggle} onSettings={kind=>setEditor(old=>old===kind?null:kind)} openSettings={selected}/>
-    {selected&&<div className="env-weather-editor-panel" ref={editorPanel}><EnvironmentWeatherEffectEditor key={scope+"/"+selected} kind={selected} settings={draft.effects?.[selected]} intensity={draft.levels?.[selected]??draft.intensity} disabled={busy} onChange={settings=>setDraft(old=>patchWeatherEffect(old,selected,settings))}/></div>}
+    <SectionTabs<"effects"|"presets"> label={t("environment.weatherPresets.title")} value={catalog} items={[{id:"effects",label:t("environment.weatherPresets.effects")+" ("+WEATHER_KINDS.length+")"},{id:"presets",label:t("environment.weatherPresets.title")+" ("+WEATHER_PRESETS.length+")"}]} onChange={setCatalog}/>
+    {catalog==="presets"?<EnvironmentWeatherPresets draft={draft} disabled={busy} onChoose={next=>{if(dirty&&!window.confirm(t("environment.weatherPresets.replaceDraft")))return;setEditor(null);setDraft(next);setCatalog("effects");}}/>:<EnvironmentWeatherPicker preview={draft} kinds={draft.kinds} disabled={busy} onToggle={toggle} onSettings={kind=>setEditor(old=>old===kind?null:kind)} openSettings={selected}/>}
+    {catalog==="effects"&&selected&&<div className="env-weather-editor-panel" ref={editorPanel}><EnvironmentWeatherEffectEditor key={scope+"/"+selected} kind={selected} settings={draft.effects?.[selected]} intensity={draft.levels?.[selected]??draft.intensity} disabled={busy} onChange={settings=>setDraft(old=>patchWeatherEffect(old,selected,settings))}/></div>}
     <div className="core-ws-actions">
      <button type="button" className="env-primary" disabled={busy} onClick={()=>void save(draft)}><Check size={14}/>{tr(scope?"scopeApply":"apply")}</button>
      <button type="button" disabled={busy} onClick={()=>void save(emptyWeather())}><Trash2 size={14}/>{tr("clear")}</button>
