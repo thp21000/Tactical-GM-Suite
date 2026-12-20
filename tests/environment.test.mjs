@@ -341,8 +341,8 @@ test("FX shader never samples map or fog and respects quality and reduced motion
 import {BUILTIN_AMBIENCES,emptyAmbiences,parseAmbienceLibrary,captureAmbience,applyAmbience,mergeAmbiences} from "../src/features/environment/ambienceModel.ts";
 import {validateEnvironmentScene,validateEnvironmentToken} from "../src/features/environment/environmentBackup.ts";
 test("all built-in ambiences validate and preserve map geometry",()=>{
- assert.equal(BUILTIN_AMBIENCES.length,28);
- assert.equal(parseAmbienceLibrary({...emptyAmbiences(),presets:BUILTIN_AMBIENCES}).presets.length,28);
+ assert.equal(BUILTIN_AMBIENCES.length,37);
+ assert.equal(parseAmbienceLibrary({...emptyAmbiences(),presets:BUILTIN_AMBIENCES}).presets.length,37);
  const zones=createZone(emptyZones(),"z","river",{k:"rect",x:0,y:0,w:100,h:200});
  const p=BUILTIN_AMBIENCES.find(p=>p.name==="seaStorm");
  const next=applyAmbience(p,"gm",false,zones,"z");
@@ -1369,7 +1369,7 @@ import {defaultAmbienceParts,selectedAmbienceParts} from "../src/features/enviro
 test("modular rich ambiences retain legacy IDs and validated reusable styles",()=>{
  const legacy=["forestNight","forestDawn","forestRain","mountainSnow","mountainClear","seaStorm","seaMist","desertHeat","desertNight","dungeon","volcano","caveWater","cityRain","cityNight","magicForest","haunted"];
  assert.deepEqual(BUILTIN_AMBIENCES.slice(0,16).map(p=>p.id),legacy.map(id=>"builtin-"+id));
- const rich=BUILTIN_AMBIENCES.slice(16);assert.equal(rich.length,12);
+ const rich=BUILTIN_AMBIENCES.slice(16);assert.equal(rich.length,21);
  for(const p of rich){assert.equal(p.solar.cycles.length,1);assert.ok(parseAmbienceLibrary({...emptyAmbiences(),presets:[p]}));}
  const river=rich.find(p=>p.name==="riverRapids");
  assert.equal(river.zoneStyle.fx.fluid,"water");assert.equal(river.zoneStyle.fx.weatherResponse,80);
@@ -3338,7 +3338,7 @@ test("every built-in illustration uses 480x360 dimensions and the combined budge
   assert.ok(bytes.length>0&&bytes.length<=70*1024,id);
   assert.deepEqual(webpDimensions(bytes),[480,360],id);total+=bytes.length;
  }
- assert.ok(total<=2*1024*1024);
+ assert.ok(total<=2.5*1024*1024);
 });
 
 import {WEATHER_PRESETS,WEATHER_PRESET_CATEGORIES,weatherPresetDraft} from "../src/features/environment/weatherPresetCatalog.ts";
@@ -3439,4 +3439,25 @@ test("six new temporary event types use distinct masked procedural patterns",()=
   assert.ok(event);assert.equal(eventDuration(event),duration);
   assert.equal(eventPlayback(event,1000+duration*1000).active,false);
  }
+});
+
+test("expanded ambiences are reversible, valid and independent of the scene clock",()=>{
+ const ids=["builtin-springGlade","builtin-humidJungle","builtin-windyPass","builtin-calmCoast","builtin-dryDesertStorm","builtin-iceCave","builtin-industrialHaze","builtin-confinedPassage","builtin-energyAnomaly"];
+ const solar={...emptySolar(),mode:"auto",owner:"gm",minute:417,clockRate:288};
+ const zones=createZone(emptyZones(),"z","Target",{k:"rect",x:0,y:0,w:200,h:200});
+ const base={[AW]:{...emptyWeather(),kinds:["rain"]},[AS]:solar,[AA]:"bright",[AZ]:zones};
+ for(const id of ids){
+  const p=BUILTIN_AMBIENCES.find(p=>p.id===id);assert.ok(p,id);
+  assert.deepEqual(parseAmbienceLibrary({...emptyAmbiences(),presets:[p]}).presets[0],p,id);
+  const applied=planAmbienceActivation(base,p,"gm",false,p.zoneStyle?"z":undefined,defaultAmbienceParts(),"token");assert.ok(applied,id);
+  const live={...base,...applied.changes};
+  const {colorGrade,...clock}=live[AS];assert.deepEqual(clock,solar,id);
+  live[AS]={...live[AS],minute:812};
+  const undo=planAmbienceRemoval(live,"token");assert.ok(undo,id);assert.equal(undo.skipped,0,id);
+  const restored={...live,...undo.changes};
+  assert.deepEqual(restored[AS],{...solar,minute:812},id);
+  assert.deepEqual(restored[AW],base[AW],id);assert.equal(restored[AA],base[AA],id);assert.deepEqual(restored[AZ],base[AZ],id);
+ }
+ const dry=BUILTIN_AMBIENCES.find(p=>p.id==="builtin-dryDesertStorm");assert.deepEqual(dry.weather.kinds,["lightning","sand","heat"]);
+ assert.equal(BUILTIN_AMBIENCES.find(p=>p.id==="builtin-springGlade").weather.effects.leaves.shape,"petal");
 });

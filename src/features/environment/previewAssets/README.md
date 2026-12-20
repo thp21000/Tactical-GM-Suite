@@ -18,3 +18,5 @@ Version 0.6.88 adds 20 dedicated weather-preset illustrations under `weatherPres
 Version 0.6.89 adds `weather/heat.webp`, `weather/lightning.webp` and `weatherPreset/dryStorm.webp` (69,970 bytes, 480 × 360 WebP). All 70 previews now total 1,680,738 bytes.
 
 Version 0.6.91 adds nine event previews (234,998 bytes, 480 × 360 WebP). All 79 previews total 1,915,736 bytes.
+
+Version 0.6.92 adds nine ambience previews (299,934 bytes, 480 × 360 WebP). All 88 previews total 2,215,670 bytes. The industrial illustration intentionally represents an industrial setting; the remaining scenes retain the generalist atmospheric direction.

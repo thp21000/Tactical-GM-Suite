@@ -28,7 +28,7 @@ const specs:BuiltinSpec[]=[
 ];
 const legacyAmbiences:Ambience[]=specs.map(s=>({id:"builtin-"+s.id,name:s.id,category:s.category,weather:{...emptyWeather(),kinds:s.kinds,intensity:s.intensity},solar:{...emptySolar(),mode:"manual",minute:s.minute,indoor:!!s.indoor},followWeather:false,followSolar:false,ambient:s.ambient??"auto",...(s.style||s.zoneWeather?{zoneStyle:{weather:s.zoneWeather??"inherit",light:"inherit",ruleLight:"inherit",feather:8,fx:{...defaultZoneFx(),...s.style}}}:{})}));
 
-type RichSpec={id:string;category:AmbienceCategory;kinds:WeatherKind[];intensity:number;minute:number;cycle:string;grade?:string;fluid?:string;atmosphere?:string;style?:Partial<ZoneFx>;zoneWeather?:ZoneStyle["weather"];indoor?:boolean;wind?:number;direction?:number;ambient?:RulesAmbient};
+type RichSpec={effects?:WeatherScene["effects"];id:string;category:AmbienceCategory;kinds:WeatherKind[];intensity:number;minute:number;cycle:string;grade?:string;fluid?:string;atmosphere?:string;style?:Partial<ZoneFx>;zoneWeather?:ZoneStyle["weather"];indoor?:boolean;wind?:number;direction?:number;ambient?:RulesAmbient};
 const rich:RichSpec[]=[
  {id:"winterForest",category:"forest",kinds:["snow","wind"],intensity:45,minute:480,cycle:"winter",grade:"cold"},
  {id:"riverRapids",category:"forest",kinds:["rain","wind"],intensity:55,minute:780,cycle:"temperate",fluid:"rapids",style:{weatherResponse:80},wind:45,direction:90},
@@ -41,7 +41,16 @@ const rich:RichSpec[]=[
  {id:"toxicCavern",category:"underground",kinds:[],intensity:0,minute:720,cycle:"gloom",indoor:true,fluid:"toxicPool",atmosphere:"toxic",zoneWeather:"none",ambient:"dark"},
  {id:"cityFestival",category:"urban",kinds:["leaves","sunrays"],intensity:25,minute:960,cycle:"summer",grade:"warm"},
  {id:"arcaneSanctuary",category:"magic",kinds:["fireflies","stars"],intensity:35,minute:1320,cycle:"enchanted",fluid:"arcanePool",atmosphere:"enchanted",grade:"dream"},
- {id:"spectralRuins",category:"magic",kinds:["fog","wind"],intensity:45,minute:60,cycle:"gloom",atmosphere:"haunted",grade:"cold",style:{filter:"gloom"},ambient:"dark"}
+ {id:"spectralRuins",category:"magic",kinds:["fog","wind"],intensity:45,minute:60,cycle:"gloom",atmosphere:"haunted",grade:"cold",style:{filter:"gloom"},ambient:"dark"},
+ {"id":"springGlade","category":"forest","kinds":["leaves","sunrays"],"intensity":30,"minute":720,"cycle":"temperate","grade":"warm","effects":{"leaves":{"shape":"petal","intensity":35,"speed":55},"sunrays":{"intensity":30,"opacity":50}}},
+ {"id":"humidJungle","category":"forest","kinds":["rain","fog","leaves"],"intensity":60,"minute":720,"cycle":"temperate","fluid":"clearStream","style":{"weatherResponse":60},"effects":{"rain":{"intensity":70,"options":{"splashes":65}},"fog":{"intensity":45,"opacity":50},"leaves":{"intensity":20}}},
+ {"id":"windyPass","category":"mountain","kinds":["wind","snow","clouds"],"intensity":65,"minute":720,"cycle":"winter","grade":"cold","wind":80,"direction":90,"effects":{"wind":{"intensity":85,"gusts":90},"snow":{"intensity":30},"clouds":{"intensity":50}}},
+ {"id":"calmCoast","category":"sea","kinds":["clouds","sunrays","wind"],"intensity":20,"minute":720,"cycle":"summer","grade":"warm","fluid":"sea","style":{"speed":30,"surface":{"scale":180,"waves":25,"foam":15},"weatherResponse":25},"effects":{"wind":{"intensity":15},"clouds":{"intensity":25},"sunrays":{"intensity":20}}},
+ {"id":"dryDesertStorm","category":"desert","kinds":["lightning","sand","heat"],"intensity":60,"minute":720,"cycle":"desert","grade":"warm","wind":80,"direction":90,"effects":{"lightning":{"intensity":65,"opacity":60},"sand":{"intensity":75,"speed":150},"heat":{"intensity":30,"opacity":60}}},
+ {"id":"iceCave","category":"underground","kinds":[],"intensity":0,"minute":720,"cycle":"winter","grade":"cold","indoor":true,"ambient":"dim","zoneWeather":"none","style":{"filter":"frost"}},
+ {"id":"industrialHaze","category":"urban","kinds":["fog","embers"],"intensity":45,"minute":720,"cycle":"gloom","grade":"cinematic","style":{"fluid":"smoke","speed":45},"effects":{"fog":{"intensity":60,"color":"#777b80","opacity":55},"embers":{"intensity":20,"color":"#ffad68"}}},
+ {"id":"confinedPassage","category":"underground","kinds":[],"intensity":0,"minute":720,"cycle":"gloom","grade":"cinematic","indoor":true,"ambient":"dim","zoneWeather":"none","style":{"filter":"gloom","intensity":25}},
+ {"id":"energyAnomaly","category":"magic","kinds":["fireflies","stars"],"intensity":50,"minute":720,"cycle":"enchanted","grade":"dream","atmosphere":"rift","effects":{"fireflies":{"intensity":60,"color":"#a6f4ff"},"stars":{"intensity":35,"color":"#c0b9ff","options":{"nebula":45}}}}
 ];
 function buildRich(s:RichSpec):Ambience{
  const cycle=solarPreset(s.cycle);if(!cycle)throw Error("invalid solar preset "+s.cycle);
@@ -49,7 +58,7 @@ function buildRich(s:RichSpec):Ambience{
  const atmosphere=ATMOSPHERE_PRESETS.find(p=>p.id===s.atmosphere)?.atmosphere;
  const fluid=s.fluid?applyFluidPreset(undefined,s.fluid):undefined;
  if(s.fluid&&!fluid||s.atmosphere&&!atmosphere||s.grade&&!colorGrade)throw Error("invalid ambience reference "+s.id);
- const weather:WeatherScene={...emptyWeather(),kinds:s.kinds,intensity:s.intensity,...(s.wind!==undefined?{wind:s.wind}:{}),...(s.direction!==undefined?{direction:s.direction}:{})};
+ const weather:WeatherScene={...emptyWeather(),kinds:s.kinds,intensity:s.intensity,...(s.effects?{effects:s.effects}:{}),...(s.wind!==undefined?{wind:s.wind}:{}),...(s.direction!==undefined?{direction:s.direction}:{})};
  return {id:"builtin-"+s.id,name:s.id,category:s.category,weather,solar:{...emptySolar(),mode:"manual",minute:s.minute,indoor:!!s.indoor,cycles:[{cycle}],...(colorGrade?{colorGrade:{...colorGrade}}:{})},followWeather:false,followSolar:false,ambient:s.ambient??"auto",
  ...(fluid||atmosphere||s.style||s.zoneWeather?{zoneStyle:{weather:s.zoneWeather??"inherit",light:"inherit",ruleLight:"inherit",feather:8,fx:{...defaultZoneFx(),...fluid,...s.style,...(atmosphere?{atmosphere:{...atmosphere}}:{})}}}:{})};
 }

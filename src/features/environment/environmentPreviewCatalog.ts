@@ -63,7 +63,16 @@ export const PREVIEW_BRIEFS = {
     "builtin-toxicCavern": "A dark rocky cavern with luminous green pools and translucent colored haze, unsettling atmosphere without containers or machinery.",
     "builtin-cityFestival": "An anonymous open urban plaza framed by simple building silhouettes, colorful suspended fabric and floating confetti in warm diffuse light, no people, signage or period-specific details.",
     "builtin-arcaneSanctuary": "A secluded rocky space surrounding a luminous violet pool, softly rising particles and unusual light reflections, no altar, runes or technology.",
-    "builtin-spectralRuins": "Indistinct broken structural silhouettes in cold drifting mist with pale teal light and windswept fragments, no recognizable historical style."
+    "builtin-spectralRuins": "Indistinct broken structural silhouettes in cold drifting mist with pale teal light and windswept fragments, no recognizable historical style.",
+    "builtin-springGlade": "A flowering spring meadow with softly drifting pink petals and gentle shafts of light among trees.",
+    "builtin-humidJungle": "Dense tropical vegetation in a rain shower, glossy foliage and a small stream under mist.",
+    "builtin-windyPass": "A windswept exposed mountain pass with rocky ground, patches of snow and fast-moving cloud banks.",
+    "builtin-calmCoast": "A calm turquoise coast with gentle waves, soft clouds and neutral rocky shore.",
+    "builtin-dryDesertStorm": "A dark lightning-lit dry storm above arid rocky ground and windblown ochre dust, without rain.",
+    "builtin-iceCave": "A blue ice cavern with icicles, frosted rock and reflected cold light.",
+    "builtin-industrialHaze": "An anonymous industrial landscape with simple structures, drifting smoke and muted gray light, no signs or people.",
+    "builtin-confinedPassage": "A damp enclosed rocky tunnel with pools of diffuse anonymous light and deep shadows, no people.",
+    "builtin-energyAnomaly": "An abstract violet and turquoise energetic disturbance above a barren rocky landscape, no symbols or apparatus."
   },
   "weatherPreset": {
     "drizzle": "Fine sparse drizzle over damp foliage and small quiet puddles, soft overcast light.",
