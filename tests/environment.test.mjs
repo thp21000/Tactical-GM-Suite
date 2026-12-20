@@ -3273,3 +3273,64 @@ test("all built-in ambience cards have lightweight local WebP illustrations",()=
  }
  assert.ok(total<=1400*1024);
 });
+
+import {ACTIVE_AMBIENCE_KEY,parseActiveAmbience,planAmbienceActivation,planAmbienceRemoval} from "../src/features/environment/ambienceActiveModel.ts";
+import {WEATHER_SCENE_KEY as AW} from "../src/features/environment/weatherSceneModel.ts";
+import {SOLAR_SCENE_KEY as AS} from "../src/features/environment/solarModel.ts";
+import {VISION_AMBIENT_KEY as AA} from "../src/features/environment/visionProfileModel.ts";
+import {ZONE_SCENE_KEY as AZ} from "../src/features/environment/zoneModel.ts";
+test("manual ambience toggle restores only owned components without changing clock",()=>{
+ const preset=BUILTIN_AMBIENCES.find(p=>p.name==="winterForest");
+ const solar={...emptySolar(),mode:"auto",owner:"gm",minute:417,clockRate:288};
+ const before={[AW]:{...emptyWeather(),kinds:["rain"]},[AS]:solar,[AA]:"bright"};
+ const applied=planAmbienceActivation(before,preset,"gm",false,undefined,defaultAmbienceParts(),"token");
+ assert.ok(applied);const active=parseActiveAmbience(applied.changes[ACTIVE_AMBIENCE_KEY]);assert.equal(active.id,preset.id);
+ const meta={...before,...applied.changes,[AS]:{...applied.changes[AS],minute:812}};
+ const undo=planAmbienceRemoval(meta,"token");assert.equal(undo.skipped,0);
+ assert.deepEqual(undo.changes[AW],before[AW]);assert.deepEqual(undo.changes[AS],{...solar,minute:812});assert.equal(undo.changes[AA],"bright");
+ assert.deepEqual(undo.changes[ACTIVE_AMBIENCE_KEY],{v:1});
+ assert.equal(planAmbienceRemoval(meta,"wrong"),null);
+ const edited={...meta,[AW]:{...emptyWeather(),kinds:["wind"]}};
+ const partial=planAmbienceRemoval(edited,"token");assert.equal(partial.skipped,1);assert.equal(partial.changes[AW],undefined);
+ const next=BUILTIN_AMBIENCES.find(p=>p.name==="forestRain");
+ const switched=planAmbienceActivation(meta,next,"gm",false,undefined,defaultAmbienceParts(),"next");
+ assert.ok(switched);const last=planAmbienceRemoval({...meta,...switched.changes},"next");assert.deepEqual(last.changes[AW],before[AW]);assert.deepEqual(switched.changes[AS],{...solar,minute:812});
+});
+test("ambience zone removal preserves geometry, unrelated zones and manual style changes",()=>{
+ const preset=BUILTIN_AMBIENCES.find(p=>p.name==="riverRapids");
+ const zones=createZone(createZone(emptyZones(),"z","A",{k:"rect",x:0,y:0,w:100,h:100}),"other","B",{k:"rect",x:200,y:0,w:100,h:100});
+ const base={[AZ]:zones};
+ const applied=planAmbienceActivation(base,preset,"gm",false,"z",{weather:false,solar:false,ambient:false,zone:true},"z-token");
+ assert.ok(applied);
+ const live={...applied.changes[AZ],zones:applied.changes[AZ].zones.map(z=>z.id==="z"?{...z,shape:{...z.shape,x:10}}:{...z,name:"Changed"})};
+ const undo=planAmbienceRemoval({...base,...applied.changes,[AZ]:live},"z-token");
+ assert.equal(undo.skipped,0);assert.equal(undo.changes[AZ].zones[0].shape.x,10);assert.equal(undo.changes[AZ].zones[0].fx,undefined);assert.equal(undo.changes[AZ].zones[1].name,"Changed");
+ const edited={...live,zones:live.zones.map(z=>z.id==="z"?{...z,feather:25}:z)};
+ const partial=planAmbienceRemoval({...base,...applied.changes,[AZ]:edited},"z-token");
+ assert.equal(partial.skipped,1);assert.equal(partial.changes[AZ],undefined);
+});
+test("automatic weather changes can be removed, manual takeover is preserved",()=>{
+ const p={...BUILTIN_AMBIENCES.find(p=>p.name==="forestRain"),followWeather:true};
+ const base={[AW]:{...emptyWeather(),kinds:["fog"]}};
+ const applied=planAmbienceActivation(base,p,"gm",true,undefined,{weather:true,solar:false,ambient:false,zone:false},"auto");
+ assert.ok(applied);
+ const auto={...applied.changes[AW],kinds:["snow"],intensity:70};
+ assert.deepEqual(planAmbienceRemoval({...base,...applied.changes,[AW]:auto},"auto").changes[AW],base[AW]);
+ const manual=manualWeather(auto);
+ assert.equal(planAmbienceRemoval({...base,...applied.changes,[AW]:manual},"auto").skipped,1);
+});
+function webpDimensions(bytes){
+ const kind=bytes.toString("ascii",12,16);
+ if(kind==="VP8X")return [1+bytes.readUIntLE(24,3),1+bytes.readUIntLE(27,3)];
+ if(kind==="VP8 ")return [bytes.readUInt16LE(26)&0x3fff,bytes.readUInt16LE(28)&0x3fff];
+ if(kind==="VP8L"){const bits=bytes.readUInt32LE(21);return [1+(bits&0x3fff),1+((bits>>>14)&0x3fff)];}
+ throw Error("Unsupported WebP "+kind);
+}
+test("every built-in illustration uses 480x360 dimensions and the combined budget",()=>{
+ let total=0;
+ for(const [collection,briefs] of Object.entries(PREVIEW_BRIEFS))for(const id of Object.keys(briefs)){
+  const bytes=readPreviewBytes(new URL("../src/features/environment/previewAssets/"+previewAssetKey(collection,id),import.meta.url));
+  assert.deepEqual(webpDimensions(bytes),[480,360],id);total+=bytes.length;
+ }
+ assert.ok(total<=2*1024*1024);
+});

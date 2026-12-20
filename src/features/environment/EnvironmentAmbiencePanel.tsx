@@ -1,5 +1,6 @@
+import {ACTIVE_AMBIENCE_KEY,parseActiveAmbience,type ActiveAmbience} from "./ambienceActiveModel";
 import {EnvironmentPreviewArt} from "./EnvironmentPreviewArt";
-import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload,TreePine,Mountain,Waves,Sun,DoorClosed,Building2,Sparkles,SlidersHorizontal,Settings,Search,Palette,Lightbulb,Layers} from "lucide-react";
+import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload,TreePine,Mountain,Waves,Sun,DoorClosed,Building2,Sparkles,SlidersHorizontal,Settings,Search,Palette,Lightbulb,Layers,Minus} from "lucide-react";
 import {WeatherGlyph} from "./EnvironmentWeatherPicker";
 import {SectionTabs} from "../../shared/components/SectionTabs";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
@@ -10,12 +11,13 @@ import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {AMBIENCE_CATEGORIES,BUILTIN_AMBIENCES,MAX_AMBIENCE_BYTES,ambienceLibraryKey,emptyAmbiences,defaultAmbienceParts,selectedAmbienceParts,captureAmbience,mergeAmbiences,parseAmbienceLibrary,type Ambience,type AmbienceCategory,type AmbienceLibrary} from "./ambienceModel";
-import {readAmbiences,writeAmbiences,readAmbienceScene,applySceneAmbience} from "./ambienceService";
+import {readAmbiences,writeAmbiences,readAmbienceScene,applySceneAmbience,removeSceneAmbience} from "./ambienceService";
 import {parseZones,ZONE_SCENE_KEY,emptyZones,type ZoneScene} from "./zoneModel";
 const CATEGORY_ICONS={forest:TreePine,mountain:Mountain,sea:Waves,desert:Sun,underground:DoorClosed,urban:Building2,magic:Sparkles,custom:SlidersHorizontal} as const;
 export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyState;calendarEnabled:boolean}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.ambiences."+key);
  const [library,setLibrary]=useState<AmbienceLibrary>(emptyAmbiences),[zones,setZones]=useState<ZoneScene>(emptyZones);
+ const [active,setActive]=useState<ActiveAmbience|null>(null);
  const [room,setRoom]=useState(""),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [source,setSource]=useState<"builtin"|"personal">("builtin"),[filter,setFilter]=useState(""),[id,setId]=useState(""),[name,setName]=useState(""),[category,setCategory]=useState<AmbienceCategory>("custom"),[zone,setZone]=useState(""),[follow,setFollow]=useState(false),[optionsOpen,setOptionsOpen]=useState(false);
  const [search,setSearch]=useState(""),[parts,setParts]=useState(defaultAmbienceParts);
@@ -33,12 +35,12 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
    try{if(await OBR.player.getRole()!=="GM"||!current())return;
     setRoom(roomId);setLibrary(readAmbiences(roomId));
     const ok=await OBR.scene.isReady();if(!current())return;setReady(ok);if(!ok)return;
-    const meta=await OBR.scene.getMetadata();if(current())setZones(parseZones(meta[ZONE_SCENE_KEY]));
+    const meta=await OBR.scene.getMetadata();if(current()){setZones(parseZones(meta[ZONE_SCENE_KEY]));setActive(parseActiveAmbience(meta[ACTIVE_AMBIENCE_KEY]));}
    }catch{if(current())setStatus("error");}
   };
-  const reset=()=>{epoch.current++;setReady(false);setZone("");setZones(emptyZones());void refresh();};
+  const reset=()=>{epoch.current++;setReady(false);setZone("");setZones(emptyZones());setActive(null);void refresh();};
   let seen="",role:string|undefined;
-  const offs=[subscribeSceneReady(reset),subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[ZONE_SCENE_KEY]??null);if(next!==seen){seen=next;void refresh();}}),subscribePlayerChange(p=>{if(p.role!==role){role=p.role;reset();}})];
+  const offs=[subscribeSceneReady(reset),subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ZONE_SCENE_KEY]??null,meta[ACTIVE_AMBIENCE_KEY]??null]);if(next!==seen){seen=next;void refresh();}}),subscribePlayerChange(p=>{if(p.role!==role){role=p.role;reset();}})];
   const storage=(e:StorageEvent)=>{if(e.key===null||e.key===ambienceLibraryKey(OBR.room.id))void refresh();};
   window.addEventListener("storage",storage);void refresh();
   return()=>{live=false;epoch.current++;offs.forEach(off=>off());window.removeEventListener("storage",storage);};
@@ -64,11 +66,15 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
   const p=captureAmbience(crypto.randomUUID(),name.trim(),category,scene.weather,scene.solar,scene.ambient,selected);if(!p)throw Error("invalid");
   saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setSearch("");setId(p.id);acceptIdentity(p.name,p.category);
  });
+ const activePreset=active&&(BUILTIN_AMBIENCES.find(p=>p.id===active.id)??library.presets.find(p=>p.id===active.id));
+ const activeName=activePreset?.id.startsWith("builtin-")?tr(activePreset.name):activePreset?.name??active?.name??"";
+ const deactivate=()=>{if(!active||busy||!ready||!room)return;const token=active.token;void run(async current=>{const result=await removeSceneAmbience(token,current);if(!result)throw Error("conflict");if(current()){setActive(old=>old?.token===token?null:old);setStatus(result.skipped?"removedPartial":"removed");}});};
  const apply=(p:Ambience)=>{const selected=partsFor(p);if(busy||!ready||!room||!Object.values(selected).some(Boolean))return;
-  if(!window.confirm(displayName(p)+"\n\n"+tr("confirmParts")))return;
+  if(active?.id===p.id){deactivate();return;}
+  if(!window.confirm(displayName(p)+"\n\n"+tr(active?"replaceActive":"confirmParts")))return;
   if(!select(p.id))return;
   const target=p.zoneStyle&&zone?zone:undefined,followWeather=calendarEnabled&&follow;
-  void run(async current=>{const ok=await applySceneAmbience(p,followWeather,target,current,selected);if(!ok)throw Error("conflict");if(current())setStatus("applied");});
+  void run(async current=>{const result=await applySceneAmbience(p,followWeather,target,current,selected,active?.token);if(!result)throw Error("conflict");if(current()){const scene=await OBR.scene.getMetadata();if(current()){setActive(parseActiveAmbience(scene[ACTIVE_AMBIENCE_KEY]));setStatus(result.skipped?"appliedPartial":"applied");}}});
  };
  const copy=()=>{if(!preset)return;void run(async current=>{const p={...preset,id:crypto.randomUUID(),name:name.trim()||preset.name,category};saveLocal({...library,presets:[...library.presets,p]},current);setSource("personal");setFilter("");setSearch("");setId(p.id);acceptIdentity(p.name,p.category);});};
  const rename=()=>{if(!preset||source!=="personal")return;void run(async current=>{saveLocal({...library,presets:library.presets.map(p=>p.id===preset.id?{...p,name:name.trim(),category}:p)},current);setFilter("");acceptIdentity(name.trim(),category);});};
@@ -77,6 +83,7 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
  const upload=(file:File)=>void run(async current=>{if(file.size>MAX_AMBIENCE_BYTES)throw Error("size");const incoming=parseAmbienceLibrary(JSON.parse(await file.text()));if(!current()||!window.confirm(tr("importConfirm")))return;saveLocal(mergeAmbiences(library,incoming,()=>crypto.randomUUID()),current);});
  return <section className="core-ws-surface core-ws-section">
   <h2><Library size={16} aria-hidden="true"/>{tr("title")}</h2><small>{tr("timeUnchanged")}</small>
+  {active&&<div className="env-event-status env-active-ambience" data-active="true"><div className="env-event-status-copy"><strong>{tr("active")}</strong><span>{activeName}</span></div><button type="button" disabled={busy||!ready} onClick={deactivate}><Minus size={14} aria-hidden="true"/>{tr("deactivate")}</button></div>}
   <SectionTabs<"builtin"|"personal"> label={tr("title")} value={source} items={([{id:"builtin",label:tr("builtin")+" ("+BUILTIN_AMBIENCES.length+")"},{id:"personal",label:tr("personal")+" ("+library.presets.length+")"}] as const)} onChange={s=>{if(!busy&&(!identityDirty||window.confirm(t("environment.ui.discardNavigation")))){setSource(s);setId("");setOptionsOpen(false);setFilter("");setSearch("");acceptIdentity("","custom");}}}/> 
   <div className="env-ambience-filters"><label>{tr("category")} <select value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value);}}><option value="">{tr("all")}</option>{AMBIENCE_CATEGORIES.map(c=><option key={c} value={c}>{tr(c)}</option>)}</select></label>
   <label><span className="env-ambience-search"><Search size={12} aria-hidden="true"/>{tr("search")}</span><input type="search" maxLength={80} value={search} disabled={busy} onChange={e=>{setSearch(e.target.value);}}/></label></div>
@@ -86,17 +93,17 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
    {preset.followWeather&&parts.weather&&<label><input type="checkbox" checked={follow&&calendarEnabled} disabled={!calendarEnabled||busy} onChange={e=>setFollow(e.target.checked)}/> {tr("follow")}</label>}
    {preset.zoneStyle&&parts.zone&&<label>{tr("zone")} <select value={zone} disabled={busy||!ready} onChange={e=>setZone(e.target.value)}><option value="">{tr("noZone")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>}
    <small>{tr("partsHelp")}</small>
-   <button type="button" disabled={busy||!ready||!canApply} className="env-primary" onClick={()=>apply(preset)}><Check size={14} aria-hidden="true"/>{tr("apply")}</button>
+   <button type="button" disabled={busy||!ready||active?.id!==preset.id&&!canApply} className="env-primary" onClick={()=>active?.id===preset.id?deactivate():apply(preset)}>{active?.id===preset.id?<Minus size={14} aria-hidden="true"/>:<Check size={14} aria-hidden="true"/>}{tr(active?.id===preset.id?"deactivate":"apply")}</button>
   </div>}
   <div className="env-library-grid env-preview-grid" role="group" aria-label={tr("choose")}>
-   {list.map(p=>{const Icon=CATEGORY_ICONS[p.category],selected=preset?.id===p.id,label=displayName(p),weatherLabel=p.weather.kinds.map(k=>t("environment.render.kind."+k)).join(" · ")||t("environment.none");return <div className="env-preview-card" data-selected={selected} key={p.id}>
+   {list.map(p=>{const Icon=CATEGORY_ICONS[p.category],selected=preset?.id===p.id,isActive=active?.id===p.id,label=displayName(p),weatherLabel=p.weather.kinds.map(k=>t("environment.render.kind."+k)).join(" · ")||t("environment.none");return <div className="env-preview-card" data-selected={selected} data-active={isActive} key={p.id}>
     <button type="button" className="env-preview-tile" disabled={busy} aria-pressed={selected} onClick={()=>select(p.id)}>
-     <EnvironmentPreviewArt collection="ambience" id={source==="builtin"?p.id:""} category={p.category} selected={selected}><Icon size={34}/></EnvironmentPreviewArt>
-     <span className="env-preview-card-copy"><strong>{label}</strong><small>{tr(p.category)}</small></span>
+     <EnvironmentPreviewArt collection="ambience" id={source==="builtin"?p.id:""} category={p.category} selected={isActive}><Icon size={34}/></EnvironmentPreviewArt>
+     <span className="env-preview-card-copy"><strong>{label}</strong><small>{tr(p.category)}{isActive?" · "+tr("activeShort"):""}</small></span>
      <span className="env-preview-meta" title={weatherLabel} aria-label={weatherLabel}>{p.weather.kinds.length?p.weather.kinds.map(k=><WeatherGlyph key={k} kind={k} size={13}/>):<small>{t("environment.none")}</small>}{p.solar.colorGrade&&<Palette size={13} aria-label={tr("part.solar")}/>} {p.ambient!=="auto"&&<Lightbulb size={13} aria-label={tr("part.ambient")}/>} {p.zoneStyle&&<Layers size={13} aria-label={tr("part.zone")}/>}</span>
     </button>
     <div className="env-preview-card-actions">
-     <button type="button" className="env-preview-action" disabled={busy||!ready||!Object.values(partsFor(p)).some(Boolean)} aria-label={tr("apply")+" — "+label} onClick={()=>apply(p)}><Check size={13} aria-hidden="true"/>{tr("apply")}</button>
+     <button type="button" className="env-preview-action" disabled={busy||!ready||!isActive&&!Object.values(partsFor(p)).some(Boolean)} aria-label={tr(isActive?"deactivate":"apply")+" — "+label} onClick={()=>isActive?deactivate():apply(p)}>{isActive?<Minus size={13} aria-hidden="true"/>:<Check size={13} aria-hidden="true"/>}{tr(isActive?"deactivate":"apply")}</button>
      <button type="button" className="env-preview-gear" disabled={busy} aria-expanded={selected&&optionsOpen} title={tr("parts")} aria-label={tr("parts")+" — "+label} onClick={()=>select(p.id,true)}><Settings size={15} aria-hidden="true"/></button>
     </div>
    </div>;})}

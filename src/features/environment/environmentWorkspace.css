@@ -286,3 +286,7 @@
 .environment-ws .env-preview-art .env-preview-image{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;pointer-events:none;border-radius:inherit;z-index:1}
 .environment-ws .env-preview-art .env-preview-image[data-loaded=true]{opacity:1}
 .environment-ws .env-preview-art .env-preview-check{z-index:2}
+/* Applied ambience is distinct from a selected card; the status is persisted per scene. */
+.environment-ws .env-preview-card[data-active=true]{border-color:var(--tgm-obr-accent);box-shadow:inset 0 0 0 2px var(--tgm-obr-accent)}
+.environment-ws .env-preview-card[data-active=true] .env-preview-action{border-color:var(--tgm-obr-accent);background:var(--tgm-obr-overlay-active)}
+.environment-ws .env-active-ambience{margin-block:4px;overflow-wrap:anywhere}
