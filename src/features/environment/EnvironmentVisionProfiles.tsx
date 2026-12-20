@@ -13,7 +13,8 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import type {VisionSystem} from "./environmentModel";
 import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visionConditionModel";
-import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,type VisionProfile,type VisionField,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
+import {planNativeObserver} from "./nativeVisionEngineModel";
+import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,rulesAmbientAt,type VisionProfile,type VisionField,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,playerVisionCards,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
 import {playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "./playerVisionModel";
@@ -77,6 +78,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const compatibility=gm&&snapshot?.gm?snapshot.compatibility:null;
  const tokens=gm&&snapshot?.gm?snapshot.tokens:[];
  const playerTokens=!gm&&snapshot&&!snapshot.gm?snapshot.tokens:[];
+ const nativePlans=scene?tokens.filter(token=>token.assignment?.playerId).map(token=>({token,plan:planNativeObserver({observer:token,viewerId:token.assignment!.playerId!,system,grid:scene.grid,ambient:rulesAmbientAt(scene.ambient,scene.solar,scene.zones,token.position),mixedLight:scene.zones.zones.some(z=>z.enabled)||scene.lights.sources.length>0||scene.lights.skipped>0})})):[];
  const activePlayerId=playerVisionFocus(playerTokens,playerFocus);
  const playerSummary=summarizePlayerVision(playerTokens,system);
  const choosePlayerMap=async()=>{const generation=epoch.current,room=OBR.room.id;try{
@@ -147,6 +149,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     <button type="button" disabled={busy} onClick={()=>void saveAmbient()}>{tr("ambientSave")}</button>
     </EnvironmentDisclosure>
     <EnvironmentDisclosure label={t("environment.conditionSync.title")}><EnvironmentConditionMonitor tokens={tokens} system={system} onSelect={id=>selectObserver(id)}/></EnvironmentDisclosure>
+    <EnvironmentDisclosure label={t("environment.nativeEngine.title")}><p>{t("environment.nativeEngine.help")}</p>{!nativePlans.length?<small>{t("environment.nativeEngine.noObservers")}</small>:nativePlans.map(({token,plan})=><p key={token.id}><strong>{token.name}</strong> · {plan.ok?`${Math.round(plan.source.radius/scene.grid.dpi*100)/100} ${t("environment.lights.grid")} · ${plan.source.angle}° · ${t("environment.nativeEngine."+plan.source.render)}`:t("environment.nativeEngine."+plan.reason)}</p>)}</EnvironmentDisclosure>
     <EnvironmentDisclosure label={t("environment.smokeReview.open")}>
      <EnvironmentSmokeReview tokens={tokens} system={system} grid={scene.grid} fog={compatibility?.fog??null} protectedMode={compatibility?.protected??true} selected={source?.id??""} onSelect={id=>{selectObserver(id);}}/>
     </EnvironmentDisclosure>

@@ -1,0 +1,16 @@
+# Native vision and lighting engine — phase 1
+
+Reference inspection: ManuelLovell/smoke, main, public manifest 5.0.5, inspected 2026-12-20. No license found in repository metadata or file tree; no third-party implementation copied. Reference links: https://github.com/ManuelLovell/smoke and https://docs.owlbear.rodeo/extensions/reference/dynamic-fog/. Smoke uses local LIGHT/WALL items, PRIMARY/SECONDARY lights and POST_PROCESS for trailing fog. Spectre uses local image projections. Our implementation uses documented SDK interfaces independently.
+
+## Phase 1 implemented
+- Read-only GM diagnostics distinguish Smoke namespace configuration, Smoke-tagged lights/walls/effects, other native lights and Spectre signals. Namespace evidence is not installation detection. No third-party metadata writes.
+- Native pilot blocks on observed Smoke configuration, not just existing foreign lights. Existing fog protection is retained.
+- Pure native observer planning from saved TGM profiles, assignment, field limits, rotation, conditions and known uniform ambient lighting. The GM can inspect plans in Vision; the plans do not create items or alter fog. Mixed light, unknown light, unassigned/hidden/unconfigured or blinded tokens and invalid ranges fail closed. D&D darkvision is not a daylight sight cap.
+
+## Subsequent gates
+1. Author own shared wall/door geometry and project native local WALL items with strict ownership and cleanup; test transforms, doors, elevation and collisions.
+2. Scene opt-in provider ownership with explicit migration, no concurrent fog writers, rollback and module/scene/role cleanup. No changes to Smoke objects.
+3. Native per-player PRIMARY/SECONDARY rendering; validate assigned players separately in a real multiplayer scene, no fog leaks at reload, disconnect or ownership changes.
+4. Mixed light, color/grey vision bands, magical darkness, zone and calendar integration; test PF2e/D&D5e separately. Never substitute graphical darkness for visibility rules.
+5. Safe compositing and color/heat restoration; fog protection cannot be relaxed until isolation is proven.
+6. UVTT migration, persistent exploration, doors/windows/elevations and optional selective visibility. Keep existing Smoke compatibility until parity and real multiplayer validation.

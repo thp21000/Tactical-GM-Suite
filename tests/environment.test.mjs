@@ -3604,3 +3604,29 @@ test("FX render projection reuses geometry across event ticks but responds to we
  assert.equal(eventTime(step,17500).alpha,eventTime(step,10500).alpha);
  assert.equal(nextFxEventDelay(step,10500),80);
  });
+
+import {inspectVisionProviders,hasSmokeConfiguration,providerItemFingerprint} from "../src/features/environment/visionProviderModel.ts";
+import {planNativeObserver} from "../src/features/environment/nativeVisionEngineModel.ts";
+test("provider inspection differentiates Smoke metadata, local objects, other lights and Spectre",()=>{
+ const smoke="com.battle-system.smoke/",spectre="com.battle-system.spectre/";
+ const item=(id,type,metadata,layer="DRAWING")=>({id,type,metadata,layer});
+ const meta={[smoke+"persistence"]:false},wall=item("w","WALL",{[smoke+"isVisionWall"]:true}),effect=item("e","EFFECT",{[smoke+"isTrailingFogger"]:true},"POST_PROCESS"),foreign=item("f","LIGHT",{}),ghost=item("g","IMAGE",{[spectre+"ghost"]:true});
+ assert.equal(inspectVisionProviders(meta,[],null).status,"unknown");
+ assert.equal(inspectVisionProviders(meta,[],[]).status,"smokeConfigured");
+ const rendered=inspectVisionProviders({},[wall,ghost],[wall,effect,foreign]);assert.equal(rendered.status,"smokeRendered");assert.equal(rendered.smokeWalls,1);assert.equal(rendered.smokeEffects,1);assert.equal(rendered.otherLights,1);assert.equal(rendered.spectreItems,1);
+ assert.equal(inspectVisionProviders({},[ghost],[]).status,"noEvidence");assert.equal(hasSmokeConfiguration({},[ghost]),false);assert.equal(hasSmokeConfiguration(meta,[]),true);
+ assert.notEqual(providerItemFingerprint([effect]),providerItemFingerprint([]));
+});
+test("native source plans are viewer scoped and conservative in uncertain lighting",()=>{
+ const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:50,y:60},rotation:350,profile:{v:1,sense:"darkvision",range:60,unit:"feet",blinded:false,field:{angle:90,offset:20,limit:{value:20,unit:"grid"}}},conditions:[]};
+ const input={observer,viewerId:"p1",system:"DND5E",grid:{dpi:100,rawScale:"5 ft"},ambient:"bright",mixedLight:false};
+ const day=planNativeObserver(input);assert.equal(day.ok,true);assert.equal(day.source.radius,2000);assert.equal(day.source.angle,90);assert.equal(day.source.rotation,10);assert.equal(day.source.render,"color");
+ assert.deepEqual(planNativeObserver({...input,viewerId:"p2"}),{ok:false,reason:"unassigned"});
+ assert.deepEqual(planNativeObserver({...input,observer:{...observer,hidden:true}}),{ok:false,reason:"hidden"});
+ assert.deepEqual(planNativeObserver({...input,mixedLight:true}),{ok:false,reason:"mixedLight"});
+ assert.deepEqual(planNativeObserver({...input,ambient:null}),{ok:false,reason:"unknownLight"});
+ assert.deepEqual(planNativeObserver({...input,observer:{...observer,profile:{...observer.profile,blinded:true}}}),{ok:false,reason:"blind"});
+ assert.deepEqual(planNativeObserver({...input,observer:{...observer,profile:{...observer.profile,field:undefined}}}),{ok:false,reason:"range"});
+ const night=planNativeObserver({...input,ambient:"dark"});assert.equal(night.ok,true);assert.equal(night.source.radius,1200);assert.equal(night.source.render,"grey");
+ assert.deepEqual(planNativeObserver({...input,ambient:"dark",observer:{...observer,profile:{...observer.profile,sense:"normal"}}}),{ok:false,reason:"dark"});
+});
