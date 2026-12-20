@@ -1,3 +1,4 @@
+import {EnvironmentPreviewArt} from "./EnvironmentPreviewArt";
 import {PAUSE_KEY,isPaused} from "./environmentSafetyModel";
 import {Sparkles,Play,Square,Zap,Wind,Flame,CloudFog,Plus,ArrowLeft,ArrowRight,Trash2,Check,Layers,Settings,CloudLightning,Ghost} from "lucide-react";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
@@ -101,7 +102,7 @@ export function EnvironmentFxPanel({obr,gm,calendarEnabled,preview}:{obr:ObrRead
       const disabled=busy||paused||!!zone&&!activeZones.some(z=>z.id===zone)||!validateEventSteps(sequence);
       return <div key={p.id} className="env-preview-card" data-selected={selected}>
        <button type="button" className="env-preview-tile" aria-pressed={selected} disabled={busy} onClick={()=>choosePreset(p.id)}>
-        <span className="env-preview-art env-event-art" data-event={p.id} aria-hidden="true"><span className="env-preview-art-icon"><Icon size={34}/></span>{selected&&<Check size={14} className="env-preview-check"/>}</span>
+        <EnvironmentPreviewArt collection="event" id={p.id} selected={selected}><Icon size={34}/></EnvironmentPreviewArt>
         <span className="env-preview-card-copy"><strong>{label}</strong><small>{duration} s · {tr(sequence.length===1?"singleStep":"stepCount").replace("{count}",String(sequence.length))}</small></span>
         <span className="env-preview-meta" title={kinds.map(k=>tr(k)).join(" · ")}>{kinds.map(k=>{const Glyph=EVENT_ICONS[k];return <Glyph key={k} size={14} aria-label={tr(k)}/>;})}</span>
        </button>

@@ -281,3 +281,8 @@
 .env-weather-level-track{display:block;width:85%;height:4px;overflow:hidden;border-radius:4px;background:var(--tgm-obr-border)}
 .env-weather-level-track>span{display:block;height:100%;background:var(--tgm-obr-accent);border-radius:4px}
 .env-weather-editor-panel{min-width:0;scroll-margin-block:8px}
+
+/* Phase 2A: local artwork layers over the existing static fallback without changing card geometry. */
+.environment-ws .env-preview-art .env-preview-image{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;opacity:0;pointer-events:none;border-radius:inherit;z-index:1}
+.environment-ws .env-preview-art .env-preview-image[data-loaded=true]{opacity:1}
+.environment-ws .env-preview-art .env-preview-check{z-index:2}

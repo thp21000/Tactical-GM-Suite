@@ -1,3 +1,4 @@
+import {EnvironmentPreviewArt} from "./EnvironmentPreviewArt";
 import {CloudRain,Snowflake,CloudHail,CloudFog,Wind,Flame,Leaf,Sparkles,Cloud,Sun,Star,CircleDot,Check,Settings,Plus,Minus} from "lucide-react";
 import {useI18n} from "../../i18n";
 import {WEATHER_KINDS,MAX_EFFECTS,type WeatherKind,type WeatherScene} from "./weatherSceneModel";
@@ -14,7 +15,7 @@ export function EnvironmentWeatherPicker({kinds,disabled,onToggle,onSettings,ope
    const action=tr(selected?"removeEffect":"selectEffect");
    return <div key={kind} className="env-preview-card" data-selected={selected}>
     <button type="button" className="env-preview-tile" disabled={locked} aria-pressed={selected} onClick={()=>onToggle(kind)}>
-     <span className="env-preview-art env-weather-art" data-weather={kind} aria-hidden="true"><span className="env-preview-art-icon"><WeatherGlyph kind={kind} size={34}/></span>{selected&&<Check size={14} className="env-preview-check"/>}</span>
+     <EnvironmentPreviewArt collection="weather" id={kind} selected={selected}><WeatherGlyph kind={kind} size={34}/></EnvironmentPreviewArt>
      <span className="env-preview-card-copy"><strong>{label}</strong><small>{selected?(settings?.enabled===false?tr("effectPaused"):tr("effectIntensity")+" "+intensity+"%"):tr("effectNotSelected")}</small></span>
      <span className="env-preview-meta env-weather-level" aria-hidden="true">{selected&&settings?.enabled!==false&&<span className="env-weather-level-track"><span style={{width:intensity+"%"}}/></span>}</span>
     </button>

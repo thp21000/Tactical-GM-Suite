@@ -1,3 +1,4 @@
+import {EnvironmentPreviewArt} from "./EnvironmentPreviewArt";
 import {Library,Save,Check,Copy,Trash2,Pencil,Download,Upload,TreePine,Mountain,Waves,Sun,DoorClosed,Building2,Sparkles,SlidersHorizontal,Settings,Search,Palette,Lightbulb,Layers} from "lucide-react";
 import {WeatherGlyph} from "./EnvironmentWeatherPicker";
 import {SectionTabs} from "../../shared/components/SectionTabs";
@@ -90,7 +91,7 @@ export function EnvironmentAmbiencePanel({obr,calendarEnabled}:{obr:ObrReadyStat
   <div className="env-library-grid env-preview-grid" role="group" aria-label={tr("choose")}>
    {list.map(p=>{const Icon=CATEGORY_ICONS[p.category],selected=preset?.id===p.id,label=displayName(p),weatherLabel=p.weather.kinds.map(k=>t("environment.render.kind."+k)).join(" · ")||t("environment.none");return <div className="env-preview-card" data-selected={selected} key={p.id}>
     <button type="button" className="env-preview-tile" disabled={busy} aria-pressed={selected} onClick={()=>select(p.id)}>
-     <span className="env-preview-art" data-category={p.category} aria-hidden="true"><span className="env-preview-art-icon"><Icon size={34}/></span>{selected&&<Check size={14} className="env-preview-check"/>}</span>
+     <EnvironmentPreviewArt collection="ambience" id={source==="builtin"?p.id:""} category={p.category} selected={selected}><Icon size={34}/></EnvironmentPreviewArt>
      <span className="env-preview-card-copy"><strong>{label}</strong><small>{tr(p.category)}</small></span>
      <span className="env-preview-meta" title={weatherLabel} aria-label={weatherLabel}>{p.weather.kinds.length?p.weather.kinds.map(k=><WeatherGlyph key={k} kind={k} size={13}/>):<small>{t("environment.none")}</small>}{p.solar.colorGrade&&<Palette size={13} aria-label={tr("part.solar")}/>} {p.ambient!=="auto"&&<Lightbulb size={13} aria-label={tr("part.ambient")}/>} {p.zoneStyle&&<Layers size={13} aria-label={tr("part.zone")}/>}</span>
     </button>

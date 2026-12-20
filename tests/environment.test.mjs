@@ -3201,3 +3201,18 @@ test("manual and contextual ambiences preserve solar clock and cycle, even with 
  const legacy=BUILTIN_AMBIENCES.find(p=>p.name==="forestNight");
  assert.deepEqual(applyAmbience(legacy,"gm",false,emptyZones(),undefined,defaultAmbienceParts(),base).solar,base);
 });
+
+import {PREVIEW_BRIEFS,PREVIEW_STYLE,previewAssetKey} from "../src/features/environment/environmentPreviewCatalog.ts";
+import {WEATHER_KINDS as PREVIEW_WEATHER_KINDS} from "../src/features/environment/weatherSceneModel.ts";
+test("artwork briefs cover every built-in card and use stable safe paths",()=>{
+ const catalog={weather:PREVIEW_WEATHER_KINDS,event:EVENT_PRESETS.map(p=>p.id),ambience:BUILTIN_AMBIENCES.map(p=>p.id)};
+ for(const [collection,ids] of Object.entries(catalog)){
+  assert.deepEqual(Object.keys(PREVIEW_BRIEFS[collection]).sort(),[...ids].sort());
+  for(const id of ids){assert.equal(previewAssetKey(collection,id),collection+"/"+id+".webp");assert.ok(PREVIEW_BRIEFS[collection][id].length>20);}
+ }
+ assert.equal(previewAssetKey("ambience","personal-1"),null);
+ assert.equal(previewAssetKey("weather","../rain"),null);
+ assert.equal(previewAssetKey("event","__proto__"),null);
+ assert.equal(previewAssetKey("missing","rain"),null);
+ assert.ok(PREVIEW_STYLE.includes("4:3"));
+});
