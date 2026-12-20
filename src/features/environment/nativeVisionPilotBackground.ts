@@ -10,9 +10,11 @@ import {readVision} from "./visionProfileModel";
 import {isPaused,PAUSE_KEY} from "./environmentSafetyModel";
 import {hasSmokeConfiguration,providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
-import {readFogFilled,readFogItems,localFogSignature} from "./fogCompatibilityService";
+import {readFogFilled,localFogSignature} from "./fogCompatibilityService";
 import {createRenderQueue,createRenderRecovery} from "./environmentRenderQueue";
 import {NATIVE_PILOT_REQUEST,NATIVE_PILOT_STATUS,NATIVE_PILOT_OWNER,parseNativePilot,nativePilotOwned,nativePilotPlan,type NativePilotRequest} from "./nativeVisionPilotModel";
+// Include Smoke-tagged POST_PROCESS effects as well as native fog items.
+async function readPilotItems(){try{return await OBR.scene.local.getItems(i=>i.type==="WALL"||i.type==="LIGHT"||i.layer==="FOG"||hasSmokeConfiguration({},[i]));}catch{return null;}}
 let initialized=false;
 export function setupNativeVisionPilotBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
@@ -40,7 +42,7 @@ export function setupNativeVisionPilotBackground(){
    if(req&&req.room===room)timer=setTimeout(()=>queue.schedule(true),Math.max(1,req.expires-Date.now()+1));
    try{
     if(!scope()||!await OBR.scene.isReady()||!scope())return;
-    const local=await readFogItems();if(!scope())return;
+    const local=await readPilotItems();if(!scope())return;
     if(local===null)throw Error("native pilot local read");
     if(!req||req.room!==room||!enabled()||await OBR.player.getRole()!=="GM"){
      await clean(local,scope);if(req&&req.room===room&&scope()){publish(req,"inactive");clearRequest(req.nonce);}recovery.reset();return;
@@ -58,7 +60,7 @@ export function setupNativeVisionPilotBackground(){
     if(owned.length===1&&owned[0].metadata[NATIVE_PILOT_OWNER]===tag&&owned[0].attachedTo===source.id){if(current()&&await OBR.player.getRole()==="GM"&&current()){publish(req,"active");recovery.reset();}else if(sameScene()){await clean(owned,sameScene);queue.schedule(true);}return;}
     await clean(local,scope);
     // Recheck local provider lights, role and fog immediately before creating a local light.
-    const [fresh,role,fog,sceneMeta,freshItems]=await Promise.all([readFogItems(),OBR.player.getRole(),readFogFilled(),OBR.scene.getMetadata(),OBR.scene.items.getItems()]);
+    const [fresh,role,fog,sceneMeta,freshItems]=await Promise.all([readPilotItems(),OBR.player.getRole(),readFogFilled(),OBR.scene.getMetadata(),OBR.scene.items.getItems()]);
     if(!current())return;
     if(fresh===null||fresh.some(i=>i.type==="LIGHT")||role!=="GM"||fog!==true||isPaused(sceneMeta)||(parseFogCompatibility(sceneMeta[FOG_COMPAT_KEY])==="external"||hasSmokeConfiguration(sceneMeta,[...freshItems,...fresh]))){
      publish(req,"inactive");clearRequest(req.nonce);queue.schedule(true);return;
@@ -77,7 +79,7 @@ export function setupNativeVisionPilotBackground(){
    }catch(error){
     if(scope()){
      if(req&&current()){publish(req,"error");clearRequest(req.nonce);}
-     try{const remaining=await readFogItems();if(remaining&&scope())await clean(remaining,scope);}catch{/* bounded cleanup retry */}
+     try{const remaining=await readPilotItems();if(remaining&&scope())await clean(remaining,scope);}catch{/* bounded cleanup retry */}
      if(scope())recovery.fail();
     }
     throw error;
@@ -101,7 +103,7 @@ export function setupNativeVisionPilotBackground(){
   });
   OBR.scene.grid.onChange(()=>{if(request())queue.schedule(true);});
   OBR.scene.fog.onChange(()=>{if(request())queue.schedule(true);});
-  OBR.scene.local.onChange(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;if(request()||items.some(nativePilotOwned))queue.schedule();}});
+  OBR.scene.local.onChange(items=>{const next=localFogSignature(items)+providerItemFingerprint(items);if(next!==localSeen){localSeen=next;if(request()||items.some(nativePilotOwned))queue.schedule();}});
   subscribeGameSystem(()=>{if(request())queue.schedule(true);});
   window.addEventListener("storage",e=>{if(e.key===null||e.key===NATIVE_PILOT_REQUEST){recovery.reset();queue.schedule(true);}else if(e.key===STORAGE_KEYS.PREFERENCES&&!enabled())stop();});
   // No pilot resumes after a reload; remove only our own local test items.

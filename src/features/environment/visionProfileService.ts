@@ -71,7 +71,7 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
   const stat=readEmbeddedStatToken(item);
   const conditions=(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId}));
   const assignment=readTokenPlayerAssignment(item);
-  return {assignment:assignment?{playerId:assignment.playerId,playerName:assignment.playerName}:undefined,id:item.id,name:item.name,position:item.position,rotation:item.rotation,visible:item.visible,profile:readVision(item.metadata,system),configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions};
+  return {assignment:assignment?{playerId:assignment.playerId,playerName:assignment.playerName}:undefined,id:item.id,name:item.name,position:item.position,rotation:item.rotation,visible:item.visible,hidden:stat?.isHiddenFromPlayers===true,profile:readVision(item.metadata,system),configured:parseVision(item.metadata[visionProfileKey(system)],system)!==null,conditions};
  });
  const [meta,dpi,scale,local,filled]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems(),readFogFilled()]);
  if(!current()||await OBR.player.getRole()!=="GM"||!current())return null;

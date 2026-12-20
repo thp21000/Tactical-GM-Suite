@@ -17,6 +17,7 @@ export function EnvironmentFogCompatibility({obr,gm}:{obr:ObrReadyState;gm:boole
  const [provider,setProvider]=useState<ReturnType<typeof inspectVisionProviders>|null>(null);
  const epoch=useRef(0),saved=useRef<FogCompatibility|null>(null);
  useEffect(()=>{
+  setProvider(null);
   if(!obr.isAvailable||!obr.isReady)return;
   let live=true,rev=0,timer:ReturnType<typeof setTimeout>|undefined,seen="",sharedSeen="",metaSeen="";
   const refresh=()=>{
