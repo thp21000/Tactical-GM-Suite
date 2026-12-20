@@ -3579,6 +3579,7 @@ test("weather transitions run only when the visual envelope changes",()=>{
 import {FX_EVENT_KEY} from "../src/features/environment/environmentFxModel.ts";
 test("FX render projection reuses geometry across event ticks but responds to weather and context expiry",()=>{
  const zones=createZone(emptyZones(),"pool","Pool",{k:"rect",x:0,y:0,w:100,h:100});
+ zones.zones[0].weather="inherit";
  zones.zones[0].fx={...defaultZoneFx(),fluid:"water",weatherResponse:100};
  const config={v:1,owner:"gm",revision:"r",slots:{combat:"builtin-forestRain"}};
  const visual=chooseContext(config,{combat:true,boss:false,introUntil:0,victoryUntil:0,combatEndUntil:0,tavern:false},BUILTIN_AMBIENCES,1000).visual;

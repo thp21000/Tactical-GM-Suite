@@ -459,3 +459,6 @@ Barre de recherche et filtres partagés pour les 15 effets météo, 21 prérégl
 
 ### 0.6.98 — correction des références du test de projection
 Utilisation des alias de clés de métadonnées déjà importés (`AZ`, `AW`) et import explicite de `FX_EVENT_KEY` dans le nouveau test. Aucun changement de comportement des optimisations de 0.6.97. Validation CI à confirmer.
+
+### 0.6.99 — correction de la configuration du test de fluides
+La CI de 0.6.98 a validé 235 tests Environnement sur 236. La zone du scénario d'expiration ne suivait pas la météo globale : son profil local neutralisait à juste titre la réaction du fluide à la pluie du contexte. Le scénario utilise explicitement `weather: inherit` pour vérifier la réactivité à l'expiration. Aucun changement de comportement de production. Compilation et déploiement à confirmer.
