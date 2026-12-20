@@ -3246,3 +3246,16 @@ test("all weather cards have lightweight local WebP illustrations",()=>{
  }
  assert.ok(total<=500*1024);
 });
+
+test("all event cards have lightweight local WebP illustrations",()=>{
+ let total=0;
+ for(const event of EVENT_PRESETS){
+  const key=previewAssetKey("event",event.id);
+  const bytes=readPreviewBytes(new URL("../src/features/environment/previewAssets/"+key,import.meta.url));
+  assert.equal(bytes.toString("ascii",0,4),"RIFF");
+  assert.equal(bytes.toString("ascii",8,12),"WEBP");
+  assert.ok(bytes.length>0&&bytes.length<=70*1024,event.id);
+  total+=bytes.length;
+ }
+ assert.ok(total<=300*1024);
+});
