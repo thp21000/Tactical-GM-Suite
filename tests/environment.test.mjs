@@ -3232,3 +3232,17 @@ test("production prompts combine universal art direction and exact card briefs",
  assert.equal(previewPrompt("ambience","__proto__"),null);
  assert.equal(previewPrompt("missing","rain"),null);
 });
+
+import {readFileSync as readPreviewBytes} from "node:fs";
+test("all weather cards have lightweight local WebP illustrations",()=>{
+ let total=0;
+ for(const id of PREVIEW_WEATHER_KINDS){
+  const key=previewAssetKey("weather",id);
+  const bytes=readPreviewBytes(new URL("../src/features/environment/previewAssets/"+key,import.meta.url));
+  assert.equal(bytes.toString("ascii",0,4),"RIFF");
+  assert.equal(bytes.toString("ascii",8,12),"WEBP");
+  assert.ok(bytes.length>0&&bytes.length<=70*1024,id);
+  total+=bytes.length;
+ }
+ assert.ok(total<=500*1024);
+});
