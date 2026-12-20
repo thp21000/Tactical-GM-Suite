@@ -53,12 +53,35 @@ export const PREVIEW_BRIEFS = {
     "builtin-cityFestival": "An anonymous open urban plaza framed by simple building silhouettes, colorful suspended fabric and floating confetti in warm diffuse light, no people, signage or period-specific details.",
     "builtin-arcaneSanctuary": "A secluded rocky space surrounding a luminous violet pool, softly rising particles and unusual light reflections, no altar, runes or technology.",
     "builtin-spectralRuins": "Indistinct broken structural silhouettes in cold drifting mist with pale teal light and windswept fragments, no recognizable historical style."
+  },
+  "weatherPreset": {
+    "drizzle": "Fine sparse drizzle over damp foliage and small quiet puddles, soft overcast light.",
+    "downpour": "Dense vertical sheets of heavy rain, visible splashes on saturated rocky ground, dark cool air.",
+    "thunderstorm": "A bright branching lightning bolt beneath a deep rolling storm cloud bank over open terrain.",
+    "severeStorm": "Violently bending trees in a dark wind-driven downpour with airborne debris and icy precipitation.",
+    "lightSnow": "Sparse gently falling snowflakes above pale winter terrain, calm diffuse light.",
+    "heavySnow": "Dense large white snowflakes covering rocks and vegetation, low contrast blue-gray air.",
+    "blizzard": "Powerful sideways snow and near-whiteout conditions over an exposed frozen landscape.",
+    "hailstorm": "Distinct white ice pellets bouncing on rain-soaked dark ground, close atmospheric composition.",
+    "lightMist": "Thin translucent low mist in a green meadow, distant hills still visible.",
+    "denseFog": "Very thick blue-gray fog reducing visibility to nearby faint silhouettes.",
+    "breeze": "Tall grasses gently bending in a mild breeze, open green terrain and soft daylight.",
+    "gale": "Strong wind flattening tall grasses and lifting leaves under stormy clouds.",
+    "overcast": "A continuous heavy gray cloud ceiling over distant low hills, diffuse subdued daylight.",
+    "sandstorm": "An enormous ochre dust wall advancing across barren rocky sandy terrain.",
+    "ashfall": "Gray volcanic ash particles falling through smoky air over dark bare rock, restrained warm glow.",
+    "petals": "Distinct soft pink flower petals drifting through neutral open air, natural background.",
+    "confetti": "Colorful small paper confetti pieces tumbling through softly illuminated neutral air.",
+    "sunbeams": "Golden shafts of sunlight breaking through a dark cloud bank onto a distant landscape.",
+    "starfall": "Several bright meteor trails crossing a deep blue starry sky above a simple dark horizon.",
+    "nebula": "A luminous purple-blue celestial nebula with rich star fields, no recognizable objects."
   }
 } as const;
 export type PreviewCollection=keyof typeof PREVIEW_BRIEFS;
 export const PREVIEW_STYLE="Genre-neutral semi-realistic atmospheric environmental illustration, suitable for fantasy, contemporary, science-fiction, horror and post-apocalyptic tabletop settings. Focus on the phenomenon, light, texture and atmosphere; simple readable focal subject, moderate saturation, coherent natural palette, clear silhouette at thumbnail size. Horizontal 4:3, full bleed. No people, readable text, logos, watermark, UI or border. No recognizable franchise, historical costume, era-specific architecture, vehicles, weapons, religious iconography, runes or conspicuous technology. Decorative depiction only; never implies a change of in-game time.";
 export const PREVIEW_FAMILY_STYLE={
   "weather": "Show the weather phenomenon itself, with a neutral unobtrusive background and readable particles or atmospheric structure.",
+  "weatherPreset": "Show the specific weather variant and intensity clearly, with a neutral background and no era-specific details.",
   "event": "Show a temporary environmental effect, with dynamic or calm movement as appropriate, abstract energy where relevant and no narrative scene.",
   "ambience": "Show an evocative environmental setting with a clear atmosphere and genre-neutral surroundings; avoid era-specific details."
 } as const;

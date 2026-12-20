@@ -17,7 +17,7 @@ export function EnvironmentWeatherPresets({draft,disabled,onChoose}:Props){
    {list.map(p=>{const kinds=Object.keys(p.effects) as WeatherKind[],label=tr("preset."+p.id);const load=()=>{const next=weatherPresetDraft(p.id,draft);if(next)onChoose(next);};
     return <div key={p.id} className="env-preview-card">
      <button type="button" className="env-preview-tile" disabled={disabled} onClick={load}>
-      <EnvironmentPreviewArt collection="weather" id={p.art} selected={false}><WeatherGlyph kind={p.art} size={34}/></EnvironmentPreviewArt>
+      <EnvironmentPreviewArt collection="weatherPreset" id={p.id} fallbackWeather={p.art} selected={false}><WeatherGlyph kind={p.art} size={34}/></EnvironmentPreviewArt>
       <span className="env-preview-card-copy"><strong>{label}</strong><small>{tr(p.category)}</small></span>
       <span className="env-preview-meta" title={kinds.map(k=>t("environment.render.kind."+k)).join(" · ")}>{kinds.map(k=><WeatherGlyph key={k} kind={k} size={14}/>)}</span>
      </button>

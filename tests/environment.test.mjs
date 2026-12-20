@@ -3205,7 +3205,7 @@ test("manual and contextual ambiences preserve solar clock and cycle, even with 
 import {PREVIEW_BRIEFS,PREVIEW_STYLE,PREVIEW_FAMILY_STYLE,previewAssetKey,previewPrompt} from "../src/features/environment/environmentPreviewCatalog.ts";
 import {WEATHER_KINDS as PREVIEW_WEATHER_KINDS} from "../src/features/environment/weatherSceneModel.ts";
 test("artwork briefs cover every built-in card and use stable safe paths",()=>{
- const catalog={weather:PREVIEW_WEATHER_KINDS,event:EVENT_PRESETS.map(p=>p.id),ambience:BUILTIN_AMBIENCES.map(p=>p.id)};
+ const catalog={weather:PREVIEW_WEATHER_KINDS,event:EVENT_PRESETS.map(p=>p.id),ambience:BUILTIN_AMBIENCES.map(p=>p.id),weatherPreset:WEATHER_PRESETS.map(p=>p.id)};
  for(const [collection,ids] of Object.entries(catalog)){
   assert.deepEqual(Object.keys(PREVIEW_BRIEFS[collection]).sort(),[...ids].sort());
   for(const id of ids){assert.equal(previewAssetKey(collection,id),collection+"/"+id+".webp");assert.ok(PREVIEW_BRIEFS[collection][id].length>20);}
@@ -3330,6 +3330,8 @@ test("every built-in illustration uses 480x360 dimensions and the combined budge
  let total=0;
  for(const [collection,briefs] of Object.entries(PREVIEW_BRIEFS))for(const id of Object.keys(briefs)){
   const bytes=readPreviewBytes(new URL("../src/features/environment/previewAssets/"+previewAssetKey(collection,id),import.meta.url));
+  assert.equal(bytes.toString("ascii",0,4),"RIFF");assert.equal(bytes.toString("ascii",8,12),"WEBP");
+  assert.ok(bytes.length>0&&bytes.length<=70*1024,id);
   assert.deepEqual(webpDimensions(bytes),[480,360],id);total+=bytes.length;
  }
  assert.ok(total<=2*1024*1024);
@@ -3354,4 +3356,16 @@ test("weather preset catalog uses valid existing effects and does not exceed sce
  assert.equal(weatherPresetDraft("drizzle",emptyWeather()).effects.rain.intensity,20);
  assert.equal(weatherPresetDraft("severeStorm",emptyWeather()).effects.rain.options.lightning,90);
  assert.equal(weatherPresetDraft("confetti",emptyWeather()).effects.leaves.shape,"confetti");
+});
+
+test("each weather preset has a unique dedicated artwork key and a valid weather fallback",()=>{
+ assert.equal(Object.keys(PREVIEW_BRIEFS.weatherPreset).length,WEATHER_PRESETS.length);
+ const keys=new Set();
+ for(const p of WEATHER_PRESETS){
+  const key=previewAssetKey("weatherPreset",p.id);assert.equal(key,"weatherPreset/"+p.id+".webp");keys.add(key);
+  assert.ok(previewAssetKey("weather",p.art));
+  assert.ok(previewPrompt("weatherPreset",p.id).includes(PREVIEW_FAMILY_STYLE.weatherPreset));
+ }
+ assert.equal(keys.size,WEATHER_PRESETS.length);
+ assert.equal(previewAssetKey("weatherPreset","rain"),null);
 });
