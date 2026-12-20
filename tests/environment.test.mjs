@@ -3260,18 +3260,16 @@ test("all event cards have lightweight local WebP illustrations",()=>{
  assert.ok(total<=300*1024);
 });
 
-test("the first sixteen ambience cards have lightweight local WebP illustrations",()=>{
+test("all built-in ambience cards have lightweight local WebP illustrations",()=>{
  let total=0;
- const ids=["builtin-caveWater","builtin-cityNight","builtin-cityRain","builtin-desertHeat","builtin-desertNight","builtin-dungeon","builtin-forestDawn","builtin-forestNight","builtin-forestRain","builtin-haunted","builtin-magicForest","builtin-mountainClear","builtin-mountainSnow","builtin-seaMist","builtin-seaStorm","builtin-volcano"];
- for(const id of ids){
-  assert.ok(BUILTIN_AMBIENCES.some(p=>p.id===id));
-  const key=previewAssetKey("ambience",id);
+ for(const ambience of BUILTIN_AMBIENCES){
+  const key=previewAssetKey("ambience",ambience.id);
   assert.ok(key);
   const bytes=readPreviewBytes(new URL("../src/features/environment/previewAssets/"+key,import.meta.url));
   assert.equal(bytes.toString("ascii",0,4),"RIFF");
   assert.equal(bytes.toString("ascii",8,12),"WEBP");
-  assert.ok(bytes.length>0&&bytes.length<=70*1024,id);
+  assert.ok(bytes.length>0&&bytes.length<=70*1024,ambience.id);
   total+=bytes.length;
  }
- assert.ok(total<=700*1024);
+ assert.ok(total<=1400*1024);
 });
