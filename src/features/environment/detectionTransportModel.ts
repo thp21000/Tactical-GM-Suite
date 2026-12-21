@@ -1,3 +1,4 @@
+import {parseDetectionArt} from "./detectionArtModel.ts";
 import type {DetectionBrief} from "./creatureDetectionModel.ts";
 
 // Experimental, transport-neutral primitives. Do not send plaintext or trust
@@ -36,7 +37,7 @@ export function parseTransportBrief(x:unknown):DetectionBrief|null{
  const markers:DetectionBrief["markers"]=[];
  for(const m of x.markers){
   if(!object(m)||typeof m.dx!=="number"||typeof m.dy!=="number"||![m.dx,m.dy].every(n=>Number.isFinite(n)&&Math.abs(n)<=10000))return null;
-  if(m.kind==="observed"&&exact(m,["kind","name","dx","dy"])&&typeof m.name==="string"&&m.name.length<=100&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(m.name))markers.push({kind:m.kind,name:m.name,dx:m.dx,dy:m.dy});
+  if(m.kind==="observed"&&(exact(m,["kind","name","dx","dy"])||exact(m,["kind","name","dx","dy","art"]))&&typeof m.name==="string"&&m.name.length<=100&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(m.name)){const art=m.art===undefined?undefined:parseDetectionArt(m.art);if(m.art!==undefined&&!art)return null;markers.push({kind:m.kind,name:m.name,dx:m.dx,dy:m.dy,...(art?{art}:{})});}
   else if(m.kind==="hidden"&&exact(m,["kind","dx","dy"]))markers.push({kind:m.kind,dx:m.dx,dy:m.dy});
   else return null;
  }

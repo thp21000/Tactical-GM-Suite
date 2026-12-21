@@ -4227,3 +4227,26 @@ test("GM-masked creatures require explicit unchanged per-request approval",()=>{
  assert.equal(projectApprovedDetection(records,"a",targets.filter(t=>t.id!=="b"),[candidates[0]]),null);
  assert.deepEqual(planIdentifiedDetectionMarkers(buildDetectionBrief(result,{x:0,y:0},100),{x:0,y:0},100),{points:[{x:100,y:0}],radius:16});
 });
+
+import {parseDetectionArt} from "../src/features/environment/detectionArtModel.ts";
+import {attachApprovedDetectionArt} from "../src/features/environment/creatureDetectionModel.ts";
+import {planDetectionArtMarkers} from "../src/features/environment/detectionMarkerModel.ts";
+test("artwork is explicitly approved for observed creatures only and strictly projected",async()=>{
+ const art={url:"https://assets.example.com/creature.webp",mime:"image/webp",width:100,height:100,dpi:100,offsetX:50,offsetY:50,scaleX:1,scaleY:1,rotation:0};
+ assert.deepEqual(parseDetectionArt(art),art);
+ for(const url of ["http://assets.example.com/a.png","data:image/png;base64,abc","https://127.0.0.1/a.png","https://user:pass@assets.example.com/a.png","https://host.local/a.png"])assert.equal(parseDetectionArt({...art,url}),null);
+ assert.equal(parseDetectionArt({...art,mime:"image/svg+xml"}),null);
+ assert.equal(parseDetectionArt({...art,metadata:{secret:true}}),null);
+ const brief={markers:[{kind:"observed",name:"wolf",dx:1,dy:2},{kind:"hidden",dx:2,dy:3}],presence:true};
+ const approved=[{id:"secret-id",name:"wolf",state:"observed",x:100,y:200,art},{id:"other",name:"hidden",state:"hidden",x:200,y:300,art}];
+ const projected=attachApprovedDetectionArt(brief,approved,{x:0,y:0},100);
+ assert.deepEqual(projected.markers[0].art,art);assert.equal("art" in projected.markers[1],false);
+ assert.equal(JSON.stringify(projected).includes("secret-id"),false);
+ assert.deepEqual(attachApprovedDetectionArt(brief,[],{x:0,y:0},100),brief);
+ assert.equal(parseTransportBrief({markers:[{kind:"hidden",dx:1,dy:2,art}],presence:false}),null);
+ assert.deepEqual(planDetectionArtMarkers(projected,{x:1000,y:2000},100),[{art,position:{x:1100,y:2200}}]);
+ const now=Date.now(),ctx={room:"r",gmConnection:"g",playerConnection:"p",observer:"a",system:"PF2E",request:newDetectionRequestId(),issued:now},key=await createDetectionKeyPair();
+ const sealed=await sealDetectionBrief(projected,key.publicKey,ctx,now);
+ assert.equal(JSON.stringify(sealed).includes(art.url),false);
+ assert.deepEqual(await openDetectionBrief(sealed,ctx,key.privateKey,now),projected);
+});

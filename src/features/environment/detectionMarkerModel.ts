@@ -35,7 +35,7 @@ export function planDetectionMapMarkers(raw:unknown,origin:{x:number;y:number},d
  return {points,radius:Math.min(100,Math.max(4,dpi*.16))};
 }
 export function detectionMapOwned(item:{type:string;metadata:Record<string,unknown>}){
- return item.type==="PATH"&&Object.prototype.hasOwnProperty.call(item.metadata,DETECTION_MAP_OWNER);
+ return (item.type==="PATH"||item.type==="IMAGE")&&Object.prototype.hasOwnProperty.call(item.metadata,DETECTION_MAP_OWNER);
 }
 export function validDetectionMapLease(raw:unknown,room:string,connection:string,now=Date.now()){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return false;
@@ -49,4 +49,12 @@ export function planIdentifiedDetectionMarkers(raw:unknown,origin:{x:number;y:nu
  const brief=parseTransportBrief(raw);
  if(!brief)return null;
  return planDetectionMapMarkers({markers:brief.markers.filter(m=>m.kind==="observed").map(m=>({kind:"hidden",dx:m.dx,dy:m.dy})),presence:false},origin,dpi);
+}
+
+export function planDetectionArtMarkers(raw:unknown,origin:{x:number;y:number},dpi:number){
+ const brief=parseTransportBrief(raw);
+ if(!brief||![origin.x,origin.y,dpi].every(Number.isFinite)||dpi<=0||dpi>10000)return null;
+ const entries=brief.markers.flatMap(m=>m.kind==="observed"&&m.art?[{art:m.art,position:{x:origin.x+m.dx*dpi,y:origin.y+m.dy*dpi}}]:[]);
+ if(entries.length>MAX_DETECTION_MAP_MARKERS||entries.some(e=>![e.position.x,e.position.y].every(n=>Number.isFinite(n)&&Math.abs(n)<=1e9)))return null;
+ return entries;
 }

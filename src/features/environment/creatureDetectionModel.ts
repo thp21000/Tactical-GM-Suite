@@ -1,3 +1,4 @@
+import type {DetectionArt} from "./detectionArtModel.ts";
 import type {VisionDiagnosis} from "./visionProfileModel.ts";
 import type {VisionSystem} from "./environmentModel.ts";
 import type {VisionConditionRef} from "./visionConditionModel.ts";
@@ -85,7 +86,7 @@ export function projectDetection(records:readonly DetectionRecord[],observerId:s
 /** A manually delivered, per-character brief; never a player transport or a fog grant.
  * No global coordinates, target IDs, unknown counts, names of hidden targets or map data.
  */
-export type DetectionBrief={markers:({kind:"observed";name:string;dx:number;dy:number}|{kind:"hidden";dx:number;dy:number})[];presence:boolean};
+export type DetectionBrief={markers:({kind:"observed";name:string;dx:number;dy:number;art?:DetectionArt}|{kind:"hidden";dx:number;dy:number})[];presence:boolean};
 export function buildDetectionBrief(projection:DetectionProjection,origin:{x:number;y:number},dpi:number):DetectionBrief|null{
  if(!Number.isFinite(dpi)||dpi<=0||![origin.x,origin.y].every(Number.isFinite))return null;
  const markers:DetectionBrief["markers"]=[];
@@ -102,7 +103,7 @@ export function buildDetectionBrief(projection:DetectionProjection,origin:{x:num
 
 // Explicit per-request exceptions, only for currently GM-masked targets and
 // existing confirmed observed/hidden rulings. Never persist these approvals.
-export type MaskedDetectionCandidate={id:string;name:string;state:"observed"|"hidden";x:number;y:number};
+export type MaskedDetectionCandidate={id:string;name:string;state:"observed"|"hidden";x:number;y:number;art?:DetectionArt};
 export function maskedDetectionCandidates(records:readonly DetectionRecord[],observerId:string,targets:readonly DetectionPreviewTarget[]):MaskedDetectionCandidate[]{
  if(!targets.some(t=>t.id===observerId&&t.visible&&!t.hidden))return [];
  return targets.flatMap(t=>{
@@ -118,4 +119,19 @@ export function projectApprovedDetection(records:readonly DetectionRecord[],obse
  const ids=new Set(approved.map(a=>a.id));
  // Copy only the projection input; no SDK item mutation or global reveal.
  return projectDetection(records,observerId,targets.map(t=>ids.has(t.id)?{...t,visible:true,hidden:false}:t));
+}
+
+// The base projection remains unchanged. Only matching, explicitly selected
+// observed candidates may contribute artwork, and ambiguous matches fail closed.
+export function attachApprovedDetectionArt(brief:DetectionBrief,approved:readonly MaskedDetectionCandidate[],origin:{x:number;y:number},dpi:number):DetectionBrief{
+ if(!Number.isFinite(dpi)||dpi<=0)return brief;
+ const markers=brief.markers.map(m=>({...m}));
+ for(const a of approved){
+  if(a.state!=="observed"||!a.art)continue;
+  const single=buildDetectionBrief({markers:[{kind:"observed",name:a.name,position:{x:a.x,y:a.y}}],presence:false},origin,dpi)?.markers[0];
+  if(!single||single.kind!=="observed")continue;
+  const matches=markers.filter(m=>m.kind==="observed"&&m.name===single.name&&m.dx===single.dx&&m.dy===single.dy);
+  if(matches.length===1&&matches[0].kind==="observed"&&!matches[0].art)matches[0].art=a.art;
+ }
+ return {markers,presence:brief.presence};
 }

@@ -1,4 +1,4 @@
-import OBR,{buildPath,Command,type Item} from "@owlbear-rodeo/sdk";
+import OBR,{buildPath,buildImage,Command,type Item} from "@owlbear-rodeo/sdk";
 import {subscribeSceneReady,subscribeSceneItems,subscribePlayerChange,subscribeRoomMetadata} from "../../core/obr/sdkEvents";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -7,7 +7,7 @@ import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {validateResponse} from "./detectionTransportService";
 import {DETECTION_TTL_MS,type DetectionContext} from "./detectionTransportModel";
-import {DETECTION_MAP_OWNER,detectionMapOwned,planDetectionMapMarkers,planIdentifiedDetectionMarkers,MAX_DETECTION_MAP_MARKERS,validDetectionMapLease} from "./detectionMarkerModel";
+import {DETECTION_MAP_OWNER,detectionMapOwned,planDetectionMapMarkers,planIdentifiedDetectionMarkers,planDetectionArtMarkers,MAX_DETECTION_MAP_MARKERS,validDetectionMapLease} from "./detectionMarkerModel";
 import type {DetectionBrief} from "./creatureDetectionModel";
 type Commands=Parameters<ReturnType<typeof buildPath>["commands"]>[0];
 const moduleEnabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
@@ -26,19 +26,20 @@ async function anchor(c:DetectionContext,current:()=>boolean){
  if(!current()||!moduleEnabled()||!item||!isSupportedTacticalTokenItem(item)||!item.visible||readEmbeddedStatToken(item)?.isHiddenFromPlayers||readTokenPlayerAssignment(item)?.playerId!==self)throw Error("markerScope");
  return {position:{x:item.position.x,y:item.position.y},dpi};
 }
-export async function showDetectionMapMarkers(c:DetectionContext,brief:DetectionBrief,session:string,current:()=>boolean,includeAnonymous=true,includeIdentified=false){
+export async function showDetectionMapMarkers(c:DetectionContext,brief:DetectionBrief,session:string,current:()=>boolean,includeAnonymous=true,includeIdentified=false,includeArt=false){
  const expires=c.issued+DETECTION_TTL_MS;
  const check=()=>current()&&Date.now()<expires&&OBR.room.id===c.room;
  try{
-  const a=await anchor(c,check),plan=planDetectionMapMarkers(includeAnonymous?brief:{...brief,markers:[]},a.position,a.dpi),identified=planIdentifiedDetectionMarkers(includeIdentified?brief:{...brief,markers:[]},a.position,a.dpi);
-  if(!plan||!identified||plan.points.length+identified.points.length>MAX_DETECTION_MAP_MARKERS||!check())throw Error("markerPlan");
+  const a=await anchor(c,check),plan=planDetectionMapMarkers(includeAnonymous?brief:{...brief,markers:[]},a.position,a.dpi),identified=planIdentifiedDetectionMarkers(includeIdentified?{...brief,markers:brief.markers.filter(m=>!includeArt||m.kind!=="observed"||!m.art)}:{...brief,markers:[]},a.position,a.dpi),art=planDetectionArtMarkers(includeArt?brief:{...brief,markers:[]},a.position,a.dpi);
+  if(!plan||!identified||!art||plan.points.length+identified.points.length+art.length>MAX_DETECTION_MAP_MARKERS||!check())throw Error("markerPlan");
   const tag={v:1,room:c.room,connection:c.playerConnection,session,expires};
   const r=plan.radius;
   const commands=[[Command.MOVE,0,-r],[Command.LINE,r,0],[Command.LINE,0,r],[Command.LINE,-r,0],[Command.CLOSE],[Command.MOVE,-r*.25,-r*.25],[Command.LINE,0,-r*.45],[Command.LINE,r*.25,-r*.25],[Command.LINE,0,r*.1],[Command.MOVE,0,r*.43],[Command.LINE,0,r*.52]] as Commands;
-  const created=plan.points.map(position=>buildPath().commands(commands).position(position).fillColor("#d5a653").fillOpacity(.65).strokeColor("#fff0bf").strokeOpacity(1).strokeWidth(Math.max(1,Math.min(4,r*.12))).layer("CONTROL").locked(true).disableHit(true).metadata({[DETECTION_MAP_OWNER]:tag}).build());
+  const created:Item[]=plan.points.map(position=>buildPath().commands(commands).position(position).fillColor("#d5a653").fillOpacity(.65).strokeColor("#fff0bf").strokeOpacity(1).strokeWidth(Math.max(1,Math.min(4,r*.12))).layer("CONTROL").locked(true).disableHit(true).metadata({[DETECTION_MAP_OWNER]:tag}).build());
   const ring=Array.from({length:16},(_,i)=>[i===0?Command.MOVE:Command.LINE,Math.cos(i*Math.PI/8)*r,Math.sin(i*Math.PI/8)*r]);
   const identifiedCommands=[...ring,[Command.CLOSE],[Command.MOVE,-r*.45,0],[Command.LINE,r*.45,0],[Command.MOVE,0,-r*.45],[Command.LINE,0,r*.45]] as Commands;
   created.push(...identified.points.map(position=>buildPath().commands(identifiedCommands).position(position).fillColor("#70b68d").fillOpacity(.45).strokeColor("#d9ffe9").strokeOpacity(1).strokeWidth(Math.max(1,Math.min(4,r*.12))).layer("CONTROL").locked(true).disableHit(true).metadata({[DETECTION_MAP_OWNER]:tag}).build()));
+  created.push(...art.map(({art:a,position})=>buildImage({url:a.url,mime:a.mime,width:a.width,height:a.height},{dpi:a.dpi,offset:{x:a.offsetX,y:a.offsetY}}).position(position).scale({x:a.scaleX,y:a.scaleY}).rotation(a.rotation).layer("CONTROL").locked(true).disableHit(true).metadata({[DETECTION_MAP_OWNER]:tag}).build()));
   const b=await anchor(c,check);
   if(!check()||JSON.stringify(a)!==JSON.stringify(b))throw Error("markerChanged");
   if(created.length)await OBR.scene.local.addItems(created);

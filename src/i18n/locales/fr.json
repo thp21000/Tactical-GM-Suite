@@ -5193,8 +5193,12 @@
   "vision.transport.mapReady": "Marqueurs locaux créés (ils disparaissent lors d’un changement ou à expiration).",
   "vision.transport.mapFailed": "Impossible de créer les marqueurs. Utilisez le schéma de perception.",
   "vision.transport.maskedTitle": "Créatures masquées par le MJ",
-  "vision.transport.maskedHelp": "Facultatif, pour cette demande uniquement. Cochez uniquement les créatures dont vous souhaitez révéler la perception confirmée à ce joueur. Les tokens originaux restent masqués pour tous ; aucun portrait ou identifiant n’est transmis.",
+  "vision.transport.maskedHelp": "Facultatif, pour cette demande uniquement. Les tokens originaux restent masqués pour tous. Seules les informations confirmées des créatures sélectionnées sont transmises ; l’illustration nécessite une autorisation supplémentaire.",
   "vision.transport.maskedObserved": "Identité et position",
   "vision.transport.maskedHidden": "Position anonyme",
-  "vision.transport.mapIdentified": "Afficher les positions identifiées sur la carte (cercles verts)"
+  "vision.transport.mapIdentified": "Afficher les positions identifiées sur la carte (cercles verts)",
+  "vision.transport.shareArt": "Autoriser aussi les illustrations des créatures observées sélectionnées",
+  "vision.transport.shareArtHelp": "Facultatif. Transmet une référence HTTPS de l’image au joueur autorisé. Il pourra la conserver ; le chargement peut contacter l’hébergeur externe. N’activez pas pour une image confidentielle ou non fiable.",
+  "vision.transport.mapArt": "Afficher les illustrations autorisées sur la carte",
+  "vision.transport.mapArtHelp": "Copies visuelles locales temporaires, sans interaction ni lien au token. Les images HTTPS sont chargées depuis leur hébergeur ; elles peuvent rester en cache. Si le chargement échoue, utilisez les symboles."
 }

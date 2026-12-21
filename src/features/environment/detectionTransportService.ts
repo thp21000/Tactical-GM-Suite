@@ -1,10 +1,11 @@
-import OBR,{type Item} from "@owlbear-rodeo/sdk";
+import OBR,{isImage,type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {readGameSystem} from "../../core/preferences/roomGameSystem";
 import {detectionScope,loadDetection} from "./detectionStorage";
-import {buildDetectionBrief,projectApprovedDetection,maskedDetectionCandidates,type MaskedDetectionCandidate,type DetectionBrief} from "./creatureDetectionModel";
+import {parseDetectionArt} from "./detectionArtModel";
+import {attachApprovedDetectionArt,buildDetectionBrief,projectApprovedDetection,maskedDetectionCandidates,type MaskedDetectionCandidate,type DetectionBrief} from "./creatureDetectionModel";
 import {authorizeDetectionRequest,authorizeDetectionResponse,parseDetectionContext,sealDetectionBrief,DETECTION_TRANSPORT_CHANNEL,type DetectionRequest,type DetectionContext} from "./detectionTransportModel";
 const eligible=(item:Item|undefined):item is Item=>!!item&&isSupportedTacticalTokenItem(item)&&item.visible===true&&!readEmbeddedStatToken(item)?.isHiddenFromPlayers;
 export async function transportIdentity(c:DetectionContext,role:"GM"|"PLAYER",current:()=>boolean){
@@ -32,20 +33,30 @@ async function readBriefInputs(c:DetectionContext,current:()=>boolean){
  const observer=items.find(i=>i.id===c.observer);
  if(!eligible(observer)||!current())throw Error("transportObserver");
  const targets=items.filter(isSupportedTacticalTokenItem).map(i=>({id:i.id,name:i.name,position:i.position,visible:i.visible,hidden:readEmbeddedStatToken(i)?.isHiddenFromPlayers===true}));
- return {records,targets,observer,dpi};
+ return {records,targets,observer,dpi,items};
 }
 export async function listMaskedDetectionCandidates(request:DetectionRequest,sender:string,current:()=>boolean){
  await validateRequest(request,sender,current);
- const c=request.context,{records,targets}=await readBriefInputs(c,current);
+ const c=request.context,{records,targets,items}=await readBriefInputs(c,current);
  await validateRequest(request,sender,current);
- return maskedDetectionCandidates(records,c.observer,targets);
+ return withCandidateArt(maskedDetectionCandidates(records,c.observer,targets),items);
+}
+function withCandidateArt(candidates:MaskedDetectionCandidate[],items:Item[]){
+ return candidates.map(c=>{
+  const item=items.find(i=>i.id===c.id);
+  if(c.state!=="observed"||!item||!isImage(item))return c;
+  const art=parseDetectionArt({url:item.image.url,mime:item.image.mime,width:item.image.width,height:item.image.height,dpi:item.grid.dpi,offsetX:item.grid.offset.x,offsetY:item.grid.offset.y,scaleX:item.scale.x,scaleY:item.scale.y,rotation:item.rotation});
+  return art?{...c,art}:c;
+ });
 }
 async function freshBrief(c:DetectionContext,approved:readonly MaskedDetectionCandidate[],current:()=>boolean):Promise<DetectionBrief>{
- const {records,targets,observer,dpi}=await readBriefInputs(c,current);
+ const {records,targets,observer,dpi,items}=await readBriefInputs(c,current);
  const projection=projectApprovedDetection(records,c.observer,targets,approved);
  const brief=projection&&buildDetectionBrief(projection,observer.position,dpi);
  if(!brief||!current())throw Error("transportBrief");
- return brief;
+ const candidates=withCandidateArt(maskedDetectionCandidates(records,c.observer,targets),items);
+ if(approved.some(a=>a.art&&JSON.stringify(a.art)!==JSON.stringify(candidates.find(c=>c.id===a.id)?.art)))throw Error("transportArtChanged");
+ return attachApprovedDetectionArt(brief,approved,observer.position,dpi);
 }
 export async function approveDetectionRequest(request:DetectionRequest,sender:string,expected:{playerId:string;playerName:string;observerName:string},approved:readonly MaskedDetectionCandidate[],current:()=>boolean){
  const identity=await validateRequest(request,sender,current);

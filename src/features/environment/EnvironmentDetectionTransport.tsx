@@ -14,20 +14,20 @@ import type {DetectionBrief,MaskedDetectionCandidate} from "./creatureDetectionM
 import type {VisionSystem} from "./environmentModel";
 type Choice={id:string;name:string};
 type Pending={request:DetectionRequest;sender:string;playerId:string;playerName:string;observerName:string;candidates:MaskedDetectionCandidate[]};
-type Actions={request:(observer:string,gmConnection:string)=>void;approve:(ids:readonly string[])=>void;cancel:()=>void};
+type Actions={request:(observer:string,gmConnection:string)=>void;approve:(ids:readonly string[],art:boolean)=>void;cancel:()=>void};
 export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:ObrReadyState;gm:boolean;system:VisionSystem;characters:readonly Choice[]}){
  const {t}=useI18n(),tr=(key:string)=>t("vision.transport."+key);
  const [enabled,setEnabled]=useState(false),[gms,setGms]=useState<Choice[]>([]),[observer,setObserver]=useState(""),[recipient,setRecipient]=useState("");
  const [pending,setPending]=useState<Pending|null>(null),[brief,setBrief]=useState<{observer:string;expires:number;brief:DetectionBrief;request:string;context:DetectionContext}|null>(null),[status,setStatus]=useState(""),[busy,setBusy]=useState(false);
  const actions=useRef<Actions|null>(null);
- const [approved,setApproved]=useState<string[]>([]);
+ const [approved,setApproved]=useState<string[]>([]),[shareArt,setShareArt]=useState(false);
  useEffect(()=>{
   if(!enabled||!obr.isAvailable||!obr.isReady){setPending(null);setBrief(null);setBusy(false);setStatus("");setGms([]);return;}
   let live=true,epoch=0,working=false,queued:Pending|null=null,waiting:{context:DetectionContext;key:DetectionKeyPair}|null=null,expiry:ReturnType<typeof setTimeout>|undefined,partySignature="",selfSignature="";
   const replay=new DetectionReplayWindow();
   const room=OBR.room.id;
   const current=(ticket:number)=>()=>live&&epoch===ticket&&OBR.room.id===room;
-  const clear=(message="")=>{epoch++;working=false;queued=null;waiting=null;if(expiry!==undefined)clearTimeout(expiry);expiry=undefined;setPending(null);setApproved([]);setBrief(null);setBusy(false);setStatus(message);};
+  const clear=(message="")=>{epoch++;working=false;queued=null;waiting=null;if(expiry!==undefined)clearTimeout(expiry);expiry=undefined;setPending(null);setApproved([]);setShareArt(false);setBrief(null);setBusy(false);setStatus(message);};
   const arm=(c:DetectionContext)=>{if(expiry!==undefined)clearTimeout(expiry);expiry=setTimeout(()=>clear("expired"),Math.max(0,c.issued+DETECTION_TTL_MS-Date.now()));};
   const fail=(ticket:number)=>{if(current(ticket)())clear("failed");};
   const refreshParty=async()=>{try{const players=await OBR.party.getPlayers();if(live)setGms(players.filter(p=>p.role==="GM").map(p=>({id:p.connectionId,name:p.name})));}catch{if(live)setGms([]);}};
@@ -46,13 +46,13 @@ export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:Ob
    }catch{fail(ticket);}
    finally{if(check()){working=false;setBusy(false);}}
   };
-  const approve=async(ids:readonly string[])=>{
+  const approve=async(ids:readonly string[],art:boolean)=>{
    if(!gm||working||!queued)return;
-   const p=queued,ticket=epoch,check=current(ticket);const selected=p.candidates.filter(c=>ids.includes(c.id));if(selected.length!==ids.length||selected.length>32)return;queued=null;setPending(null);working=true;setBusy(true);
+   const p=queued,ticket=epoch,check=current(ticket);const selected=p.candidates.filter(c=>ids.includes(c.id)).map(c=>art?c:({...c,art:undefined}));if(selected.length!==ids.length||selected.length>32)return;queued=null;setPending(null);working=true;setBusy(true);
    try{await approveDetectionRequest(p.request,p.sender,{playerId:p.playerId,playerName:p.playerName,observerName:p.observerName},selected,check);if(check())clear("sent");}
    catch{fail(ticket);}
   };
-  actions.current={request:(id,g)=>void request(id,g),approve:ids=>void approve(ids),cancel:()=>clear()};
+  actions.current={request:(id,g)=>void request(id,g),approve:(ids,art)=>void approve(ids,art),cancel:()=>clear()};
   const onMessage=async(raw:unknown,sender:string)=>{
    if(!live||working)return;
    if(gm){
@@ -63,7 +63,7 @@ export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:Ob
      const identity=await validateRequest(packet,sender,check);
      const candidates=await listMaskedDetectionCandidates(packet,sender,check);
      if(!check()||!replay.accept(packet.context))return;
-     queued={request:packet,sender,...identity,candidates};setApproved([]);setPending(queued);setStatus("review");arm(packet.context);
+     queued={request:packet,sender,...identity,candidates};setApproved([]);setShareArt(false);setPending(queued);setStatus("review");arm(packet.context);
     }catch{/* unauthenticated requests are ignored */}
     finally{if(check())working=false;}
    }else{
@@ -107,8 +107,9 @@ export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:Ob
     {gm?<>{pending?<div className="env-item"><p>{tr("review")} : <strong>{pending.playerName}</strong> · {pending.observerName}</p><small>{tr("verify")}</small>
      {pending.candidates.length>0&&<div className="env-item"><strong>{tr("maskedTitle")}</strong><small>{tr("maskedHelp")}</small>
       {pending.candidates.map(c=><label key={c.id}><input type="checkbox" checked={approved.includes(c.id)} disabled={busy||approved.length>=32&&!approved.includes(c.id)} onChange={e=>setApproved(old=>e.target.checked?[...old,c.id]:old.filter(id=>id!==c.id))}/>{c.name} · {tr(c.state==="observed"?"maskedObserved":"maskedHidden")}</label>)}
-      <small>{approved.length}/32</small></div>}
-     <button type="button" disabled={busy} onClick={()=>actions.current?.approve(approved)}>{tr("approve")}</button><button type="button" onClick={()=>actions.current?.cancel()}>{tr("cancel")}</button></div>:<p>{tr("listen")}</p>}</>:<>
+      <small>{approved.length}/32</small>
+      {pending.candidates.some(c=>c.art&&approved.includes(c.id))&&<><label><input type="checkbox" checked={shareArt} onChange={e=>setShareArt(e.target.checked)}/>{tr("shareArt")}</label><small>{tr("shareArtHelp")}</small></>}</div>}
+     <button type="button" disabled={busy} onClick={()=>actions.current?.approve(approved,shareArt)}>{tr("approve")}</button><button type="button" onClick={()=>actions.current?.cancel()}>{tr("cancel")}</button></div>:<p>{tr("listen")}</p>}</>:<>
      <label>{tr("observer")} <select disabled={busy||status==="waiting"} value={selectedObserver} onChange={e=>{actions.current?.cancel();setObserver(e.target.value);}}><option value="">{tr("choose")}</option>{characters.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
      <label>{tr("gm")} <select disabled={busy||status==="waiting"} value={selectedGM} onChange={e=>{actions.current?.cancel();setRecipient(e.target.value);}}><option value="">{tr("choose")}</option>{gms.map(c=><option key={c.id} value={c.id}>{c.name} ({gms.filter(g=>g.name===c.name).length>1?c.id.slice(-6):tr("online")})</option>)}</select></label>
      <button type="button" disabled={!selectedObserver||!selectedGM||busy||status==="waiting"} onClick={()=>actions.current?.request(selectedObserver,selectedGM)}>{tr("request")}</button>

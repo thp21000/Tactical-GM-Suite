@@ -5193,8 +5193,12 @@
   "vision.transport.mapReady": "Local markers created (removed on changes or expiry).",
   "vision.transport.mapFailed": "Unable to create markers. Use the perception diagram.",
   "vision.transport.maskedTitle": "GM-hidden creatures",
-  "vision.transport.maskedHelp": "Optional, for this request only. Select only creatures whose confirmed perception you want to disclose to this player. Original tokens stay hidden from everyone; no artwork or IDs are transmitted.",
+  "vision.transport.maskedHelp": "Optional, for this request only. Original tokens stay hidden from everyone. Only confirmed information about selected creatures is disclosed; artwork requires additional approval.",
   "vision.transport.maskedObserved": "Identity and position",
   "vision.transport.maskedHidden": "Anonymous position",
-  "vision.transport.mapIdentified": "Show identified positions on the map (green circles)"
+  "vision.transport.mapIdentified": "Show identified positions on the map (green circles)",
+  "vision.transport.shareArt": "Also authorize artwork of selected observed creatures",
+  "vision.transport.shareArtHelp": "Optional. Sends an HTTPS image reference to the authorized player. They may retain it; loading may contact the external host. Do not enable for confidential or untrusted artwork.",
+  "vision.transport.mapArt": "Show approved artwork on the game map",
+  "vision.transport.mapArtHelp": "Temporary local visual copies, without interaction or token links. HTTPS images load from their host and may remain cached. If loading fails, use symbols."
 }
