@@ -12,7 +12,7 @@ export function setupEnvironmentLightTool(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
   let epoch=0,role:string|undefined,signature="",queue=Promise.resolve();
-  const enabled=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&role==="GM";
+  const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true&&role==="GM";
   const tr=(key:string)=>translate(readPreferences().language,"environment.lights."+key);
   const notify=(key:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>void OBR.notification.show(tr(key),variant).catch(()=>undefined);
   const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(error=>console.warn("[TGM lights tool]",error));};

@@ -13,7 +13,6 @@ import {ownsRenderItem} from "./environmentRenderOwnership";
 import {environmentDiagnostics,RENDER_TAGS,type EnvironmentDiagnostic} from "./environmentDiagnosticsModel";
 import {EnvironmentRenderTelemetry} from "./EnvironmentRenderTelemetry";
 import {EnvironmentValidation} from "./EnvironmentValidation";
-import {EnvironmentVisionValidation} from "./EnvironmentVisionValidation";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {ExternalSceneCleanup} from "./ExternalSceneCleanup";
 export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
@@ -39,7 +38,7 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
    const [metadata,observed]=await Promise.all([metadataRead,localRead]),meta=metadata.meta,local=observed.local;
    if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
    const now=Date.now(),enabled=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
-   setData(environmentDiagnostics(meta,local,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion(),enabled,now));setStamp(now);setTiming({metadata:metadata.ms,local:observed.ms});
+   setData(environmentDiagnostics(meta,local,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion(),enabled,now,readPreferences().moduleStates[MODULE_IDS.VISION]===true));setStamp(now);setTiming({metadata:metadata.ms,local:observed.ms});
   }catch{if(current())setStatus("error");}
   finally{if(ticket===epoch.current){lock.current=false;setBusy(false);}}
  };
@@ -61,7 +60,6 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
   <button type="button" disabled={busy||!obr.isAvailable||!obr.isReady} onClick={()=>{if(requestRenderRefresh(OBR.room.id))setStatus("fxRefreshRequested");else setStatus("error");}}>{tr("fxRebuild")}</button>
   <EnvironmentRenderTelemetry obr={obr}/>
   <EnvironmentValidation obr={obr}/>
-  <EnvironmentVisionValidation obr={obr}/>
   {data&&<>
    <small>{tr("snapshot")} : {new Date(stamp).toLocaleTimeString(language)}</small>
    <dl>

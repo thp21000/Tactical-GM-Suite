@@ -1,5 +1,6 @@
 import {lazy,Suspense,useEffect} from "react";
 const BossPage=lazy(()=>import("./features/boss/BossPage"));
+const VisionPage=lazy(()=>import("./features/vision/VisionPage"));
 const EnvironmentPage=lazy(()=>import("./features/environment/EnvironmentPage"));
 const TavernPage=lazy(()=>import("./features/tavern/TavernPage"));
 import {useRememberedChoice} from "./shared/hooks/useRememberedUi";
@@ -21,7 +22,7 @@ const LootPage=lazy(()=>import("./features/loot/LootPage"));
 const CalendarPage=lazy(()=>import("./features/calendar/CalendarPage"));
 
 export default function App() {
-  const [route,setRoute]=useRememberedChoice<AppRoute>("route","dashboard",["dashboard","initiative","range","stats","calendar","loot","boss","tavern","environment","modules","settings","debug"]);
+  const [route,setRoute]=useRememberedChoice<AppRoute>("route","dashboard",["dashboard","initiative","range","stats","calendar","loot","boss","tavern","environment","vision","modules","settings","debug"]);
   const {t}=useI18n();
   const obr = useObrReady();
   const theme = useTgmTheme();
@@ -45,6 +46,8 @@ export default function App() {
         return <Suspense fallback={<p role="status">{t("lootAddon.integration.loading")}</p>}><LootPage/></Suspense>;
       case "boss":
         return <BossPage obr={obr}/>;
+      case "vision":
+        return <VisionPage obr={obr}/>;
       case "environment":
         return <EnvironmentPage obr={obr}/>;
       case "tavern":

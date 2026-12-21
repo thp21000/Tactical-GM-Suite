@@ -21,7 +21,7 @@ export function setupNativeVisionPilotBackground(){
  OBR.onReady(()=>{
   let epoch=0,timer:ReturnType<typeof setTimeout>|undefined,localSeen="",metaSeen="",roleSeen="",playerSeen="";
   const request=()=>{try{return parseNativePilot(localStorage.getItem(NATIVE_PILOT_REQUEST),Date.now());}catch{return null;}};
-  const enabled=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
+  const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
   const clearTimer=()=>{if(timer!==undefined)clearTimeout(timer);timer=undefined;};
   const clearRequest=(nonce?:string)=>clearRoomVisionRequest(NATIVE_PILOT_REQUEST,OBR.room.id,nonce);
   const publish=(req:NativePilotRequest,state:string)=>{try{localStorage.setItem(NATIVE_PILOT_STATUS,JSON.stringify({room:req.room,nonce:req.nonce,state}));}catch{/* local only */}};

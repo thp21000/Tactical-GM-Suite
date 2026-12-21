@@ -3653,3 +3653,15 @@ test("architecture paths are validated and converted to independent obstacle seg
  assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:state},[]));
  assert.throws(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:{v:1,paths:[{}]}},[]),/invalid/);
 });
+
+import {visionLightingPolicy} from "../src/features/environment/visionLightingPolicy.ts";
+import {normalizeModuleStates,canOpenAppRoute} from "../src/core/modules/moduleState.ts";
+test("vision is a separately switchable module, retaining prior environment preference on migration",()=>{
+ const states=normalizeModuleStates({environment:false});assert.equal(states["vision-lighting"],false);
+ const on=normalizeModuleStates({environment:false,"vision-lighting":true});assert.equal(canOpenAppRoute("vision",on),true);assert.equal(canOpenAppRoute("environment",on),false);
+ const off=normalizeModuleStates({environment:true,"vision-lighting":false});assert.equal(canOpenAppRoute("vision",off),false);assert.equal(canOpenAppRoute("environment",off),true);
+ assert.deepEqual(visionLightingPolicy(false,true,"medium",false),{environment:false,vision:true,requested:true});
+ assert.deepEqual(visionLightingPolicy(true,false,"medium",false),{environment:true,vision:false,requested:true});
+ assert.deepEqual(visionLightingPolicy(true,true,"off",false),{environment:false,vision:false,requested:false});
+ assert.deepEqual(visionLightingPolicy(true,true,"high",true),{environment:false,vision:false,requested:false});
+});

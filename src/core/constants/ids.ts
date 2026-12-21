@@ -10,6 +10,7 @@ export const MODULE_IDS = {
   BOSS: "boss",
   TAVERN: "tavern",
   ENVIRONMENT: "environment",
+  VISION: "vision-lighting",
 } as const;
 
 export const STORAGE_KEYS = {

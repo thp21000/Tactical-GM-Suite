@@ -1,3 +1,4 @@
+import {visionLightingPolicy} from "./visionLightingPolicy.ts";
 import {jsonBytes} from "../../core/storage/roomBudget.ts";
 import {SCENE_ADVISORY_BYTES,sceneMetadataEntries} from "./sceneMetadataModel.ts";
 import {parseZones,ZONE_SCENE_KEY,zoneCost,MAX_ZONES,MAX_SCENE_SEGMENTS,ZONE_BYTES} from "./zoneModel.ts";
@@ -34,16 +35,16 @@ export function renderAnomalies(items:readonly LocalRenderItem[]|null,policy:Ret
  const expected=policy.weather==="off"?0:weatherExpected;
  return {duplicates,residual,weatherExpected:expected,weatherObserved:counts.localWeather,weatherMismatch:counts.localWeather!==expected};
 }
-export function environmentDiagnostics(meta:Record<string,unknown>,items:readonly LocalRenderItem[]|null,quality:WeatherQuality,reduced:boolean,enabled:boolean,now:number){
+export function environmentDiagnostics(meta:Record<string,unknown>,items:readonly LocalRenderItem[]|null,quality:WeatherQuality,reduced:boolean,enabled:boolean,now:number,visionEnabled=enabled){
  const own=Object.fromEntries(Object.entries(meta).filter(([k,v])=>k.startsWith(ENVIRONMENT_PREFIX)&&v!==undefined));
  const zones=parseZones(meta[ZONE_SCENE_KEY]),lights=parseLights(meta[LIGHT_SCENE_KEY]);
- const effective=effectiveEnvironment(meta,now),paused=isPaused(meta),policy=renderPolicy(enabled?quality:"off",paused,reduced);
+ const effective=effectiveEnvironment(meta,now),paused=isPaused(meta),policy={...renderPolicy(enabled?quality:"off",paused,reduced),solar:visionLightingPolicy(enabled,visionEnabled,quality,paused).requested};
  const total=jsonBytes(meta),environment=Object.keys(own).length?jsonBytes(own):0,entries=sceneMetadataEntries(meta);
  const schedule=parseEventSchedule(meta[EVENT_SCHEDULE_KEY]);
  const event=parseEvent(meta[FX_EVENT_KEY]);
  const render=renderEnvironment(meta,now),local=localRenderCounts(items),active=eventPlayback(event,now);
  const wanted={localWeather:policy.weather!=="off"&&(render.frame.length>0||localWeatherGroups(zones.zones).length>0),
-  localSolar:policy.solar&&(render.grade!==null||!!render.colorGrade||lights.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&(z.light!=="inherit"||!!z.colorGrade))),
+  localSolar:policy.solar&&(enabled&&(render.grade!==null||!!render.colorGrade||zones.zones.some(z=>z.enabled&&(z.light!=="inherit"||!!z.colorGrade)))||visionEnabled&&lights.lights.some(l=>l.enabled&&l.intensity>0)),
   localFx:policy.fx!=="off"&&(zones.zones.some(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"||!!z.fx.atmosphere))||!reduced&&active.active&&(!event?.zoneId||zones.zones.some(z=>z.id===event.zoneId&&z.enabled)))};
  const fluidZones=zones.zones.filter(z=>z.enabled&&z.fx&&z.fx.intensity>0&&z.fx.fluid!=="none").length;
  const fxItems=items?.filter(i=>ownsRenderItem(i,"localFx"))??null;

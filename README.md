@@ -433,3 +433,6 @@ Les copies automatiques sont conservées dans IndexedDB, au maximum toutes les 1
 
 ### Nom des tokens sur la carte (0.5.35)
 Le MJ peut afficher ou masquer le nom depuis le clic droit Tactical GM Suite, même sans inscrire le token dans Stats ou Initiative. Le bouton T de Stats utilise le même état. Paramètres → Général → Nom sur le token reprend la police, la taille, la position, le fond et l’aperçu existants. Un profil dormant sans trackers conserve l’état sur le token ; il initialise toujours le preset normal lors de sa première inscription dans Stats. Le masquage natif reste prioritaire. Aucun nouveau champ de métadonnée de salle ; les réglages partagés existants sont réutilisés.
+
+### Vision et éclairage / Vision & lighting
+Module indépendant : profils de vision, architecture, sources lumineuses, compatibilité Smoke & Spectre et diagnostic. Le cycle solaire/lunaire et la météo restent dans Environnement. Les obstacles sont pour le moment en préparation, sans modifier le brouillard ni les collisions. Voir [le plan technique](docs/features/NATIVE_VISION_ENGINE.md).

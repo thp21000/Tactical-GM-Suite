@@ -20,7 +20,7 @@ export function setupEnvironmentArchitectureTool(){
   let epoch=0,role:string|undefined,mode:Mode|undefined,registered="",serial=Promise.resolve(),seen="";
   type Draft={points:WallPoint[];hover:WallPoint;mode:Mode;scene:number;room:string;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
   let draft:Draft|null=null,saving=false;
-  const enabled=()=>role==="GM"&&readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
+  const enabled=()=>role==="GM"&&readPreferences().moduleStates[MODULE_IDS.VISION]===true;
   const tr=(key:string)=>translate(readPreferences().language,"environment.architecture."+key);
   const notify=(key:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>void OBR.notification.show(tr(key),variant).catch(()=>undefined);
   const same=(scene:number,room:string)=>scene===epoch&&room===OBR.room.id;

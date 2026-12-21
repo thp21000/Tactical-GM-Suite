@@ -49,7 +49,7 @@ export function setupVisionPreviewBackground(){
   const planTags=new Map<string,{signature:string;tag:string}>();
   let epoch=0,signature="",localSeen="",roleSeen:string|undefined,playerSeen:string|undefined;
   const request=()=>{try{return parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));}catch{return null;}};
-  const enabled=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
+  const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
   const resetRequest=()=>clearRoomVisionRequest(VISION_PREVIEW_KEY,OBR.room.id);
   const clear=async(current:()=>boolean)=>{
    if(!current()||!await OBR.scene.isReady()||!current())return;

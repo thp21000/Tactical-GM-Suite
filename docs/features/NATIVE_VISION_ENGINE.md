@@ -17,3 +17,6 @@ Reference inspection: ManuelLovell/smoke, main, public manifest 5.0.5, inspected
 
 ## Phase 2A — architecture authoring
 Map > Architecture: straight walls, open polylines, closed enclosures, doors and windows. Two clicks or vertex clicks + Enter; Escape cancels and Backspace removes the last vertex. Guides are GM-local CONTROL curves, never native WALL objects. Saved scene geometry is bounded, validated and included in global backup. Door open/locked, one-sided and collision fields are authoring data only. Next phase projects native WALL items under explicit provider ownership; no fog is changed by this phase.
+
+## Module separation (0.6.105)
+Vision & Lighting is a standalone dashboard route with its own local module toggle. Profiles, architecture, artificial lights, compatibility and vision validation live there; solar/lunar cycles, weather, zones, ambience and events remain in Environment. The shared scene metadata keys are unchanged to preserve saved configurations and backups. The shared compositor independently gates environmental inputs and artificial lights; scene pause and local graphics quality are shared. Calendar and environmental data remain readable by the vision rules. Existing native pilot safeguards remain unchanged.

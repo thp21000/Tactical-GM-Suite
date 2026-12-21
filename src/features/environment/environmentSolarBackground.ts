@@ -1,3 +1,5 @@
+import {visionLightingPolicy} from "./visionLightingPolicy";
+import {emptyZones} from "./zoneModel";
 import {hasHeatWeather,planHeatWeather} from "./heatWeatherModel";
 import {renderTelemetry} from "./renderTelemetry";
 import {isPaused} from "./environmentSafetyModel";
@@ -31,8 +33,9 @@ export function setupEnvironmentSolarBackground(){
   const lightMemo=createSnapshotMemo<ReturnType<typeof resolveSceneLights>["sources"]>();
   let sceneMeta:Metadata|null=null,shared:Item[]|null=null,local:Item[]|null=null,filled:boolean|null=null,grid:{dpi:number;raw:string}|null=null;
   let syncRequest=0,syncTimer:ReturnType<typeof setTimeout>|undefined,syncQueue=Promise.resolve();
-  const requested=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true&&qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY))!=="off";
-  let wasRequested=requested(),qualitySeen=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));
+  const policy=(paused=false)=>{const s=readPreferences().moduleStates;return visionLightingPolicy(s[MODULE_IDS.ENVIRONMENT]===true,s[MODULE_IDS.VISION]===true,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),paused);};
+  const requested=()=>policy().requested;
+  let wasRequested=JSON.stringify(policy()),qualitySeen=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));
   const queue=createRenderQueue(async(valid,pending,wait)=>{
    renderTelemetry.increment("solar","runs");
    const scene=epoch,room=OBR.room.id,scope=JSON.stringify([scene,room]),current=()=>valid()&&scene===epoch&&room===OBR.room.id;
@@ -43,11 +46,12 @@ export function setupEnvironmentSolarBackground(){
    const metadata=sceneMeta??await OBR.scene.getMetadata();if(!current())return;
    if(sceneMeta===null)sceneMeta=metadata;
    expiry.update(sceneMeta);
-   const {grade,zones,colorGrade,frame:weatherFrame}=renderEnvironment(sceneMeta);
-   lightState=parseLights(sceneMeta[LIGHT_SCENE_KEY]);
+   const inputs=renderEnvironment(sceneMeta),active=policy(isPaused(sceneMeta));
+   const grade=active.environment?inputs.grade:null,zones=active.environment?inputs.zones:emptyZones(),colorGrade=active.environment?inputs.colorGrade:undefined,weatherFrame=active.environment?inputs.frame:[];
+   lightState=active.vision?parseLights(sceneMeta[LIGHT_SCENE_KEY]):emptyLights();
    const animate=!reducedMotion(),quality=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));
    const heatWanted=animate&&quality!=="off"&&hasHeatWeather(weatherFrame,zones);
-   const wanted=requested()&&!isPaused(sceneMeta)&&(heatWanted||colorZones(zones).length>0||activeColorGrade(colorGrade,false)!==null||colorFrame!==null||grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
+   const wanted=active.requested&&(heatWanted||colorZones(zones).length>0||activeColorGrade(colorGrade,false)!==null||colorFrame!==null||grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
    let protectedMode=false,enabled=false,lights:ReturnType<typeof resolveSceneLights>["sources"]=[];
    if(wanted){
     const [items,walls,fog]=await Promise.all([shared??OBR.scene.items.getItems().catch(()=>null),local??readFogItems(),filled??readFogFilled()]);
@@ -61,8 +65,8 @@ export function setupEnvironmentSolarBackground(){
      const currentGrid=grid,currentShared=shared,currentLocal=local;
      // Exact scene/item/fog snapshots and grid revision participate in the key.
      // Never reuse a previous scene or a prior wall/visibility snapshot.
-     const clipKey=JSON.stringify(zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]));
-     lights=lightMemo.get([scope,JSON.stringify(lightState),currentShared,currentLocal,currentGrid,clipKey,animate],()=>resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,zones).sources.map(l=>animate?l:{...l,animation:"steady" as const}));
+     const clipKey=JSON.stringify(inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]));
+     lights=lightMemo.get([scope,JSON.stringify(lightState),currentShared,currentLocal,currentGrid,clipKey,animate],()=>resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones).sources.map(l=>animate?l:{...l,animation:"steady" as const}));
     }
    }
    if(!enabled||!lightState.lights.some(l=>l.enabled&&l.intensity>0))lightMemo.clear();
@@ -77,7 +81,7 @@ export function setupEnvironmentSolarBackground(){
    if(next===signature){renderTelemetry.increment("solar","skipped");if(!wanted||enabled)recovery.reset();return;}
    const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
    signature="";
-   const modeScope=JSON.stringify([scope,protectedMode]);
+   const modeScope=JSON.stringify([scope,protectedMode,active.environment,active.vision]);
    // Switching fog mode must never interpolate using the old post-process.
    const sameScope=frameScope===modeScope;
    const solarFade=animate&&enabled&&sameScope&&!!target&&!!frame&&gradeKey(frame)!==gradeKey(target);
@@ -155,7 +159,7 @@ export function setupEnvironmentSolarBackground(){
   let role:string|undefined;
   subscribePlayerChange(player=>{if(player.role!==role){lightMemo.clear();role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;filled=null;grid=null;queue.schedule(true);sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});
-  window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=requested(),q=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));if(next!==wasRequested||q!==qualitySeen){wasRequested=next;qualitySeen=q;recovery.reset();queue.schedule(true);}sync();}});
+  window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=JSON.stringify(policy()),q=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));if(next!==wasRequested||q!==qualitySeen){wasRequested=next;qualitySeen=q;recovery.reset();queue.schedule(true);}sync();}});
   watchMotion(()=>queue.schedule(true));render();sync();
  });
 }
