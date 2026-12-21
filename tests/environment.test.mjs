@@ -4075,3 +4075,24 @@ test("detection suggestions never confirm stealth and GM rulings are per observe
  for(let i=0;i<MAX_DETECTION_RECORDS+1;i++)ledger=writeDetection(ledger,"a","t"+i,"hidden");
  assert.equal(ledger.length,MAX_DETECTION_RECORDS);assert.equal(readDetection(ledger,"a","t0"),undefined);
 });
+
+import {parseDetectionDocument,activeDetectionRecords,projectDetection} from "../src/features/environment/creatureDetectionModel.ts";
+test("persistent detection documents and GM projections never expose unknown identities or positions",()=>{
+ const records=[{observerId:"a",targetId:"b",state:"observed"},{observerId:"a",targetId:"c",state:"hidden"},{observerId:"a",targetId:"d",state:"undetected"},{observerId:"a",targetId:"e",state:"unnoticed"},{observerId:"other",targetId:"b",state:"observed"},{observerId:"a",targetId:"f",state:"observed"}];
+ assert.deepEqual(parseDetectionDocument({v:1,records}),{v:1,records});
+ assert.deepEqual(parseDetectionDocument(undefined),{v:1,records:[]});
+ assert.equal(parseDetectionDocument({v:1,records:[...records,records[0]]}),null);
+ assert.equal(parseDetectionDocument({v:1,records:[{...records[0],state:"invalid"}]}),null);
+ assert.equal(parseDetectionDocument({v:2,records}),null);
+ assert.equal(activeDetectionRecords(records,new Set(["a","b","c"])).length,2);
+ const targets=["a","b","c","d","e","f","g"].map((id,i)=>({id,name:"secret-"+id,position:{x:i*100,y:0},visible:id!=="f"}));
+ const result=projectDetection(records,"a",targets);
+ assert.deepEqual(result,{markers:[{kind:"observed",name:"secret-b",position:{x:100,y:0}},{kind:"hidden",position:{x:200,y:0}}],presence:true});
+ assert.equal(JSON.stringify(result).includes("secret-c"),false);
+ assert.equal(JSON.stringify(result).includes("secret-d"),false);
+ assert.equal(JSON.stringify(result).includes("secret-e"),false);
+ assert.equal(JSON.stringify(result).includes("secret-f"),false);
+ assert.deepEqual(projectDetection(records,"other",targets),{markers:[],presence:false});
+ assert.deepEqual(projectDetection(records,"a",targets.map(t=>t.id==="a"?{...t,hidden:true}:t)),{markers:[],presence:false});
+ assert.deepEqual(projectDetection(records,"a",targets.filter(t=>t.id!=="d")).presence,false);
+});

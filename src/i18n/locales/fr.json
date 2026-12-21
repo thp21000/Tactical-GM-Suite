@@ -5130,7 +5130,7 @@
   "vision.detection.relative": "État relatif ou invisibilité : vérifiez la discrétion et les exceptions.",
   "vision.detection.candidateSenses": "Sens à portée (à vérifier)",
   "vision.detection.clear": "Effacer la décision",
-  "vision.detection.help": "Décision locale, temporaire et distincte pour chaque observateur. Ne modifie ni le token, ni le brouillard, ni les informations envoyées aux joueurs. Les décisions sont effacées à la fermeture du panneau, au changement de scène, de rôle ou de système. Maximum 128 décisions.",
+  "vision.detection.help": "Décision enregistrée localement pour chaque couple observateur/cible. Aucun token, brouillard ou message joueur n’est modifié. Les décisions restent dans ce navigateur (salle, MJ, système et identifiants des tokens). Maximum 128 décisions par salle/MJ/système.",
   "vision.detection.pf.observed": "Observée",
   "vision.detection.pf.hidden": "Cachée",
   "vision.detection.pf.undetected": "Non détectée",
@@ -5142,5 +5142,18 @@
   "vision.detection.meaning.observed": "La créature est perçue précisément.",
   "vision.detection.meaning.hidden": "Sa position est connue, mais elle n’est pas observée précisément.",
   "vision.detection.meaning.undetected": "Sa présence est connue, mais pas sa position.",
-  "vision.detection.meaning.unnoticed": "L’observateur ignore sa présence."
+  "vision.detection.meaning.unnoticed": "L’observateur ignore sa présence.",
+  "vision.detection.storageTitle": "Décisions de détection",
+  "vision.detection.storageReady": "Enregistrées dans ce navigateur",
+  "vision.detection.storageLoading": "Chargement des décisions",
+  "vision.detection.storageError": "Stockage indisponible ou erreur d’enregistrement",
+  "vision.detection.sceneRecords": "relations dans la scène actuelle",
+  "vision.detection.clearScene": "Effacer les décisions de cette scène",
+  "vision.detection.clearSceneConfirm": "Effacer les décisions concernant les couples de tokens présents dans cette scène ? Les autres décisions restent enregistrées.",
+  "vision.detection.previewTitle": "Aperçu des informations du personnage (MJ)",
+  "vision.detection.previewHelp": "Schéma des seules décisions confirmées, pas une capture de la carte ni une garantie de visibilité en jeu. Les tokens masqués par le MJ ne produisent pas de marqueur. Aucune information n’est envoyée aux joueurs.",
+  "vision.detection.previewToggle": "Afficher l’aperçu",
+  "vision.detection.anonymousMarker": "Créature anonyme — position connue",
+  "vision.detection.presenceOnly": "Une présence est connue, sans indication de position.",
+  "vision.detection.noInformation": "Aucune information de détection confirmée à présenter."
 }

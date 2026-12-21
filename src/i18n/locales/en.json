@@ -5130,7 +5130,7 @@
   "vision.detection.relative": "Relative condition or invisibility: check stealth and exceptions.",
   "vision.detection.candidateSenses": "Senses in range (verify)",
   "vision.detection.clear": "Clear ruling",
-  "vision.detection.help": "Temporary local ruling for each observer. Does not change tokens, fog or information sent to players. Rulings clear when the panel closes or the scene, role or system changes. Maximum 128 rulings.",
+  "vision.detection.help": "Locally saved ruling for each observer/target pair. No token, fog or player message is changed. Rulings stay in this browser (room, GM, system and token IDs). Maximum 128 per room/GM/system.",
   "vision.detection.pf.observed": "Observed",
   "vision.detection.pf.hidden": "Hidden",
   "vision.detection.pf.undetected": "Undetected",
@@ -5142,5 +5142,18 @@
   "vision.detection.meaning.observed": "The creature is perceived precisely.",
   "vision.detection.meaning.hidden": "Its position is known, but it is not precisely perceived.",
   "vision.detection.meaning.undetected": "Its presence is known, but its position is not.",
-  "vision.detection.meaning.unnoticed": "The observer is unaware of its presence."
+  "vision.detection.meaning.unnoticed": "The observer is unaware of its presence.",
+  "vision.detection.storageTitle": "Detection rulings",
+  "vision.detection.storageReady": "Saved in this browser",
+  "vision.detection.storageLoading": "Loading rulings",
+  "vision.detection.storageError": "Storage unavailable or save failed",
+  "vision.detection.sceneRecords": "pairs in the current scene",
+  "vision.detection.clearScene": "Clear this scene’s rulings",
+  "vision.detection.clearSceneConfirm": "Clear rulings for pairs of tokens present in this scene? Other rulings remain saved.",
+  "vision.detection.previewTitle": "Character information preview (GM)",
+  "vision.detection.previewHelp": "Schematic of confirmed rulings only, not a map capture or a guarantee of in-game visibility. GM-hidden tokens do not produce markers. Nothing is sent to players.",
+  "vision.detection.previewToggle": "Show preview",
+  "vision.detection.anonymousMarker": "Anonymous creature — known position",
+  "vision.detection.presenceOnly": "A presence is known, without a location.",
+  "vision.detection.noInformation": "No confirmed detection information to show."
 }

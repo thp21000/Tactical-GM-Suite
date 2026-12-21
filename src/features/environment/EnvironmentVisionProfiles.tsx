@@ -1,5 +1,7 @@
 import {EnvironmentDetectionPanel} from "./EnvironmentDetectionPanel";
-import {readDetection,writeDetection,type DetectionRecord} from "./creatureDetectionModel";
+import {readDetection} from "./creatureDetectionModel";
+import {useDetectionLedger} from "./useDetectionLedger";
+import {EnvironmentDetectionPreview} from "./EnvironmentDetectionPreview";
 import {specialKinds,defaultSpecialSense,MAX_SPECIAL_SENSES,SENSE_PRECISIONS,type SpecialSense,type SpecialSenseKind} from "./specialSenseModel";
 import {elevationOf,VISION_ELEVATIONS} from "./architectureElevationModel";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
@@ -28,7 +30,7 @@ const VISION_EDITOR_TABS=["profile","perception","integration"] as const;
 const SENSE_ICONS={normal:Sun,lowLight:Eye,darkvision:Moon,greaterDarkvision:Stars} as const;
 export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:boolean;system:VisionSystem}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.profiles."+key);
- const [detection,setDetection]=useState<DetectionRecord[]>([]);
+ const ledger=useDetectionLedger(obr,gm,system),detection=ledger.records;
  const [editorTab,setEditorTab]=useState<typeof VISION_EDITOR_TABS[number]>("profile");
  const [snapshot,setSnapshot]=useState<VisionSnapshot|null>(null),[observer,setObserver]=useState(""),[target,setTarget]=useState("");
  const [draft,setDraft]=useState<VisionProfile|null>(null);
@@ -39,7 +41,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const epoch=useRef(0),editing=useRef<{id:string;profile:VisionProfile}|null>(null),refreshRef=useRef<()=>void>(()=>{});
  const roleRef=useRef(gm);roleRef.current=gm;
  useEffect(()=>{
-  setDetection([]);setSnapshot(null);setPlayerFocus("");setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);setStatus("");
+  setSnapshot(null);setPlayerFocus("");setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);setStatus("");
   if(!obr.isAvailable||!obr.isReady)return;
   let playerIdentity="",cardSignature="";
   let live=true,rev=0,timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false;
@@ -60,7 +62,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
    catch{if(current()){setSnapshot(null);setStatus("error");}}
    finally{running=false;if(dirty&&live)refresh();}
   };
-  const reset=()=>{setDetection([]);epoch.current++;rev++;playerIdentity="";cardSignature="";setPlayerFocus("");setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);refresh();};
+  const reset=()=>{epoch.current++;rev++;playerIdentity="";cardSignature="";setPlayerFocus("");setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);refresh();};
   let playerRole:string|undefined,playerId:string|undefined;
   let localSeen="";
   const offs=[OBR.scene.local.onChange(items=>{const sig=localFogSignature(items);if(sig!==localSeen){localSeen=sig;refresh();}}),subscribeSceneReady(reset),subscribeSceneMetadata(refresh),subscribeSceneItems(items=>{
@@ -236,6 +238,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      {overview&&<div className="env-item"><p>{tr("overviewCount")} : {overview.rows.length}/{overview.total}</p>
       {overview.rows.map(row=><p key={row.id}><strong>{tokens.find(x=>x.id===row.id)?.name}</strong> · {light(row.diagnosis.effective)}{row.diagnosis.field!=="open"?" · "+tr("field."+row.diagnosis.field):""}{row.diagnosis.darkness!=="none"?" · "+tr("darkness."+row.diagnosis.darkness):""} · {row.diagnosis.result?t("environment.result."+row.diagnosis.result.visibility)+" · "+t("environment."+row.diagnosis.result.render):tr("unknown")}</p>)}
      </div>}
+     <EnvironmentDetectionPreview observerId={source.id} targets={tokens} records={detection} ready={ledger.ready} busy={ledger.busy} error={ledger.error} onClear={()=>void ledger.clearScene()}/>
      <h3 className="env-subheading">{t("environment.ui.diagnosis")}</h3>
      <label>{tr("target")} <select value={destination?.id===source.id?"":destination?.id??""} onChange={e=>setTarget(e.target.value)}><option value="">{tr("choose")}</option>{tokens.filter(x=>x.id!==source.id).map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
      {editorTab==="perception"&&destination?.visible&&destination.id!==source.id&&<EnvironmentVisionComparison key={destination.id} system={system} scene={scene} target={destination} observers={tokens} detection={detection}/>}
@@ -248,7 +251,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <label><input type="checkbox" checked={magic} onChange={e=>setMagic(e.target.checked)}/> {tr("magic")}</label>
      </EditorGroup>
     </>}
-    {gm&&editorTab==="perception"&&diagnosis&&source&&destination&&<EnvironmentDetectionPanel system={system} diagnosis={diagnosis} observerName={source.name} targetName={destination.name} targetVisible={destination.visible} targetHidden={destination.hidden} targetConditions={destination.conditions} confirmed={readDetection(detection,source.id,destination.id)} onChange={state=>{if(roleRef.current)setDetection(old=>writeDetection(old,source.id,destination.id,state));}}/>}
+    {gm&&editorTab==="perception"&&diagnosis&&source&&destination&&<EnvironmentDetectionPanel system={system} diagnosis={diagnosis} observerName={source.name} targetName={destination.name} targetVisible={destination.visible} targetHidden={destination.hidden} targetConditions={destination.conditions} confirmed={readDetection(detection,source.id,destination.id)} disabled={!ledger.ready||ledger.busy} onChange={state=>{if(roleRef.current)void ledger.save(source.id,destination.id,state);}}/>}
     {editorTab==="perception"&&diagnosis&&<div role="status" className="env-item"><div className="env-result-summary"><Eye size={21}/><strong>{diagnosis.result?t("environment.result."+diagnosis.result.visibility):tr("unknown")}</strong></div><dl>
      <dt>{tr("distance")}</dt><dd>{!Number.isFinite(diagnosis.distance)?tr("unknown"):feet===undefined?Math.round(diagnosis.distance)+" px":Math.round(feet*100)/100+" ft"}</dd>
      <dt>{tr("ambient")}</dt><dd>{light(diagnosis.ambient)}</dd>

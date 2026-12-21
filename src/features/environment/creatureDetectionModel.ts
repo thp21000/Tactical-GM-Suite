@@ -36,6 +36,48 @@ export function writeDetection(records:readonly DetectionRecord[],observerId:str
  const other=records.filter(r=>r.observerId!==observerId||r.targetId!==targetId);
  if(state===undefined)return other;
  // Oldest entries are evicted first. Never write these records into shared
- // scene or token metadata; they are private, temporary GM notes.
+ // scene or token metadata; they are private local GM notes.
  return [...other,{observerId,targetId,state}].slice(-MAX_DETECTION_RECORDS);
+}
+
+// Persist only explicit decisions; no names, coordinates, images, stats or
+// condition data. A corrupted document fails closed instead of being replaced.
+export type DetectionDocument={v:1;records:DetectionRecord[]};
+export function parseDetectionDocument(raw:unknown):DetectionDocument|null{
+ if(raw===undefined)return {v:1,records:[]};
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+ const x=raw as Record<string,unknown>;
+ if(x.v!==1||!Array.isArray(x.records)||x.records.length>MAX_DETECTION_RECORDS)return null;
+ const records:DetectionRecord[]=[];
+ for(const rawRecord of x.records){
+  if(!rawRecord||typeof rawRecord!=="object"||Array.isArray(rawRecord))return null;
+  const r=rawRecord as Record<string,unknown>;
+  if(typeof r.observerId!=="string"||!r.observerId||r.observerId.length>128||typeof r.targetId!=="string"||!r.targetId||r.targetId.length>128||r.observerId===r.targetId||!DETECTION_STATES.includes(r.state as DetectionState)||records.some(s=>s.observerId===r.observerId&&s.targetId===r.targetId))return null;
+  records.push({observerId:r.observerId,targetId:r.targetId,state:r.state as DetectionState});
+ }
+ return {v:1,records};
+}
+export function activeDetectionRecords(records:readonly DetectionRecord[],ids:ReadonlySet<string>){
+ return records.filter(r=>ids.has(r.observerId)&&ids.has(r.targetId));
+}
+export type DetectionPreviewTarget={id:string;name:string;position:{x:number;y:number};visible:boolean;hidden?:boolean};
+export type DetectionPreviewMarker={kind:"observed";name:string;position:{x:number;y:number}}|{kind:"hidden";position:{x:number;y:number}};
+export type DetectionProjection={markers:DetectionPreviewMarker[];presence:boolean};
+// This is a data-minimizing GM preview, NOT a player authorization or fog
+// check. Explicit decisions do not override the shared token's hide flag.
+// No source ID, art, metadata, or unconfirmed/unnoticed target is projected.
+export function projectDetection(records:readonly DetectionRecord[],observerId:string,targets:readonly DetectionPreviewTarget[]):DetectionProjection{
+ const markers:DetectionPreviewMarker[]=[];let presence=false;
+ if(!targets.some(t=>t.id===observerId&&t.visible&&!t.hidden))return {markers,presence};
+ for(const target of targets){
+  if(target.id===observerId)continue;
+  const state=readDetection(records,observerId,target.id);
+  if(!state||state==="unnoticed")continue;
+  if(state==="undetected"){presence=true;continue;}
+  if(!target.visible||target.hidden||![target.position.x,target.position.y].every(Number.isFinite))continue;
+  const position={x:target.position.x,y:target.position.y};
+  if(state==="hidden")markers.push({kind:"hidden",position});
+  else if(state==="observed")markers.push({kind:"observed",name:target.name.slice(0,100),position});
+ }
+ return {markers,presence};
 }
