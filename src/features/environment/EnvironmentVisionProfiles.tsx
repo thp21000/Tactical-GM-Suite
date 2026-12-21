@@ -238,7 +238,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <dt>{tr("fieldTitle")}</dt><dd>{tr("field."+diagnosis.field)}</dd>
      <dt>{tr("line")}</dt><dd>{tr(diagnosis.blocked===null?"unknown":diagnosis.blocked?"blocked":"open")}</dd>
      <dt>{t("environment.result")}</dt><dd><strong>{diagnosis.result?t("environment.result."+diagnosis.result.visibility)+" · "+t("environment."+diagnosis.result.render):tr("unknown")}</strong></dd>
-    </dl>{diagnosis.darkness!=="none"&&<p>{tr(diagnosis.darkness==="path"?"darknessPathNote":diagnosis.darkness==="exception"?"darknessExceptionNote":"darknessNote")}</p>}{diagnosis.ambient===null&&diagnosis.darkness!=="zone"&&diagnosis.darkness!=="manual"&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}
+    </dl>{diagnosis.weather?.length? <p>{t("vision.ui.weatherAdvisory")} : {diagnosis.weather.map(k=>t("environment.render.kind."+k)).join(", ")}. {t("vision.ui.weatherAdvisoryHelp")}</p>:null}{diagnosis.sightLimited&&<p>{t("vision.ui.sightLimitReached")}</p>}{diagnosis.sceneConcealment&&<p>{t("vision.ui.sceneConcealmentActive")}</p>}{diagnosis.darkness!=="none"&&<p>{tr(diagnosis.darkness==="path"?"darknessPathNote":diagnosis.darkness==="exception"?"darknessExceptionNote":"darknessNote")}</p>}{diagnosis.ambient===null&&diagnosis.darkness!=="zone"&&diagnosis.darkness!=="manual"&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}
     {diagnosis.result?.visibility==="concealed"&&system==="PF2E"&&<p>{tr("concealCheck")}</p>}
     {targetEffects?.invisible&&!seeInvisible&&<p>{tr("invisibleNote")}</p>}
     {diagnosis.result?.visibility==="obscured"&&system==="DND5E"&&<p>{tr("disadvantage")}</p>}

@@ -2,7 +2,7 @@ import {diagnoseVision,type VisionProfile,type VisionDiagnosis} from "./visionPr
 import {effectiveVisionProfile,visualConditions,type VisionConditionRef} from "./visionConditionModel.ts";
 import type {LightPoint} from "./lightModel.ts";
 type Input=Parameters<typeof diagnoseVision>[0];
-export type ComparisonScene=Pick<Input,"grid"|"solar"|"zones"|"ambient"|"lights"|"walls">;
+export type ComparisonScene=Pick<Input,"grid"|"solar"|"zones"|"ambient"|"lights"|"walls"|"weather"|"sightLimit"|"sceneConcealment">;
 export type ComparisonObserver={id:string;name:string;visible:boolean;configured:boolean;profile:VisionProfile;conditions:VisionConditionRef[];position:LightPoint;rotation:number;assignment?:{playerId?:string}};
 export type ComparisonTarget={id:string;position:LightPoint;visible:boolean;conditions:VisionConditionRef[]};
 export const COMPARISON_LIMIT=24;

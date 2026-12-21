@@ -5083,5 +5083,15 @@
   "vision.ui.followSolar": "Automatique — cycle solaire",
   "vision.ui.resolvedAmbient": "Lumière effective",
   "vision.ui.awaitSolar": "Cycle solaire indisponible ou contexte incompatible",
-  "vision.ui.zoneRulesHelp": "Vision native : les règles de lumière et d’obscurité magique de cette zone modifient les portions visibles. Les zones purement graphiques ne changent pas la vision. Le suivi automatique d’une carte mobile n’est pas encore compatible avec les zones de règles."
+  "vision.ui.zoneRulesHelp": "Vision native : les règles de lumière et d’obscurité magique de cette zone modifient les portions visibles. Les zones purement graphiques ne changent pas la vision. Le suivi automatique d’une carte mobile n’est pas encore compatible avec les zones de règles.",
+  "vision.ui.perceptionWeather": "Perception et visibilité réduite",
+  "vision.ui.sightLimit": "Distance maximale de visibilité",
+  "vision.ui.noSightLimit": "Aucune limite supplémentaire",
+  "vision.ui.sightLimitHelp": "Limite manuelle pour tous les personnages, y compris les portions éclairées et les sens dans le noir. À utiliser pour un brouillard dense ou une tempête. Ne modifie pas les profils ni les effets météo ; s’applique à toute la scène, y compris les intérieurs.",
+  "vision.ui.sceneConcealment": "Visibilité réduite — pénalité de perception",
+  "vision.ui.sceneConcealmentHelp": "Décision du MJ pour toute la scène : dissimulation PF2e ou désavantage aux tests de Perception visuelle D&D 5e. Diagnostic uniquement ; aucun jet, masquage de token ou ajout de condition automatique.",
+  "vision.ui.weatherAdvisory": "Météo pouvant gêner la perception aux extrémités du regard",
+  "vision.ui.weatherAdvisoryHelp": "Indication graphique uniquement : la météo n’impose aucune pénalité sans décision du MJ.",
+  "vision.ui.sightLimitReached": "La cible dépasse la distance maximale de visibilité de la scène.",
+  "vision.ui.sceneConcealmentActive": "Le MJ a activé la visibilité réduite pour cette scène."
 }

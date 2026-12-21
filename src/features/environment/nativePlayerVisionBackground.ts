@@ -56,16 +56,17 @@ export function setupNativePlayerVisionBackground(){
     const grid={dpi,rawScale:scale.raw};
     const emitters=state?.nativeLighting?planNativeEmitters(lightState,observers.map(o=>({id:o.id,position:o.position,rotation:o.rotation,visible:o.visible&&!o.hidden,elevation:o.profile.elevation})),grid):[];
     const sharing=state?.sharing??"individual";
-    const dimPlans=()=>planPlayerSources(observers,self,system,grid,sharing,"dim");
-    const zonePlans=zoned&&state?planZoneVision({bright:planPlayerSources(observers,self,system,grid,sharing,"bright"),dim:dimPlans(),dark:planPlayerSources(observers,self,system,grid,sharing,"dark"),magic:planPlayerSources(observers,self,system,grid,sharing,"dark",true)},zones,ambient??"dark",state,magicalDarkness):[];
-    const basePlans=zoned?zonePlans:planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters);
+    const sightLimit=state?.sightLimit;
+    const dimPlans=()=>planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit);
+    const zonePlans=zoned&&state?planZoneVision({bright:planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit),dim:dimPlans(),dark:planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit),magic:planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit)},zones,ambient??"dark",state,magicalDarkness):[];
+    const basePlans=zoned?zonePlans:planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit);
     const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
     trackPositions=zoned||usePatches;
     const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?(o,l,p,r)=>zoneEmitterLimit(zones,o,l,p,r):undefined):[];
     const plans=[...basePlans,...patches],delta=reconcilePlayerLights(local,plans);
     const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
     // Secondary lighting is experimental in uniform bright/dim scenes only.
-    const secondary=reconcileNativeEmitters(local,plans.length&&ambient!=="dark"&&!zoned?emitters:[]);
+    const secondary=reconcileNativeEmitters(local,plans.length&&ambient!=="dark"&&!zoned&&!sightLimit?emitters:[]);
     if(secondary.remove.length&&current())await OBR.scene.local.deleteItems(secondary.remove);
     if(!current())return;
     if(delta.remove.length&&current())await OBR.scene.local.deleteItems(delta.remove);

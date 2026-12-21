@@ -5083,5 +5083,15 @@
   "vision.ui.followSolar": "Automatic — solar cycle",
   "vision.ui.resolvedAmbient": "Effective light",
   "vision.ui.awaitSolar": "Solar cycle unavailable or incompatible context",
-  "vision.ui.zoneRulesHelp": "Native vision: this zone’s rules light and magical darkness affect visible patches. Visual-only zones do not change vision. Automatic following of a moving map is not yet compatible with rules zones."
+  "vision.ui.zoneRulesHelp": "Native vision: this zone’s rules light and magical darkness affect visible patches. Visual-only zones do not change vision. Automatic following of a moving map is not yet compatible with rules zones.",
+  "vision.ui.perceptionWeather": "Perception and reduced visibility",
+  "vision.ui.sightLimit": "Maximum sight distance",
+  "vision.ui.noSightLimit": "No additional limit",
+  "vision.ui.sightLimitHelp": "Manual cap for all characters, including lit patches and darkvision. Useful in dense fog or storms. Does not change profiles or weather; applies to the whole scene including interiors.",
+  "vision.ui.sceneConcealment": "Reduced visibility — perception penalty",
+  "vision.ui.sceneConcealmentHelp": "GM ruling for the entire scene: PF2e concealment or D&D 5e disadvantage on sight-based Perception checks. Diagnostic only; no automatic roll, token hiding or condition.",
+  "vision.ui.weatherAdvisory": "Weather that may obstruct sight at either endpoint",
+  "vision.ui.weatherAdvisoryHelp": "Visual indication only: weather imposes no penalty without a GM ruling.",
+  "vision.ui.sightLimitReached": "Target exceeds the scene’s maximum sight distance.",
+  "vision.ui.sceneConcealmentActive": "The GM enabled reduced visibility for this scene."
 }

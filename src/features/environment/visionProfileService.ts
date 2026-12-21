@@ -1,3 +1,4 @@
+import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel";
 import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
@@ -78,7 +79,8 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
  const environment=effectiveEnvironment(meta);
  const zones=parseZones(meta[ZONE_SCENE_KEY]),walls=nativeWallSegments(items,local);
  const compatibility=visionCompatibilityStatus(parseFogCompatibility(meta[FOG_COMPAT_KEY]),fogIndicators(items,local,filled),walls!==null);
- const scene={solar:environment.solar,zones,ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,zones),walls,grid:{dpi,rawScale:scale.raw}};
+ const architecture=parseArchitecture(meta[ARCHITECTURE_KEY]);
+ const scene={solar:environment.solar,zones,weather:environment.weather,sightLimit:architecture?.sightLimit,sceneConcealment:architecture?.sceneConcealment,ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,zones),walls,grid:{dpi,rawScale:scale.raw}};
  return {gm:true as const,compatibility,tokens:tokens.map(t=>({...t,nativeSignal:nativeLightSignal(t.id,local)})),scene};
 }
 export type VisionSnapshot=NonNullable<Awaited<ReturnType<typeof readVisionSnapshot>>>;

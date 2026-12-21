@@ -1,3 +1,4 @@
+import {validSightLimit,type SightLimit} from "./perceptionWeatherModel.ts";
 import {validVisionElevation} from "./architectureElevationModel.ts";
 // Portable scene geometry; authoring never creates a native fog object.
 export const ARCHITECTURE_KEY="fr.quentin.tactical-gm-suite/environment/architecture";
@@ -7,7 +8,7 @@ export const MAX_WALL_PATHS=100,MAX_WALL_POINTS=64,MAX_ARCHITECTURE_BYTES=12000;
 export type WallPoint={x:number;y:number};
 export type WallKind="wall"|"door"|"window";
 export type WallPath={id:string;name:string;kind:WallKind;points:WallPoint[];closed:boolean;enabled:boolean;oneSided:boolean;collision:boolean;open:boolean;locked:boolean;elevation?:number;playerRequest?:true};
-export type ArchitectureScene={v:1;paths:WallPath[];native?:true;playerVision?:true;sharing?:"party"|"group";magicalDarkness?:true;nativeLighting?:true};
+export type ArchitectureScene={v:1;paths:WallPath[];native?:true;playerVision?:true;sharing?:"party"|"group";magicalDarkness?:true;nativeLighting?:true;sightLimit?:SightLimit;sceneConcealment?:true};
 export const emptyArchitecture=():ArchitectureScene=>({v:1,paths:[]});
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const text=(x:unknown,max:number):x is string=>typeof x==="string"&&x.trim().length>0&&x.length<=max;
@@ -30,10 +31,10 @@ export function parseWallPath(raw:unknown):WallPath|null{
 }
 export function parseArchitecture(raw:unknown):ArchitectureScene|null{
  if(raw==null)return emptyArchitecture();
- if(!record(raw)||raw.v!==1||raw.native!==undefined&&raw.native!==true||raw.playerVision!==undefined&&(raw.playerVision!==true||raw.native!==true)||raw.sharing!==undefined&&raw.sharing!=="party"&&raw.sharing!=="group"||raw.magicalDarkness!==undefined&&raw.magicalDarkness!==true||raw.nativeLighting!==undefined&&raw.nativeLighting!==true||!Array.isArray(raw.paths)||raw.paths.length>MAX_WALL_PATHS)return null;
+ if(!record(raw)||raw.v!==1||raw.native!==undefined&&raw.native!==true||raw.playerVision!==undefined&&(raw.playerVision!==true||raw.native!==true)||raw.sharing!==undefined&&raw.sharing!=="party"&&raw.sharing!=="group"||raw.magicalDarkness!==undefined&&raw.magicalDarkness!==true||raw.nativeLighting!==undefined&&raw.nativeLighting!==true||raw.sightLimit!==undefined&&!validSightLimit(raw.sightLimit)||raw.sceneConcealment!==undefined&&raw.sceneConcealment!==true||!Array.isArray(raw.paths)||raw.paths.length>MAX_WALL_PATHS)return null;
  const paths=raw.paths.map(parseWallPath);
  if(paths.some(p=>!p)||new Set(paths.map(p=>p?.id)).size!==paths.length)return null;
- const value:ArchitectureScene={v:1,paths:paths as WallPath[],...(raw.native===true?{native:true as const}:{}),...(raw.playerVision===true?{playerVision:true as const}:{}),...(raw.sharing==="party"||raw.sharing==="group"?{sharing:raw.sharing}:{}),...(raw.magicalDarkness===true?{magicalDarkness:true as const}:{}),...(raw.nativeLighting===true?{nativeLighting:true as const}:{})};
+ const value:ArchitectureScene={v:1,paths:paths as WallPath[],...(raw.native===true?{native:true as const}:{}),...(raw.playerVision===true?{playerVision:true as const}:{}),...(raw.sharing==="party"||raw.sharing==="group"?{sharing:raw.sharing}:{}),...(raw.magicalDarkness===true?{magicalDarkness:true as const}:{}),...(raw.nativeLighting===true?{nativeLighting:true as const}:{}),...(validSightLimit(raw.sightLimit)?{sightLimit:raw.sightLimit}:{}),...(raw.sceneConcealment===true?{sceneConcealment:true as const}:{})};
  return new TextEncoder().encode(JSON.stringify(value)).length<=MAX_ARCHITECTURE_BYTES?value:null;
 }
 export function newWallPath(id:string,name:string,kind:WallKind,points:WallPoint[],closed=false,elevation=0){

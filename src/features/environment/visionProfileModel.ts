@@ -1,3 +1,5 @@
+import {sightDistance,applySceneObscurement,weatherObscurersAt,type SightLimit} from "./perceptionWeatherModel.ts";
+import type {WeatherScene,WeatherKind} from "./weatherSceneModel.ts";
 import {validVisionElevation,elevationOf,wallsAtElevation} from "./architectureElevationModel.ts";
 import {evaluateVision,type VisionSystem,type VisionSense,type LightLevel,type VisionResult} from "./environmentModel.ts";
 import {solarRulesLight,type SolarScene} from "./solarModel.ts";
@@ -76,14 +78,15 @@ export function visionFieldAt(field:VisionField|undefined,observer:LightPoint,ta
  }
  return unknown?"unknown":"open";
 }
-export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:LightLevel;effective:LightLevel|null;blocked:boolean|null;result:VisionResult|null;skipped:number;rangeUnknown:boolean;field:VisionFieldStatus;darkness:"none"|"zone"|"path"|"manual"|"exception"};
-export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;observer:LightPoint;observerRotation?:number;target:LightPoint;grid:RangeGridInfo;solar:SolarScene;zones:ZoneScene;ambient:RulesAmbient;lights:LightFrame;walls:LightWall[]|null;magicalDarkness:boolean;ignoreZoneDarkness?:boolean;observerConditions?:VisionConditionRef[];targetConditions?:VisionConditionRef[];seeInvisible?:boolean;applyConcealment?:boolean}):VisionDiagnosis{
+export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:LightLevel;effective:LightLevel|null;blocked:boolean|null;result:VisionResult|null;skipped:number;rangeUnknown:boolean;field:VisionFieldStatus;weather?:WeatherKind[];sightLimited?:true;sceneConcealment?:true;darkness:"none"|"zone"|"path"|"manual"|"exception"};
+export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;observer:LightPoint;observerRotation?:number;target:LightPoint;grid:RangeGridInfo;solar:SolarScene;zones:ZoneScene;ambient:RulesAmbient;lights:LightFrame;walls:LightWall[]|null;magicalDarkness:boolean;ignoreZoneDarkness?:boolean;observerConditions?:VisionConditionRef[];targetConditions?:VisionConditionRef[];seeInvisible?:boolean;applyConcealment?:boolean;sightLimit?:SightLimit;sceneConcealment?:boolean;weather?:WeatherScene}):VisionDiagnosis{
  const {system,observer,target,grid,solar,zones,ambient:mode,lights,walls}=input;
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],system),profile=source.effective;
  const targetState=visualConditions(system,input.targetConditions??[]);
  const distance=Math.hypot(target.x-observer.x,target.y-observer.y);
  if(![observer.x,observer.y,target.x,target.y,distance].every(Number.isFinite))return {distance:NaN,ambient:null,artificial:"dark",effective:null,blocked:null,result:null,skipped:lights.skipped,rangeUnknown:false,field:"unknown",darkness:"none"};
- const field=visionFieldAt(profile.field,observer,target,input.observerRotation,grid);
+ const cap=sightDistance(input.sightLimit,grid.dpi),sightLimited=cap!==null&&distance>cap+1e-8;
+ const field=sightLimited?"outsideRange":visionFieldAt(profile.field,observer,target,input.observerRotation,grid);
  const targetDark=magicalDarknessAt(zones,target);
  const crossed=targetDark||magicalDarknessAlong(zones,observer,target);
  const darkness=input.magicalDarkness?"manual":crossed&&input.ignoreZoneDarkness?"exception":targetDark?"zone":crossed?"path":"none";
@@ -102,7 +105,9 @@ export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;
  if(profile.blinded||blocked===true||pathBlocked||field==="outsideAngle"||field==="outsideRange")result={visibility:"blocked",render:"uncolored"};
  else if(field==="open"&&Number.isFinite(distance)&&blocked!==null&&(magicalDarkness||effective!==null&&!rangeUnknown))result=evaluateVision({system,sense:profile.sense,light:effective??"dark",distance,range:range??0,blocked,blinded:profile.blinded,magicalDarkness});
  result=applyVisualConditions(result,system,source.state,targetState,{seeInvisible:input.seeInvisible,applyConcealment:input.applyConcealment});
- return {distance,ambient,artificial,effective,blocked,result,skipped,rangeUnknown,field,darkness};
+ result=applySceneObscurement(result,system,input.sceneConcealment===true);
+ const weather=input.weather?[...new Set([...weatherObscurersAt(input.weather,zones,observer),...weatherObscurersAt(input.weather,zones,target)])]:[];
+ return {distance,ambient,artificial,effective,blocked,result,skipped,rangeUnknown,field,darkness,...(weather.length?{weather}:{}),...(sightLimited?{sightLimited:true as const}:{}),...(input.sceneConcealment?{sceneConcealment:true as const}:{})};
 }
 
 // Bounded GM-only diagnostic batch. It deliberately does not infer a player's fog.

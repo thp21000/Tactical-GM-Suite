@@ -3992,3 +3992,29 @@ test("native zone vision limits disks to painted light bands and magical blocker
  assert.equal(shapeBoundaryClearance({k:"circle",x:0,y:0,r:20},{x:0,y:0}),20);
  assert.equal(shapeBoundaryClearance({k:"brush",p:[0,0,100,0],r:10},{x:50,y:0}),10);
 });
+
+import {validSightLimit,sightDistance,weatherObscurersAt,applySceneObscurement} from "../src/features/environment/perceptionWeatherModel.ts";
+test("manual scene perception cap constrains all planned sight and weather is advisory",()=>{
+ const scene={v:1,paths:[],native:true,playerVision:true,sightLimit:3,sceneConcealment:true};
+ assert.deepEqual(parseArchitecture(scene),scene);
+ assert.equal(parseArchitecture({...scene,sightLimit:0}),null);assert.equal(parseArchitecture({...scene,sightLimit:5}),null);
+ assert.equal(validSightLimit(3),true);assert.equal(sightDistance(3,100),300);
+ const grid={dpi:100,rawScale:"5 ft"};
+ const o={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:0,y:0},rotation:0,profile:{v:1,sense:"darkvision",range:60,unit:"feet",blinded:false,field:{angle:360,offset:0,limit:{value:12,unit:"grid"}}},conditions:[]};
+ for(const ambient of ["bright","dim","dark"])assert.equal(planPlayerSources([o],"p1","PF2E",grid,"individual",ambient,false,[],3)[0].radius,300);
+ assert.deepEqual(planPlayerSources([{...o,conditions:[{id:"b",conditionId:"blinded"}]}],"p1","PF2E",grid,"individual","bright",false,[],3),[]);
+ const weather={v:1,kinds:["fog","rain","stars"],intensity:70};
+ const z={id:"inside",name:"Inside",enabled:true,shape:{k:"rect",x:100,y:-100,w:200,h:200},light:"inherit",weather:"none",feather:0};
+ assert.deepEqual(weatherObscurersAt(weather,{v:1,zones:[z]},{x:0,y:0}),["fog","rain"]);
+ assert.deepEqual(weatherObscurersAt(weather,{v:1,zones:[z]},{x:200,y:0}),[]);
+ const clear={visibility:"clear",render:"color"};
+ assert.deepEqual(applySceneObscurement(clear,"PF2E",true),{...clear,visibility:"concealed"});
+ assert.deepEqual(applySceneObscurement(clear,"DND5E",true),{...clear,visibility:"obscured"});
+ assert.deepEqual(applySceneObscurement(clear,"PF2E",false),clear);
+ assert.deepEqual(applySceneObscurement({visibility:"blocked",render:"uncolored"},"DND5E",true),{visibility:"blocked",render:"uncolored"});
+ const input={system:"PF2E",profile:o.profile,observer:o.position,target:{x:200,y:0},grid,solar:emptySolar(),zones:emptyZones(),ambient:"bright",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false,weather,sightLimit:3};
+ assert.equal(diagnoseVision(input).result.visibility,"clear");
+ assert.deepEqual(diagnoseVision(input).weather,["fog","rain"]);
+ assert.equal(diagnoseVision({...input,sceneConcealment:true}).result.visibility,"concealed");
+ const far=diagnoseVision({...input,target:{x:301,y:0}});assert.equal(far.sightLimited,true);assert.equal(far.result.visibility,"blocked");
+});

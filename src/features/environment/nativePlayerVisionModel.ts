@@ -1,3 +1,4 @@
+import {sightDistance,type SightLimit} from "./perceptionWeatherModel.ts";
 import {carriedLightRadius,type NativeEmitterPlan} from "./nativeEmitterModel.ts";
 import {type ArchitectureScene} from "./architectureModel.ts";
 import {nativeArchitectureGate,planNativeWalls,reconcileNativeWalls,type NativeWallObserved} from "./nativeArchitectureModel.ts";
@@ -24,7 +25,7 @@ export function nativePlayerGate(input:{enabled:boolean;role:string;state:Archit
  if(delta.add.length||delta.remove.length)return "walls";
  return "active";
 }
-export function planPlayerSources(observers:readonly NativeObserver[],viewerId:string,system:VisionSystem,grid:RangeGridInfo,sharing:"individual"|"party"|"group"="individual",ambient:LightLevel="bright",magicalDarkness=false,emitters:readonly NativeEmitterPlan[]=[]):NativePlayerPlan[]{
+export function planPlayerSources(observers:readonly NativeObserver[],viewerId:string,system:VisionSystem,grid:RangeGridInfo,sharing:"individual"|"party"|"group"="individual",ambient:LightLevel="bright",magicalDarkness=false,emitters:readonly NativeEmitterPlan[]=[],sightLimit?:SightLimit):NativePlayerPlan[]{
  if(!validDpi(grid.dpi))return [];
  const plans:NativePlayerPlan[]=[];
  const own=observers.filter(o=>o.assignment?.playerId===viewerId&&o.visible&&!o.hidden&&o.configured);
@@ -39,7 +40,7 @@ export function planPlayerSources(observers:readonly NativeObserver[],viewerId:s
   if(carried>0){const lit=planNativeObserver({observer:o,viewerId:owner,system,grid,ambient:"dim",mixedLight:false});if(lit.ok){const radius=Math.min(lit.source.radius,carried);if(!result.ok||radius>=result.source.radius)result={ok:true,source:{...lit.source,radius}};}}
   if(!result.ok)continue;
   // In darkness no secondary light is allowed to widen an observer radius.
-  const source={...result.source,radius:Math.min(result.source.radius,grid.dpi*NATIVE_MAX_CELLS),lightType:ambient==="dark"&&emitters.length>0?"AUXILIARY" as const:"PRIMARY" as const};
+  const source={...result.source,radius:Math.min(result.source.radius,grid.dpi*NATIVE_MAX_CELLS,sightDistance(sightLimit,grid.dpi)??Infinity),lightType:ambient==="dark"&&emitters.length>0?"AUXILIARY" as const:"PRIMARY" as const};
   // Attachment handles position/rotation. Signature covers non-transform parameters.
   const signature=JSON.stringify([source.tokenId,source.radius,source.angle,source.zIndex,o.profile.field?.offset??0,source.render,source.lightType]);
   plans.push({...source,signature});
