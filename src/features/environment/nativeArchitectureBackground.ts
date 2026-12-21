@@ -1,4 +1,4 @@
-import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,withNativeGeometry} from "./nativePlayerOwnership";
+import {nativePlayerLightOwned,nativeGreyOwned,nativePlayerVisualOwned,withNativeGeometry} from "./nativePlayerOwnership";
 import OBR,{buildWall,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -20,7 +20,7 @@ export function setupNativeArchitectureBackground(){
    try{localStorage.setItem(NATIVE_WALL_STATUS,value);}catch{/* local diagnostic only */}
   };
   const clean=async(items:Item[],current:()=>boolean)=>{
-   const lightIds=items.filter(nativePlayerOwned).map(i=>i.id);
+   const lightIds=items.filter(nativePlayerLightOwned).map(i=>i.id);
    if(lightIds.length&&current())await OBR.scene.local.deleteItems(lightIds);
    const greyIds=items.filter(nativeGreyOwned).map(i=>i.id);if(greyIds.length&&current())await OBR.scene.local.deleteItems(greyIds);
    const ids=items.filter(nativeWallOwned).map(i=>i.id);
@@ -37,7 +37,7 @@ export function setupNativeArchitectureBackground(){
     const status=state?nativeArchitectureGate({enabled:enabled()&&state.native===true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local}):"error";
     if(status!=="active"||!state){await clean(local,current);if(current())publish(status);recovery.reset();return;}
     const plans=planNativeWalls(state),delta=reconcileNativeWalls(local,plans);
-    if(delta.add.length||delta.remove.length){const ids=local.filter(nativePlayerOwned).map(i=>i.id);if(ids.length&&current())await OBR.scene.local.deleteItems(ids);if(!current())return;}
+    if(delta.add.length||delta.remove.length){const ids=local.filter(nativePlayerLightOwned).map(i=>i.id);if(ids.length&&current())await OBR.scene.local.deleteItems(ids);if(!current())return;}
     // Add replacements before removing obsolete walls to avoid a transient
     // opening when editing geometry. No LIGHT or fog setting is created here.
     if(delta.add.length){

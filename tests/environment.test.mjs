@@ -3827,3 +3827,27 @@ test("uniform dim and dark light plans preserve rules and darkvision distance",(
  assert.equal(nativePlayerGate({...gate,ambient:"dark"}),"active");
  assert.equal(nativePlayerGate({...gate,ambient:null}),"ambient");
 });
+
+import {planNativeEmitters,reconcileNativeEmitters,carriedLightRadius} from "../src/features/environment/nativeEmitterModel.ts";
+import {NATIVE_EMITTER_OWNER} from "../src/features/environment/nativePlayerOwnership.ts";
+test("native emitters use bounded compatible light geometry and carried light grants only bounded dark vision",()=>{
+ const grid={dpi:100,rawScale:"5 ft"};
+ const base={id:"torch",name:"Torch",enabled:true,anchor:{kind:"token",itemId:"a"},unit:"grid",bright:2,outer:4,shape:"circle",direction:0,coneAngle:90,color:"#ffaa66",intensity:80,animation:"steady",walls:true};
+ const carrier={id:"a",position:{x:10,y:20},rotation:0,visible:true,elevation:2};
+ const state={v:1,lights:[base,{...base,id:"fixed",anchor:{kind:"fixed",x:20,y:30}},{...base,id:"decor",decorative:true},{...base,id:"noWalls",walls:false},{...base,id:"zone",zoneId:"z"},{...base,id:"shape",anchor:{kind:"shape",itemId:"a"}}]};
+ const emitters=planNativeEmitters(state,[carrier],grid);assert.equal(emitters.length,2);
+ assert.equal(emitters[0].radius,400);assert.equal(emitters[0].bright,200);assert.equal(emitters[0].zIndex,2);assert.equal(emitters[1].zIndex,0);
+ assert.equal(carriedLightRadius(emitters,"a",2),400);assert.equal(carriedLightRadius(emitters,"a",0),0);
+ assert.equal(planNativeEmitters(state,[{...carrier,visible:false}],grid).length,1);
+ const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:carrier.position,rotation:0,profile:{v:1,sense:"normal",range:60,unit:"feet",blinded:false,elevation:2,field:{angle:360,offset:0,limit:{value:3,unit:"grid"}}},conditions:[]};
+ const plans=planPlayerSources([observer],"p1","PF2E",grid,"individual","dark",false,emitters);
+ assert.equal(plans.length,1);assert.equal(plans[0].radius,300);assert.equal(plans[0].lightType,"AUXILIARY");assert.equal(plans[0].render,"color");
+ assert.deepEqual(planPlayerSources([observer],"p1","PF2E",grid,"individual","dark",true,emitters),[]);
+ assert.deepEqual(planPlayerSources([{...observer,id:"b"}],"p1","PF2E",grid,"individual","dark",false,emitters),[]);
+ assert.deepEqual(planPlayerSources([{...observer,hidden:true}],"p1","PF2E",grid,"individual","dark",false,emitters),[]);
+ const p=emitters[0],local={id:"local",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_EMITTER_OWNER]:p.signature},attachedTo:"a",visible:true,lightType:"SECONDARY",attenuationRadius:400,sourceRadius:0,falloff:0,innerAngle:360,outerAngle:360,zIndex:2,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
+ assert.deepEqual(reconcileNativeEmitters([local],emitters),{add:[emitters[1]],remove:[]});
+ assert.deepEqual(reconcileNativeEmitters([local,{...local,id:"foreign",metadata:{}}],[]),{add:[],remove:["local"]});
+ assert.equal(nativeArchitectureGate({enabled:true,external:false,meta:{},shared:[],local:[local]}),"active");
+ assert.deepEqual(parseArchitecture({v:1,paths:[],nativeLighting:true}),{v:1,paths:[],nativeLighting:true});
+});

@@ -5026,7 +5026,7 @@
   "environment.architecture.quickFloorApply": "Apply to selected character",
   "environment.architecture.quickFloorHelp": "Changes the selected character's vision elevation without moving its token or changing maps. Useful for stairs and bridges.",
   "environment.playerEngine.title": "Individual native vision — experimental",
-  "environment.playerEngine.help": "Test scenes only: native walls, filled fog, explicit light, no zones or artificial lights. Each player needs Vision & lighting enabled and an assigned character with a saved profile and field limit. Maximum 8 sources per player, 12 cells each. Uniform darkness uses a viewport-wide grey filter; dim-light penalties remain subject to adjudication.",
+  "environment.playerEngine.help": "Test scenes: native walls, filled fog, explicit ambient, no zones or active context. Enable light integration if needed. Each player needs an assigned profile with field limit. Maximum 8 vision sources and 12 secondary lights, capped at 12 cells. Fixed lights in darkness and mixed rendering are still in development.",
   "environment.playerEngine.confirm": "Enable local player vision on this test scene? Verify fog and walls with a second client. Fog is not filled automatically.",
   "environment.playerEngine.enabled": "Activation requested for scene",
   "environment.playerEngine.disabled": "Native vision inactive",
@@ -5040,7 +5040,7 @@
   "environment.playerEngine.state.provider": "Provider conflict or unavailable read",
   "environment.playerEngine.state.walls": "Wall synchronization required",
   "environment.playerEngine.state.ambient": "Explicit light level required",
-  "environment.playerEngine.state.mixed": "Zones, contextual ambiences or mixed lights not supported",
+  "environment.playerEngine.state.mixed": "Zones, contextual ambiences or lights not connected to the engine",
   "environment.playerEngine.state.noSources": "No eligible assigned vision profile",
   "environment.playerEngine.state.active": "Local sources active",
   "environment.playerEngine.state.error": "Native vision error",
@@ -5073,5 +5073,9 @@
   "vision.ui.tools.openings": "Create openings",
   "vision.ui.tools.modify": "Edit and play",
   "vision.ui.magicalDarkness": "Magical darkness (entire scene)",
-  "vision.ui.magicalDarknessHelp": "Conservative model: only PF2e greater darkvision can see through it. The GM adjudicates spell exceptions."
+  "vision.ui.magicalDarknessHelp": "Conservative model: only PF2e greater darkvision can see through it. The GM adjudicates spell exceptions.",
+  "vision.ui.nativeLighting": "Connect lights to vision engine (experimental)",
+  "vision.ui.nativeLightingConfirm": "Enable native projection of compatible lights? Use a test scene. In darkness only circular carried lights on eligible characters contribute to their vision. Fixed lights do not yet reveal dark fog.",
+  "vision.ui.nativeLightingHelp": "Uses existing lights. Bright/dim: shadow-casting secondary lights. Darkness: radius of carried circular lights, without expansion from other sources. No mixed zones or localized grey filter.",
+  "vision.ui.nativeLightEditorHelp": "Enable fog integration in Scene. Eligible fixed or carried lights must be non-decorative, shadow-casting and not zone-linked. Shapes remain visual. The outer radius drives visibility; color and bright/dim bands remain visual or diagnostic."
 }

@@ -88,7 +88,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  useEnvironmentDraft(dirty,busy);
  const cancelEdit=()=>{if(busy||dirty&&!window.confirm(t("environment.ui.discardNavigation")))return;editBase.current=null;setDraft(null);};
  return <section className="core-ws-surface core-ws-section">
-  <h2><Lightbulb size={19} aria-hidden="true"/>{tr("title")}</h2>{!draft&&<p>{tr("help")}</p>}
+  <h2><Lightbulb size={19} aria-hidden="true"/>{tr("title")}</h2>{!draft&&<><p>{tr("help")}</p><small>{t("vision.ui.nativeLightEditorHelp")}</small></>}
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
    {!draft&&<><div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>void openMap()}><Lightbulb size={14}/>{tr("openTool")}</button><button type="button" disabled={busy} className="env-primary" onClick={()=>void selected("attach")}><Link size={14}/>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}><Eye size={14}/>{tr("probe")}</button></div>
    {probe&&<p role="status">{tr("probeResult")} : <strong>{probe.light==="dark"?tr("noArtificial"):t("environment.light."+probe.light)}</strong> · {tr("scale")}: {probe.scale} · {tr("probeSkipped")}: {probe.skipped}</p>}

@@ -1,4 +1,4 @@
-import {nativePlayerOwned} from "./nativePlayerOwnership.ts";
+import {nativePlayerLightOwned} from "./nativePlayerOwnership.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
 import {type ArchitectureScene,type WallPoint} from "./architectureModel.ts";
 import {hasSmokeConfiguration,type ProviderItem} from "./visionProviderModel.ts";
@@ -15,7 +15,7 @@ export function nativeArchitectureGate(input:{enabled:boolean;external:boolean;m
  if(input.external)return "external";
  if(input.local===null)return "unknown";
  if(hasSmokeConfiguration(input.meta,[...input.shared,...input.local]))return "smoke";
- if([...input.shared,...input.local].some(i=>i.type==="WALL"&&!nativeWallOwned(i)||i.type==="LIGHT"&&!nativePilotOwned(i)&&!nativePlayerOwned(i)))return "foreign";
+ if([...input.shared,...input.local].some(i=>i.type==="WALL"&&!nativeWallOwned(i)||i.type==="LIGHT"&&!nativePilotOwned(i)&&!nativePlayerLightOwned(i)))return "foreign";
  return "active";
 }
 // The SDK has no transparent collision-only WALL. Do not silently turn a

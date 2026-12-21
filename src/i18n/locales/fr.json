@@ -5026,7 +5026,7 @@
   "environment.architecture.quickFloorApply": "Appliquer au personnage sélectionné",
   "environment.architecture.quickFloorHelp": "Modifie le niveau de vision du personnage sélectionné, sans déplacer son token ni changer de carte. Utile pour les escaliers et les ponts.",
   "environment.playerEngine.title": "Vision native individuelle — expérimental",
-  "environment.playerEngine.help": "Scène de test uniquement : murs natifs, brouillard rempli, lumière explicite, sans zones ni lumières artificielles. Chaque joueur doit activer Vision et éclairage et disposer d’un personnage attribué avec profil enregistré et limite de champ. Maximum 8 sources par joueur, 12 cases chacune. En obscurité uniforme, filtre gris sur toute la vue ; les pénalités de pénombre restent à arbitrer.",
+  "environment.playerEngine.help": "Scène de test : murs natifs, brouillard rempli, lumière explicite, sans zone ni contexte actif. Activez le lien des lumières si nécessaire. Chaque joueur doit avoir un profil attribué avec limite de champ. Maximum 8 sources de vision et 12 sources secondaires, rayon maximal 12 cases. Les lumières fixes dans le noir et le rendu mixte restent en développement.",
   "environment.playerEngine.confirm": "Activer la vision locale des joueurs sur cette scène de test ? Le brouillard et les murs doivent être vérifiés avec un deuxième client. Aucun brouillard n’est rempli automatiquement.",
   "environment.playerEngine.enabled": "Activation demandée pour la scène",
   "environment.playerEngine.disabled": "Vision native inactive",
@@ -5040,7 +5040,7 @@
   "environment.playerEngine.state.provider": "Conflit de moteur ou lecture indisponible",
   "environment.playerEngine.state.walls": "Synchronisation des murs requise",
   "environment.playerEngine.state.ambient": "Niveau de lumière explicite requis",
-  "environment.playerEngine.state.mixed": "Zones, ambiances contextuelles ou lumières mixtes non prises en charge",
+  "environment.playerEngine.state.mixed": "Zones, ambiances contextuelles ou lumières non reliées au moteur",
   "environment.playerEngine.state.noSources": "Aucun profil de vision attribué admissible",
   "environment.playerEngine.state.active": "Sources locales actives",
   "environment.playerEngine.state.error": "Erreur de vision native",
@@ -5073,5 +5073,9 @@
   "vision.ui.tools.openings": "Créer des ouvertures",
   "vision.ui.tools.modify": "Modifier et jouer",
   "vision.ui.magicalDarkness": "Obscurité magique (scène entière)",
-  "vision.ui.magicalDarknessHelp": "Modèle conservateur : seule la vision supérieure dans le noir PF2e peut passer. Le MJ adapte les exceptions des sorts."
+  "vision.ui.magicalDarknessHelp": "Modèle conservateur : seule la vision supérieure dans le noir PF2e peut passer. Le MJ adapte les exceptions des sorts.",
+  "vision.ui.nativeLighting": "Relier les lumières au moteur de vision (expérimental)",
+  "vision.ui.nativeLightingConfirm": "Activer la projection native des lumières compatibles ? Testez sur une scène dédiée. Dans le noir, seules les torches circulaires portées par un personnage admissible participent à sa vision. Les lumières fixes ne révèlent pas encore le brouillard dans le noir.",
+  "vision.ui.nativeLightingHelp": "Utilise les lumières existantes. En lumière vive ou pénombre : sources secondaires avec ombres. Dans le noir : rayon des torches circulaires portées, sans extension par les autres sources. Pas de zones mixtes ni de filtre gris localisé.",
+  "vision.ui.nativeLightEditorHelp": "Le lien au brouillard s’active dans Scène. Sources fixes ou portées admissibles si non décoratives, avec ombres et sans zone associée. Les formes restent graphiques. Le rayon extérieur sert à la visibilité ; la couleur et les deux niveaux lumineux restent graphiques ou diagnostiques."
 }

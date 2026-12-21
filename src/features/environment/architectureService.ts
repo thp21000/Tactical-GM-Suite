@@ -22,7 +22,7 @@ export async function setNativeArchitecture(enabled:boolean,current:()=>boolean)
   const gate=nativeArchitectureGate({enabled:true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local});
   if(gate!=="active")return {status:gate,state};
  }
- const value:ArchitectureScene={v:1,paths:state.paths,...(state.sharing?{sharing:state.sharing}:{}),...(state.magicalDarkness?{magicalDarkness:true as const}:{}),...(enabled?{native:true as const,...(state.playerVision?{playerVision:true as const}:{})}:{})};
+ const value:ArchitectureScene={v:1,paths:state.paths,...(state.sharing?{sharing:state.sharing}:{}),...(state.magicalDarkness?{magicalDarkness:true as const}:{}),...(state.nativeLighting?{nativeLighting:true as const}:{}),...(enabled?{native:true as const,...(state.playerVision?{playerVision:true as const}:{})}:{})};
  const ok=await commitEnvironmentScene({[ARCHITECTURE_KEY]:meta[ARCHITECTURE_KEY],[FOG_COMPAT_KEY]:meta[FOG_COMPAT_KEY]},{[ARCHITECTURE_KEY]:value},current);
  return ok?{status:enabled?"requested":"off",state:value}:null;
 }
