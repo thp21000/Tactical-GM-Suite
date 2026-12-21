@@ -4096,3 +4096,18 @@ test("persistent detection documents and GM projections never expose unknown ide
  assert.deepEqual(projectDetection(records,"a",targets.map(t=>t.id==="a"?{...t,hidden:true}:t)),{markers:[],presence:false});
  assert.deepEqual(projectDetection(records,"a",targets.filter(t=>t.id!=="d")).presence,false);
 });
+
+import {buildDetectionBrief} from "../src/features/environment/creatureDetectionModel.ts";
+test("manual perception brief contains only relative authorized information",()=>{
+ const targets=[{id:"a",name:"observer",position:{x:1000,y:2000},visible:true},{id:"b",name:"visible\nname",position:{x:1150,y:1950},visible:true},{id:"c",name:"secret hidden",position:{x:900,y:2100},visible:true},{id:"d",name:"secret presence",position:{x:2000,y:3000},visible:false},{id:"e",name:"secret unnoticed",position:{x:500,y:700},visible:true},{id:"f",name:"secret GM hide",position:{x:1000,y:2500},visible:false}];
+ const records=[{observerId:"a",targetId:"b",state:"observed"},{observerId:"a",targetId:"c",state:"hidden"},{observerId:"a",targetId:"d",state:"undetected"},{observerId:"a",targetId:"e",state:"unnoticed"},{observerId:"a",targetId:"f",state:"observed"}];
+ const p=projectDetection(records,"a",targets);
+ const brief=buildDetectionBrief(p,targets[0].position,100);
+ assert.deepEqual(brief,{markers:[{kind:"observed",name:"visible name",dx:1.5,dy:-0.5},{kind:"hidden",dx:-1,dy:1}],presence:true});
+ assert.equal(JSON.stringify(brief).includes("secret"),false);
+ assert.equal(JSON.stringify(brief).includes("position"),false);
+ assert.equal(buildDetectionBrief(p,targets[0].position,0),null);
+ assert.equal(buildDetectionBrief(p,{x:Infinity,y:0},100),null);
+ assert.equal(buildDetectionBrief(p,{x:1e20,y:0},100),null);
+ assert.deepEqual(buildDetectionBrief(projectDetection(records,"unknown",targets),{x:0,y:0},100),{markers:[],presence:false});
+});

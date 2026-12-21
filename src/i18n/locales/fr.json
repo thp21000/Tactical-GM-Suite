@@ -5155,5 +5155,14 @@
   "vision.detection.previewToggle": "Afficher l’aperçu",
   "vision.detection.anonymousMarker": "Créature anonyme — position connue",
   "vision.detection.presenceOnly": "Une présence est connue, sans indication de position.",
-  "vision.detection.noInformation": "Aucune information de détection confirmée à présenter."
+  "vision.detection.noInformation": "Aucune information de détection confirmée à présenter.",
+  "vision.detection.briefTitle": "Préparer un message privé",
+  "vision.detection.briefHeading": "Perception du personnage",
+  "vision.detection.briefAxes": "Positions relatives au personnage, en cases : X positif vers la droite, Y positif vers le bas.",
+  "vision.detection.briefHelp": "Copie manuelle uniquement. Vérifiez le destinataire et envoyez ce texte dans un canal privé. Ce résumé est un instantané des décisions confirmées, pas une autorisation de visibilité en jeu. Aucun envoi automatique.",
+  "vision.detection.briefNoRecipient": "Attribuez ce personnage à un joueur avant de préparer un message.",
+  "vision.detection.briefRecipient": "Joueur associé (à vérifier)",
+  "vision.detection.briefCopy": "Copier le message",
+  "vision.detection.briefCopied": "Message copié. Aucun envoi effectué.",
+  "vision.detection.briefCopyError": "Copie automatique indisponible : sélectionnez et copiez le texte manuellement."
 }

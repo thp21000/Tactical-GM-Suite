@@ -238,7 +238,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      {overview&&<div className="env-item"><p>{tr("overviewCount")} : {overview.rows.length}/{overview.total}</p>
       {overview.rows.map(row=><p key={row.id}><strong>{tokens.find(x=>x.id===row.id)?.name}</strong> · {light(row.diagnosis.effective)}{row.diagnosis.field!=="open"?" · "+tr("field."+row.diagnosis.field):""}{row.diagnosis.darkness!=="none"?" · "+tr("darkness."+row.diagnosis.darkness):""} · {row.diagnosis.result?t("environment.result."+row.diagnosis.result.visibility)+" · "+t("environment."+row.diagnosis.result.render):tr("unknown")}</p>)}
      </div>}
-     <EnvironmentDetectionPreview observerId={source.id} targets={tokens} records={detection} ready={ledger.ready} busy={ledger.busy} error={ledger.error} onClear={()=>void ledger.clearScene()}/>
+     <EnvironmentDetectionPreview key={source.id+"/"+(source.assignment?.playerId??"")} recipient={source.assignment} gridDpi={scene.grid.dpi} observerId={source.id} targets={tokens} records={detection} ready={ledger.ready} busy={ledger.busy} error={ledger.error} onClear={()=>void ledger.clearScene()}/>
      <h3 className="env-subheading">{t("environment.ui.diagnosis")}</h3>
      <label>{tr("target")} <select value={destination?.id===source.id?"":destination?.id??""} onChange={e=>setTarget(e.target.value)}><option value="">{tr("choose")}</option>{tokens.filter(x=>x.id!==source.id).map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
      {editorTab==="perception"&&destination?.visible&&destination.id!==source.id&&<EnvironmentVisionComparison key={destination.id} system={system} scene={scene} target={destination} observers={tokens} detection={detection}/>}

@@ -5155,5 +5155,14 @@
   "vision.detection.previewToggle": "Show preview",
   "vision.detection.anonymousMarker": "Anonymous creature — known position",
   "vision.detection.presenceOnly": "A presence is known, without a location.",
-  "vision.detection.noInformation": "No confirmed detection information to show."
+  "vision.detection.noInformation": "No confirmed detection information to show.",
+  "vision.detection.briefTitle": "Prepare a private message",
+  "vision.detection.briefHeading": "Character perception",
+  "vision.detection.briefAxes": "Positions relative to the character, in grid cells: positive X is right, positive Y is down.",
+  "vision.detection.briefHelp": "Manual copy only. Verify the recipient and send the text through a private channel. This snapshot contains confirmed rulings, not an in-game visibility grant. Nothing is sent automatically.",
+  "vision.detection.briefNoRecipient": "Assign this character to a player before preparing a message.",
+  "vision.detection.briefRecipient": "Assigned player (verify)",
+  "vision.detection.briefCopy": "Copy message",
+  "vision.detection.briefCopied": "Message copied. Nothing sent.",
+  "vision.detection.briefCopyError": "Automatic copy unavailable: select and copy the text manually."
 }

@@ -81,3 +81,21 @@ export function projectDetection(records:readonly DetectionRecord[],observerId:s
  }
  return {markers,presence};
 }
+
+/** A manually delivered, per-character brief; never a player transport or a fog grant.
+ * No global coordinates, target IDs, unknown counts, names of hidden targets or map data.
+ */
+export type DetectionBrief={markers:({kind:"observed";name:string;dx:number;dy:number}|{kind:"hidden";dx:number;dy:number})[];presence:boolean};
+export function buildDetectionBrief(projection:DetectionProjection,origin:{x:number;y:number},dpi:number):DetectionBrief|null{
+ if(!Number.isFinite(dpi)||dpi<=0||![origin.x,origin.y].every(Number.isFinite))return null;
+ const markers:DetectionBrief["markers"]=[];
+ for(const m of projection.markers){
+  const x=(m.position.x-origin.x)/dpi,y=(m.position.y-origin.y)/dpi;
+  if(![x,y].every(Number.isFinite)||Math.abs(x)>10000||Math.abs(y)>10000)return null;
+  const round=(n:number)=>Math.round(n*10)/10||0;
+  const dx=round(x),dy=round(y);
+  if(m.kind==="observed")markers.push({kind:"observed",name:m.name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").slice(0,100),dx,dy});
+  else markers.push({kind:"hidden",dx,dy});
+ }
+ return {markers,presence:projection.presence};
+}
