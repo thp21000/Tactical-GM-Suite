@@ -3783,3 +3783,16 @@ test("experimental player engine requires filled fog, uniform bright scene, veri
  assert.equal(nativeArchitectureGate({...gate,local:[light]}),"active");
  assert.equal(nativePlayerGate({...gate,local:[foreign]}),"provider");
 });
+
+test("vision sharing is explicit, group scoped, and never includes hidden or unassigned observers",()=>{
+ const base={visible:true,configured:true,position:{x:10,y:20},rotation:0,profile:{v:1,sense:"normal",range:60,unit:"feet",blinded:false,field:{angle:360,offset:0,limit:{value:6,unit:"grid"}}},conditions:[]};
+ const make=(id,playerId,shareGroup)=>({...base,id,assignment:{playerId},profile:{...base.profile,shareGroup}});
+ const obs=[make("a","p1",1),make("b","p2",1),make("c","p3",2),make("d","p4",undefined),{...make("hidden","p2",1),hidden:true},make("npc",undefined,1)];
+ const grid={dpi:100,rawScale:"5 ft"},ids=(viewer,mode)=>planPlayerSources(obs,viewer,"PF2E",grid,mode).map(p=>p.tokenId);
+ assert.deepEqual(ids("p1","individual"),["a"]);assert.deepEqual(ids("p1","group"),["a","b"]);assert.deepEqual(ids("p1","party"),["a","b","c"]);
+ assert.deepEqual(ids("p4","party"),["d"]);assert.deepEqual(ids("stranger","party"),[]);
+ assert.equal(parseVision({...base.profile,shareGroup:9},"PF2E"),null);
+ assert.equal(parseVision({...base.profile,shareGroup:2},"PF2E").shareGroup,2);
+ assert.deepEqual(parseArchitecture({v:1,paths:[],sharing:"group"}),{v:1,paths:[],sharing:"group"});
+ assert.equal(parseArchitecture({v:1,paths:[],sharing:"all"}),null);
+});

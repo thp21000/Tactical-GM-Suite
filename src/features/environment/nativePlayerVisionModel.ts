@@ -22,11 +22,17 @@ export function nativePlayerGate(input:{enabled:boolean;role:string;state:Archit
  if(delta.add.length||delta.remove.length)return "walls";
  return "active";
 }
-export function planPlayerSources(observers:readonly NativeObserver[],viewerId:string,system:VisionSystem,grid:RangeGridInfo):NativePlayerPlan[]{
+export function planPlayerSources(observers:readonly NativeObserver[],viewerId:string,system:VisionSystem,grid:RangeGridInfo,sharing:"individual"|"party"|"group"="individual"):NativePlayerPlan[]{
  if(!validDpi(grid.dpi))return [];
  const plans:NativePlayerPlan[]=[];
- for(const o of [...observers].sort((a,b)=>a.id.localeCompare(b.id))){
-  const result=planNativeObserver({observer:o,viewerId,system,grid,ambient:"bright",mixedLight:false});
+ const own=observers.filter(o=>o.assignment?.playerId===viewerId&&o.visible&&!o.hidden&&o.configured);
+ const groups=new Set(own.flatMap(o=>o.profile.shareGroup?[o.profile.shareGroup]:[]));
+ for(const o of [...observers].sort((a,b)=>Number(b.assignment?.playerId===viewerId)-Number(a.assignment?.playerId===viewerId)||a.id.localeCompare(b.id))){
+  const owner=o.assignment?.playerId;
+  if(!owner)continue;
+  const shared=sharing!=="individual"&&groups.size>0&&!!o.profile.shareGroup&&(sharing==="party"||groups.has(o.profile.shareGroup));
+  if(owner!==viewerId&&!shared)continue;
+  const result=planNativeObserver({observer:o,viewerId:owner,system,grid,ambient:"bright",mixedLight:false});
   if(!result.ok)continue;
   const source={...result.source,radius:Math.min(result.source.radius,grid.dpi*NATIVE_MAX_CELLS)};
   // Attachment handles position/rotation. Signature covers non-transform parameters.

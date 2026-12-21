@@ -10,7 +10,7 @@ export const VISION_AMBIENT_KEY="fr.quentin.tactical-gm-suite/environment/rulesA
 export const visionProfileKey=(system:VisionSystem)=>"fr.quentin.tactical-gm-suite/environment/vision/"+system;
 export type TemporaryVision={sense:VisionSense;range:number;unit:LightUnit;conditionInstanceId?:string};
 export type VisionField={angle:number;offset:number;limit?:{value:number;unit:LightUnit}};
-export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;elevation?:number;field?:VisionField;temporary?:TemporaryVision};
+export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;elevation?:number;shareGroup?:number;field?:VisionField;temporary?:TemporaryVision};
 export type RulesAmbient="auto"|LightLevel;
 export const sensesFor=(system:VisionSystem):VisionSense[]=>system==="PF2E"?["normal","lowLight","darkvision","greaterDarkvision"]:system==="DND5E"?["normal","darkvision"]:["normal"];
 export const defaultVision=():VisionProfile=>({v:1,sense:"normal",range:60,unit:"feet",blinded:false});
@@ -21,6 +21,7 @@ export function parseVision(value:unknown,system:VisionSystem):VisionProfile|nul
  const profile:VisionProfile={v:1,sense:x.sense as VisionSense,range:Math.round(x.range*100)/100,unit:x.unit as LightUnit,blinded:x.blinded};
  if(x.elevation!==undefined&&!validVisionElevation(x.elevation))return null;
  if(validVisionElevation(x.elevation)&&x.elevation>0)profile.elevation=x.elevation;
+ if(x.shareGroup!==undefined){if(typeof x.shareGroup!=="number"||!Number.isInteger(x.shareGroup)||x.shareGroup<1||x.shareGroup>8)return null;profile.shareGroup=x.shareGroup;}
  if(x.field!==undefined){
   if(!x.field||typeof x.field!=="object"||Array.isArray(x.field))return null;
   const f=x.field as Record<string,unknown>;

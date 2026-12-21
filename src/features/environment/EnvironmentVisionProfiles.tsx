@@ -15,9 +15,9 @@ import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribe
 import type {VisionSystem} from "./environmentModel";
 import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visionConditionModel";
 import {planNativeObserver} from "./nativeVisionEngineModel";
-import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,rulesAmbientAt,type VisionProfile,type VisionField,type TemporaryVision,type RulesAmbient} from "./visionProfileModel";
+import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,rulesAmbientAt,type VisionProfile,type VisionField,type TemporaryVision} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
-import {readVisionSnapshot,playerVisionCards,writeVisionProfile,writeRulesAmbient,type VisionSnapshot} from "./visionProfileService";
+import {readVisionSnapshot,playerVisionCards,writeVisionProfile,type VisionSnapshot} from "./visionProfileService";
 import {playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "./playerVisionModel";
 import {parseVisionPreview,VISION_PREVIEW_KEY,PREVIEW_MAX_CELLS,PREVIEW_DEFAULT_CELLS} from "./visionPreviewModel";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
@@ -27,7 +27,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const {t}=useI18n(),tr=(key:string)=>t("environment.profiles."+key);
  const [editorTab,setEditorTab]=useState<typeof VISION_EDITOR_TABS[number]>("profile");
  const [snapshot,setSnapshot]=useState<VisionSnapshot|null>(null),[observer,setObserver]=useState(""),[target,setTarget]=useState("");
- const [draft,setDraft]=useState<VisionProfile|null>(null),[ambientDraft,setAmbientDraft]=useState<RulesAmbient>("auto");
+ const [draft,setDraft]=useState<VisionProfile|null>(null);
  const [status,setStatus]=useState(""),[busy,setBusy]=useState(false),[magic,setMagic]=useState(false),[seeInvisible,setSeeInvisible]=useState(false),[applyConcealment,setApplyConcealment]=useState(false);
  const [showOverview,setShowOverview]=useState(false),[ignoreZoneDarkness,setIgnoreZoneDarkness]=useState(false);
  const [playerFocus,setPlayerFocus]=useState("");
@@ -96,8 +96,6 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const targetEffects=destination?visualConditions(system,destination.conditions):null;
  useEffect(()=>{setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);},[observer,target]);
  useEffect(()=>{const expires=scene?.contextExpiresAt;if(!expires)return;const tick=setTimeout(()=>refreshRef.current(),Math.max(1,expires-Date.now()+15));return()=>clearTimeout(tick);},[scene?.contextExpiresAt]);
- const savedAmbient=scene?.baseAmbient;
- useEffect(()=>{setAmbientDraft(savedAmbient??"auto");},[savedAmbient]);
  const selectObserver=(id:string)=>{if(busy)return;if(draft&&editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)&&!window.confirm(t("environment.editor.discard")))return;setObserver(id);setEditorTab("profile");const item=tokens.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
  const chooseMap=async()=>{const generation=epoch.current,room=OBR.room.id;try{const selection=await OBR.player.getSelection();if(generation===epoch.current&&room===OBR.room.id&&selection?.length===1)selectObserver(selection[0]);}catch{setStatus("error");}};
  const save=async(reset=false)=>{
@@ -109,10 +107,6 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   try{const ok=await writeVisionProfile(source.id,system,expected,valid,current);if(current()){setStatus(ok?"saved":"error");if(ok){const value=valid??defaultVision();setDraft(value);editing.current={id:source.id,profile:value};refreshRef.current();}}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
- const saveAmbient=async()=>{
-  if(!gm||busy||!scene)return;const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
-  setBusy(true);try{const ok=await writeRulesAmbient(ambientDraft,current);if(current()){setStatus(ok?"ambientSaved":"error");refreshRef.current();}}catch{if(current())setStatus("error");}finally{setBusy(false);}
- };
  const diagnosis=scene&&source&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,target:destination.position,magicalDarkness:magic,ignoreZoneDarkness,observerConditions:source.conditions,targetConditions:destination.conditions,seeInvisible,applyConcealment,...scene}):null;
  const overview=useMemo(()=>gm&&editorTab==="perception"&&showOverview&&scene&&source&&source.visible?diagnoseVisionOverview({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,magicalDarkness:false,observerConditions:source.conditions,...scene},source.id,tokens):null,[gm,editorTab,showOverview,scene,source,system,tokens]);
  const light=(value:string|null)=>value===null?tr("unknown"):t("environment.light."+value);
@@ -121,7 +115,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const patchField=(p:Partial<VisionField>)=>setDraft(old=>old?{...old,field:{angle:360,offset:0,...old.field,...p}}:null);
  const patchTemporary=(p:Partial<TemporaryVision>)=>setDraft(old=>old?.temporary?{...old,temporary:{...old.temporary,...p}}:old);
  const conditionLabels=(ids:string[])=>ids.length?ids.map(id=>tr("conditions."+id)).join(", "):tr("noConditions");
- useEnvironmentDraft(gm&&(!!draft&&!!editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)||savedAmbient!==undefined&&ambientDraft!==savedAmbient),busy);
+ useEnvironmentDraft(gm&&(!!draft&&!!editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)),busy);
  return <section className="core-ws-surface core-ws-section">
   <h2><Eye size={16} aria-hidden="true"/>{tr("title")}</h2>
   {!gm?<><p>{tr("own")}</p>{!snapshot?<p role="status">{t("environment.loading")}</p>:!playerTokens.length?<p>{tr("noOwn")}</p>:<>
@@ -146,15 +140,6 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   })}<p className="core-ws-muted">{tr("playerFocusHelp")}</p></>}<p className="core-ws-muted">{tr("playerNativeHelp")}</p></>:<>
    <p>{tr("help")}</p>
    {!scene?<p>{t("environment.render.noScene")}</p>:<>
-    <EnvironmentDisclosure label={tr("ambient")}>
-    <label>{tr("ambient")} <select value={ambientDraft} onChange={e=>setAmbientDraft(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?tr(x):light(x)}</option>)}</select></label>
-    <button type="button" disabled={busy} onClick={()=>void saveAmbient()}>{tr("ambientSave")}</button>
-    </EnvironmentDisclosure>
-    <EnvironmentDisclosure label={t("environment.conditionSync.title")}><EnvironmentConditionMonitor tokens={tokens} system={system} onSelect={id=>selectObserver(id)}/></EnvironmentDisclosure>
-    <EnvironmentDisclosure label={t("environment.nativeEngine.title")}><p>{t("environment.nativeEngine.help")}</p>{!nativePlans.length?<small>{t("environment.nativeEngine.noObservers")}</small>:nativePlans.map(({token,plan})=><p key={token.id}><strong>{token.name}</strong> · {plan.ok?`${Math.round(plan.source.radius/scene.grid.dpi*100)/100} ${t("environment.lights.grid")} · ${plan.source.angle}° · ${t("environment.architecture.observerElevation")} ${plan.source.zIndex} · ${t("environment.nativeEngine."+plan.source.render)}`:t("environment.nativeEngine."+plan.reason)}</p>)}</EnvironmentDisclosure>
-    <EnvironmentDisclosure label={t("environment.smokeReview.open")}>
-     <EnvironmentSmokeReview tokens={tokens} system={system} grid={scene.grid} fog={compatibility?.fog??null} protectedMode={compatibility?.protected??true} selected={source?.id??""} onSelect={id=>{selectObserver(id);}}/>
-    </EnvironmentDisclosure>
     <div className="env-item env-observer-picker"><label>{tr("observer")} <select disabled={busy} value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>void chooseMap()}><MousePointer2 size={14}/>{tr("selected")}</button></div>
     {previewToken&&<div className="env-item"><p role="status">{tr("previewRequested")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><label><input type="checkbox" checked={previewSurface} onChange={e=>togglePreview(previewToken,e.target.checked)}/> {tr("previewSurface")}</label><label>{t("environment.comparison.previewRadius")} <select value={previewCells??""} onChange={e=>{const cells=e.target.value?Number(e.target.value):null;togglePreview(previewToken,previewSurface,cells);}}><option value="">{t("environment.comparison.autoRadius")}</option>{[3,6,9,PREVIEW_DEFAULT_CELLS,18,24,PREVIEW_MAX_CELLS].map(n=><option key={n} value={n}>{n} {t("environment.lights.grid")}</option>)}</select></label><small>{t("environment.comparison.previewRadiusHelp")}</small><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
@@ -174,7 +159,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <label>{t("environment.architecture.observerElevation")} <select disabled={busy} value={elevationOf(draft)} onChange={e=>patch({elevation:Number(e.target.value)||undefined})}>{VISION_ELEVATIONS.map(n=><option key={n} value={n}>{n===0?t("environment.architecture.ground"):n}</option>)}</select></label><small>{t("environment.architecture.observerElevationHelp")}</small>
      <label><input type="checkbox" checked={draft.blinded} onChange={e=>patch({blinded:e.target.checked})}/> {tr("blind")}</label>
      {sourceEffects&&<div className="env-item env-condition-monitor"><strong>{t("environment.conditionSync.effectiveSaved")}</strong><div className="env-character-card">{sourceEffects.effective.blinded?<EyeOff size={22}/>:<Eye size={22}/>}<div><strong>{t("environment.sense."+sourceEffects.effective.sense)}</strong><small>{tr(sourceEffects.effective.blinded?"knownBlind":sourceEffects.state.dazzled?"knownDazzled":"knownNoPenalty")}</small></div></div><p>{tr("statEffects")} : {conditionLabels(sourceEffects.state.ids)}</p>{source.profile.temporary&&<small>{tr(sourceEffects.temporaryActive?"temporaryActive":"temporaryInactive")}</small>}<small>{t("environment.conditionSync.note")}</small></div>}
-     <EnvironmentDisclosure label={tr("fieldTitle")}>
+     <div className="env-item"><strong>{tr("fieldTitle")}</strong>
       <div className="env-diagram-card"><AngleDiagram angle={draft.field?.angle??360} offset={draft.field?.offset??0} ratio={0}/><div><strong>{Number.isFinite(draft.field?.angle??360)?draft.field?.angle??360:"—"}°</strong><small>{t("environment.editor.diagram")}</small><small>{tr("fieldHelp")}</small></div></div>
       <label>{tr("fieldAngle")} <select disabled={busy} value={draft.field?.angle??360} onChange={e=>patchField({angle:Number(e.target.value)})}>{Array.from(new Set([360,270,180,120,90,60,draft.field?.angle??360])).sort((a,b)=>b-a).map(n=><option key={n} value={n}>{n}°</option>)}</select></label>
       <label>{tr("fieldCustomAngle")} <input disabled={busy} type="number" min={5} max={360} step={.5} value={draft.field?Number.isFinite(draft.field.angle)?draft.field.angle:"":360} onChange={e=>patchField({angle:e.target.valueAsNumber})}/></label>
@@ -185,7 +170,8 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
        <label>{tr("rangeUnit")} <select disabled={busy} value={draft.field.limit.unit} onChange={e=>patchField({limit:{...draft.field!.limit!,unit:e.target.value as VisionProfile["unit"]}})}>{(["feet","meters","grid"] as const).map(x=><option key={x} value={x}>{t("environment.lights."+x)}</option>)}</select></label>
       </>}
       <button type="button" disabled={busy||!draft.field} onClick={()=>patch({field:undefined})}>{tr("fieldReset")}</button>
-     </EnvironmentDisclosure>
+     </div>
+     <EnvironmentDisclosure label={t("vision.ui.sharing")}> <label>{t("vision.ui.group")} <select disabled={busy} value={draft.shareGroup??0} onChange={e=>patch({shareGroup:Number(e.target.value)||undefined})}><option value={0}>{t("vision.ui.noGroup")}</option>{Array.from({length:8},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label><small>{t("vision.ui.groupHelp")}</small></EnvironmentDisclosure>
      <EnvironmentDisclosure label={t("environment.ui.temporaryVision")}>
      <label><input type="checkbox" checked={!!draft.temporary} disabled={busy} onChange={e=>patch({temporary:e.target.checked?{sense:draft.sense,range:draft.range,unit:draft.unit}:undefined})}/> {tr("temporaryEnabled")}</label>
      {draft.temporary&&<>
@@ -202,6 +188,12 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      </EditorGroup>
      <EditorGroup show={editorTab==="integration"}>
      <p>{t("environment.smokeReview.integrationHint")}</p>
+    <EnvironmentDisclosure label={t("environment.conditionSync.title")}><EnvironmentConditionMonitor tokens={tokens} system={system} onSelect={id=>selectObserver(id)}/></EnvironmentDisclosure>
+    <EnvironmentDisclosure label={t("environment.nativeEngine.title")}><p>{t("environment.nativeEngine.help")}</p>{!nativePlans.length?<small>{t("environment.nativeEngine.noObservers")}</small>:nativePlans.map(({token,plan})=><p key={token.id}><strong>{token.name}</strong> · {plan.ok?`${Math.round(plan.source.radius/scene.grid.dpi*100)/100} ${t("environment.lights.grid")} · ${plan.source.angle}° · ${t("environment.architecture.observerElevation")} ${plan.source.zIndex} · ${t("environment.nativeEngine."+plan.source.render)}`:t("environment.nativeEngine."+plan.reason)}</p>)}</EnvironmentDisclosure>
+    <EnvironmentDisclosure label={t("environment.smokeReview.open")}>
+     <EnvironmentSmokeReview tokens={tokens} system={system} grid={scene.grid} fog={compatibility?.fog??null} protectedMode={compatibility?.protected??true} selected={source?.id??""} onSelect={id=>{selectObserver(id);}}/>
+    </EnvironmentDisclosure>
+
      {editorTab==="integration"&&<EnvironmentNativeVisionPilot token={source.id} visible={source.visible}/>}
      <EnvironmentDisclosure label={tr("smokeTitle")}>
       <p>{tr("smokeHelp")}</p>

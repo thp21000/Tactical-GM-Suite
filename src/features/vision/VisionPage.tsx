@@ -1,4 +1,4 @@
-import {Eye,BrickWall,Lightbulb,Shield,Activity,AlertTriangle,Save} from "lucide-react";
+import {Eye,BrickWall,Lightbulb,Shield,Activity,AlertTriangle,Save,Settings,Map,Users} from "lucide-react";
 import {useEffect,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {SectionTabs} from "../../shared/components/SectionTabs";
@@ -23,13 +23,13 @@ import {defaultSolarHours} from "../environment/solarModel";
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
 import "../environment/environmentWorkspace.css";
 import "../../shared/styles/coreWorkspace.css";
-const VIEWS=["profiles","architecture","lights","compatibility","diagnostic"] as const;
+const VIEWS=["scene","profiles","architecture","lights","advanced"] as const;
 type View=typeof VIEWS[number];
-const icons={profiles:Eye,architecture:BrickWall,lights:Lightbulb,compatibility:Shield,diagnostic:Activity};
+const icons={scene:Map,profiles:Users,architecture:BrickWall,lights:Lightbulb,advanced:Settings};
 export default function VisionPage({obr}:{obr:ObrReadyState}){
  const {t,language}=useI18n(),tr=(key:string)=>t("vision.ui."+key);
  const {moduleStates,gameSystem}=useAppPreferences();
- const [chosen,setChosen]=useRememberedChoice<View>("vision/view","profiles",VIEWS);
+ const [chosen,setChosen]=useRememberedChoice<View>("vision/view-v2","scene",VIEWS);
  const [gm,setGm]=useState(!obr.isAvailable),[roleKnown,setRoleKnown]=useState(!obr.isAvailable);
  const drafts=useEnvironmentDraftRegistry();
  const views:readonly View[]=gm?VIEWS:["profiles"];
@@ -49,7 +49,7 @@ export default function VisionPage({obr}:{obr:ObrReadyState}){
   return()=>{active=false;off();};
  },[obr.isAvailable,obr.isReady]);
  useEffect(()=>{
-  setPreview(null);if(!gm||!calendarEnabled||view!=="profiles")return;
+  setPreview(null);if(!gm||!calendarEnabled||view!=="advanced")return;
   let active=true,revision=0,timer:ReturnType<typeof setTimeout>|undefined;
   const refresh=()=>{const request=++revision;if(timer!==undefined)clearTimeout(timer);timer=setTimeout(()=>{void readCalendarClimate(language).then(value=>{if(active&&request===revision)setPreview(value);}).catch(()=>{if(active&&request===revision)setPreview(null);});},120);};
   refresh();const off=subscribeCalendarProjectUpdates(message=>{if(!OBR.isAvailable||message.storageKey==="tgm-calendar.project."+OBR.room.id)refresh();});
@@ -67,10 +67,9 @@ export default function VisionPage({obr}:{obr:ObrReadyState}){
   {!roleKnown?<p role="status">{t("environment.loading")}</p>:<>
    {gm&&<SectionTabs<View> className="env-tabs" label={tr("sections")} value={view} items={views.map(id=>{const Icon=icons[id];return {id,label:tr(id),icon:<Icon size={15}/>};})} onChange={navigate}/>}
    {gm&&drafts.decision!=="allow"&&<p className="env-draft-notice" role="status">{drafts.decision==="busy"?<Save size={15}/>:<AlertTriangle size={15}/>} {t(drafts.decision==="busy"?"environment.ui.savingNavigation":"environment.ui.unsavedNavigation")}</p>}
-   {view==="profiles"&&<>
-    <NativePlayerVisionPanel obr={obr} gm={gm}/>
-    <EnvironmentVisionProfiles obr={obr} gm={gm} system={gameSystem}/>
-    {gm&&<section className="core-ws-surface core-ws-section"><EnvironmentDisclosure label={t("environment.ui.simulator")}>
+   {gm&&view==="scene"&&<><NativePlayerVisionPanel obr={obr} gm={true}/><div className="env-item"><strong>{tr("nextSteps")}</strong><div className="env-preset-grid">{(["architecture","profiles","lights"] as const).map(id=>{const Icon=icons[id];return <button key={id} type="button" onClick={()=>navigate(id)}><Icon size={20}/>{tr(id)}</button>;})}</div></div></>}
+   {view==="profiles"&&<>{!gm&&<NativePlayerVisionPanel obr={obr} gm={false}/>}<EnvironmentVisionProfiles obr={obr} gm={gm} system={gameSystem}/></>}
+    {gm&&view==="advanced"&&<section className="core-ws-surface core-ws-section"><EnvironmentDisclosure label={t("environment.ui.simulator")}>
    {gameSystem==="GENERIC"&&<p>{t("environment.generic")}</p>}
    <label>{t("environment.sense")} <select value={activeSense} onChange={event=>setSense(event.target.value as VisionSense)}>{senses.map(value=><option key={value} value={value}>{t("environment.sense."+value)}</option>)}</select></label>
    <label>{t("environment.targetLight")} <select value={manualLight} onChange={event=>setManualLight(event.target.value as LightLevel|"auto")}><option value="auto" disabled={!derived}>{t("environment.cycle.calendarLight")}</option>{(["bright","dim","dark"] as const).map(value=><option key={value} value={value}>{t("environment.light."+value)}</option>)}</select></label>
@@ -83,12 +82,11 @@ export default function VisionPage({obr}:{obr:ObrReadyState}){
    <p className="core-ws-muted">{t("environment.override")}</p>
   </EnvironmentDisclosure></section>}
 
-   </>}
-   {gm&&view==="architecture"&&<><EnvironmentArchitecturePanel obr={obr}/><ArchitectureRequestsPanel obr={obr} gm={true}/></>}
+   {gm&&view==="architecture"&&<EnvironmentArchitecturePanel obr={obr}/>}
+   {gm&&<div hidden={view!=="scene"}><ArchitectureRequestsPanel obr={obr} gm={true}/></div>}
    {!gm&&view==="profiles"&&<ArchitectureRequestsPanel obr={obr} gm={false}/>}
    {gm&&view==="lights"&&<><p className="core-ws-muted">{tr("lightingHelp")}</p><EnvironmentLightsPanel obr={obr} system={gameSystem}/></>}
-   {gm&&view==="compatibility"&&<><p className="core-ws-muted">{tr("sharedCompatibility")}</p><EnvironmentFogCompatibility obr={obr} gm={gm}/></>}
-   {gm&&view==="diagnostic"&&<EnvironmentVisionValidation obr={obr}/>}
+   {gm&&view==="advanced"&&<section className="core-ws-surface core-ws-section"><EnvironmentDisclosure label={tr("compatibility")}><p className="core-ws-muted">{tr("sharedCompatibility")}</p><EnvironmentFogCompatibility obr={obr} gm={gm}/></EnvironmentDisclosure><EnvironmentDisclosure label={tr("diagnostic")}><EnvironmentVisionValidation obr={obr}/></EnvironmentDisclosure></section>}
   </>}
  </div></EnvironmentDraftContext.Provider>;
 }

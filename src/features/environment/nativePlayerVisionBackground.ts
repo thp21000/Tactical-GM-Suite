@@ -39,10 +39,10 @@ export function setupNativePlayerVisionBackground(){
     if(status!=="active"){await clean(current);if(current())publish(status);recovery.reset();return;}
     const observers=shared.filter(isSupportedTacticalTokenItem).flatMap(i=>{
      const assignment=readTokenPlayerAssignment(i),profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
-     if(!profile||assignment?.playerId!==self)return [];
+     if(!profile||!assignment?.playerId)return [];
      return [{id:i.id,visible:i.visible,configured:true,assignment,profile,conditions:(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId})),position:i.position,rotation:i.rotation,hidden:stat?.isHiddenFromPlayers===true}];
     });
-    const plans=planPlayerSources(observers,self,system,{dpi,rawScale:scale.raw}),delta=reconcilePlayerLights(local,plans);
+    const plans=planPlayerSources(observers,self,system,{dpi,rawScale:scale.raw},state?.sharing??"individual"),delta=reconcilePlayerLights(local,plans);
     if(delta.remove.length&&current())await OBR.scene.local.deleteItems(delta.remove);
     if(!current())return;
     if(delta.add.length){
