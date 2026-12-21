@@ -5075,7 +5075,9 @@
   "vision.ui.magicalDarkness": "Obscurité magique (scène entière)",
   "vision.ui.magicalDarknessHelp": "Modèle conservateur : seule la vision supérieure dans le noir PF2e peut passer. Le MJ adapte les exceptions des sorts.",
   "vision.ui.nativeLighting": "Relier les lumières au moteur de vision (expérimental)",
-  "vision.ui.nativeLightingConfirm": "Activer la projection native des lumières compatibles ? Testez sur une scène dédiée. Dans le noir, les torches circulaires portées et certaines portions des lumières fixes circulaires peuvent révéler le brouillard.",
-  "vision.ui.nativeLightingHelp": "En lumière vive ou pénombre : sources secondaires. Dans le noir : torches portées et portions des lumières fixes circulaires visibles, au même niveau. Calcul conservateur, maximum 8 zones supplémentaires. Les coins peuvent rester masqués. Le rendu mixte couleur/gris n’est pas encore localisé.",
-  "vision.ui.nativeLightEditorHelp": "Le lien au brouillard s’active dans Scène. Sources fixes ou portées admissibles si non décoratives, avec ombres et sans zone associée. Les formes restent graphiques. Le rayon extérieur sert à la visibilité ; la couleur et les deux niveaux lumineux restent graphiques ou diagnostiques."
+  "vision.ui.nativeLightingConfirm": "Activer la projection native des lumières compatibles ? Testez sur une scène dédiée. Dans le noir, les torches circulaires portées et certaines portions des lumières fixes circulaires ou directionnelles peuvent révéler le brouillard.",
+  "vision.ui.nativeLightingHelp": "En lumière vive ou pénombre : sources secondaires. Dans le noir : torches circulaires portées et portions des lumières fixes circulaires ou directionnelles visibles au même niveau. Maximum 8 portions, calcul distinct du cœur lumineux et de la pénombre. Rendu couleur/gris localisé encore en développement.",
+  "vision.ui.nativeLightEditorHelp": "Le lien au brouillard s’active dans Scène. Sources fixes ou portées admissibles si non décoratives, avec ombres et sans zone associée. Les formes restent graphiques. Le rayon extérieur sert à la visibilité ; la couleur et les deux niveaux lumineux restent graphiques ou diagnostiques.",
+  "vision.ui.brightPatches": "Portions de lumière vive",
+  "vision.ui.dimPatches": "Portions de pénombre"
 }

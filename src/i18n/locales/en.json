@@ -5075,7 +5075,9 @@
   "vision.ui.magicalDarkness": "Magical darkness (entire scene)",
   "vision.ui.magicalDarknessHelp": "Conservative model: only PF2e greater darkvision can see through it. The GM adjudicates spell exceptions.",
   "vision.ui.nativeLighting": "Connect lights to vision engine (experimental)",
-  "vision.ui.nativeLightingConfirm": "Enable native projection of compatible lights? Use a test scene. In darkness carried circular torches and some visible portions of fixed circular lights can reveal fog.",
-  "vision.ui.nativeLightingHelp": "Bright/dim: secondary lights. Darkness: carried torches and visible portions of fixed circular lights on the same level. Conservative calculation, maximum 8 extra areas. Corners may remain hidden. Mixed color/grey rendering is not localized yet.",
-  "vision.ui.nativeLightEditorHelp": "Enable fog integration in Scene. Eligible fixed or carried lights must be non-decorative, shadow-casting and not zone-linked. Shapes remain visual. The outer radius drives visibility; color and bright/dim bands remain visual or diagnostic."
+  "vision.ui.nativeLightingConfirm": "Enable native projection of compatible lights? Use a test scene. In darkness carried circular torches and some visible portions of fixed circular or directional lights can reveal fog.",
+  "vision.ui.nativeLightingHelp": "Bright/dim: secondary lights. Darkness: carried circular torches and visible portions of fixed circular or directional lights at the same level. Maximum 8 patches, separate bright core and dim annulus calculations. Localized color/grey rendering is still in development.",
+  "vision.ui.nativeLightEditorHelp": "Enable fog integration in Scene. Eligible fixed or carried lights must be non-decorative, shadow-casting and not zone-linked. Shapes remain visual. The outer radius drives visibility; color and bright/dim bands remain visual or diagnostic.",
+  "vision.ui.brightPatches": "Bright patches",
+  "vision.ui.dimPatches": "Dim patches"
 }

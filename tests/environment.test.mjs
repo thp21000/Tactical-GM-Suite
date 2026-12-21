@@ -3867,11 +3867,33 @@ test("fixed light patches stay within both radii, respect walls, field and eleva
  assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,paths:[nearLampWall]}),[]);
  assert.deepEqual(planFixedLitPatches([{...observer,rotation:270}],[lamp],scene),[]);
  assert.deepEqual(planFixedLitPatches([observer],[{...lamp,zIndex:1}],scene),[]);
- assert.deepEqual(planFixedLitPatches([observer],[{...lamp,angle:90}],scene),[]);
+ assert.deepEqual(planFixedLitPatches([observer],[{...lamp,angle:90,rotation:90}],scene),[]);
  assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,magicalDarkness:true}),[]);
  assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,nativeLighting:undefined}),[]);
  const item={id:"patch",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:patch.signature},position:patch.position,rotation:0,visible:true,lightType:"AUXILIARY",zIndex:0,attenuationRadius:patch.radius,sourceRadius:0,falloff:0,innerAngle:360,outerAngle:360,disableAutoZIndex:true};
  assert.deepEqual(reconcilePlayerLights([item],patches),{add:[],remove:[]});
  assert.deepEqual(reconcilePlayerLights([item],[]),{add:[],remove:["patch"]});
  const moved=planFixedLitPatches([{...observer,position:{x:-500,y:0}}],[lamp],scene);assert.deepEqual(moved,[]);
+});
+
+test("mixed light bands and fixed beams are bounded by both cones and radii",()=>{
+ const scene={v:1,native:true,playerVision:true,nativeLighting:true,paths:[]};
+ const observer={tokenId:"a",position:{x:0,y:0},rotation:90,radius:600,angle:90,zIndex:0,lightType:"PRIMARY",render:"color",signature:"a"};
+ const lamp={id:"lantern",position:{x:300,y:0},rotation:270,angle:90,radius:200,bright:100,zIndex:0,signature:"lamp"};
+ const patches=planFixedLitPatches([observer],[lamp],scene);
+ assert.ok(patches.some(p=>p.band==="bright"));assert.ok(patches.some(p=>p.band==="dim"));
+ for(const p of patches){
+  const d=Math.hypot(p.position.x-300,p.position.y);
+  assert.ok(d+p.radius<=200);assert.ok(Math.hypot(p.position.x,p.position.y)+p.radius<=600);
+  if(p.band==="bright")assert.ok(d+p.radius<=100);else assert.ok(d-p.radius>=100);
+  // West-facing lamp cone; entire disk must lie inside both half-planes.
+  assert.ok((300-p.position.x-Math.abs(p.position.y))/Math.SQRT2>=p.radius-1e-8);
+  assert.ok((p.position.x-Math.abs(p.position.y))/Math.SQRT2>=p.radius-1e-8);
+ }
+ const noCore=planFixedLitPatches([observer],[{...lamp,bright:0}],scene);assert.ok(noCore.length);assert.ok(noCore.every(p=>p.band==="dim"));
+ const allCore=planFixedLitPatches([observer],[{...lamp,bright:200}],scene);assert.ok(allCore.length);assert.ok(allCore.every(p=>p.band==="bright"));
+ const away=planFixedLitPatches([{...observer,radius:120}],[{...lamp,rotation:90}],scene);assert.deepEqual(away,[]);
+ assert.ok(planFixedLitPatches([observer],Array.from({length:12},(_,i)=>({...lamp,id:"lamp"+i})),scene).length<=8);
+ const wall=newWallPath("w","Wall","wall",[{x:50,y:-500},{x:50,y:500}]);
+ assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,paths:[wall]}),[]);
 });

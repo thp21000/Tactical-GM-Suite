@@ -15,7 +15,7 @@ function segmentDistance(a:WallPoint,b:WallPoint,c:WallPoint,d:WallPoint){
  if((ab1===0||ab2===0||Math.sign(ab1)!==Math.sign(ab2))&&(cd1===0||cd2===0||Math.sign(cd1)!==Math.sign(cd2))&&Math.max(a.x,b.x)>=Math.min(c.x,d.x)&&Math.max(c.x,d.x)>=Math.min(a.x,b.x)&&Math.max(a.y,b.y)>=Math.min(c.y,d.y)&&Math.max(c.y,d.y)>=Math.min(a.y,b.y))return 0;
  return Math.min(pointSegment(a,c,d),pointSegment(b,c,d),pointSegment(c,a,b),pointSegment(d,a,b));
 }
-function coneClearance(p:WallPoint,observer:NativePlayerPlan){
+function coneClearance(p:WallPoint,observer:{position:WallPoint;angle:number;rotation:number}){
  if(observer.angle>=360)return Infinity;
  const d=dist(p,observer.position);if(d===0)return 0;
  const radians=observer.rotation*Math.PI/180;
@@ -30,36 +30,74 @@ function segmentsAt(state:ArchitectureScene,elevation:number){
 // disk lie inside the respective centre-line capsule. Clearance from every
 // wall therefore conservatively bounds the disk. One-sided walls count on
 // both sides here. Never use a remote emitter itself as an unbounded revealer.
+type LitDisk={position:WallPoint;radius:number;band:"bright"|"dim"};
+const angles=[0,45,90,135,180,225,270,315];
+// Bounded deterministic candidate sampling. The candidate itself is not a
+// visibility test: each returned disk is independently constrained below.
+function candidatePositions(o:NativePlayerPlan,lamp:NativeEmitterPlan){
+ const d=dist(o.position,lamp.position),dx=d?(lamp.position.x-o.position.x)/d:1,dy=d?(lamp.position.y-o.position.y)/d:0;
+ const lo=Math.max(0,d-lamp.radius),hi=Math.min(d,o.radius);
+ const out:WallPoint[]=[];
+ if(hi>=lo)for(const t of [0,.25,.5,.75,1]){
+  const a=lo+(hi-lo)*t;
+  out.push({x:o.position.x+dx*a,y:o.position.y+dy*a});
+ }
+ // Off-axis sampling reaches directional beams and penumbra rings without
+ // expanding an existing disk beyond either source's actual boundaries.
+ for(const fraction of [.25,.5,.75])for(const offset of angles){
+  const rad=(lamp.rotation+offset)*Math.PI/180,r=lamp.radius*fraction;
+  out.push({x:lamp.position.x+Math.sin(rad)*r,y:lamp.position.y-Math.cos(rad)*r});
+ }
+ if(lamp.bright>0&&lamp.bright<lamp.radius){
+  const r=(lamp.bright+lamp.radius)/2;
+  for(const offset of angles){
+   const rad=(lamp.rotation+offset)*Math.PI/180;
+   out.push({x:lamp.position.x+Math.sin(rad)*r,y:lamp.position.y-Math.cos(rad)*r});
+  }
+ }
+ return out;
+}
 export function planFixedLitPatches(observers:readonly NativePlayerPlan[],emitters:readonly NativeEmitterPlan[],state:ArchitectureScene):NativePlayerPlan[]{
  if(!state.native||!state.playerVision||!state.nativeLighting||state.magicalDarkness)return [];
  const patches:NativePlayerPlan[]=[];
+ // At most two disks per pair: one entirely inside bright light, one entirely
+ // in the dim annulus. Each disk is still an AUXILIARY source, not a fog band.
+ const pairs:{observer:NativePlayerPlan;lamp:NativeEmitterPlan;disks:LitDisk[]}[]=[];
  for(const o of observers){
   const walls=segmentsAt(state,o.zIndex);
   for(const lamp of emitters){
-   if(lamp.tokenId||lamp.angle!==360||lamp.zIndex!==o.zIndex)continue;
+   if(lamp.tokenId||lamp.zIndex!==o.zIndex)continue;
+   if(![o.radius,o.angle,o.rotation,o.position.x,o.position.y,lamp.radius,lamp.bright,lamp.angle,lamp.rotation,lamp.position.x,lamp.position.y].every(Number.isFinite)||o.radius<=0||lamp.radius<=0||o.angle<=0||o.angle>360||lamp.angle<=0||lamp.angle>360)continue;
    const d=dist(o.position,lamp.position);if(d>=o.radius+lamp.radius)continue;
-   let best:{position:WallPoint;radius:number}|undefined;
-   // Sample along the line through both centres, including the intersection's
-   // midpoint. Approximation deliberately under-reveals near corners.
-   const lo=Math.max(0,d-lamp.radius),hi=Math.min(d,o.radius);
-   if(hi<lo)continue;
-   for(const t of [0,.25,.5,.75,1]){
-    const along=lo+(hi-lo)*t;
-    const position=d?{x:o.position.x+(lamp.position.x-o.position.x)*along/d,y:o.position.y+(lamp.position.y-o.position.y)*along/d}:{...lamp.position};
-    let radius=Math.min(o.radius-dist(o.position,position),lamp.radius-dist(lamp.position,position),coneClearance(position,o));
+   const bright=Math.max(0,Math.min(lamp.bright,lamp.radius));
+   const best:Partial<Record<LitDisk["band"],LitDisk>>={};
+   for(const position of candidatePositions(o,lamp)){
+    const observerDistance=dist(o.position,position),lightDistance=dist(lamp.position,position);
+    let radius=Math.min(o.radius-observerDistance,lamp.radius-lightDistance,coneClearance(position,o),coneClearance(position,lamp));
+    const band=lightDistance<bright?"bright":"dim";
+    radius=Math.min(radius,band==="bright"?bright-lightDistance:lightDistance-bright);
+    // When there is no bright core, no inner boundary needs to be excluded.
+    if(bright===0)radius=Math.min(o.radius-observerDistance,lamp.radius-lightDistance,coneClearance(position,o),coneClearance(position,lamp));
     if(radius<=2)continue;
     for(const w of walls){
      radius=Math.min(radius,segmentDistance(o.position,position,w.a,w.b),segmentDistance(lamp.position,position,w.a,w.b));
      if(radius<=2)break;
     }
     radius=Math.floor(radius-2);
-    if(radius>0&&(!best||radius>best.radius))best={position,radius};
+    const previous=best[band];
+    if(radius>0&&(!previous||radius>previous.radius))best[band]={position,radius,band};
    }
-   if(!best)continue;
-   const signature=JSON.stringify(["fixed-lit",o.tokenId,lamp.id,best.position,best.radius,o.zIndex]);
-   patches.push({...o,...best,fixed:true,angle:360,rotation:0,lightType:"AUXILIARY",render:"color",signature});
-   if(patches.length>=MAX_LIT_PATCHES)return patches;
+   const disks=[best.bright,best.dim].filter((x):x is LitDisk=>!!x).sort((a,b)=>b.radius-a.radius);
+   if(disks.length)pairs.push({observer:o,lamp,disks});
   }
+ }
+ // Round-robin across observer/emitter pairs so one lamp does not consume
+ // both slots while another has no visible patch. Global cap unchanged.
+ for(let round=0;round<2;round++)for(const {observer:o,lamp,disks} of pairs){
+  const disk=disks[round];if(!disk)continue;
+  const signature=JSON.stringify(["fixed-lit",o.tokenId,lamp.id,disk.band,disk.position,disk.radius,o.zIndex]);
+  patches.push({...o,position:disk.position,radius:disk.radius,band:disk.band,fixed:true,angle:360,rotation:0,lightType:"AUXILIARY",render:"color",signature});
+  if(patches.length>=MAX_LIT_PATCHES)return patches;
  }
  return patches;
 }

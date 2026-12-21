@@ -9,7 +9,7 @@ import {validDpi} from "../range/services/rangeUnits.ts";
 import {SPECTRE_PREFIX,providerFingerprint} from "./visionProviderModel.ts";
 export const NATIVE_MAX_OBSERVERS=8,NATIVE_MAX_CELLS=12;
 export type NativePlayerState="off"|"gm"|"fog"|"provider"|"walls"|"ambient"|"mixed"|"noSources"|"active"|"error";
-export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true};
+export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true;band?:"bright"|"dim"};
 export type NativePlayerItem=NativeWallObserved&{attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
 export function nativePlayerGate(input:{enabled:boolean;role:string;state:ArchitectureScene|null;paused:boolean;filled:boolean|null;external:boolean;meta:Record<string,unknown>;shared:readonly NativePlayerItem[];local:readonly NativePlayerItem[]|null;bright?:boolean;ambient?:LightLevel|null;mixed:boolean}):NativePlayerState{
  if(!input.enabled||!input.state?.native||!input.state.playerVision||input.paused)return "off";

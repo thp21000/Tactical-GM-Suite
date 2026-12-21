@@ -26,7 +26,7 @@ export function setupNativePlayerVisionBackground(){
  OBR.onReady(()=>{
   let epoch=0,identity="",metaSeen="",sharedSeen="",localSeen="",statusSeen="",trackPositions=false;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
-  const publish=(state:NativePlayerState,count=0)=>{const value=JSON.stringify({room:OBR.room.id,state,count});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
+  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
   const clean=async(current:()=>boolean)=>{if(!current())return;const local=await OBR.scene.local.getItems(nativePlayerVisualOwned);const lights=local.filter(nativePlayerLightOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await OBR.scene.local.deleteItems(lights.map(i=>i.id));if(effects.length&&current())await OBR.scene.local.deleteItems(effects.map(i=>i.id));};
   const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
    const scene=epoch,room=OBR.room.id,same=()=>scene===epoch&&room===OBR.room.id,current=()=>same()&&valid();
@@ -51,7 +51,7 @@ export function setupNativePlayerVisionBackground(){
     const emitters=state?.nativeLighting?planNativeEmitters(lightState,observers.map(o=>({id:o.id,position:o.position,rotation:o.rotation,visible:o.visible&&!o.hidden,elevation:o.profile.elevation})),grid):[];
     const sharing=state?.sharing??"individual";
     const basePlans=planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",state?.magicalDarkness===true,emitters);
-    trackPositions=ambient==="dark"&&!!state?.nativeLighting&&emitters.some(e=>!e.tokenId&&e.angle===360)&&!state.magicalDarkness;
+    trackPositions=ambient==="dark"&&!!state?.nativeLighting&&emitters.some(e=>!e.tokenId)&&!state.magicalDarkness;
     const patches=trackPositions&&state?planFixedLitPatches(planPlayerSources(observers,self,system,grid,sharing,"dim"),emitters,state):[];
     const plans=[...basePlans,...patches],delta=reconcilePlayerLights(local,plans),grey=reconcileNativeGrey(local,ambient==="dark"&&emitters.length>0?[]:plans);
     // Secondary lighting is experimental in uniform bright/dim scenes only.
@@ -75,7 +75,7 @@ export function setupNativePlayerVisionBackground(){
      const created=secondary.add.map(p=>{const builder=buildLight().name("TGM native secondary light").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType("SECONDARY").zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_EMITTER_OWNER]:p.signature});if(p.tokenId)builder.attachedTo(p.tokenId).disableAttachmentBehavior(["SCALE","COPY"]);return builder.build();});
      if(!current())return;await OBR.scene.local.addItems(created);if(!current()||!enabled()){if(same())await clean(same);return;}
     }
-    if(current()){publish(plans.length?"active":"noSources",plans.length);recovery.reset();}
+    if(current()){publish(plans.length?"active":"noSources",plans.length,patches.filter(p=>p.band==="bright").length,patches.filter(p=>p.band==="dim").length);recovery.reset();}
    }catch(error){if(same()){try{await clean(same);}catch{/* bounded recovery */}if(current()){publish("error");recovery.fail();}}throw error;}
   }),error=>console.warn("[TGM player vision]",error),40);
   const recovery=createRenderRecovery(()=>queue.schedule(true));
@@ -88,7 +88,7 @@ export function setupNativePlayerVisionBackground(){
    const next=JSON.stringify([providerItemFingerprint(items),items.filter(isSupportedTacticalTokenItem).map(i=>{const stat=readEmbeddedStatToken(i);return [i.id,i.visible,readTokenPlayerAssignment(i)?.playerId,i.metadata[visionProfileKey("PF2E")],i.metadata[visionProfileKey("DND5E")],i.metadata[visionProfileKey("GENERIC")],stat?.isHiddenFromPlayers,trackPositions?i.position:null,trackPositions?i.rotation:null,(stat?.conditions??[]).map(c=>[c.id,c.conditionId])];})]);
    if(next!==sharedSeen){sharedSeen=next;queue.schedule(true);}
   });
-  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerVisualOwned(i)).map(i=>[i.id,i.metadata,i.visible,i.zIndex,i.position,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined,"sksl" in i?i.sksl:undefined,"blendMode" in i?i.blendMode:undefined])]);if(next!==localSeen){localSeen=next;queue.schedule();}});
+  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerVisualOwned(i)).map(i=>[i.id,i.metadata,i.visible,i.zIndex,i.attachedTo?undefined:i.position,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined,"sksl" in i?i.sksl:undefined,"blendMode" in i?i.blendMode:undefined])]);if(next!==localSeen){localSeen=next;queue.schedule();}});
   OBR.scene.fog.onChange(()=>queue.schedule(true));
   OBR.scene.grid.onChange(()=>queue.schedule(true));
   subscribeGameSystem(()=>queue.schedule(true));
