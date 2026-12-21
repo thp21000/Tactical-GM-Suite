@@ -5219,5 +5219,22 @@
   "environment.profiles.rosterNothing": "Aucun nouveau token compatible à ajouter.",
   "environment.profiles.rosterRemoved": "Token retiré de la vision.",
   "environment.profiles.rosterDisabledHelp": "La vision de ce token est désactivée. Réactivez-la depuis la liste pour utiliser la perception.",
-  "environment.nativeEngine.disabled": "Vision désactivée"
+  "environment.nativeEngine.disabled": "Vision désactivée",
+  "environment.profiles.rosterPreview": "Aperçu MJ",
+  "environment.profiles.rosterPreviewHelp": "Superposition de diagnostic locale : contour et surface calculés. Elle fonctionne aussi pour les PNJ masqués et non attribués, sans révéler le brouillard ni changer la vue des joueurs.",
+  "environment.profiles.playerEngineTitle": "Vision réelle des joueurs",
+  "environment.profiles.playerEngineOn": "Moteur de scène activé ; les conditions individuelles et la compatibilité restent à vérifier.",
+  "environment.profiles.playerEngineSettings": "Configurer la vision de la scène",
+  "environment.profiles.playerOff": "Source de vision désactivée.",
+  "environment.profiles.playerUnassigned": "Vision joueur inactive : aucun joueur attribué.",
+  "environment.profiles.playerMasked": "Vision joueur inactive : token masqué.",
+  "environment.profiles.playerSceneOff": "Vision joueur inactive : moteur natif de scène non activé.",
+  "environment.profiles.playerFogMissing": "Vision joueur inactive : brouillard rempli requis.",
+  "environment.profiles.playerRangeMissing": "Vision joueur inactive : portée de vision finie requise.",
+  "environment.profiles.playerReady": "Source admissible ; vérifiez le statut du moteur sur le client joueur.",
+  "environment.profiles.previewState.requested": "Calcul de l’aperçu…",
+  "environment.profiles.previewState.rendered": "Objets locaux créés",
+  "environment.profiles.previewState.empty": "Aucun contour calculable (portée, grille ou cécité à vérifier).",
+  "environment.profiles.previewState.inactive": "Token retiré ou vision désactivée.",
+  "environment.profiles.previewState.error": "Impossible de créer l’aperçu. Vérifiez la scène et réessayez."
 }

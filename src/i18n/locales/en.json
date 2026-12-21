@@ -5219,5 +5219,22 @@
   "environment.profiles.rosterNothing": "No new compatible token to add.",
   "environment.profiles.rosterRemoved": "Token removed from vision.",
   "environment.profiles.rosterDisabledHelp": "This token's vision is disabled. Enable it from the list to use perception.",
-  "environment.nativeEngine.disabled": "Vision disabled"
+  "environment.nativeEngine.disabled": "Vision disabled",
+  "environment.profiles.rosterPreview": "GM preview",
+  "environment.profiles.rosterPreviewHelp": "Local diagnostic overlay: calculated outline and surface. Works for hidden and unassigned NPCs without revealing fog or changing player views.",
+  "environment.profiles.playerEngineTitle": "Actual player vision",
+  "environment.profiles.playerEngineOn": "Scene engine enabled; individual conditions and compatibility still need checking.",
+  "environment.profiles.playerEngineSettings": "Configure scene vision",
+  "environment.profiles.playerOff": "Vision source disabled.",
+  "environment.profiles.playerUnassigned": "Player vision inactive: no assigned player.",
+  "environment.profiles.playerMasked": "Player vision inactive: hidden token.",
+  "environment.profiles.playerSceneOff": "Player vision inactive: native scene engine not enabled.",
+  "environment.profiles.playerFogMissing": "Player vision inactive: filled fog required.",
+  "environment.profiles.playerRangeMissing": "Player vision inactive: finite sight range required.",
+  "environment.profiles.playerReady": "Eligible source; check the engine status on the player client.",
+  "environment.profiles.previewState.requested": "Calculating preview…",
+  "environment.profiles.previewState.rendered": "Local objects created",
+  "environment.profiles.previewState.empty": "No outline could be calculated (check range, grid or blindness).",
+  "environment.profiles.previewState.inactive": "Token removed or vision disabled.",
+  "environment.profiles.previewState.error": "Unable to create preview. Check the scene and retry."
 }

@@ -10,7 +10,7 @@ import {effectiveVisionProfile} from "./visionConditionModel";
 import {readVisionSnapshot} from "./visionProfileService";
 import {localFogSignature} from "./fogCompatibilityService";
 import {createContextExpiry} from "./contextAmbienceService";
-import {buildVisionPreview,buildVisionSurface,buildOcclusionOutline,reconcileVisionPreview,localVisionInput,previewRadius,parseVisionPreview,VISION_PREVIEW_KEY,VISION_PREVIEW_OWNER,type PreviewColor,type PreviewLine,type VisionSurface,type SurfaceColor,type PreviewPlanEntry} from "./visionPreviewModel";
+import {buildVisionPreview,buildVisionSurface,buildOcclusionOutline,reconcileVisionPreview,localVisionInput,previewRadius,parseVisionPreview,VISION_PREVIEW_KEY,VISION_PREVIEW_OWNER,VISION_PREVIEW_STATUS,gmPreviewEligible,type GmPreviewStatus,type PreviewColor,type PreviewLine,type VisionSurface,type SurfaceColor,type PreviewPlanEntry} from "./visionPreviewModel";
 const COLORS:Record<PreviewColor,string>= {occlusion:"#be8df2",field:"#489ee5",clear:"#38bc80",impaired:"#e6ad40",blocked:"#e25b61",unknown:"#9ca3af"};
 type Commands=Parameters<ReturnType<typeof buildPath>["commands"]>[0];
 const SURFACE_COLORS:Record<SurfaceColor,string>={bright:"#44ce8b",dim:"#318eac",dark:"#8372c6",grey:"#c6cbd3",impaired:"#e6ad40",unknown:"#9ca3af"};
@@ -47,9 +47,10 @@ export function setupVisionPreviewBackground(){
   let tagCounter=0;
   const sessionTag=crypto.randomUUID();
   const planTags=new Map<string,{signature:string;tag:string}>();
-  let epoch=0,signature="",localSeen="",roleSeen:string|undefined,playerSeen:string|undefined;
+  let epoch=0,signature="",localSeen="",previewSeen="",roleSeen:string|undefined,playerSeen:string|undefined;
   const request=()=>{try{return parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));}catch{return null;}};
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
+  const publish=(wanted:ReturnType<typeof parseVisionPreview>,state:GmPreviewStatus,count=0)=>{if(!wanted)return;try{const value=JSON.stringify({room:wanted.room,token:wanted.token,nonce:wanted.nonce,state,count});if(localStorage.getItem(VISION_PREVIEW_STATUS)!==value)localStorage.setItem(VISION_PREVIEW_STATUS,value);}catch{/* status only */}};
   const resetRequest=()=>clearRoomVisionRequest(VISION_PREVIEW_KEY,OBR.room.id);
   const clear=async(current:()=>boolean)=>{
    if(!current()||!await OBR.scene.isReady()||!current())return;
@@ -68,7 +69,7 @@ export function setupVisionPreviewBackground(){
     if(!current())return;
     const system=await readGameSystem();if(!current())return;
     const snapshot=await readVisionSnapshot(system,current);if(!current())return;
-    const observer=snapshot?.gm?snapshot.tokens.find(t=>t.id===wanted.token&&t.visible&&t.configured&&t.profile.enabled!==false):undefined;
+    const observer=snapshot?.gm?snapshot.tokens.find(t=>t.id===wanted.token&&gmPreviewEligible(t)):undefined;
     const data=snapshot?.gm?snapshot.scene:null;
     clearContextTimer();if(data?.contextExpiresAt&&data.contextExpiresAt>Date.now())contextTimer=setTimeout(()=>{if(request())queue.schedule();},Math.max(1,data.contextExpiresAt-Date.now()+15));
     const input=observer&&data?{system,profile:observer.profile,observer:observer.position,observerRotation:observer.rotation,observerConditions:observer.conditions,magicalDarkness:false,...data}:null;
@@ -84,7 +85,6 @@ export function setupVisionPreviewBackground(){
     for(const key of planTags.keys())if(!liveKeys.has(key))planTags.delete(key);
     const tagged=plans.map(p=>{let entry=planTags.get(p.key);if(!entry||entry.signature!==p.signature){entry={signature:p.signature,tag:sessionTag+"/"+String(++tagCounter)};planTags.set(p.key,entry);}return {...p,signature:entry.tag};});
     const next=JSON.stringify(tagged.map(({key,signature})=>[key,signature]));
-    if(next===signature){recovery.reset();return;}
     signature="";
     const items=await OBR.scene.local.getItems(visionPreviewOwned);
     if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
@@ -97,20 +97,20 @@ export function setupVisionPreviewBackground(){
     if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
     const add=new Set(delta.add),created=tagged.filter(p=>add.has(p.key)).map(p=>p.build(p.signature));
     if(created.length)await OBR.scene.local.addItems(created);
-    if(current()&&await OBR.player.getRole()==="GM"&&current()){signature=next;recovery.reset();}
+    if(current()&&await OBR.player.getRole()==="GM"&&current()){const actual=await OBR.scene.local.getItems(visionPreviewOwned);if(!current())return;const count=actual.filter(i=>tagged.some(p=>p.signature===(i.metadata[VISION_PREVIEW_OWNER] as {signature?:unknown}|undefined)?.signature)).length;signature=next;publish(wanted,!observer?"inactive":count?"rendered":"empty",count);recovery.reset();}
     else if(sameScene()&&created.length){await OBR.scene.local.deleteItems(created.map(i=>i.id));queue.schedule(true);}
-   }catch(error){signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;if(scope()){resetRequest();try{await clear(scope);}catch{/* retry */}if(scope())recovery.fail();}throw error;}
+   }catch(error){signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;if(scope()){if(current())publish(wanted,"error");try{await clear(scope);}catch{/* retry */}if(scope())recovery.fail();}throw error;}
   },error=>console.warn("[TGM vision preview]",error),120);
   const recovery=createRenderRecovery(()=>queue.schedule(true));
   watchVisionStop(()=>{resetRequest();signature="";recovery.reset();queue.schedule(true);});
   const expiry=createContextExpiry(()=>{if(request())queue.schedule();});
   const refresh=()=>{if(request())queue.schedule();};
-  const reset=()=>{recovery.reset();epoch++;signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;localSeen="";expiry.clear();clearContextTimer();planTags.clear();resetRequest();queue.schedule(true);};
+  const reset=()=>{recovery.reset();epoch++;signature="";surfaceKey="";surfaceCache={size:0,samples:[]};occlusionCache=null;localSeen="";previewSeen="";expiry.clear();clearContextTimer();planTags.clear();resetRequest();queue.schedule(true);};
   subscribeSceneReady(reset);
   subscribeSceneItems(refresh);
   subscribeSceneMetadata(meta=>{if(request()){expiry.update(meta);refresh();}});
   OBR.scene.grid.onChange(refresh);
-  OBR.scene.local.onChange(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;refresh();}if(!request()&&items.some(visionPreviewOwned))queue.schedule();});
+  OBR.scene.local.onChange(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;refresh();}const own=JSON.stringify(items.filter(visionPreviewOwned).map(i=>i.id).sort());if(own!==previewSeen){previewSeen=own;refresh();}if(!request()&&items.some(visionPreviewOwned))queue.schedule();});
   subscribePlayerChange(player=>{
    const changed=roleSeen!==undefined&&(roleSeen!==player.role||playerSeen!==player.id);
    roleSeen=player.role;playerSeen=player.id;

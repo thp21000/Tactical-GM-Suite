@@ -7,10 +7,11 @@ import {rayWallFraction,type LightWall,type LightPoint} from "./lightModel.ts";
 import {firstMagicalDarknessDistance} from "./zoneModel.ts";
 
 export const VISION_PREVIEW_KEY="fr.quentin.tactical-gm-suite/environment/visionPreview";
+export const VISION_PREVIEW_STATUS="fr.quentin.tactical-gm-suite/environment/visionPreviewStatus";
 export const VISION_PREVIEW_OWNER="fr.quentin.tactical-gm-suite/environment/localVisionPreview";
-export type VisionPreviewRequest={room:string;token:string;surface?:true;cells?:number};
+export type VisionPreviewRequest={room:string;token:string;surface?:true;cells?:number;nonce?:string};
 export function parseVisionPreview(raw:string|null):VisionPreviewRequest|null{
- try{const x=JSON.parse(raw??"null");return x&&typeof x.room==="string"&&x.room.length>0&&x.room.length<=128&&typeof x.token==="string"&&x.token.length>0&&x.token.length<=128&&(x.surface===undefined||x.surface===true)&&(x.cells===undefined||validPreviewCells(x.cells))?{room:x.room,token:x.token,...(x.surface===true?{surface:true as const}:{}),...(x.cells===undefined?{}:{cells:x.cells})}:null;}catch{return null;}
+ try{const x=JSON.parse(raw??"null");return x&&typeof x.room==="string"&&x.room.length>0&&x.room.length<=128&&typeof x.token==="string"&&x.token.length>0&&x.token.length<=128&&(x.surface===undefined||x.surface===true)&&(x.cells===undefined||validPreviewCells(x.cells))&&(x.nonce===undefined||typeof x.nonce==="string"&&x.nonce.length>0&&x.nonce.length<=128)?{room:x.room,token:x.token,...(x.surface===true?{surface:true as const}:{}),...(x.cells===undefined?{}:{cells:x.cells}),...(x.nonce===undefined?{}:{nonce:x.nonce})}:null;}catch{return null;}
 }
 export type PreviewColor="occlusion"|"field"|"clear"|"impaired"|"blocked"|"unknown";
 export type PreviewLine={color:PreviewColor;points:LightPoint[]};
@@ -23,7 +24,7 @@ export function previewRadius(profile:VisionProfile,grid:RangeGridInfo,cells?:nu
  return radius===undefined||!Number.isFinite(radius)||radius<=0?null:Math.min(radius,grid.dpi*(cells??PREVIEW_MAX_CELLS),100000);
 }
 export function fieldOutline(profile:VisionProfile,origin:LightPoint,rotation:number,grid:RangeGridInfo,cells?:number):PreviewLine|null{
- if(profile.blinded||!validDpi(grid.dpi)||![origin.x,origin.y].every(Number.isFinite))return null;
+ if(profile.enabled===false||profile.blinded||!validDpi(grid.dpi)||![origin.x,origin.y].every(Number.isFinite))return null;
  const field=profile.field,angle=field?.angle??360;
  if(angle<360&&!Number.isFinite(rotation))return null;
  const r=previewRadius(profile,grid,cells);if(r===null)return null;
@@ -49,6 +50,7 @@ export function localVisionInput(input:Input,radius:number):Input{
 export function buildVisionPreview(input:Input,observerId:string,targets:readonly VisionOverviewTarget[],cells?:number):PreviewLine[]{
  if(!validDpi(input.grid.dpi)||![input.observer.x,input.observer.y].every(Number.isFinite))return [];
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective;
+ if(source.enabled===false)return [];
  const outline=fieldOutline(source,input.observer,input.observerRotation??NaN,input.grid,cells);
  if(cells!==undefined&&!validPreviewCells(cells))return [];
  const max=Math.min(input.grid.dpi*(cells??PREVIEW_MAX_CELLS),100000);
@@ -74,7 +76,7 @@ export function buildVisionSurface(input:Input,cells?:number):VisionSurface{
  const empty={size:0,samples:[]};
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective;
  const radius=previewRadius(source,input.grid,cells);
- if(source.blinded||radius===null||![input.observer.x,input.observer.y].every(Number.isFinite))return empty;
+ if(source.enabled===false||source.blinded||radius===null||![input.observer.x,input.observer.y].every(Number.isFinite))return empty;
  if((source.field?.angle??360)<360&&!Number.isFinite(input.observerRotation))return empty;
  const local=localVisionInput(input,radius);
  const step=2*radius/SURFACE_SIDE,samples:SurfaceSample[]=[];
@@ -114,7 +116,7 @@ export function buildOcclusionOutline(input:Input,cells?:number):PreviewLine|nul
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],input.system).effective;
  const radius=previewRadius(source,input.grid,cells),origin=input.observer;
  const angle=source.field?.angle??360;
- if(source.blinded||radius===null||input.walls===null||![origin.x,origin.y].every(Number.isFinite)||angle<360&&!Number.isFinite(input.observerRotation))return null;
+ if(source.enabled===false||source.blinded||radius===null||input.walls===null||![origin.x,origin.y].every(Number.isFinite)||angle<360&&!Number.isFinite(input.observerRotation))return null;
  const direction=angle===360?0:(input.observerRotation??0)+(source.field?.offset??0);
  const start=(direction-angle/2)*Math.PI/180,span=angle*Math.PI/180;
  const n=Math.max(2,Math.ceil(OCCLUSION_BASE_RAYS*angle/360));
@@ -151,4 +153,17 @@ export function reconcileVisionPreview(existing:readonly ExistingPreviewEntry[],
   else remove.push(item.id);
  }
  return {remove,add:desired.filter(d=>!keep.has(d.key)).map(d=>d.key)};
+}
+
+export type GmPreviewCandidate={id:string;configured:boolean;profile:VisionProfile;visible?:boolean;hidden?:boolean;assignment?:{playerId?:string}};
+/** GM diagnostic overlays can originate from masked/unassigned tokens.
+ * Never use this predicate to grant player fog or private transport access. */
+export function gmPreviewEligible(token:GmPreviewCandidate){return token.configured&&token.profile.enabled!==false;}
+export function singleGmPreviewToken(tokens:readonly GmPreviewCandidate[]){
+ const active=tokens.filter(gmPreviewEligible);return active.length===1?active[0].id:"";
+}
+export type GmPreviewStatus="requested"|"rendered"|"empty"|"inactive"|"error";
+export function matchingGmPreviewStatus(raw:string|null,request:VisionPreviewRequest|null):{state:GmPreviewStatus;count:number}|null{
+ if(!request)return null;
+ try{const x=JSON.parse(raw??"null");if(!x||x.room!==request.room||x.token!==request.token||x.nonce!==request.nonce||!["requested","rendered","empty","inactive","error"].includes(x.state)||!Number.isInteger(x.count)||x.count<0||x.count>1000)return null;return {state:x.state,count:x.count};}catch{return null;}
 }

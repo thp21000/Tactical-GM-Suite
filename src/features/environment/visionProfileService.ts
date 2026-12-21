@@ -97,6 +97,6 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
  const compatibility=visionCompatibilityStatus(parseFogCompatibility(meta[FOG_COMPAT_KEY]),fogIndicators(items,local,filled),walls!==null);
  const architecture=parseArchitecture(meta[ARCHITECTURE_KEY]);
  const scene={solar:environment.solar,zones,weather:environment.weather,sightLimit:architecture?.sightLimit,sceneConcealment:architecture?.sceneConcealment,ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,zones),walls,grid:{dpi,rawScale:scale.raw}};
- return {gm:true as const,compatibility,tokens:tokens.map(t=>({...t,nativeSignal:nativeLightSignal(t.id,local)})),scene};
+ return {gm:true as const,compatibility,nativeSetup:{walls:architecture?.native===true,playerVision:architecture?.playerVision===true,filled},tokens:tokens.map(t=>({...t,nativeSignal:nativeLightSignal(t.id,local)})),scene};
 }
 export type VisionSnapshot=NonNullable<Awaited<ReturnType<typeof readVisionSnapshot>>>;

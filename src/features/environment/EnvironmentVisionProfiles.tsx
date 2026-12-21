@@ -25,11 +25,11 @@ import {sensesFor,defaultVision,newRegisteredVision,visionEnabled,parseVision,di
 import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,playerVisionCards,writeVisionProfile,registerVisionTokens,type VisionSnapshot} from "./visionProfileService";
 import {playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "./playerVisionModel";
-import {parseVisionPreview,VISION_PREVIEW_KEY,PREVIEW_MAX_CELLS,PREVIEW_DEFAULT_CELLS} from "./visionPreviewModel";
+import {parseVisionPreview,VISION_PREVIEW_KEY,VISION_PREVIEW_STATUS,matchingGmPreviewStatus,gmPreviewEligible,singleGmPreviewToken,type GmPreviewStatus,PREVIEW_MAX_CELLS,PREVIEW_DEFAULT_CELLS} from "./visionPreviewModel";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
 const VISION_EDITOR_TABS=["profile","perception","integration"] as const;
 const SENSE_ICONS={normal:Sun,lowLight:Eye,darkvision:Moon,greaterDarkvision:Stars} as const;
-export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:boolean;system:VisionSystem}){
+export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrReadyState;gm:boolean;system:VisionSystem;onOpenScene?:()=>void}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.profiles."+key);
  const ledger=useDetectionLedger(obr,gm,system),detection=ledger.records;
  const [editorTab,setEditorTab]=useState<typeof VISION_EDITOR_TABS[number]>("profile");
@@ -40,10 +40,12 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const [playerFocus,setPlayerFocus]=useState("");
  const [addId,setAddId]=useState("");
  const [previewToken,setPreviewToken]=useState(""),[previewSurface,setPreviewSurface]=useState(false),[previewCells,setPreviewCells]=useState<number|undefined>(undefined);
+ const [previewState,setPreviewState]=useState<{state:GmPreviewStatus;count:number}|null>(null);
+ const autoPreview=useRef(false);
  const epoch=useRef(0),editing=useRef<{id:string;profile:VisionProfile}|null>(null),refreshRef=useRef<()=>void>(()=>{});
  const roleRef=useRef(gm);roleRef.current=gm;
  useEffect(()=>{
-  setSnapshot(null);setPlayerFocus("");setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);setStatus("");
+  autoPreview.current=false;setSnapshot(null);setPlayerFocus("");setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);setStatus("");
   if(!obr.isAvailable||!obr.isReady)return;
   let playerIdentity="",cardSignature="";
   let live=true,rev=0,timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false;
@@ -64,7 +66,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
    catch{if(current()){setSnapshot(null);setStatus("error");}}
    finally{running=false;if(dirty&&live)refresh();}
   };
-  const reset=()=>{epoch.current++;rev++;playerIdentity="";cardSignature="";setPlayerFocus("");setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);refresh();};
+  const reset=()=>{autoPreview.current=false;epoch.current++;rev++;playerIdentity="";cardSignature="";setPlayerFocus("");setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);refresh();};
   let playerRole:string|undefined,playerId:string|undefined;
   let localSeen="";
   const offs=[OBR.scene.local.onChange(items=>{const sig=localFogSignature(items);if(sig!==localSeen){localSeen=sig;refresh();}}),subscribeSceneReady(reset),subscribeSceneMetadata(refresh),subscribeSceneItems(items=>{
@@ -77,10 +79,10 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   return()=>{live=false;epoch.current++;rev++;if(timer!==undefined)clearTimeout(timer);offs.forEach(off=>off());refreshRef.current=()=>{};};
  },[obr.isAvailable,obr.isReady,gm,system]);
  useEffect(()=>{
-  if(!gm||!obr.isAvailable||!obr.isReady){setPreviewToken("");setPreviewSurface(false);return;}
-  const sync=()=>{try{const p=parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));setPreviewToken(p?.room===OBR.room.id?p.token:"");setPreviewSurface(p?.room===OBR.room.id&&p.surface===true);setPreviewCells(p?.room===OBR.room.id?p.cells:undefined);}catch{setPreviewToken("");setPreviewSurface(false);}};
-  const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===VISION_PREVIEW_KEY)sync();};
-  window.addEventListener("storage",onStorage);const off=subscribeSceneReady(()=>{setPreviewToken("");setPreviewSurface(false);});sync();
+  if(!gm||!obr.isAvailable||!obr.isReady){setPreviewToken("");setPreviewSurface(false);setPreviewState(null);return;}
+  const sync=()=>{try{const p=parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));setPreviewToken(p?.room===OBR.room.id?p.token:"");setPreviewSurface(p?.room===OBR.room.id&&p.surface===true);setPreviewCells(p?.room===OBR.room.id?p.cells:undefined);setPreviewState(matchingGmPreviewStatus(localStorage.getItem(VISION_PREVIEW_STATUS),p?.room===OBR.room.id?p:null));}catch{setPreviewToken("");setPreviewSurface(false);}};
+  const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===VISION_PREVIEW_KEY||e.key===VISION_PREVIEW_STATUS)sync();};
+  window.addEventListener("storage",onStorage);const off=subscribeSceneReady(()=>{setPreviewToken("");setPreviewSurface(false);setPreviewState(null);});sync();
   return()=>{window.removeEventListener("storage",onStorage);off();};
  },[gm,obr.isAvailable,obr.isReady]);
  const scene=gm&&snapshot?.gm?snapshot.scene:null;
@@ -99,7 +101,14 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  useEffect(()=>{if(playerFocus&&snapshot&&!snapshot.gm&&!playerTokens.some(t=>t.id===playerFocus))setPlayerFocus("");},[playerFocus,snapshot,playerTokens]);
  const registered=tokens.filter(x=>x.configured),available=tokens.filter(x=>!x.configured);
  const source=registered.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
- const togglePreview=(id:string,surface=previewSurface,cells:number|null|undefined=previewCells)=>{if(!gm||!scene)return;try{if(id){localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id,...(surface?{surface:true}:{}),...(cells==null?{}:{cells})}));}else localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewToken(id);setPreviewSurface(!!id&&surface);setPreviewCells(id?cells??undefined:undefined);}catch{setStatus("error");}};
+ const togglePreview=(id:string,surface=true,cells:number|null|undefined=previewCells)=>{if(!gm||!scene)return;autoPreview.current=true;try{if(id){const nonce=crypto.randomUUID();localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id,nonce,...(surface?{surface:true}:{}),...(cells==null?{}:{cells})}));setPreviewState({state:"requested",count:0});}else{localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewState(null);}setPreviewToken(id);setPreviewSurface(!!id&&surface);setPreviewCells(id?cells??undefined:undefined);}catch{setStatus("error");}};
+ useEffect(()=>{
+  if(!gm||!scene||autoPreview.current)return;
+  try{const existing=parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));if(existing?.room===OBR.room.id&&registered.some(x=>x.id===existing.token&&gmPreviewEligible(x))){autoPreview.current=true;return;}}catch{/* explicit button remains available */}
+  const id=singleGmPreviewToken(registered);if(id)togglePreview(id,true,null);
+ },[gm,scene,registered]);
+ const setup=snapshot?.gm?snapshot.nativeSetup:null;
+ const nativeReason=(item:typeof tokens[number])=>!visionEnabled(item.profile)?"playerOff":!item.assignment?.playerId?"playerUnassigned":!item.visible||item.hidden?"playerMasked":!setup?.walls||!setup.playerVision?"playerSceneOff":setup.filled!==true?"playerFogMissing":!item.profile.field?.limit?"playerRangeMissing":"playerReady";
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
  const advice=source?smokeVisionAdvice(source.profile,source.conditions,system):null;
  const targetEffects=destination?visualConditions(system,destination.conditions):null;
@@ -119,7 +128,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
   setBusy(true);setStatus("");
   try{const next=remove?null:{...item.profile,enabled:!visionEnabled(item.profile)};const ok=await writeVisionProfile(item.id,system,item.profile,next,current,true);
-   if(current()){setStatus(ok?remove?"rosterRemoved":"saved":"error");if(ok){if(previewToken===item.id)togglePreview("");if(observer===item.id){if(remove){setObserver("");setDraft(null);editing.current=null;}else{const value=parseVision(next,system)!;setDraft(value);editing.current={id:item.id,profile:value};}}refreshRef.current();}}}
+   if(current()){setStatus(ok?remove?"rosterRemoved":"saved":"error");if(ok){if(!remove&&next&&visionEnabled(next))togglePreview(item.id,true,null);else if(previewToken===item.id)togglePreview("");if(observer===item.id){if(remove){setObserver("");setDraft(null);editing.current=null;}else{const value=parseVision(next,system)!;setDraft(value);editing.current={id:item.id,profile:value};}}refreshRef.current();}}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const save=async(reset=false)=>{
@@ -175,18 +184,18 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
       {!registered.length&&<p>{tr("rosterEmpty")}</p>}
      </div>
      {registered.map(item=><div key={item.id} className="env-item env-roster-row"><div className="env-roster-heading"><UserRound size={20}/><div><strong>{item.name}</strong><small>{t("environment.sense."+item.profile.sense)} · {item.assignment?.playerName??tr("rosterUnassigned")}{!item.visible||item.hidden?" · "+tr("rosterMasked"):""}</small></div></div>
-      <div className="env-roster-actions"><button type="button" aria-pressed={visionEnabled(item.profile)} disabled={busy} className={visionEnabled(item.profile)?"env-primary":""} onClick={()=>void changeRoster(item)}>{visionEnabled(item.profile)?<Eye size={16}/>:<EyeOff size={16}/>} {tr(visionEnabled(item.profile)?"rosterOn":"rosterOff")}</button><button type="button" disabled={busy} onClick={()=>selectObserver(item.id)}><Settings size={15}/>{tr("rosterSettings")}</button><button type="button" disabled={busy} title={tr("rosterRemove")} aria-label={tr("rosterRemove")+" "+item.name} onClick={()=>void changeRoster(item,true)}><Trash2 size={15}/></button></div>
+      <small>{tr(nativeReason(item))}</small><div className="env-roster-actions"><button type="button" aria-pressed={visionEnabled(item.profile)} disabled={busy} className={visionEnabled(item.profile)?"env-primary":""} onClick={()=>void changeRoster(item)}>{visionEnabled(item.profile)?<Eye size={16}/>:<EyeOff size={16}/>} {tr(visionEnabled(item.profile)?"rosterOn":"rosterOff")}</button><button type="button" disabled={busy} onClick={()=>selectObserver(item.id)}><Settings size={15}/>{tr("rosterSettings")}</button><button type="button" disabled={busy||!gmPreviewEligible(item)} aria-pressed={previewToken===item.id} onClick={()=>togglePreview(previewToken===item.id?"":item.id,true,null)}>{previewToken===item.id?<EyeOff size={15}/>:<Eye size={15}/>} {tr(previewToken===item.id?"previewStop":"rosterPreview")}</button><button type="button" disabled={busy} title={tr("rosterRemove")} aria-label={tr("rosterRemove")+" "+item.name} onClick={()=>void changeRoster(item,true)}><Trash2 size={15}/></button></div>
      </div>)}
-     <small>{tr("rosterHelp")}</small>
+     <small>{tr("rosterHelp")}</small><div className="env-item"><strong>{tr("playerEngineTitle")}</strong><small>{tr(setup?.walls&&setup.playerVision?"playerEngineOn":"playerSceneOff")}</small>{onOpenScene&&<button type="button" onClick={onOpenScene}><Settings size={14}/>{tr("playerEngineSettings")}</button>}</div>
     </div>}
-    {previewToken&&<div className="env-item"><p role="status">{tr("previewRequested")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><label><input type="checkbox" checked={previewSurface} onChange={e=>togglePreview(previewToken,e.target.checked)}/> {tr("previewSurface")}</label><label>{t("environment.comparison.previewRadius")} <select value={previewCells??""} onChange={e=>{const cells=e.target.value?Number(e.target.value):null;togglePreview(previewToken,previewSurface,cells);}}><option value="">{t("environment.comparison.autoRadius")}</option>{[3,6,9,PREVIEW_DEFAULT_CELLS,18,24,PREVIEW_MAX_CELLS].map(n=><option key={n} value={n}>{n} {t("environment.lights.grid")}</option>)}</select></label><small>{t("environment.comparison.previewRadiusHelp")}</small><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
+    {previewToken&&<div className="env-item"><p role="status">{tr("rosterPreview")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><p role="status">{tr("previewState."+(previewState?.state??"requested"))}{previewState?.state==="rendered"?" · "+previewState.count:""}</p><small>{tr("rosterPreviewHelp")}</small><label><input type="checkbox" checked={previewSurface} onChange={e=>togglePreview(previewToken,e.target.checked)}/> {tr("previewSurface")}</label><label>{t("environment.comparison.previewRadius")} <select value={previewCells??""} onChange={e=>{const cells=e.target.value?Number(e.target.value):null;togglePreview(previewToken,previewSurface,cells);}}><option value="">{t("environment.comparison.autoRadius")}</option>{[3,6,9,PREVIEW_DEFAULT_CELLS,18,24,PREVIEW_MAX_CELLS].map(n=><option key={n} value={n}>{n} {t("environment.lights.grid")}</option>)}</select></label><small>{t("environment.comparison.previewRadiusHelp")}</small><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
     {source&&draft&&<>
      <button type="button" disabled={busy} onClick={()=>selectObserver("")}><ArrowLeft size={15}/>{tr("rosterBack")}</button>
      <div className="env-character-card"><UserRound size={25} aria-hidden="true"/><div><strong>{source.name}</strong><small>{sourceEffects?t("environment.sense."+sourceEffects.effective.sense):t("environment.sense."+source.profile.sense)}</small></div></div>
      <small>{tr(visionEnabled(source.profile)?"rosterOn":"rosterOff")}</small>
      <EditorTabs items={VISION_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
      <EditorGroup show={editorTab==="profile"}>
-     <button type="button" disabled={busy||!source.visible||!visionEnabled(source.profile)} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
+     <button type="button" disabled={busy||!visionEnabled(source.profile)} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
      <EnvironmentDisclosure label={tr("previewLegend")}><p>{tr("previewHelp")}</p><p>{tr("previewColors")}</p><p>{tr("previewSurfaceHelp")}</p><p>{tr("previewSurfaceColors")}</p></EnvironmentDisclosure>
      {!source.configured&&<small>{tr("default")}</small>}
      <strong>{t("environment.sense")}</strong>
@@ -261,7 +270,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      {editorTab==="perception"&&!visionEnabled(source.profile)&&<p>{tr("rosterDisabledHelp")}</p>}
      <EditorGroup show={editorTab==="perception"&&visionEnabled(source.profile)}>
      <p>{t("environment.editor.savedPerception")}</p>
-     <button type="button" disabled={busy||!source.visible||!visionEnabled(source.profile)} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
+     <button type="button" disabled={busy||!visionEnabled(source.profile)} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
      <h3 className="env-subheading">{tr("overviewTitle")}</h3>
      <label><input type="checkbox" checked={showOverview} onChange={e=>setShowOverview(e.target.checked)}/> {tr("overviewToggle")}</label>
      {showOverview&&<p className="core-ws-muted">{tr("overviewHelp")}</p>}

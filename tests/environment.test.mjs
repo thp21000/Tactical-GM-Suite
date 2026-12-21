@@ -4302,3 +4302,18 @@ test("vision registration preserves legacy profiles and explicit disable is inde
  assert.deepEqual(planNativeObserver({observer,viewerId:"p",system:"PF2E",grid:{dpi:100,rawScale:"5ft"},ambient:"bright",mixedLight:false}),{ok:false,reason:"disabled"});
  assert.deepEqual(planPlayerSources([observer],"p","PF2E",{dpi:100,rawScale:"5ft"}),[]);
 });
+
+import {gmPreviewEligible,singleGmPreviewToken,matchingGmPreviewStatus} from "../src/features/environment/visionPreviewModel.ts";
+test("GM preview supports masked unassigned enrolled tokens without granting player visibility",()=>{
+ const token={id:"npc",configured:true,visible:false,hidden:true,profile:newRegisteredVision()};
+ assert.equal(gmPreviewEligible(token),true);
+ assert.equal(singleGmPreviewToken([token]),"npc");
+ assert.equal(singleGmPreviewToken([token,{...token,id:"second"}]),"");
+ assert.equal(singleGmPreviewToken([{...token,profile:{...token.profile,enabled:false}}]),"");
+ assert.equal(gmPreviewEligible({...token,configured:false}),false);
+ const request={room:"r",token:"npc",nonce:"test",surface:true};
+ assert.deepEqual(parseVisionPreview(JSON.stringify(request)),request);
+ assert.deepEqual(matchingGmPreviewStatus(JSON.stringify({...request,state:"rendered",count:2}),request),{state:"rendered",count:2});
+ assert.equal(matchingGmPreviewStatus(JSON.stringify({...request,nonce:"old",state:"rendered",count:2}),request),null);
+ assert.equal(matchingGmPreviewStatus(JSON.stringify({...request,state:"rendered",count:-1}),request),null);
+});
