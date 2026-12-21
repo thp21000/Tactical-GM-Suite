@@ -58,3 +58,17 @@ export function planDetectionArtMarkers(raw:unknown,origin:{x:number;y:number},d
  if(entries.length>MAX_DETECTION_MAP_MARKERS||entries.some(e=>![e.position.x,e.position.y].every(n=>Number.isFinite(n)&&Math.abs(n)<=1e9)))return null;
  return entries;
 }
+
+// A heartbeat contains no perception data, only ephemeral projection ownership.
+// An expired/missing heartbeat is a fail-closed signal for the independent sweeper.
+export const DETECTION_MAP_HEARTBEAT_PREFIX="fr.quentin.tactical-gm-suite/environment/detectionMapHeartbeat/";
+export const DETECTION_MAP_HEARTBEAT_MS=7000;
+export function detectionMapHeartbeatKey(room:string,connection:string){return DETECTION_MAP_HEARTBEAT_PREFIX+encodeURIComponent(room)+"/"+encodeURIComponent(connection);}
+export function detectionMapHeartbeatValid(raw:unknown,tag:unknown,room:string,connection:string,now=Date.now()){
+ if(!validDetectionMapLease(tag,room,connection,now)||!raw||typeof raw!=="object"||Array.isArray(raw))return false;
+ const t=tag as Record<string,unknown>,h=raw as Record<string,unknown>;
+ return Object.keys(h).length===3&&h.session===t.session&&h.expires===t.expires&&typeof h.until==="number"&&Number.isSafeInteger(h.until)&&h.until>now&&h.until<=now+DETECTION_MAP_HEARTBEAT_MS&&h.until<=Number(t.expires);
+}
+export function detectionMapCleanupIds(items:readonly {id:string;type:string;metadata:Record<string,unknown>}[],scope:{room:string;connection:string;role:string;enabled:boolean;force:boolean},heartbeat:unknown,now=Date.now()){
+ return items.filter(i=>detectionMapOwned(i)&&(scope.force||scope.role!=="PLAYER"||!scope.enabled||!detectionMapHeartbeatValid(heartbeat,i.metadata[DETECTION_MAP_OWNER],scope.room,scope.connection,now))).map(i=>i.id);
+}

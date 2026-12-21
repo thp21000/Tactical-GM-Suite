@@ -11,7 +11,7 @@ const eligible=(item:Item|undefined):item is Item=>!!item&&isSupportedTacticalTo
 export async function transportIdentity(c:DetectionContext,role:"GM"|"PLAYER",current:()=>boolean){
  if(!current()||!parseDetectionContext(c)||!OBR.isAvailable||!OBR.isReady||OBR.room.id!==c.room||!await OBR.scene.isReady()||await OBR.player.getRole()!==role||await readGameSystem()!==c.system||!current())throw Error("transportScope");
  const connection=await OBR.player.getConnectionId(),self=await OBR.player.getId();
- if(connection!==(role==="GM"?c.gmConnection:c.playerConnection)||!current())throw Error("transportConnection");
+ if(connection!==(role==="GM"?c.gmConnection:c.playerConnection)||!current()||!parseDetectionContext(c)||OBR.room.id!==c.room)throw Error("transportConnection");
  return {connection,self};
 }
 export async function validateRequest(request:DetectionRequest,sender:string,current:()=>boolean){

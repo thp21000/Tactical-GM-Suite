@@ -2,7 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useEffect,useRef,useState} from "react";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
-import {subscribeSceneReady,subscribeSceneItems,subscribePlayerChange,subscribeRoomMetadata} from "../../core/obr/sdkEvents";
+import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange,subscribeRoomMetadata} from "../../core/obr/sdkEvents";
 import {EnvironmentDetectionMap} from "./EnvironmentDetectionMap";
 import {EnvironmentDetectionMarkers} from "./EnvironmentDetectionMarkers";
 import {detectionBriefForObserver} from "./detectionMarkerModel";
@@ -22,7 +22,7 @@ export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:Ob
  const actions=useRef<Actions|null>(null);
  const [approved,setApproved]=useState<string[]>([]),[shareArt,setShareArt]=useState(false);
  useEffect(()=>{
-  if(!enabled||!obr.isAvailable||!obr.isReady){setPending(null);setBrief(null);setBusy(false);setStatus("");setGms([]);return;}
+  if(!enabled||!obr.isAvailable||!obr.isReady){setPending(null);setApproved([]);setShareArt(false);setBrief(null);setBusy(false);setStatus("");setGms([]);return;}
   let live=true,epoch=0,working=false,queued:Pending|null=null,waiting:{context:DetectionContext;key:DetectionKeyPair}|null=null,expiry:ReturnType<typeof setTimeout>|undefined,partySignature="",selfSignature="";
   const replay=new DetectionReplayWindow();
   const room=OBR.room.id;
@@ -42,9 +42,12 @@ export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:Ob
     if(!check()||!parseDetectionContext(context))throw Error("scope");
     waiting={context,key};arm(context);
     const packet:DetectionRequest={v:1,kind:"request",context,publicKey:key.publicKey};
-    await OBR.broadcast.sendMessage(DETECTION_TRANSPORT_CHANNEL,packet,{destination:"REMOTE"});
+    // The response can arrive before sendMessage resolves. Release the send
+    // lock before dispatch; the pending nonce remains the single-use gate.
+    working=false;setBusy(false);
+    try{await OBR.broadcast.sendMessage(DETECTION_TRANSPORT_CHANNEL,packet,{destination:"REMOTE"});}
+    catch{if(check()&&waiting?.context.request===context.request)fail(ticket);}
    }catch{fail(ticket);}
-   finally{if(check()){working=false;setBusy(false);}}
   };
   const approve=async(ids:readonly string[],art:boolean)=>{
    if(!gm||working||!queued)return;
@@ -86,21 +89,25 @@ export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:Ob
    subscribeSceneReady(()=>clear("changed")),
    subscribeSceneItems(()=>{if(working||queued||waiting||expiry!==undefined)clear("changed");}),
    subscribeRoomMetadata(()=>{if(working||queued||waiting||expiry!==undefined)clear("changed");}),
+   subscribeSceneMetadata(()=>{if(working||queued||waiting||expiry!==undefined)clear("changed");}),
    OBR.scene.grid.onChange(()=>{if(working||queued||waiting||expiry!==undefined)clear("changed");}),
    subscribePlayerChange(p=>{const s=JSON.stringify([p.id,p.connectionId,p.role]);if(selfSignature&&s!==selfSignature)clear("changed");selfSignature=s;}),
    OBR.party.onChange(players=>{const s=JSON.stringify(players.map(p=>[p.id,p.connectionId,p.role,p.name]).sort());if(partySignature&&s!==partySignature)clear("changed");partySignature=s;setGms(players.filter(p=>p.role==="GM").map(p=>({id:p.connectionId,name:p.name})));})
   ];
   const storage=(e:StorageEvent)=>{if(gm&&(e.key===DETECTION_SIGNAL||e.key===null)&&(queued||working))clear("changed");};
   window.addEventListener("storage",storage);
+  const hide=()=>{if(document.visibilityState==="hidden"){clear("changed");setEnabled(false);}};
+  document.addEventListener("visibilitychange",hide);
+  window.addEventListener("pagehide",hide);
   void refreshParty();
   void Promise.all([OBR.player.getId(),OBR.player.getConnectionId(),OBR.player.getRole()]).then(([id,connection,role])=>{if(live)selfSignature=JSON.stringify([id,connection,role]);}).catch(()=>{if(live)clear("failed");});
-  return()=>{live=false;epoch++;queued=null;waiting=null;if(expiry!==undefined)clearTimeout(expiry);actions.current=null;offs.forEach(off=>off());window.removeEventListener("storage",storage);};
+  return()=>{live=false;epoch++;queued=null;waiting=null;if(expiry!==undefined)clearTimeout(expiry);actions.current=null;offs.forEach(off=>off());window.removeEventListener("storage",storage);document.removeEventListener("visibilitychange",hide);window.removeEventListener("pagehide",hide);};
  },[enabled,gm,system,obr.isAvailable,obr.isReady]);
  const own=characters.some(c=>c.id===observer),target=gms.some(c=>c.id===recipient);
  const selectedObserver=own?observer:characters.length===1?characters[0].id:"",selectedGM=target?recipient:gms.length===1?gms[0].id:"";
- const shown=enabled&&!gm&&obr.isAvailable&&obr.isReady?detectionBriefForObserver(brief,selectedObserver,characters):null;
+ const shown=enabled&&!gm&&obr.isAvailable&&obr.isReady&&brief?.context.gmConnection===selectedGM?detectionBriefForObserver(brief,selectedObserver,characters):null;
  return <section className="env-item">
-  <EnvironmentDisclosure label={tr("title")}>
+  <EnvironmentDisclosure label={tr("title")} onOpenChange={open=>{if(!open){actions.current?.cancel();setEnabled(false);}}}>
    <small>{tr("help")}</small>
    <label><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>{tr("enable")}</label>
    {enabled&&<>

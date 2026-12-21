@@ -4250,3 +4250,37 @@ test("artwork is explicitly approved for observed creatures only and strictly pr
  assert.equal(JSON.stringify(sealed).includes(art.url),false);
  assert.deepEqual(await openDetectionBrief(sealed,ctx,key.privateKey,now),projected);
 });
+
+import {detectionMapHeartbeatValid,detectionMapCleanupIds,DETECTION_MAP_HEARTBEAT_MS} from "../src/features/environment/detectionMarkerModel.ts";
+test("projection cleanup fails closed on missing heartbeat, stale scope or expiry without touching foreign items",()=>{
+ const now=10000,tag={v:1,room:"r",connection:"p1",session:"a".repeat(36),expires:now+60000};
+ const beat={session:tag.session,expires:tag.expires,until:now+DETECTION_MAP_HEARTBEAT_MS};
+ const own={id:"local-image",type:"IMAGE",metadata:{[DETECTION_MAP_OWNER]:tag}};
+ const foreign={id:"foreign-path",type:"PATH",metadata:{"other/owner":true}};
+ const other={id:"native-light",type:"LIGHT",metadata:{[DETECTION_MAP_OWNER]:tag}};
+ const scope={room:"r",connection:"p1",role:"PLAYER",enabled:true,force:false};
+ assert.equal(detectionMapHeartbeatValid(beat,tag,"r","p1",now),true);
+ assert.equal(detectionMapHeartbeatValid({...beat,until:now+7001},tag,"r","p1",now),false);
+ assert.deepEqual(detectionMapCleanupIds([own,foreign,other],scope,beat,now),[]);
+ for(const invalid of [null,{...beat,session:"wrong"},{...beat,until:now},{...beat,expires:tag.expires+1}])assert.deepEqual(detectionMapCleanupIds([own,foreign,other],scope,invalid,now),["local-image"]);
+ for(const change of [{connection:"p2"},{room:"other"},{role:"GM"},{enabled:false},{force:true}])assert.deepEqual(detectionMapCleanupIds([own,foreign,other],{...scope,...change},beat,now),["local-image"]);
+ assert.deepEqual(detectionMapCleanupIds([own,foreign,other],scope,beat,now+7000),["local-image"]);
+});
+test("simulated two-player confidential perception delivery with different rulings",async()=>{
+ const now=Date.now(),party=[{id:"gm",connectionId:"gm-tab",role:"GM"},{id:"u1",connectionId:"p1",role:"PLAYER"},{id:"u2",connectionId:"p2",role:"PLAYER"}];
+ const targets=[{id:"a",name:"A",visible:true,position:{x:0,y:0}},{id:"b",name:"B",visible:true,position:{x:0,y:100}},{id:"secret",name:"secret dragon",visible:false,position:{x:200,y:200}}];
+ const records=[{observerId:"a",targetId:"secret",state:"observed"},{observerId:"b",targetId:"secret",state:"hidden"}];
+ const a=await createDetectionKeyPair(),b=await createDetectionKeyPair();
+ const c1={room:"r",gmConnection:"gm-tab",playerConnection:"p1",observer:"a",system:"PF2E",request:newDetectionRequestId(),issued:now},c2={...c1,playerConnection:"p2",observer:"b",request:newDetectionRequestId()};
+ assert.equal(authorizeDetectionRequest(c1,"p1","r","gm-tab",party,"u1",true),true);
+ assert.equal(authorizeDetectionRequest(c1,"p2","r","gm-tab",party,"u1",true),false);
+ const p1=buildDetectionBrief(projectApprovedDetection(records,"a",targets,maskedDetectionCandidates(records,"a",targets)),targets[0].position,100);
+ const p2=buildDetectionBrief(projectApprovedDetection(records,"b",targets,maskedDetectionCandidates(records,"b",targets)),targets[1].position,100);
+ const e1=await sealDetectionBrief(p1,a.publicKey,c1,now),e2=await sealDetectionBrief(p2,b.publicKey,c2,now);
+ assert.deepEqual(await openDetectionBrief(e1,c1,a.privateKey,now),p1);
+ assert.deepEqual(await openDetectionBrief(e2,c2,b.privateKey,now),p2);
+ assert.equal(await openDetectionBrief(e1,c1,b.privateKey,now),null);
+ assert.equal(await openDetectionBrief(e2,c2,a.privateKey,now),null);
+ assert.equal(JSON.stringify(p2).includes("secret dragon"),false);
+ assert.equal(targets[2].visible,false);
+});

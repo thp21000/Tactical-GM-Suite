@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import {useI18n} from "../../i18n";
-import {removeDetectionMapSession,showDetectionMapMarkers} from "./detectionMapService";
+import {removeDetectionMapSession,showDetectionMapMarkers,touchDetectionMapHeartbeat,releaseDetectionMapHeartbeat} from "./detectionMapService";
 import type {DetectionContext} from "./detectionTransportModel";
 import type {DetectionBrief} from "./creatureDetectionModel";
 export function EnvironmentDetectionMap({context,brief}:{context:DetectionContext;brief:DetectionBrief}){
@@ -11,10 +11,13 @@ export function EnvironmentDetectionMap({context,brief}:{context:DetectionContex
   if(!enabled&&!identified&&!art)return;
   let live=true;
   const session=crypto.randomUUID();
-  const dispose=()=>{live=false;void removeDetectionMapSession(context.room,session);};
+  let heartbeat:ReturnType<typeof setInterval>|undefined;
+  const dispose=()=>{live=false;if(heartbeat!==undefined)clearInterval(heartbeat);releaseDetectionMapHeartbeat(context,session);void removeDetectionMapSession(context.room,session);};
+  if(!touchDetectionMapHeartbeat(context,session)){setStatus("mapFailed");return;}
+  heartbeat=setInterval(()=>{if(!touchDetectionMapHeartbeat(context,session)){dispose();setStatus("mapFailed");}},2000);
   window.addEventListener("pagehide",dispose);
   setStatus("mapLoading");
-  void showDetectionMapMarkers(context,brief,session,()=>live,enabled,identified,art).then(n=>{if(live)setStatus(n===null?"mapFailed":"mapReady");}).catch(()=>{if(live)setStatus("mapFailed");});
+  void showDetectionMapMarkers(context,brief,session,()=>live,enabled,identified,art).then(n=>{if(live){setStatus(n===null?"mapFailed":"mapReady");if(n===null)dispose();}}).catch(()=>{if(live){setStatus("mapFailed");dispose();}});
   return()=>{window.removeEventListener("pagehide",dispose);dispose();};
  },[enabled,identified,art,context,brief]);
  if(!count&&!known)return null;
