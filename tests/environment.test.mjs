@@ -4317,3 +4317,28 @@ test("GM preview supports masked unassigned enrolled tokens without granting pla
  assert.equal(matchingGmPreviewStatus(JSON.stringify({...request,nonce:"old",state:"rendered",count:2}),request),null);
  assert.equal(matchingGmPreviewStatus(JSON.stringify({...request,state:"rendered",count:-1}),request),null);
 });
+
+import {gmVisionObservers,gmVisionPlans} from "../src/features/environment/nativePlayerVisionModel.ts";
+test("native GM rendering uses actual local sources without exposing masked or unassigned observers to players",()=>{
+ const gate={enabled:true,role:"GM",allowGM:true,state:{v:1,native:true,playerVision:true,paths:[]},paused:false,filled:true,external:false,meta:{},shared:[],local:[],ambient:"bright",mixed:false};
+ assert.equal(nativePlayerGate(gate),"active");
+ assert.equal(nativePlayerGate({...gate,allowGM:false}),"gm");
+ assert.equal(nativePlayerGate({...gate,filled:false}),"fog");
+ assert.equal(nativePlayerGate({...gate,meta:{"com.battle-system.smoke/config":true}}),"provider");
+ const o={id:"npc",visible:false,hidden:true,configured:true,position:{x:50,y:60},rotation:350,profile:{...newRegisteredVision(),field:{angle:90,offset:20,limit:{value:6,unit:"grid"}}},conditions:[]};
+ const off={...o,id:"disabled",profile:{...o.profile,enabled:false}},player={...o,id:"pc",visible:true,hidden:false,assignment:{playerId:"p1"}};
+ const grid={dpi:100,rawScale:"5 ft"};
+ const raw=[o,off,player];
+ const projected=gmVisionObservers(raw,"gm");
+ assert.deepEqual(projected.map(x=>x.id),["npc","pc"]);
+ const plans=gmVisionPlans(planPlayerSources(projected,"gm","PF2E",grid));
+ assert.equal(plans.length,2);
+ const npc=plans.find(p=>p.tokenId==="npc");
+ assert.equal(npc.lightType,"PRIMARY");assert.equal(npc.fixed,true);assert.equal(npc.radius,600);assert.equal(npc.angle,90);assert.equal(npc.rotation,10);
+ assert.deepEqual(planPlayerSources(raw,"p1","PF2E",grid).map(p=>p.tokenId),["pc"]);
+ assert.deepEqual(planPlayerSources(raw,"p2","PF2E",grid),[]);
+ assert.equal(o.visible,false);assert.equal(o.assignment,undefined);
+ const moved=gmVisionPlans(planPlayerSources(gmVisionObservers([{...o,position:{x:80,y:60}}],"gm"),"gm","PF2E",grid))[0];
+ assert.notEqual(moved.signature,npc.signature);
+ assert.deepEqual(planPlayerSources(projected,"gm","PF2E",grid,"individual","dark"),[]);
+});

@@ -19,7 +19,7 @@ import {VISION_AMBIENT_KEY,parseVision,visionProfileKey} from "./visionProfileMo
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
-import {nativePlayerGate,planPlayerSources,reconcilePlayerLights,type NativePlayerState} from "./nativePlayerVisionModel";
+import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,reconcilePlayerLights,type NativePlayerState} from "./nativePlayerVisionModel";
 import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,nativePlayerLightOwned,NATIVE_EMITTER_OWNER,NATIVE_GREY_OWNER,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
 import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
 import {createRenderQueue,createRenderRecovery,createRenderDeadline} from "./environmentRenderQueue";
@@ -46,13 +46,16 @@ export function setupNativePlayerVisionBackground(){
     // Auto-following map geometry can lag the actual map transform. Do not
     // reveal from an unverified moving mask.
     const unsupportedZone=zones.zones.some(z=>z.mapAnchor?.auto);
-    const status=nativePlayerGate({enabled:enabled(),role,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone||!state?.nativeLighting&&lightState.lights.some(l=>l.enabled&&l.intensity>0&&!l.decorative)});
+    const gm=role==="GM";
+    const status=nativePlayerGate({enabled:enabled(),role,allowGM:true,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone||!state?.nativeLighting&&lightState.lights.some(l=>l.enabled&&l.intensity>0&&!l.decorative)});
     if(status!=="active"){await clean(current);if(current())publish(status);recovery.reset();return;}
-    const observers=shared.filter(isSupportedTacticalTokenItem).flatMap(i=>{
+    const rawObservers=shared.filter(isSupportedTacticalTokenItem).flatMap(i=>{
      const assignment=readTokenPlayerAssignment(i),profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
-     if(!profile||!assignment?.playerId)return [];
+     if(!profile||(!gm&&!assignment?.playerId))return [];
      return [{id:i.id,visible:i.visible,configured:true,assignment,profile,conditions:(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId})),position:i.position,rotation:i.rotation,hidden:stat?.isHiddenFromPlayers===true}];
     });
+    const observers=gm?gmVisionObservers(rawObservers,self):rawObservers;
+    const viewerCurrent=async()=>enabled()&&current()&&await OBR.player.getRole()===role&&await OBR.player.getId()===self&&current();
     const grid={dpi,rawScale:scale.raw};
     const emitters=state?.nativeLighting?planNativeEmitters(lightState,observers.map(o=>({id:o.id,position:o.position,rotation:o.rotation,visible:o.visible&&!o.hidden,elevation:o.profile.elevation})),grid):[];
     const sharing=state?.sharing??"individual";
@@ -61,29 +64,30 @@ export function setupNativePlayerVisionBackground(){
     const zonePlans=zoned&&state?planZoneVision({bright:planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit),dim:dimPlans(),dark:planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit),magic:planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit)},zones,ambient??"dark",state,magicalDarkness):[];
     const basePlans=zoned?zonePlans:planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit);
     const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
-    trackPositions=zoned||usePatches;
+    trackPositions=gm||zoned||usePatches;
     const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?(o,l,p,r)=>zoneEmitterLimit(zones,o,l,p,r):undefined):[];
-    const plans=[...basePlans,...patches],delta=reconcilePlayerLights(local,plans);
+    const plans=gm?gmVisionPlans([...basePlans,...patches]):[...basePlans,...patches],delta=reconcilePlayerLights(local,plans);
     const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
     // Secondary lighting is experimental in uniform bright/dim scenes only.
     const secondary=reconcileNativeEmitters(local,plans.length&&ambient!=="dark"&&!zoned&&!sightLimit?emitters:[]);
+    if(!await viewerCurrent())return;
     if(secondary.remove.length&&current())await OBR.scene.local.deleteItems(secondary.remove);
     if(!current())return;
     if(delta.remove.length&&current())await OBR.scene.local.deleteItems(delta.remove);
     if(!current())return;
     if(grey.remove.length)await OBR.scene.local.deleteItems(grey.remove);
     if(!current())return;
-    if(appearance&&grey.add){await OBR.scene.local.addItems([buildEffect().name("TGM native night vision").effectType("VIEWPORT").sksl(appearance.shader).uniforms(appearance.uniforms).layer("POST_PROCESS").blendMode("SATURATION").locked(true).disableHit(true).metadata({[NATIVE_GREY_OWNER]:true}).build()]);if(!current()){if(same())await clean(same);return;}}
-    if(appearance&&grey.update&&current()){await OBR.scene.local.updateItems([grey.update],items=>{for(const item of items)if(isEffect(item)&&nativeGreyOwned(item))item.uniforms=appearance.uniforms;});if(!current()){if(same())await clean(same);return;}}
+    if(appearance&&grey.add){if(!await viewerCurrent())return;await OBR.scene.local.addItems([buildEffect().name("TGM native night vision").effectType("VIEWPORT").sksl(appearance.shader).uniforms(appearance.uniforms).layer("POST_PROCESS").blendMode("SATURATION").locked(true).disableHit(true).metadata({[NATIVE_GREY_OWNER]:true}).build()]);if(!current()){if(same())await clean(same);return;}}
+    if(appearance&&grey.update&&current()){if(!await viewerCurrent())return;await OBR.scene.local.updateItems([grey.update],items=>{for(const item of items)if(isEffect(item)&&nativeGreyOwned(item))item.uniforms=appearance.uniforms;});if(!current()){if(same())await clean(same);return;}}
     if(delta.add.length){
-     // No shared light or fog writes. Recheck role and scene epoch after async reads.
-     if(!enabled()||await OBR.player.getRole()!=="PLAYER"||await OBR.player.getId()!==self||!current())return;
-     const created=delta.add.map(p=>{const builder=buildLight().name(p.fixed?"TGM lit area":"TGM player vision").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType(p.lightType).zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PLAYER_OWNER]:p.signature});if(!p.fixed)builder.attachedTo(p.tokenId).disableAttachmentBehavior(["SCALE","COPY"]);return builder.build();});
+     // Local GM or player sources only. Recheck role and scene epoch after async reads.
+     if(!await viewerCurrent())return;
+     const created=delta.add.map(p=>{const builder=buildLight().name(gm?"TGM GM vision":p.fixed?"TGM lit area":"TGM player vision").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType(p.lightType).zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PLAYER_OWNER]:p.signature});if(!p.fixed)builder.attachedTo(p.tokenId).disableAttachmentBehavior(["SCALE","COPY"]);return builder.build();});
      if(!current())return;await OBR.scene.local.addItems(created);
      if(!current()||!enabled()){if(same())await clean(same);return;}
     }
     if(secondary.add.length&&current()){
-     if(!enabled()||await OBR.player.getRole()!=="PLAYER"||await OBR.player.getId()!==self||!current())return;
+     if(!await viewerCurrent())return;
      const created=secondary.add.map(p=>{const builder=buildLight().name("TGM native secondary light").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType("SECONDARY").zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_EMITTER_OWNER]:p.signature});if(p.tokenId)builder.attachedTo(p.tokenId).disableAttachmentBehavior(["SCALE","COPY"]);return builder.build();});
      if(!current())return;await OBR.scene.local.addItems(created);if(!current()||!enabled()){if(same())await clean(same);return;}
     }

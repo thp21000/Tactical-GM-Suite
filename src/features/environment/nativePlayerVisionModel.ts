@@ -12,9 +12,9 @@ export const NATIVE_MAX_OBSERVERS=8,NATIVE_MAX_CELLS=12;
 export type NativePlayerState="off"|"gm"|"fog"|"provider"|"walls"|"ambient"|"mixed"|"noSources"|"active"|"error";
 export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true;band?:"bright"|"dim"};
 export type NativePlayerItem=NativeWallObserved&{attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
-export function nativePlayerGate(input:{enabled:boolean;role:string;state:ArchitectureScene|null;paused:boolean;filled:boolean|null;external:boolean;meta:Record<string,unknown>;shared:readonly NativePlayerItem[];local:readonly NativePlayerItem[]|null;bright?:boolean;ambient?:LightLevel|null;mixed:boolean}):NativePlayerState{
+export function nativePlayerGate(input:{enabled:boolean;role:string;allowGM?:boolean;state:ArchitectureScene|null;paused:boolean;filled:boolean|null;external:boolean;meta:Record<string,unknown>;shared:readonly NativePlayerItem[];local:readonly NativePlayerItem[]|null;bright?:boolean;ambient?:LightLevel|null;mixed:boolean}):NativePlayerState{
  if(!input.enabled||!input.state?.native||!input.state.playerVision||input.paused)return "off";
- if(input.role!=="PLAYER")return "gm";
+ if(input.role!=="PLAYER"&&!(input.role==="GM"&&input.allowGM===true))return "gm";
  if(input.filled!==true)return "fog";
  if(nativeArchitectureGate(input)!=="active"||input.local===null)return "provider";
  if(JSON.parse(providerFingerprint(input.meta)).some((k:string)=>k.startsWith(SPECTRE_PREFIX))||[...input.shared,...input.local].some(i=>Object.keys(i.metadata).some(k=>k.startsWith(SPECTRE_PREFIX))||i.type==="LIGHT"&&!nativePlayerLightOwned(i)||i.layer==="FOG"&&i.type!=="WALL"&&!nativePlayerLightOwned(i)))return "provider";
@@ -65,4 +65,16 @@ export function reconcileNativeGrey(items:readonly GreyItem[],plans:readonly Nat
  const needed=plans.length>0&&plans.every(p=>p.render==="grey"),owned=items.filter(nativeGreyOwned);
  const keep=needed?owned.find(i=>i.visible===true&&i.layer==="POST_PROCESS"&&i.effectType==="VIEWPORT"&&i.blendMode==="SATURATION"&&i.sksl===NATIVE_GREY_SHADER):undefined;
  return {add:needed&&!keep,remove:owned.filter(i=>i.id!==keep?.id).map(i=>i.id)};
+}
+
+// Only invoked after the local SDK role is verified GM. Never persist these
+// observer projections or use them in player authorization/transport.
+export function gmVisionObservers(observers:readonly NativeObserver[],gmId:string):NativeObserver[]{
+ if(!gmId)return [];
+ return observers.filter(o=>o.configured&&o.profile.enabled!==false).map(o=>({...o,visible:true,hidden:false,assignment:{playerId:gmId}}));
+}
+// Detached GM-only lights also work for masked tokens. Include transform in
+// the reconciliation key and update on motion, not on shared token visibility.
+export function gmVisionPlans(plans:readonly NativePlayerPlan[]):NativePlayerPlan[]{
+ return plans.map(p=>p.fixed?p:{...p,fixed:true,signature:JSON.stringify(["gm",p.signature,p.position.x,p.position.y,p.rotation])});
 }

@@ -25,7 +25,7 @@ import {sensesFor,defaultVision,newRegisteredVision,visionEnabled,parseVision,di
 import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,playerVisionCards,writeVisionProfile,registerVisionTokens,type VisionSnapshot} from "./visionProfileService";
 import {playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "./playerVisionModel";
-import {parseVisionPreview,VISION_PREVIEW_KEY,VISION_PREVIEW_STATUS,matchingGmPreviewStatus,gmPreviewEligible,singleGmPreviewToken,type GmPreviewStatus,PREVIEW_MAX_CELLS,PREVIEW_DEFAULT_CELLS} from "./visionPreviewModel";
+import {parseVisionPreview,VISION_PREVIEW_KEY,VISION_PREVIEW_STATUS,matchingGmPreviewStatus,gmPreviewEligible,type GmPreviewStatus,PREVIEW_MAX_CELLS,PREVIEW_DEFAULT_CELLS} from "./visionPreviewModel";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
 const VISION_EDITOR_TABS=["profile","perception","integration"] as const;
 const SENSE_ICONS={normal:Sun,lowLight:Eye,darkvision:Moon,greaterDarkvision:Stars} as const;
@@ -102,11 +102,7 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
  const registered=tokens.filter(x=>x.configured),available=tokens.filter(x=>!x.configured);
  const source=registered.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
  const togglePreview=(id:string,surface=true,cells:number|null|undefined=previewCells)=>{if(!gm||!scene)return;autoPreview.current=true;try{if(id){const nonce=crypto.randomUUID();localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id,nonce,...(surface?{surface:true}:{}),...(cells==null?{}:{cells})}));setPreviewState({state:"requested",count:0});}else{localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewState(null);}setPreviewToken(id);setPreviewSurface(!!id&&surface);setPreviewCells(id?cells??undefined:undefined);}catch{setStatus("error");}};
- useEffect(()=>{
-  if(!gm||!scene||autoPreview.current)return;
-  try{const existing=parseVisionPreview(localStorage.getItem(VISION_PREVIEW_KEY));if(existing?.room===OBR.room.id&&registered.some(x=>x.id===existing.token&&gmPreviewEligible(x))){autoPreview.current=true;return;}}catch{/* explicit button remains available */}
-  const id=singleGmPreviewToken(registered);if(id)togglePreview(id,true,null);
- },[gm,scene,registered]);
+
  const setup=snapshot?.gm?snapshot.nativeSetup:null;
  const nativeReason=(item:typeof tokens[number])=>!visionEnabled(item.profile)?"playerOff":!item.assignment?.playerId?"playerUnassigned":!item.visible||item.hidden?"playerMasked":!setup?.walls||!setup.playerVision?"playerSceneOff":setup.filled!==true?"playerFogMissing":!item.profile.field?.limit?"playerRangeMissing":"playerReady";
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
@@ -128,7 +124,7 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
   const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
   setBusy(true);setStatus("");
   try{const next=remove?null:{...item.profile,enabled:!visionEnabled(item.profile)};const ok=await writeVisionProfile(item.id,system,item.profile,next,current,true);
-   if(current()){setStatus(ok?remove?"rosterRemoved":"saved":"error");if(ok){if(!remove&&next&&visionEnabled(next))togglePreview(item.id,true,null);else if(previewToken===item.id)togglePreview("");if(observer===item.id){if(remove){setObserver("");setDraft(null);editing.current=null;}else{const value=parseVision(next,system)!;setDraft(value);editing.current={id:item.id,profile:value};}}refreshRef.current();}}}
+   if(current()){setStatus(ok?remove?"rosterRemoved":"saved":"error");if(ok){if((remove||next&&!visionEnabled(next))&&previewToken===item.id)togglePreview("");if(observer===item.id){if(remove){setObserver("");setDraft(null);editing.current=null;}else{const value=parseVision(next,system)!;setDraft(value);editing.current={id:item.id,profile:value};}}refreshRef.current();}}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const save=async(reset=false)=>{
