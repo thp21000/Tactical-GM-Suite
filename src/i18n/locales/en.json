@@ -5186,5 +5186,10 @@
   "vision.transport.changed": "Context changed: transmission cancelled.",
   "vision.transport.diagram": "Confirmed perception map",
   "vision.transport.diagramHelp": "Diagram relative to your character, without a map background. It shows only confirmed information sent by the GM, not real-time vision. Select a row to highlight its marker.",
-  "vision.transport.you": "Your character (centre)"
+  "vision.transport.you": "Your character (centre)",
+  "vision.transport.mapToggle": "Show anonymous positions on the game map",
+  "vision.transport.mapHelp": "Experimental: confirmed anonymous positions only, on your client. Diamonds are approximate, non-selectable and temporary. No token or fog is changed.",
+  "vision.transport.mapLoading": "Creating local markers…",
+  "vision.transport.mapReady": "Local markers created (removed on changes or expiry).",
+  "vision.transport.mapFailed": "Unable to create markers. Use the perception diagram."
 }

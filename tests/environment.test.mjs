@@ -4188,3 +4188,23 @@ test("private perception diagram uses only validated relative marker coordinates
  assert.equal(detectionBriefForObserver(received,"b",[{id:"a"},{id:"b"}],999),null);
  assert.equal(detectionBriefForObserver(received,"a",[],999),null);
 });
+
+import {planDetectionMapMarkers,detectionMapOwned,validDetectionMapLease,DETECTION_MAP_OWNER,MAX_DETECTION_MAP_MARKERS} from "../src/features/environment/detectionMarkerModel.ts";
+test("anonymous local map plans never use observed or presence-only targets",()=>{
+ const brief={markers:[{kind:"observed",name:"wolf",dx:3,dy:-4},{kind:"hidden",dx:-2,dy:1}],presence:true};
+ assert.deepEqual(planDetectionMapMarkers(brief,{x:1000,y:2000},100),{points:[{x:800,y:2100}],radius:16});
+ assert.deepEqual(planDetectionMapMarkers({markers:[],presence:true},{x:0,y:0},100).points,[]);
+ assert.equal(planDetectionMapMarkers(brief,{x:0,y:0},0),null);
+ assert.equal(planDetectionMapMarkers(brief,{x:Infinity,y:0},100),null);
+ assert.equal(planDetectionMapMarkers({markers:Array.from({length:MAX_DETECTION_MAP_MARKERS+1},()=>({kind:"hidden",dx:1,dy:2})),presence:false},{x:0,y:0},100),null);
+ assert.equal(planDetectionMapMarkers({markers:[{kind:"hidden",dx:1,dy:2,name:"secret"}],presence:false},{x:0,y:0},100),null);
+ const now=1000,lease={v:1,room:"r",connection:"c",session:"a".repeat(36),expires:2000};
+ assert.equal(validDetectionMapLease(lease,"r","c",now),true);
+ assert.equal(validDetectionMapLease(lease,"other","c",now),false);
+ assert.equal(validDetectionMapLease(lease,"r","other",now),false);
+ assert.equal(validDetectionMapLease(lease,"r","c",2000),false);
+ assert.equal(validDetectionMapLease({...lease,expires:100000},"r","c",now),false);
+ assert.equal(detectionMapOwned({type:"PATH",metadata:{[DETECTION_MAP_OWNER]:lease}}),true);
+ assert.equal(detectionMapOwned({type:"LIGHT",metadata:{[DETECTION_MAP_OWNER]:lease}}),false);
+ assert.equal(detectionMapOwned({type:"PATH",metadata:{"other/marker":lease}}),false);
+});

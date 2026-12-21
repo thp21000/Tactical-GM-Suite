@@ -1,3 +1,4 @@
+import {setupDetectionMapCleanup} from "./features/environment/detectionMapService";
 import {setupRenderTelemetry} from "./features/environment/renderTelemetry";
 import {setupNativeVisionPilotBackground} from "./features/environment/nativeVisionPilotBackground";
 import {setupVisionPreviewBackground} from "./features/environment/visionPreviewBackground";
@@ -66,3 +67,5 @@ setupContextAmbienceBackground();
 
 setupVisionPreviewBackground();
 setupNativeVisionPilotBackground();
+
+setupDetectionMapCleanup();

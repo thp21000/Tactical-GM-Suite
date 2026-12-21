@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneReady,subscribeSceneItems,subscribePlayerChange,subscribeRoomMetadata} from "../../core/obr/sdkEvents";
+import {EnvironmentDetectionMap} from "./EnvironmentDetectionMap";
 import {EnvironmentDetectionMarkers} from "./EnvironmentDetectionMarkers";
 import {detectionBriefForObserver} from "./detectionMarkerModel";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
@@ -17,7 +18,7 @@ type Actions={request:(observer:string,gmConnection:string)=>void;approve:()=>vo
 export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:ObrReadyState;gm:boolean;system:VisionSystem;characters:readonly Choice[]}){
  const {t}=useI18n(),tr=(key:string)=>t("vision.transport."+key);
  const [enabled,setEnabled]=useState(false),[gms,setGms]=useState<Choice[]>([]),[observer,setObserver]=useState(""),[recipient,setRecipient]=useState("");
- const [pending,setPending]=useState<Pending|null>(null),[brief,setBrief]=useState<{observer:string;expires:number;brief:DetectionBrief;request:string}|null>(null),[status,setStatus]=useState(""),[busy,setBusy]=useState(false);
+ const [pending,setPending]=useState<Pending|null>(null),[brief,setBrief]=useState<{observer:string;expires:number;brief:DetectionBrief;request:string;context:DetectionContext}|null>(null),[status,setStatus]=useState(""),[busy,setBusy]=useState(false);
  const actions=useRef<Actions|null>(null);
  useEffect(()=>{
   if(!enabled||!obr.isAvailable||!obr.isReady){setPending(null);setBrief(null);setBusy(false);setStatus("");setGms([]);return;}
@@ -73,7 +74,7 @@ export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:Ob
      const value=await openDetectionBrief(envelope,p.context,p.key.privateKey);
      await validateResponse(p.context,sender,check);
      if(!value||!check())throw Error("invalid");
-     setBrief({observer:p.context.observer,expires:p.context.issued+DETECTION_TTL_MS,brief:value,request:p.context.request});setStatus("received");arm(p.context);
+     setBrief({observer:p.context.observer,expires:p.context.issued+DETECTION_TTL_MS,brief:value,request:p.context.request,context:p.context});setStatus("received");arm(p.context);
     }catch{fail(ticket);}
     finally{if(check()){working=false;setBusy(false);}}
    }
@@ -106,7 +107,7 @@ export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:Ob
      <label>{tr("gm")} <select disabled={busy||status==="waiting"} value={selectedGM} onChange={e=>{actions.current?.cancel();setRecipient(e.target.value);}}><option value="">{tr("choose")}</option>{gms.map(c=><option key={c.id} value={c.id}>{c.name} ({gms.filter(g=>g.name===c.name).length>1?c.id.slice(-6):tr("online")})</option>)}</select></label>
      <button type="button" disabled={!selectedObserver||!selectedGM||busy||status==="waiting"} onClick={()=>actions.current?.request(selectedObserver,selectedGM)}>{tr("request")}</button>
      <button type="button" onClick={()=>actions.current?.cancel()}>{tr("cancel")}</button>
-     {shown&&<EnvironmentDetectionMarkers key={shown.request} brief={shown.brief}/>}
+     {shown&&<div key={shown.request}><EnvironmentDetectionMarkers brief={shown.brief}/><EnvironmentDetectionMap context={shown.context} brief={shown.brief}/></div>}
     </>}
     {status&&<p role="status">{tr(status)}</p>}
    </>}
