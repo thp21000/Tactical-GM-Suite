@@ -10,6 +10,7 @@ import {subscribePlayerChange,subscribeSceneReady} from "../../core/obr/sdkEvent
 import {useI18n} from "../../i18n";
 import {EnvironmentDraftContext,useEnvironmentDraftRegistry} from "../environment/EnvironmentDraftGuard";
 import {EnvironmentVisionProfiles} from "../environment/EnvironmentVisionProfiles";
+import {ArchitectureRequestsPanel} from "../environment/ArchitectureRequestsPanel";
 import {EnvironmentArchitecturePanel} from "../environment/EnvironmentArchitecturePanel";
 import {EnvironmentLightsPanel} from "../environment/EnvironmentLightsPanel";
 import {EnvironmentFogCompatibility} from "../environment/EnvironmentFogCompatibility";
@@ -81,7 +82,8 @@ export default function VisionPage({obr}:{obr:ObrReadyState}){
   </EnvironmentDisclosure></section>}
 
    </>}
-   {gm&&view==="architecture"&&<EnvironmentArchitecturePanel obr={obr}/>}
+   {gm&&view==="architecture"&&<><EnvironmentArchitecturePanel obr={obr}/><ArchitectureRequestsPanel obr={obr} gm={true}/></>}
+   {!gm&&view==="profiles"&&<ArchitectureRequestsPanel obr={obr} gm={false}/>}
    {gm&&view==="lights"&&<><p className="core-ws-muted">{tr("lightingHelp")}</p><EnvironmentLightsPanel obr={obr} system={gameSystem}/></>}
    {gm&&view==="compatibility"&&<><p className="core-ws-muted">{tr("sharedCompatibility")}</p><EnvironmentFogCompatibility obr={obr} gm={gm}/></>}
    {gm&&view==="diagnostic"&&<EnvironmentVisionValidation obr={obr}/>}

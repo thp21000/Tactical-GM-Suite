@@ -6,7 +6,7 @@ export const ARCHITECTURE_GUIDE=ARCHITECTURE_TOOL+"/guide";
 export const MAX_WALL_PATHS=100,MAX_WALL_POINTS=64,MAX_ARCHITECTURE_BYTES=12000;
 export type WallPoint={x:number;y:number};
 export type WallKind="wall"|"door"|"window";
-export type WallPath={id:string;name:string;kind:WallKind;points:WallPoint[];closed:boolean;enabled:boolean;oneSided:boolean;collision:boolean;open:boolean;locked:boolean;elevation?:number};
+export type WallPath={id:string;name:string;kind:WallKind;points:WallPoint[];closed:boolean;enabled:boolean;oneSided:boolean;collision:boolean;open:boolean;locked:boolean;elevation?:number;playerRequest?:true};
 export type ArchitectureScene={v:1;paths:WallPath[];native?:true};
 export const emptyArchitecture=():ArchitectureScene=>({v:1,paths:[]});
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
@@ -22,11 +22,11 @@ export function appendWallPoint(points:readonly WallPoint[],p:WallPoint):WallPoi
 }
 export function parseWallPath(raw:unknown):WallPath|null{
  if(!record(raw)||!text(raw.id,128)||!text(raw.name,80)||!["wall","door","window"].includes(String(raw.kind))||!Array.isArray(raw.points)||raw.points.length<2||raw.points.length>MAX_WALL_POINTS||!raw.points.every(point))return null;
- if(!["closed","enabled","oneSided","collision","open","locked"].every(k=>typeof raw[k]==="boolean")||raw.elevation!==undefined&&!validVisionElevation(raw.elevation))return null;
+ if(!["closed","enabled","oneSided","collision","open","locked"].every(k=>typeof raw[k]==="boolean")||raw.elevation!==undefined&&!validVisionElevation(raw.elevation)||raw.playerRequest!==undefined&&(raw.playerRequest!==true||raw.kind!=="door"))return null;
  if(raw.closed&&(raw.points.length<3||raw.kind!=="wall")||raw.kind!=="wall"&&raw.points.length!==2||raw.kind!=="door"&&(raw.open||raw.locked)||raw.open&&raw.locked)return null;
  const points=raw.points as WallPoint[];
  if(points.some((p,i)=>i>0&&distance(points[i-1],p)<1)||raw.closed&&distance(points[0],points[points.length-1])<1)return null;
- return {id:raw.id,name:raw.name,kind:raw.kind as WallKind,points:points.map(p=>({x:p.x,y:p.y})),closed:raw.closed as boolean,enabled:raw.enabled as boolean,oneSided:raw.oneSided as boolean,collision:raw.collision as boolean,open:raw.open as boolean,locked:raw.locked as boolean,...(validVisionElevation(raw.elevation)&&raw.elevation>0?{elevation:raw.elevation}:{})};
+ return {id:raw.id,name:raw.name,kind:raw.kind as WallKind,points:points.map(p=>({x:p.x,y:p.y})),closed:raw.closed as boolean,enabled:raw.enabled as boolean,oneSided:raw.oneSided as boolean,collision:raw.collision as boolean,open:raw.open as boolean,locked:raw.locked as boolean,...(validVisionElevation(raw.elevation)&&raw.elevation>0?{elevation:raw.elevation}:{}),...(raw.playerRequest===true?{playerRequest:true as const}:{})};
 }
 export function parseArchitecture(raw:unknown):ArchitectureScene|null{
  if(raw==null)return emptyArchitecture();
@@ -40,7 +40,7 @@ export function newWallPath(id:string,name:string,kind:WallKind,points:WallPoint
  return parseWallPath({id,name,kind,points,closed,enabled:true,oneSided:false,collision:true,open:false,locked:false,elevation});
 }
 export function addWallPath(scene:ArchitectureScene,path:WallPath|null){return path?parseArchitecture({...scene,paths:[...scene.paths,path]}):null;}
-export function patchWallPath(scene:ArchitectureScene,id:string,patch:Partial<Pick<WallPath,"name"|"enabled"|"oneSided"|"collision"|"open"|"locked"|"elevation">>){
+export function patchWallPath(scene:ArchitectureScene,id:string,patch:Partial<Pick<WallPath,"name"|"enabled"|"oneSided"|"collision"|"open"|locked"|"elevation"|"playerRequest">>){
  if(!scene.paths.some(p=>p.id===id))return null;
  return parseArchitecture({...scene,paths:scene.paths.map(p=>p.id===id?{...p,...patch}:p)});
 }

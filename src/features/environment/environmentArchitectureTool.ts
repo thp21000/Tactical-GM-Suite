@@ -9,7 +9,7 @@ import {closestVertex,closestSegment,moveObstacleVertex,replaceObstacle,toggleOb
 import type {ArchitectureScene} from "./architectureModel";
 import {writeArchitecture} from "./architectureService";
 import {createRenderQueue} from "./environmentRenderQueue";
-const modes=["line","path","polygon","curve","door","window","edit","cut","operate","play"] as const;
+const modes=["line","path","polygon","curve","door","window","edit","cut","cutWindow","operate","play"] as const;
 type Mode=typeof modes[number];
 let initialized=false;
 const color=(p:Pick<WallPath,"kind"|"enabled"|"open">)=>!p.enabled?"#85858a":p.open?"#65d6a5":p.kind==="door"?"#f3b35f":p.kind==="window"?"#78d8ef":"#b9a2ff";
@@ -53,7 +53,7 @@ export function setupEnvironmentArchitectureTool(){
    const visible=mode==="operate"?paths.filter(p=>p.kind==="door"):paths;
    const next:Item[]=visible.map(p=>guide(p.points,p.closed,color(p),true));
    if(mode==="edit")for(const p of visible)for(const v of p.points)next.push(vertex(v,color(p)));
-   if(mode==="cut"&&cut)next.push(vertex(cut.point,"#f3b35f"));
+   if((mode==="cut"||mode==="cutWindow")&&cut)next.push(vertex(cut.point,"#f3b35f"));
    if(next.length&&scope()&&enabled()&&await OBR.player.getRole()==="GM"&&scope())await OBR.scene.local.addItems(next);
   },error=>console.warn("[TGM architecture guides]",error),60);
   const show=(d:Draft)=>{
@@ -89,12 +89,14 @@ export function setupEnvironmentArchitectureTool(){
   const click=(m:Mode,p:WallPoint)=>{
    if(!enabled()||mode!==m||saving||m==="play"||m==="edit")return false;
    if(m==="operate"){const hit=snapshot&&closestSegment(snapshot,p,18/scale,"door");if(!hit)return false;if(hit.path.locked){notify("doorLocked","INFO");return false;}mapChange(old=>toggleObstacleDoor(old,hit.path));return false;}
-   if(m==="cut"){
+   if(m==="cut"||m==="cutWindow"){
     const hit=snapshot&&closestSegment(snapshot,p,18/scale,"wall");if(!hit||!hit.path.enabled||hit.t<=0||hit.t>=1){notify("cutInvalid","ERROR");return false;}
     if(!cut){cut=hit;guides.schedule();return false;}
     const first=cut;cut=null;
     if(first.path.id!==hit.path.id||first.index!==hit.index||JSON.stringify(first.path)!==JSON.stringify(hit.path)){notify("cutInvalid","ERROR");guides.schedule();return false;}
-    const door=crypto.randomUUID(),tail=crypto.randomUUID();mapChange(old=>cutObstacleDoor(old,first.path,first.index,first.t,hit.t,door,tail,tr("door")));return false;
+    const kind=m==="cutWindow"?"window":"door";
+    if(kind==="window"&&!window.confirm(tr("windowGapConfirm"))){guides.schedule();return false;}
+    const door=crypto.randomUUID(),tail=crypto.randomUUID();mapChange(old=>cutObstacleDoor(old,first.path,first.index,first.t,hit.t,door,tail,tr(kind),kind));return false;
    }
    if(draft){
     const points=appendWallPoint(draft.points,p);if(!points){notify("invalid","ERROR");return false;}
@@ -118,7 +120,7 @@ export function setupEnvironmentArchitectureTool(){
    try{
     await OBR.tool.create({id:TOOL,icons:[{icon,label:tr("tool"),filter:{roles:["GM"]}}],disabled:{roles:["PLAYER"]},defaultMode:TOOL+"/line"});
     for(const m of modes)await OBR.tool.createMode({id:TOOL+"/"+m,icons:[{icon:new URL("environment-wall-"+m+".svg",window.location.href).href,label:tr(m),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:m==="play"?"default":"crosshair"}],
-     onActivate(){cancel();snapshot=null;mode=m;guides.schedule(true);if(enabled()&&m!=="play")notify(m==="line"||m==="door"||m==="window"?"twoClicks":m==="curve"?"curveHelp":m==="edit"?"editHelp":m==="cut"?"cutHelp":m==="operate"?"operateHelp":"pathHelp");},
+     onActivate(){cancel();snapshot=null;mode=m;guides.schedule(true);if(enabled()&&m!=="play")notify(m==="line"||m==="door"||m==="window"?"twoClicks":m==="curve"?"curveHelp":m==="edit"?"editHelp":m==="cut"?"cutHelp":m==="cutWindow"?"cutWindowHelp":m==="operate"?"operateHelp":"pathHelp");},
      onDeactivate(){cancel();mode=undefined;guides.schedule(true);},
      onToolClick(_,event){return click(m,event.pointerPosition);},
      onToolMove(_,event){if(draft&&valid(draft)){draft.hover=event.pointerPosition;show(draft);}else if(!drag&&Date.now()-lastZoom>500){lastZoom=Date.now();void OBR.viewport.getScale().then(v=>{if(mode===m&&Math.abs(v-scale)/scale>.15)guides.schedule();}).catch(()=>undefined);}},

@@ -40,13 +40,13 @@ export function toggleObstacleDoor(scene:ArchitectureScene,expected:WallPath){
 }
 // Two interior cut points on ONE segment. Keep the remaining geometry and
 // orientation, including the wraparound segment of a closed enclosure.
-export function cutObstacleDoor(scene:ArchitectureScene,expected:WallPath,index:number,t1:number,t2:number,doorId:string,tailId:string,doorName:string){
+export function cutObstacleDoor(scene:ArchitectureScene,expected:WallPath,index:number,t1:number,t2:number,doorId:string,tailId:string,doorName:string,kind:"door"|"window"="door"){
  const n=expected.points.length;
  if(expected.kind!=="wall"||!expected.enabled||!Number.isInteger(index)||index<0||index>=(expected.closed?n:n-1)||![t1,t2].every(t=>Number.isFinite(t)&&t>0&&t<1))return null;
  const a=expected.points[index],b=expected.points[(index+1)%n],at=(t:number)=>rounded({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
  const lo=at(Math.min(t1,t2)),hi=at(Math.max(t1,t2));if(distance(a,lo)<1||distance(lo,hi)<1||distance(hi,b)<1)return null;
- const door=newWallPath(doorId,doorName,"door",[lo,hi]);if(!door)return null;
- const inherited={...door,oneSided:expected.oneSided,collision:expected.collision,...(expected.elevation?{elevation:expected.elevation}:{})};
+ const door=newWallPath(doorId,doorName,kind,[lo,hi]);if(!door)return null;
+ const inherited={...door,oneSided:expected.oneSided,collision:kind==="window"?false:expected.collision,...(expected.elevation?{elevation:expected.elevation}:{})};
  if(expected.closed){
   const remainder=[hi,...Array.from({length:n},(_,i)=>expected.points[(index+1+i)%n]),lo];
   return replaceObstacle(scene,expected,[{...expected,closed:false,points:remainder},inherited]);

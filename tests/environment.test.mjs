@@ -3741,3 +3741,23 @@ test("native elevation is bounded and backward compatible; editing and door cuts
  assert.equal(parseVision(profile,"PF2E").elevation,2);assert.equal(parseVision({...profile,elevation:-1},"PF2E"),null);
  assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:scene},[]));
 });
+
+import {parseDoorRequest,nearbyRequestDoors} from "../src/features/environment/architectureRequestModel.ts";
+test("window cutouts preserve geometry and elevation without claiming native collision",()=>{
+ const a={x:0,y:0},b={x:100,y:0},wall=newWallPath("w","Wall","wall",[a,b],false,2),state={v:1,native:true,paths:[wall]};
+ const cut=cutObstacleDoor(state,wall,0,.2,.8,"f","tail","Window","window");
+ assert.equal(cut.paths[1].kind,"window");assert.equal(cut.paths[1].collision,false);assert.equal(cut.paths[1].elevation,2);
+ assert.equal(planNativeWalls(cut).length,2);assert.equal(planNativeWalls(cut).some(p=>p.id==="f"),false);
+ assert.equal(patchWallPath(cut,"f",{playerRequest:true}),null);
+});
+test("door requests only identify authorized nearby unlocked doors on the same floor",()=>{
+ const now=100000,req={v:1,room:"r",id:"request-1",token:"t",issued:now};
+ assert.deepEqual(parseDoorRequest(req,"r",now),req);assert.equal(parseDoorRequest(req,"x",now),null);assert.equal(parseDoorRequest(req,"r",now+30001),null);
+ const door={...newWallPath("d","Door","door",[{x:0,y:0},{x:100,y:0}],false,1),playerRequest:true};
+ const state={v:1,native:true,paths:[door]};
+ assert.deepEqual(parseArchitecture(state),state);assert.deepEqual(nearbyRequestDoors(state,{x:50,y:90},1,100),[door]);
+ assert.deepEqual(nearbyRequestDoors(state,{x:50,y:101},1,100),[]);assert.deepEqual(nearbyRequestDoors(state,{x:50,y:0},0,100),[]);
+ assert.deepEqual(nearbyRequestDoors(patchWallPath(state,"d",{locked:true}),{x:50,y:0},1,100),[]);
+ assert.deepEqual(nearbyRequestDoors(patchWallPath(state,"d",{playerRequest:undefined}),{x:50,y:0},1,100),[]);
+ assert.deepEqual(nearbyRequestDoors({...state,native:undefined},{x:50,y:0},1,100),[]);
+});
