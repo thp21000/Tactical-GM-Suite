@@ -1,3 +1,4 @@
+import {publicSpecialSenses} from "./specialSenseModel.ts";
 import type {VisionSystem} from "./environmentModel.ts";
 import type {VisionProfile} from "./visionProfileModel.ts";
 import {effectiveVisionProfile,visualConditions,type VisionConditionRef,type NativeLightSignal} from "./visionConditionModel.ts";
@@ -11,6 +12,7 @@ export function playerVisionCard(id:string,name:string,profile:VisionProfile,aut
  const base:VisionProfile={v:1,sense:projected.sense,range:projected.range,unit:projected.unit,blinded:profile.blinded};
  if(profile.elevation)base.elevation=profile.elevation;
  if(profile.field)base.field={angle:profile.field.angle,offset:profile.field.offset,...(profile.field.limit?{limit:{value:profile.field.limit.value,unit:profile.field.limit.unit}}:{})};
+ const senses=publicSpecialSenses(profile.specialSenses??[],authorized);if(senses.length)base.specialSenses=senses;
  const conditions=visualConditions(system,authorized).ids.map(conditionId=>({id:conditionId,conditionId}));
  return {id,name,profile:base,conditions};
 }

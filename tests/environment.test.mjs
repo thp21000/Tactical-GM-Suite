@@ -4018,3 +4018,32 @@ test("manual scene perception cap constrains all planned sight and weather is ad
  assert.equal(diagnoseVision({...input,sceneConcealment:true}).result.visibility,"concealed");
  const far=diagnoseVision({...input,target:{x:301,y:0}});assert.equal(far.sightLimited,true);assert.equal(far.result.visibility,"blocked");
 });
+
+import {parseSpecialSenses,assessSpecialSenses,publicSpecialSenses} from "../src/features/environment/specialSenseModel.ts";
+test("special senses are bounded, condition-linked and diagnostic only",()=>{
+ const scent={kind:"scent",precision:"imprecise",range:30,unit:"feet"};
+ const echo={kind:"echolocation",precision:"precise",range:6,unit:"grid",conditionInstanceId:"spell"};
+ const tremor={kind:"tremorsense",precision:"imprecise",range:6,unit:"grid"};
+ const see={kind:"seeInvisible",precision:"precise",range:6,unit:"grid"};
+ const senses=[scent,echo,tremor,see];
+ assert.deepEqual(parseSpecialSenses(senses,"PF2E"),senses);
+ assert.equal(parseSpecialSenses([scent,scent],"PF2E"),null);
+ assert.equal(parseSpecialSenses([scent],"DND5E"),null);
+ assert.equal(parseSpecialSenses([{...scent,range:0}],"PF2E"),null);
+ const ctx={conditions:[],blinded:false,distance:200,grid:{dpi:100,rawScale:"5 ft"},blocked:false,field:"open",visualLimit:false};
+ const statuses=(extra={})=>assessSpecialSenses(senses,{...ctx,...extra}).map(s=>s.status);
+ assert.deepEqual(statuses(),["inRange","inactive","inRange","inRange"]);
+ assert.deepEqual(statuses({conditions:[{id:"spell",conditionId:"custom"},{id:"d",conditionId:"deafened"}],blinded:true}),["inRange","disabled","inRange","disabled"]);
+ assert.deepEqual(statuses({distance:601}),["outOfRange","inactive","outOfRange","outOfRange"]);
+ assert.deepEqual(statuses({blocked:true}),["inRange","inactive","inRange","blocked"]);
+ assert.deepEqual(statuses({blocked:null}),["inRange","inactive","inRange","unknownPath"]);
+ assert.deepEqual(statuses({visualLimit:true}),["inRange","inactive","inRange","outOfRange"]);
+ assert.deepEqual(publicSpecialSenses(senses,[]),[scent,tremor,see]);
+ assert.deepEqual(publicSpecialSenses([echo],[{id:"spell",conditionId:"custom"}]),[{kind:"echolocation",precision:"precise",range:6,unit:"grid"}]);
+ const profile={v:1,sense:"normal",range:60,unit:"feet",blinded:false,field:{angle:360,offset:0,limit:{value:6,unit:"grid"}},specialSenses:senses};
+ assert.deepEqual(parseVision(profile,"PF2E"),profile);
+ const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:0,y:0},rotation:0,profile,conditions:[]};
+ assert.deepEqual(planPlayerSources([observer],"p1","PF2E",ctx.grid,"individual","dark"),[]);
+ const result=diagnoseVision({system:"PF2E",profile,observer:observer.position,target:{x:200,y:0},grid:ctx.grid,solar:emptySolar(),zones:emptyZones(),ambient:"dark",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false});
+ assert.equal(result.result.visibility,"blocked");assert.equal(result.specialSenses[0].status,"inRange");
+});

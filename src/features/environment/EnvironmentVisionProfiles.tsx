@@ -1,3 +1,4 @@
+import {specialKinds,defaultSpecialSense,MAX_SPECIAL_SENSES,SENSE_PRECISIONS,type SpecialSense,type SpecialSenseKind} from "./specialSenseModel";
 import {elevationOf,VISION_ELEVATIONS} from "./architectureElevationModel";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {Eye,Save,MousePointer2,Sun,Moon,EyeOff,Stars,UserRound} from "lucide-react";
@@ -113,6 +114,8 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const feet=diagnosis&&Number.isFinite(diagnosis.distance)&&scene&&scene.grid.dpi>0?convertGridToFeet(diagnosis.distance/scene.grid.dpi,parseGridScale(scene.grid.rawScale)):undefined;
  const patch=(p:Partial<VisionProfile>)=>setDraft(old=>old?{...old,...p}:null);
  const patchField=(p:Partial<VisionField>)=>setDraft(old=>old?{...old,field:{angle:360,offset:0,...old.field,...p}}:null);
+ const patchSense=(index:number,value:Partial<SpecialSense>)=>setDraft(old=>old?{...old,specialSenses:old.specialSenses?.map((s,i)=>i===index?{...s,...value}:s)}:null);
+ const addSense=()=>setDraft(old=>{if(!old)return old;const senses=old.specialSenses??[];const kind=specialKinds(system).find(k=>!senses.some(s=>s.kind===k));return kind&&senses.length<MAX_SPECIAL_SENSES?{...old,specialSenses:[...senses,defaultSpecialSense(kind)]}:old;});
  const patchTemporary=(p:Partial<TemporaryVision>)=>setDraft(old=>old?.temporary?{...old,temporary:{...old.temporary,...p}}:old);
  const conditionLabels=(ids:string[])=>ids.length?ids.map(id=>tr("conditions."+id)).join(", "):tr("noConditions");
  useEnvironmentDraft(gm&&(!!draft&&!!editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)),busy);
@@ -134,6 +137,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     {token.profile.field&&<><dt>{tr("fieldTitle")}</dt><dd>{token.profile.field.angle}° · {token.profile.field.limit?token.profile.field.limit.value+" "+t("environment.lights."+token.profile.field.limit.unit):tr("fieldUnlimited")}</dd></>}
     <dt>{t("environment.architecture.observerElevation")}</dt><dd>{elevationOf(token.profile)}</dd>
     <dt>{tr("knownState")}</dt><dd>{tr(known.effective.blinded?"knownBlind":known.state.dazzled?"knownDazzled":"knownNoPenalty")}</dd>
+    {token.profile.specialSenses?.length? <><dt>{t("vision.special.title")}</dt><dd>{token.profile.specialSenses.map(s=>(s.name??t("vision.special.kind."+s.kind))+" · "+s.range+" "+t("environment.lights."+s.unit)).join(", ")}</dd></>:null}
     <dt>{tr("statEffects")}</dt><dd>{conditionLabels(known.state.ids)}</dd>
     <dt>{tr("nativeSignal")}</dt><dd>{tr("native."+token.nativeSignal)}</dd>
    </dl></div>;
@@ -172,6 +176,18 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
       <button type="button" disabled={busy||!draft.field} onClick={()=>patch({field:undefined})}>{tr("fieldReset")}</button>
      </div>
      <EnvironmentDisclosure label={t("vision.ui.sharing")}> <label>{t("vision.ui.group")} <select disabled={busy} value={draft.shareGroup??0} onChange={e=>patch({shareGroup:Number(e.target.value)||undefined})}><option value={0}>{t("vision.ui.noGroup")}</option>{Array.from({length:8},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label><small>{t("vision.ui.groupHelp")}</small></EnvironmentDisclosure>
+     <EnvironmentDisclosure label={t("vision.special.title")}><p>{t("vision.special.help")}</p>
+      {(draft.specialSenses??[]).map((s,i)=><div className="env-item" key={i}>
+       <label>{t("vision.special.kindLabel")} <select disabled={busy} value={s.kind} onChange={e=>{const kind=e.target.value as SpecialSenseKind;patchSense(i,{...defaultSpecialSense(kind),name:kind==="custom"?s.name??"":undefined,conditionInstanceId:s.conditionInstanceId});}}>{specialKinds(system).filter(k=>k===s.kind||!(draft.specialSenses??[]).some(x=>x.kind===k)).map(k=><option key={k} value={k}>{t("vision.special.kind."+k)}</option>)}</select></label>
+       {s.kind==="custom"&&<label>{t("vision.special.name")} <input disabled={busy} value={s.name??""} maxLength={60} onChange={e=>patchSense(i,{name:e.target.value})}/></label>}
+       <label>{t("vision.special.precision")} <select disabled={busy} value={s.precision} onChange={e=>patchSense(i,{precision:e.target.value as SpecialSense["precision"]})}>{SENSE_PRECISIONS.map(k=><option key={k} value={k}>{t("vision.special.precision."+k)}</option>)}</select></label>
+       <label>{t("environment.range")} <input disabled={busy} type="number" min={.01} max={5000} step={.5} value={Number.isFinite(s.range)?s.range:""} onChange={e=>patchSense(i,{range:e.target.valueAsNumber})}/></label>
+       <label>{tr("rangeUnit")} <select disabled={busy} value={s.unit} onChange={e=>patchSense(i,{unit:e.target.value as SpecialSense["unit"]})}>{(["feet","meters","grid"] as const).map(k=><option key={k} value={k}>{t("environment.lights."+k)}</option>)}</select></label>
+       <label>{tr("temporaryLink")} <select disabled={busy} value={s.conditionInstanceId??""} onChange={e=>patchSense(i,{conditionInstanceId:e.target.value||undefined})}><option value="">{t("vision.special.permanent")}</option>{s.conditionInstanceId&&!source.conditions.some(c=>c.id===s.conditionInstanceId)&&<option value={s.conditionInstanceId}>{tr("temporaryInactive")}</option>}{source.conditions.map(c=><option key={c.id} value={c.id}>{t("stats.conditions.catalog."+c.conditionId)}</option>)}</select></label>
+       <button type="button" disabled={busy} onClick={()=>patch({specialSenses:(draft.specialSenses??[]).filter((_,j)=>i!==j)})}>{t("vision.special.remove")}</button>
+      </div>)}
+      <button type="button" disabled={busy||(draft.specialSenses?.length??0)>=MAX_SPECIAL_SENSES||specialKinds(system).every(k=>draft.specialSenses?.some(s=>s.kind===k))} onClick={addSense}>{t("vision.special.add")}</button>
+     </EnvironmentDisclosure>
      <EnvironmentDisclosure label={t("environment.ui.temporaryVision")}>
      <label><input type="checkbox" checked={!!draft.temporary} disabled={busy} onChange={e=>patch({temporary:e.target.checked?{sense:draft.sense,range:draft.range,unit:draft.unit}:undefined})}/> {tr("temporaryEnabled")}</label>
      {draft.temporary&&<>
@@ -238,7 +254,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <dt>{tr("fieldTitle")}</dt><dd>{tr("field."+diagnosis.field)}</dd>
      <dt>{tr("line")}</dt><dd>{tr(diagnosis.blocked===null?"unknown":diagnosis.blocked?"blocked":"open")}</dd>
      <dt>{t("environment.result")}</dt><dd><strong>{diagnosis.result?t("environment.result."+diagnosis.result.visibility)+" · "+t("environment."+diagnosis.result.render):tr("unknown")}</strong></dd>
-    </dl>{diagnosis.weather?.length? <p>{t("vision.ui.weatherAdvisory")} : {diagnosis.weather.map(k=>t("environment.render.kind."+k)).join(", ")}. {t("vision.ui.weatherAdvisoryHelp")}</p>:null}{diagnosis.sightLimited&&<p>{t("vision.ui.sightLimitReached")}</p>}{diagnosis.sceneConcealment&&<p>{t("vision.ui.sceneConcealmentActive")}</p>}{diagnosis.darkness!=="none"&&<p>{tr(diagnosis.darkness==="path"?"darknessPathNote":diagnosis.darkness==="exception"?"darknessExceptionNote":"darknessNote")}</p>}{diagnosis.ambient===null&&diagnosis.darkness!=="zone"&&diagnosis.darkness!=="manual"&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}
+    </dl>{diagnosis.specialSenses?.length?<div className="env-item"><strong>{t("vision.special.title")}</strong>{diagnosis.specialSenses.map((s,i)=><p key={i}>{s.name??t("vision.special.kind."+s.kind)} · {t("vision.special.precision."+s.precision)} · {t("vision.special.status."+s.status)}</p>)}<small>{t("vision.special.diagnostic")}</small></div>:null}{diagnosis.weather?.length? <p>{t("vision.ui.weatherAdvisory")} : {diagnosis.weather.map(k=>t("environment.render.kind."+k)).join(", ")}. {t("vision.ui.weatherAdvisoryHelp")}</p>:null}{diagnosis.sightLimited&&<p>{t("vision.ui.sightLimitReached")}</p>}{diagnosis.sceneConcealment&&<p>{t("vision.ui.sceneConcealmentActive")}</p>}{diagnosis.darkness!=="none"&&<p>{tr(diagnosis.darkness==="path"?"darknessPathNote":diagnosis.darkness==="exception"?"darknessExceptionNote":"darknessNote")}</p>}{diagnosis.ambient===null&&diagnosis.darkness!=="zone"&&diagnosis.darkness!=="manual"&&<p>{tr("ambientUnknown")}</p>}{diagnosis.rangeUnknown&&<p>{tr("rangeUnknown")}</p>}
     {diagnosis.result?.visibility==="concealed"&&system==="PF2E"&&<p>{tr("concealCheck")}</p>}
     {targetEffects?.invisible&&!seeInvisible&&<p>{tr("invisibleNote")}</p>}
     {diagnosis.result?.visibility==="obscured"&&system==="DND5E"&&<p>{tr("disadvantage")}</p>}

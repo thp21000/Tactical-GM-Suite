@@ -6,8 +6,8 @@ import type {VisionResult,VisionSystem} from "./environmentModel.ts";
 export const SIGHT_LIMITS=[1,2,3,4,6,8,12] as const;
 export type SightLimit=typeof SIGHT_LIMITS[number];
 export function validSightLimit(x:unknown):x is SightLimit{return typeof x==="number"&&(SIGHT_LIMITS as readonly number[]).includes(x);}
-export function sightDistance(cells:SightLimit|undefined,dpi:number):number|null{
- return validSightLimit(cells)&&Number.isFinite(dpi)&&dpi>0?cells*dpi:null;
+export function sightDistance(cells:SightLimit|undefined,dpi:number|undefined):number|null{
+ return validSightLimit(cells)&&typeof dpi==="number"&&Number.isFinite(dpi)&&dpi>0?cells*dpi:null;
 }
 export function weatherObscurersAt(weather:WeatherScene,zones:ZoneScene,p:ZonePoint):WeatherKind[]{
  const zone=[...zones.zones].reverse().find(z=>z.enabled&&z.weather!=="inherit"&&containsZone(z,p));

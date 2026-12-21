@@ -1,3 +1,4 @@
+import {parseSpecialSenses,assessSpecialSenses,type SpecialSense,type SpecialSenseAssessment} from "./specialSenseModel.ts";
 import {sightDistance,applySceneObscurement,weatherObscurersAt,type SightLimit} from "./perceptionWeatherModel.ts";
 import type {WeatherScene,WeatherKind} from "./weatherSceneModel.ts";
 import {validVisionElevation,elevationOf,wallsAtElevation} from "./architectureElevationModel.ts";
@@ -12,7 +13,7 @@ export const VISION_AMBIENT_KEY="fr.quentin.tactical-gm-suite/environment/rulesA
 export const visionProfileKey=(system:VisionSystem)=>"fr.quentin.tactical-gm-suite/environment/vision/"+system;
 export type TemporaryVision={sense:VisionSense;range:number;unit:LightUnit;conditionInstanceId?:string};
 export type VisionField={angle:number;offset:number;limit?:{value:number;unit:LightUnit}};
-export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;elevation?:number;shareGroup?:number;field?:VisionField;temporary?:TemporaryVision};
+export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;elevation?:number;shareGroup?:number;field?:VisionField;temporary?:TemporaryVision;specialSenses?:SpecialSense[]};
 export type RulesAmbient="auto"|LightLevel;
 export const sensesFor=(system:VisionSystem):VisionSense[]=>system==="PF2E"?["normal","lowLight","darkvision","greaterDarkvision"]:system==="DND5E"?["normal","darkvision"]:["normal"];
 export const defaultVision=():VisionProfile=>({v:1,sense:"normal",range:60,unit:"feet",blinded:false});
@@ -43,6 +44,7 @@ export function parseVision(value:unknown,system:VisionSystem):VisionProfile|nul
   if(typeof a.sense!=="string"||!sensesFor(system).includes(a.sense as VisionSense)||typeof a.range!=="number"||!Number.isFinite(a.range)||a.range<0||a.range>5000||typeof a.unit!=="string"||!["grid","feet","meters"].includes(a.unit)||a.conditionInstanceId!==undefined&&(typeof a.conditionInstanceId!=="string"||!a.conditionInstanceId.trim()||a.conditionInstanceId.length>128))return null;
   profile.temporary={sense:a.sense as VisionSense,range:Math.round(a.range*100)/100,unit:a.unit as LightUnit,...(typeof a.conditionInstanceId==="string"?{conditionInstanceId:a.conditionInstanceId}:{})};
  }
+ if(x.specialSenses!==undefined){const senses=parseSpecialSenses(x.specialSenses,system);if(!senses)return null;if(senses.length)profile.specialSenses=senses;}
  return profile;
 }
 export function readVision(meta:Record<string,unknown>,system:VisionSystem){return parseVision(meta[visionProfileKey(system)],system)??defaultVision();}
@@ -78,7 +80,7 @@ export function visionFieldAt(field:VisionField|undefined,observer:LightPoint,ta
  }
  return unknown?"unknown":"open";
 }
-export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:LightLevel;effective:LightLevel|null;blocked:boolean|null;result:VisionResult|null;skipped:number;rangeUnknown:boolean;field:VisionFieldStatus;weather?:WeatherKind[];sightLimited?:true;sceneConcealment?:true;darkness:"none"|"zone"|"path"|"manual"|"exception"};
+export type VisionDiagnosis={distance:number;ambient:LightLevel|null;artificial:LightLevel;effective:LightLevel|null;blocked:boolean|null;result:VisionResult|null;skipped:number;rangeUnknown:boolean;field:VisionFieldStatus;weather?:WeatherKind[];specialSenses?:SpecialSenseAssessment[];sightLimited?:true;sceneConcealment?:true;darkness:"none"|"zone"|"path"|"manual"|"exception"};
 export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;observer:LightPoint;observerRotation?:number;target:LightPoint;grid:RangeGridInfo;solar:SolarScene;zones:ZoneScene;ambient:RulesAmbient;lights:LightFrame;walls:LightWall[]|null;magicalDarkness:boolean;ignoreZoneDarkness?:boolean;observerConditions?:VisionConditionRef[];targetConditions?:VisionConditionRef[];seeInvisible?:boolean;applyConcealment?:boolean;sightLimit?:SightLimit;sceneConcealment?:boolean;weather?:WeatherScene}):VisionDiagnosis{
  const {system,observer,target,grid,solar,zones,ambient:mode,lights,walls}=input;
  const source=effectiveVisionProfile(input.profile,input.observerConditions??[],system),profile=source.effective;
@@ -106,8 +108,9 @@ export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;
  else if(field==="open"&&Number.isFinite(distance)&&blocked!==null&&(magicalDarkness||effective!==null&&!rangeUnknown))result=evaluateVision({system,sense:profile.sense,light:effective??"dark",distance,range:range??0,blocked,blinded:profile.blinded,magicalDarkness});
  result=applyVisualConditions(result,system,source.state,targetState,{seeInvisible:input.seeInvisible,applyConcealment:input.applyConcealment});
  result=applySceneObscurement(result,system,input.sceneConcealment===true);
+ const specialSenses=assessSpecialSenses(profile.specialSenses??[],{conditions:input.observerConditions??[],blinded:profile.blinded,distance,grid,blocked,field,visualLimit:sightLimited});
  const weather=input.weather?[...new Set([...weatherObscurersAt(input.weather,zones,observer),...weatherObscurersAt(input.weather,zones,target)])]:[];
- return {distance,ambient,artificial,effective,blocked,result,skipped,rangeUnknown,field,darkness,...(weather.length?{weather}:{}),...(sightLimited?{sightLimited:true as const}:{}),...(input.sceneConcealment?{sceneConcealment:true as const}:{})};
+ return {distance,ambient,artificial,effective,blocked,result,skipped,rangeUnknown,field,darkness,...(specialSenses.length?{specialSenses}:{}),...(weather.length?{weather}:{}),...(sightLimited?{sightLimited:true as const}:{}),...(input.sceneConcealment?{sceneConcealment:true as const}:{})};
 }
 
 // Bounded GM-only diagnostic batch. It deliberately does not infer a player's fog.
