@@ -1,5 +1,6 @@
 import {nativeVisionProviderConflict} from "./nativePlayerVisionModel";
 import {nativeSceneAmbient} from "./nativeAmbientModel";
+import {isPaused,PAUSE_KEY} from "./environmentSafetyModel";
 import {VISION_AMBIENT_KEY} from "./visionProfileModel";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
 import {nativeArchitectureGate} from "./nativeArchitectureModel";
@@ -25,27 +26,31 @@ export async function setNativeArchitecture(enabled:boolean,current:()=>boolean)
   const gate=nativeArchitectureGate({enabled:true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local});
   if(gate!=="active")return {status:gate,state};
  }
- const value:ArchitectureScene={v:1,paths:state.paths,...(state.sharing?{sharing:state.sharing}:{}),...(state.magicalDarkness?{magicalDarkness:true as const}:{}),...(state.nativeLighting?{nativeLighting:true as const}:{}),...(state.sightLimit?{sightLimit:state.sightLimit}:{}),...(state.sceneConcealment?{sceneConcealment:true as const}:{}),...(enabled?{native:true as const,...(state.playerVision?{playerVision:true as const}:{})}:{})};
+ const value:ArchitectureScene={v:1,paths:state.paths,...(state.sharing?{sharing:state.sharing}:{}),...(state.magicalDarkness?{magicalDarkness:true as const}:{}),...(state.nativeLighting?{nativeLighting:true as const}:{}),...(state.sightLimit?{sightLimit:state.sightLimit}:{}),...(state.sceneConcealment?{sceneConcealment:true as const}:{}),...(enabled?{native:true as const,...(state.playerVision?{playerVision:true as const}:{}),...(state.autoVision===false?{autoVision:false as const}:{})}:{autoVision:false as const})};
  const ok=await commitEnvironmentScene({[ARCHITECTURE_KEY]:meta[ARCHITECTURE_KEY],[FOG_COMPAT_KEY]:meta[FOG_COMPAT_KEY]},{[ARCHITECTURE_KEY]:value},current);
  return ok?{status:enabled?"requested":"off",state:value}:null;
 }
 
-export async function activateNativeVisionScene(current:()=>boolean){
+export async function activateNativeVisionScene(current:()=>boolean,automatic=false){
  if(!current()||!await OBR.scene.isReady()||await OBR.player.getRole()!=="GM"||!current())return {status:"error" as const};
  const meta=await OBR.scene.getMetadata(),state=parseArchitecture(meta[ARCHITECTURE_KEY]);
  if(!state||!current())return {status:"error" as const};
+ if(isPaused(meta)||automatic&&state.autoVision===false)return {status:"off" as const};
  if(nativeSceneAmbient(meta)===null)return {status:"ambient" as const};
  const [shared,local]=await Promise.all([OBR.scene.items.getItems(),OBR.scene.local.getItems().catch(()=>null)]);
  if(!current())return {status:"error" as const};
  const gate=nativeArchitectureGate({enabled:true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local});
  if(gate!=="active")return {status:gate};
  if(local===null||nativeVisionProviderConflict(meta,shared,local))return {status:"provider" as const};
- const value:ArchitectureScene={...state,native:true,playerVision:true};
- const saved=await commitEnvironmentScene({[ARCHITECTURE_KEY]:meta[ARCHITECTURE_KEY],[FOG_COMPAT_KEY]:meta[FOG_COMPAT_KEY],[VISION_AMBIENT_KEY]:meta[VISION_AMBIENT_KEY]},{[ARCHITECTURE_KEY]:value},current,fresh=>nativeSceneAmbient(fresh)!==null);
+ const {autoVision:_,...rest}=state;
+ const value:ArchitectureScene={...rest,native:true,playerVision:true};
+ const saved=await commitEnvironmentScene({[ARCHITECTURE_KEY]:meta[ARCHITECTURE_KEY],[FOG_COMPAT_KEY]:meta[FOG_COMPAT_KEY],[VISION_AMBIENT_KEY]:meta[VISION_AMBIENT_KEY],[PAUSE_KEY]:meta[PAUSE_KEY]},{[ARCHITECTURE_KEY]:value},current,fresh=>!isPaused(fresh)&&nativeSceneAmbient(fresh)!==null);
  if(!saved||!current())return {status:"error" as const};
- // User explicitly confirmed filling the entire scene. If the second SDK
- // operation fails the fog gate still prevents native rendering.
+ // Automatic mode is driven by active enrolled tokens. If filling fails,
+ // the fog gate still prevents native rendering.
  if(await OBR.player.getRole()!=="GM"||!current())return {status:"error" as const};
+ const latest=await OBR.scene.getMetadata(),latestState=parseArchitecture(latest[ARCHITECTURE_KEY]);
+ if(!current()||!latestState?.playerVision||latestState.autoVision===false||isPaused(latest)||parseFogCompatibility(latest[FOG_COMPAT_KEY])==="external")return {status:"off" as const};
  const filled=await OBR.scene.fog.getFilled();if(!current())return {status:"error" as const};
  if(!filled)await OBR.scene.fog.setFilled(true);
  if(!current()||!await OBR.scene.fog.getFilled()||!current())return {status:"error" as const};

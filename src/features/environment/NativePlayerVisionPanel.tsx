@@ -17,7 +17,7 @@ import type {NativePlayerState} from "./nativePlayerVisionModel";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 export function NativePlayerVisionPanel({obr,gm,compact=false}:{obr:ObrReadyState;gm:boolean;compact?:boolean}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.playerEngine."+key);
- const [scene,setScene]=useState<ArchitectureScene|null>(null),[status,setStatus]=useState<{state:NativePlayerState;count:number;brightPatches?:number;dimPatches?:number}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [scene,setScene]=useState<ArchitectureScene|null>(null),[status,setStatus]=useState<{state:NativePlayerState;count:number;brightPatches?:number;dimPatches?:number;block?:string}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const [ambient,setAmbient]=useState<RulesAmbient>("auto"),[resolved,setResolved]=useState<LightLevel|null>(null),[filled,setFilled]=useState<boolean|null>(null),[message,setMessage]=useState("");
  const epoch=useRef(0),lock=useRef(false);
  useEnvironmentDraft(false,busy);
@@ -32,10 +32,11 @@ export function NativePlayerVisionPanel({obr,gm,compact=false}:{obr:ObrReadyStat
   return()=>{live=false;epoch.current++;offs.forEach(fn=>fn());window.removeEventListener("storage",storage);};
  },[obr.isAvailable,obr.isReady,gm]);
  const toggle=async()=>{if(!gm||!scene||lock.current)return;const next=!scene.playerVision;if(next&&(!scene.native||filled!==true||resolved===null||!window.confirm(tr("confirm"))))return;lock.current=true;setBusy(true);setError(false);const ticket=epoch.current,room=OBR.room.id,current=()=>ticket===epoch.current&&room===OBR.room.id;
-  try{const saved=await writeArchitecture(current,old=>{if(next&&!old.native)return null;const {playerVision:_,...rest}=old;return next?{...rest,playerVision:true}:rest;});if(current()){if(saved)setScene(saved);else setError(true);}}catch{if(current())setError(true);}finally{lock.current=false;setBusy(false);}
+  try{const saved=await writeArchitecture(current,old=>{if(next&&!old.native)return null;const {playerVision:_,autoVision:__,...rest}=old;return next?{...rest,playerVision:true}:{...rest,autoVision:false};});if(current()){if(saved)setScene(saved);else setError(true);}}catch{if(current())setError(true);}finally{lock.current=false;setBusy(false);}
  };
  const run=async(fn:(current:()=>boolean)=>Promise<void>)=>{if(!gm||lock.current||!scene)return;lock.current=true;setBusy(true);setError(false);setMessage("");const ticket=epoch.current,room=OBR.room.id,current=()=>ticket===epoch.current&&room===OBR.room.id;try{await fn(current);}catch{if(current())setError(true);}finally{lock.current=false;setBusy(false);}};
  const startScene=()=>void run(async current=>{if(!window.confirm(t("vision.ui.quickStartConfirm")))return;const r=await activateNativeVisionScene(current);if(!current())return;if(r.status==="requested"&&r.state){setScene(r.state);setFilled(await readFogFilled());setMessage(t("vision.ui.quickStarted"));}else{setMessage(t("vision.ui.quickBlock."+r.status));}});
+ const pauseAuto=()=>void run(async current=>{const saved=await writeArchitecture(current,old=>{const {playerVision:_,...rest}=old;return {...rest,autoVision:false};});if(current()){if(saved)setScene(saved);else setError(true);}});
  const walls=()=>void run(async current=>{const next=!scene?.native;if(next&&!window.confirm(t("environment.architecture.nativeConfirm")))return;const r=await setNativeArchitecture(next,current);if(current()){if(r){setScene(r.state);setMessage(t("environment.architecture.native."+r.status));}else setError(true);}});
  const changeAmbient=(value:RulesAmbient)=>void run(async current=>{const ok=await writeRulesAmbient(value,current);if(current()){if(ok){setAmbient(value);setResolved(value==="auto"?null:value);const meta=await OBR.scene.getMetadata();if(current())setResolved(nativeSceneAmbient(meta));}else setError(true);}});
  const toggleLighting=()=>void run(async current=>{const next=!scene?.nativeLighting;if(next&&!window.confirm(t("vision.ui.nativeLightingConfirm")))return;const saved=await writeArchitecture(current,old=>{const {nativeLighting:_,...rest}=old;return next?{...rest,nativeLighting:true}:rest;});if(current()){if(saved)setScene(saved);else setError(true);}});
@@ -44,11 +45,11 @@ export function NativePlayerVisionPanel({obr,gm,compact=false}:{obr:ObrReadyStat
  const changeConcealment=()=>void run(async current=>{const next=!scene?.sceneConcealment;const saved=await writeArchitecture(current,old=>{const {sceneConcealment:_,...rest}=old;return next?{...rest,sceneConcealment:true}:rest;});if(current()){if(saved)setScene(saved);else setError(true);}});
  const changeSharing=(mode:string)=>void run(async current=>{if(mode!=="individual"&&mode!=="party"&&mode!=="group")return;if(mode!=="individual"&&!window.confirm(t("vision.ui.shareConfirm")))return;const saved=await writeArchitecture(current,old=>{const {sharing:_,...rest}=old;return mode==="individual"?rest:{...rest,sharing:mode};});if(current()){if(saved)setScene(saved);else setError(true);}});
  const realStatus=<p role="status">{t("vision.ui.realStatus")} : {tr("state."+(status?.state??"off"))}{status?.state==="active"?" · "+status.count+" "+t("vision.ui.realSources"):""}</p>;
- const quick=<div className="env-item"><strong>{t("vision.ui.quickTitle")}</strong>{realStatus}<p>{t("vision.ui."+(filled===true?"fogReady":filled===false?"fogMissing":"fogUnknown"))}</p>
+ const quick=<div className="env-item"><strong>{t("vision.ui.quickTitle")}</strong>{realStatus}<small>{t(scene?.autoVision===false?"vision.ui.autoPaused":"vision.ui.autoEnabled")}</small>{status?.block&&<p role="status">{t("vision.ui.quickBlock."+status.block)}</p>}<p>{t("vision.ui."+(filled===true?"fogReady":filled===false?"fogMissing":"fogUnknown"))}</p>
   <label>{t("vision.ui.ambient")} <select disabled={busy||!scene} value={ambient} onChange={e=>changeAmbient(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?t("vision.ui.followSolar"):t("environment.light."+x)}</option>)}</select></label>
   {resolved===null&&<small>{t("vision.ui.quickChooseLight")}</small>}
   <button type="button" className="env-primary" disabled={busy||!scene} onClick={startScene}>{t("vision.ui.quickStart")}</button>
-  {scene?.playerVision&&<button type="button" disabled={busy} onClick={()=>void toggle()}>{tr("stop")}</button>}
+  {scene&&scene.autoVision!==false&&<button type="button" disabled={busy} onClick={pauseAuto}>{t("vision.ui.autoPause")}</button>}
   <small>{t("vision.ui.quickHelp")}</small>{message&&<p role="status">{message}</p>}{error&&<p role="alert">{tr("state.error")}</p>}
  </div>;
  if(gm&&compact)return quick;

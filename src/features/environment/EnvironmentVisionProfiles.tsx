@@ -20,7 +20,6 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import type {VisionSystem} from "./environmentModel";
 import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visionConditionModel";
-import {activateNativeVisionScene} from "./architectureService";
 import {visionRosterVisibility,visionSceneReady} from "./visionRosterModel";
 import {planNativeObserver} from "./nativeVisionEngineModel";
 import {sensesFor,defaultVision,newRegisteredVision,visionEnabled,parseVision,diagnoseVision,diagnoseVisionOverview,rulesAmbientAt,type VisionProfile,type VisionField,type TemporaryVision} from "./visionProfileModel";
@@ -115,16 +114,11 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
  useEffect(()=>{setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);},[observer,target]);
  useEffect(()=>{const expires=scene?.contextExpiresAt;if(!expires)return;const tick=setTimeout(()=>refreshRef.current(),Math.max(1,expires-Date.now()+15));return()=>clearTimeout(tick);},[scene?.contextExpiresAt]);
  const selectObserver=(id:string)=>{if(busy)return;if(draft&&editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)&&!window.confirm(t("environment.editor.discard")))return;setObserver(id);setEditorTab("profile");const item=registered.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
- const ensureScene=async(current:()=>boolean)=>{
-  if(sceneReady||!current())return;
-  if(!window.confirm(t("vision.ui.quickStartConfirm")))return;
-  try{const r=await activateNativeVisionScene(current);if(current())setStatus(r.status==="requested"?"rosterSceneRequested":"rosterSceneBlocked");}catch{if(current())setStatus("rosterSceneBlocked");}
- };
  const addTokens=async(fromMap:boolean)=>{
   if(!gm||busy||!scene)return;
   const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
   setBusy(true);setStatus("");
-  try{const ids=fromMap?await OBR.player.getSelection():[addId];const count=await registerVisionTokens(ids??[],system,current);if(current()){setStatus(count?"rosterAdded":"rosterNothing");setAddId("");if(count)await ensureScene(current);if(current())refreshRef.current();}}
+  try{const ids=fromMap?await OBR.player.getSelection():[addId];const count=await registerVisionTokens(ids??[],system,current);if(current()){setStatus(count?"rosterAdded":"rosterNothing");setAddId("");if(current())refreshRef.current();}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const changeRoster=async(item:typeof tokens[number],remove=false)=>{
@@ -133,7 +127,7 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
   const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
   setBusy(true);setStatus("");
   try{const next=remove?null:{...item.profile,enabled:!visionEnabled(item.profile)};const ok=await writeVisionProfile(item.id,system,item.profile,next,current,true);
-   if(current()){setStatus(ok?remove?"rosterRemoved":"saved":"error");if(ok){if((remove||next&&!visionEnabled(next))&&previewToken===item.id)togglePreview("");if(observer===item.id){if(remove){setObserver("");setDraft(null);editing.current=null;}else{const value=parseVision(next,system)!;setDraft(value);editing.current={id:item.id,profile:value};}}if(next&&visionEnabled(next))await ensureScene(current);if(current())refreshRef.current();}}}
+   if(current()){setStatus(ok?remove?"rosterRemoved":"saved":"error");if(ok){if((remove||next&&!visionEnabled(next))&&previewToken===item.id)togglePreview("");if(observer===item.id){if(remove){setObserver("");setDraft(null);editing.current=null;}else{const value=parseVision(next,system)!;setDraft(value);editing.current={id:item.id,profile:value};}}if(current())refreshRef.current();}}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const save=async(reset=false)=>{

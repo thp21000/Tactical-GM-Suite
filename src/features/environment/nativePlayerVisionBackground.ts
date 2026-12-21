@@ -11,11 +11,12 @@ import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGam
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
-import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel";
+import {activateNativeVisionScene} from "./architectureService";
+import {ARCHITECTURE_KEY,parseArchitecture,shouldAutoActivateVision} from "./architectureModel";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
 import {isPaused,PAUSE_KEY} from "./environmentSafetyModel";
 import {readFogFilled} from "./fogCompatibilityService";
-import {VISION_AMBIENT_KEY,parseVision,visionProfileKey} from "./visionProfileModel";
+import {VISION_AMBIENT_KEY,parseVision,visionProfileKey,hasActiveVision} from "./visionProfileModel";
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
@@ -29,7 +30,7 @@ export function setupNativePlayerVisionBackground(){
  OBR.onReady(()=>{
   let epoch=0,identity="",metaSeen="",sharedSeen="",localSeen="",statusSeen="",trackPositions=false;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
-  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
+  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
   const clean=async(current:()=>boolean)=>{if(!current())return;const local=await OBR.scene.local.getItems(nativePlayerVisualOwned);const lights=local.filter(nativePlayerLightOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await OBR.scene.local.deleteItems(lights.map(i=>i.id));if(effects.length&&current())await OBR.scene.local.deleteItems(effects.map(i=>i.id));};
   const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
    const scene=epoch,room=OBR.room.id,same=()=>scene===epoch&&room===OBR.room.id,current=()=>same()&&valid();
@@ -47,6 +48,19 @@ export function setupNativePlayerVisionBackground(){
     // reveal from an unverified moving mask.
     const unsupportedZone=zones.zones.some(z=>z.mapAnchor?.auto);
     const gm=role==="GM";
+    const activeCount=shared.filter(i=>isSupportedTacticalTokenItem(i)&&hasActiveVision(i.metadata,system)).length;
+    if(gm&&enabled()&&shouldAutoActivateVision(state,activeCount,filled,isPaused(meta))){
+     // Metadata events invalidate render generations during the two-step scene
+     // activation. Use the scene/identity scope instead of the render ticket.
+     const scope=()=>same()&&enabled();
+     const result=await activateNativeVisionScene(scope,true);
+     if(!scope())return;
+     if(result.status==="requested"){queue.schedule(true);return;}
+     await clean(scope);
+     if(scope())publish(result.status==="ambient"?"ambient":result.status==="off"?"off":result.status==="error"?"error":"provider",0,0,0,result.status);
+     if(result.status==="error")recovery.fail();else recovery.reset();
+     return;
+    }
     const status=nativePlayerGate({enabled:enabled(),role,allowGM:true,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone||!state?.nativeLighting&&lightState.lights.some(l=>l.enabled&&l.intensity>0&&!l.decorative)});
     if(status!=="active"){await clean(current);if(current())publish(status);recovery.reset();return;}
     const rawObservers=shared.filter(isSupportedTacticalTokenItem).flatMap(i=>{

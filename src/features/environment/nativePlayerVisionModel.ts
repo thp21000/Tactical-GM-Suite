@@ -7,16 +7,16 @@ import {planNativeObserver,type NativeObserver,type NativeSourcePlan} from "./na
 import {type VisionSystem,type LightLevel} from "./environmentModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {validDpi} from "../range/services/rangeUnits.ts";
-import {SPECTRE_PREFIX,providerFingerprint} from "./visionProviderModel.ts";
+import {SPECTRE_PREFIX,hasRenderedVisionProvider} from "./visionProviderModel.ts";
 export const NATIVE_MAX_OBSERVERS=8,NATIVE_MAX_CELLS=12;
 export type NativePlayerState="off"|"gm"|"fog"|"provider"|"walls"|"ambient"|"mixed"|"noSources"|"active"|"error";
 export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true;band?:"bright"|"dim"};
 export type NativePlayerItem=NativeWallObserved&{attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
-export function nativeVisionProviderConflict(meta:Record<string,unknown>,shared:readonly NativePlayerItem[],local:readonly NativePlayerItem[]){
- return JSON.parse(providerFingerprint(meta)).some((k:string)=>k.startsWith(SPECTRE_PREFIX))||[...shared,...local].some(i=>Object.keys(i.metadata).some(k=>k.startsWith(SPECTRE_PREFIX))||i.type==="LIGHT"&&!nativePlayerLightOwned(i)||i.layer==="FOG"&&i.type!=="WALL"&&!nativePlayerLightOwned(i));
+export function nativeVisionProviderConflict(_meta:Record<string,unknown>,shared:readonly NativePlayerItem[],local:readonly NativePlayerItem[]){
+ return hasRenderedVisionProvider(SPECTRE_PREFIX,shared,local)||[...shared,...local].some(i=>i.type==="LIGHT"&&!nativePlayerLightOwned(i)||i.layer==="FOG"&&i.type!=="WALL"&&!nativePlayerLightOwned(i));
 }
 export function nativePlayerGate(input:{enabled:boolean;role:string;allowGM?:boolean;state:ArchitectureScene|null;paused:boolean;filled:boolean|null;external:boolean;meta:Record<string,unknown>;shared:readonly NativePlayerItem[];local:readonly NativePlayerItem[]|null;bright?:boolean;ambient?:LightLevel|null;mixed:boolean}):NativePlayerState{
- if(!input.enabled||!input.state?.native||!input.state.playerVision||input.paused)return "off";
+ if(!input.enabled||!input.state?.native||!input.state.playerVision||input.state.autoVision===false||input.paused)return "off";
  if(input.role!=="PLAYER"&&!(input.role==="GM"&&input.allowGM===true))return "gm";
  if(input.filled!==true)return "fog";
  if(nativeArchitectureGate(input)!=="active"||input.local===null)return "provider";

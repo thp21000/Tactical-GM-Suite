@@ -10,7 +10,7 @@ export function providerFingerprint(meta:Record<string,unknown>){
  return JSON.stringify(Object.keys(meta).filter(k=>k.startsWith(SMOKE_PREFIX)||k.startsWith(SPECTRE_PREFIX)).sort());
 }
 export function providerItemFingerprint(items:readonly ProviderItem[]){
- return JSON.stringify(items.flatMap(i=>{const tags=providerFingerprint(i.metadata);return tags==="[]"&&i.type!=="LIGHT"&&i.type!=="WALL"?[]:[[i.id,i.type,i.layer,tags]];}).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+ return JSON.stringify(items.flatMap(i=>{const tags=providerFingerprint(i.metadata);return tags==="[]"&&i.type!=="LIGHT"&&i.type!=="WALL"&&i.layer!=="FOG"?[]:[[i.id,i.type,i.layer,tags]];}).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
 }
 export function inspectVisionProviders(meta:Record<string,unknown>,shared:readonly ProviderItem[],local:readonly ProviderItem[]|null){
  const smokeConfigured=hasSmokeConfiguration(meta,shared),spectreConfigured=hasNamespace(meta,SPECTRE_PREFIX)||shared.some(i=>hasNamespace(i.metadata,SPECTRE_PREFIX));
@@ -21,4 +21,11 @@ export function inspectVisionProviders(meta:Record<string,unknown>,shared:readon
  const spectreItems=all.filter(i=>hasNamespace(i.metadata,SPECTRE_PREFIX)).length;
  const status=local===null?"unknown":smokeLights+smokeWalls+smokeEffects>0?"smokeRendered":smokeConfigured||smokeItems.length>0?"smokeConfigured":otherLights>0?"otherLights":"noEvidence";
  return {status,smokeConfigured,smokeLights,smokeWalls,smokeEffects,otherLights,spectreConfigured,spectreItems,known:local!==null} as const;
+}
+
+// Configuration keys on scene metadata or shared character images alone do
+// not establish that an external renderer is running. Local provider items
+// and actual shared geometry/effects are evidence and remain blocking.
+export function hasRenderedVisionProvider(prefix:string,shared:readonly ProviderItem[],local:readonly ProviderItem[]){
+ return local.some(i=>hasNamespace(i.metadata,prefix))||shared.some(i=>hasNamespace(i.metadata,prefix)&&(i.layer==="FOG"||["WALL","LIGHT","EFFECT","CURVE","PATH","SHAPE"].includes(i.type)));
 }

@@ -1,7 +1,7 @@
 import {nativePlayerLightOwned} from "./nativePlayerOwnership.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
 import {type ArchitectureScene,type WallPoint} from "./architectureModel.ts";
-import {hasSmokeConfiguration,type ProviderItem} from "./visionProviderModel.ts";
+import {hasRenderedVisionProvider,SMOKE_PREFIX,type ProviderItem} from "./visionProviderModel.ts";
 import {nativePilotOwned} from "./nativeVisionPilotModel.ts";
 export const NATIVE_WALL_OWNER="fr.quentin.tactical-gm-suite/environment/nativeWall";
 export const NATIVE_WALL_STATUS="fr.quentin.tactical-gm-suite/environment/nativeWallStatus";
@@ -14,7 +14,7 @@ export function nativeArchitectureGate(input:{enabled:boolean;external:boolean;m
  if(!input.enabled)return "off";
  if(input.external)return "external";
  if(input.local===null)return "unknown";
- if(hasSmokeConfiguration(input.meta,[...input.shared,...input.local]))return "smoke";
+ if(hasRenderedVisionProvider(SMOKE_PREFIX,input.shared,input.local))return "smoke";
  if([...input.shared,...input.local].some(i=>i.type==="WALL"&&!nativeWallOwned(i)||i.type==="LIGHT"&&!nativePilotOwned(i)&&!nativePlayerLightOwned(i)))return "foreign";
  return "active";
 }

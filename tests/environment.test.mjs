@@ -3686,7 +3686,7 @@ test("native architecture opt-in projects walls and closed doors, not windows or
  assert.equal(nativeArchitectureGate({...gate,external:true}),"external");
  assert.equal(nativeArchitectureGate({...gate,local:null}),"unknown");
  assert.equal(nativeArchitectureGate({...gate,local:[foreign]}),"foreign");
- assert.equal(nativeArchitectureGate({...gate,meta:{"com.battle-system.smoke/config":true}}),"smoke");
+ assert.equal(nativeArchitectureGate({...gate,meta:{"com.battle-system.smoke/config":true}}),"active");
  assert.equal(nativeArchitectureGate({...gate,local:[{id:"s",type:"EFFECT",layer:"POST_PROCESS",metadata:{"com.battle-system.smoke/isTrailingFogger":true}}]}),"smoke");
  assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:native},[]));
 });
@@ -3769,7 +3769,7 @@ test("experimental player engine requires filled fog, uniform bright scene, veri
  assert.deepEqual(parseArchitecture(state),state);assert.equal(parseArchitecture({...state,native:undefined}),null);
  const gate={enabled:true,role:"PLAYER",state,paused:false,filled:true,external:false,meta:{},shared:[],local:[],bright:true,mixed:false};
  assert.equal(nativePlayerGate(gate),"active");
- for(const [patch,reason] of [[{filled:false},"fog"],[{role:"GM"},"gm"],[{bright:false},"ambient"],[{mixed:true},"mixed"],[{paused:true},"off"],[{local:null},"provider"],[{external:true},"provider"],[{meta:{"com.battle-system.smoke/config":true}},"provider"]])assert.equal(nativePlayerGate({...gate,...patch}),reason);
+ for(const [patch,reason] of [[{filled:false},"fog"],[{role:"GM"},"gm"],[{bright:false},"ambient"],[{mixed:true},"mixed"],[{paused:true},"off"],[{local:null},"provider"],[{external:true},"provider"],[{local:[{id:"smoke",type:"EFFECT",layer:"POST_PROCESS",metadata:{"com.battle-system.smoke/isTrailingFogger":true}}]},"provider"]])assert.equal(nativePlayerGate({...gate,...patch}),reason);
  const w=newWallPath("wall","Wall","wall",[{x:0,y:0},{x:100,y:0}]);
  assert.equal(nativePlayerGate({...gate,state:{...state,paths:[w]}}),"walls");
  const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:50,y:60},rotation:350,profile:{v:1,sense:"normal",range:60,unit:"feet",blinded:false,elevation:2,field:{angle:90,offset:20,limit:{value:20,unit:"grid"}}},conditions:[]};
@@ -4324,7 +4324,7 @@ test("native GM rendering uses actual local sources without exposing masked or u
  assert.equal(nativePlayerGate(gate),"active");
  assert.equal(nativePlayerGate({...gate,allowGM:false}),"gm");
  assert.equal(nativePlayerGate({...gate,filled:false}),"fog");
- assert.equal(nativePlayerGate({...gate,meta:{"com.battle-system.smoke/config":true}}),"provider");
+ assert.equal(nativePlayerGate({...gate,meta:{"com.battle-system.smoke/config":true}}),"active");
  const o={id:"npc",visible:false,hidden:true,configured:true,position:{x:50,y:60},rotation:350,profile:{...newRegisteredVision(),field:{angle:90,offset:20,limit:{value:6,unit:"grid"}}},conditions:[]};
  const off={...o,id:"disabled",profile:{...o.profile,enabled:false}},player={...o,id:"pc",visible:true,hidden:false,assignment:{playerId:"p1"}};
  const grid={dpi:100,rawScale:"5 ft"};
@@ -4353,7 +4353,37 @@ test("roster separates actual Owlbear visibility from Stat Tracker restrictions 
  assert.equal(visionSceneReady({walls:true,playerVision:true,filled:false}),false);
  assert.equal(visionSceneReady({walls:true,playerVision:true,filled:true}),true);
  assert.equal(nativeVisionProviderConflict({},[],[]),false);
- assert.equal(nativeVisionProviderConflict({"com.battle-system.spectre/config":true},[],[]),true);
+ assert.equal(nativeVisionProviderConflict({"com.battle-system.spectre/config":true},[],[]),false);
  assert.equal(nativeVisionProviderConflict({},[],[{id:"light",type:"LIGHT",layer:"FOG",metadata:{}}]),true);
  assert.equal(nativeVisionProviderConflict({},[],[{id:"fog",type:"SHAPE",layer:"FOG",metadata:{}}]),true);
+});
+
+import {shouldAutoActivateVision} from "../src/features/environment/architectureModel.ts";
+import {hasRenderedVisionProvider,SMOKE_PREFIX,SPECTRE_PREFIX} from "../src/features/environment/visionProviderModel.ts";
+test("automatic native vision starts for enrolled sources and respects a deliberate pause",()=>{
+ const base={v:1,paths:[]},ready={...base,native:true,playerVision:true};
+ assert.equal(shouldAutoActivateVision(base,1,false,false),true);
+ assert.equal(shouldAutoActivateVision(base,0,false,false),false);
+ assert.equal(shouldAutoActivateVision(ready,2,true,false),false);
+ assert.equal(shouldAutoActivateVision(ready,2,false,false),true);
+ assert.equal(shouldAutoActivateVision({...base,autoVision:false},1,false,false),false);
+ assert.equal(shouldAutoActivateVision(base,1,false,true),false);
+ assert.equal(shouldAutoActivateVision(null,1,false,false),false);
+ assert.deepEqual(parseArchitecture({...base,autoVision:false}),{...base,autoVision:false});
+ assert.equal(parseArchitecture({...base,autoVision:true}),null);
+});
+test("legacy provider metadata does not block actual vision but provider geometry and local render objects do",()=>{
+ const smokeToken={id:"token",type:"IMAGE",layer:"CHARACTER",metadata:{[SMOKE_PREFIX+"vision"]:true}};
+ const smokeWall={id:"wall",type:"CURVE",layer:"FOG",metadata:{[SMOKE_PREFIX+"wall"]:true}};
+ const smokeEffect={id:"fx",type:"EFFECT",layer:"POST_PROCESS",metadata:{[SMOKE_PREFIX+"fog"]:true}};
+ const spectreImage={id:"proxy",type:"IMAGE",layer:"CHARACTER",metadata:{[SPECTRE_PREFIX+"proxy"]:true}};
+ const gate={enabled:true,role:"GM",allowGM:true,state:{v:1,native:true,playerVision:true,paths:[]},paused:false,filled:true,external:false,meta:{[SMOKE_PREFIX+"config"]:true},shared:[smokeToken],local:[],ambient:"bright",mixed:false};
+ assert.equal(hasRenderedVisionProvider(SMOKE_PREFIX,[smokeToken],[]),false);
+ assert.equal(nativePlayerGate(gate),"active");
+ assert.equal(nativeArchitectureGate({...gate,shared:[smokeWall]}),"smoke");
+ assert.equal(nativePlayerGate({...gate,local:[smokeEffect]}),"provider");
+ assert.equal(hasRenderedVisionProvider(SPECTRE_PREFIX,[],[spectreImage]),true);
+ assert.equal(nativePlayerGate({...gate,local:[spectreImage]}),"provider");
+ assert.equal(nativePlayerGate({...gate,external:true}),"provider");
+ assert.equal(nativePlayerGate({...gate,state:{...gate.state,autoVision:false}}),"off");
 });
