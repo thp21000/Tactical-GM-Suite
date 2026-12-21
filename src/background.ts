@@ -3,6 +3,7 @@ import {setupNativeVisionPilotBackground} from "./features/environment/nativeVis
 import {setupVisionPreviewBackground} from "./features/environment/visionPreviewBackground";
 import {setupContextAmbienceBackground} from "./features/environment/contextAmbienceBackground";
 import {setupEnvironmentFxBackground} from "./features/environment/environmentFxBackground";
+import {setupEnvironmentArchitectureTool} from "./features/environment/environmentArchitectureTool";
 import {setupEnvironmentLightTool} from "./features/environment/environmentLightTool";
 import {setupZoneMapAnchorBackground} from "./features/environment/zoneMapAnchorBackground";
 import {setupEnvironmentZoneTool} from "./features/environment/environmentZoneTool";
@@ -53,6 +54,7 @@ setupEnvironmentZoneTool();
 setupZoneMapAnchorBackground();
 
 setupEnvironmentLightTool();
+setupEnvironmentArchitectureTool();
 
 setupEnvironmentFxBackground();
 

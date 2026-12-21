@@ -1,3 +1,4 @@
+import {ARCHITECTURE_KEY,emptyArchitecture} from "./architectureModel.ts";
 import {ACTIVE_AMBIENCE_KEY} from "./ambienceActiveModel.ts";
 import {jsonBytes,SUITE_PREFIX} from "../../core/storage/roomBudget.ts";
 import {WEATHER_SCENE_KEY,emptyWeather,parseWeatherRecord} from "./weatherSceneModel.ts";
@@ -15,6 +16,7 @@ const prefix=SUITE_PREFIX+"environment/";
 export function neutralSceneEntry(key:string,value:unknown){
  if(value==null)return false;
  if(key===WEATHER_SCENE_KEY)return parseWeatherRecord(value)!==null&&equalCanonical(value,emptyWeather());
+ if(key===ARCHITECTURE_KEY)return equalCanonical(value,emptyArchitecture());
  if(key===ZONE_SCENE_KEY)return equalCanonical(value,emptyZones());
  if(key===LIGHT_SCENE_KEY)return equalCanonical(value,emptyLights());
  if(key===SOLAR_SCENE_KEY)return equalCanonical(value,emptySolar());

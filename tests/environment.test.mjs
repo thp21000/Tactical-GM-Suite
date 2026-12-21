@@ -3630,3 +3630,26 @@ test("native source plans are viewer scoped and conservative in uncertain lighti
  const night=planNativeObserver({...input,ambient:"dark"});assert.equal(night.ok,true);assert.equal(night.source.radius,1200);assert.equal(night.source.render,"grey");
  assert.deepEqual(planNativeObserver({...input,ambient:"dark",observer:{...observer,profile:{...observer.profile,sense:"normal"}}}),{ok:false,reason:"dark"});
 });
+
+import {ARCHITECTURE_KEY,emptyArchitecture,parseArchitecture,appendWallPoint,newWallPath,addWallPath,patchWallPath,architectureSegments,architectureGuideOwned,ARCHITECTURE_GUIDE} from "../src/features/environment/architectureModel.ts";
+test("architecture paths are validated and converted to independent obstacle segments",()=>{
+ const a={x:0,y:0},b={x:100,y:0},c={x:100,y:100};
+ assert.equal(appendWallPoint([a],a),null);
+ assert.deepEqual(appendWallPoint([a],{x:12.34,y:4.56}),[a,{x:12.3,y:4.6}]);
+ const wall=newWallPath("w","Wall","wall",[a,b,c],true);
+ assert.ok(wall);const state=addWallPath(emptyArchitecture(),wall);
+ assert.deepEqual(parseArchitecture(state),state);assert.equal(architectureSegments(state).length,3);
+ assert.equal(architectureSegments(patchWallPath(state,"w",{enabled:false})).length,0);
+ assert.equal(addWallPath(state,wall),null);
+ assert.equal(newWallPath("x","Door","door",[a,b,c]),null);
+ const door=newWallPath("d","Door","door",[a,b]),window=newWallPath("f","Window","window",[b,c]);
+ const next=addWallPath(addWallPath(state,door),window);
+ assert.equal(architectureSegments(next).find(x=>x.pathId==="f").blocksSight,false);
+ assert.equal(architectureSegments(patchWallPath(next,"d",{open:true})).some(x=>x.pathId==="d"),false);
+ assert.equal(patchWallPath(next,"d",{open:true,locked:true}),null);
+ assert.equal(parseArchitecture({v:1,paths:[{...wall,points:[a,a]}]}),null);
+ assert.equal(architectureGuideOwned({type:"CURVE",metadata:{[ARCHITECTURE_GUIDE]:true}}),true);
+ assert.equal(architectureGuideOwned({type:"WALL",metadata:{[ARCHITECTURE_GUIDE]:true}}),false);
+ assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:state},[]));
+ assert.throws(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:{v:1,paths:[{}]}},[]),/invalid/);
+});

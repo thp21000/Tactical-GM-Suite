@@ -14,3 +14,6 @@ Reference inspection: ManuelLovell/smoke, main, public manifest 5.0.5, inspected
 4. Mixed light, color/grey vision bands, magical darkness, zone and calendar integration; test PF2e/D&D5e separately. Never substitute graphical darkness for visibility rules.
 5. Safe compositing and color/heat restoration; fog protection cannot be relaxed until isolation is proven.
 6. UVTT migration, persistent exploration, doors/windows/elevations and optional selective visibility. Keep existing Smoke compatibility until parity and real multiplayer validation.
+
+## Phase 2A — architecture authoring
+Map > Architecture: straight walls, open polylines, closed enclosures, doors and windows. Two clicks or vertex clicks + Enter; Escape cancels and Backspace removes the last vertex. Guides are GM-local CONTROL curves, never native WALL objects. Saved scene geometry is bounded, validated and included in global backup. Door open/locked, one-sided and collision fields are authoring data only. Next phase projects native WALL items under explicit provider ownership; no fog is changed by this phase.

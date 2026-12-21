@@ -26,6 +26,7 @@ import {EnvironmentFxPanel} from "./EnvironmentFxPanel";
 import {EnvironmentFogCompatibility} from "./EnvironmentFogCompatibility";
 import {EnvironmentVisionProfiles} from "./EnvironmentVisionProfiles";
 import {EnvironmentLightsPanel} from "./EnvironmentLightsPanel";
+import {EnvironmentArchitecturePanel} from "./EnvironmentArchitecturePanel";
 import {EnvironmentZonesPanel} from "./EnvironmentZonesPanel";
 import {EnvironmentSolarPanel} from "./EnvironmentSolarPanel";
 import {defaultSolarHours} from "./solarModel";
@@ -35,10 +36,10 @@ const VIEWS=["scene","map","vision","ambiences","settings"] as const;
 type View=typeof VIEWS[number];
 const TAB_ICONS={scene:CloudSun,map:Map,vision:Eye,ambiences:Library,settings:Settings2};
 const SCENE_VIEWS=["overview","weather","solar","events"] as const;
-const MAP_VIEWS=["zones","lights"] as const;
+const MAP_VIEWS=["zones","lights","architecture"] as const;
 const AMBIENCE_VIEWS=["presets","automation"] as const;
 const SETTINGS_VIEWS=["display","compatibility","diagnostic","laboratory"] as const;
-const SUB_ICONS={overview:LayoutDashboard,weather:CloudRain,solar:Sun,events:Sparkles,zones:Layers,lights:Lightbulb,presets:Library,automation:Workflow,display:Monitor,compatibility:Shield,diagnostic:Activity,laboratory:FlaskConical};
+const SUB_ICONS={overview:LayoutDashboard,weather:CloudRain,solar:Sun,events:Sparkles,zones:Layers,lights:Lightbulb,architecture:Map,presets:Library,automation:Workflow,display:Monitor,compatibility:Shield,diagnostic:Activity,laboratory:FlaskConical};
 export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
  const {t,language}=useI18n();
  const {moduleStates,gameSystem}=useAppPreferences();
@@ -126,7 +127,7 @@ export default function EnvironmentPage({obr}:{obr:ObrReadyState}){
    </>}
    {view==="map"&&gm&&<>
     <SectionTabs className="env-subtabs" label={tr("map")} value={mapView} items={subItems(MAP_VIEWS)} onChange={id=>navigate(id===mapView,()=>setMapView(id))}/>
-    {mapView==="zones"?<EnvironmentZonesPanel obr={obr}/>:<EnvironmentLightsPanel obr={obr} system={gameSystem}/>}
+    {mapView==="zones"?<EnvironmentZonesPanel obr={obr}/>:mapView==="lights"?<EnvironmentLightsPanel obr={obr} system={gameSystem}/>:<EnvironmentArchitecturePanel obr={obr}/>}
    </>}
    {view==="vision"&&<>
     <EnvironmentVisionProfiles obr={obr} gm={gm} system={gameSystem}/>
