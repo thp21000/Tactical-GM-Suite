@@ -1,8 +1,8 @@
 import {type ArchitectureScene} from "./architectureModel.ts";
 import {nativeArchitectureGate,planNativeWalls,reconcileNativeWalls,type NativeWallObserved} from "./nativeArchitectureModel.ts";
-import {nativePlayerOwned,NATIVE_PLAYER_OWNER} from "./nativePlayerOwnership.ts";
+import {nativePlayerOwned,NATIVE_PLAYER_OWNER,nativeGreyOwned} from "./nativePlayerOwnership.ts";
 import {planNativeObserver,type NativeObserver,type NativeSourcePlan} from "./nativeVisionEngineModel.ts";
-import {type VisionSystem} from "./environmentModel.ts";
+import {type VisionSystem,type LightLevel} from "./environmentModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {validDpi} from "../range/services/rangeUnits.ts";
 import {SPECTRE_PREFIX,providerFingerprint} from "./visionProviderModel.ts";
@@ -10,19 +10,20 @@ export const NATIVE_MAX_OBSERVERS=8,NATIVE_MAX_CELLS=12;
 export type NativePlayerState="off"|"gm"|"fog"|"provider"|"walls"|"ambient"|"mixed"|"noSources"|"active"|"error";
 export type NativePlayerPlan=NativeSourcePlan&{signature:string};
 export type NativePlayerItem=NativeWallObserved&{attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
-export function nativePlayerGate(input:{enabled:boolean;role:string;state:ArchitectureScene|null;paused:boolean;filled:boolean|null;external:boolean;meta:Record<string,unknown>;shared:readonly NativePlayerItem[];local:readonly NativePlayerItem[]|null;bright:boolean;mixed:boolean}):NativePlayerState{
+export function nativePlayerGate(input:{enabled:boolean;role:string;state:ArchitectureScene|null;paused:boolean;filled:boolean|null;external:boolean;meta:Record<string,unknown>;shared:readonly NativePlayerItem[];local:readonly NativePlayerItem[]|null;bright?:boolean;ambient?:LightLevel|null;mixed:boolean}):NativePlayerState{
  if(!input.enabled||!input.state?.native||!input.state.playerVision||input.paused)return "off";
  if(input.role!=="PLAYER")return "gm";
  if(input.filled!==true)return "fog";
  if(nativeArchitectureGate(input)!=="active"||input.local===null)return "provider";
  if(JSON.parse(providerFingerprint(input.meta)).some((k:string)=>k.startsWith(SPECTRE_PREFIX))||[...input.shared,...input.local].some(i=>Object.keys(i.metadata).some(k=>k.startsWith(SPECTRE_PREFIX))||i.type==="LIGHT"&&!nativePlayerOwned(i)||i.layer==="FOG"&&i.type!=="WALL"&&!nativePlayerOwned(i)))return "provider";
- if(!input.bright)return "ambient";
+ const ambient=input.ambient===undefined?(input.bright?"bright":null):input.ambient;
+ if(ambient===null)return "ambient";
  if(input.mixed)return "mixed";
  const delta=reconcileNativeWalls(input.local,planNativeWalls(input.state));
  if(delta.add.length||delta.remove.length)return "walls";
  return "active";
 }
-export function planPlayerSources(observers:readonly NativeObserver[],viewerId:string,system:VisionSystem,grid:RangeGridInfo,sharing:"individual"|"party"|"group"="individual"):NativePlayerPlan[]{
+export function planPlayerSources(observers:readonly NativeObserver[],viewerId:string,system:VisionSystem,grid:RangeGridInfo,sharing:"individual"|"party"|"group"="individual",ambient:LightLevel="bright",magicalDarkness=false):NativePlayerPlan[]{
  if(!validDpi(grid.dpi))return [];
  const plans:NativePlayerPlan[]=[];
  const own=observers.filter(o=>o.assignment?.playerId===viewerId&&o.visible&&!o.hidden&&o.configured);
@@ -32,11 +33,11 @@ export function planPlayerSources(observers:readonly NativeObserver[],viewerId:s
   if(!owner)continue;
   const shared=sharing!=="individual"&&groups.size>0&&!!o.profile.shareGroup&&(sharing==="party"||groups.has(o.profile.shareGroup));
   if(owner!==viewerId&&!shared)continue;
-  const result=planNativeObserver({observer:o,viewerId:owner,system,grid,ambient:"bright",mixedLight:false});
+  const result=planNativeObserver({observer:o,viewerId:owner,system,grid,ambient,mixedLight:false,magicalDarkness});
   if(!result.ok)continue;
   const source={...result.source,radius:Math.min(result.source.radius,grid.dpi*NATIVE_MAX_CELLS)};
   // Attachment handles position/rotation. Signature covers non-transform parameters.
-  const signature=JSON.stringify([source.tokenId,source.radius,source.angle,source.zIndex,o.profile.field?.offset??0]);
+  const signature=JSON.stringify([source.tokenId,source.radius,source.angle,source.zIndex,o.profile.field?.offset??0,source.render]);
   plans.push({...source,signature});
   if(plans.length>=NATIVE_MAX_OBSERVERS)break;
  }
@@ -50,4 +51,13 @@ export function reconcilePlayerLights(items:readonly NativePlayerItem[],plans:re
  const owned=items.filter(nativePlayerOwned),keep=new Set<string>(),add:NativePlayerPlan[]=[];
  for(const p of plans){const match=owned.find(i=>!keep.has(i.id)&&playerLightMatches(i,p));if(match)keep.add(match.id);else add.push(p);}
  return {add,remove:owned.filter(i=>!keep.has(i.id)).map(i=>i.id)};
+}
+
+// Uniform darkness: local saturation blend only, never scene sampling or fog masking.
+export const NATIVE_GREY_SHADER="half4 main(float2 coord) { return half4(0.5, 0.5, 0.5, 1.0); }";
+export type GreyItem={id:string;type:string;metadata:Record<string,unknown>;layer:string;visible?:boolean;effectType?:string;blendMode?:string;sksl?:string};
+export function reconcileNativeGrey(items:readonly GreyItem[],plans:readonly NativePlayerPlan[]){
+ const needed=plans.length>0&&plans.every(p=>p.render==="grey"),owned=items.filter(nativeGreyOwned);
+ const keep=needed?owned.find(i=>i.visible===true&&i.layer==="POST_PROCESS"&&i.effectType==="VIEWPORT"&&i.blendMode==="SATURATION"&&i.sksl===NATIVE_GREY_SHADER):undefined;
+ return {add:needed&&!keep,remove:owned.filter(i=>i.id!==keep?.id).map(i=>i.id)};
 }

@@ -3796,3 +3796,34 @@ test("vision sharing is explicit, group scoped, and never includes hidden or una
  assert.deepEqual(parseArchitecture({v:1,paths:[],sharing:"group"}),{v:1,paths:[],sharing:"group"});
  assert.equal(parseArchitecture({v:1,paths:[],sharing:"all"}),null);
 });
+
+import {reconcileNativeGrey,NATIVE_GREY_SHADER} from "../src/features/environment/nativePlayerVisionModel.ts";
+import {NATIVE_GREY_OWNER} from "../src/features/environment/nativePlayerOwnership.ts";
+test("uniform dim and dark light plans preserve rules and darkvision distance",()=>{
+ const base={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:10,y:20},rotation:0,profile:{v:1,sense:"normal",range:30,unit:"feet",blinded:false,field:{angle:360,offset:0,limit:{value:12,unit:"grid"}}},conditions:[]};
+ const grid={dpi:100,rawScale:"5 ft"};
+ const make=(sense)=>({...base,profile:{...base.profile,sense}});
+ const plan=(sense,system,ambient,magic=false)=>planPlayerSources([make(sense)],"p1",system,grid,"individual",ambient,magic);
+ assert.equal(plan("normal","PF2E","dim")[0].render,"color");
+ assert.equal(plan("lowLight","PF2E","dim")[0].render,"color");
+ assert.deepEqual(plan("normal","PF2E","dark"),[]);
+ assert.deepEqual(plan("lowLight","PF2E","dark"),[]);
+ assert.equal(plan("darkvision","PF2E","dark")[0].radius,1200);
+ assert.equal(plan("darkvision","DND5E","dark")[0].radius,600);
+ assert.equal(plan("darkvision","DND5E","dim")[0].radius,1200);
+ assert.deepEqual(plan("darkvision","PF2E","dark",true),[]);
+ assert.deepEqual(plan("darkvision","DND5E","dark",true),[]);
+ const dark=plan("greaterDarkvision","PF2E","dark",true);assert.equal(dark[0].render,"grey");
+ assert.deepEqual(reconcileNativeGrey([],dark),{add:true,remove:[]});
+ const effect={id:"g",type:"EFFECT",metadata:{[NATIVE_GREY_OWNER]:true},layer:"POST_PROCESS",visible:true,effectType:"VIEWPORT",blendMode:"SATURATION",sksl:NATIVE_GREY_SHADER};
+ assert.deepEqual(reconcileNativeGrey([effect],dark),{add:false,remove:[]});
+ assert.deepEqual(reconcileNativeGrey([effect],plan("normal","PF2E","dim")),{add:false,remove:["g"]});
+ assert.deepEqual(reconcileNativeGrey([{...effect,metadata:{}}],[]),{add:false,remove:[]});
+ assert.equal(NATIVE_GREY_SHADER.includes("scene.eval"),false);
+ assert.deepEqual(parseArchitecture({v:1,paths:[],magicalDarkness:true}),{v:1,paths:[],magicalDarkness:true});
+ assert.equal(parseArchitecture({v:1,paths:[],magicalDarkness:false}),null);
+ const gate={enabled:true,role:"PLAYER",state:{v:1,native:true,playerVision:true,paths:[]},paused:false,filled:true,external:false,meta:{},shared:[],local:[],mixed:false};
+ assert.equal(nativePlayerGate({...gate,ambient:"dim"}),"active");
+ assert.equal(nativePlayerGate({...gate,ambient:"dark"}),"active");
+ assert.equal(nativePlayerGate({...gate,ambient:null}),"ambient");
+});

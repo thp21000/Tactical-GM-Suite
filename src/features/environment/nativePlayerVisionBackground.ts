@@ -1,4 +1,4 @@
-import OBR,{buildLight,type Item} from "@owlbear-rodeo/sdk";
+import OBR,{buildLight,buildEffect} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
@@ -10,12 +10,12 @@ import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
 import {isPaused,PAUSE_KEY} from "./environmentSafetyModel";
 import {readFogFilled} from "./fogCompatibilityService";
-import {VISION_AMBIENT_KEY,parseVision,visionProfileKey} from "./visionProfileModel";
+import {VISION_AMBIENT_KEY,parseAmbient,parseVision,visionProfileKey} from "./visionProfileModel";
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
-import {nativePlayerGate,planPlayerSources,reconcilePlayerLights,type NativePlayerState} from "./nativePlayerVisionModel";
-import {nativePlayerOwned,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
+import {nativePlayerGate,planPlayerSources,reconcilePlayerLights,reconcileNativeGrey,NATIVE_GREY_SHADER,type NativePlayerState} from "./nativePlayerVisionModel";
+import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,NATIVE_GREY_OWNER,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
 import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
 import {createRenderQueue,createRenderRecovery,createRenderDeadline} from "./environmentRenderQueue";
 let initialized=false;
@@ -25,7 +25,7 @@ export function setupNativePlayerVisionBackground(){
   let epoch=0,identity="",metaSeen="",sharedSeen="",localSeen="",statusSeen="";
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
   const publish=(state:NativePlayerState,count=0)=>{const value=JSON.stringify({room:OBR.room.id,state,count});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
-  const clean=async(current:()=>boolean)=>{if(!current())return;const local=await OBR.scene.local.getItems(nativePlayerOwned);if(local.length&&current())await OBR.scene.local.deleteItems(local.map(i=>i.id));};
+  const clean=async(current:()=>boolean)=>{if(!current())return;const local=await OBR.scene.local.getItems(nativePlayerVisualOwned);const lights=local.filter(nativePlayerOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await OBR.scene.local.deleteItems(lights.map(i=>i.id));if(effects.length&&current())await OBR.scene.local.deleteItems(effects.map(i=>i.id));};
   const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
    const scene=epoch,room=OBR.room.id,same=()=>scene===epoch&&room===OBR.room.id,current=()=>same()&&valid();
    try{
@@ -35,16 +35,21 @@ export function setupNativePlayerVisionBackground(){
     const env=effectiveEnvironment(meta);
     deadline.update(env.context?.expiresAt??null);
     const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
-    const status=nativePlayerGate({enabled:enabled(),role,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,bright:meta[VISION_AMBIENT_KEY]==="bright"&&env.ambient==="bright",mixed:!!env.context||parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.enabled)||parseLights(meta[LIGHT_SCENE_KEY]).lights.some(l=>l.enabled&&l.intensity>0)});
+    const explicit=parseAmbient(meta[VISION_AMBIENT_KEY]);
+    const ambient=explicit==="auto"||explicit!==env.ambient?null:explicit;
+    const status=nativePlayerGate({enabled:enabled(),role,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.enabled)||parseLights(meta[LIGHT_SCENE_KEY]).lights.some(l=>l.enabled&&l.intensity>0)});
     if(status!=="active"){await clean(current);if(current())publish(status);recovery.reset();return;}
     const observers=shared.filter(isSupportedTacticalTokenItem).flatMap(i=>{
      const assignment=readTokenPlayerAssignment(i),profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
      if(!profile||!assignment?.playerId)return [];
      return [{id:i.id,visible:i.visible,configured:true,assignment,profile,conditions:(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId})),position:i.position,rotation:i.rotation,hidden:stat?.isHiddenFromPlayers===true}];
     });
-    const plans=planPlayerSources(observers,self,system,{dpi,rawScale:scale.raw},state?.sharing??"individual"),delta=reconcilePlayerLights(local,plans);
+    const plans=planPlayerSources(observers,self,system,{dpi,rawScale:scale.raw},state?.sharing??"individual",ambient??"bright",state?.magicalDarkness===true),delta=reconcilePlayerLights(local,plans),grey=reconcileNativeGrey(local,plans);
     if(delta.remove.length&&current())await OBR.scene.local.deleteItems(delta.remove);
     if(!current())return;
+    if(grey.remove.length)await OBR.scene.local.deleteItems(grey.remove);
+    if(!current())return;
+    if(grey.add){await OBR.scene.local.addItems([buildEffect().name("TGM native night vision").effectType("VIEWPORT").sksl(NATIVE_GREY_SHADER).layer("POST_PROCESS").blendMode("SATURATION").locked(true).disableHit(true).metadata({[NATIVE_GREY_OWNER]:true}).build()]);if(!current()){if(same())await clean(same);return;}}
     if(delta.add.length){
      // No shared light or fog writes. Recheck role and scene epoch after async reads.
      if(!enabled()||await OBR.player.getRole()!=="PLAYER"||await OBR.player.getId()!==self||!current())return;
@@ -65,7 +70,7 @@ export function setupNativePlayerVisionBackground(){
    const next=JSON.stringify([providerItemFingerprint(items),items.filter(isSupportedTacticalTokenItem).map(i=>{const stat=readEmbeddedStatToken(i);return [i.id,i.visible,readTokenPlayerAssignment(i)?.playerId,i.metadata[visionProfileKey("PF2E")],i.metadata[visionProfileKey("DND5E")],i.metadata[visionProfileKey("GENERIC")],stat?.isHiddenFromPlayers,(stat?.conditions??[]).map(c=>[c.id,c.conditionId])];})]);
    if(next!==sharedSeen){sharedSeen=next;queue.schedule(true);}
   });
-  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerOwned(i)).map(i=>[i.id,i.metadata,i.visible,i.zIndex,i.type==="WALL"?i.position:undefined,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined])]);if(next!==localSeen){localSeen=next;queue.schedule();}});
+  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerVisualOwned(i)).map(i=>[i.id,i.metadata,i.visible,i.zIndex,i.type==="WALL"?i.position:undefined,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined,"sksl" in i?i.sksl:undefined,"blendMode" in i?i.blendMode:undefined])]);if(next!==localSeen){localSeen=next;queue.schedule();}});
   OBR.scene.fog.onChange(()=>queue.schedule(true));
   OBR.scene.grid.onChange(()=>queue.schedule(true));
   subscribeGameSystem(()=>queue.schedule(true));

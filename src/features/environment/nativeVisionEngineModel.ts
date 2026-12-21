@@ -12,7 +12,7 @@ export type NativeObserver={id:string;visible:boolean;configured:boolean;assignm
 export type NativeSourcePlan={tokenId:string;position:{x:number;y:number};rotation:number;radius:number;angle:number;zIndex:number;lightType:"PRIMARY";render:"color"|"grey"};
 export type NativePlanReason="unassigned"|"hidden"|"unconfigured"|"blind"|"unknownLight"|"mixedLight"|"dark"|"range";
 export type NativeObserverPlan={ok:true;source:NativeSourcePlan}|{ok:false;reason:NativePlanReason};
-export function planNativeObserver(input:{observer:NativeObserver;viewerId:string;system:VisionSystem;grid:RangeGridInfo;ambient:LightLevel|null;mixedLight:boolean}):NativeObserverPlan{
+export function planNativeObserver(input:{observer:NativeObserver;viewerId:string;system:VisionSystem;grid:RangeGridInfo;ambient:LightLevel|null;mixedLight:boolean;magicalDarkness?:boolean}):NativeObserverPlan{
  const {observer:o,viewerId,system,grid,ambient}=input;
  if(!viewerId||o.assignment?.playerId!==viewerId)return {ok:false,reason:"unassigned"};
  if(!o.visible||o.hidden)return {ok:false,reason:"hidden"};
@@ -21,6 +21,7 @@ export function planNativeObserver(input:{observer:NativeObserver;viewerId:strin
  if(p.blinded)return {ok:false,reason:"blind"};
  if(input.mixedLight)return {ok:false,reason:"mixedLight"};
  if(ambient===null)return {ok:false,reason:"unknownLight"};
+ if(ambient==="dark"&&input.magicalDarkness&&(system!=="PF2E"||p.sense!=="greaterDarkvision"))return {ok:false,reason:"dark"};
  if(ambient==="dark"&&p.sense!=="darkvision"&&p.sense!=="greaterDarkvision")return {ok:false,reason:"dark"};
  // Never turn a rules darkvision radius into a general sight radius in daylight.
  const limit=p.field?.limit;

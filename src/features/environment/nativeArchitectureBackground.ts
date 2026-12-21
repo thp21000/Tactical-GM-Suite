@@ -1,4 +1,4 @@
-import {nativePlayerOwned,withNativeGeometry} from "./nativePlayerOwnership";
+import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,withNativeGeometry} from "./nativePlayerOwnership";
 import OBR,{buildWall,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -22,6 +22,7 @@ export function setupNativeArchitectureBackground(){
   const clean=async(items:Item[],current:()=>boolean)=>{
    const lightIds=items.filter(nativePlayerOwned).map(i=>i.id);
    if(lightIds.length&&current())await OBR.scene.local.deleteItems(lightIds);
+   const greyIds=items.filter(nativeGreyOwned).map(i=>i.id);if(greyIds.length&&current())await OBR.scene.local.deleteItems(greyIds);
    const ids=items.filter(nativeWallOwned).map(i=>i.id);
    if(ids.length&&current())await OBR.scene.local.deleteItems(ids);
   };
@@ -48,7 +49,7 @@ export function setupNativeArchitectureBackground(){
     if(delta.remove.length&&current())await OBR.scene.local.deleteItems(delta.remove);
     if(current()){publish("active",plans.length);recovery.reset();}
    }catch(error){
-    if(same()){try{const local=await OBR.scene.local.getItems(i=>nativeWallOwned(i)||nativePlayerOwned(i));if(same())await clean(local,same);}catch{/* retry on bounded recovery */}if(current()){publish("error");recovery.fail();}}
+    if(same()){try{const local=await OBR.scene.local.getItems(i=>nativeWallOwned(i)||nativePlayerVisualOwned(i));if(same())await clean(local,same);}catch{/* retry on bounded recovery */}if(current()){publish("error");recovery.fail();}}
     throw error;
    }
   }),error=>console.warn("[TGM native architecture]",error),60);
