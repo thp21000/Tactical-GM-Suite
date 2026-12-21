@@ -5026,7 +5026,7 @@
   "environment.architecture.quickFloorApply": "Apply to selected character",
   "environment.architecture.quickFloorHelp": "Changes the selected character's vision elevation without moving its token or changing maps. Useful for stairs and bridges.",
   "environment.playerEngine.title": "Individual native vision — experimental",
-  "environment.playerEngine.help": "Test scenes: native walls, filled fog, explicit ambient, no zones or active context. Enable light integration if needed. Each player needs an assigned profile with field limit. Maximum 8 vision sources and 12 secondary lights, capped at 12 cells. Fixed lights in darkness and mixed rendering are still in development.",
+  "environment.playerEngine.help": "Test scenes: native walls, filled fog, explicit ambient, no zones or active context. Enable light integration if needed. Each player needs an assigned profile with field limit. Maximum 8 vision sources, 12 secondary lights and 8 lit patches, capped at 12 cells. Fixed areas recalculate on movement; mixed rendering and transitions are experimental.",
   "environment.playerEngine.confirm": "Enable local player vision on this test scene? Verify fog and walls with a second client. Fog is not filled automatically.",
   "environment.playerEngine.enabled": "Activation requested for scene",
   "environment.playerEngine.disabled": "Native vision inactive",
@@ -5075,7 +5075,7 @@
   "vision.ui.magicalDarkness": "Magical darkness (entire scene)",
   "vision.ui.magicalDarknessHelp": "Conservative model: only PF2e greater darkvision can see through it. The GM adjudicates spell exceptions.",
   "vision.ui.nativeLighting": "Connect lights to vision engine (experimental)",
-  "vision.ui.nativeLightingConfirm": "Enable native projection of compatible lights? Use a test scene. In darkness only circular carried lights on eligible characters contribute to their vision. Fixed lights do not yet reveal dark fog.",
-  "vision.ui.nativeLightingHelp": "Uses existing lights. Bright/dim: shadow-casting secondary lights. Darkness: radius of carried circular lights, without expansion from other sources. No mixed zones or localized grey filter.",
+  "vision.ui.nativeLightingConfirm": "Enable native projection of compatible lights? Use a test scene. In darkness carried circular torches and some visible portions of fixed circular lights can reveal fog.",
+  "vision.ui.nativeLightingHelp": "Bright/dim: secondary lights. Darkness: carried torches and visible portions of fixed circular lights on the same level. Conservative calculation, maximum 8 extra areas. Corners may remain hidden. Mixed color/grey rendering is not localized yet.",
   "vision.ui.nativeLightEditorHelp": "Enable fog integration in Scene. Eligible fixed or carried lights must be non-decorative, shadow-casting and not zone-linked. Shapes remain visual. The outer radius drives visibility; color and bright/dim bands remain visual or diagnostic."
 }

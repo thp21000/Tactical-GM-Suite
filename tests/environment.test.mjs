@@ -3851,3 +3851,27 @@ test("native emitters use bounded compatible light geometry and carried light gr
  assert.equal(nativeArchitectureGate({enabled:true,external:false,meta:{},shared:[],local:[local]}),"active");
  assert.deepEqual(parseArchitecture({v:1,paths:[],nativeLighting:true}),{v:1,paths:[],nativeLighting:true});
 });
+
+import {planFixedLitPatches} from "../src/features/environment/nativeMixedLightModel.ts";
+test("fixed light patches stay within both radii, respect walls, field and elevation",()=>{
+ const scene={v:1,native:true,playerVision:true,nativeLighting:true,paths:[]};
+ const observer={tokenId:"a",position:{x:0,y:0},rotation:90,radius:500,angle:90,zIndex:0,lightType:"PRIMARY",render:"color",signature:"a"};
+ const lamp={id:"fire",position:{x:600,y:0},rotation:0,angle:360,radius:250,bright:100,zIndex:0,signature:"fire"};
+ const patches=planFixedLitPatches([observer],[lamp],scene);assert.equal(patches.length,1);
+ const patch=patches[0];assert.equal(patch.fixed,true);assert.equal(patch.lightType,"AUXILIARY");assert.equal(patch.render,"color");
+ assert.ok(Math.hypot(patch.position.x,patch.position.y)+patch.radius<=500);
+ assert.ok(Math.hypot(patch.position.x-600,patch.position.y)+patch.radius<=250);
+ const wall=newWallPath("w","Wall","wall",[{x:300,y:-100},{x:300,y:100}]);
+ assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,paths:[wall]}),[]);
+ const nearLampWall=newWallPath("n","Wall","wall",[{x:550,y:-100},{x:550,y:100}]);
+ assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,paths:[nearLampWall]}),[]);
+ assert.deepEqual(planFixedLitPatches([{...observer,rotation:270}],[lamp],scene),[]);
+ assert.deepEqual(planFixedLitPatches([observer],[{...lamp,zIndex:1}],scene),[]);
+ assert.deepEqual(planFixedLitPatches([observer],[{...lamp,angle:90}],scene),[]);
+ assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,magicalDarkness:true}),[]);
+ assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,nativeLighting:undefined}),[]);
+ const item={id:"patch",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:patch.signature},position:patch.position,rotation:0,visible:true,lightType:"AUXILIARY",zIndex:0,attenuationRadius:patch.radius,sourceRadius:0,falloff:0,innerAngle:360,outerAngle:360,disableAutoZIndex:true};
+ assert.deepEqual(reconcilePlayerLights([item],patches),{add:[],remove:[]});
+ assert.deepEqual(reconcilePlayerLights([item],[]),{add:[],remove:["patch"]});
+ const moved=planFixedLitPatches([{...observer,position:{x:-500,y:0}}],[lamp],scene);assert.deepEqual(moved,[]);
+});

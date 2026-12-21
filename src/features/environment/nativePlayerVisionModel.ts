@@ -9,7 +9,7 @@ import {validDpi} from "../range/services/rangeUnits.ts";
 import {SPECTRE_PREFIX,providerFingerprint} from "./visionProviderModel.ts";
 export const NATIVE_MAX_OBSERVERS=8,NATIVE_MAX_CELLS=12;
 export type NativePlayerState="off"|"gm"|"fog"|"provider"|"walls"|"ambient"|"mixed"|"noSources"|"active"|"error";
-export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string};
+export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true};
 export type NativePlayerItem=NativeWallObserved&{attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
 export function nativePlayerGate(input:{enabled:boolean;role:string;state:ArchitectureScene|null;paused:boolean;filled:boolean|null;external:boolean;meta:Record<string,unknown>;shared:readonly NativePlayerItem[];local:readonly NativePlayerItem[]|null;bright?:boolean;ambient?:LightLevel|null;mixed:boolean}):NativePlayerState{
  if(!input.enabled||!input.state?.native||!input.state.playerVision||input.paused)return "off";
@@ -49,7 +49,7 @@ export function planPlayerSources(observers:readonly NativeObserver[],viewerId:s
 }
 const close=(a:number|undefined,b:number)=>typeof a==="number"&&Math.abs(a-b)<.1;
 export function playerLightMatches(i:NativePlayerItem,p:NativePlayerPlan){
- return nativePlayerOwned(i)&&i.metadata[NATIVE_PLAYER_OWNER]===p.signature&&i.attachedTo===p.tokenId&&i.visible===true&&i.lightType===p.lightType&&i.zIndex===p.zIndex&&close(i.attenuationRadius,p.radius)&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&i.disableAutoZIndex===true&&i.disableAttachmentBehavior?.includes("COPY")===true&&i.disableAttachmentBehavior?.includes("SCALE")===true;
+ return nativePlayerOwned(i)&&i.metadata[NATIVE_PLAYER_OWNER]===p.signature&&(p.fixed?i.attachedTo===undefined&&i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation:i.attachedTo===p.tokenId)&&i.visible===true&&i.lightType===p.lightType&&i.zIndex===p.zIndex&&close(i.attenuationRadius,p.radius)&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&i.disableAutoZIndex===true&&(p.fixed||i.disableAttachmentBehavior?.includes("COPY")===true&&i.disableAttachmentBehavior?.includes("SCALE")===true);
 }
 export function reconcilePlayerLights(items:readonly NativePlayerItem[],plans:readonly NativePlayerPlan[]){
  const owned=items.filter(nativePlayerOwned),keep=new Set<string>(),add:NativePlayerPlan[]=[];
