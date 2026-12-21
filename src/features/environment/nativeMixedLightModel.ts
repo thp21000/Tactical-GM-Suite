@@ -66,7 +66,7 @@ export function planFixedLitPatches(observers:readonly NativePlayerPlan[],emitte
  for(const o of observers){
   const walls=segmentsAt(state,o.zIndex);
   for(const lamp of emitters){
-   if(lamp.tokenId||lamp.zIndex!==o.zIndex)continue;
+   if(lamp.zIndex!==o.zIndex)continue;
    if(![o.radius,o.angle,o.rotation,o.position.x,o.position.y,lamp.radius,lamp.bright,lamp.angle,lamp.rotation,lamp.position.x,lamp.position.y].every(Number.isFinite)||o.radius<=0||lamp.radius<=0||o.angle<=0||o.angle>360||lamp.angle<=0||lamp.angle>360)continue;
    const d=dist(o.position,lamp.position);if(d>=o.radius+lamp.radius)continue;
    const bright=Math.max(0,Math.min(lamp.bright,lamp.radius));

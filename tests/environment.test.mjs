@@ -3897,3 +3897,28 @@ test("mixed light bands and fixed beams are bounded by both cones and radii",()=
  const wall=newWallPath("w","Wall","wall",[{x:50,y:-500},{x:50,y:500}]);
  assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,paths:[wall]}),[]);
 });
+
+import {planNativeAppearance,reconcileNativeAppearance,NATIVE_MIXED_GREY_SHADER} from "../src/features/environment/nativeVisionAppearanceModel.ts";
+test("carried beams use bounded patches and mixed saturation never samples scene pixels",()=>{
+ const scene={v:1,native:true,playerVision:true,nativeLighting:true,paths:[]};
+ const observer={tokenId:"a",position:{x:0,y:0},rotation:90,radius:600,angle:90,zIndex:0,lightType:"PRIMARY",render:"color",signature:"a"};
+ const lamp={id:"lantern",tokenId:"a",position:{x:0,y:0},rotation:90,angle:90,radius:200,bright:100,zIndex:0,signature:"lamp"};
+ const patches=planFixedLitPatches([observer],[lamp],scene);
+ assert.ok(patches.some(p=>p.band==="bright"));assert.ok(patches.some(p=>p.band==="dim"));
+ for(const p of patches)assert.ok(Math.hypot(p.position.x,p.position.y)+p.radius<=200);
+ assert.deepEqual(planFixedLitPatches([observer],[{...lamp,rotation:270}],scene),[]);
+ const grey={...observer,render:"grey"},mixed=planNativeAppearance([grey,...patches]);
+ assert.equal(mixed.shader,NATIVE_MIXED_GREY_SHADER);assert.equal(mixed.uniforms[0].value,1);
+ assert.equal(mixed.uniforms.length,17);
+ assert.equal(NATIVE_MIXED_GREY_SHADER.includes("scene.eval"),false);
+ assert.equal(NATIVE_MIXED_GREY_SHADER.includes("uniform shader"),false);
+ assert.equal(planNativeAppearance([grey]).shader,NATIVE_GREY_SHADER);
+ assert.equal(planNativeAppearance([]),null);
+ assert.equal(planNativeAppearance([observer]),null);
+ assert.equal(planNativeAppearance(patches).uniforms[0].value,0);
+ const effect={id:"grey",type:"EFFECT",metadata:{[NATIVE_GREY_OWNER]:true},layer:"POST_PROCESS",visible:true,effectType:"VIEWPORT",blendMode:"SATURATION",sksl:mixed.shader,uniforms:mixed.uniforms};
+ assert.deepEqual(reconcileNativeAppearance([effect],mixed),{add:false,remove:[],update:null});
+ assert.deepEqual(reconcileNativeAppearance([{...effect,uniforms:[]}],mixed),{add:false,remove:[],update:"grey"});
+ assert.deepEqual(reconcileNativeAppearance([effect],null),{add:false,remove:["grey"],update:null});
+ assert.deepEqual(reconcileNativeAppearance([{...effect,metadata:{}}],null),{add:false,remove:[],update:null});
+});

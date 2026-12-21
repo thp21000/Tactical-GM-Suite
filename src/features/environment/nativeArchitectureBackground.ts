@@ -37,7 +37,7 @@ export function setupNativeArchitectureBackground(){
     const status=state?nativeArchitectureGate({enabled:enabled()&&state.native===true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local}):"error";
     if(status!=="active"||!state){await clean(local,current);if(current())publish(status);recovery.reset();return;}
     const plans=planNativeWalls(state),delta=reconcileNativeWalls(local,plans);
-    if(delta.add.length||delta.remove.length){const ids=local.filter(nativePlayerLightOwned).map(i=>i.id);if(ids.length&&current())await OBR.scene.local.deleteItems(ids);if(!current())return;}
+    if(delta.add.length||delta.remove.length){const ids=local.filter(nativePlayerVisualOwned).map(i=>i.id);if(ids.length&&current())await OBR.scene.local.deleteItems(ids);if(!current())return;}
     // Add replacements before removing obsolete walls to avoid a transient
     // opening when editing geometry. No LIGHT or fog setting is created here.
     if(delta.add.length){

@@ -1,6 +1,7 @@
+import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
 import {planFixedLitPatches} from "./nativeMixedLightModel";
 import {planNativeEmitters,reconcileNativeEmitters} from "./nativeEmitterModel";
-import OBR,{buildLight,buildEffect} from "@owlbear-rodeo/sdk";
+import OBR,{buildLight,buildEffect,isEffect} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
@@ -16,7 +17,7 @@ import {VISION_AMBIENT_KEY,parseAmbient,parseVision,visionProfileKey} from "./vi
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
-import {nativePlayerGate,planPlayerSources,reconcilePlayerLights,reconcileNativeGrey,NATIVE_GREY_SHADER,type NativePlayerState} from "./nativePlayerVisionModel";
+import {nativePlayerGate,planPlayerSources,reconcilePlayerLights,type NativePlayerState} from "./nativePlayerVisionModel";
 import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,nativePlayerLightOwned,NATIVE_EMITTER_OWNER,NATIVE_GREY_OWNER,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
 import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
 import {createRenderQueue,createRenderRecovery,createRenderDeadline} from "./environmentRenderQueue";
@@ -51,9 +52,10 @@ export function setupNativePlayerVisionBackground(){
     const emitters=state?.nativeLighting?planNativeEmitters(lightState,observers.map(o=>({id:o.id,position:o.position,rotation:o.rotation,visible:o.visible&&!o.hidden,elevation:o.profile.elevation})),grid):[];
     const sharing=state?.sharing??"individual";
     const basePlans=planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",state?.magicalDarkness===true,emitters);
-    trackPositions=ambient==="dark"&&!!state?.nativeLighting&&emitters.some(e=>!e.tokenId)&&!state.magicalDarkness;
+    trackPositions=ambient==="dark"&&!!state?.nativeLighting&&emitters.length>0&&!state.magicalDarkness;
     const patches=trackPositions&&state?planFixedLitPatches(planPlayerSources(observers,self,system,grid,sharing,"dim"),emitters,state):[];
-    const plans=[...basePlans,...patches],delta=reconcilePlayerLights(local,plans),grey=reconcileNativeGrey(local,ambient==="dark"&&emitters.length>0?[]:plans);
+    const plans=[...basePlans,...patches],delta=reconcilePlayerLights(local,plans);
+    const appearance=ambient==="dark"?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
     // Secondary lighting is experimental in uniform bright/dim scenes only.
     const secondary=reconcileNativeEmitters(local,plans.length&&ambient!=="dark"?emitters:[]);
     if(secondary.remove.length&&current())await OBR.scene.local.deleteItems(secondary.remove);
@@ -62,7 +64,8 @@ export function setupNativePlayerVisionBackground(){
     if(!current())return;
     if(grey.remove.length)await OBR.scene.local.deleteItems(grey.remove);
     if(!current())return;
-    if(grey.add){await OBR.scene.local.addItems([buildEffect().name("TGM native night vision").effectType("VIEWPORT").sksl(NATIVE_GREY_SHADER).layer("POST_PROCESS").blendMode("SATURATION").locked(true).disableHit(true).metadata({[NATIVE_GREY_OWNER]:true}).build()]);if(!current()){if(same())await clean(same);return;}}
+    if(appearance&&grey.add){await OBR.scene.local.addItems([buildEffect().name("TGM native night vision").effectType("VIEWPORT").sksl(appearance.shader).uniforms(appearance.uniforms).layer("POST_PROCESS").blendMode("SATURATION").locked(true).disableHit(true).metadata({[NATIVE_GREY_OWNER]:true}).build()]);if(!current()){if(same())await clean(same);return;}}
+    if(appearance&&grey.update&&current()){await OBR.scene.local.updateItems([grey.update],items=>{for(const item of items)if(isEffect(item)&&nativeGreyOwned(item))item.uniforms=appearance.uniforms;});if(!current()){if(same())await clean(same);return;}}
     if(delta.add.length){
      // No shared light or fog writes. Recheck role and scene epoch after async reads.
      if(!enabled()||await OBR.player.getRole()!=="PLAYER"||await OBR.player.getId()!==self||!current())return;
@@ -88,7 +91,7 @@ export function setupNativePlayerVisionBackground(){
    const next=JSON.stringify([providerItemFingerprint(items),items.filter(isSupportedTacticalTokenItem).map(i=>{const stat=readEmbeddedStatToken(i);return [i.id,i.visible,readTokenPlayerAssignment(i)?.playerId,i.metadata[visionProfileKey("PF2E")],i.metadata[visionProfileKey("DND5E")],i.metadata[visionProfileKey("GENERIC")],stat?.isHiddenFromPlayers,trackPositions?i.position:null,trackPositions?i.rotation:null,(stat?.conditions??[]).map(c=>[c.id,c.conditionId])];})]);
    if(next!==sharedSeen){sharedSeen=next;queue.schedule(true);}
   });
-  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerVisualOwned(i)).map(i=>[i.id,i.metadata,i.visible,i.zIndex,i.attachedTo?undefined:i.position,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined,"sksl" in i?i.sksl:undefined,"blendMode" in i?i.blendMode:undefined])]);if(next!==localSeen){localSeen=next;queue.schedule();}});
+  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerVisualOwned(i)).map(i=>[i.id,i.metadata,i.visible,i.zIndex,i.attachedTo?undefined:i.position,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined,"sksl" in i?i.sksl:undefined,"blendMode" in i?i.blendMode:undefined,"uniforms" in i&&nativeGreyOwned(i)?i.uniforms:undefined])]);if(next!==localSeen){localSeen=next;queue.schedule();}});
   OBR.scene.fog.onChange(()=>queue.schedule(true));
   OBR.scene.grid.onChange(()=>queue.schedule(true));
   subscribeGameSystem(()=>queue.schedule(true));
