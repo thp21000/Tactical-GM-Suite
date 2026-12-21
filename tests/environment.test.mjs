@@ -4047,3 +4047,31 @@ test("special senses are bounded, condition-linked and diagnostic only",()=>{
  const result=diagnoseVision({system:"PF2E",profile,observer:observer.position,target:{x:200,y:0},grid:ctx.grid,solar:emptySolar(),zones:emptyZones(),ambient:"dark",lights:{sources:[],skipped:0},walls:[],magicalDarkness:false});
  assert.equal(result.result.visibility,"blocked");assert.equal(result.specialSenses[0].status,"inRange");
 });
+
+import {assessCreatureDetection,readDetection,writeDetection,MAX_DETECTION_RECORDS} from "../src/features/environment/creatureDetectionModel.ts";
+test("detection suggestions never confirm stealth and GM rulings are per observer and target",()=>{
+ const blocked={visibility:"blocked",render:"uncolored"},clear={visibility:"clear",render:"color"};
+ const diagnosis={result:blocked,specialSenses:[]};
+ const sense=(kind,precision,status="inRange")=>({kind,precision,status,range:30,unit:"feet"});
+ const assess=(patch={},extra={})=>assessCreatureDetection({system:"PF2E",diagnosis:{...diagnosis,...patch},targetVisible:true,...extra});
+ assert.equal(assess().potential,"unknown");
+ assert.equal(assess({result:clear}).potential,"observed");
+ assert.equal(assess({result:clear},{targetVisible:false}).potential,"unknown");
+ assert.equal(assess({result:clear},{targetHidden:true}).potential,"unknown");
+ assert.equal(assess({specialSenses:[sense("scent","vague")]}).potential,"undetected");
+ assert.equal(assess({specialSenses:[sense("hearing","imprecise")]}).potential,"hidden");
+ assert.equal(assess({specialSenses:[sense("echolocation","precise")]}).potential,"observed");
+ assert.equal(assess({specialSenses:[sense("truesight","precise")]}).potential,"unknown");
+ assert.equal(assess({specialSenses:[sense("hearing","imprecise","disabled")]}).potential,"unknown");
+ assert.equal(assess({specialSenses:[sense("tremorsense","precise")]},{system:"DND5E"}).potential,"hidden");
+ assert.equal(assess({result:clear},{targetConditions:[{id:"s",conditionId:"hidden"}]}).relative,true);
+ assert.equal(assess({result:clear}).needsRuling,true);
+ let ledger=writeDetection([],"a","x","hidden");ledger=writeDetection(ledger,"b","x","unnoticed");ledger=writeDetection(ledger,"a","y","observed");
+ assert.equal(readDetection(ledger,"a","x"),"hidden");assert.equal(readDetection(ledger,"b","x"),"unnoticed");
+ assert.equal(readDetection(ledger,"x","a"),undefined);
+ ledger=writeDetection(ledger,"a","x","undetected");assert.equal(ledger.length,3);assert.equal(readDetection(ledger,"a","x"),"undetected");
+ ledger=writeDetection(ledger,"a","x",undefined);assert.equal(readDetection(ledger,"a","x"),undefined);
+ assert.deepEqual(writeDetection(ledger,"a","a","observed"),ledger);
+ for(let i=0;i<MAX_DETECTION_RECORDS+1;i++)ledger=writeDetection(ledger,"a","t"+i,"hidden");
+ assert.equal(ledger.length,MAX_DETECTION_RECORDS);assert.equal(readDetection(ledger,"a","t0"),undefined);
+});

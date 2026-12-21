@@ -1,3 +1,5 @@
+import {EnvironmentDetectionPanel} from "./EnvironmentDetectionPanel";
+import {readDetection,writeDetection,type DetectionRecord} from "./creatureDetectionModel";
 import {specialKinds,defaultSpecialSense,MAX_SPECIAL_SENSES,SENSE_PRECISIONS,type SpecialSense,type SpecialSenseKind} from "./specialSenseModel";
 import {elevationOf,VISION_ELEVATIONS} from "./architectureElevationModel";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
@@ -26,6 +28,7 @@ const VISION_EDITOR_TABS=["profile","perception","integration"] as const;
 const SENSE_ICONS={normal:Sun,lowLight:Eye,darkvision:Moon,greaterDarkvision:Stars} as const;
 export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:boolean;system:VisionSystem}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.profiles."+key);
+ const [detection,setDetection]=useState<DetectionRecord[]>([]);
  const [editorTab,setEditorTab]=useState<typeof VISION_EDITOR_TABS[number]>("profile");
  const [snapshot,setSnapshot]=useState<VisionSnapshot|null>(null),[observer,setObserver]=useState(""),[target,setTarget]=useState("");
  const [draft,setDraft]=useState<VisionProfile|null>(null);
@@ -36,7 +39,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const epoch=useRef(0),editing=useRef<{id:string;profile:VisionProfile}|null>(null),refreshRef=useRef<()=>void>(()=>{});
  const roleRef=useRef(gm);roleRef.current=gm;
  useEffect(()=>{
-  setSnapshot(null);setPlayerFocus("");setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);setStatus("");
+  setDetection([]);setSnapshot(null);setPlayerFocus("");setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);setStatus("");
   if(!obr.isAvailable||!obr.isReady)return;
   let playerIdentity="",cardSignature="";
   let live=true,rev=0,timer:ReturnType<typeof setTimeout>|undefined,running=false,dirty=false;
@@ -57,7 +60,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
    catch{if(current()){setSnapshot(null);setStatus("error");}}
    finally{running=false;if(dirty&&live)refresh();}
   };
-  const reset=()=>{epoch.current++;rev++;playerIdentity="";cardSignature="";setPlayerFocus("");setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);refresh();};
+  const reset=()=>{setDetection([]);epoch.current++;rev++;playerIdentity="";cardSignature="";setPlayerFocus("");setSnapshot(null);setObserver("");setTarget("");setDraft(null);editing.current=null;setMagic(false);setShowOverview(false);setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);refresh();};
   let playerRole:string|undefined,playerId:string|undefined;
   let localSeen="";
   const offs=[OBR.scene.local.onChange(items=>{const sig=localFogSignature(items);if(sig!==localSeen){localSeen=sig;refresh();}}),subscribeSceneReady(reset),subscribeSceneMetadata(refresh),subscribeSceneItems(items=>{
@@ -235,7 +238,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      </div>}
      <h3 className="env-subheading">{t("environment.ui.diagnosis")}</h3>
      <label>{tr("target")} <select value={destination?.id===source.id?"":destination?.id??""} onChange={e=>setTarget(e.target.value)}><option value="">{tr("choose")}</option>{tokens.filter(x=>x.id!==source.id).map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
-     {editorTab==="perception"&&destination?.visible&&destination.id!==source.id&&<EnvironmentVisionComparison key={destination.id} system={system} scene={scene} target={destination} observers={tokens}/>}
+     {editorTab==="perception"&&destination?.visible&&destination.id!==source.id&&<EnvironmentVisionComparison key={destination.id} system={system} scene={scene} target={destination} observers={tokens} detection={detection}/>}
      {targetEffects&&<p>{tr("conditionsTarget")} : {conditionLabels(targetEffects.ids)}</p>}
      {targetEffects?.invisible&&<label><input type="checkbox" checked={seeInvisible} onChange={e=>setSeeInvisible(e.target.checked)}/> {tr("seeInvisible")}</label>}
      {system==="PF2E"&&targetEffects?.concealed&&<label><input type="checkbox" checked={applyConcealment} onChange={e=>setApplyConcealment(e.target.checked)}/> {tr("relative")}</label>}
@@ -245,6 +248,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <label><input type="checkbox" checked={magic} onChange={e=>setMagic(e.target.checked)}/> {tr("magic")}</label>
      </EditorGroup>
     </>}
+    {gm&&editorTab==="perception"&&diagnosis&&source&&destination&&<EnvironmentDetectionPanel system={system} diagnosis={diagnosis} observerName={source.name} targetName={destination.name} targetVisible={destination.visible} targetHidden={destination.hidden} targetConditions={destination.conditions} confirmed={readDetection(detection,source.id,destination.id)} onChange={state=>{if(roleRef.current)setDetection(old=>writeDetection(old,source.id,destination.id,state));}}/>}
     {editorTab==="perception"&&diagnosis&&<div role="status" className="env-item"><div className="env-result-summary"><Eye size={21}/><strong>{diagnosis.result?t("environment.result."+diagnosis.result.visibility):tr("unknown")}</strong></div><dl>
      <dt>{tr("distance")}</dt><dd>{!Number.isFinite(diagnosis.distance)?tr("unknown"):feet===undefined?Math.round(diagnosis.distance)+" px":Math.round(feet*100)/100+" ft"}</dd>
      <dt>{tr("ambient")}</dt><dd>{light(diagnosis.ambient)}</dd>

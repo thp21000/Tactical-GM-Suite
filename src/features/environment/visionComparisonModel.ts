@@ -1,10 +1,11 @@
+import {assessCreatureDetection} from "./creatureDetectionModel.ts";
 import {diagnoseVision,type VisionProfile,type VisionDiagnosis} from "./visionProfileModel.ts";
 import {effectiveVisionProfile,visualConditions,type VisionConditionRef} from "./visionConditionModel.ts";
 import type {LightPoint} from "./lightModel.ts";
 type Input=Parameters<typeof diagnoseVision>[0];
 export type ComparisonScene=Pick<Input,"grid"|"solar"|"zones"|"ambient"|"lights"|"walls"|"weather"|"sightLimit"|"sceneConcealment">;
 export type ComparisonObserver={id:string;name:string;visible:boolean;configured:boolean;profile:VisionProfile;conditions:VisionConditionRef[];position:LightPoint;rotation:number;assignment?:{playerId?:string}};
-export type ComparisonTarget={id:string;position:LightPoint;visible:boolean;conditions:VisionConditionRef[]};
+export type ComparisonTarget={id:string;position:LightPoint;visible:boolean;hidden?:boolean;conditions:VisionConditionRef[]};
 export const COMPARISON_LIMIT=24;
 export type ComparisonReason="blind"|"wall"|"field"|"invisible"|"magical"|"unknownWalls"|"unknownLight"|"unknownRange"|"unknownField"|"dazzled"|"dark"|"dim"|"normal"|"unknown";
 function reason(d:VisionDiagnosis,observer:ReturnType<typeof effectiveVisionProfile>,target:ReturnType<typeof visualConditions>):ComparisonReason{
@@ -35,6 +36,6 @@ export function compareTargetVision(system:Input["system"],scene:ComparisonScene
  return {total:candidates.length,rows:candidates.slice(0,COMPARISON_LIMIT).map(({o})=>{
   const observer=effectiveVisionProfile(o.profile,o.conditions,system);
   const diagnosis=diagnoseVision({...scene,system,profile:o.profile,observer:o.position,observerRotation:o.rotation,observerConditions:o.conditions,target:target.position,targetConditions:target.conditions,magicalDarkness:false});
-  return {id:o.id,name:o.name,sense:observer.effective.sense,diagnosis,reason:reason(diagnosis,observer,targetState)};
+  return {id:o.id,name:o.name,sense:observer.effective.sense,diagnosis,detection:assessCreatureDetection({system,diagnosis,targetVisible:target.visible,targetHidden:target.hidden,targetConditions:target.conditions}),reason:reason(diagnosis,observer,targetState)};
  })};
 }
