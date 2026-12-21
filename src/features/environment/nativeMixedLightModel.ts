@@ -5,17 +5,17 @@ import type {NativePlayerPlan} from "./nativePlayerVisionModel.ts";
 export const MAX_LIT_PATCHES=8;
 const dist=(a:WallPoint,b:WallPoint)=>Math.hypot(a.x-b.x,a.y-b.y);
 const cross=(a:WallPoint,b:WallPoint,c:WallPoint)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
-function pointSegment(p:WallPoint,a:WallPoint,b:WallPoint){
+export function pointSegment(p:WallPoint,a:WallPoint,b:WallPoint){
  const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;
  const t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;
  return dist(p,{x:a.x+t*dx,y:a.y+t*dy});
 }
-function segmentDistance(a:WallPoint,b:WallPoint,c:WallPoint,d:WallPoint){
+export function segmentDistance(a:WallPoint,b:WallPoint,c:WallPoint,d:WallPoint){
  const ab1=cross(a,b,c),ab2=cross(a,b,d),cd1=cross(c,d,a),cd2=cross(c,d,b);
  if((ab1===0||ab2===0||Math.sign(ab1)!==Math.sign(ab2))&&(cd1===0||cd2===0||Math.sign(cd1)!==Math.sign(cd2))&&Math.max(a.x,b.x)>=Math.min(c.x,d.x)&&Math.max(c.x,d.x)>=Math.min(a.x,b.x)&&Math.max(a.y,b.y)>=Math.min(c.y,d.y)&&Math.max(c.y,d.y)>=Math.min(a.y,b.y))return 0;
  return Math.min(pointSegment(a,c,d),pointSegment(b,c,d),pointSegment(c,a,b),pointSegment(d,a,b));
 }
-function coneClearance(p:WallPoint,observer:{position:WallPoint;angle:number;rotation:number}){
+export function coneClearance(p:WallPoint,observer:{position:WallPoint;angle:number;rotation:number}){
  if(observer.angle>=360)return Infinity;
  const d=dist(p,observer.position);if(d===0)return 0;
  const radians=observer.rotation*Math.PI/180;
@@ -23,7 +23,7 @@ function coneClearance(p:WallPoint,observer:{position:WallPoint;angle:number;rot
  const remaining=observer.angle*Math.PI/360-Math.acos(Math.max(-1,Math.min(1,dot)));
  return remaining<=0?0:d*Math.sin(Math.min(Math.PI/2,remaining));
 }
-function segmentsAt(state:ArchitectureScene,elevation:number){
+export function segmentsAt(state:ArchitectureScene,elevation:number){
  return state.paths.filter(p=>p.enabled&&!p.open&&p.kind!=="window"&&elevationOf(p)>=elevation).flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b})).concat(p.closed?[{a:p.points[p.points.length-1],b:p.points[0]}]:[]));
 }
 // For a candidate disk, all rays from the observer/emitter to points in the
@@ -57,7 +57,7 @@ function candidatePositions(o:NativePlayerPlan,lamp:NativeEmitterPlan){
  }
  return out;
 }
-export function planFixedLitPatches(observers:readonly NativePlayerPlan[],emitters:readonly NativeEmitterPlan[],state:ArchitectureScene):NativePlayerPlan[]{
+export function planFixedLitPatches(observers:readonly NativePlayerPlan[],emitters:readonly NativeEmitterPlan[],state:ArchitectureScene,limit?:(observer:NativePlayerPlan,lamp:NativeEmitterPlan,position:WallPoint,radius:number)=>number):NativePlayerPlan[]{
  if(!state.native||!state.playerVision||!state.nativeLighting||state.magicalDarkness)return [];
  const patches:NativePlayerPlan[]=[];
  // At most two disks per pair: one entirely inside bright light, one entirely
@@ -83,6 +83,7 @@ export function planFixedLitPatches(observers:readonly NativePlayerPlan[],emitte
      radius=Math.min(radius,segmentDistance(o.position,position,w.a,w.b),segmentDistance(lamp.position,position,w.a,w.b));
      if(radius<=2)break;
     }
+    if(limit)radius=Math.min(radius,limit(o,lamp,position,radius));
     radius=Math.floor(radius-2);
     const previous=best[band];
     if(radius>0&&(!previous||radius>previous.radius))best[band]={position,radius,band};

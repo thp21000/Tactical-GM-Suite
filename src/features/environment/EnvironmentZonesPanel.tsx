@@ -148,6 +148,7 @@ export function EnvironmentZonesPanel({obr}:{obr:ObrReadyState}){
      <EditorGroup show={editorTab==="zoneLighting"}>
      <label>{tr("light")} <select value={draft.light} onChange={e=>patch({light:e.target.value as ZoneLight})}>{(["inherit","neutral","dim","dark"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <EnvironmentDisclosure label={t("environment.ui.zoneRules")}>
+     <small>{t("vision.ui.zoneRulesHelp")}</small>
      <label>{tr("ruleLight")} <select value={draft.ruleLight??"inherit"} onChange={e=>patch({ruleLight:e.target.value as ZoneRuleLight})}>{(["inherit","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="inherit"?tr(x):t("environment.light."+x)}</option>)}</select></label>
      <label>{tr("magicDarkness")} <select value={draft.darkness??"inherit"} onChange={e=>patch({darkness:e.target.value==="inherit"?undefined:e.target.value as ZoneDarkness})}><option value="inherit">{tr("inherit")}</option><option value="block">{tr("magicBlock")}</option><option value="clear">{tr("magicClear")}</option></select></label>
      <small>{tr("magicHelp")}</small>

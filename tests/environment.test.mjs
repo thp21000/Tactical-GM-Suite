@@ -3960,3 +3960,35 @@ test("automatic native vision follows published solar rules, not artistic bright
  assert.equal(rulesAmbientAt("auto",raw,emptyZones(),{x:0,y:0}),"bright");
  assert.equal(rulesAmbientAt("auto",{...base,grade:deriveSolar(base,night)},emptyZones(),{x:0,y:0}),"dim");
 });
+
+import {ruleZones,localRuleLight,shapeBoundaryClearance,magicRayClearance,planZoneVision,zoneEmitterLimit} from "../src/features/environment/nativeZoneVisionModel.ts";
+test("native zone vision limits disks to painted light bands and magical blockers",()=>{
+ const scene={v:1,native:true,playerVision:true,nativeLighting:true,paths:[]};
+ const base={id:"z",name:"Room",enabled:true,weather:"inherit",light:"inherit",feather:0,shape:{k:"rect",x:100,y:-100,w:200,h:200}};
+ const room={...base,ruleLight:"bright"},zones={v:1,zones:[room]};
+ const observer={tokenId:"a",position:{x:0,y:0},rotation:90,radius:500,angle:360,zIndex:0,lightType:"PRIMARY",render:"color",signature:"a"};
+ const plans={bright:[observer],dim:[observer],dark:[],magic:[]};
+ assert.equal(ruleZones({v:1,zones:[base,room]}).zones.length,1);
+ assert.equal(localRuleLight(zones,"dark",{x:200,y:0}),"bright");
+ assert.equal(localRuleLight(zones,"dark",{x:0,y:0}),"dark");
+ const patches=planZoneVision(plans,zones,"dark",scene);assert.ok(patches.length>0);assert.ok(patches.length<=8);
+ for(const p of patches){assert.equal(p.fixed,true);assert.equal(p.lightType,"AUXILIARY");assert.equal(p.band,"bright");assert.ok(p.position.x-p.radius>=100);assert.ok(p.position.x+p.radius<=300);assert.ok(Math.abs(p.position.y)+p.radius<=100);}
+ const cave={...base,ruleLight:"dark"};
+ const darkPlans=planZoneVision(plans,{v:1,zones:[cave]},"bright",scene);
+ assert.ok(darkPlans.length>0);
+ for(const p of darkPlans)assert.ok(shapeBoundaryClearance(cave.shape,p.position)>=p.radius);
+ const blocker={...base,id:"magic",darkness:"block",shape:{k:"rect",x:40,y:-500,w:20,h:1000}};
+ const magicZones={v:1,zones:[room,blocker]};
+ assert.equal(magicRayClearance(magicZones,{x:0,y:0},{x:200,y:0}),0);
+ assert.deepEqual(planZoneVision(plans,magicZones,"dark",scene),[]);
+ assert.equal(zoneEmitterLimit(magicZones,observer,{position:{x:200,y:0}},{x:180,y:0},20),0);
+ const greater={...observer,render:"grey"};
+ assert.ok(planZoneVision({...plans,magic:[greater]},magicZones,"dark",scene).length>0);
+ const erased={...room,operations:[{shape:{k:"circle",x:200,y:0,r:25},erase:true}]};
+ for(const p of planZoneVision(plans,{v:1,zones:[erased]},"dark",scene)){assert.ok(Math.hypot(p.position.x-200,p.position.y)-p.radius>=25);}
+ const wall=newWallPath("wall","Wall","wall",[{x:50,y:-500},{x:50,y:500}]);
+ assert.deepEqual(planZoneVision(plans,zones,"dark",{...scene,paths:[wall]}),[]);
+ assert.deepEqual(planZoneVision(plans,zones,"dark",scene,true),[]);
+ assert.equal(shapeBoundaryClearance({k:"circle",x:0,y:0,r:20},{x:0,y:0}),20);
+ assert.equal(shapeBoundaryClearance({k:"brush",p:[0,0,100,0],r:10},{x:50,y:0}),10);
+});
