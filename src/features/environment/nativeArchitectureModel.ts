@@ -1,0 +1,38 @@
+import {type ArchitectureScene,type WallPoint} from "./architectureModel.ts";
+import {hasSmokeConfiguration,type ProviderItem} from "./visionProviderModel.ts";
+import {nativePilotOwned} from "./nativeVisionPilotModel.ts";
+export const NATIVE_WALL_OWNER="fr.quentin.tactical-gm-suite/environment/nativeWall";
+export const NATIVE_WALL_STATUS="fr.quentin.tactical-gm-suite/environment/nativeWallStatus";
+export type NativeWallPlan={id:string;position:WallPoint;points:WallPoint[];doubleSided:boolean;blocking:boolean;signature:string};
+export type NativeArchitectureStatus="off"|"unknown"|"external"|"smoke"|"foreign"|"active"|"error";
+export function nativeWallOwned(i:{type:string;metadata:Record<string,unknown>}){
+ return i.type==="WALL"&&typeof i.metadata[NATIVE_WALL_OWNER]==="string";
+}
+export function nativeArchitectureGate(input:{enabled:boolean;external:boolean;meta:Record<string,unknown>;shared:readonly ProviderItem[];local:readonly ProviderItem[]|null}):NativeArchitectureStatus{
+ if(!input.enabled)return "off";
+ if(input.external)return "external";
+ if(input.local===null)return "unknown";
+ if(hasSmokeConfiguration(input.meta,[...input.shared,...input.local]))return "smoke";
+ if([...input.shared,...input.local].some(i=>i.type==="WALL"&&!nativeWallOwned(i)||i.type==="LIGHT"&&!nativePilotOwned(i)))return "foreign";
+ return "active";
+}
+// The SDK has no transparent collision-only WALL. Do not silently turn a
+// window into an opaque wall. Keep it as authoring data for a future backend.
+export function planNativeWalls(state:ArchitectureScene):NativeWallPlan[]{
+ if(!state.native)return [];
+ return state.paths.filter(p=>p.enabled&&!p.open&&p.kind!=="window").map(p=>{
+  const position=p.points[0],points=p.points.map(v=>({x:v.x-position.x,y:v.y-position.y}));
+  if(p.closed)points.push({x:0,y:0});
+  const data={id:p.id,position,points,doubleSided:!p.oneSided,blocking:p.collision};
+  return {...data,signature:JSON.stringify(data)};
+ });
+}
+export type NativeWallObserved=ProviderItem&{position?:WallPoint;points?:WallPoint[];doubleSided?:boolean;blocking?:boolean;visible?:boolean;rotation?:number;scale?:WallPoint;zIndex?:number};
+export function nativeWallMatches(item:NativeWallObserved,plan:NativeWallPlan){
+ return nativeWallOwned(item)&&item.metadata[NATIVE_WALL_OWNER]===plan.signature&&item.layer==="FOG"&&item.visible===true&&item.rotation===0&&item.zIndex===0&&item.scale?.x===1&&item.scale?.y===1&&item.position?.x===plan.position.x&&item.position?.y===plan.position.y&&JSON.stringify(item.points)===JSON.stringify(plan.points)&&item.doubleSided===plan.doubleSided&&item.blocking===plan.blocking;
+}
+export function reconcileNativeWalls(existing:readonly NativeWallObserved[],plans:readonly NativeWallPlan[]){
+ const owned=existing.filter(nativeWallOwned),keep=new Set<string>(),add:NativeWallPlan[]=[];
+ for(const p of plans){const match=owned.find(i=>!keep.has(i.id)&&nativeWallMatches(i,p));if(match)keep.add(match.id);else add.push(p);}
+ return {add,remove:owned.filter(i=>!keep.has(i.id)).map(i=>i.id)};
+}

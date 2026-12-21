@@ -1,0 +1,62 @@
+import OBR,{buildWall,type Item} from "@owlbear-rodeo/sdk";
+import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
+import {readPreferences} from "../../core/storage/preferences";
+import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
+import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel";
+import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
+import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
+import {nativeArchitectureGate,nativeWallOwned,planNativeWalls,reconcileNativeWalls,NATIVE_WALL_OWNER,NATIVE_WALL_STATUS,type NativeArchitectureStatus} from "./nativeArchitectureModel";
+import {createRenderQueue,createRenderRecovery} from "./environmentRenderQueue";
+let initialized=false;
+export function setupNativeArchitectureBackground(){
+ if(initialized||!OBR.isAvailable)return;initialized=true;
+ OBR.onReady(()=>{
+  let epoch=0,metaSeen="",sharedSeen="",localSeen="",identity="",statusSeen="";
+  const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
+  const publish=(status:NativeArchitectureStatus,count=0)=>{
+   const value=JSON.stringify({room:OBR.room.id,status,count});
+   if(value===statusSeen)return;statusSeen=value;
+   try{localStorage.setItem(NATIVE_WALL_STATUS,value);}catch{/* local diagnostic only */}
+  };
+  const clean=async(items:Item[],current:()=>boolean)=>{
+   const ids=items.filter(nativeWallOwned).map(i=>i.id);
+   if(ids.length&&current())await OBR.scene.local.deleteItems(ids);
+  };
+  const queue=createRenderQueue(async valid=>{
+   const scene=epoch,room=OBR.room.id,same=()=>scene===epoch&&room===OBR.room.id,current=()=>valid()&&same();
+   let added:Item[]=[];
+   try{
+    if(!await OBR.scene.isReady()||!current())return;
+    const [meta,shared,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.items.getItems(),OBR.scene.local.getItems()]);
+    if(!current())return;
+    const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
+    const status=state?nativeArchitectureGate({enabled:enabled()&&state.native===true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local}):"error";
+    if(status!=="active"||!state){await clean(local,current);if(current())publish(status);recovery.reset();return;}
+    const plans=planNativeWalls(state),delta=reconcileNativeWalls(local,plans);
+    // Add replacements before removing obsolete walls to avoid a transient
+    // opening when editing geometry. No LIGHT or fog setting is created here.
+    if(delta.add.length){
+     added=delta.add.map(p=>buildWall().name("TGM native obstacle").position(p.position).points(p.points).doubleSided(p.doubleSided).blocking(p.blocking).layer("FOG").zIndex(0).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_WALL_OWNER]:p.signature}).build());
+     if(!current()||!enabled())return;
+     await OBR.scene.local.addItems(added);
+     if(!current()||!enabled()){if(same())await clean(added,same);return;}
+    }
+    if(delta.remove.length&&current())await OBR.scene.local.deleteItems(delta.remove);
+    if(current()){publish("active",plans.length);recovery.reset();}
+   }catch(error){
+    if(same()){try{const local=await OBR.scene.local.getItems(nativeWallOwned);if(same())await clean(local,same);}catch{/* retry on bounded recovery */}if(current()){publish("error");recovery.fail();}}
+    throw error;
+   }
+  },error=>console.warn("[TGM native architecture]",error),60);
+  const recovery=createRenderRecovery(()=>queue.schedule(true));
+  const refresh=(hard=false)=>queue.schedule(hard);
+  const fingerprint=(items:Item[])=>JSON.stringify([providerItemFingerprint(items),items.filter(nativeWallOwned).map(i=>[i.id,i.metadata[NATIVE_WALL_OWNER],i.position,i.rotation,i.scale,i.visible,i.zIndex,i.layer,"points" in i?i.points:null,"blocking" in i?i.blocking:null,"doubleSided" in i?i.doubleSided:null])]);
+  subscribeSceneReady(()=>{epoch++;metaSeen=sharedSeen=localSeen=statusSeen="";publish("unknown");recovery.reset();refresh(true);});
+  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[FOG_COMPAT_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;refresh(true);}});
+  subscribeSceneItems(items=>{const next=providerItemFingerprint(items);if(next!==sharedSeen){sharedSeen=next;refresh(true);}});
+  OBR.scene.local.onChange(items=>{const next=fingerprint(items);if(next!==localSeen){localSeen=next;refresh();}});
+  subscribePlayerChange(player=>{const next=player.id+"/"+player.role;if(next!==identity){identity=next;refresh(true);}});
+  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES)refresh(true);});
+  publish("unknown");refresh(true);
+ });
+}

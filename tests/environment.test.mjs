@@ -3665,3 +3665,28 @@ test("vision is a separately switchable module, retaining prior environment pref
  assert.deepEqual(visionLightingPolicy(true,true,"off",false),{environment:false,vision:false,requested:false});
  assert.deepEqual(visionLightingPolicy(true,true,"high",true),{environment:false,vision:false,requested:false});
 });
+
+import {nativeArchitectureGate,planNativeWalls,reconcileNativeWalls,NATIVE_WALL_OWNER} from "../src/features/environment/nativeArchitectureModel.ts";
+test("native architecture opt-in projects walls and closed doors, not windows or disabled obstacles",()=>{
+ const a={x:10,y:20},b={x:110,y:20},c={x:110,y:120};
+ const wall=newWallPath("w","Wall","wall",[a,b,c],true),door=newWallPath("d","Door","door",[a,b]),window=newWallPath("f","Window","window",[b,c]);
+ const scene={v:1,paths:[{...wall,oneSided:true,collision:false},door,window]};
+ assert.deepEqual(planNativeWalls(scene),[]);
+ const native={...scene,native:true};assert.deepEqual(parseArchitecture(native),native);
+ const plans=planNativeWalls(native);assert.equal(plans.length,2);assert.deepEqual(plans[0].points,[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:0}]);assert.equal(plans[0].doubleSided,false);assert.equal(plans[0].blocking,false);
+ assert.equal(planNativeWalls(patchWallPath(native,"d",{open:true})).length,1);
+ assert.equal(planNativeWalls(patchWallPath(native,"w",{enabled:false})).length,1);
+ const item={id:"local",type:"WALL",layer:"FOG",metadata:{[NATIVE_WALL_OWNER]:plans[0].signature},position:a,points:plans[0].points,doubleSided:false,blocking:false,visible:true,rotation:0,scale:{x:1,y:1},zIndex:0};
+ const foreign={...item,id:"foreign",metadata:{}};
+ assert.deepEqual(reconcileNativeWalls([item,foreign],plans),{add:[plans[1]],remove:[]});
+ assert.deepEqual(reconcileNativeWalls([item,foreign],[]),{add:[],remove:["local"]});
+ const gate={enabled:true,external:false,meta:{},shared:[],local:[item]};
+ assert.equal(nativeArchitectureGate(gate),"active");
+ assert.equal(nativeArchitectureGate({...gate,enabled:false}),"off");
+ assert.equal(nativeArchitectureGate({...gate,external:true}),"external");
+ assert.equal(nativeArchitectureGate({...gate,local:null}),"unknown");
+ assert.equal(nativeArchitectureGate({...gate,local:[foreign]}),"foreign");
+ assert.equal(nativeArchitectureGate({...gate,meta:{"com.battle-system.smoke/config":true}}),"smoke");
+ assert.equal(nativeArchitectureGate({...gate,local:[{id:"s",type:"EFFECT",layer:"POST_PROCESS",metadata:{"com.battle-system.smoke/isTrailingFogger":true}}]}),"smoke");
+ assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:native},[]));
+});
