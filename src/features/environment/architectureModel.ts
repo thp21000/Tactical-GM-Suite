@@ -40,7 +40,7 @@ export function newWallPath(id:string,name:string,kind:WallKind,points:WallPoint
  return parseWallPath({id,name,kind,points,closed,enabled:true,oneSided:false,collision:true,open:false,locked:false,elevation});
 }
 export function addWallPath(scene:ArchitectureScene,path:WallPath|null){return path?parseArchitecture({...scene,paths:[...scene.paths,path]}):null;}
-export function patchWallPath(scene:ArchitectureScene,id:string,patch:Partial<Pick<WallPath,"name"|"enabled"|"oneSided"|"collision"|"open"|locked"|"elevation"|"playerRequest">>){
+export function patchWallPath(scene:ArchitectureScene,id:string,patch:Partial<Pick<WallPath,"name"|"enabled"|"oneSided"|"collision"|"open"|"locked"|"elevation"|"playerRequest">>){
  if(!scene.paths.some(p=>p.id===id))return null;
  return parseArchitecture({...scene,paths:scene.paths.map(p=>p.id===id?{...p,...patch}:p)});
 }

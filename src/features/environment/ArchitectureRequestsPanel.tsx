@@ -38,7 +38,8 @@ export function ArchitectureRequestsPanel({obr,gm}:{obr:ObrReadyState;gm:boolean
   if(!obr.isAvailable||!obr.isReady)return;
   let live=true;const seen=new Map<string,number>();
   const reset=()=>{epoch.current++;seen.clear();setRequests([]);setStatus("");};
-  const offs=[subscribeSceneReady(reset),subscribePlayerChange(reset)];
+  let identity="";
+  const offs=[subscribeSceneReady(reset),subscribePlayerChange(player=>{const next=player.id+"/"+player.role;if(identity&&identity!==next)reset();identity=next;})];
   const off=gm?OBR.broadcast.onMessage(DOOR_REQUEST_CHANNEL,event=>{
    const now=Date.now(),req=parseDoorRequest(event.data,OBR.room.id,now);if(!req)return;
    for(const [k,v] of seen)if(now-v>DOOR_REQUEST_MS)seen.delete(k);
