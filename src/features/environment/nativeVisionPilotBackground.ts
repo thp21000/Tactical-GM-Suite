@@ -1,3 +1,4 @@
+import {elevationOf} from "./architectureElevationModel";
 import OBR,{buildLight,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -56,8 +57,8 @@ export function setupNativeVisionPilotBackground(){
      await clean(local,scope);
      if(current()){publish(req,plan.ok?"token":plan.reason);clearRequest(req.nonce);}recovery.reset();return;
     }
-    const owned=local.filter(nativePilotOwned),tag=req.nonce+"/"+String(plan.radius)+"/"+source.id;
-    if(owned.length===1&&owned[0].metadata[NATIVE_PILOT_OWNER]===tag&&owned[0].attachedTo===source.id){if(current()&&await OBR.player.getRole()==="GM"&&current()){publish(req,"active");recovery.reset();}else if(sameScene()){await clean(owned,sameScene);queue.schedule(true);}return;}
+    const owned=local.filter(nativePilotOwned),tag=req.nonce+"/"+String(plan.radius)+"/"+source.id+"/"+elevationOf(token!.profile);
+    if(owned.length===1&&owned[0].metadata[NATIVE_PILOT_OWNER]===tag&&owned[0].attachedTo===source.id&&owned[0].zIndex===elevationOf(token!.profile)){if(current()&&await OBR.player.getRole()==="GM"&&current()){publish(req,"active");recovery.reset();}else if(sameScene()){await clean(owned,sameScene);queue.schedule(true);}return;}
     await clean(local,scope);
     // Recheck local provider lights, role and fog immediately before creating a local light.
     const [fresh,role,fog,sceneMeta,freshItems]=await Promise.all([readPilotItems(),OBR.player.getRole(),readFogFilled(),OBR.scene.getMetadata(),OBR.scene.items.getItems()]);
@@ -70,8 +71,8 @@ export function setupNativeVisionPilotBackground(){
     if(!latestPlan.ok||!latest.source||![latest.source.position.x,latest.source.position.y].every(Number.isFinite)){
      publish(req,latestPlan.ok?"token":latestPlan.reason);clearRequest(req.nonce);return;
     }
-    if(latestPlan.radius!==plan.radius){queue.schedule(true);return;}
-    const item=buildLight().name("TGM native fog test").position(latest.source.position).attachedTo(source.id).disableAttachmentBehavior(["SCALE","COPY"]).sourceRadius(0).attenuationRadius(plan.radius).falloff(0).innerAngle(360).outerAngle(360).lightType("PRIMARY").zIndex(0).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PILOT_OWNER]:tag}).build();
+    if(latestPlan.radius!==plan.radius||elevationOf(latest.token!.profile)!==elevationOf(token!.profile)){queue.schedule(true);return;}
+    const item=buildLight().name("TGM native fog test").position(latest.source.position).attachedTo(source.id).disableAttachmentBehavior(["SCALE","COPY"]).sourceRadius(0).attenuationRadius(plan.radius).falloff(0).innerAngle(360).outerAngle(360).lightType("PRIMARY").zIndex(elevationOf(latest.token!.profile)).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PILOT_OWNER]:tag}).build();
     if(!current())return;
     await OBR.scene.local.addItems([item]);
     if(current()&&await OBR.player.getRole()==="GM"&&current()){publish(req,"active");recovery.reset();}

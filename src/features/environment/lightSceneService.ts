@@ -33,5 +33,5 @@ export function lightingItemSignature(items:Item[],state:LightScene){
  const enabled=state.lights.filter(l=>l.enabled&&l.intensity>0),walls=enabled.some(l=>l.walls);
  const ids=new Set(enabled.flatMap(l=>l.anchor.kind!=="fixed"?[l.anchor.itemId]:[]));
  if(!walls&&!ids.size)return "[]";
- return JSON.stringify(items.flatMap<unknown[]>(i=>isWall(i)?walls?[[i.id,i.visible,i.position,i.scale,i.rotation,i.doubleSided,i.points]]:[]:ids.has(i.id)?[[i.id,i.visible,i.position,i.rotation,i.type,i.layer,i.type==="SHAPE"?shapeEmitter(i):null]]:[]));
+ return JSON.stringify(items.flatMap<unknown[]>(i=>isWall(i)?walls?[[i.id,i.visible,i.position,i.scale,i.rotation,i.doubleSided,i.points,i.zIndex]]:[]:ids.has(i.id)?[[i.id,i.visible,i.position,i.rotation,i.type,i.layer,i.type==="SHAPE"?shapeEmitter(i):null]]:[]));
 }

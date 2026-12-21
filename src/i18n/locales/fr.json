@@ -4996,5 +4996,12 @@
   "environment.architecture.cutInvalid": "Choisissez deux points distincts à l’intérieur du même segment actif.",
   "environment.architecture.operateHelp": "Cliquez sur une porte pour l’ouvrir ou la fermer (MJ uniquement).",
   "environment.architecture.doorLocked": "Cette porte est verrouillée.",
-  "environment.architecture.reverse": "Inverser le sens du tracé"
+  "environment.architecture.reverse": "Inverser le sens du tracé",
+  "environment.architecture.ground": "0 — Rez-de-chaussée",
+  "environment.architecture.editElevation": "Étage d’édition",
+  "environment.architecture.obstacleElevation": "Niveau de l’obstacle",
+  "environment.architecture.elevationHelp": "Seuls les tracés de cet étage sont affichés et éditables. Les nouveaux obstacles héritent du niveau choisi. Les autres murs natifs restent actifs.",
+  "environment.architecture.floorObstacles": "obstacles à cet étage",
+  "environment.architecture.observerElevation": "Niveau de vision",
+  "environment.architecture.observerElevationHelp": "Un niveau supérieur ignore les murs de niveaux inférieurs. Niveaux 0 à 20, indépendants de la hauteur graphique de la carte. Le test natif MJ et les contours de vision utilisent ce niveau ; les lumières graphiques restent en 2D."
 }

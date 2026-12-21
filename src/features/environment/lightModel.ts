@@ -1,3 +1,4 @@
+import {validVisionElevation} from "./architectureElevationModel.ts";
 import {emitterDistance,type ShapeEmitter} from "./lightCarrierGeometry.ts";
 import {containsZone,type EnvironmentZone,type ZoneScene} from "./zoneModel.ts";
 import type {LightLevel} from "./environmentModel.ts";
@@ -12,8 +13,8 @@ export type LightAnimation="steady"|"flicker"|"pulse"|"breathe";
 export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;zoneId?:string;day?:boolean;decorative?:true};
 export type LightScene={v:1;lights:LightSource[]};
 export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean;emitter?:ShapeEmitter};
-export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean};
-export type NativeWall={points:LightPoint[];position:LightPoint;scale:LightPoint;rotation:number;visible:boolean;doubleSided:boolean};
+export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean;elevation?:number};
+export type NativeWall={points:LightPoint[];position:LightPoint;scale:LightPoint;rotation:number;visible:boolean;doubleSided:boolean;zIndex?:number};
 export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[];clipZone?:EnvironmentZone;emitter?:ShapeEmitter;emitterRotation?:number};
 export type LightFrame={sources:ResolvedLight[];skipped:number;skippedRules?:number};
 export const emptyLights=():LightScene=>({v:1,lights:[]});
@@ -182,7 +183,7 @@ export function sharedWallSegments(walls:NativeWall[]):LightWall[]|null{
   if(pts.some(p=>!coord(p.x)||!coord(p.y)))return null;
   for(let i=1;i<pts.length;i++){
    const a=pts[i-1],b=pts[i];if(a.x===b.x&&a.y===b.y)continue;
-   result.push({a,b,oneSided:!w.doubleSided});
+   result.push({a,b,oneSided:!w.doubleSided,...(validVisionElevation(w.zIndex)?{elevation:w.zIndex}:{})});
    if(result.length>MAX_WALLS)return null;
   }
  }

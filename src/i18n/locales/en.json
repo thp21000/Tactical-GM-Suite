@@ -4996,5 +4996,12 @@
   "environment.architecture.cutInvalid": "Choose two distinct interior points on the same enabled segment.",
   "environment.architecture.operateHelp": "Click a door to open or close it (GM only).",
   "environment.architecture.doorLocked": "This door is locked.",
-  "environment.architecture.reverse": "Reverse path direction"
+  "environment.architecture.reverse": "Reverse path direction",
+  "environment.architecture.ground": "0 — Ground floor",
+  "environment.architecture.editElevation": "Editing floor",
+  "environment.architecture.obstacleElevation": "Obstacle elevation",
+  "environment.architecture.elevationHelp": "Only guides on this floor are shown and editable. New obstacles inherit the selected level. Other native walls remain active.",
+  "environment.architecture.floorObstacles": "obstacles on this floor",
+  "environment.architecture.observerElevation": "Vision elevation",
+  "environment.architecture.observerElevationHelp": "A higher level ignores lower walls. Levels 0 to 20 are independent of map drawing order. The GM native test and vision outlines use this level; graphical lights remain 2D."
 }

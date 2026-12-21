@@ -1,3 +1,4 @@
+import {architectureElevationKey,parseEditElevation,elevationOf,VISION_ELEVATIONS} from "./architectureElevationModel";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {BrickWall,Minus,Route,Square,DoorClosed,AppWindow,EyeOff,Trash2,Pencil,Scissors,DoorOpen,Spline,ArrowLeftRight} from "lucide-react";
@@ -13,6 +14,7 @@ const tools=[["line",Minus],["path",Route],["polygon",Square],["curve",Spline],[
 export function EnvironmentArchitecturePanel({obr}:{obr:ObrReadyState}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.architecture."+key);
  const [state,setState]=useState<ArchitectureScene|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[selected,setSelected]=useState("");
+ const [floor,setFloor]=useState(0);
  const [nativeStatus,setNativeStatus]=useState<{status:NativeArchitectureStatus;count:number}|null>(null);
  const generation=useRef(0),lock=useRef(false);
  useEnvironmentDraft(false,busy);
@@ -26,11 +28,12 @@ export function EnvironmentArchitecturePanel({obr}:{obr:ObrReadyState}){
     const value=parseArchitecture(meta[ARCHITECTURE_KEY]);setState(value);if(!value)setStatus("invalid");
    }catch{if(current()){setState(null);setStatus("error");}}
   };
-  const reset=()=>{generation.current++;setNativeStatus(null);setState(null);setSelected("");setStatus("");void refresh();};
+  const syncFloor=()=>{try{setFloor(parseEditElevation(localStorage.getItem(architectureElevationKey(OBR.room.id))));}catch{setFloor(0);}};
+  const reset=()=>{generation.current++;syncFloor();setNativeStatus(null);setState(null);setSelected("");setStatus("");void refresh();};
   let seen="";
   const offs=[subscribeSceneReady(reset),subscribePlayerChange(reset),subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[ARCHITECTURE_KEY]??null);if(next!==seen){seen=next;void refresh();}})];
   const syncStatus=()=>{try{const x=JSON.parse(localStorage.getItem(NATIVE_WALL_STATUS)??"null");setNativeStatus(x?.room===OBR.room.id&&typeof x.status==="string"&&Number.isInteger(x.count)?x:null);}catch{setNativeStatus(null);}};
-  const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===NATIVE_WALL_STATUS)syncStatus();};window.addEventListener("storage",onStorage);syncStatus();
+  const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===NATIVE_WALL_STATUS)syncStatus();if(e.key===null||e.key===architectureElevationKey(OBR.room.id)){syncFloor();setSelected("");}};window.addEventListener("storage",onStorage);syncStatus();syncFloor();
   void refresh();return()=>{live=false;generation.current++;offs.forEach(off=>off());window.removeEventListener("storage",onStorage);};
  },[obr.isAvailable,obr.isReady]);
  const run=async(action:(current:()=>boolean)=>Promise<void>)=>{
@@ -46,16 +49,20 @@ export function EnvironmentArchitecturePanel({obr}:{obr:ObrReadyState}){
   const next=await writeArchitecture(current,change);if(current()){if(next)setState(next);setStatus(next?"saved":"invalid");}
  });
  const edit=(path:WallPath,patch:Parameters<typeof patchWallPath>[2])=>mutate(old=>JSON.stringify(old.paths.find(p=>p.id===path.id))===JSON.stringify(path)?patchWallPath(old,path.id,patch):null);
- const chosen=state?.paths.find(p=>p.id===selected);
+ const visiblePaths=state?.paths.filter(p=>elevationOf(p)===floor)??[];
+ const chosen=visiblePaths.find(p=>p.id===selected);
+ const chooseFloor=(n:number)=>{try{localStorage.setItem(architectureElevationKey(OBR.room.id),String(n));setFloor(n);setSelected("");}catch{setStatus("error");}};
  const toggleNative=()=>{if(!state)return;const next=!state.native;if(next&&!window.confirm(tr("nativeConfirm")))return;void run(async current=>{const result=await setNativeArchitecture(next,current);if(current()){if(result)setState(result.state);setStatus(result?"native."+result.status:"error");}});};
  return <section className="core-ws-surface core-ws-section"><h2><BrickWall size={16}/>{tr("title")}</h2><p>{tr("nativeHelp")}</p>
   {!state?<p role="status">{tr(status||"noScene")}</p>:<>
    <div className="env-item"><strong>{tr(state.native?"nativeEnabled":"nativeDisabled")}</strong><p role="status">{tr("native."+(nativeStatus?.status??"unknown"))}{nativeStatus?.status==="active"?" · "+nativeStatus.count:""}</p><button type="button" className="env-primary" disabled={busy} onClick={toggleNative}>{tr(state.native?"nativeStop":"nativeStart")}</button><small>{tr("nativeLimit")}</small></div>
+   <div className="env-item"><label>{tr("editElevation")} <select value={floor} disabled={busy} onChange={e=>chooseFloor(Number(e.target.value))}>{VISION_ELEVATIONS.map(n=><option key={n} value={n}>{n===0?tr("ground"):n}</option>)}</select></label><small>{tr("elevationHelp")}</small></div>
    <div className="env-preset-grid">{tools.map(([mode,Icon])=><button type="button" key={mode} disabled={busy} onClick={()=>activate(mode)}><Icon size={20}/>{tr(mode)}</button>)}</div>
    <small>{tr("twoClicks")} {tr("pathHelp")}</small><small>{tr("editHelp")} {tr("cutHelp")}</small>
-   <p>{state.paths.length}/{MAX_WALL_PATHS} · {architectureSegments(state).length} {tr("segments")}</p>
-   <label>{tr("choose")}<select value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)}><option value="">{tr("choose")}</option>{state.paths.map(p=><option key={p.id} value={p.id}>{p.name} · {tr(p.kind)}</option>)}</select></label>
+   <p>{visiblePaths.length} {tr("floorObstacles")} · {state.paths.length}/{MAX_WALL_PATHS} · {architectureSegments({...state,paths:visiblePaths}).length} {tr("segments")}</p>
+   <label>{tr("choose")}<select value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)}><option value="">{tr("choose")}</option>{visiblePaths.map(p=><option key={p.id} value={p.id}>{p.name} · {tr(p.kind)}</option>)}</select></label>
    {chosen&&<div className="env-item"><strong>{chosen.name}</strong><small>{chosen.points.length} {tr("points")}</small>
+    <label>{tr("obstacleElevation")} <select disabled={busy} value={elevationOf(chosen)} onChange={e=>edit(chosen,{elevation:Number(e.target.value)})}>{VISION_ELEVATIONS.map(n=><option key={n} value={n}>{n===0?tr("ground"):n}</option>)}</select></label>
     <button type="button" disabled={busy} onClick={()=>{const name=window.prompt(tr("name"),chosen.name)?.trim();if(name&&name.length<=80)edit(chosen,{name});}}>{tr("rename")}</button>
     <label><input type="checkbox" checked={chosen.enabled} disabled={busy} onChange={e=>edit(chosen,{enabled:e.target.checked})}/>{tr("enabled")}</label>
     <label><input type="checkbox" checked={chosen.collision} disabled={busy} onChange={e=>edit(chosen,{collision:e.target.checked})}/>{tr("collision")}</label>

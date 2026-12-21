@@ -1,3 +1,4 @@
+import {elevationOf,wallsAtElevation} from "./architectureElevationModel.ts";
 import {unitToPixels,validDpi} from "../range/services/rangeUnits.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {diagnoseVision,diagnoseVisionOverview,visionFieldAt,type VisionProfile,type VisionOverviewTarget} from "./visionProfileModel.ts";
@@ -118,7 +119,7 @@ export function buildOcclusionOutline(input:Input,cells?:number):PreviewLine|nul
  const start=(direction-angle/2)*Math.PI/180,span=angle*Math.PI/180;
  const n=Math.max(2,Math.ceil(OCCLUSION_BASE_RAYS*angle/360));
  const offsets=Array.from({length:n+1},(_,i)=>span*i/n);
- const walls=nearbyVisionWalls(input.walls,origin,radius)??[];
+ const walls=nearbyVisionWalls(wallsAtElevation(input.walls,elevationOf(source)),origin,radius)??[];
  const endpoints=walls.flatMap(w=>[w.a,w.b]).map(p=>({p,d:Math.hypot(p.x-origin.x,p.y-origin.y)})).filter(e=>e.d>0&&e.d<=radius).sort((a,b)=>a.d-b.d).slice(0,OCCLUSION_ENDPOINTS);
  for(const {p} of endpoints){
   const bearing=Math.atan2(p.x-origin.x,-(p.y-origin.y));

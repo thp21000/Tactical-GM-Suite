@@ -1,3 +1,4 @@
+import {validVisionElevation,elevationOf,wallsAtElevation} from "./architectureElevationModel.ts";
 import {evaluateVision,phaseLight,type VisionSystem,type VisionSense,type LightLevel,type VisionResult} from "./environmentModel.ts";
 import {deriveSolar,type SolarScene} from "./solarModel.ts";
 import {containsZone,magicalDarknessAt,magicalDarknessAlong,type ZoneScene} from "./zoneModel.ts";
@@ -9,7 +10,7 @@ export const VISION_AMBIENT_KEY="fr.quentin.tactical-gm-suite/environment/rulesA
 export const visionProfileKey=(system:VisionSystem)=>"fr.quentin.tactical-gm-suite/environment/vision/"+system;
 export type TemporaryVision={sense:VisionSense;range:number;unit:LightUnit;conditionInstanceId?:string};
 export type VisionField={angle:number;offset:number;limit?:{value:number;unit:LightUnit}};
-export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;field?:VisionField;temporary?:TemporaryVision};
+export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;elevation?:number;field?:VisionField;temporary?:TemporaryVision};
 export type RulesAmbient="auto"|LightLevel;
 export const sensesFor=(system:VisionSystem):VisionSense[]=>system==="PF2E"?["normal","lowLight","darkvision","greaterDarkvision"]:system==="DND5E"?["normal","darkvision"]:["normal"];
 export const defaultVision=():VisionProfile=>({v:1,sense:"normal",range:60,unit:"feet",blinded:false});
@@ -18,6 +19,8 @@ export function parseVision(value:unknown,system:VisionSystem):VisionProfile|nul
  const x=value as Record<string,unknown>;
  if(x.v!==1||typeof x.sense!=="string"||!sensesFor(system).includes(x.sense as VisionSense)||typeof x.range!=="number"||!Number.isFinite(x.range)||x.range<0||x.range>5000||typeof x.unit!=="string"||!["grid","feet","meters"].includes(x.unit)||typeof x.blinded!=="boolean")return null;
  const profile:VisionProfile={v:1,sense:x.sense as VisionSense,range:Math.round(x.range*100)/100,unit:x.unit as LightUnit,blinded:x.blinded};
+ if(x.elevation!==undefined&&!validVisionElevation(x.elevation))return null;
+ if(validVisionElevation(x.elevation)&&x.elevation>0)profile.elevation=x.elevation;
  if(x.field!==undefined){
   if(!x.field||typeof x.field!=="object"||Array.isArray(x.field))return null;
   const f=x.field as Record<string,unknown>;
@@ -89,7 +92,8 @@ export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;
  const ambient=rulesAmbientAt(mode,solar,zones,target),artificial=artificialLightAt(lights.sources,target);
  const knownBright=ambient==="bright"||artificial==="bright";
  const effective=magicalDarkness?"dark":knownBright?"bright":ambient===null||skipped>0?null:combineLight(ambient,artificial);
- const blocked=walls===null?null:walls.some(w=>rayBlocked(observer,target,w));
+ const observerWalls=wallsAtElevation(walls,elevationOf(profile));
+ const blocked=observerWalls===null?null:observerWalls.some(w=>rayBlocked(observer,target,w));
  const ranged=system==="DND5E"&&profile.sense==="darkvision";
  const range=ranged?unitToPixels(profile.range,profile.unit,grid):0;
  const rangeUnknown=!magicalDarkness&&!pathBlocked&&ranged&&range===undefined&&effective!=="bright";

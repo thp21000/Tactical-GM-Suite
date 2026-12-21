@@ -1,3 +1,4 @@
+import {elevationOf} from "./architectureElevationModel.ts";
 // First independent backend: deterministic, per-viewer source plans. No SDK mutation.
 // Native PRIMARY lights reveal fog, so a source is planned only where the entire
 // scene has a known, uniform ambient light model. Mixed light and magical
@@ -8,7 +9,7 @@ import type {VisionProfile} from "./visionProfileModel.ts";
 import type {LightLevel,VisionSystem} from "./environmentModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 export type NativeObserver={id:string;visible:boolean;configured:boolean;assignment?:{playerId?:string};profile:VisionProfile;conditions:VisionConditionRef[];position:{x:number;y:number};rotation:number;hidden?:boolean};
-export type NativeSourcePlan={tokenId:string;position:{x:number;y:number};rotation:number;radius:number;angle:number;lightType:"PRIMARY";render:"color"|"grey"};
+export type NativeSourcePlan={tokenId:string;position:{x:number;y:number};rotation:number;radius:number;angle:number;zIndex:number;lightType:"PRIMARY";render:"color"|"grey"};
 export type NativePlanReason="unassigned"|"hidden"|"unconfigured"|"blind"|"unknownLight"|"mixedLight"|"dark"|"range";
 export type NativeObserverPlan={ok:true;source:NativeSourcePlan}|{ok:false;reason:NativePlanReason};
 export function planNativeObserver(input:{observer:NativeObserver;viewerId:string;system:VisionSystem;grid:RangeGridInfo;ambient:LightLevel|null;mixedLight:boolean}):NativeObserverPlan{
@@ -34,5 +35,5 @@ export function planNativeObserver(input:{observer:NativeObserver;viewerId:strin
   radius=Math.min(radius,darkRadius);
  }
  if(radius>6000)return {ok:false,reason:"range"};
- return {ok:true,source:{tokenId:o.id,position:{...o.position},rotation:((o.rotation+(p.field?.offset??0))%360+360)%360,radius,angle:p.field?.angle??360,lightType:"PRIMARY",render:ambient==="dark"?"grey":"color"}};
+ return {ok:true,source:{tokenId:o.id,position:{...o.position},rotation:((o.rotation+(p.field?.offset??0))%360+360)%360,radius,angle:p.field?.angle??360,zIndex:elevationOf(p),lightType:"PRIMARY",render:ambient==="dark"?"grey":"color"}};
 }

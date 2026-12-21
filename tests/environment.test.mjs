@@ -3710,3 +3710,34 @@ test("interactive architecture edits preserve geometry, lock state and optimisti
  const split=cutObstacleDoor(closedState,closed,2,.25,.75,"d","tail","Door");assert.equal(split.paths.length,2);assert.equal(split.paths[0].closed,false);assert.deepEqual(split.paths[0].points.slice(1,-1),[a,b,c]);
  const curve=curvedWallPoints([a,{x:50,y:100},b]);assert.deepEqual(curve[0],a);assert.deepEqual(curve.at(-1),b);assert.ok(curve.some(p=>p.y>40));assert.ok(curve.length<=33);assert.ok(newWallPath("curve","Curve","wall",curve));
 });
+
+import {validVisionElevation,elevationOf,parseEditElevation,wallsAtElevation} from "../src/features/environment/architectureElevationModel.ts";
+test("native elevation is bounded and backward compatible; editing and door cuts preserve floor",()=>{
+ const a={x:0,y:0},b={x:100,y:0};
+ const floor0=newWallPath("base","Ground","wall",[a,b]);
+ const floor2=newWallPath("high","Upper","wall",[a,b],false,2);
+ assert.equal(elevationOf(floor0),0);assert.equal(elevationOf(floor2),2);
+ assert.equal(newWallPath("bad","Bad","wall",[a,b],false,-1),null);
+ assert.equal(validVisionElevation(21),false);assert.equal(validVisionElevation(1.5),false);
+ assert.equal(parseEditElevation(null),0);assert.equal(parseEditElevation("2"),2);assert.equal(parseEditElevation("-1"),0);
+ const scene={v:1,native:true,paths:[floor0,floor2]};
+ assert.deepEqual(parseArchitecture(scene),scene);
+ const plans=planNativeWalls(scene);assert.deepEqual(plans.map(p=>p.zIndex),[0,2]);
+ const cut=cutObstacleDoor(scene,floor2,0,.2,.8,"d","tail","Door");
+ assert.deepEqual(cut.paths.map(elevationOf),[0,2,2,2]);
+ assert.equal(elevationOf(moveObstacleVertex(floor2,0,{x:0,y:10})),2);
+ assert.equal(elevationOf(reverseObstacle(floor2)),2);
+ assert.equal(patchWallPath(scene,"high",{elevation:22}),null);
+ assert.equal(elevationOf(patchWallPath(scene,"high",{elevation:0}).paths[1]),0);
+ const baseWall={a,b,oneSided:false,elevation:0},highWall={a,b,oneSided:false,elevation:2},unknown={a,b,oneSided:false};
+ assert.deepEqual(wallsAtElevation([baseWall,highWall,unknown],0),[baseWall,highWall,unknown]);
+ assert.deepEqual(wallsAtElevation([baseWall,highWall,unknown],2),[highWall,unknown]);
+ assert.deepEqual(wallsAtElevation([baseWall,highWall,unknown],3),[unknown]);
+ assert.equal(wallsAtElevation(null,2),null);
+ const profile={v:1,sense:"normal",range:60,unit:"feet",blinded:false,elevation:2,field:{angle:360,offset:0,limit:{value:6,unit:"grid"}}};
+ const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:a,rotation:0,profile,conditions:[]};
+ const source=planNativeObserver({observer,viewerId:"p1",system:"PF2E",grid:{dpi:100,rawScale:"5 ft"},ambient:"bright",mixedLight:false});
+ assert.equal(source.ok,true);assert.equal(source.source.zIndex,2);
+ assert.equal(parseVision(profile,"PF2E").elevation,2);assert.equal(parseVision({...profile,elevation:-1},"PF2E"),null);
+ assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:scene},[]));
+});

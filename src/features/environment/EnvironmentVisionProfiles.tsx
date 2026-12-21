@@ -1,3 +1,4 @@
+import {elevationOf,VISION_ELEVATIONS} from "./architectureElevationModel";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {Eye,Save,MousePointer2,Sun,Moon,EyeOff,Stars,UserRound} from "lucide-react";
 import {EnvironmentVisionComparison} from "./EnvironmentVisionComparison";
@@ -137,6 +138,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
    return <div className="env-item" key={token.id}><strong>{token.name}</strong><dl>
     <dt>{tr("effectiveSense")}</dt><dd>{t("environment.sense."+token.profile.sense)}{system==="DND5E"&&token.profile.sense==="darkvision"?" · "+token.profile.range+" "+t("environment.lights."+token.profile.unit):""}</dd>
     {token.profile.field&&<><dt>{tr("fieldTitle")}</dt><dd>{token.profile.field.angle}° · {token.profile.field.limit?token.profile.field.limit.value+" "+t("environment.lights."+token.profile.field.limit.unit):tr("fieldUnlimited")}</dd></>}
+    <dt>{t("environment.architecture.observerElevation")}</dt><dd>{elevationOf(token.profile)}</dd>
     <dt>{tr("knownState")}</dt><dd>{tr(known.effective.blinded?"knownBlind":known.state.dazzled?"knownDazzled":"knownNoPenalty")}</dd>
     <dt>{tr("statEffects")}</dt><dd>{conditionLabels(known.state.ids)}</dd>
     <dt>{tr("nativeSignal")}</dt><dd>{tr("native."+token.nativeSignal)}</dd>
@@ -149,7 +151,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     <button type="button" disabled={busy} onClick={()=>void saveAmbient()}>{tr("ambientSave")}</button>
     </EnvironmentDisclosure>
     <EnvironmentDisclosure label={t("environment.conditionSync.title")}><EnvironmentConditionMonitor tokens={tokens} system={system} onSelect={id=>selectObserver(id)}/></EnvironmentDisclosure>
-    <EnvironmentDisclosure label={t("environment.nativeEngine.title")}><p>{t("environment.nativeEngine.help")}</p>{!nativePlans.length?<small>{t("environment.nativeEngine.noObservers")}</small>:nativePlans.map(({token,plan})=><p key={token.id}><strong>{token.name}</strong> · {plan.ok?`${Math.round(plan.source.radius/scene.grid.dpi*100)/100} ${t("environment.lights.grid")} · ${plan.source.angle}° · ${t("environment.nativeEngine."+plan.source.render)}`:t("environment.nativeEngine."+plan.reason)}</p>)}</EnvironmentDisclosure>
+    <EnvironmentDisclosure label={t("environment.nativeEngine.title")}><p>{t("environment.nativeEngine.help")}</p>{!nativePlans.length?<small>{t("environment.nativeEngine.noObservers")}</small>:nativePlans.map(({token,plan})=><p key={token.id}><strong>{token.name}</strong> · {plan.ok?`${Math.round(plan.source.radius/scene.grid.dpi*100)/100} ${t("environment.lights.grid")} · ${plan.source.angle}° · ${t("environment.architecture.observerElevation")} ${plan.source.zIndex} · ${t("environment.nativeEngine."+plan.source.render)}`:t("environment.nativeEngine."+plan.reason)}</p>)}</EnvironmentDisclosure>
     <EnvironmentDisclosure label={t("environment.smokeReview.open")}>
      <EnvironmentSmokeReview tokens={tokens} system={system} grid={scene.grid} fog={compatibility?.fog??null} protectedMode={compatibility?.protected??true} selected={source?.id??""} onSelect={id=>{selectObserver(id);}}/>
     </EnvironmentDisclosure>
@@ -169,6 +171,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
       <label>{t("environment.range")} <input type="number" min={0} max={5000} step={.5} value={Number.isFinite(draft.range)?draft.range:""} onChange={e=>patch({range:e.target.valueAsNumber})}/></label>
       <label>{tr("rangeUnit")} <select value={draft.unit} onChange={e=>patch({unit:e.target.value as VisionProfile["unit"]})}>{(["feet","meters","grid"] as const).map(x=><option key={x} value={x}>{t("environment.lights."+x)}</option>)}</select></label>
      </>:<small>{tr("unlimited")}</small>}
+     <label>{t("environment.architecture.observerElevation")} <select disabled={busy} value={elevationOf(draft)} onChange={e=>patch({elevation:Number(e.target.value)||undefined})}>{VISION_ELEVATIONS.map(n=><option key={n} value={n}>{n===0?t("environment.architecture.ground"):n}</option>)}</select></label><small>{t("environment.architecture.observerElevationHelp")}</small>
      <label><input type="checkbox" checked={draft.blinded} onChange={e=>patch({blinded:e.target.checked})}/> {tr("blind")}</label>
      {sourceEffects&&<div className="env-item env-condition-monitor"><strong>{t("environment.conditionSync.effectiveSaved")}</strong><div className="env-character-card">{sourceEffects.effective.blinded?<EyeOff size={22}/>:<Eye size={22}/>}<div><strong>{t("environment.sense."+sourceEffects.effective.sense)}</strong><small>{tr(sourceEffects.effective.blinded?"knownBlind":sourceEffects.state.dazzled?"knownDazzled":"knownNoPenalty")}</small></div></div><p>{tr("statEffects")} : {conditionLabels(sourceEffects.state.ids)}</p>{source.profile.temporary&&<small>{tr(sourceEffects.temporaryActive?"temporaryActive":"temporaryInactive")}</small>}<small>{t("environment.conditionSync.note")}</small></div>}
      <EnvironmentDisclosure label={tr("fieldTitle")}>

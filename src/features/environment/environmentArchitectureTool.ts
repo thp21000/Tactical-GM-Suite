@@ -1,3 +1,4 @@
+import {architectureElevationKey,parseEditElevation,elevationOf} from "./architectureElevationModel";
 import OBR,{buildCurve,buildShape,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -28,6 +29,7 @@ export function setupEnvironmentArchitectureTool(){
   let drag:Drag|null=null;
   const cancelDrag=()=>{const d=drag;drag=null;d?.stop?.();};
   const vertex=(p:WallPoint,stroke:string)=>buildShape().shapeType("CIRCLE").width(11/scale).height(11/scale).position(p).fillColor(stroke).fillOpacity(1).strokeColor("#ffffff").strokeOpacity(.9).strokeWidth(1.5/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[ARCHITECTURE_GUIDE]:true}).build();
+  const editElevation=()=>{try{return parseEditElevation(localStorage.getItem(architectureElevationKey(OBR.room.id)));}catch{return 0;}};
   const enabled=()=>role==="GM"&&readPreferences().moduleStates[MODULE_IDS.VISION]===true;
   const tr=(key:string)=>translate(readPreferences().language,"environment.architecture."+key);
   const notify=(key:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>void OBR.notification.show(tr(key),variant).catch(()=>undefined);
@@ -46,8 +48,9 @@ export function setupEnvironmentArchitectureTool(){
    const meta=await OBR.scene.getMetadata();if(!scope())return;
    const state=parseArchitecture(meta[ARCHITECTURE_KEY]);if(!state)return;
    const zoom=await OBR.viewport.getScale();if(!scope()||drag)return;
-   scale=Number.isFinite(zoom)&&zoom>0?Math.max(.01,zoom):1;snapshot=state;
-   const visible=mode==="operate"?state.paths.filter(p=>p.kind==="door"):state.paths;
+   scale=Number.isFinite(zoom)&&zoom>0?Math.max(.01,zoom):1;
+   const paths=state.paths.filter(p=>elevationOf(p)===editElevation());snapshot={...state,paths};
+   const visible=mode==="operate"?paths.filter(p=>p.kind==="door"):paths;
    const next:Item[]=visible.map(p=>guide(p.points,p.closed,color(p),true));
    if(mode==="edit")for(const p of visible)for(const v of p.points)next.push(vertex(v,color(p)));
    if(mode==="cut"&&cut)next.push(vertex(cut.point,"#f3b35f"));
@@ -61,7 +64,7 @@ export function setupEnvironmentArchitectureTool(){
    const d=draft;if(!d||saving||!valid(d))return;
    const kind:WallKind=d.mode==="door"||d.mode==="window"?d.mode:"wall";
    const points=d.mode==="curve"?curvedWallPoints(d.points):d.points;
-   const path=points?newWallPath(crypto.randomUUID(),tr(kind),kind,points,d.mode==="polygon"):null;
+   const path=points?newWallPath(crypto.randomUUID(),tr(kind),kind,points,d.mode==="polygon",editElevation()):null;
    if(!path){notify("invalid","ERROR");return;}
    saving=true;cancel();
    enqueue(async()=>{try{
@@ -133,7 +136,7 @@ export function setupEnvironmentArchitectureTool(){
   subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[ARCHITECTURE_KEY]??null);if(next!==seen){seen=next;snapshot=null;guides.schedule();}});
   subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;cancel();mode=undefined;guides.schedule(true);refresh();}});
   void OBR.player.getRole().then(next=>{if(role===undefined){role=next;refresh();guides.schedule(true);}}).catch(console.warn);
-  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES){if(!enabled()){cancel();mode=undefined;}refresh();guides.schedule(true);}});
+  window.addEventListener("storage",e=>{if(e.key===architectureElevationKey(OBR.room.id)||e.key===null){cancel();snapshot=null;guides.schedule(true);}if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES){if(!enabled()){cancel();mode=undefined;}refresh();guides.schedule(true);}});
   refresh();guides.schedule(true);
  });
 }

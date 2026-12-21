@@ -36,7 +36,7 @@ export function setupNativeArchitectureBackground(){
     // Add replacements before removing obsolete walls to avoid a transient
     // opening when editing geometry. No LIGHT or fog setting is created here.
     if(delta.add.length){
-     added=delta.add.map(p=>buildWall().name("TGM native obstacle").position(p.position).points(p.points).doubleSided(p.doubleSided).blocking(p.blocking).layer("FOG").zIndex(0).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_WALL_OWNER]:p.signature}).build());
+     added=delta.add.map(p=>buildWall().name("TGM native obstacle").position(p.position).points(p.points).doubleSided(p.doubleSided).blocking(p.blocking).layer("FOG").zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_WALL_OWNER]:p.signature}).build());
      if(!current()||!enabled())return;
      await OBR.scene.local.addItems(added);
      if(!current()||!enabled()){if(same())await clean(added,same);return;}
