@@ -5183,5 +5183,8 @@
   "vision.transport.sent": "Réponse chiffrée envoyée (réception non confirmée).",
   "vision.transport.expired": "Demande ou aperçu expiré.",
   "vision.transport.failed": "Transmission impossible. Réessayez ou utilisez le message manuel.",
-  "vision.transport.changed": "Contexte modifié : transmission annulée."
+  "vision.transport.changed": "Contexte modifié : transmission annulée.",
+  "vision.transport.diagram": "Carte des perceptions confirmées",
+  "vision.transport.diagramHelp": "Schéma relatif à votre personnage, sans fond de carte. Il représente uniquement les informations confirmées transmises par le MJ, pas la vision en temps réel. Sélectionnez une ligne pour mettre son marqueur en évidence.",
+  "vision.transport.you": "Votre personnage (centre)"
 }

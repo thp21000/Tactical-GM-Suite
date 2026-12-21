@@ -5183,5 +5183,8 @@
   "vision.transport.sent": "Encrypted response sent (receipt unconfirmed).",
   "vision.transport.expired": "Request or preview expired.",
   "vision.transport.failed": "Transmission unavailable. Retry or use the manual message.",
-  "vision.transport.changed": "Context changed: transmission cancelled."
+  "vision.transport.changed": "Context changed: transmission cancelled.",
+  "vision.transport.diagram": "Confirmed perception map",
+  "vision.transport.diagramHelp": "Diagram relative to your character, without a map background. It shows only confirmed information sent by the GM, not real-time vision. Select a row to highlight its marker.",
+  "vision.transport.you": "Your character (centre)"
 }

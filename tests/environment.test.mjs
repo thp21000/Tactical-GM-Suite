@@ -4160,3 +4160,31 @@ test("detection requests reject extra fields and replay within a bounded lifetim
  assert.equal(replay.accept({...context,request:newDetectionRequestId()},now),false);
  assert.equal(replay.accept({...context,issued:now+DETECTION_TTL_MS+1,request:newDetectionRequestId()},now+DETECTION_TTL_MS+1),true);
 });
+
+import {layoutDetectionMarkers,detectionBriefForObserver} from "../src/features/environment/detectionMarkerModel.ts";
+import {parseDetectionContext} from "../src/features/environment/detectionTransportModel.ts";
+test("detection transport supports generic rules without bypassing system validation",()=>{
+ const now=Date.now(),ctx={room:"r",gmConnection:"g",playerConnection:"p",observer:"a",system:"GENERIC",request:"0".repeat(32),issued:now};
+ assert.deepEqual(parseDetectionContext(ctx,now),ctx);
+ assert.equal(parseDetectionContext({...ctx,system:"other"},now),null);
+});
+test("private perception diagram uses only validated relative marker coordinates",()=>{
+ const brief={markers:[{kind:"observed",name:"wolf",dx:3,dy:-4},{kind:"hidden",dx:-2,dy:1}],presence:true};
+ const layout=layoutDetectionMarkers(brief);
+ assert.equal(layout.extent,5);
+ assert.equal(layout.markers.length,2);
+ assert.equal(layout.markers[0].number,1);
+ assert.ok(layout.markers[0].x>120&&layout.markers[0].y<120);
+ assert.ok(layout.markers[1].x<120&&layout.markers[1].y>120);
+ assert.equal("name" in layout.markers[1],false);
+ assert.equal(layout.presence,true);
+ assert.equal(layoutDetectionMarkers({markers:[],presence:true}).markers.length,0);
+ assert.equal(layoutDetectionMarkers({markers:[{kind:"hidden",dx:1,dy:0,id:"secret"}],presence:false}),null);
+ const edge=layoutDetectionMarkers({markers:[{kind:"hidden",dx:10000,dy:-10000}],presence:false});
+ assert.ok(edge.markers[0].x<=214&&edge.markers[0].y>=26);
+ const received={observer:"a",expires:1000,brief};
+ assert.equal(detectionBriefForObserver(received,"a",[{id:"a"}],999),received);
+ assert.equal(detectionBriefForObserver(received,"a",[{id:"a"}],1000),null);
+ assert.equal(detectionBriefForObserver(received,"b",[{id:"a"},{id:"b"}],999),null);
+ assert.equal(detectionBriefForObserver(received,"a",[],999),null);
+});

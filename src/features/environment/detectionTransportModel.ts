@@ -6,7 +6,7 @@ import type {DetectionBrief} from "./creatureDetectionModel.ts";
 export const DETECTION_TRANSPORT_CHANNEL="fr.quentin.tactical-gm-suite/environment/detection-v1";
 export const DETECTION_TTL_MS=60_000;
 const MAX_PAYLOAD_BYTES=6000;
-export type DetectionContext={room:string;gmConnection:string;playerConnection:string;observer:string;system:"PF2E"|"DND5E";request:string;issued:number};
+export type DetectionContext={room:string;gmConnection:string;playerConnection:string;observer:string;system:"PF2E"|"DND5E"|"GENERIC";request:string;issued:number};
 export type DetectionEnvelope={v:1;context:DetectionContext;publicKey:string;iv:string;ciphertext:string};
 export type DetectionKeyPair={publicKey:string;privateKey:CryptoKey};
 type PartyConnection={id:string;connectionId:string;role:string};
@@ -22,7 +22,7 @@ function decode(s:string):ArrayBuffer {
 }
 const utf8=(s:string):ArrayBuffer=>new TextEncoder().encode(s).slice().buffer as ArrayBuffer;
 export function parseDetectionContext(x:unknown,now=Date.now()):DetectionContext|null{
- if(!object(x)||!exact(x,["room","gmConnection","playerConnection","observer","system","request","issued"])||!id(x.room)||!id(x.gmConnection)||!id(x.playerConnection)||x.gmConnection===x.playerConnection||!id(x.observer)||(x.system!=="PF2E"&&x.system!=="DND5E")||!hex(x.request,32)||typeof x.issued!=="number"||!Number.isSafeInteger(x.issued)||!Number.isFinite(now)||x.issued>now+5000||now-x.issued>DETECTION_TTL_MS)return null;
+ if(!object(x)||!exact(x,["room","gmConnection","playerConnection","observer","system","request","issued"])||!id(x.room)||!id(x.gmConnection)||!id(x.playerConnection)||x.gmConnection===x.playerConnection||!id(x.observer)||(x.system!=="PF2E"&&x.system!=="DND5E"&&x.system!=="GENERIC")||!hex(x.request,32)||typeof x.issued!=="number"||!Number.isSafeInteger(x.issued)||!Number.isFinite(now)||x.issued>now+5000||now-x.issued>DETECTION_TTL_MS)return null;
  return {room:x.room,gmConnection:x.gmConnection,playerConnection:x.playerConnection,observer:x.observer,system:x.system,request:x.request,issued:x.issued};
 }
 const canonical=(c:DetectionContext)=>JSON.stringify([1,DETECTION_TRANSPORT_CHANNEL,c.room,c.gmConnection,c.playerConnection,c.observer,c.system,c.request,c.issued]);
