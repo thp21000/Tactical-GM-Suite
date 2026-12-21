@@ -1,0 +1,112 @@
+import OBR from "@owlbear-rodeo/sdk";
+import {useEffect,useRef,useState} from "react";
+import {useI18n} from "../../i18n";
+import type {ObrReadyState} from "../../core/obr/obrReady";
+import {subscribeSceneReady,subscribeSceneItems,subscribePlayerChange,subscribeRoomMetadata} from "../../core/obr/sdkEvents";
+import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
+import {DETECTION_SIGNAL} from "./detectionStorage";
+import {DETECTION_TRANSPORT_CHANNEL,DETECTION_TTL_MS,DetectionReplayWindow,createDetectionKeyPair,newDetectionRequestId,parseDetectionRequest,parseDetectionEnvelope,parseDetectionContext,openDetectionBrief,type DetectionContext,type DetectionRequest,type DetectionKeyPair} from "./detectionTransportModel";
+import {validateRequest,validateResponse,approveDetectionRequest} from "./detectionTransportService";
+import type {DetectionBrief} from "./creatureDetectionModel";
+import type {VisionSystem} from "./environmentModel";
+type Choice={id:string;name:string};
+type Pending={request:DetectionRequest;sender:string;playerId:string;playerName:string;observerName:string};
+type Actions={request:(observer:string,gmConnection:string)=>void;approve:()=>void;cancel:()=>void};
+export function EnvironmentDetectionTransport({obr,gm,system,characters}:{obr:ObrReadyState;gm:boolean;system:VisionSystem;characters:readonly Choice[]}){
+ const {t}=useI18n(),tr=(key:string)=>t("vision.transport."+key);
+ const [enabled,setEnabled]=useState(false),[gms,setGms]=useState<Choice[]>([]),[observer,setObserver]=useState(""),[recipient,setRecipient]=useState("");
+ const [pending,setPending]=useState<Pending|null>(null),[brief,setBrief]=useState<DetectionBrief|null>(null),[status,setStatus]=useState(""),[busy,setBusy]=useState(false);
+ const actions=useRef<Actions|null>(null);
+ useEffect(()=>{
+  if(!enabled||!obr.isAvailable||!obr.isReady){setPending(null);setBrief(null);setBusy(false);setStatus("");setGms([]);return;}
+  let live=true,epoch=0,working=false,queued:Pending|null=null,waiting:{context:DetectionContext;key:DetectionKeyPair}|null=null,expiry:ReturnType<typeof setTimeout>|undefined,partySignature="",selfSignature="";
+  const replay=new DetectionReplayWindow();
+  const room=OBR.room.id;
+  const current=(ticket:number)=>()=>live&&epoch===ticket&&OBR.room.id===room;
+  const clear=(message="")=>{epoch++;working=false;queued=null;waiting=null;if(expiry!==undefined)clearTimeout(expiry);expiry=undefined;setPending(null);setBrief(null);setBusy(false);setStatus(message);};
+  const arm=(c:DetectionContext)=>{if(expiry!==undefined)clearTimeout(expiry);expiry=setTimeout(()=>clear("expired"),Math.max(0,c.issued+DETECTION_TTL_MS-Date.now()));};
+  const fail=(ticket:number)=>{if(current(ticket)())clear("failed");};
+  const refreshParty=async()=>{try{const players=await OBR.party.getPlayers();if(live)setGms(players.filter(p=>p.role==="GM").map(p=>({id:p.connectionId,name:p.name})));}catch{if(live)setGms([]);}};
+  const request=async(id:string,g:string)=>{
+   if(gm||working||waiting||!id||!g)return;
+   clear();working=true;setBusy(true);setStatus("waiting");const ticket=epoch,check=current(ticket);
+   try{
+    const connection=await OBR.player.getConnectionId();
+    const context:DetectionContext={room,gmConnection:g,playerConnection:connection,observer:id,system,request:newDetectionRequestId(),issued:Date.now()};
+    await validateResponse(context,g,check);
+    const key=await createDetectionKeyPair();await validateResponse(context,g,check);
+    if(!check()||!parseDetectionContext(context))throw Error("scope");
+    waiting={context,key};arm(context);
+    const packet:DetectionRequest={v:1,kind:"request",context,publicKey:key.publicKey};
+    await OBR.broadcast.sendMessage(DETECTION_TRANSPORT_CHANNEL,packet,{destination:"REMOTE"});
+   }catch{fail(ticket);}
+   finally{if(check()){working=false;setBusy(false);}}
+  };
+  const approve=async()=>{
+   if(!gm||working||!queued)return;
+   const p=queued,ticket=epoch,check=current(ticket);queued=null;setPending(null);working=true;setBusy(true);
+   try{await approveDetectionRequest(p.request,p.sender,{playerId:p.playerId,playerName:p.playerName,observerName:p.observerName},check);if(check())clear("sent");}
+   catch{fail(ticket);}
+  };
+  actions.current={request:(id,g)=>void request(id,g),approve:()=>void approve(),cancel:()=>clear()};
+  const onMessage=async(raw:unknown,sender:string)=>{
+   if(!live||working)return;
+   if(gm){
+    const packet=parseDetectionRequest(raw);
+    if(!packet||packet.context.system!==system||queued||packet.context.playerConnection!==sender||packet.context.room!==room)return;
+    working=true;const ticket=epoch,check=current(ticket);
+    try{
+     const identity=await validateRequest(packet,sender,check);
+     if(!check()||!replay.accept(packet.context))return;
+     queued={request:packet,sender,...identity};setPending(queued);setStatus("review");arm(packet.context);
+    }catch{/* unauthenticated requests are ignored */}
+    finally{if(check())working=false;}
+   }else{
+    const p=waiting,envelope=parseDetectionEnvelope(raw);
+    if(!p||!envelope||sender!==p.context.gmConnection||envelope.context.request!==p.context.request)return;
+    // Consume this request before awaiting: duplicates cannot decrypt twice.
+    waiting=null;working=true;const ticket=epoch,check=current(ticket);
+    try{
+     await validateResponse(p.context,sender,check);
+     const value=await openDetectionBrief(envelope,p.context,p.key.privateKey);
+     await validateResponse(p.context,sender,check);
+     if(!value||!check())throw Error("invalid");
+     setBrief(value);setStatus("received");arm(p.context);
+    }catch{fail(ticket);}
+    finally{if(check()){working=false;setBusy(false);}}
+   }
+  };
+  const offs=[
+   OBR.broadcast.onMessage(DETECTION_TRANSPORT_CHANNEL,e=>void onMessage(e.data,e.connectionId)),
+   subscribeSceneReady(()=>clear("changed")),
+   subscribeSceneItems(()=>{if(working||queued||waiting||expiry!==undefined)clear("changed");}),
+   subscribeRoomMetadata(()=>{if(working||queued||waiting||expiry!==undefined)clear("changed");}),
+   OBR.scene.grid.onChange(()=>{if(working||queued||waiting||expiry!==undefined)clear("changed");}),
+   subscribePlayerChange(p=>{const s=JSON.stringify([p.id,p.connectionId,p.role]);if(selfSignature&&s!==selfSignature)clear("changed");selfSignature=s;}),
+   OBR.party.onChange(players=>{const s=JSON.stringify(players.map(p=>[p.id,p.connectionId,p.role,p.name]).sort());if(partySignature&&s!==partySignature)clear("changed");partySignature=s;setGms(players.filter(p=>p.role==="GM").map(p=>({id:p.connectionId,name:p.name})));})
+  ];
+  const storage=(e:StorageEvent)=>{if(gm&&(e.key===DETECTION_SIGNAL||e.key===null)&&(queued||working))clear("changed");};
+  window.addEventListener("storage",storage);
+  void refreshParty();
+  void Promise.all([OBR.player.getId(),OBR.player.getConnectionId(),OBR.player.getRole()]).then(([id,connection,role])=>{if(live)selfSignature=JSON.stringify([id,connection,role]);}).catch(()=>{if(live)clear("failed");});
+  return()=>{live=false;epoch++;queued=null;waiting=null;if(expiry!==undefined)clearTimeout(expiry);actions.current=null;offs.forEach(off=>off());window.removeEventListener("storage",storage);};
+ },[enabled,gm,system,obr.isAvailable,obr.isReady]);
+ const own=characters.some(c=>c.id===observer),target=gms.some(c=>c.id===recipient);
+ const selectedObserver=own?observer:characters.length===1?characters[0].id:"",selectedGM=target?recipient:gms.length===1?gms[0].id:"";
+ return <section className="env-item">
+  <EnvironmentDisclosure label={tr("title")}>
+   <small>{tr("help")}</small>
+   <label><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>{tr("enable")}</label>
+   {enabled&&<>
+    {gm?<>{pending?<div className="env-item"><p>{tr("review")} : <strong>{pending.playerName}</strong> · {pending.observerName}</p><small>{tr("verify")}</small><button type="button" disabled={busy} onClick={()=>actions.current?.approve()}>{tr("approve")}</button><button type="button" onClick={()=>actions.current?.cancel()}>{tr("cancel")}</button></div>:<p>{tr("listen")}</p>}</>:<>
+     <label>{tr("observer")} <select disabled={busy||status==="waiting"} value={selectedObserver} onChange={e=>{actions.current?.cancel();setObserver(e.target.value);}}><option value="">{tr("choose")}</option>{characters.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+     <label>{tr("gm")} <select disabled={busy||status==="waiting"} value={selectedGM} onChange={e=>{actions.current?.cancel();setRecipient(e.target.value);}}><option value="">{tr("choose")}</option>{gms.map(c=><option key={c.id} value={c.id}>{c.name} ({gms.filter(g=>g.name===c.name).length>1?c.id.slice(-6):tr("online")})</option>)}</select></label>
+     <button type="button" disabled={!selectedObserver||!selectedGM||busy||status==="waiting"} onClick={()=>actions.current?.request(selectedObserver,selectedGM)}>{tr("request")}</button>
+     <button type="button" onClick={()=>actions.current?.cancel()}>{tr("cancel")}</button>
+     {brief&&<div className="env-item"><strong>{tr("received")}</strong><small>{t("vision.detection.briefAxes")}</small>{brief.markers.map((m,i)=><p key={i}>{m.kind==="observed"?m.name:t("vision.detection.anonymousMarker")} · X: {m.dx}, Y: {m.dy}</p>)}{brief.presence&&<p>{t("vision.detection.presenceOnly")}</p>}{!brief.presence&&!brief.markers.length&&<p>{t("vision.detection.noInformation")}</p>}</div>}
+    </>}
+    {status&&<p role="status">{tr(status)}</p>}
+   </>}
+  </EnvironmentDisclosure>
+ </section>;
+}

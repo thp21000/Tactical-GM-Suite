@@ -4144,3 +4144,19 @@ test("detection transport authorization uses connection identity and current ass
  assert.equal(authorizeDetectionResponse(c,"g","r","p",party.map(x=>({...x,role:"PLAYER"})),true),false);
  assert.equal(authorizeDetectionResponse(c,"g","r","p",party,false),false);
 });
+
+import {parseDetectionRequest,DetectionReplayWindow} from "../src/features/environment/detectionTransportModel.ts";
+test("detection requests reject extra fields and replay within a bounded lifetime",async()=>{
+ const now=Date.now(),context={room:"room",gmConnection:"gm",playerConnection:"player",observer:"own",system:"PF2E",request:newDetectionRequestId(),issued:now};
+ const key=await createDetectionKeyPair(),packet={v:1,kind:"request",context,publicKey:key.publicKey};
+ assert.deepEqual(parseDetectionRequest(packet,now),packet);
+ assert.equal(parseDetectionRequest({...packet,secret:"not permitted"},now),null);
+ assert.equal(parseDetectionRequest({...packet,publicKey:"04"},now),null);
+ assert.equal(parseDetectionRequest(packet,now+DETECTION_TTL_MS+1),null);
+ const replay=new DetectionReplayWindow();
+ assert.equal(replay.accept(context,now),true);
+ assert.equal(replay.accept(context,now),false);
+ for(let i=0;i<63;i++)assert.equal(replay.accept({...context,request:newDetectionRequestId()},now),true);
+ assert.equal(replay.accept({...context,request:newDetectionRequestId()},now),false);
+ assert.equal(replay.accept({...context,issued:now+DETECTION_TTL_MS+1,request:newDetectionRequestId()},now+DETECTION_TTL_MS+1),true);
+});

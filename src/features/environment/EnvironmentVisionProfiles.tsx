@@ -1,3 +1,4 @@
+import {EnvironmentDetectionTransport} from "./EnvironmentDetectionTransport";
 import {EnvironmentDetectionPanel} from "./EnvironmentDetectionPanel";
 import {readDetection} from "./creatureDetectionModel";
 import {useDetectionLedger} from "./useDetectionLedger";
@@ -126,6 +127,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  useEnvironmentDraft(gm&&(!!draft&&!!editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)),busy);
  return <section className="core-ws-surface core-ws-section">
   <h2><Eye size={16} aria-hidden="true"/>{tr("title")}</h2>
+  <EnvironmentDetectionTransport key={String(gm)+"/"+system} obr={obr} gm={gm} system={system} characters={gm?[]:playerTokens}/>
   {!gm?<><p>{tr("own")}</p>{!snapshot?<p role="status">{t("environment.loading")}</p>:!playerTokens.length?<p>{tr("noOwn")}</p>:<>
    <div className="env-item"><strong>{tr("playerSummary")} ({playerSummary.total})</strong><dl>
     <dt>{tr("knownBlind")}</dt><dd>{playerSummary.blind}</dd>

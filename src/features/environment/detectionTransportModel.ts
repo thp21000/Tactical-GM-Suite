@@ -85,3 +85,19 @@ export async function openDetectionBrief(raw:unknown,expected:DetectionContext,r
   return parseTransportBrief(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)));
  }catch{return null;}
 }
+
+export type DetectionRequest={v:1;kind:"request";context:DetectionContext;publicKey:string};
+export function parseDetectionRequest(raw:unknown,now=Date.now()):DetectionRequest|null{
+ if(!object(raw)||!exact(raw,["v","kind","context","publicKey"])||raw.v!==1||raw.kind!=="request"||!hex(raw.publicKey,130)||!raw.publicKey.startsWith("04"))return null;
+ const context=parseDetectionContext(raw.context,now);
+ return context?{v:1,kind:"request",context,publicKey:raw.publicKey}:null;
+}
+// Bounded replay window. Never evict a still-valid nonce to make room.
+export class DetectionReplayWindow{
+ private entries=new Map<string,number>();
+ accept(c:DetectionContext,now=Date.now()){
+  for(const [key,expiry] of this.entries)if(expiry<now)this.entries.delete(key);
+  if(!parseDetectionContext(c,now)||this.entries.has(c.request)||this.entries.size>=64)return false;
+  this.entries.set(c.request,c.issued+DETECTION_TTL_MS);return true;
+ }
+}
