@@ -4111,3 +4111,36 @@ test("manual perception brief contains only relative authorized information",()=
  assert.equal(buildDetectionBrief(p,{x:1e20,y:0},100),null);
  assert.deepEqual(buildDetectionBrief(projectDetection(records,"unknown",targets),{x:0,y:0},100),{markers:[],presence:false});
 });
+
+import {createDetectionKeyPair,newDetectionRequestId,sealDetectionBrief,openDetectionBrief,parseTransportBrief,authorizeDetectionRequest,authorizeDetectionResponse,DETECTION_TTL_MS} from "../src/features/environment/detectionTransportModel.ts";
+test("detection transport encrypts sanitized briefs and binds recipient and request context",async()=>{
+ const now=Date.now(),ctx={room:"room",gmConnection:"gm-tab",playerConnection:"player-tab",observer:"own-token",system:"PF2E",request:newDetectionRequestId(),issued:now};
+ const recipient=await createDetectionKeyPair(),other=await createDetectionKeyPair();
+ assert.equal(recipient.privateKey.extractable,false);
+ const brief={markers:[{kind:"observed",name:"secret goblin",dx:1.5,dy:-2},{kind:"hidden",dx:0,dy:3}],presence:true};
+ const sealed=await sealDetectionBrief(brief,recipient.publicKey,ctx,now);
+ assert.equal(JSON.stringify(sealed).includes("secret goblin"),false);
+ assert.deepEqual(await openDetectionBrief(sealed,ctx,recipient.privateKey,now),brief);
+ assert.equal(await openDetectionBrief(sealed,ctx,other.privateKey,now),null);
+ assert.equal(await openDetectionBrief(sealed,{...ctx,observer:"other"},recipient.privateKey,now),null);
+ const changed={...ctx,playerConnection:"other-tab"};
+ assert.equal(await openDetectionBrief({...sealed,context:changed},changed,recipient.privateKey,now),null);
+ assert.equal(await openDetectionBrief(sealed,ctx,recipient.privateKey,now+DETECTION_TTL_MS+1),null);
+ const flipped=(sealed.ciphertext[0]==="0"?"1":"0")+sealed.ciphertext.slice(1);
+ assert.equal(await openDetectionBrief({...sealed,ciphertext:flipped},ctx,recipient.privateKey,now),null);
+ assert.equal(parseTransportBrief({markers:[{kind:"hidden",name:"secret",dx:1,dy:2}],presence:false}),null);
+ assert.equal(parseTransportBrief({...brief,unknownCount:12}),null);
+ await assert.rejects(sealDetectionBrief({markers:Array.from({length:128},()=>({kind:"observed",name:"x".repeat(100),dx:1,dy:1})),presence:true},recipient.publicKey,ctx,now));
+});
+test("detection transport authorization uses connection identity and current assignment",()=>{
+ const c={room:"r",gmConnection:"g",playerConnection:"p",observer:"a",system:"PF2E",request:"0".repeat(32),issued:1};
+ const party=[{id:"gm",connectionId:"g",role:"GM"},{id:"u",connectionId:"p",role:"PLAYER"},{id:"u",connectionId:"second-tab",role:"PLAYER"}];
+ assert.equal(authorizeDetectionRequest(c,"p","r","g",party,"u",true),true);
+ assert.equal(authorizeDetectionRequest(c,"second-tab","r","g",party,"u",true),false);
+ assert.equal(authorizeDetectionRequest(c,"p","r","g",party,"other",true),false);
+ assert.equal(authorizeDetectionRequest(c,"p","r","g",party,"u",false),false);
+ assert.equal(authorizeDetectionResponse(c,"g","r","p",party,true),true);
+ assert.equal(authorizeDetectionResponse(c,"g","r","second-tab",party,true),false);
+ assert.equal(authorizeDetectionResponse(c,"g","r","p",party.map(x=>({...x,role:"PLAYER"})),true),false);
+ assert.equal(authorizeDetectionResponse(c,"g","r","p",party,false),false);
+});
