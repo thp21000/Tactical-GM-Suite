@@ -1,14 +1,15 @@
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
-import {BrickWall,Minus,Route,Square,DoorClosed,AppWindow,EyeOff,Trash2} from "lucide-react";
+import {BrickWall,Minus,Route,Square,DoorClosed,AppWindow,EyeOff,Trash2,Pencil,Scissors,DoorOpen,Spline,ArrowLeftRight} from "lucide-react";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneReady,subscribeSceneMetadata,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {ARCHITECTURE_KEY,ARCHITECTURE_TOOL,parseArchitecture,patchWallPath,architectureSegments,MAX_WALL_PATHS,type ArchitectureScene,type WallPath} from "./architectureModel";
 import {NATIVE_WALL_STATUS,type NativeArchitectureStatus} from "./nativeArchitectureModel";
+import {reverseObstacle,replaceObstacle} from "./architectureEditModel";
 import {writeArchitecture,setNativeArchitecture} from "./architectureService";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
-const tools=[["line",Minus],["path",Route],["polygon",Square],["door",DoorClosed],["window",AppWindow],["play",EyeOff]] as const;
+const tools=[["line",Minus],["path",Route],["polygon",Square],["curve",Spline],["door",DoorClosed],["window",AppWindow],["edit",Pencil],["cut",Scissors],["operate",DoorOpen],["play",EyeOff]] as const;
 export function EnvironmentArchitecturePanel({obr}:{obr:ObrReadyState}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.architecture."+key);
  const [state,setState]=useState<ArchitectureScene|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[selected,setSelected]=useState("");
@@ -51,7 +52,7 @@ export function EnvironmentArchitecturePanel({obr}:{obr:ObrReadyState}){
   {!state?<p role="status">{tr(status||"noScene")}</p>:<>
    <div className="env-item"><strong>{tr(state.native?"nativeEnabled":"nativeDisabled")}</strong><p role="status">{tr("native."+(nativeStatus?.status??"unknown"))}{nativeStatus?.status==="active"?" · "+nativeStatus.count:""}</p><button type="button" className="env-primary" disabled={busy} onClick={toggleNative}>{tr(state.native?"nativeStop":"nativeStart")}</button><small>{tr("nativeLimit")}</small></div>
    <div className="env-preset-grid">{tools.map(([mode,Icon])=><button type="button" key={mode} disabled={busy} onClick={()=>activate(mode)}><Icon size={20}/>{tr(mode)}</button>)}</div>
-   <small>{tr("twoClicks")} {tr("pathHelp")}</small>
+   <small>{tr("twoClicks")} {tr("pathHelp")}</small><small>{tr("editHelp")} {tr("cutHelp")}</small>
    <p>{state.paths.length}/{MAX_WALL_PATHS} · {architectureSegments(state).length} {tr("segments")}</p>
    <label>{tr("choose")}<select value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)}><option value="">{tr("choose")}</option>{state.paths.map(p=><option key={p.id} value={p.id}>{p.name} · {tr(p.kind)}</option>)}</select></label>
    {chosen&&<div className="env-item"><strong>{chosen.name}</strong><small>{chosen.points.length} {tr("points")}</small>
@@ -59,6 +60,7 @@ export function EnvironmentArchitecturePanel({obr}:{obr:ObrReadyState}){
     <label><input type="checkbox" checked={chosen.enabled} disabled={busy} onChange={e=>edit(chosen,{enabled:e.target.checked})}/>{tr("enabled")}</label>
     <label><input type="checkbox" checked={chosen.collision} disabled={busy} onChange={e=>edit(chosen,{collision:e.target.checked})}/>{tr("collision")}</label>
     <label><input type="checkbox" checked={chosen.oneSided} disabled={busy} onChange={e=>edit(chosen,{oneSided:e.target.checked})}/>{tr("oneSided")}</label>
+    {chosen.oneSided&&<button type="button" disabled={busy} onClick={()=>{const next=reverseObstacle(chosen);if(next)mutate(old=>replaceObstacle(old,chosen,[next]));}}><ArrowLeftRight size={14}/>{tr("reverse")}</button>}
     {chosen.kind==="door"&&<><label><input type="checkbox" checked={chosen.open} disabled={busy||chosen.locked} onChange={e=>edit(chosen,{open:e.target.checked})}/>{tr("open")}</label><label><input type="checkbox" checked={chosen.locked} disabled={busy||chosen.open} onChange={e=>edit(chosen,{locked:e.target.checked})}/>{tr("locked")}</label></>}
     <button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirmDelete")))mutate(old=>JSON.stringify(old.paths.find(p=>p.id===chosen.id))===JSON.stringify(chosen)?{...old,paths:old.paths.filter(p=>p.id!==chosen.id)}:null);}}><Trash2 size={14}/>{tr("delete")}</button>
    </div>}

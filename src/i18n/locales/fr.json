@@ -4977,7 +4977,7 @@
   "environment.architecture.nativeDisabled": "Préparation uniquement",
   "environment.architecture.nativeStart": "Activer les murs natifs",
   "environment.architecture.nativeStop": "Désactiver les murs natifs",
-  "environment.architecture.nativeLimit": "Diagnostic de ce client uniquement. Les fenêtres restent des tracés : pas de collision transparente native. Les collisions nécessitent une lumière attachée au token. Les portes sont contrôlées par le MJ ici.",
+  "environment.architecture.nativeLimit": "Diagnostic de ce client uniquement. Les fenêtres restent des tracés : pas de collision transparente native. Les collisions nécessitent une lumière attachée au token. Les portes sont contrôlées par le MJ dans le panneau ou sur la carte.",
   "environment.architecture.native.off": "Projection inactive",
   "environment.architecture.native.unknown": "État local inconnu",
   "environment.architecture.native.external": "Mode de brouillard externe : projection bloquée",
@@ -4985,5 +4985,16 @@
   "environment.architecture.native.foreign": "Murs ou lumières tiers détectés : projection bloquée",
   "environment.architecture.native.active": "Murs natifs présents sur ce client",
   "environment.architecture.native.error": "Erreur de projection",
-  "environment.architecture.native.requested": "Activation demandée"
+  "environment.architecture.native.requested": "Activation demandée",
+  "environment.architecture.curve": "Mur courbe",
+  "environment.architecture.edit": "Déplacer les sommets",
+  "environment.architecture.cut": "Insérer une porte",
+  "environment.architecture.operate": "Commander les portes",
+  "environment.architecture.curveHelp": "Trois clics : départ, point de contrôle, arrivée. Le mur courbe est converti en segments.",
+  "environment.architecture.editHelp": "En mode édition, faites glisser un sommet pour déplacer l’extrémité du mur.",
+  "environment.architecture.cutHelp": "En mode insertion, cliquez sur deux points intérieurs du même segment de mur pour insérer une porte fermée.",
+  "environment.architecture.cutInvalid": "Choisissez deux points distincts à l’intérieur du même segment actif.",
+  "environment.architecture.operateHelp": "Cliquez sur une porte pour l’ouvrir ou la fermer (MJ uniquement).",
+  "environment.architecture.doorLocked": "Cette porte est verrouillée.",
+  "environment.architecture.reverse": "Inverser le sens du tracé"
 }

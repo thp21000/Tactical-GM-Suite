@@ -3690,3 +3690,23 @@ test("native architecture opt-in projects walls and closed doors, not windows or
  assert.equal(nativeArchitectureGate({...gate,local:[{id:"s",type:"EFFECT",layer:"POST_PROCESS",metadata:{"com.battle-system.smoke/isTrailingFogger":true}}]}),"smoke");
  assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:native},[]));
 });
+
+import {closestVertex,closestSegment,moveObstacleVertex,replaceObstacle,reverseObstacle,toggleObstacleDoor,cutObstacleDoor,curvedWallPoints} from "../src/features/environment/architectureEditModel.ts";
+test("interactive architecture edits preserve geometry, lock state and optimistic checks",()=>{
+ const a={x:0,y:0},b={x:100,y:0},c={x:100,y:100};
+ const wall=newWallPath("w","Wall","wall",[a,b,c]),state={v:1,native:true,paths:[wall]};
+ assert.equal(closestVertex(state,{x:2,y:1},5).index,0);assert.equal(closestVertex(state,{x:30,y:30},5),null);
+ assert.equal(closestSegment(state,{x:50,y:3},5,"wall").t,.5);
+ assert.equal(moveObstacleVertex(wall,0,b),null);
+ const moved=moveObstacleVertex(wall,0,{x:10,y:10});assert.deepEqual(moved.points[0],{x:10,y:10});
+ assert.equal(replaceObstacle(state,moved,[wall]),null);assert.deepEqual(reverseObstacle(wall).points,[c,b,a]);
+ const cut=cutObstacleDoor(state,wall,0,.25,.75,"d","tail","Door");assert.equal(cut.paths.length,3);assert.equal(cut.native,true);
+ assert.deepEqual(cut.paths.map(p=>p.points),[[a,{x:25,y:0}],[{x:25,y:0},{x:75,y:0}],[{x:75,y:0},b,c]]);
+ assert.equal(planNativeWalls(cut).length,3);const door=cut.paths[1];const opened=toggleObstacleDoor(cut,door);assert.equal(planNativeWalls(opened).length,2);
+ assert.equal(toggleObstacleDoor(cut,{...door,locked:true}),null);
+ assert.equal(toggleObstacleDoor(patchWallPath(cut,"d",{locked:true}),{...door,locked:true}),null);
+ assert.equal(cutObstacleDoor(state,wall,0,0,.75,"d","tail","Door"),null);
+ const closed={...wall,closed:true},closedState={v:1,paths:[closed]};
+ const split=cutObstacleDoor(closedState,closed,2,.25,.75,"d","tail","Door");assert.equal(split.paths.length,2);assert.equal(split.paths[0].closed,false);assert.deepEqual(split.paths[0].points.slice(1,-1),[a,b,c]);
+ const curve=curvedWallPoints([a,{x:50,y:100},b]);assert.deepEqual(curve[0],a);assert.deepEqual(curve.at(-1),b);assert.ok(curve.some(p=>p.y>40));assert.ok(curve.length<=33);assert.ok(newWallPath("curve","Curve","wall",curve));
+});

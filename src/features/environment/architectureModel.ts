@@ -46,4 +46,4 @@ export function patchWallPath(scene:ArchitectureScene,id:string,patch:Partial<Pi
 export function architectureSegments(scene:ArchitectureScene){
  return scene.paths.flatMap(p=>!p.enabled||p.open?[]:p.points.slice(1).map((b,i)=>({pathId:p.id,kind:p.kind,a:p.points[i],b,oneSided:p.oneSided,collision:p.collision,blocksSight:p.kind!=="window"})).concat(p.closed?[{pathId:p.id,kind:p.kind,a:p.points[p.points.length-1],b:p.points[0],oneSided:p.oneSided,collision:p.collision,blocksSight:true}]:[]));
 }
-export function architectureGuideOwned(i:{type:string;metadata:Record<string,unknown>}){return i.type==="CURVE"&&i.metadata[ARCHITECTURE_GUIDE]===true;}
+export function architectureGuideOwned(i:{type:string;metadata:Record<string,unknown>}){return (i.type==="CURVE"||i.type==="SHAPE")&&i.metadata[ARCHITECTURE_GUIDE]===true;}

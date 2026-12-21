@@ -4977,7 +4977,7 @@
   "environment.architecture.nativeDisabled": "Authoring only",
   "environment.architecture.nativeStart": "Enable native walls",
   "environment.architecture.nativeStop": "Disable native walls",
-  "environment.architecture.nativeLimit": "This client only. Windows remain guides: native transparent collision is unavailable. Collision requires a token-attached light. Doors are controlled here by the GM.",
+  "environment.architecture.nativeLimit": "This client only. Windows remain guides: native transparent collision is unavailable. Collision requires a token-attached light. Doors are controlled by the GM in the panel or on the map.",
   "environment.architecture.native.off": "Projection inactive",
   "environment.architecture.native.unknown": "Unknown local state",
   "environment.architecture.native.external": "External fog mode: projection blocked",
@@ -4985,5 +4985,16 @@
   "environment.architecture.native.foreign": "Third-party walls or lights detected: projection blocked",
   "environment.architecture.native.active": "Native walls present on this client",
   "environment.architecture.native.error": "Projection error",
-  "environment.architecture.native.requested": "Activation requested"
+  "environment.architecture.native.requested": "Activation requested",
+  "environment.architecture.curve": "Curved wall",
+  "environment.architecture.edit": "Move vertices",
+  "environment.architecture.cut": "Insert door",
+  "environment.architecture.operate": "Operate doors",
+  "environment.architecture.curveHelp": "Three clicks: start, control point, end. The curve is converted to wall segments.",
+  "environment.architecture.editHelp": "In edit mode, drag a vertex to move a wall endpoint.",
+  "environment.architecture.cutHelp": "In insert mode, click two interior points on the same wall segment to insert a closed door.",
+  "environment.architecture.cutInvalid": "Choose two distinct interior points on the same enabled segment.",
+  "environment.architecture.operateHelp": "Click a door to open or close it (GM only).",
+  "environment.architecture.doorLocked": "This door is locked.",
+  "environment.architecture.reverse": "Reverse path direction"
 }
