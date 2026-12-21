@@ -1,11 +1,11 @@
-import type {CalendarClimate,DayPhase} from "./environmentModel.ts";
+import {phaseLight,type CalendarClimate,type DayPhase,type LightLevel} from "./environmentModel.ts";
 import {parseColorGrade,type ColorGrade} from "./colorGradeModel.ts";
 import {parseSolarCycles,selectSolarCycle,advancedSolarGrade,type SolarCycleProfile} from "./solarCycleModel.ts";
 import {parseMoonProfiles,combineMoonLight,tintMoonlight,type MoonProfile} from "./moonLightModel.ts";
 import {readClockRate,type ClockRate} from "../calendar/vendor/calendar/autoClockModel.ts";
 export const SOLAR_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/solar";
 export type SolarHours={sunrise:number;sunset:number};
-export type SolarGrade={brightness:number;tint:[number,number,number];saturation:number;phase:DayPhase;moon:number};
+export type SolarGrade={brightness:number;tint:[number,number,number];saturation:number;phase:DayPhase;moon:number;rulesLight?:LightLevel};
 export type SolarScene={v:1;mode:"off"|"manual"|"auto";owner?:string;clockRate?:ClockRate;minute:number;moons:boolean;weather:boolean;indoor:boolean;profiles:Array<{id:string;sunrise:number;sunset:number}>;grade?:SolarGrade;colorGrade?:ColorGrade;cycles?:SolarCycleProfile[];moonProfiles?:MoonProfile[]};
 export const defaultSolarHours=(id?:string):SolarHours=>id==="summer"?{sunrise:5,sunset:21}:id==="winter"?{sunrise:8,sunset:16}:id==="autumn"?{sunrise:7,sunset:18}:{sunrise:6,sunset:18};
 export const emptySolar=():SolarScene=>({v:1,mode:"off",minute:720,moons:true,weather:true,indoor:false,profiles:[]});
@@ -33,7 +33,8 @@ export function parseSolar(value:unknown):SolarScene{
  const g=value.grade;
  if(g!==undefined){
   if(!record(g)||!finite(g.brightness,0,1)||!finite(g.saturation,0,1)||!finite(g.moon,0,100)||typeof g.phase!=="string"||!phases.includes(g.phase)||!Array.isArray(g.tint)||g.tint.length!==3||!g.tint.every(x=>finite(x,0,1)))return emptySolar();
-  result.grade={brightness:g.brightness,tint:[g.tint[0],g.tint[1],g.tint[2]],saturation:g.saturation,phase:g.phase as DayPhase,moon:g.moon};
+  if(g.rulesLight!==undefined&&!(g.phase==="day"&&(g.rulesLight==="bright"||g.rulesLight==="dim")||g.phase==="night"&&(g.rulesLight==="dark"||g.rulesLight==="dim")||g.phase==="indoor"&&g.rulesLight==="dark"||(g.phase==="dawn"||g.phase==="dusk")&&g.rulesLight==="dim"))return emptySolar();
+  result.grade={brightness:g.brightness,tint:[g.tint[0],g.tint[1],g.tint[2]],saturation:g.saturation,phase:g.phase as DayPhase,moon:g.moon,...(g.rulesLight!==undefined?{rulesLight:g.rulesLight as LightLevel}:{})};
  }
  return result;
 }
@@ -54,7 +55,18 @@ const ease=(t:number)=>{const x=clamp(t);return x*x*(3-2*x);};
 const sky:Record<string,number>={cloudy:.9,overcast:.75,fog:.8,seaFog:.75,lightRain:.85,heavyRain:.7,storm:.6,tempest:.5,snow:.85,blizzard:.6,sandstorm:.55,monsoon:.65,volcanicAsh:.55};
 const neutral:SolarGrade={brightness:1,tint:[1,1,1],saturation:1,phase:"day",moon:0};
 export const neutralSolarGrade=()=>({...neutral,tint:[...neutral.tint] as SolarGrade["tint"]});
-export function deriveSolar(state:SolarScene,climate?:CalendarClimate):SolarGrade{
+// Game-light policy, deliberately independent of artistic brightness, tint,
+ // and contrast. Thresholds are TGM defaults, not universal tabletop rules.
+ export function naturalRulesLight(phase:DayPhase,moon:number,cloud:number):LightLevel{
+  if(phase==="day"&&Number.isFinite(cloud)&&cloud<=.6)return "dim";
+  if(phase==="night"&&Number.isFinite(moon)&&moon>=75)return "dim";
+  return phaseLight(phase);
+ }
+ export function solarRulesLight(state:SolarScene):LightLevel|null{
+  const grade=state.mode==="manual"?deriveSolar(state):state.mode==="auto"?state.grade:undefined;
+  return grade?(state.mode==="auto"?grade.rulesLight??phaseLight(grade.phase):phaseLight(grade.phase)):null;
+ }
+ export function deriveSolar(state:SolarScene,climate?:CalendarClimate):SolarGrade{
  const auto=state.mode==="auto"&&climate!==undefined;
  const hour=auto?climate.hour+climate.minute/60:state.minute/60;
  const h=Number.isFinite(hour)?clamp(hour,0,24):12;
@@ -65,8 +77,10 @@ export function deriveSolar(state:SolarScene,climate?:CalendarClimate):SolarGrad
  const moonLight=auto&&state.moons&&!indoor&&state.moonProfiles!==undefined?combineMoonLight(climate.moonSignals,state.moonProfiles,h*60,cloud):undefined;
  const moon=moonLight?.illumination??legacyMoon;
  const cycle=selectSolarCycle(state.cycles??[],auto?climate.seasonId:undefined,auto?climate.biomeId:undefined);
- if(cycle)return advancedSolarGrade(cycle,h,indoor,moon,cloud,moonLight);
- if(indoor)return {brightness:.36,tint:[.83,.88,1],saturation:.65,phase:"indoor",moon:0};
+ const effectiveMoon=moonLight?.illumination??legacyMoon*cloud;
+ const withRules=(grade:SolarGrade):SolarGrade=>auto?{...grade,rulesLight:naturalRulesLight(grade.phase,effectiveMoon,cloud)}:grade;
+ if(cycle)return withRules(advancedSolarGrade(cycle,h,indoor,moon,cloud,moonLight));
+ if(indoor)return withRules({brightness:.36,tint:[.83,.88,1],saturation:.65,phase:"indoor",moon:0});
  const sunlight=h<sunrise?ease((h-(sunrise-1))/1):h<sunrise+1?mix(.55,1,ease(h-sunrise)):h<=sunset-1?1:h<sunset?mix(1,.55,ease(h-(sunset-1))):.55*(1-ease(h-sunset));
  // Match the mechanical preview periods; smooth artistic brightness is independent.
  const phase:DayPhase=h>=sunrise-1&&h<sunrise?"dawn":h>=sunrise&&h<sunset?"day":h>=sunset&&h<sunset+1?"dusk":"night";
@@ -77,7 +91,7 @@ export function deriveSolar(state:SolarScene,climate?:CalendarClimate):SolarGrad
  const twilight=clamp(1-Math.abs(h-sunrise))*.65+clamp(1-Math.abs(h-sunset))*.65;
  const cold=1-sun;
  const tint:[number,number,number]=[round(clamp(1-.24*cold+.12*twilight)),round(clamp(1-.14*cold-.12*twilight)),round(clamp(1-.28*twilight))];
- return {brightness,tint:tintMoonlight(tint,moonLight,1-sun),saturation:round(mix(.52,1,sun)),phase,moon};
+ return withRules({brightness,tint:tintMoonlight(tint,moonLight,1-sun),saturation:round(mix(.52,1,sun)),phase,moon});
 }
 // Configuration-only signature: publishing the derived grade must not trigger another Calendar read.
 export function solarSyncKey(state:SolarScene){

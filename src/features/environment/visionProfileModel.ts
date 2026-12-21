@@ -1,6 +1,6 @@
 import {validVisionElevation,elevationOf,wallsAtElevation} from "./architectureElevationModel.ts";
-import {evaluateVision,phaseLight,type VisionSystem,type VisionSense,type LightLevel,type VisionResult} from "./environmentModel.ts";
-import {deriveSolar,type SolarScene} from "./solarModel.ts";
+import {evaluateVision,type VisionSystem,type VisionSense,type LightLevel,type VisionResult} from "./environmentModel.ts";
+import {solarRulesLight,type SolarScene} from "./solarModel.ts";
 import {containsZone,magicalDarknessAt,magicalDarknessAlong,type ZoneScene} from "./zoneModel.ts";
 import {artificialLightAt,combineLight,rayBlocked,type LightFrame,type LightPoint,type LightWall,type LightUnit} from "./lightModel.ts";
 import {unitToPixels} from "../range/services/rangeUnits.ts";
@@ -45,15 +45,15 @@ export function parseVision(value:unknown,system:VisionSystem):VisionProfile|nul
 }
 export function readVision(meta:Record<string,unknown>,system:VisionSystem){return parseVision(meta[visionProfileKey(system)],system)??defaultVision();}
 export function parseAmbient(value:unknown):RulesAmbient{return value==="bright"||value==="dim"||value==="dark"?value:"auto";}
+export function uniformRulesAmbient(mode:RulesAmbient,solar:SolarScene):LightLevel|null{
+ return mode==="auto"?solarRulesLight(solar):mode;
+}
 export function rulesAmbientAt(mode:RulesAmbient,solar:SolarScene,zones:ZoneScene,target:LightPoint):LightLevel|null{
  for(let i=zones.zones.length-1;i>=0;i--){
   const z=zones.zones[i];
   if(z.enabled&&z.ruleLight&&z.ruleLight!=="inherit"&&containsZone(z,target))return z.ruleLight;
  }
- if(mode!=="auto")return mode;
- const grade=solar.mode==="manual"?deriveSolar(solar):solar.mode==="auto"?solar.grade:undefined;
- if(!grade)return null;
- return phaseLight(grade.phase);
+ return uniformRulesAmbient(mode,solar);
 }
 export type VisionFieldStatus="open"|"outsideRange"|"outsideAngle"|"unknown";
 export function visionFieldAt(field:VisionField|undefined,observer:LightPoint,target:LightPoint,rotation:number|undefined,grid:RangeGridInfo):VisionFieldStatus{

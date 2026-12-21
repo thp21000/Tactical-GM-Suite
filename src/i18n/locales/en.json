@@ -5026,7 +5026,7 @@
   "environment.architecture.quickFloorApply": "Apply to selected character",
   "environment.architecture.quickFloorHelp": "Changes the selected character's vision elevation without moving its token or changing maps. Useful for stairs and bridges.",
   "environment.playerEngine.title": "Individual native vision — experimental",
-  "environment.playerEngine.help": "Test scenes: native walls, filled fog, explicit ambient, no zones or active context. Enable light integration if needed. Each player needs an assigned profile with field limit. Maximum 8 vision sources, 12 secondary lights and 8 lit patches, capped at 12 cells. Patches and their filter recalculate on movement; mixed rendering remains experimental.",
+  "environment.playerEngine.help": "Test scenes: native walls, filled fog, manual light or an available solar cycle, no zones or active context. Automatic vision uses the last solar state published by the GM. Moon and Weather settings affect rules: effective moonlight at least 75% = dim night; weather coefficient 60% or less = dim day. These are TGM conventions. Enable light integration if needed. Each player needs an assigned profile with field limit. Maximum 8 vision sources, 12 secondary lights and 8 lit patches, capped at 12 cells. Mixed rendering is experimental.",
   "environment.playerEngine.confirm": "Enable local player vision on this test scene? Verify fog and walls with a second client. Fog is not filled automatically.",
   "environment.playerEngine.enabled": "Activation requested for scene",
   "environment.playerEngine.disabled": "Native vision inactive",
@@ -5039,7 +5039,7 @@
   "environment.playerEngine.state.fog": "Filled fog required",
   "environment.playerEngine.state.provider": "Provider conflict or unavailable read",
   "environment.playerEngine.state.walls": "Wall synchronization required",
-  "environment.playerEngine.state.ambient": "Explicit light level required",
+  "environment.playerEngine.state.ambient": "Automatic light unavailable — configure the solar cycle or choose a manual level",
   "environment.playerEngine.state.mixed": "Zones, contextual ambiences or lights not connected to the engine",
   "environment.playerEngine.state.noSources": "No eligible assigned vision profile",
   "environment.playerEngine.state.active": "Local sources active",
@@ -5053,7 +5053,7 @@
   "vision.ui.fogMissing": "Fill fog using Owlbear Rodeo tools.",
   "vision.ui.fogUnknown": "Fog state unknown",
   "vision.ui.ambient": "Rules ambient light",
-  "vision.ui.ambientHelp": "Choose bright light, dim light or darkness for the entire scene. Mixed areas and automatic mode remain unsupported. This does not change Calendar time.",
+  "vision.ui.ambientHelp": "Automatic follows the solar cycle published by Environment and Calendar. Day is bright, dawn and dusk dim, night dark unless moonlight is sufficient. Very dark weather reduces daylight. Choose a fixed level for a cave or building. Magical darkness is limited to manual Darkness. This never changes the clock.",
   "vision.ui.sharing": "Vision sharing",
   "vision.ui.group": "Vision group",
   "vision.ui.noGroup": "None — private vision",
@@ -5079,5 +5079,8 @@
   "vision.ui.nativeLightingHelp": "Bright/dim: secondary lights. Darkness: torches and patches of fixed or carried circular or directional lights at the same level. Maximum 8 validated patches. Local filter preserves color in lit patches and reduces it in dim light. Experimental rendering.",
   "vision.ui.nativeLightEditorHelp": "Enable fog integration in Scene. Eligible fixed or carried lights must be non-decorative, shadow-casting and not zone-linked. Shapes remain visual. The outer radius drives visibility; color and bright/dim bands remain visual or diagnostic.",
   "vision.ui.brightPatches": "Bright patches",
-  "vision.ui.dimPatches": "Dim patches"
+  "vision.ui.dimPatches": "Dim patches",
+  "vision.ui.followSolar": "Automatic — solar cycle",
+  "vision.ui.resolvedAmbient": "Effective light",
+  "vision.ui.awaitSolar": "Solar cycle unavailable or incompatible context"
 }

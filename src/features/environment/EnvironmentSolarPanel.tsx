@@ -95,7 +95,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
   <h2><Sun size={16} aria-hidden="true"/>{t("environment.solar.title")}</h2>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
    <p>{t("environment.solar.calendarOnly")}</p>
-   {grade&&<p>{t("environment.phase."+grade.phase)} · {t("environment.solar.brightness")} : {Math.round(grade.brightness*100)}% · {t("environment.solar.moonlight")} : {Math.round(grade.moon)}%</p>}
+   {grade&&<p>{t("environment.phase."+grade.phase)} · {t("environment.solar.brightness")} : {Math.round(grade.brightness*100)}% · {t("environment.solar.moonlight")} : {Math.round(grade.moon)}%{grade.rulesLight&&<> · {t("vision.ui.resolvedAmbient")} : {t("environment.light."+grade.rulesLight)}</>}</p>}
    {gm&&<>
     <div className="env-day-control">
      <div className="env-day-clock"><strong>{shownMinute===null?"—":clock(shownMinute)}</strong><small>{t("environment.ui.calendarTimeLive")}</small></div>

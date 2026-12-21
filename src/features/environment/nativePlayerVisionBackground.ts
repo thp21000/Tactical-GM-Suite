@@ -1,3 +1,4 @@
+import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
 import {planFixedLitPatches} from "./nativeMixedLightModel";
 import {planNativeEmitters,reconcileNativeEmitters} from "./nativeEmitterModel";
@@ -13,7 +14,7 @@ import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
 import {isPaused,PAUSE_KEY} from "./environmentSafetyModel";
 import {readFogFilled} from "./fogCompatibilityService";
-import {VISION_AMBIENT_KEY,parseAmbient,parseVision,visionProfileKey} from "./visionProfileModel";
+import {VISION_AMBIENT_KEY,parseVision,visionProfileKey} from "./visionProfileModel";
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
@@ -38,8 +39,7 @@ export function setupNativePlayerVisionBackground(){
     const env=effectiveEnvironment(meta);
     deadline.update(env.context?.expiresAt??null);
     const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
-    const explicit=parseAmbient(meta[VISION_AMBIENT_KEY]);
-    const ambient=explicit==="auto"||explicit!==env.ambient?null:explicit;
+    const ambient=nativeSceneAmbient(meta),magicalDarkness=nativeSceneMagic(meta,ambient);
     const lightState=parseLights(meta[LIGHT_SCENE_KEY]);
     const status=nativePlayerGate({enabled:enabled(),role,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.enabled)||!state?.nativeLighting&&lightState.lights.some(l=>l.enabled&&l.intensity>0&&!l.decorative)});
     if(status!=="active"){await clean(current);if(current())publish(status);recovery.reset();return;}
@@ -51,9 +51,9 @@ export function setupNativePlayerVisionBackground(){
     const grid={dpi,rawScale:scale.raw};
     const emitters=state?.nativeLighting?planNativeEmitters(lightState,observers.map(o=>({id:o.id,position:o.position,rotation:o.rotation,visible:o.visible&&!o.hidden,elevation:o.profile.elevation})),grid):[];
     const sharing=state?.sharing??"individual";
-    const basePlans=planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",state?.magicalDarkness===true,emitters);
-    trackPositions=ambient==="dark"&&!!state?.nativeLighting&&emitters.length>0&&!state.magicalDarkness;
-    const patches=trackPositions&&state?planFixedLitPatches(planPlayerSources(observers,self,system,grid,sharing,"dim"),emitters,state):[];
+    const basePlans=planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters);
+    trackPositions=ambient==="dark"&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
+    const patches=trackPositions&&state?planFixedLitPatches(planPlayerSources(observers,self,system,grid,sharing,"dim"),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state):[];
     const plans=[...basePlans,...patches],delta=reconcilePlayerLights(local,plans);
     const appearance=ambient==="dark"?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
     // Secondary lighting is experimental in uniform bright/dim scenes only.
@@ -86,7 +86,7 @@ export function setupNativePlayerVisionBackground(){
   const reset=()=>{epoch++;trackPositions=false;metaSeen=sharedSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.schedule(true);};
   subscribeSceneReady(reset);
   subscribePlayerChange(player=>{const next=player.id+"/"+player.role;if(next!==identity){identity=next;reset();}});
-  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[PAUSE_KEY],meta[FOG_COMPAT_KEY],meta[VISION_AMBIENT_KEY],meta[ZONE_SCENE_KEY],meta[LIGHT_SCENE_KEY],meta[CONTEXT_ACTIVE_KEY],meta[CONTEXT_CONFIG_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;queue.schedule(true);}});
+  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[PAUSE_KEY],meta[FOG_COMPAT_KEY],meta[VISION_AMBIENT_KEY],nativeSceneAmbient(meta),meta[ZONE_SCENE_KEY],meta[LIGHT_SCENE_KEY],meta[CONTEXT_ACTIVE_KEY],meta[CONTEXT_CONFIG_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;queue.schedule(true);}});
   subscribeSceneItems(items=>{
    const next=JSON.stringify([providerItemFingerprint(items),items.filter(isSupportedTacticalTokenItem).map(i=>{const stat=readEmbeddedStatToken(i);return [i.id,i.visible,readTokenPlayerAssignment(i)?.playerId,i.metadata[visionProfileKey("PF2E")],i.metadata[visionProfileKey("DND5E")],i.metadata[visionProfileKey("GENERIC")],stat?.isHiddenFromPlayers,trackPositions?i.position:null,trackPositions?i.rotation:null,(stat?.conditions??[]).map(c=>[c.id,c.conditionId])];})]);
    if(next!==sharedSeen){sharedSeen=next;queue.schedule(true);}
