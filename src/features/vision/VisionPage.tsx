@@ -10,6 +10,7 @@ import {subscribePlayerChange,subscribeSceneReady} from "../../core/obr/sdkEvent
 import {useI18n} from "../../i18n";
 import {EnvironmentDraftContext,useEnvironmentDraftRegistry} from "../environment/EnvironmentDraftGuard";
 import {EnvironmentVisionProfiles} from "../environment/EnvironmentVisionProfiles";
+import {NativePlayerVisionPanel} from "../environment/NativePlayerVisionPanel";
 import {ArchitectureRequestsPanel} from "../environment/ArchitectureRequestsPanel";
 import {EnvironmentArchitecturePanel} from "../environment/EnvironmentArchitecturePanel";
 import {EnvironmentLightsPanel} from "../environment/EnvironmentLightsPanel";
@@ -67,6 +68,7 @@ export default function VisionPage({obr}:{obr:ObrReadyState}){
    {gm&&<SectionTabs<View> className="env-tabs" label={tr("sections")} value={view} items={views.map(id=>{const Icon=icons[id];return {id,label:tr(id),icon:<Icon size={15}/>};})} onChange={navigate}/>}
    {gm&&drafts.decision!=="allow"&&<p className="env-draft-notice" role="status">{drafts.decision==="busy"?<Save size={15}/>:<AlertTriangle size={15}/>} {t(drafts.decision==="busy"?"environment.ui.savingNavigation":"environment.ui.unsavedNavigation")}</p>}
    {view==="profiles"&&<>
+    <NativePlayerVisionPanel obr={obr} gm={gm}/>
     <EnvironmentVisionProfiles obr={obr} gm={gm} system={gameSystem}/>
     {gm&&<section className="core-ws-surface core-ws-section"><EnvironmentDisclosure label={t("environment.ui.simulator")}>
    {gameSystem==="GENERIC"&&<p>{t("environment.generic")}</p>}

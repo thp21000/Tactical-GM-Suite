@@ -17,7 +17,7 @@ export function inspectVisionProviders(meta:Record<string,unknown>,shared:readon
  const seen=new Map(shared.map(i=>[i.id,i]));for(const item of local??[])seen.set(item.id,item);
  const all=[...seen.values()],smokeItems=all.filter(i=>hasNamespace(i.metadata,SMOKE_PREFIX));
  const smokeLights=smokeItems.filter(i=>i.type==="LIGHT").length,smokeWalls=smokeItems.filter(i=>i.type==="WALL").length,smokeEffects=smokeItems.filter(i=>i.type==="EFFECT").length;
- const otherLights=all.filter(i=>i.type==="LIGHT"&&!hasNamespace(i.metadata,SMOKE_PREFIX)&&typeof i.metadata["fr.quentin.tactical-gm-suite/environment/localNativePilot"]!=="string").length;
+ const otherLights=all.filter(i=>i.type==="LIGHT"&&!hasNamespace(i.metadata,SMOKE_PREFIX)&&typeof i.metadata["fr.quentin.tactical-gm-suite/environment/localNativePilot"]!=="string"&&typeof i.metadata["fr.quentin.tactical-gm-suite/environment/localNativePlayer"]!=="string").length;
  const spectreItems=all.filter(i=>hasNamespace(i.metadata,SPECTRE_PREFIX)).length;
  const status=local===null?"unknown":smokeLights+smokeWalls+smokeEffects>0?"smokeRendered":smokeConfigured||smokeItems.length>0?"smokeConfigured":otherLights>0?"otherLights":"noEvidence";
  return {status,smokeConfigured,smokeLights,smokeWalls,smokeEffects,otherLights,spectreConfigured,spectreItems,known:local!==null} as const;

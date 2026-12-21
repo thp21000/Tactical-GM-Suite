@@ -3761,3 +3761,25 @@ test("door requests only identify authorized nearby unlocked doors on the same f
  assert.deepEqual(nearbyRequestDoors(patchWallPath(state,"d",{playerRequest:undefined}),{x:50,y:0},1,100),[]);
  assert.deepEqual(nearbyRequestDoors({...state,native:undefined},{x:50,y:0},1,100),[]);
 });
+
+import {nativePlayerGate,planPlayerSources,reconcilePlayerLights} from "../src/features/environment/nativePlayerVisionModel.ts";
+import {NATIVE_PLAYER_OWNER} from "../src/features/environment/nativePlayerOwnership.ts";
+test("experimental player engine requires filled fog, uniform bright scene, verified walls and explicit opt-in",()=>{
+ const state={v:1,native:true,playerVision:true,paths:[]};
+ assert.deepEqual(parseArchitecture(state),state);assert.equal(parseArchitecture({...state,native:undefined}),null);
+ const gate={enabled:true,role:"PLAYER",state,paused:false,filled:true,external:false,meta:{},shared:[],local:[],bright:true,mixed:false};
+ assert.equal(nativePlayerGate(gate),"active");
+ for(const [patch,reason] of [[{filled:false},"fog"],[{role:"GM"},"gm"],[{bright:false},"ambient"],[{mixed:true},"mixed"],[{paused:true},"off"],[{local:null},"provider"],[{external:true},"provider"],[{meta:{"com.battle-system.smoke/config":true}},"provider"]])assert.equal(nativePlayerGate({...gate,...patch}),reason);
+ const w=newWallPath("wall","Wall","wall",[{x:0,y:0},{x:100,y:0}]);
+ assert.equal(nativePlayerGate({...gate,state:{...state,paths:[w]}}),"walls");
+ const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:50,y:60},rotation:350,profile:{v:1,sense:"normal",range:60,unit:"feet",blinded:false,elevation:2,field:{angle:90,offset:20,limit:{value:20,unit:"grid"}}},conditions:[]};
+ const grid={dpi:100,rawScale:"5 ft"};
+ const plans=planPlayerSources([observer,{...observer,id:"b",assignment:{playerId:"p2"}},{...observer,id:"c",hidden:true},{...observer,id:"d",conditions:[{id:"1",conditionId:"blinded"}]}],"p1","PF2E",grid);
+ assert.equal(plans.length,1);const plan=plans[0];assert.equal(plan.radius,1200);assert.equal(plan.angle,90);assert.equal(plan.rotation,10);assert.equal(plan.zIndex,2);
+ const light={id:"own",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:plan.signature},attachedTo:"a",visible:true,lightType:"PRIMARY",zIndex:2,attenuationRadius:1200,sourceRadius:0,falloff:0,innerAngle:90,outerAngle:90,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
+ const foreign={...light,id:"foreign",metadata:{}};
+ assert.deepEqual(reconcilePlayerLights([light,foreign],plans),{add:[],remove:[]});
+ assert.deepEqual(reconcilePlayerLights([light,foreign],[]),{add:[],remove:["own"]});
+ assert.equal(nativeArchitectureGate({...gate,local:[light]}),"active");
+ assert.equal(nativePlayerGate({...gate,local:[foreign]}),"provider");
+});

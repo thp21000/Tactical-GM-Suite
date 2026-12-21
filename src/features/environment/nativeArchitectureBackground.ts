@@ -1,3 +1,4 @@
+import {nativePlayerOwned,withNativeGeometry} from "./nativePlayerOwnership";
 import OBR,{buildWall,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -19,10 +20,12 @@ export function setupNativeArchitectureBackground(){
    try{localStorage.setItem(NATIVE_WALL_STATUS,value);}catch{/* local diagnostic only */}
   };
   const clean=async(items:Item[],current:()=>boolean)=>{
+   const lightIds=items.filter(nativePlayerOwned).map(i=>i.id);
+   if(lightIds.length&&current())await OBR.scene.local.deleteItems(lightIds);
    const ids=items.filter(nativeWallOwned).map(i=>i.id);
    if(ids.length&&current())await OBR.scene.local.deleteItems(ids);
   };
-  const queue=createRenderQueue(async valid=>{
+  const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
    const scene=epoch,room=OBR.room.id,same=()=>scene===epoch&&room===OBR.room.id,current=()=>valid()&&same();
    let added:Item[]=[];
    try{
@@ -33,6 +36,7 @@ export function setupNativeArchitectureBackground(){
     const status=state?nativeArchitectureGate({enabled:enabled()&&state.native===true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local}):"error";
     if(status!=="active"||!state){await clean(local,current);if(current())publish(status);recovery.reset();return;}
     const plans=planNativeWalls(state),delta=reconcileNativeWalls(local,plans);
+    if(delta.add.length||delta.remove.length){const ids=local.filter(nativePlayerOwned).map(i=>i.id);if(ids.length&&current())await OBR.scene.local.deleteItems(ids);if(!current())return;}
     // Add replacements before removing obsolete walls to avoid a transient
     // opening when editing geometry. No LIGHT or fog setting is created here.
     if(delta.add.length){
@@ -44,10 +48,10 @@ export function setupNativeArchitectureBackground(){
     if(delta.remove.length&&current())await OBR.scene.local.deleteItems(delta.remove);
     if(current()){publish("active",plans.length);recovery.reset();}
    }catch(error){
-    if(same()){try{const local=await OBR.scene.local.getItems(nativeWallOwned);if(same())await clean(local,same);}catch{/* retry on bounded recovery */}if(current()){publish("error");recovery.fail();}}
+    if(same()){try{const local=await OBR.scene.local.getItems(i=>nativeWallOwned(i)||nativePlayerOwned(i));if(same())await clean(local,same);}catch{/* retry on bounded recovery */}if(current()){publish("error");recovery.fail();}}
     throw error;
    }
-  },error=>console.warn("[TGM native architecture]",error),60);
+  }),error=>console.warn("[TGM native architecture]",error),60);
   const recovery=createRenderRecovery(()=>queue.schedule(true));
   const refresh=(hard=false)=>queue.schedule(hard);
   const fingerprint=(items:Item[])=>JSON.stringify([providerItemFingerprint(items),items.filter(nativeWallOwned).map(i=>[i.id,i.metadata[NATIVE_WALL_OWNER],i.position,i.rotation,i.scale,i.visible,i.zIndex,i.layer,"points" in i?i.points:null,"blocking" in i?i.blocking:null,"doubleSided" in i?i.doubleSided:null])]);
