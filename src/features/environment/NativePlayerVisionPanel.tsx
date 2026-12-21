@@ -44,10 +44,10 @@ export function NativePlayerVisionPanel({obr,gm,compact=false}:{obr:ObrReadyStat
  const changeConcealment=()=>void run(async current=>{const next=!scene?.sceneConcealment;const saved=await writeArchitecture(current,old=>{const {sceneConcealment:_,...rest}=old;return next?{...rest,sceneConcealment:true}:rest;});if(current()){if(saved)setScene(saved);else setError(true);}});
  const changeSharing=(mode:string)=>void run(async current=>{if(mode!=="individual"&&mode!=="party"&&mode!=="group")return;if(mode!=="individual"&&!window.confirm(t("vision.ui.shareConfirm")))return;const saved=await writeArchitecture(current,old=>{const {sharing:_,...rest}=old;return mode==="individual"?rest:{...rest,sharing:mode};});if(current()){if(saved)setScene(saved);else setError(true);}});
  const realStatus=<p role="status">{t("vision.ui.realStatus")} : {tr("state."+(status?.state??"off"))}{status?.state==="active"?" · "+status.count+" "+t("vision.ui.realSources"):""}</p>;
- const quick=<div className="env-item"><strong>{t("vision.ui.quickTitle")}</strong>{realStatus}
+ const quick=<div className="env-item"><strong>{t("vision.ui.quickTitle")}</strong>{realStatus}<p>{t("vision.ui."+(filled===true?"fogReady":filled===false?"fogMissing":"fogUnknown"))}</p>
   <label>{t("vision.ui.ambient")} <select disabled={busy||!scene} value={ambient} onChange={e=>changeAmbient(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?t("vision.ui.followSolar"):t("environment.light."+x)}</option>)}</select></label>
   {resolved===null&&<small>{t("vision.ui.quickChooseLight")}</small>}
-  <button type="button" className="env-primary" disabled={busy||!scene||resolved===null} onClick={startScene}>{t("vision.ui.quickStart")}</button>
+  <button type="button" className="env-primary" disabled={busy||!scene} onClick={startScene}>{t("vision.ui.quickStart")}</button>
   {scene?.playerVision&&<button type="button" disabled={busy} onClick={()=>void toggle()}>{tr("stop")}</button>}
   <small>{t("vision.ui.quickHelp")}</small>{message&&<p role="status">{message}</p>}{error&&<p role="alert">{tr("state.error")}</p>}
  </div>;

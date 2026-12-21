@@ -12,12 +12,15 @@ export const NATIVE_MAX_OBSERVERS=8,NATIVE_MAX_CELLS=12;
 export type NativePlayerState="off"|"gm"|"fog"|"provider"|"walls"|"ambient"|"mixed"|"noSources"|"active"|"error";
 export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true;band?:"bright"|"dim"};
 export type NativePlayerItem=NativeWallObserved&{attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
+export function nativeVisionProviderConflict(meta:Record<string,unknown>,shared:readonly NativePlayerItem[],local:readonly NativePlayerItem[]){
+ return JSON.parse(providerFingerprint(meta)).some((k:string)=>k.startsWith(SPECTRE_PREFIX))||[...shared,...local].some(i=>Object.keys(i.metadata).some(k=>k.startsWith(SPECTRE_PREFIX))||i.type==="LIGHT"&&!nativePlayerLightOwned(i)||i.layer==="FOG"&&i.type!=="WALL"&&!nativePlayerLightOwned(i));
+}
 export function nativePlayerGate(input:{enabled:boolean;role:string;allowGM?:boolean;state:ArchitectureScene|null;paused:boolean;filled:boolean|null;external:boolean;meta:Record<string,unknown>;shared:readonly NativePlayerItem[];local:readonly NativePlayerItem[]|null;bright?:boolean;ambient?:LightLevel|null;mixed:boolean}):NativePlayerState{
  if(!input.enabled||!input.state?.native||!input.state.playerVision||input.paused)return "off";
  if(input.role!=="PLAYER"&&!(input.role==="GM"&&input.allowGM===true))return "gm";
  if(input.filled!==true)return "fog";
  if(nativeArchitectureGate(input)!=="active"||input.local===null)return "provider";
- if(JSON.parse(providerFingerprint(input.meta)).some((k:string)=>k.startsWith(SPECTRE_PREFIX))||[...input.shared,...input.local].some(i=>Object.keys(i.metadata).some(k=>k.startsWith(SPECTRE_PREFIX))||i.type==="LIGHT"&&!nativePlayerLightOwned(i)||i.layer==="FOG"&&i.type!=="WALL"&&!nativePlayerLightOwned(i)))return "provider";
+ if(nativeVisionProviderConflict(input.meta,input.shared,input.local))return "provider";
  const ambient=input.ambient===undefined?(input.bright?"bright":null):input.ambient;
  if(ambient===null)return "ambient";
  if(input.mixed)return "mixed";

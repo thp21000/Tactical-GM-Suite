@@ -91,7 +91,12 @@ export function setupNativePlayerVisionBackground(){
      const created=secondary.add.map(p=>{const builder=buildLight().name("TGM native secondary light").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType("SECONDARY").zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_EMITTER_OWNER]:p.signature});if(p.tokenId)builder.attachedTo(p.tokenId).disableAttachmentBehavior(["SCALE","COPY"]);return builder.build();});
      if(!current())return;await OBR.scene.local.addItems(created);if(!current()||!enabled()){if(same())await clean(same);return;}
     }
-    if(current()){publish(plans.length?"active":"noSources",plans.length,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length);recovery.reset();}
+    if(current()){
+     const actual=await OBR.scene.local.getItems(nativePlayerOwned);if(!await viewerCurrent())return;
+     const remaining=reconcilePlayerLights(actual,plans);
+     if(remaining.add.length||remaining.remove.length){publish("error");recovery.fail();return;}
+     publish(plans.length?"active":"noSources",actual.length,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length);recovery.reset();
+    }
    }catch(error){if(same()){try{await clean(same);}catch{/* bounded recovery */}if(current()){publish("error");recovery.fail();}}throw error;}
   }),error=>console.warn("[TGM player vision]",error),40);
   const recovery=createRenderRecovery(()=>queue.schedule(true));

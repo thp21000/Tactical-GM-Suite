@@ -1,3 +1,4 @@
+import {nativeVisionProviderConflict} from "./nativePlayerVisionModel";
 import {nativeSceneAmbient} from "./nativeAmbientModel";
 import {VISION_AMBIENT_KEY} from "./visionProfileModel";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
@@ -38,6 +39,7 @@ export async function activateNativeVisionScene(current:()=>boolean){
  if(!current())return {status:"error" as const};
  const gate=nativeArchitectureGate({enabled:true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local});
  if(gate!=="active")return {status:gate};
+ if(local===null||nativeVisionProviderConflict(meta,shared,local))return {status:"provider" as const};
  const value:ArchitectureScene={...state,native:true,playerVision:true};
  const saved=await commitEnvironmentScene({[ARCHITECTURE_KEY]:meta[ARCHITECTURE_KEY],[FOG_COMPAT_KEY]:meta[FOG_COMPAT_KEY],[VISION_AMBIENT_KEY]:meta[VISION_AMBIENT_KEY]},{[ARCHITECTURE_KEY]:value},current,fresh=>nativeSceneAmbient(fresh)!==null);
  if(!saved||!current())return {status:"error" as const};
@@ -46,6 +48,6 @@ export async function activateNativeVisionScene(current:()=>boolean){
  if(await OBR.player.getRole()!=="GM"||!current())return {status:"error" as const};
  const filled=await OBR.scene.fog.getFilled();if(!current())return {status:"error" as const};
  if(!filled)await OBR.scene.fog.setFilled(true);
- if(!current())return {status:"error" as const};
+ if(!current()||!await OBR.scene.fog.getFilled()||!current())return {status:"error" as const};
  return {status:"requested" as const,state:value};
 }

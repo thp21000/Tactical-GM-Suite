@@ -4342,3 +4342,18 @@ test("native GM rendering uses actual local sources without exposing masked or u
  assert.notEqual(moved.signature,npc.signature);
  assert.deepEqual(planPlayerSources(projected,"gm","PF2E",grid,"individual","dark"),[]);
 });
+
+import {visionRosterVisibility,visionSceneReady} from "../src/features/environment/visionRosterModel.ts";
+import {nativeVisionProviderConflict} from "../src/features/environment/nativePlayerVisionModel.ts";
+test("roster separates actual Owlbear visibility from Stat Tracker restrictions and scene activation",()=>{
+ assert.equal(visionRosterVisibility({visible:true,hidden:true}),"rosterVisible");
+ assert.equal(visionRosterVisibility({visible:false,hidden:false}),"rosterMasked");
+ assert.equal(visionSceneReady(null),false);
+ assert.equal(visionSceneReady({walls:true,playerVision:false,filled:true}),false);
+ assert.equal(visionSceneReady({walls:true,playerVision:true,filled:false}),false);
+ assert.equal(visionSceneReady({walls:true,playerVision:true,filled:true}),true);
+ assert.equal(nativeVisionProviderConflict({},[],[]),false);
+ assert.equal(nativeVisionProviderConflict({"com.battle-system.spectre/config":true},[],[]),true);
+ assert.equal(nativeVisionProviderConflict({},[],[{id:"light",type:"LIGHT",layer:"FOG",metadata:{}}]),true);
+ assert.equal(nativeVisionProviderConflict({},[],[{id:"fog",type:"SHAPE",layer:"FOG",metadata:{}}]),true);
+});

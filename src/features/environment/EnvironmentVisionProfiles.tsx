@@ -20,6 +20,8 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import type {VisionSystem} from "./environmentModel";
 import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visionConditionModel";
+import {activateNativeVisionScene} from "./architectureService";
+import {visionRosterVisibility,visionSceneReady} from "./visionRosterModel";
 import {planNativeObserver} from "./nativeVisionEngineModel";
 import {sensesFor,defaultVision,newRegisteredVision,visionEnabled,parseVision,diagnoseVision,diagnoseVisionOverview,rulesAmbientAt,type VisionProfile,type VisionField,type TemporaryVision} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
@@ -74,7 +76,7 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
    if(!playerIdentity){rev++;setSnapshot(null);refresh();return;}
    const next=JSON.stringify(playerVisionCards(items,playerIdentity,system));
    if(next!==cardSignature){cardSignature=next;rev++;setSnapshot(null);refresh();}
-  }),OBR.scene.grid.onChange(refresh),subscribePlayerChange(player=>{if(player.role!==playerRole||player.id!==playerId){playerRole=player.role;playerId=player.id;reset();}})];
+  }),OBR.scene.grid.onChange(refresh),OBR.scene.fog.onChange(refresh),subscribePlayerChange(player=>{if(player.role!==playerRole||player.id!==playerId){playerRole=player.role;playerId=player.id;reset();}})];
   refreshRef.current=refresh;refresh();
   return()=>{live=false;epoch.current++;rev++;if(timer!==undefined)clearTimeout(timer);offs.forEach(off=>off());refreshRef.current=()=>{};};
  },[obr.isAvailable,obr.isReady,gm,system]);
@@ -104,18 +106,25 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
  const togglePreview=(id:string,surface=true,cells:number|null|undefined=previewCells)=>{if(!gm||!scene)return;autoPreview.current=true;try{if(id){const nonce=crypto.randomUUID();localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id,nonce,...(surface?{surface:true}:{}),...(cells==null?{}:{cells})}));setPreviewState({state:"requested",count:0});}else{localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewState(null);}setPreviewToken(id);setPreviewSurface(!!id&&surface);setPreviewCells(id?cells??undefined:undefined);}catch{setStatus("error");}};
 
  const setup=snapshot?.gm?snapshot.nativeSetup:null;
- const nativeReason=(item:typeof tokens[number])=>!visionEnabled(item.profile)?"playerOff":!item.assignment?.playerId?"playerUnassigned":!item.visible||item.hidden?"playerMasked":!setup?.walls||!setup.playerVision?"playerSceneOff":setup.filled!==true?"playerFogMissing":!item.profile.field?.limit?"playerRangeMissing":"playerReady";
+ const sceneReady=visionSceneReady(setup);
+ const rosterLabel=(profile:VisionProfile)=>!visionEnabled(profile)?"rosterOff":sceneReady?"rosterOn":"rosterPending";
+ const nativeReason=(item:typeof tokens[number])=>!visionEnabled(item.profile)?"playerOff":!item.assignment?.playerId?"playerUnassigned":!item.visible?"playerMasked":item.hidden?"playerStatsRestricted":!setup?.walls||!setup.playerVision?"playerSceneOff":setup.filled!==true?"playerFogMissing":!item.profile.field?.limit?"playerRangeMissing":"playerReady";
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
  const advice=source?smokeVisionAdvice(source.profile,source.conditions,system):null;
  const targetEffects=destination?visualConditions(system,destination.conditions):null;
  useEffect(()=>{setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);},[observer,target]);
  useEffect(()=>{const expires=scene?.contextExpiresAt;if(!expires)return;const tick=setTimeout(()=>refreshRef.current(),Math.max(1,expires-Date.now()+15));return()=>clearTimeout(tick);},[scene?.contextExpiresAt]);
  const selectObserver=(id:string)=>{if(busy)return;if(draft&&editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)&&!window.confirm(t("environment.editor.discard")))return;setObserver(id);setEditorTab("profile");const item=registered.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
+ const ensureScene=async(current:()=>boolean)=>{
+  if(sceneReady||!current())return;
+  if(!window.confirm(t("vision.ui.quickStartConfirm")))return;
+  try{const r=await activateNativeVisionScene(current);if(current())setStatus(r.status==="requested"?"rosterSceneRequested":"rosterSceneBlocked");}catch{if(current())setStatus("rosterSceneBlocked");}
+ };
  const addTokens=async(fromMap:boolean)=>{
   if(!gm||busy||!scene)return;
   const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
   setBusy(true);setStatus("");
-  try{const ids=fromMap?await OBR.player.getSelection():[addId];const count=await registerVisionTokens(ids??[],system,current);if(current()){setStatus(count?"rosterAdded":"rosterNothing");setAddId("");refreshRef.current();}}
+  try{const ids=fromMap?await OBR.player.getSelection():[addId];const count=await registerVisionTokens(ids??[],system,current);if(current()){setStatus(count?"rosterAdded":"rosterNothing");setAddId("");if(count)await ensureScene(current);if(current())refreshRef.current();}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const changeRoster=async(item:typeof tokens[number],remove=false)=>{
@@ -124,7 +133,7 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
   const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
   setBusy(true);setStatus("");
   try{const next=remove?null:{...item.profile,enabled:!visionEnabled(item.profile)};const ok=await writeVisionProfile(item.id,system,item.profile,next,current,true);
-   if(current()){setStatus(ok?remove?"rosterRemoved":"saved":"error");if(ok){if((remove||next&&!visionEnabled(next))&&previewToken===item.id)togglePreview("");if(observer===item.id){if(remove){setObserver("");setDraft(null);editing.current=null;}else{const value=parseVision(next,system)!;setDraft(value);editing.current={id:item.id,profile:value};}}refreshRef.current();}}}
+   if(current()){setStatus(ok?remove?"rosterRemoved":"saved":"error");if(ok){if((remove||next&&!visionEnabled(next))&&previewToken===item.id)togglePreview("");if(observer===item.id){if(remove){setObserver("");setDraft(null);editing.current=null;}else{const value=parseVision(next,system)!;setDraft(value);editing.current={id:item.id,profile:value};}}if(next&&visionEnabled(next))await ensureScene(current);if(current())refreshRef.current();}}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
  const save=async(reset=false)=>{
@@ -179,8 +188,8 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
       <div className="env-roster-actions"><button type="button" className="env-primary" disabled={busy||!available.some(x=>x.id===addId)} onClick={()=>void addTokens(false)}><Plus size={15}/>{tr("rosterAdd")}</button><button type="button" disabled={busy} onClick={()=>void addTokens(true)}><MousePointer2 size={15}/>{tr("rosterAddSelection")}</button></div>
       {!registered.length&&<p>{tr("rosterEmpty")}</p>}
      </div>
-     {registered.map(item=><div key={item.id} className="env-item env-roster-row"><div className="env-roster-heading"><UserRound size={20}/><div><strong>{item.name}</strong><small>{t("environment.sense."+item.profile.sense)} · {item.assignment?.playerName??tr("rosterUnassigned")}{!item.visible||item.hidden?" · "+tr("rosterMasked"):""}</small></div></div>
-      <small>{tr(nativeReason(item))}</small><div className="env-roster-actions"><button type="button" aria-pressed={visionEnabled(item.profile)} disabled={busy} className={visionEnabled(item.profile)?"env-primary":""} onClick={()=>void changeRoster(item)}>{visionEnabled(item.profile)?<Eye size={16}/>:<EyeOff size={16}/>} {tr(visionEnabled(item.profile)?"rosterOn":"rosterOff")}</button><button type="button" disabled={busy} onClick={()=>selectObserver(item.id)}><Settings size={15}/>{tr("rosterSettings")}</button><button type="button" disabled={busy||!gmPreviewEligible(item)} aria-pressed={previewToken===item.id} onClick={()=>togglePreview(previewToken===item.id?"":item.id,true,null)}>{previewToken===item.id?<EyeOff size={15}/>:<Eye size={15}/>} {tr(previewToken===item.id?"previewStop":"rosterPreview")}</button><button type="button" disabled={busy} title={tr("rosterRemove")} aria-label={tr("rosterRemove")+" "+item.name} onClick={()=>void changeRoster(item,true)}><Trash2 size={15}/></button></div>
+     {registered.map(item=><div key={item.id} className="env-item env-roster-row"><div className="env-roster-heading"><UserRound size={20}/><div><strong>{item.name}</strong><small>{t("environment.sense."+item.profile.sense)} · {item.assignment?.playerName??tr("rosterUnassigned")}{" · "+tr(visionRosterVisibility(item))}{item.hidden?" · "+tr("rosterStatsRestricted"):""}</small></div></div>
+      <small>{tr(nativeReason(item))}</small>{visionEnabled(item.profile)&&!sceneReady&&<small>{tr("rosterPendingHelp")}</small>}<div className="env-roster-actions"><button type="button" aria-pressed={visionEnabled(item.profile)} disabled={busy} className={visionEnabled(item.profile)&&sceneReady?"env-primary":""} onClick={()=>void changeRoster(item)}>{visionEnabled(item.profile)?<Eye size={16}/>:<EyeOff size={16}/>} {tr(rosterLabel(item.profile))}</button><button type="button" disabled={busy} onClick={()=>selectObserver(item.id)}><Settings size={15}/>{tr("rosterSettings")}</button><button type="button" disabled={busy||!gmPreviewEligible(item)} aria-pressed={previewToken===item.id} onClick={()=>togglePreview(previewToken===item.id?"":item.id,true,null)}>{previewToken===item.id?<EyeOff size={15}/>:<Eye size={15}/>} {tr(previewToken===item.id?"previewStop":"rosterPreview")}</button><button type="button" disabled={busy} title={tr("rosterRemove")} aria-label={tr("rosterRemove")+" "+item.name} onClick={()=>void changeRoster(item,true)}><Trash2 size={15}/></button></div>
      </div>)}
      <small>{tr("rosterHelp")}</small><div className="env-item"><strong>{tr("playerEngineTitle")}</strong><small>{tr(setup?.walls&&setup.playerVision?"playerEngineOn":"playerSceneOff")}</small>{onOpenScene&&<button type="button" onClick={onOpenScene}><Settings size={14}/>{tr("playerEngineSettings")}</button>}</div>
     </div>}
@@ -188,7 +197,7 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
     {source&&draft&&<>
      <button type="button" disabled={busy} onClick={()=>selectObserver("")}><ArrowLeft size={15}/>{tr("rosterBack")}</button>
      <div className="env-character-card"><UserRound size={25} aria-hidden="true"/><div><strong>{source.name}</strong><small>{sourceEffects?t("environment.sense."+sourceEffects.effective.sense):t("environment.sense."+source.profile.sense)}</small></div></div>
-     <small>{tr(visionEnabled(source.profile)?"rosterOn":"rosterOff")}</small>
+     <small>{tr(rosterLabel(source.profile))}</small>
      <EditorTabs items={VISION_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
      <EditorGroup show={editorTab==="profile"}>
      <button type="button" disabled={busy||!visionEnabled(source.profile)} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
