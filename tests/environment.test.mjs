@@ -4334,12 +4334,12 @@ test("native GM rendering uses actual local sources without exposing masked or u
  const plans=gmVisionPlans(planPlayerSources(projected,"gm","PF2E",grid));
  assert.equal(plans.length,2);
  const npc=plans.find(p=>p.tokenId==="npc");
- assert.equal(npc.lightType,"PRIMARY");assert.equal(npc.fixed,true);assert.equal(npc.radius,600);assert.equal(npc.angle,90);assert.equal(npc.rotation,10);
+ assert.equal(npc.lightType,"PRIMARY");assert.equal(npc.fixed,undefined);assert.equal(npc.gmAttached,true);assert.equal(npc.radius,600);assert.equal(npc.angle,90);assert.equal(npc.rotation,10);
  assert.deepEqual(planPlayerSources(raw,"p1","PF2E",grid).map(p=>p.tokenId),["pc"]);
  assert.deepEqual(planPlayerSources(raw,"p2","PF2E",grid),[]);
  assert.equal(o.visible,false);assert.equal(o.assignment,undefined);
  const moved=gmVisionPlans(planPlayerSources(gmVisionObservers([{...o,position:{x:80,y:60}}],"gm"),"gm","PF2E",grid))[0];
- assert.notEqual(moved.signature,npc.signature);
+ assert.equal(moved.signature,npc.signature);
  assert.deepEqual(planPlayerSources(projected,"gm","PF2E",grid,"individual","dark"),[]);
 });
 
@@ -4386,4 +4386,46 @@ test("legacy provider metadata does not block actual vision but provider geometr
  assert.equal(nativePlayerGate({...gate,local:[spectreImage]}),"provider");
  assert.equal(nativePlayerGate({...gate,external:true}),"provider");
  assert.equal(nativePlayerGate({...gate,state:{...gate.state,autoVision:false}}),"off");
+});
+
+import {collisionSegments,crossesCollisionWall,reconcileCollisionMoves} from "../src/features/environment/architectureCollisionModel.ts";
+import {nativeVisionMotionNeedsReplan} from "../src/features/environment/nativePlayerVisionModel.ts";
+test("movement crosses solid walls, closed doors and windows but not open doors or passable walls",()=>{
+ const a={x:0,y:-100},b={x:0,y:100};
+ const wall=newWallPath("wall","Wall","wall",[a,b]);
+ const scene={v:1,paths:[wall]};
+ const left={x:-50,y:0},right={x:50,y:0};
+ assert.equal(crossesCollisionWall(left,right,collisionSegments(scene)),true);
+ assert.equal(crossesCollisionWall(right,left,collisionSegments(scene)),true);
+ assert.equal(crossesCollisionWall(left,{x:-10,y:30},collisionSegments(scene)),false);
+ assert.equal(crossesCollisionWall(left,right,collisionSegments({...scene,paths:[{...wall,oneSided:true}]})),true);
+ assert.equal(crossesCollisionWall(left,right,collisionSegments({...scene,paths:[{...wall,collision:false}]})),false);
+ assert.equal(crossesCollisionWall(left,right,collisionSegments({...scene,paths:[{...wall,enabled:false}]})),false);
+ for(const kind of ["door","window"]){
+  const path=newWallPath(kind,kind,kind,[a,b]);
+  assert.equal(crossesCollisionWall(left,right,collisionSegments({...scene,paths:[path]})),true);
+  if(kind==="door")assert.equal(crossesCollisionWall(left,right,collisionSegments({...scene,paths:[{...path,open:true}]})),false);
+ }
+ assert.equal(crossesCollisionWall(left,right,collisionSegments(scene),1),false);
+ assert.equal(crossesCollisionWall({x:0,y:0},right,collisionSegments(scene)),false);
+ const triangle=newWallPath("poly","Polygon","wall",[{x:0,y:0},{x:100,y:0},{x:100,y:100}],true);
+ assert.equal(collisionSegments({...scene,paths:[triangle]}).length,3);
+ const prior=new Map([["pc",left],["npc",right]]);
+ const result=reconcileCollisionMoves(prior,[{id:"pc",position:right,elevation:0},{id:"npc",position:left,elevation:0},{id:"new",position:right,elevation:0}],collisionSegments(scene));
+ assert.deepEqual(result.corrections,[{id:"pc",attempted:right,safe:left},{id:"npc",attempted:left,safe:right}]);
+ assert.deepEqual(result.positions.get("pc"),left);assert.deepEqual(result.positions.get("new"),right);
+ assert.deepEqual(reconcileCollisionMoves(result.positions,[{id:"pc",position:left,elevation:0}],collisionSegments(scene)).corrections,[]);
+});
+test("attached GM vision keeps its identity on token motion and isolates inherited visibility",()=>{
+ const observer={id:"npc",visible:false,hidden:true,configured:true,position:{x:50,y:60},rotation:0,profile:newRegisteredVision(),conditions:[]};
+ const grid={dpi:100,rawScale:"5 ft"};
+ const make=o=>gmVisionPlans(planPlayerSources(gmVisionObservers([o],"gm"),"gm","PF2E",grid))[0];
+ const p=make(observer),moved=make({...observer,position:{x:150,y:60},rotation:90});
+ assert.equal(p.signature,moved.signature);assert.equal(p.gmAttached,true);
+ const light={id:"existing",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},attachedTo:"npc",visible:true,lightType:p.lightType,zIndex:p.zIndex,attenuationRadius:p.radius,sourceRadius:0,falloff:0,innerAngle:p.angle,outerAngle:p.angle,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY","VISIBLE"]};
+ assert.deepEqual(reconcilePlayerLights([light],[moved]),{add:[],remove:[]});
+ assert.deepEqual(reconcilePlayerLights([{...light,disableAttachmentBehavior:["SCALE","COPY"]}],[moved]),{add:[moved],remove:["existing"]});
+ assert.equal(nativeVisionMotionNeedsReplan(false,false),false);
+ assert.equal(nativeVisionMotionNeedsReplan(true,false),true);
+ assert.equal(nativeVisionMotionNeedsReplan(false,true),true);
 });

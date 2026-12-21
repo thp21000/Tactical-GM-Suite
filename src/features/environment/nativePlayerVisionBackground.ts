@@ -20,7 +20,7 @@ import {VISION_AMBIENT_KEY,parseVision,visionProfileKey,hasActiveVision} from ".
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
-import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,reconcilePlayerLights,type NativePlayerState} from "./nativePlayerVisionModel";
+import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,nativeVisionMotionNeedsReplan,reconcilePlayerLights,type NativePlayerState} from "./nativePlayerVisionModel";
 import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,nativePlayerLightOwned,NATIVE_EMITTER_OWNER,NATIVE_GREY_OWNER,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
 import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
 import {createRenderQueue,createRenderRecovery,createRenderDeadline} from "./environmentRenderQueue";
@@ -28,7 +28,7 @@ let initialized=false;
 export function setupNativePlayerVisionBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
-  let epoch=0,identity="",metaSeen="",sharedSeen="",localSeen="",statusSeen="",trackPositions=false;
+  let epoch=0,identity="",metaSeen="",sharedSeen="",motionSeen="",localSeen="",statusSeen="",trackPositions=false;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
   const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
   const clean=async(current:()=>boolean)=>{if(!current())return;const local=await OBR.scene.local.getItems(nativePlayerVisualOwned);const lights=local.filter(nativePlayerLightOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await OBR.scene.local.deleteItems(lights.map(i=>i.id));if(effects.length&&current())await OBR.scene.local.deleteItems(effects.map(i=>i.id));};
@@ -78,7 +78,7 @@ export function setupNativePlayerVisionBackground(){
     const zonePlans=zoned&&state?planZoneVision({bright:planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit),dim:dimPlans(),dark:planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit),magic:planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit)},zones,ambient??"dark",state,magicalDarkness):[];
     const basePlans=zoned?zonePlans:planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit);
     const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
-    trackPositions=gm||zoned||usePatches;
+    trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
     const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?(o,l,p,r)=>zoneEmitterLimit(zones,o,l,p,r):undefined):[];
     const plans=gm?gmVisionPlans([...basePlans,...patches]):[...basePlans,...patches],delta=reconcilePlayerLights(local,plans);
     const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
@@ -96,7 +96,7 @@ export function setupNativePlayerVisionBackground(){
     if(delta.add.length){
      // Local GM or player sources only. Recheck role and scene epoch after async reads.
      if(!await viewerCurrent())return;
-     const created=delta.add.map(p=>{const builder=buildLight().name(gm?"TGM GM vision":p.fixed?"TGM lit area":"TGM player vision").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType(p.lightType).zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PLAYER_OWNER]:p.signature});if(!p.fixed)builder.attachedTo(p.tokenId).disableAttachmentBehavior(["SCALE","COPY"]);return builder.build();});
+     const created=delta.add.map(p=>{const builder=buildLight().name(gm?"TGM GM vision":p.fixed?"TGM lit area":"TGM player vision").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType(p.lightType).zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PLAYER_OWNER]:p.signature});if(!p.fixed)builder.attachedTo(p.tokenId).disableAttachmentBehavior(p.gmAttached?["SCALE","COPY","VISIBLE"]:["SCALE","COPY"]);return builder.build();});
      if(!current())return;await OBR.scene.local.addItems(created);
      if(!current()||!enabled()){if(same())await clean(same);return;}
     }
@@ -112,16 +112,20 @@ export function setupNativePlayerVisionBackground(){
      publish(plans.length?"active":"noSources",actual.length,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length);recovery.reset();
     }
    }catch(error){if(same()){try{await clean(same);}catch{/* bounded recovery */}if(current()){publish("error");recovery.fail();}}throw error;}
-  }),error=>console.warn("[TGM player vision]",error),40);
+  }),error=>console.warn("[TGM player vision]",error),12);
   const recovery=createRenderRecovery(()=>queue.schedule(true));
   const deadline=createRenderDeadline(()=>queue.schedule(true));
-  const reset=()=>{epoch++;trackPositions=false;metaSeen=sharedSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.schedule(true);};
+  const reset=()=>{epoch++;trackPositions=false;metaSeen=sharedSeen=motionSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.schedule(true);};
   subscribeSceneReady(reset);
   subscribePlayerChange(player=>{const next=player.id+"/"+player.role;if(next!==identity){identity=next;reset();}});
   subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[PAUSE_KEY],meta[FOG_COMPAT_KEY],meta[VISION_AMBIENT_KEY],nativeSceneAmbient(meta),meta[ZONE_SCENE_KEY],meta[LIGHT_SCENE_KEY],meta[CONTEXT_ACTIVE_KEY],meta[CONTEXT_CONFIG_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;queue.schedule(true);}});
   subscribeSceneItems(items=>{
-   const next=JSON.stringify([providerItemFingerprint(items),items.filter(isSupportedTacticalTokenItem).map(i=>{const stat=readEmbeddedStatToken(i);return [i.id,i.visible,readTokenPlayerAssignment(i)?.playerId,i.metadata[visionProfileKey("PF2E")],i.metadata[visionProfileKey("DND5E")],i.metadata[visionProfileKey("GENERIC")],stat?.isHiddenFromPlayers,trackPositions?i.position:null,trackPositions?i.rotation:null,(stat?.conditions??[]).map(c=>[c.id,c.conditionId])];})]);
-   if(next!==sharedSeen){sharedSeen=next;queue.schedule(true);}
+   const tokens=items.filter(isSupportedTacticalTokenItem);
+   const next=JSON.stringify([providerItemFingerprint(items),tokens.map(i=>{const stat=readEmbeddedStatToken(i);return [i.id,i.visible,readTokenPlayerAssignment(i)?.playerId,i.metadata[visionProfileKey("PF2E")],i.metadata[visionProfileKey("DND5E")],i.metadata[visionProfileKey("GENERIC")],stat?.isHiddenFromPlayers,(stat?.conditions??[]).map(c=>[c.id,c.conditionId])];})]);
+   const motion=trackPositions?JSON.stringify(tokens.map(i=>[i.id,i.position,i.rotation])):"";
+   if(next!==sharedSeen){sharedSeen=next;motionSeen=motion;queue.schedule(true);}
+   else if(motion!==motionSeen){motionSeen=motion;if(trackPositions)queue.schedule();}
+
   });
   OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerVisualOwned(i)).map(i=>[i.id,i.metadata,i.visible,i.zIndex,i.attachedTo?undefined:i.position,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined,"sksl" in i?i.sksl:undefined,"blendMode" in i?i.blendMode:undefined,"uniforms" in i&&nativeGreyOwned(i)?i.uniforms:undefined])]);if(next!==localSeen){localSeen=next;queue.schedule();}});
   OBR.scene.fog.onChange(()=>queue.schedule(true));

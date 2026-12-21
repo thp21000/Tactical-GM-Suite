@@ -6,6 +6,7 @@ import {setupVisionPreviewBackground} from "./features/environment/visionPreview
 import {setupContextAmbienceBackground} from "./features/environment/contextAmbienceBackground";
 import {setupEnvironmentFxBackground} from "./features/environment/environmentFxBackground";
 import {setupNativePlayerVisionBackground} from "./features/environment/nativePlayerVisionBackground";
+import {setupArchitectureCollisionBackground} from "./features/environment/architectureCollisionBackground";
 import {setupNativeArchitectureBackground} from "./features/environment/nativeArchitectureBackground";
 import {setupEnvironmentArchitectureTool} from "./features/environment/environmentArchitectureTool";
 import {setupEnvironmentLightTool} from "./features/environment/environmentLightTool";
@@ -60,6 +61,7 @@ setupZoneMapAnchorBackground();
 setupEnvironmentLightTool();
 setupEnvironmentArchitectureTool();
 setupNativeArchitectureBackground();
+setupArchitectureCollisionBackground();
 setupNativePlayerVisionBackground();
 
 setupEnvironmentFxBackground();

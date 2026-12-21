@@ -10,7 +10,7 @@ import {validDpi} from "../range/services/rangeUnits.ts";
 import {SPECTRE_PREFIX,hasRenderedVisionProvider} from "./visionProviderModel.ts";
 export const NATIVE_MAX_OBSERVERS=8,NATIVE_MAX_CELLS=12;
 export type NativePlayerState="off"|"gm"|"fog"|"provider"|"walls"|"ambient"|"mixed"|"noSources"|"active"|"error";
-export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true;band?:"bright"|"dim"};
+export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true;gmAttached?:true;band?:"bright"|"dim"};
 export type NativePlayerItem=NativeWallObserved&{attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
 export function nativeVisionProviderConflict(_meta:Record<string,unknown>,shared:readonly NativePlayerItem[],local:readonly NativePlayerItem[]){
  return hasRenderedVisionProvider(SPECTRE_PREFIX,shared,local)||[...shared,...local].some(i=>i.type==="LIGHT"&&!nativePlayerLightOwned(i)||i.layer==="FOG"&&i.type!=="WALL"&&!nativePlayerLightOwned(i));
@@ -53,7 +53,7 @@ export function planPlayerSources(observers:readonly NativeObserver[],viewerId:s
 }
 const close=(a:number|undefined,b:number)=>typeof a==="number"&&Math.abs(a-b)<.1;
 export function playerLightMatches(i:NativePlayerItem,p:NativePlayerPlan){
- return nativePlayerOwned(i)&&i.metadata[NATIVE_PLAYER_OWNER]===p.signature&&(p.fixed?i.attachedTo===undefined&&i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation:i.attachedTo===p.tokenId)&&i.visible===true&&i.lightType===p.lightType&&i.zIndex===p.zIndex&&close(i.attenuationRadius,p.radius)&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&i.disableAutoZIndex===true&&(p.fixed||i.disableAttachmentBehavior?.includes("COPY")===true&&i.disableAttachmentBehavior?.includes("SCALE")===true);
+ return nativePlayerOwned(i)&&i.metadata[NATIVE_PLAYER_OWNER]===p.signature&&(p.fixed?i.attachedTo===undefined&&i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation:i.attachedTo===p.tokenId)&&i.visible===true&&i.lightType===p.lightType&&i.zIndex===p.zIndex&&close(i.attenuationRadius,p.radius)&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&i.disableAutoZIndex===true&&(p.fixed||i.disableAttachmentBehavior?.includes("COPY")===true&&i.disableAttachmentBehavior?.includes("SCALE")===true&&(i.disableAttachmentBehavior?.includes("VISIBLE")===true)===(p.gmAttached===true));
 }
 export function reconcilePlayerLights(items:readonly NativePlayerItem[],plans:readonly NativePlayerPlan[]){
  const owned=items.filter(nativePlayerOwned),keep=new Set<string>(),add:NativePlayerPlan[]=[];
@@ -76,8 +76,10 @@ export function gmVisionObservers(observers:readonly NativeObserver[],gmId:strin
  if(!gmId)return [];
  return observers.filter(o=>o.configured&&o.profile.enabled!==false).map(o=>({...o,visible:true,hidden:false,assignment:{playerId:gmId}}));
 }
-// Detached GM-only lights also work for masked tokens. Include transform in
-// the reconciliation key and update on motion, not on shared token visibility.
+// Native attachments follow drag/rotation in the host, without SDK round trips.
+ // Only GM-local lights ignore inherited visibility, so masked NPCs still work.
 export function gmVisionPlans(plans:readonly NativePlayerPlan[]):NativePlayerPlan[]{
- return plans.map(p=>p.fixed?p:{...p,fixed:true,signature:JSON.stringify(["gm",p.signature,p.position.x,p.position.y,p.rotation])});
+ return plans.map(p=>p.fixed?p:{...p,gmAttached:true,signature:JSON.stringify(["gm-attached",p.signature])});
 }
+export function nativeVisionMotionNeedsReplan(zoned:boolean,usesFixedPatches:boolean){return zoned||usesFixedPatches;}
+
