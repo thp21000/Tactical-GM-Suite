@@ -527,10 +527,12 @@ test("module switches only allow implemented routes and keep Core available", as
  const {moduleRegistry}=await import("../src/core/modules/moduleRegistry.ts");
  const {createDefaultModuleStates,normalizeModuleStates,canOpenAppRoute,resolveAppRoute,countEnabledModules}=await import("../src/core/modules/moduleState.ts");
  const defaults=createDefaultModuleStates();
- assert.equal(countEnabledModules(defaults),9);
+ assert.equal(countEnabledModules(defaults),10);
  assert.equal(defaults.boss,true);
  assert.equal(defaults.tavern,true);
  assert.equal(defaults.environment,true);
+ assert.equal(defaults['vision-lighting'],true);
+ assert.equal(moduleRegistry.find(m=>m.id==='vision-lighting')?.route,'vision');
  assert.equal(moduleRegistry.find(m=>m.id==="environment")?.route,"environment");
  assert.equal(moduleRegistry.find(m=>m.id==="tavern")?.route,"tavern");
  assert.equal(moduleRegistry.find(m=>m.id==="boss")?.route,"boss");
@@ -542,8 +544,9 @@ test("module switches only allow implemented routes and keep Core available", as
  assert.equal(normalized.boss,false);
  assert.equal(normalized.tavern,false);
  assert.equal(normalized.environment,false);
+ assert.equal(normalized['vision-lighting'],false);
  assert.equal(countEnabledModules(normalized),1);
- for(const route of ["initiative","range","stats","calendar","loot","boss","tavern","environment"]){
+ for(const route of ["initiative","range","stats","calendar","loot","boss","tavern","environment","vision"]){
    assert.equal(canOpenAppRoute(route,defaults),true);
    assert.equal(canOpenAppRoute(route,normalized),false);
    assert.equal(resolveAppRoute(route,normalized),"dashboard");
