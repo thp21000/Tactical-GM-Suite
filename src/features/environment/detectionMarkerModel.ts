@@ -42,3 +42,11 @@ export function validDetectionMapLease(raw:unknown,room:string,connection:string
  const x=raw as Record<string,unknown>;
  return x.v===1&&x.room===room&&x.connection===connection&&typeof x.session==="string"&&x.session.length===36&&typeof x.expires==="number"&&Number.isSafeInteger(x.expires)&&x.expires>now&&x.expires<=now+65_000;
 }
+
+// Optional identified symbols use only confirmed relative positions. Names
+// stay in the private panel; no target image or identity is embedded in paths.
+export function planIdentifiedDetectionMarkers(raw:unknown,origin:{x:number;y:number},dpi:number){
+ const brief=parseTransportBrief(raw);
+ if(!brief)return null;
+ return planDetectionMapMarkers({markers:brief.markers.filter(m=>m.kind==="observed").map(m=>({kind:"hidden",dx:m.dx,dy:m.dy})),presence:false},origin,dpi);
+}

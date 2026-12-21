@@ -4208,3 +4208,22 @@ test("anonymous local map plans never use observed or presence-only targets",()=
  assert.equal(detectionMapOwned({type:"LIGHT",metadata:{[DETECTION_MAP_OWNER]:lease}}),false);
  assert.equal(detectionMapOwned({type:"PATH",metadata:{"other/marker":lease}}),false);
 });
+
+import {maskedDetectionCandidates,projectApprovedDetection} from "../src/features/environment/creatureDetectionModel.ts";
+import {planIdentifiedDetectionMarkers} from "../src/features/environment/detectionMarkerModel.ts";
+test("GM-masked creatures require explicit unchanged per-request approval",()=>{
+ const targets=[{id:"a",name:"observer",position:{x:0,y:0},visible:true},{id:"b",name:"secret-b",position:{x:100,y:0},visible:false},{id:"c",name:"secret-c",position:{x:200,y:0},visible:true,hidden:true},{id:"d",name:"secret-d",position:{x:300,y:0},visible:false}];
+ const records=[{observerId:"a",targetId:"b",state:"observed"},{observerId:"a",targetId:"c",state:"hidden"},{observerId:"a",targetId:"d",state:"unnoticed"}];
+ const candidates=maskedDetectionCandidates(records,"a",targets);
+ assert.equal(candidates.length,2);
+ assert.deepEqual(projectApprovedDetection(records,"a",targets,[]),{markers:[],presence:false});
+ const result=projectApprovedDetection(records,"a",targets,candidates);
+ assert.deepEqual(result,{markers:[{kind:"observed",name:"secret-b",position:{x:100,y:0}},{kind:"hidden",position:{x:200,y:0}}],presence:false});
+ assert.equal(JSON.stringify(result).includes("secret-c"),false);
+ assert.equal(targets[1].visible,false);
+ assert.equal(projectApprovedDetection(records,"a",targets,[{...candidates[0],state:"hidden"}]),null);
+ assert.equal(projectApprovedDetection(records,"a",targets,[{...candidates[0],x:101}]),null);
+ assert.equal(projectApprovedDetection(records,"a",targets,[candidates[0],candidates[0]]),null);
+ assert.equal(projectApprovedDetection(records,"a",targets.filter(t=>t.id!=="b"),[candidates[0]]),null);
+ assert.deepEqual(planIdentifiedDetectionMarkers(buildDetectionBrief(result,{x:0,y:0},100),{x:0,y:0},100),{points:[{x:100,y:0}],radius:16});
+});

@@ -5188,8 +5188,13 @@
   "vision.transport.diagramHelp": "Schéma relatif à votre personnage, sans fond de carte. Il représente uniquement les informations confirmées transmises par le MJ, pas la vision en temps réel. Sélectionnez une ligne pour mettre son marqueur en évidence.",
   "vision.transport.you": "Votre personnage (centre)",
   "vision.transport.mapToggle": "Afficher les positions anonymes sur la carte de jeu",
-  "vision.transport.mapHelp": "Option expérimentale : uniquement les positions anonymes confirmées, sur votre client. Les losanges sont approximatifs, non sélectionnables et temporaires. Aucun token ni brouillard n’est modifié.",
+  "vision.transport.mapHelp": "Option expérimentale : positions confirmées uniquement, sur votre client. Les symboles sont approximatifs, non sélectionnables et temporaires. Aucun token ni brouillard n’est modifié.",
   "vision.transport.mapLoading": "Création des marqueurs locaux…",
   "vision.transport.mapReady": "Marqueurs locaux créés (ils disparaissent lors d’un changement ou à expiration).",
-  "vision.transport.mapFailed": "Impossible de créer les marqueurs. Utilisez le schéma de perception."
+  "vision.transport.mapFailed": "Impossible de créer les marqueurs. Utilisez le schéma de perception.",
+  "vision.transport.maskedTitle": "Créatures masquées par le MJ",
+  "vision.transport.maskedHelp": "Facultatif, pour cette demande uniquement. Cochez uniquement les créatures dont vous souhaitez révéler la perception confirmée à ce joueur. Les tokens originaux restent masqués pour tous ; aucun portrait ou identifiant n’est transmis.",
+  "vision.transport.maskedObserved": "Identité et position",
+  "vision.transport.maskedHidden": "Position anonyme",
+  "vision.transport.mapIdentified": "Afficher les positions identifiées sur la carte (cercles verts)"
 }

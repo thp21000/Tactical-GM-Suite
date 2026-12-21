@@ -99,3 +99,23 @@ export function buildDetectionBrief(projection:DetectionProjection,origin:{x:num
  }
  return {markers,presence:projection.presence};
 }
+
+// Explicit per-request exceptions, only for currently GM-masked targets and
+// existing confirmed observed/hidden rulings. Never persist these approvals.
+export type MaskedDetectionCandidate={id:string;name:string;state:"observed"|"hidden";x:number;y:number};
+export function maskedDetectionCandidates(records:readonly DetectionRecord[],observerId:string,targets:readonly DetectionPreviewTarget[]):MaskedDetectionCandidate[]{
+ if(!targets.some(t=>t.id===observerId&&t.visible&&!t.hidden))return [];
+ return targets.flatMap(t=>{
+  const state=readDetection(records,observerId,t.id);
+  if(t.id===observerId||(t.visible&&!t.hidden)||(state!=="observed"&&state!=="hidden")||![t.position.x,t.position.y].every(Number.isFinite))return [];
+  return [{id:t.id,name:t.name,state,x:t.position.x,y:t.position.y}];
+ }).sort((a,b)=>a.id.localeCompare(b.id));
+}
+export function projectApprovedDetection(records:readonly DetectionRecord[],observerId:string,targets:readonly DetectionPreviewTarget[],approved:readonly MaskedDetectionCandidate[]):DetectionProjection|null{
+ if(approved.length>32||new Set(approved.map(x=>x.id)).size!==approved.length)return null;
+ const candidates=maskedDetectionCandidates(records,observerId,targets);
+ if(approved.some(a=>!candidates.some(c=>c.id===a.id&&c.name===a.name&&c.state===a.state&&c.x===a.x&&c.y===a.y)))return null;
+ const ids=new Set(approved.map(a=>a.id));
+ // Copy only the projection input; no SDK item mutation or global reveal.
+ return projectDetection(records,observerId,targets.map(t=>ids.has(t.id)?{...t,visible:true,hidden:false}:t));
+}

@@ -5188,8 +5188,13 @@
   "vision.transport.diagramHelp": "Diagram relative to your character, without a map background. It shows only confirmed information sent by the GM, not real-time vision. Select a row to highlight its marker.",
   "vision.transport.you": "Your character (centre)",
   "vision.transport.mapToggle": "Show anonymous positions on the game map",
-  "vision.transport.mapHelp": "Experimental: confirmed anonymous positions only, on your client. Diamonds are approximate, non-selectable and temporary. No token or fog is changed.",
+  "vision.transport.mapHelp": "Experimental: confirmed positions only, on your client. Symbols are approximate, non-selectable and temporary. No token or fog is changed.",
   "vision.transport.mapLoading": "Creating local markers…",
   "vision.transport.mapReady": "Local markers created (removed on changes or expiry).",
-  "vision.transport.mapFailed": "Unable to create markers. Use the perception diagram."
+  "vision.transport.mapFailed": "Unable to create markers. Use the perception diagram.",
+  "vision.transport.maskedTitle": "GM-hidden creatures",
+  "vision.transport.maskedHelp": "Optional, for this request only. Select only creatures whose confirmed perception you want to disclose to this player. Original tokens stay hidden from everyone; no artwork or IDs are transmitted.",
+  "vision.transport.maskedObserved": "Identity and position",
+  "vision.transport.maskedHidden": "Anonymous position",
+  "vision.transport.mapIdentified": "Show identified positions on the map (green circles)"
 }
