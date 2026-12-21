@@ -4284,3 +4284,21 @@ test("simulated two-player confidential perception delivery with different rulin
  assert.equal(JSON.stringify(p2).includes("secret dragon"),false);
  assert.equal(targets[2].visible,false);
 });
+
+import {visionEnabled,newRegisteredVision,hasActiveVision} from "../src/features/environment/visionProfileModel.ts";
+test("vision registration preserves legacy profiles and explicit disable is independent of blindness",()=>{
+ const profile=newRegisteredVision(),key=visionProfileKey("PF2E");
+ assert.equal(visionEnabled(profile),true);
+ assert.equal(profile.field.limit.value,12);
+ assert.equal(hasActiveVision({}, "PF2E"),false);
+ assert.equal(hasActiveVision({[key]:profile},"PF2E"),true);
+ const disabled=parseVision({...profile,enabled:false},"PF2E");
+ assert.equal(disabled.enabled,false);
+ assert.equal(disabled.blinded,false);
+ assert.equal(hasActiveVision({[key]:disabled},"PF2E"),false);
+ assert.equal(parseVision({...profile,enabled:"false"},"PF2E"),null);
+ assert.equal(visionEnabled(parseVision({...profile,enabled:true},"PF2E")),true);
+ const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p"},profile:disabled,conditions:[],position:{x:0,y:0},rotation:0};
+ assert.deepEqual(planNativeObserver({observer,viewerId:"p",system:"PF2E",grid:{dpi:100,rawScale:"5ft"},ambient:"bright",mixedLight:false}),{ok:false,reason:"disabled"});
+ assert.deepEqual(planPlayerSources([observer],"p","PF2E",{dpi:100,rawScale:"5ft"}),[]);
+});

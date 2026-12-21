@@ -68,7 +68,7 @@ export function setupVisionPreviewBackground(){
     if(!current())return;
     const system=await readGameSystem();if(!current())return;
     const snapshot=await readVisionSnapshot(system,current);if(!current())return;
-    const observer=snapshot?.gm?snapshot.tokens.find(t=>t.id===wanted.token&&t.visible):undefined;
+    const observer=snapshot?.gm?snapshot.tokens.find(t=>t.id===wanted.token&&t.visible&&t.configured&&t.profile.enabled!==false):undefined;
     const data=snapshot?.gm?snapshot.scene:null;
     clearContextTimer();if(data?.contextExpiresAt&&data.contextExpiresAt>Date.now())contextTimer=setTimeout(()=>{if(request())queue.schedule();},Math.max(1,data.contextExpiresAt-Date.now()+15));
     const input=observer&&data?{system,profile:observer.profile,observer:observer.position,observerRotation:observer.rotation,observerConditions:observer.conditions,magicalDarkness:false,...data}:null;

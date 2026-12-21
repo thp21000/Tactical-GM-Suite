@@ -23,7 +23,7 @@ export function nativePilotPlan(input:{gm:boolean;enabled:boolean;paused:boolean
  if(input.external)return {ok:false,reason:"external"};
  if(input.filled!==true)return {ok:false,reason:"fog"};
  if(input.foreignLights!==0)return {ok:false,reason:"foreign"};
- if(!input.token?.visible)return {ok:false,reason:"token"};
+ if(!input.token?.visible||input.token.profile.enabled===false)return {ok:false,reason:"token"};
  const {effective}=effectiveVisionProfile(input.token.profile,input.token.conditions,input.system);
  if(effective.blinded)return {ok:false,reason:"blind"};
  // This first SDK trial is deliberately circular, never an approximate cone.

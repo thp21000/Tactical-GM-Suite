@@ -1,3 +1,4 @@
+import {setupVisionRosterContextMenu} from "./features/environment/visionRosterContextMenu";
 import {setupDetectionMapCleanup} from "./features/environment/detectionMapService";
 import {setupRenderTelemetry} from "./features/environment/renderTelemetry";
 import {setupNativeVisionPilotBackground} from "./features/environment/nativeVisionPilotBackground";
@@ -69,3 +70,5 @@ setupVisionPreviewBackground();
 setupNativeVisionPilotBackground();
 
 setupDetectionMapCleanup();
+
+setupVisionRosterContextMenu();

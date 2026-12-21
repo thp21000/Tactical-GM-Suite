@@ -5,6 +5,7 @@ import {readPreferences} from "../../core/storage/preferences";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
+import {hasActiveVision} from "./visionProfileModel";
 import {validateResponse} from "./detectionTransportService";
 import {DETECTION_TTL_MS,type DetectionContext} from "./detectionTransportModel";
 import {DETECTION_MAP_OWNER,detectionMapOwned,planDetectionMapMarkers,planIdentifiedDetectionMarkers,planDetectionArtMarkers,MAX_DETECTION_MAP_MARKERS,detectionMapHeartbeatKey,detectionMapHeartbeatValid,detectionMapCleanupIds,DETECTION_MAP_HEARTBEAT_MS,DETECTION_MAP_HEARTBEAT_PREFIX} from "./detectionMarkerModel";
@@ -29,7 +30,7 @@ async function anchor(c:DetectionContext,current:()=>boolean){
  await validateResponse(c,c.gmConnection,current);
  const [items,dpi,self]=await Promise.all([OBR.scene.items.getItems([c.observer]),OBR.scene.grid.getDpi(),OBR.player.getId()]);
  const item=items.find(i=>i.id===c.observer);
- if(!current()||!moduleEnabled()||!item||!isSupportedTacticalTokenItem(item)||!item.visible||readEmbeddedStatToken(item)?.isHiddenFromPlayers||readTokenPlayerAssignment(item)?.playerId!==self)throw Error("markerScope");
+ if(!current()||!moduleEnabled()||!item||!isSupportedTacticalTokenItem(item)||!item.visible||!hasActiveVision(item.metadata,c.system)||readEmbeddedStatToken(item)?.isHiddenFromPlayers||readTokenPlayerAssignment(item)?.playerId!==self)throw Error("markerScope");
  return {position:{x:item.position.x,y:item.position.y},dpi};
 }
 export async function showDetectionMapMarkers(c:DetectionContext,brief:DetectionBrief,session:string,current:()=>boolean,includeAnonymous=true,includeIdentified=false,includeArt=false){

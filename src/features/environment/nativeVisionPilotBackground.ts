@@ -8,7 +8,7 @@ import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGam
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {clearRoomVisionRequest,watchVisionStop} from "./visionSafetyService";
-import {readVision} from "./visionProfileModel";
+import {hasActiveVision,readVision} from "./visionProfileModel";
 import {isPaused,PAUSE_KEY} from "./environmentSafetyModel";
 import {hasSmokeConfiguration,providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
@@ -30,7 +30,7 @@ export function setupNativeVisionPilotBackground(){
   const sourceState=(items:Item[],id:string,system:Awaited<ReturnType<typeof readGameSystem>>)=>{
    const source=items.find(i=>i.id===id&&i.visible===true&&isSupportedTacticalTokenItem(i));
    const stat=source?readEmbeddedStatToken(source):undefined;
-   const token=source&&!stat?.isHiddenFromPlayers?{visible:true,profile:readVision(source.metadata,system),conditions:(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId}))}:null;
+   const token=source&&!stat?.isHiddenFromPlayers&&hasActiveVision(source.metadata,system)?{visible:true,profile:readVision(source.metadata,system),conditions:(stat?.conditions??[]).map(c=>({id:c.id,conditionId:c.conditionId}))}:null;
    return {source,token};
   };
   const clean=async(items:Item[],current:()=>boolean)=>{

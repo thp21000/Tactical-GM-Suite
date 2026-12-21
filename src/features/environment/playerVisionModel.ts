@@ -10,6 +10,7 @@ export function playerVisionCard(id:string,name:string,profile:VisionProfile,aut
  const allowedTemporary=!!linked&&authorized.some(c=>c.id===linked);
  const projected=effectiveVisionProfile({...profile,temporary:allowedTemporary?profile.temporary:undefined},authorized,system).effective;
  const base:VisionProfile={v:1,sense:projected.sense,range:projected.range,unit:projected.unit,blinded:profile.blinded};
+ if(profile.enabled===false)base.enabled=false;
  if(profile.elevation)base.elevation=profile.elevation;
  if(profile.field)base.field={angle:profile.field.angle,offset:profile.field.offset,...(profile.field.limit?{limit:{value:profile.field.limit.value,unit:profile.field.limit.unit}}:{})};
  const senses=publicSpecialSenses(profile.specialSenses??[],authorized);if(senses.length)base.specialSenses=senses;

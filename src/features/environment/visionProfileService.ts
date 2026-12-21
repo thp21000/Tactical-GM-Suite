@@ -8,7 +8,7 @@ import {canViewerSeeCondition} from "../stats/services/statPermissions";
 import {readGameSystem} from "../../core/preferences/roomGameSystem";
 import {jsonBytes,ROOM_LIMIT_BYTES} from "../../core/storage/roomBudget";
 import type {VisionSystem} from "./environmentModel";
-import {VISION_AMBIENT_KEY,visionProfileKey,parseVision,parseAmbient,readVision,type VisionProfile,type RulesAmbient} from "./visionProfileModel";
+import {VISION_AMBIENT_KEY,visionProfileKey,parseVision,parseAmbient,readVision,newRegisteredVision,type VisionProfile,type RulesAmbient} from "./visionProfileModel";
 import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
@@ -18,12 +18,12 @@ import {resolveSceneLights} from "./lightSceneService";
 import {FOG_COMPAT_KEY,parseFogCompatibility,visionCompatibilityStatus} from "./fogCompatibilityModel";
 import {nativeLightSignal} from "./visionConditionModel";
 import {playerVisionCard} from "./playerVisionModel";
-export async function writeVisionProfile(id:string,system:VisionSystem,expected:VisionProfile,next:VisionProfile|null,current:()=>boolean){
+export async function writeVisionProfile(id:string,system:VisionSystem,expected:VisionProfile,next:VisionProfile|null,current:()=>boolean,expectedConfigured?:boolean){
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current()||await readGameSystem()!==system||!current())return false;
  const value=next===null?null:parseVision(next,system);if(next&&!value)return false;
  let updated=false;
  await OBR.scene.items.updateItems([id],items=>{
-  const item=items[0];if(!current()||!item||!isSupportedTacticalTokenItem(item)||JSON.stringify(readVision(item.metadata,system))!==JSON.stringify(expected))return;
+  const item=items[0];if(!current()||!item||!isSupportedTacticalTokenItem(item)||JSON.stringify(readVision(item.metadata,system))!==JSON.stringify(expected)||expectedConfigured!==undefined&&(parseVision(item.metadata[visionProfileKey(system)],system)!==null)!==expectedConfigured)return;
   const key=visionProfileKey(system),metadata={...item.metadata};
   if(value)metadata[key]=value;else delete metadata[key];
   if(jsonBytes(metadata)>=ROOM_LIMIT_BYTES)return;
@@ -31,6 +31,22 @@ export async function writeVisionProfile(id:string,system:VisionSystem,expected:
   updated=true;
  });
  return updated&&current();
+}
+export async function registerVisionTokens(ids:readonly string[],system:VisionSystem,current:()=>boolean){
+ if(!current()||!await OBR.scene.isReady()||await OBR.player.getRole()!=="GM"||await readGameSystem()!==system||!current())return 0;
+ const selected=[...new Set(ids)].slice(0,100);if(!selected.length)return 0;
+ let count=0;
+ await OBR.scene.items.updateItems(selected,items=>{
+  if(!current())return;
+  for(const item of items){
+   if(!isSupportedTacticalTokenItem(item))continue;
+   const key=visionProfileKey(system);
+   if(item.metadata[key]!==undefined)continue;
+   const value=newRegisteredVision();if(jsonBytes({...item.metadata,[key]:value})>=ROOM_LIMIT_BYTES)continue;
+   item.metadata[key]=value;count++;
+  }
+ });
+ return current()?count:0;
 }
 export async function writeRulesAmbient(mode:RulesAmbient,current:()=>boolean){
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return false;
@@ -47,7 +63,7 @@ export function playerVisionCards(items:Item[],self:string,system:VisionSystem){
   const stat=readEmbeddedStatToken(item);
   if(stat?.isHiddenFromPlayers)return [];
   const authorized=(stat?.conditions??[]).filter(c=>!!stat&&canViewerSeeCondition(stat,c,{role:"player",playerId:self})).map(c=>({id:c.id,conditionId:c.conditionId}));
-  return [playerVisionCard(item.id,item.name,readVision(item.metadata,system),authorized,system)];
+  const profile=parseVision(item.metadata[visionProfileKey(system)],system);return profile?[playerVisionCard(item.id,item.name,profile,authorized,system)]:[];
  }).sort((a,b)=>a.id.localeCompare(b.id));
 }
 export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean){

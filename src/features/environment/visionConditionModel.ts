@@ -31,5 +31,5 @@ export function nativeLightSignal(tokenId:string,items:readonly {type:string;vis
 }
 export function smokeVisionAdvice(profile:VisionProfile,conditions:readonly VisionConditionRef[],system:VisionSystem){
  const {effective,state}=effectiveVisionProfile(profile,conditions,system);
- return {mode:effective.blinded?"disable":effective.sense==="darkvision"||effective.sense==="greaterDarkvision"?"darkvision":effective.sense==="lowLight"?"lowLight":"normal",range:system==="DND5E"&&effective.sense==="darkvision"&&!effective.blinded?{value:effective.range,unit:effective.unit}:null,dazzled:state.dazzled} as const;
+ return {mode:effective.blinded||profile.enabled===false?"disable":effective.sense==="darkvision"||effective.sense==="greaterDarkvision"?"darkvision":effective.sense==="lowLight"?"lowLight":"normal",range:system==="DND5E"&&effective.sense==="darkvision"&&!effective.blinded&&profile.enabled!==false?{value:effective.range,unit:effective.unit}:null,dazzled:state.dazzled} as const;
 }

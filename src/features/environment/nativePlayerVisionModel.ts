@@ -28,7 +28,7 @@ export function nativePlayerGate(input:{enabled:boolean;role:string;state:Archit
 export function planPlayerSources(observers:readonly NativeObserver[],viewerId:string,system:VisionSystem,grid:RangeGridInfo,sharing:"individual"|"party"|"group"="individual",ambient:LightLevel="bright",magicalDarkness=false,emitters:readonly NativeEmitterPlan[]=[],sightLimit?:SightLimit):NativePlayerPlan[]{
  if(!validDpi(grid.dpi))return [];
  const plans:NativePlayerPlan[]=[];
- const own=observers.filter(o=>o.assignment?.playerId===viewerId&&o.visible&&!o.hidden&&o.configured);
+ const own=observers.filter(o=>o.assignment?.playerId===viewerId&&o.visible&&!o.hidden&&o.configured&&o.profile.enabled!==false);
  const groups=new Set(own.flatMap(o=>o.profile.shareGroup?[o.profile.shareGroup]:[]));
  for(const o of [...observers].sort((a,b)=>Number(b.assignment?.playerId===viewerId)-Number(a.assignment?.playerId===viewerId)||a.id.localeCompare(b.id))){
   const owner=o.assignment?.playerId;

@@ -311,3 +311,13 @@
 .env-catalog-chips button[aria-expanded=true]{outline:1px solid var(--tgm-obr-accent)}
 .env-catalog-command .core-ws-actions{flex-wrap:wrap}
 .environment-ws .env-preview-card button:focus-visible{outline:2px solid var(--tgm-obr-accent);outline-offset:-2px}
+
+/* Vision roster: responsive compact rows, no horizontal overflow. */
+.env-vision-roster{display:grid;gap:8px;min-width:0}
+.env-roster-row{display:grid;gap:8px}
+.env-roster-heading{display:flex;align-items:center;gap:8px;min-width:0}
+.env-roster-heading>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.env-roster-heading>svg{flex:none;color:var(--tgm-obr-accent)}
+.env-roster-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.env-roster-actions>button{flex:1 1 auto;min-width:0}
+.env-roster-actions>button:last-child[aria-label]{flex:0 0 auto}

@@ -5,18 +5,19 @@ import {elevationOf} from "./architectureElevationModel.ts";
 // darkness require a separate visibility mask, not a larger primary light.
 import {effectiveVisionProfile,type VisionConditionRef} from "./visionConditionModel.ts";
 import {unitToPixels,validDpi} from "../range/services/rangeUnits.ts";
-import type {VisionProfile} from "./visionProfileModel.ts";
+import {visionEnabled,type VisionProfile} from "./visionProfileModel.ts";
 import type {LightLevel,VisionSystem} from "./environmentModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 export type NativeObserver={id:string;visible:boolean;configured:boolean;assignment?:{playerId?:string};profile:VisionProfile;conditions:VisionConditionRef[];position:{x:number;y:number};rotation:number;hidden?:boolean};
 export type NativeSourcePlan={tokenId:string;position:{x:number;y:number};rotation:number;radius:number;angle:number;zIndex:number;lightType:"PRIMARY";render:"color"|"grey"};
-export type NativePlanReason="unassigned"|"hidden"|"unconfigured"|"blind"|"unknownLight"|"mixedLight"|"dark"|"range";
+export type NativePlanReason="unassigned"|"hidden"|"unconfigured"|"disabled"|"blind"|"unknownLight"|"mixedLight"|"dark"|"range";
 export type NativeObserverPlan={ok:true;source:NativeSourcePlan}|{ok:false;reason:NativePlanReason};
 export function planNativeObserver(input:{observer:NativeObserver;viewerId:string;system:VisionSystem;grid:RangeGridInfo;ambient:LightLevel|null;mixedLight:boolean;magicalDarkness?:boolean}):NativeObserverPlan{
  const {observer:o,viewerId,system,grid,ambient}=input;
  if(!viewerId||o.assignment?.playerId!==viewerId)return {ok:false,reason:"unassigned"};
  if(!o.visible||o.hidden)return {ok:false,reason:"hidden"};
  if(!o.configured)return {ok:false,reason:"unconfigured"};
+ if(!visionEnabled(o.profile))return {ok:false,reason:"disabled"};
  const {effective:p}=effectiveVisionProfile(o.profile,o.conditions,system);
  if(p.blinded)return {ok:false,reason:"blind"};
  if(input.mixedLight)return {ok:false,reason:"mixedLight"};

@@ -23,13 +23,13 @@ import {defaultSolarHours} from "../environment/solarModel";
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
 import "../environment/environmentWorkspace.css";
 import "../../shared/styles/coreWorkspace.css";
-const VIEWS=["scene","profiles","architecture","lights","advanced"] as const;
+const VIEWS=["profiles","scene","architecture","lights","advanced"] as const;
 type View=typeof VIEWS[number];
 const icons={scene:Map,profiles:Users,architecture:BrickWall,lights:Lightbulb,advanced:Settings};
 export default function VisionPage({obr}:{obr:ObrReadyState}){
  const {t,language}=useI18n(),tr=(key:string)=>t("vision.ui."+key);
  const {moduleStates,gameSystem}=useAppPreferences();
- const [chosen,setChosen]=useRememberedChoice<View>("vision/view-v2","scene",VIEWS);
+ const [chosen,setChosen]=useRememberedChoice<View>("vision/view-v3","profiles",VIEWS);
  const [gm,setGm]=useState(!obr.isAvailable),[roleKnown,setRoleKnown]=useState(!obr.isAvailable);
  const drafts=useEnvironmentDraftRegistry();
  const views:readonly View[]=gm?VIEWS:["profiles"];

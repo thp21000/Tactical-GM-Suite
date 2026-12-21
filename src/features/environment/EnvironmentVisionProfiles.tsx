@@ -6,7 +6,7 @@ import {EnvironmentDetectionPreview} from "./EnvironmentDetectionPreview";
 import {specialKinds,defaultSpecialSense,MAX_SPECIAL_SENSES,SENSE_PRECISIONS,type SpecialSense,type SpecialSenseKind} from "./specialSenseModel";
 import {elevationOf,VISION_ELEVATIONS} from "./architectureElevationModel";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
-import {Eye,Save,MousePointer2,Sun,Moon,EyeOff,Stars,UserRound} from "lucide-react";
+import {Eye,Save,MousePointer2,Sun,Moon,EyeOff,Stars,UserRound,Plus,Settings,Trash2,ArrowLeft} from "lucide-react";
 import {EnvironmentVisionComparison} from "./EnvironmentVisionComparison";
 import {EnvironmentConditionMonitor} from "./EnvironmentConditionMonitor";
 import {EnvironmentNativeVisionPilot} from "./EnvironmentNativeVisionPilot";
@@ -21,9 +21,9 @@ import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribe
 import type {VisionSystem} from "./environmentModel";
 import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visionConditionModel";
 import {planNativeObserver} from "./nativeVisionEngineModel";
-import {sensesFor,defaultVision,parseVision,diagnoseVision,diagnoseVisionOverview,rulesAmbientAt,type VisionProfile,type VisionField,type TemporaryVision} from "./visionProfileModel";
+import {sensesFor,defaultVision,newRegisteredVision,visionEnabled,parseVision,diagnoseVision,diagnoseVisionOverview,rulesAmbientAt,type VisionProfile,type VisionField,type TemporaryVision} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
-import {readVisionSnapshot,playerVisionCards,writeVisionProfile,type VisionSnapshot} from "./visionProfileService";
+import {readVisionSnapshot,playerVisionCards,writeVisionProfile,registerVisionTokens,type VisionSnapshot} from "./visionProfileService";
 import {playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "./playerVisionModel";
 import {parseVisionPreview,VISION_PREVIEW_KEY,PREVIEW_MAX_CELLS,PREVIEW_DEFAULT_CELLS} from "./visionPreviewModel";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
@@ -38,6 +38,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  const [status,setStatus]=useState(""),[busy,setBusy]=useState(false),[magic,setMagic]=useState(false),[seeInvisible,setSeeInvisible]=useState(false),[applyConcealment,setApplyConcealment]=useState(false);
  const [showOverview,setShowOverview]=useState(false),[ignoreZoneDarkness,setIgnoreZoneDarkness]=useState(false);
  const [playerFocus,setPlayerFocus]=useState("");
+ const [addId,setAddId]=useState("");
  const [previewToken,setPreviewToken]=useState(""),[previewSurface,setPreviewSurface]=useState(false),[previewCells,setPreviewCells]=useState<number|undefined>(undefined);
  const epoch=useRef(0),editing=useRef<{id:string;profile:VisionProfile}|null>(null),refreshRef=useRef<()=>void>(()=>{});
  const roleRef=useRef(gm);roleRef.current=gm;
@@ -96,26 +97,42 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  }catch{setStatus("error");}};
  // Focus never grants access; it is intersected with the current allowed cards on every render.
  useEffect(()=>{if(playerFocus&&snapshot&&!snapshot.gm&&!playerTokens.some(t=>t.id===playerFocus))setPlayerFocus("");},[playerFocus,snapshot,playerTokens]);
- const source=tokens.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
+ const registered=tokens.filter(x=>x.configured),available=tokens.filter(x=>!x.configured);
+ const source=registered.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
  const togglePreview=(id:string,surface=previewSurface,cells:number|null|undefined=previewCells)=>{if(!gm||!scene)return;try{if(id){localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id,...(surface?{surface:true}:{}),...(cells==null?{}:{cells})}));}else localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewToken(id);setPreviewSurface(!!id&&surface);setPreviewCells(id?cells??undefined:undefined);}catch{setStatus("error");}};
  const sourceEffects=source?effectiveVisionProfile(source.profile,source.conditions,system):null;
  const advice=source?smokeVisionAdvice(source.profile,source.conditions,system):null;
  const targetEffects=destination?visualConditions(system,destination.conditions):null;
  useEffect(()=>{setSeeInvisible(false);setApplyConcealment(false);setIgnoreZoneDarkness(false);},[observer,target]);
  useEffect(()=>{const expires=scene?.contextExpiresAt;if(!expires)return;const tick=setTimeout(()=>refreshRef.current(),Math.max(1,expires-Date.now()+15));return()=>clearTimeout(tick);},[scene?.contextExpiresAt]);
- const selectObserver=(id:string)=>{if(busy)return;if(draft&&editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)&&!window.confirm(t("environment.editor.discard")))return;setObserver(id);setEditorTab("profile");const item=tokens.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
- const chooseMap=async()=>{const generation=epoch.current,room=OBR.room.id;try{const selection=await OBR.player.getSelection();if(generation===epoch.current&&room===OBR.room.id&&selection?.length===1)selectObserver(selection[0]);}catch{setStatus("error");}};
+ const selectObserver=(id:string)=>{if(busy)return;if(draft&&editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)&&!window.confirm(t("environment.editor.discard")))return;setObserver(id);setEditorTab("profile");const item=registered.find(x=>x.id===id);setDraft(item?{...item.profile}:null);editing.current=item?{id,profile:item.profile}:null;setStatus("");};
+ const addTokens=async(fromMap:boolean)=>{
+  if(!gm||busy||!scene)return;
+  const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
+  setBusy(true);setStatus("");
+  try{const ids=fromMap?await OBR.player.getSelection():[addId];const count=await registerVisionTokens(ids??[],system,current);if(current()){setStatus(count?"rosterAdded":"rosterNothing");setAddId("");refreshRef.current();}}
+  catch{if(current())setStatus("error");}finally{setBusy(false);}
+ };
+ const changeRoster=async(item:typeof tokens[number],remove=false)=>{
+  if(!gm||busy||!item.configured)return;
+  if(remove&&!window.confirm(tr("rosterRemoveConfirm")))return;
+  const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
+  setBusy(true);setStatus("");
+  try{const next=remove?null:{...item.profile,enabled:!visionEnabled(item.profile)};const ok=await writeVisionProfile(item.id,system,item.profile,next,current,true);
+   if(current()){setStatus(ok?remove?"rosterRemoved":"saved":"error");if(ok){if(previewToken===item.id)togglePreview("");if(observer===item.id){if(remove){setObserver("");setDraft(null);editing.current=null;}else{const value=parseVision(next,system)!;setDraft(value);editing.current={id:item.id,profile:value};}}refreshRef.current();}}}
+  catch{if(current())setStatus("error");}finally{setBusy(false);}
+ };
  const save=async(reset=false)=>{
   if(!gm||busy||!source||!draft||editing.current?.id!==source.id)return;
-  const expected=editing.current.profile,valid=reset?null:parseVision(draft,system);
+  const expected=editing.current.profile,valid=reset?parseVision({...newRegisteredVision(),enabled:expected.enabled},system):parseVision(draft,system);
   if(!reset&&!valid){setStatus("error");return;}
   const generation=epoch.current,room=OBR.room.id,current=()=>roleRef.current&&generation===epoch.current&&room===OBR.room.id;
   setBusy(true);setStatus("");
-  try{const ok=await writeVisionProfile(source.id,system,expected,valid,current);if(current()){setStatus(ok?"saved":"error");if(ok){const value=valid??defaultVision();setDraft(value);editing.current={id:source.id,profile:value};refreshRef.current();}}}
+  try{const ok=await writeVisionProfile(source.id,system,expected,valid,current,true);if(current()){setStatus(ok?"saved":"error");if(ok){const value=valid??defaultVision();setDraft(value);editing.current={id:source.id,profile:value};refreshRef.current();}}}
   catch{if(current())setStatus("error");}finally{setBusy(false);}
  };
- const diagnosis=scene&&source&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,target:destination.position,magicalDarkness:magic,ignoreZoneDarkness,observerConditions:source.conditions,targetConditions:destination.conditions,seeInvisible,applyConcealment,...scene}):null;
- const overview=useMemo(()=>gm&&editorTab==="perception"&&showOverview&&scene&&source&&source.visible?diagnoseVisionOverview({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,magicalDarkness:false,observerConditions:source.conditions,...scene},source.id,tokens):null,[gm,editorTab,showOverview,scene,source,system,tokens]);
+ const diagnosis=scene&&source&&visionEnabled(source.profile)&&destination&&source.id!==destination.id?diagnoseVision({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,target:destination.position,magicalDarkness:magic,ignoreZoneDarkness,observerConditions:source.conditions,targetConditions:destination.conditions,seeInvisible,applyConcealment,...scene}):null;
+ const overview=useMemo(()=>gm&&editorTab==="perception"&&showOverview&&scene&&source&&source.visible&&visionEnabled(source.profile)?diagnoseVisionOverview({system,profile:source.profile,observer:source.position,observerRotation:source.rotation,magicalDarkness:false,observerConditions:source.conditions,...scene},source.id,tokens):null,[gm,editorTab,showOverview,scene,source,system,tokens]);
  const light=(value:string|null)=>value===null?tr("unknown"):t("environment.light."+value);
  const feet=diagnosis&&Number.isFinite(diagnosis.distance)&&scene&&scene.grid.dpi>0?convertGridToFeet(diagnosis.distance/scene.grid.dpi,parseGridScale(scene.grid.rawScale)):undefined;
  const patch=(p:Partial<VisionProfile>)=>setDraft(old=>old?{...old,...p}:null);
@@ -127,7 +144,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
  useEnvironmentDraft(gm&&(!!draft&&!!editing.current&&JSON.stringify(draft)!==JSON.stringify(editing.current.profile)),busy);
  return <section className="core-ws-surface core-ws-section">
   <h2><Eye size={16} aria-hidden="true"/>{tr("title")}</h2>
-  <EnvironmentDetectionTransport key={String(gm)+"/"+system} obr={obr} gm={gm} system={system} characters={gm?[]:playerTokens}/>
+  {!gm&&<EnvironmentDetectionTransport key={String(gm)+"/"+system} obr={obr} gm={gm} system={system} characters={playerTokens.filter(x=>visionEnabled(x.profile))}/>}
   {!gm?<><p>{tr("own")}</p>{!snapshot?<p role="status">{t("environment.loading")}</p>:!playerTokens.length?<p>{tr("noOwn")}</p>:<>
    <div className="env-item"><strong>{tr("playerSummary")} ({playerSummary.total})</strong><dl>
     <dt>{tr("knownBlind")}</dt><dd>{playerSummary.blind}</dd>
@@ -143,7 +160,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     <dt>{tr("effectiveSense")}</dt><dd>{t("environment.sense."+token.profile.sense)}{system==="DND5E"&&token.profile.sense==="darkvision"?" · "+token.profile.range+" "+t("environment.lights."+token.profile.unit):""}</dd>
     {token.profile.field&&<><dt>{tr("fieldTitle")}</dt><dd>{token.profile.field.angle}° · {token.profile.field.limit?token.profile.field.limit.value+" "+t("environment.lights."+token.profile.field.limit.unit):tr("fieldUnlimited")}</dd></>}
     <dt>{t("environment.architecture.observerElevation")}</dt><dd>{elevationOf(token.profile)}</dd>
-    <dt>{tr("knownState")}</dt><dd>{tr(known.effective.blinded?"knownBlind":known.state.dazzled?"knownDazzled":"knownNoPenalty")}</dd>
+    <dt>{tr("knownState")}</dt><dd>{tr(!visionEnabled(token.profile)?"rosterOff":known.effective.blinded?"knownBlind":known.state.dazzled?"knownDazzled":"knownNoPenalty")}</dd>
     {token.profile.specialSenses?.length? <><dt>{t("vision.special.title")}</dt><dd>{token.profile.specialSenses.map(s=>(s.name??t("vision.special.kind."+s.kind))+" · "+s.range+" "+t("environment.lights."+s.unit)).join(", ")}</dd></>:null}
     <dt>{tr("statEffects")}</dt><dd>{conditionLabels(known.state.ids)}</dd>
     <dt>{tr("nativeSignal")}</dt><dd>{tr("native."+token.nativeSignal)}</dd>
@@ -151,14 +168,25 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
   })}<p className="core-ws-muted">{tr("playerFocusHelp")}</p></>}<p className="core-ws-muted">{tr("playerNativeHelp")}</p></>:<>
    <p>{tr("help")}</p>
    {!scene?<p>{t("environment.render.noScene")}</p>:<>
-    <div className="env-item env-observer-picker"><label>{tr("observer")} <select disabled={busy} value={source?.id??""} onChange={e=>selectObserver(e.target.value)}><option value="">{tr("choose")}</option>{tokens.map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
-    <button type="button" disabled={busy} onClick={()=>void chooseMap()}><MousePointer2 size={14}/>{tr("selected")}</button></div>
+    {!source&&<div className="env-vision-roster">
+     <div className="env-item"><strong>{tr("rosterTitle")} ({registered.length})</strong><small>{tr("rosterCount")} : {registered.filter(x=>visionEnabled(x.profile)).length}/{registered.length}</small>
+      <label>{tr("rosterAdd")} <select disabled={busy} value={available.some(x=>x.id===addId)?addId:""} onChange={e=>setAddId(e.target.value)}><option value="">{tr("choose")}</option>{available.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+      <div className="env-roster-actions"><button type="button" className="env-primary" disabled={busy||!available.some(x=>x.id===addId)} onClick={()=>void addTokens(false)}><Plus size={15}/>{tr("rosterAdd")}</button><button type="button" disabled={busy} onClick={()=>void addTokens(true)}><MousePointer2 size={15}/>{tr("rosterAddSelection")}</button></div>
+      {!registered.length&&<p>{tr("rosterEmpty")}</p>}
+     </div>
+     {registered.map(item=><div key={item.id} className="env-item env-roster-row"><div className="env-roster-heading"><UserRound size={20}/><div><strong>{item.name}</strong><small>{t("environment.sense."+item.profile.sense)} · {item.assignment?.playerName??tr("rosterUnassigned")}{!item.visible||item.hidden?" · "+tr("rosterMasked"):""}</small></div></div>
+      <div className="env-roster-actions"><button type="button" aria-pressed={visionEnabled(item.profile)} disabled={busy} className={visionEnabled(item.profile)?"env-primary":""} onClick={()=>void changeRoster(item)}>{visionEnabled(item.profile)?<Eye size={16}/>:<EyeOff size={16}/>} {tr(visionEnabled(item.profile)?"rosterOn":"rosterOff")}</button><button type="button" disabled={busy} onClick={()=>selectObserver(item.id)}><Settings size={15}/>{tr("rosterSettings")}</button><button type="button" disabled={busy} title={tr("rosterRemove")} aria-label={tr("rosterRemove")+" "+item.name} onClick={()=>void changeRoster(item,true)}><Trash2 size={15}/></button></div>
+     </div>)}
+     <small>{tr("rosterHelp")}</small>
+    </div>}
     {previewToken&&<div className="env-item"><p role="status">{tr("previewRequested")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><label><input type="checkbox" checked={previewSurface} onChange={e=>togglePreview(previewToken,e.target.checked)}/> {tr("previewSurface")}</label><label>{t("environment.comparison.previewRadius")} <select value={previewCells??""} onChange={e=>{const cells=e.target.value?Number(e.target.value):null;togglePreview(previewToken,previewSurface,cells);}}><option value="">{t("environment.comparison.autoRadius")}</option>{[3,6,9,PREVIEW_DEFAULT_CELLS,18,24,PREVIEW_MAX_CELLS].map(n=><option key={n} value={n}>{n} {t("environment.lights.grid")}</option>)}</select></label><small>{t("environment.comparison.previewRadiusHelp")}</small><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
     {source&&draft&&<>
+     <button type="button" disabled={busy} onClick={()=>selectObserver("")}><ArrowLeft size={15}/>{tr("rosterBack")}</button>
      <div className="env-character-card"><UserRound size={25} aria-hidden="true"/><div><strong>{source.name}</strong><small>{sourceEffects?t("environment.sense."+sourceEffects.effective.sense):t("environment.sense."+source.profile.sense)}</small></div></div>
+     <small>{tr(visionEnabled(source.profile)?"rosterOn":"rosterOff")}</small>
      <EditorTabs items={VISION_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
      <EditorGroup show={editorTab==="profile"}>
-     <button type="button" disabled={busy||!source.visible} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
+     <button type="button" disabled={busy||!source.visible||!visionEnabled(source.profile)} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
      <EnvironmentDisclosure label={tr("previewLegend")}><p>{tr("previewHelp")}</p><p>{tr("previewColors")}</p><p>{tr("previewSurfaceHelp")}</p><p>{tr("previewSurfaceColors")}</p></EnvironmentDisclosure>
      {!source.configured&&<small>{tr("default")}</small>}
      <strong>{t("environment.sense")}</strong>
@@ -211,13 +239,13 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      </EditorGroup>
      <EditorGroup show={editorTab==="integration"}>
      <p>{t("environment.smokeReview.integrationHint")}</p>
-    <EnvironmentDisclosure label={t("environment.conditionSync.title")}><EnvironmentConditionMonitor tokens={tokens} system={system} onSelect={id=>selectObserver(id)}/></EnvironmentDisclosure>
+    <EnvironmentDisclosure label={t("environment.conditionSync.title")}><EnvironmentConditionMonitor tokens={registered} system={system} onSelect={id=>selectObserver(id)}/></EnvironmentDisclosure>
     <EnvironmentDisclosure label={t("environment.nativeEngine.title")}><p>{t("environment.nativeEngine.help")}</p>{!nativePlans.length?<small>{t("environment.nativeEngine.noObservers")}</small>:nativePlans.map(({token,plan})=><p key={token.id}><strong>{token.name}</strong> · {plan.ok?`${Math.round(plan.source.radius/scene.grid.dpi*100)/100} ${t("environment.lights.grid")} · ${plan.source.angle}° · ${t("environment.architecture.observerElevation")} ${plan.source.zIndex} · ${t("environment.nativeEngine."+plan.source.render)}`:t("environment.nativeEngine."+plan.reason)}</p>)}</EnvironmentDisclosure>
     <EnvironmentDisclosure label={t("environment.smokeReview.open")}>
-     <EnvironmentSmokeReview tokens={tokens} system={system} grid={scene.grid} fog={compatibility?.fog??null} protectedMode={compatibility?.protected??true} selected={source?.id??""} onSelect={id=>{selectObserver(id);}}/>
+     <EnvironmentSmokeReview tokens={registered} system={system} grid={scene.grid} fog={compatibility?.fog??null} protectedMode={compatibility?.protected??true} selected={source?.id??""} onSelect={id=>{selectObserver(id);}}/>
     </EnvironmentDisclosure>
 
-     {editorTab==="integration"&&<EnvironmentNativeVisionPilot token={source.id} visible={source.visible}/>}
+     {editorTab==="integration"&&<EnvironmentNativeVisionPilot token={source.id} visible={source.visible&&visionEnabled(source.profile)}/>}
      <EnvironmentDisclosure label={tr("smokeTitle")}>
       <p>{tr("smokeHelp")}</p>
       {compatibility&&<div className="env-item"><strong>{tr("compatStatus")}</strong><dl><dt>{tr("compatProtection")}</dt><dd>{tr(compatibility.protected?"compatProtected":"compatStandard")}</dd><dt>{tr("compatWalls")}</dt><dd>{compatibility.wallsKnown?compatibility.walls??tr("unknown"):tr("unknown")}</dd><dt>{tr("compatLights")}</dt><dd>{compatibility.lights??tr("unknown")}</dd><dt>{tr("compatFog")}</dt><dd>{tr(compatibility.fog===null?"unknown":compatibility.fog?"compatDetected":"compatNotDetected")}</dd></dl><p>{tr("compatCaution")}</p></div>}
@@ -230,9 +258,10 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
       <a href="https://extensions.owlbear.rodeo/smoke" target="_blank" rel="noreferrer">{tr("smokeDocs")}</a>
      </EnvironmentDisclosure>
      </EditorGroup>
-     <EditorGroup show={editorTab==="perception"}>
+     {editorTab==="perception"&&!visionEnabled(source.profile)&&<p>{tr("rosterDisabledHelp")}</p>}
+     <EditorGroup show={editorTab==="perception"&&visionEnabled(source.profile)}>
      <p>{t("environment.editor.savedPerception")}</p>
-     <button type="button" disabled={busy||!source.visible} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
+     <button type="button" disabled={busy||!source.visible||!visionEnabled(source.profile)} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
      <h3 className="env-subheading">{tr("overviewTitle")}</h3>
      <label><input type="checkbox" checked={showOverview} onChange={e=>setShowOverview(e.target.checked)}/> {tr("overviewToggle")}</label>
      {showOverview&&<p className="core-ws-muted">{tr("overviewHelp")}</p>}
@@ -243,7 +272,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
      <EnvironmentDetectionPreview key={source.id+"/"+(source.assignment?.playerId??"")} recipient={source.assignment} gridDpi={scene.grid.dpi} observerId={source.id} targets={tokens} records={detection} ready={ledger.ready} busy={ledger.busy} error={ledger.error} onClear={()=>void ledger.clearScene()}/>
      <h3 className="env-subheading">{t("environment.ui.diagnosis")}</h3>
      <label>{tr("target")} <select value={destination?.id===source.id?"":destination?.id??""} onChange={e=>setTarget(e.target.value)}><option value="">{tr("choose")}</option>{tokens.filter(x=>x.id!==source.id).map(x=><option key={x.id} value={x.id}>{x.name}{x.visible?"":" (MJ)"}</option>)}</select></label>
-     {editorTab==="perception"&&destination?.visible&&destination.id!==source.id&&<EnvironmentVisionComparison key={destination.id} system={system} scene={scene} target={destination} observers={tokens} detection={detection}/>}
+     {editorTab==="perception"&&destination?.visible&&destination.id!==source.id&&<EnvironmentVisionComparison key={destination.id} system={system} scene={scene} target={destination} observers={registered.filter(x=>visionEnabled(x.profile))} detection={detection}/>}
      {targetEffects&&<p>{tr("conditionsTarget")} : {conditionLabels(targetEffects.ids)}</p>}
      {targetEffects?.invisible&&<label><input type="checkbox" checked={seeInvisible} onChange={e=>setSeeInvisible(e.target.checked)}/> {tr("seeInvisible")}</label>}
      {system==="PF2E"&&targetEffects?.concealed&&<label><input type="checkbox" checked={applyConcealment} onChange={e=>setApplyConcealment(e.target.checked)}/> {tr("relative")}</label>}
@@ -270,6 +299,7 @@ export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:
     </div>}
    </>}
   </>}
+  {gm&&<EnvironmentDetectionTransport key={String(gm)+"/"+system} obr={obr} gm={gm} system={system} characters={[]}/>}
   {status&&<p role="status">{tr(status)}</p>}<p className="core-ws-muted">{tr("note")} {tr("public")}</p>
  </section>;
 }

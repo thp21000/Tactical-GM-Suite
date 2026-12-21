@@ -2,6 +2,7 @@ import OBR,{isImage,type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
+import {hasActiveVision} from "./visionProfileModel";
 import {readGameSystem} from "../../core/preferences/roomGameSystem";
 import {detectionScope,loadDetection} from "./detectionStorage";
 import {parseDetectionArt} from "./detectionArtModel";
@@ -18,20 +19,20 @@ export async function validateRequest(request:DetectionRequest,sender:string,cur
  const c=request.context,identity=await transportIdentity(c,"GM",current);
  const [party,items]=await Promise.all([OBR.party.getPlayers(),OBR.scene.items.getItems([c.observer])]);
  const item=items.find(i=>i.id===c.observer),player=party.find(p=>p.connectionId===sender);
- if(!authorizeDetectionRequest(c,sender,OBR.room.id,identity.connection,party,item&&readTokenPlayerAssignment(item)?.playerId,eligible(item))||!player||!item||!current())throw Error("transportUnauthorized");
+ if(!authorizeDetectionRequest(c,sender,OBR.room.id,identity.connection,party,item&&readTokenPlayerAssignment(item)?.playerId,eligible(item)&&hasActiveVision(item.metadata,c.system))||!player||!item||!current())throw Error("transportUnauthorized");
  return {playerId:player.id,playerName:player.name,observerName:item.name};
 }
 export async function validateResponse(c:DetectionContext,sender:string,current:()=>boolean){
  const identity=await transportIdentity(c,"PLAYER",current);
  const [party,items]=await Promise.all([OBR.party.getPlayers(),OBR.scene.items.getItems([c.observer])]);
  const item=items.find(i=>i.id===c.observer);
- if(!authorizeDetectionResponse(c,sender,OBR.room.id,identity.connection,party,eligible(item)&&readTokenPlayerAssignment(item)?.playerId===identity.self)||!current())throw Error("transportUnauthorized");
+ if(!authorizeDetectionResponse(c,sender,OBR.room.id,identity.connection,party,eligible(item)&&hasActiveVision(item.metadata,c.system)&&readTokenPlayerAssignment(item)?.playerId===identity.self)||!current())throw Error("transportUnauthorized");
 }
 async function readBriefInputs(c:DetectionContext,current:()=>boolean){
  const scope=await detectionScope(c.system,current);
  const [items,dpi,records]=await Promise.all([OBR.scene.items.getItems(),OBR.scene.grid.getDpi(),loadDetection(scope,current)]);
  const observer=items.find(i=>i.id===c.observer);
- if(!eligible(observer)||!current())throw Error("transportObserver");
+ if(!eligible(observer)||!hasActiveVision(observer.metadata,c.system)||!current())throw Error("transportObserver");
  const targets=items.filter(isSupportedTacticalTokenItem).map(i=>({id:i.id,name:i.name,position:i.position,visible:i.visible,hidden:readEmbeddedStatToken(i)?.isHiddenFromPlayers===true}));
  return {records,targets,observer,dpi,items};
 }

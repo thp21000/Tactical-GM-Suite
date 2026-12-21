@@ -13,15 +13,20 @@ export const VISION_AMBIENT_KEY="fr.quentin.tactical-gm-suite/environment/rulesA
 export const visionProfileKey=(system:VisionSystem)=>"fr.quentin.tactical-gm-suite/environment/vision/"+system;
 export type TemporaryVision={sense:VisionSense;range:number;unit:LightUnit;conditionInstanceId?:string};
 export type VisionField={angle:number;offset:number;limit?:{value:number;unit:LightUnit}};
-export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;elevation?:number;shareGroup?:number;field?:VisionField;temporary?:TemporaryVision;specialSenses?:SpecialSense[]};
+export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;enabled?:boolean;elevation?:number;shareGroup?:number;field?:VisionField;temporary?:TemporaryVision;specialSenses?:SpecialSense[]};
 export type RulesAmbient="auto"|LightLevel;
 export const sensesFor=(system:VisionSystem):VisionSense[]=>system==="PF2E"?["normal","lowLight","darkvision","greaterDarkvision"]:system==="DND5E"?["normal","darkvision"]:["normal"];
 export const defaultVision=():VisionProfile=>({v:1,sense:"normal",range:60,unit:"feet",blinded:false});
+// Existing profiles stay enabled unless explicitly disabled.
+export const visionEnabled=(profile:VisionProfile)=>profile.enabled!==false;
+export const newRegisteredVision=():VisionProfile=>({...defaultVision(),field:{angle:360,offset:0,limit:{value:12,unit:"grid"}}});
 export function parseVision(value:unknown,system:VisionSystem):VisionProfile|null{
  if(!value||typeof value!=="object"||Array.isArray(value))return null;
  const x=value as Record<string,unknown>;
  if(x.v!==1||typeof x.sense!=="string"||!sensesFor(system).includes(x.sense as VisionSense)||typeof x.range!=="number"||!Number.isFinite(x.range)||x.range<0||x.range>5000||typeof x.unit!=="string"||!["grid","feet","meters"].includes(x.unit)||typeof x.blinded!=="boolean")return null;
  const profile:VisionProfile={v:1,sense:x.sense as VisionSense,range:Math.round(x.range*100)/100,unit:x.unit as LightUnit,blinded:x.blinded};
+ if(x.enabled!==undefined&&typeof x.enabled!=="boolean")return null;
+ if(x.enabled===false)profile.enabled=false;
  if(x.elevation!==undefined&&!validVisionElevation(x.elevation))return null;
  if(validVisionElevation(x.elevation)&&x.elevation>0)profile.elevation=x.elevation;
  if(x.shareGroup!==undefined){if(typeof x.shareGroup!=="number"||!Number.isInteger(x.shareGroup)||x.shareGroup<1||x.shareGroup>8)return null;profile.shareGroup=x.shareGroup;}
@@ -48,6 +53,7 @@ export function parseVision(value:unknown,system:VisionSystem):VisionProfile|nul
  return profile;
 }
 export function readVision(meta:Record<string,unknown>,system:VisionSystem){return parseVision(meta[visionProfileKey(system)],system)??defaultVision();}
+export function hasActiveVision(meta:Record<string,unknown>,system:VisionSystem){const p=parseVision(meta[visionProfileKey(system)],system);return !!p&&visionEnabled(p);}
 export function parseAmbient(value:unknown):RulesAmbient{return value==="bright"||value==="dim"||value==="dark"?value:"auto";}
 export function uniformRulesAmbient(mode:RulesAmbient,solar:SolarScene):LightLevel|null{
  return mode==="auto"?solarRulesLight(solar):mode;
@@ -104,11 +110,11 @@ export function diagnoseVision(input:{system:VisionSystem;profile:VisionProfile;
  const range=ranged?unitToPixels(profile.range,profile.unit,grid):0;
  const rangeUnknown=!magicalDarkness&&!pathBlocked&&ranged&&range===undefined&&effective!=="bright";
  let result:VisionResult|null=null;
- if(profile.blinded||blocked===true||pathBlocked||field==="outsideAngle"||field==="outsideRange")result={visibility:"blocked",render:"uncolored"};
+ if(!visionEnabled(profile)||profile.blinded||blocked===true||pathBlocked||field==="outsideAngle"||field==="outsideRange")result={visibility:"blocked",render:"uncolored"};
  else if(field==="open"&&Number.isFinite(distance)&&blocked!==null&&(magicalDarkness||effective!==null&&!rangeUnknown))result=evaluateVision({system,sense:profile.sense,light:effective??"dark",distance,range:range??0,blocked,blinded:profile.blinded,magicalDarkness});
  result=applyVisualConditions(result,system,source.state,targetState,{seeInvisible:input.seeInvisible,applyConcealment:input.applyConcealment});
  result=applySceneObscurement(result,system,input.sceneConcealment===true);
- const specialSenses=assessSpecialSenses(profile.specialSenses??[],{conditions:input.observerConditions??[],blinded:profile.blinded,distance,grid,blocked,field,visualLimit:sightLimited});
+ const specialSenses=assessSpecialSenses(visionEnabled(profile)?profile.specialSenses??[]:[],{conditions:input.observerConditions??[],blinded:profile.blinded,distance,grid,blocked,field,visualLimit:sightLimited});
  const weather=input.weather?[...new Set([...weatherObscurersAt(input.weather,zones,observer),...weatherObscurersAt(input.weather,zones,target)])]:[];
  return {distance,ambient,artificial,effective,blocked,result,skipped,rangeUnknown,field,darkness,...(specialSenses.length?{specialSenses}:{}),...(weather.length?{weather}:{}),...(sightLimited?{sightLimited:true as const}:{}),...(input.sceneConcealment?{sceneConcealment:true as const}:{})};
 }
