@@ -5287,5 +5287,10 @@
   "environment.profiles.rosterFilter.enabled": "Enabled",
   "environment.profiles.rosterFilter.disabled": "Disabled",
   "environment.profiles.rosterNoMatch": "No matching tokens.",
-  "environment.profiles.rosterInformation": "Information and player access"
+  "environment.profiles.rosterInformation": "Information and player access",
+  "environment.architecture.relocationSelect": "GM teleport — select tokens (15 s)",
+  "environment.architecture.relocationDestination": "GM teleport — move here",
+  "environment.architecture.relocationSelected": "Selection stored for 15 s. Right-click the destination token, then Move here.",
+  "environment.architecture.relocationUnavailable": "Cannot teleport: selection expired, scene changed or position changed.",
+  "environment.architecture.relocationRequested": "Direct movement requested. Other tokens' collisions remain enabled."
 }

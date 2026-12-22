@@ -37,7 +37,7 @@ export function reconcileCollisionMoves(previous:ReadonlyMap<string,WallPoint>,t
 // to the last observed position and consumed by the first distinct move.
 export const SPECIAL_MOVE_TTL_MS=15000;
 export const MAX_SPECIAL_MOVES=16;
-export type SpecialMoveGrant={origin:WallPoint;expires:number};
+export type SpecialMoveGrant={origin:WallPoint;expires:number;destination?:WallPoint};
 export function grantSpecialMoves(existing:ReadonlyMap<string,SpecialMoveGrant>,tokens:readonly CollisionToken[],now=Date.now()){
  const grants=new Map([...existing].filter(([,g])=>g.expires>now));
  let count=0;
@@ -53,7 +53,24 @@ export function consumeSpecialMoves(existing:ReadonlyMap<string,SpecialMoveGrant
   const g=existing.get(t.id),from=previous.get(t.id);
   if(!g||g.expires<=now||!from||!sameCollisionPoint(g.origin,from)||![t.position.x,t.position.y].every(Number.isFinite))continue;
   if(sameCollisionPoint(from,t.position))grants.set(t.id,g);
-  else allowed.add(t.id);
+  else if(!g.destination||sameCollisionPoint(g.destination,t.position))allowed.add(t.id);
  }
  return {grants,allowed};
+}
+
+// Explicit GM relocation: preserve the relative arrangement of the selection.
+// No inference from distance, portal names or unverified third-party metadata.
+export type TargetedMove={id:string;origin:WallPoint;destination:WallPoint};
+export function planTargetedMoves(tokens:readonly CollisionToken[],destination:WallPoint):TargetedMove[]{
+ if(!tokens.length||tokens.length>MAX_SPECIAL_MOVES||new Set(tokens.map(t=>t.id)).size!==tokens.length||![destination.x,destination.y].every(Number.isFinite))return [];
+ const anchor=tokens[0].position;
+ const moves=tokens.map(t=>({id:t.id,origin:{...t.position},destination:{x:destination.x+(t.position.x-anchor.x),y:destination.y+(t.position.y-anchor.y)}}));
+ return moves.every(m=>[m.origin.x,m.origin.y,m.destination.x,m.destination.y].every(Number.isFinite))?moves:[];
+}
+export function grantTargetedMoves(existing:ReadonlyMap<string,SpecialMoveGrant>,moves:readonly TargetedMove[],now=Date.now()){
+ const grants=new Map([...existing].filter(([,g])=>g.expires>now));
+ if(!moves.length||moves.length>MAX_SPECIAL_MOVES||new Set(moves.map(m=>m.id)).size!==moves.length||moves.some(m=>![m.origin.x,m.origin.y,m.destination.x,m.destination.y].every(Number.isFinite)))return null;
+ if(new Set([...grants.keys(),...moves.map(m=>m.id)]).size>MAX_SPECIAL_MOVES)return null;
+ for(const m of moves)grants.set(m.id,{origin:{...m.origin},destination:{...m.destination},expires:now+SPECIAL_MOVE_TTL_MS});
+ return grants;
 }

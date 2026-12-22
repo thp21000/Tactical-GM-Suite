@@ -4589,3 +4589,24 @@ test("vision interface shows only meaningful scene actions and filters roster wi
  assert.equal(visionSceneAction(scene,true,"provider"),"repair");
  assert.equal(visionSceneAction(null,null,undefined),"none");
 });
+
+import {planTargetedMoves,grantTargetedMoves} from "../src/features/environment/architectureCollisionModel.ts";
+test("explicit GM relocation preserves formation and permits only its exact destination",()=>{
+ const a={id:"a",position:{x:-100,y:0},elevation:0},b={id:"b",position:{x:-100,y:50},elevation:0};
+ const prior=new Map([["a",a.position],["b",b.position]]);
+ const moves=planTargetedMoves([a,b],{x:100,y:20});
+ assert.deepEqual(moves.map(m=>m.destination),[{x:100,y:20},{x:100,y:70}]);
+ const grants=grantTargetedMoves(new Map(),moves,1000);
+ const moved=[{...a,position:moves[0].destination},{...b,position:moves[1].destination}];
+ const exact=consumeSpecialMoves(grants,prior,moved,1001);
+ assert.deepEqual([...exact.allowed],["a","b"]);assert.equal(exact.grants.size,0);
+ const wrong=consumeSpecialMoves(grants,prior,[{...a,position:{x:101,y:20}},b],1001);
+ assert.equal(wrong.allowed.size,0);assert.equal(wrong.grants.has("a"),false);assert.equal(wrong.grants.has("b"),true);
+ assert.equal(consumeSpecialMoves(grants,prior,moved,1000+SPECIAL_MOVE_TTL_MS).allowed.size,0);
+ const wall={a:{x:0,y:-100},b:{x:0,y:100},elevation:0};
+ assert.equal(reconcileCollisionMoves(prior,moved,[wall],exact.allowed).corrections.length,0);
+ assert.equal(reconcileCollisionMoves(prior,moved,[wall],wrong.allowed).corrections.length,2);
+ assert.deepEqual(planTargetedMoves([a,a],{x:100,y:20}),[]);
+ assert.deepEqual(planTargetedMoves([a],{x:NaN,y:20}),[]);
+ assert.equal(grantTargetedMoves(new Map(),[],1000),null);
+});

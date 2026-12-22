@@ -5287,5 +5287,10 @@
   "environment.profiles.rosterFilter.enabled": "Actifs",
   "environment.profiles.rosterFilter.disabled": "Désactivés",
   "environment.profiles.rosterNoMatch": "Aucun token correspondant.",
-  "environment.profiles.rosterInformation": "Informations et accès des joueurs"
+  "environment.profiles.rosterInformation": "Informations et accès des joueurs",
+  "environment.architecture.relocationSelect": "Téléportation MJ — sélectionner les tokens (15 s)",
+  "environment.architecture.relocationDestination": "Téléportation MJ — déplacer ici",
+  "environment.architecture.relocationSelected": "Sélection mémorisée pendant 15 s. Clic droit sur le token de destination, puis Déplacer ici.",
+  "environment.architecture.relocationUnavailable": "Téléportation impossible : sélection expirée, scène changée ou position modifiée.",
+  "environment.architecture.relocationRequested": "Déplacement direct demandé. Les collisions des autres tokens restent actives."
 }
