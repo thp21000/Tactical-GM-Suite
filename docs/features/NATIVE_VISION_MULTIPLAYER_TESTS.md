@@ -21,3 +21,28 @@ Status: not executed in a real Owlbear room. Use a disposable scene, no confiden
 | Invalid/oversize payload or unsupported image | Fail safely, no partial projection; symbolic fallback available. |
 
 Release gate: all cases pass on two independent clients; check real rendering and SDK sender identity, local scene privacy, cache behavior and cleanup after reload. Until then keep experimental opt-in/manual approval and use test-only assets. Full per-viewer hiding of already-visible shared tokens is not implemented. Do not equate encryption or successful CI with a multiplayer security guarantee.
+
+
+## Native rendering, collisions and performance — additional release gates (0.6.147)
+
+All rows below remain **NOT RUN** in a live room. Use the same GM + two player accounts, a disposable scene, and an independent tab. Record actual behavior rather than inferring it from a successful build.
+
+| Scenario | Expected | Status |
+| --- | --- | --- |
+| First enabled token, no existing fog | Auto-start fills fog, local source created; GM Fog Preview shows visibility | Not run |
+| Move and rotate observer in uniform light | Source follows during drag, no repeated recreation | Not run |
+| GM and player cross closed wall/door | Native collision or centre-sweep correction; no lasting illegal position | Not run |
+| Window, open door, passable wall, upper elevation | Window blocks movement only; open door passes; passable wall blocks sight only; elevation respected | Not run |
+| Collision write fails while token moves again | Fresh retry preserves safe origin, does not overwrite newer valid position | Not run |
+| Scene or role changes during in-flight render | Old local sources discarded, no stale render/correction applied | Not run |
+| Assignment revoked while player moves | Old observer source removed, unauthorized observer never planned | Not run |
+| 32 eligible observers in uniform light | Up to 32 sources, profile ranges and weather cap respected | Not run |
+| 16 observers, complex lighting, both patch budgets full | Fair distribution, no unverified reveal, appearance shader compiles | Not run |
+| Door changes while fixed patches exist | Old disks removed before incompatible walls replaced; no persistent light leak | Not run |
+| Magical darkness, mixed zones, bright/dim boundaries | Ordinary vision does not cross blocker; conservative under-reveal noted | Not run |
+| Same-scene GM relocation | Exact target grant only, relative formation retained, other collisions unchanged | Not run |
+| Portals same-scene and cross-scene transfer | Record third-party behavior; no claimed automatic bypass | Not run |
+| Smoke legacy metadata / actual foreign objects | Legacy keys alone allowed, real conflict stops native rendering, no foreign deletion | Not run |
+| Pause, disable, F5, reconnect | Owned sources/effects cleaned or reconciled; no orphaned items | Not run |
+
+For latency, record video at a known frame rate and count frames between observable token motion and corresponding fog update; report median and worst observed delay from at least 10 moves in each simple/complex scene. Record GPU/browser, number of walls, observers and emitters. Do not equate render queue delay with measured frame latency.

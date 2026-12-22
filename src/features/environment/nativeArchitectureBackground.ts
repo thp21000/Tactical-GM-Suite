@@ -12,7 +12,7 @@ let initialized=false;
 export function setupNativeArchitectureBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
-  let epoch=0,metaSeen="",sharedSeen="",localSeen="",identity="",statusSeen="";
+  let epoch=0,metaSeen="",sharedSeen="",localSeen="",identity="",statusSeen="",sceneAvailable=true;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
   const publish=(status:NativeArchitectureStatus,count=0)=>{
    const value=JSON.stringify({room:OBR.room.id,status,count});
@@ -27,7 +27,7 @@ export function setupNativeArchitectureBackground(){
    if(ids.length&&current())await OBR.scene.local.deleteItems(ids);
   };
   const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
-   const scene=epoch,room=OBR.room.id,same=()=>scene===epoch&&room===OBR.room.id,current=()=>valid()&&same();
+   const scene=epoch,room=OBR.room.id,same=()=>sceneAvailable&&scene===epoch&&room===OBR.room.id,current=()=>valid()&&same();
    let added:Item[]=[];
    try{
     if(!await OBR.scene.isReady()||!current())return;
@@ -54,9 +54,9 @@ export function setupNativeArchitectureBackground(){
    }
   }),error=>console.warn("[TGM native architecture]",error),60);
   const recovery=createRenderRecovery(()=>queue.schedule(true));
-  const refresh=(hard=false)=>queue.schedule(hard);
+  const refresh=(hard=false)=>{if(sceneAvailable)queue.schedule(hard);};
   const fingerprint=(items:Item[])=>JSON.stringify([providerItemFingerprint(items),items.filter(nativeWallOwned).map(i=>[i.id,i.metadata[NATIVE_WALL_OWNER],i.position,i.rotation,i.scale,i.visible,i.zIndex,i.layer,"points" in i?i.points:null,"blocking" in i?i.blocking:null,"doubleSided" in i?i.doubleSided:null])]);
-  subscribeSceneReady(()=>{epoch++;metaSeen=sharedSeen=localSeen=statusSeen="";publish("unknown");recovery.reset();refresh(true);});
+  subscribeSceneReady(ready=>{sceneAvailable=ready;epoch++;metaSeen=sharedSeen=localSeen=statusSeen="";publish("unknown");recovery.reset();queue.invalidate();refresh(true);});
   subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[FOG_COMPAT_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;refresh(true);}});
   subscribeSceneItems(items=>{const next=providerItemFingerprint(items);if(next!==sharedSeen){sharedSeen=next;refresh(true);}});
   OBR.scene.local.onChange(items=>{const next=fingerprint(items);if(next!==localSeen){localSeen=next;refresh();}});

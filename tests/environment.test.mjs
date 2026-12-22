@@ -4610,3 +4610,23 @@ test("explicit GM relocation preserves formation and permits only its exact dest
  assert.deepEqual(planTargetedMoves([a],{x:NaN,y:20}),[]);
  assert.equal(grantTargetedMoves(new Map(),[],1000),null);
 });
+
+import {verifyNativeRender} from "../src/features/environment/nativeRenderVerification.ts";
+test("render readback checks every owned vision component, including wall, secondary light and appearance",()=>{
+ const scene={v:1,native:true,playerVision:true,paths:[]};
+ const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:0,y:0},rotation:0,profile:newRegisteredVision(),conditions:[]};
+ const plans=planPlayerSources([observer],"p1","PF2E",{dpi:100,rawScale:"5 ft"});
+ const p=plans[0],source={id:"source",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},attachedTo:"a",visible:true,lightType:p.lightType,zIndex:p.zIndex,attenuationRadius:p.radius,sourceRadius:0,falloff:0,innerAngle:p.angle,outerAngle:p.angle,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
+ assert.deepEqual(verifyNativeRender([source],plans,[],null,scene),{ok:true,sources:1});
+ assert.equal(verifyNativeRender([],plans,[],null,scene).ok,false);
+ const emitter={id:"torch",position:{x:0,y:0},rotation:0,angle:360,radius:100,bright:50,zIndex:0,signature:"torch"};
+ const secondary={...source,id:"secondary",attachedTo:undefined,position:emitter.position,rotation:0,lightType:"SECONDARY",attenuationRadius:100,innerAngle:360,outerAngle:360,metadata:{[NATIVE_EMITTER_OWNER]:emitter.signature}};
+ assert.equal(verifyNativeRender([source],plans,[emitter],null,scene).ok,false);
+ assert.equal(verifyNativeRender([source,secondary],plans,[emitter],null,scene).ok,true);
+ const appearance=planNativeAppearance([{...p,render:"grey"}]);
+ const effect={id:"effect",type:"EFFECT",layer:"POST_PROCESS",visible:true,metadata:{[NATIVE_GREY_OWNER]:true},effectType:"VIEWPORT",blendMode:"SATURATION",sksl:appearance.shader,uniforms:appearance.uniforms};
+ assert.equal(verifyNativeRender([source],plans,[],appearance,scene).ok,false);
+ assert.equal(verifyNativeRender([source,effect],plans,[],appearance,scene).ok,true);
+ assert.equal(verifyNativeRender([source,effect],plans,[],null,scene).ok,false);
+ assert.equal(verifyNativeRender([source],plans,[],null,{...scene,paths:[newWallPath("w","Wall","wall",[{x:0,y:-10},{x:0,y:10}])]}).ok,false);
+});

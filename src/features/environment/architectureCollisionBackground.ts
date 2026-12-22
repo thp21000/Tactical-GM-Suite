@@ -21,7 +21,7 @@ let initialized=false;
 export function setupArchitectureCollisionBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
-  let epoch=0,revision=0,role="",identity="",system:VisionSystem|null=null;
+  let epoch=0,revision=0,sharedRevision=0,role="",identity="",system:VisionSystem|null=null;
   let meta:Metadata|null=null,shared:Item[]|null=null,local:Item[]|null=null;
   let positions=new Map<string,WallPoint>(),pending=new Map<string,CollisionCorrection>(),grants=new Map<string,SpecialMoveGrant>();
   let sceneAvailable=true,loaded=false;
@@ -37,6 +37,24 @@ export function setupArchitectureCollisionBackground(){
    if(!state?.native||!state.playerVision||state.autoVision===false||state.collisions===false)return null;
    if(nativeArchitectureGate({enabled:true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local})!=="active"||nativeVisionProviderConflict(meta,shared,local))return null;
    return state;
+  };
+  // A retry reads the current scene without resetting the safe-position map.
+  // Never replace a newer item event with a late fallback read.
+  const retryCurrent=async(ticket:number,geometry:string)=>{
+   const room=OBR.room.id,current=()=>ticket===epoch&&geometry===signature&&room===OBR.room.id&&!!active();
+   if(!current())return;
+   const rev=sharedRevision;
+   try{
+    const fresh=await OBR.scene.items.getItems();
+    if(!current())return;
+    if(rev===sharedRevision){shared=fresh;sharedRevision++;}
+    evaluate();
+   }catch(error){if(current()){console.warn("[TGM collision retry read]",error);scheduleRetry();}}
+  };
+  const scheduleRetry=()=>{
+   if(!active()||retry!==undefined||++failures>3)return;
+   const ticket=epoch,geometry=signature;
+   retry=setTimeout(()=>{retry=undefined;void retryCurrent(ticket,geometry);},100*failures);
   };
   const drain=async()=>{
    if(running||retry!==undefined||!pending.size)return;running=true;
@@ -55,7 +73,7 @@ export function setupArchitectureCollisionBackground(){
    }catch(error){
     console.warn("[TGM wall collision]",error);
     // Retry from the latest observed positions, never from an old batch.
-    if(++failures<=3&&retry===undefined){const ticket=epoch;retry=setTimeout(()=>{retry=undefined;if(ticket===epoch)evaluate();},100*failures);}
+    scheduleRetry();
    }
    finally{running=false;if(pending.size&&retry===undefined)void drain();}
   };
@@ -167,7 +185,7 @@ export function setupArchitectureCollisionBackground(){
   };
   subscribeSceneReady(ready=>{sceneAvailable=ready;void refresh();});
   subscribeSceneMetadata(m=>{if(!sceneAvailable)return;revision++;meta=m;if(loaded)evaluate();});
-  subscribeSceneItems(items=>{if(!sceneAvailable)return;revision++;shared=items;if(loaded)evaluate();});
+  subscribeSceneItems(items=>{if(!sceneAvailable)return;revision++;sharedRevision++;shared=items;if(loaded)evaluate();});
   OBR.scene.local.onChange(items=>{if(!sceneAvailable)return;revision++;local=items;const next=providerItemFingerprint(items);if(next!==localSignature){localSignature=next;if(loaded)evaluate();}});
   subscribePlayerChange(p=>{const key=p.id+"/"+p.role;if(identity!==key){identity=key;role=p.role;refreshMenu();void refresh();}});
   subscribeGameSystem(()=>void refresh());
