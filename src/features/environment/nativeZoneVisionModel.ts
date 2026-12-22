@@ -4,7 +4,7 @@ import type {NativePlayerPlan} from "./nativePlayerVisionModel.ts";
 import {rayBounds,shapeBounds,mayConstrain} from "./nativeVisionBounds.ts";
 import {coneClearance,pointSegment,segmentDistance,createWallClearance} from "./nativeMixedLightModel.ts";
 import {containsZone,paintedContains,zoneOperations,magicalDarknessAt,type ZoneScene,type PaintedShape} from "./zoneModel.ts";
-export const MAX_ZONE_VISION_PATCHES=8;
+export const MAX_ZONE_VISION_PATCHES=16;
 const dist=(a:WallPoint,b:WallPoint)=>Math.hypot(a.x-b.x,a.y-b.y);
 const edges=(s:Extract<PaintedShape,{k:"rect"|"poly"}>)=>{
  const p=s.k==="rect"?[s.x,s.y,s.x+s.w,s.y,s.x+s.w,s.y+s.h,s.x,s.y+s.h]:s.p;
@@ -95,7 +95,10 @@ export function planZoneVision(plans:ZoneObserverPlans,zones:ZoneScene,ambient:L
   // coverage. This avoids spending the entire budget on one bright room.
   found.sort((a,b)=>b.radius-a.radius);
   const selected:Candidate[]=[];
-  for(const band of ["bright","dim","dark"] as const){const first=found.find(c=>c.band===band);if(first)selected.push(first);}
+  // With many observers the first round may be the only one available.
+  // Choose the largest validated disk first, then diversify light bands.
+  if(found.length)selected.push(found[0]);
+  for(const band of ["bright","dim","dark"] as const){if(selected.some(c=>c.band===band))continue;const first=found.find(c=>c.band===band);if(first)selected.push(first);}
   for(const c of found)if(!selected.includes(c)&&selected.every(s=>dist(c.position,s.position)>.65*(c.radius+s.radius))){selected.push(c);if(selected.length>=MAX_ZONE_VISION_PATCHES)break;}
   if(selected.length)candidates.push(selected);
  }

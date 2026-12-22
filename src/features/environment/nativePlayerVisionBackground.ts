@@ -1,7 +1,7 @@
-import {ruleZones,planZoneVision,createZoneEmitterLimit} from "./nativeZoneVisionModel";
+import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
-import {planFixedLitPatches} from "./nativeMixedLightModel";
+import {planFixedLitPatches,MAX_LIT_PATCHES} from "./nativeMixedLightModel";
 import {planNativeEmitters,reconcileNativeEmitters} from "./nativeEmitterModel";
 import OBR,{buildLight,buildEffect,isEffect,isLight} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
@@ -30,7 +30,7 @@ export function setupNativePlayerVisionBackground(){
  OBR.onReady(()=>{
   let epoch=0,identity="",metaSeen="",sharedSeen="",motionSeen="",localSeen="",statusSeen="",trackPositions=false;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
-  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string,observerBudget?:number,atBudget=false)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{}),...(observerBudget===undefined?{}:{observerBudget,atBudget})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
+  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string,observerBudget?:number,atBudget=false,zonePatches?:number,litPatches?:number)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{}),...(observerBudget===undefined?{}:{observerBudget,atBudget}),...(zonePatches===undefined?{}:{zonePatches,litPatches,zoneBudget:MAX_ZONE_VISION_PATCHES,litBudget:MAX_LIT_PATCHES})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
   const clean=async(current:()=>boolean)=>{if(!current())return;const local=await OBR.scene.local.getItems(nativePlayerVisualOwned);const lights=local.filter(nativePlayerLightOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await OBR.scene.local.deleteItems(lights.map(i=>i.id));if(effects.length&&current())await OBR.scene.local.deleteItems(effects.map(i=>i.id));};
   const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
    const scene=epoch,room=OBR.room.id,same=()=>scene===epoch&&room===OBR.room.id,current=()=>same()&&valid();
@@ -128,7 +128,7 @@ export function setupNativePlayerVisionBackground(){
      const actual=delta.add.length||delta.remove.length||delta.update.length?await OBR.scene.local.getItems(nativePlayerOwned):local.filter(nativePlayerOwned);if(!await viewerCurrent())return;
      const remaining=reconcilePlayerLights(actual,plans);
      if(remaining.add.length||remaining.remove.length){publish("error");recovery.fail();return;}
-     publish(plans.length?"active":"noSources",actual.length,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length,undefined,budget,atBudget);recovery.reset();
+     publish(plans.length?"active":"noSources",actual.length,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length,undefined,budget,atBudget,zonePlans.length,patches.length);recovery.reset();
     }
    }catch(error){if(same()){try{await clean(same);}catch{/* bounded recovery */}if(current()){publish("error");recovery.fail();}}throw error;}
   }),error=>console.warn("[TGM player vision]",error),12);

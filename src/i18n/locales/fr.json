@@ -5026,7 +5026,7 @@
   "environment.architecture.quickFloorApply": "Appliquer au personnage sélectionné",
   "environment.architecture.quickFloorHelp": "Modifie le niveau de vision du personnage sélectionné, sans déplacer son token ni changer de carte. Utile pour les escaliers et les ponts.",
   "environment.playerEngine.title": "Vision native individuelle — expérimental",
-  "environment.playerEngine.help": "Scène de test : murs natifs, brouillard rempli, lumière manuelle ou cycle solaire disponible. Les zones de règles fixes du module Environnement sont prises en compte ; les zones purement graphiques ne bloquent plus le moteur. Les zones suivant une carte mobile et les contextes actifs restent incompatibles. Les zones et lumières sont approximées par des disques bornés ; certains coins restent masqués. Chaque joueur doit avoir un profil attribué avec limite de champ. Maximum 32 observateurs en lumière uniforme, 8 en scène complexe, 8 portions ambiantes, 8 portions éclairées et 12 lumières secondaires. Les portées de vision finies jusqu’à 6 000 pixels sont prises en compte ; les sources secondaires restent limitées à 12 cases. Vérifiez le rendu multijoueur.",
+  "environment.playerEngine.help": "Scène de test : murs natifs, brouillard rempli, lumière manuelle ou cycle solaire disponible. Les zones de règles fixes du module Environnement sont prises en compte ; les zones purement graphiques ne bloquent plus le moteur. Les zones suivant une carte mobile et les contextes actifs restent incompatibles. Les zones et lumières sont approximées par des disques bornés ; certains coins restent masqués. Chaque joueur doit avoir un profil attribué avec limite de champ. Maximum 32 observateurs en lumière uniforme, 16 en scène complexe, 16 portions ambiantes, 16 portions éclairées et 12 lumières secondaires. Les portées de vision finies jusqu’à 6 000 pixels sont prises en compte ; les sources secondaires restent limitées à 12 cases. Vérifiez le rendu multijoueur.",
   "environment.playerEngine.confirm": "Activer la vision locale des joueurs sur cette scène de test ? Le brouillard et les murs doivent être vérifiés avec un deuxième client. Aucun brouillard n’est rempli automatiquement.",
   "environment.playerEngine.enabled": "Activation demandée pour la scène",
   "environment.playerEngine.disabled": "Vision native inactive",
@@ -5076,7 +5076,7 @@
   "vision.ui.magicalDarknessHelp": "Modèle conservateur : seule la vision supérieure dans le noir PF2e peut passer. Le MJ adapte les exceptions des sorts.",
   "vision.ui.nativeLighting": "Relier les lumières au moteur de vision (expérimental)",
   "vision.ui.nativeLightingConfirm": "Activer la projection native des lumières compatibles ? Testez sur une scène dédiée. Dans le noir, les lumières circulaires et directionnelles fixes ou portées peuvent révéler des portions visibles.",
-  "vision.ui.nativeLightingHelp": "En scène homogène : sources secondaires en lumière vive ou pénombre. Dans le noir ou avec des zones de règles : portions lumineuses contrôlées par les obstacles et l’obscurité magique. Jusqu’à 8 portions de lumière locale et 8 portions de vision ambiante. Rendu expérimental.",
+  "vision.ui.nativeLightingHelp": "En scène homogène : sources secondaires en lumière vive ou pénombre. Dans le noir ou avec des zones de règles : portions lumineuses contrôlées par les obstacles et l’obscurité magique. Jusqu’à 16 portions de lumière locale et 16 portions de vision ambiante. Rendu expérimental.",
   "vision.ui.nativeLightEditorHelp": "Le lien au brouillard s’active dans Scène. Sources fixes ou portées admissibles si non décoratives, avec ombres et sans zone associée. Les formes restent graphiques. Le rayon extérieur sert à la visibilité ; la couleur et les deux niveaux lumineux restent graphiques ou diagnostiques.",
   "vision.ui.brightPatches": "Portions de lumière vive",
   "vision.ui.dimPatches": "Portions de pénombre",
@@ -5214,7 +5214,7 @@
   "environment.profiles.rosterRemove": "Retirer de la vision",
   "environment.profiles.rosterRemoveConfirm": "Retirer ce token de la vision et supprimer ses réglages de vision pour ce système ? Le token reste sur la carte.",
   "environment.profiles.rosterBack": "Retour aux tokens",
-  "environment.profiles.rosterHelp": "Un token actif déclenche automatiquement la vision dynamique de la scène. Désactiver un token conserve ses réglages et retire sa source. Le brouillard reste en place lorsque toutes les sources sont désactivées. La portée du profil est utilisée jusqu’à la limite technique de 6 000 pixels ; 32 observateurs en lumière uniforme, 8 en scène complexe.",
+  "environment.profiles.rosterHelp": "Un token actif déclenche automatiquement la vision dynamique de la scène. Désactiver un token conserve ses réglages et retire sa source. Le brouillard reste en place lorsque toutes les sources sont désactivées. La portée du profil est utilisée jusqu’à la limite technique de 6 000 pixels ; 32 observateurs en lumière uniforme, 16 en scène complexe.",
   "environment.profiles.rosterAdded": "Token(s) ajouté(s) à la vision.",
   "environment.profiles.rosterNothing": "Aucun nouveau token compatible à ajouter.",
   "environment.profiles.rosterRemoved": "Token retiré de la vision.",
@@ -5274,5 +5274,7 @@
   "environment.architecture.specialMoveUnavailable": "Autorisation impossible : moteur inactif, token non suivi ou déplacement en cours.",
   "environment.architecture.specialMoveLimit": "Maximum 16 tokens autorisés simultanément.",
   "vision.ui.observerBudget": "Budget d’observateurs par calcul",
-  "vision.ui.observerBudgetReached": "Plafond atteint ; des sources supplémentaires peuvent être exclues."
+  "vision.ui.observerBudgetReached": "Plafond atteint ; des sources supplémentaires peuvent être exclues.",
+  "vision.ui.zonePatchBudget": "Portions ambiantes",
+  "vision.ui.litPatchBudget": "Portions éclairées"
 }

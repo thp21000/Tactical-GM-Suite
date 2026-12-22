@@ -8,7 +8,7 @@ import {type VisionSystem,type LightLevel} from "./environmentModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {validDpi} from "../range/services/rangeUnits.ts";
 import {SPECTRE_PREFIX,hasRenderedVisionProvider} from "./visionProviderModel.ts";
-export const NATIVE_MAX_OBSERVERS=32,NATIVE_COMPLEX_MAX_OBSERVERS=8;
+export const NATIVE_MAX_OBSERVERS=32,NATIVE_COMPLEX_MAX_OBSERVERS=16;
 // Kept for legacy callers; the uniform source planner no longer caps by cells.
 export const NATIVE_MAX_CELLS=12;
 export function nativeObserverBudget(zoned:boolean,usesFixedPatches:boolean){return zoned||usesFixedPatches?NATIVE_COMPLEX_MAX_OBSERVERS:NATIVE_MAX_OBSERVERS;}

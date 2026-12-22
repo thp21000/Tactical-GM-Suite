@@ -3893,7 +3893,7 @@ test("mixed light bands and fixed beams are bounded by both cones and radii",()=
  const noCore=planFixedLitPatches([observer],[{...lamp,bright:0}],scene);assert.ok(noCore.length);assert.ok(noCore.every(p=>p.band==="dim"));
  const allCore=planFixedLitPatches([observer],[{...lamp,bright:200}],scene);assert.ok(allCore.length);assert.ok(allCore.every(p=>p.band==="bright"));
  const away=planFixedLitPatches([{...observer,radius:120}],[{...lamp,rotation:90}],scene);assert.deepEqual(away,[]);
- assert.ok(planFixedLitPatches([observer],Array.from({length:12},(_,i)=>({...lamp,id:"lamp"+i})),scene).length<=8);
+ assert.ok(planFixedLitPatches([observer],Array.from({length:12},(_,i)=>({...lamp,id:"lamp"+i})),scene).length<=16);
  const wall=newWallPath("w","Wall","wall",[{x:50,y:-500},{x:50,y:500}]);
  assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,paths:[wall]}),[]);
 });
@@ -3971,7 +3971,7 @@ test("native zone vision limits disks to painted light bands and magical blocker
  assert.equal(ruleZones({v:1,zones:[base,room]}).zones.length,1);
  assert.equal(localRuleLight(zones,"dark",{x:200,y:0}),"bright");
  assert.equal(localRuleLight(zones,"dark",{x:0,y:0}),"dark");
- const patches=planZoneVision(plans,zones,"dark",scene);assert.ok(patches.length>0);assert.ok(patches.length<=8);
+ const patches=planZoneVision(plans,zones,"dark",scene);assert.ok(patches.length>0);assert.ok(patches.length<=16);
  for(const p of patches){assert.equal(p.fixed,true);assert.equal(p.lightType,"AUXILIARY");assert.equal(p.band,"bright");assert.ok(p.position.x-p.radius>=100);assert.ok(p.position.x+p.radius<=300);assert.ok(Math.abs(p.position.y)+p.radius<=100);}
  const cave={...base,ruleLight:"dark"};
  const darkPlans=planZoneVision(plans,{v:1,zones:[cave]},"bright",scene);
@@ -4530,8 +4530,8 @@ test("uniform native vision honors longer finite profiles and larger observer bu
  const plans=planPlayerSources(many,"p1","PF2E",grid);
  assert.equal(plans.length,NATIVE_MAX_OBSERVERS);assert.equal(plans.length,32);
  assert.ok(plans.every(p=>p.radius===4000));
- assert.equal(nativeObserverBudget(false,false),32);assert.equal(nativeObserverBudget(true,false),8);assert.equal(nativeObserverBudget(false,true),8);
- assert.equal(planPlayerSources(many,"p1","PF2E",grid,"individual","bright",false,[],undefined,NATIVE_COMPLEX_MAX_OBSERVERS).length,8);
+ assert.equal(nativeObserverBudget(false,false),32);assert.equal(nativeObserverBudget(true,false),16);assert.equal(nativeObserverBudget(false,true),16);
+ assert.equal(planPlayerSources(many,"p1","PF2E",grid,"individual","bright",false,[],undefined,NATIVE_COMPLEX_MAX_OBSERVERS).length,16);
  assert.equal(planPlayerSources([base],"p1","PF2E",grid,"individual","bright",false,[],3)[0].radius,300);
  assert.deepEqual(planPlayerSources(many,"p2","PF2E",grid),[]);
  assert.deepEqual(planPlayerSources([{...base,hidden:true},{...base,id:"off",profile:{...base.profile,enabled:false}}],"p1","PF2E",grid),[]);
@@ -4540,4 +4540,35 @@ test("uniform native vision honors longer finite profiles and larger observer bu
  const dark={...base,profile:{...base.profile,sense:"darkvision",range:60,unit:"feet"}};
  assert.equal(planPlayerSources([dark],"p1","DND5E",grid,"individual","dark")[0].radius,1200);
  assert.deepEqual(planPlayerSources(many,"p1","PF2E",grid,"individual","bright",false,[],undefined,33),[]);
+});
+
+import {MAX_LIT_PATCHES} from "../src/features/environment/nativeMixedLightModel.ts";
+import {MAX_ZONE_VISION_PATCHES} from "../src/features/environment/nativeZoneVisionModel.ts";
+import {MAX_APPEARANCE_PATCHES} from "../src/features/environment/nativeVisionAppearanceModel.ts";
+test("complex light budgets give each eligible observer one disk before allocating extra lamp coverage",()=>{
+ const scene={v:1,native:true,playerVision:true,nativeLighting:true,paths:[]};
+ const observer={tokenId:"a",position:{x:0,y:0},rotation:0,radius:600,angle:360,zIndex:0,lightType:"PRIMARY",render:"color",signature:"a"};
+ const observers=Array.from({length:16},(_,i)=>({...observer,tokenId:"a"+i}));
+ const lamps=Array.from({length:12},(_,i)=>({id:"lamp"+i,position:{x:200+i*10,y:0},rotation:0,angle:360,radius:100,bright:70,zIndex:0,signature:"lamp"+i}));
+ const patches=planFixedLitPatches(observers,lamps,scene);
+ assert.equal(patches.length,MAX_LIT_PATCHES);
+ assert.deepEqual(patches.map(p=>p.tokenId),observers.map(p=>p.tokenId));
+ const wall=newWallPath("block","Block","wall",[{x:30,y:-1000},{x:30,y:1000}]);
+ assert.deepEqual(planFixedLitPatches(observers,lamps,{...scene,paths:[wall]}),[]);
+ const zone={id:"z",name:"Zone",enabled:true,shape:{k:"rect",x:-1000,y:-1000,w:2000,h:2000},light:"inherit",ruleLight:"bright",weather:"none",feather:0};
+ const zoned=planZoneVision({bright:observers,dim:[],dark:[],magic:[]},{v:1,zones:[zone]},"dark",scene);
+ assert.equal(zoned.length,MAX_ZONE_VISION_PATCHES);
+ assert.deepEqual(zoned.map(p=>p.tokenId),observers.map(p=>p.tokenId));
+ assert.ok(zoned.every(p=>p.radius+Math.abs(p.position.x)<=1000&&p.radius+Math.abs(p.position.y)<=1000));
+ const grey={...observer,render:"grey"};
+ const all=planNativeAppearance([grey,...patches,...zoned]);
+ assert.equal(MAX_APPEARANCE_PATCHES,32);
+ assert.equal(all.uniforms.length,65);
+ assert.ok(all.uniforms.find(u=>u.name==="disk31").value.z>0);
+ assert.match(all.shader,/uniform vec3 disk31;/);
+ assert.doesNotMatch(all.shader,/scene\.eval|uniform shader/);
+ const middle=planNativeAppearance([grey,...patches.slice(0,9)]);
+ assert.equal(middle.uniforms.length,33);
+ assert.ok(middle.uniforms.find(u=>u.name==="disk8").value.z>0);
+ assert.equal(middle.uniforms.find(u=>u.name==="disk15").value.z,0);
 });

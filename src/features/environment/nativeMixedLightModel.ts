@@ -3,7 +3,7 @@ import type {ArchitectureScene,WallPoint} from "./architectureModel.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
 import type {NativeEmitterPlan} from "./nativeEmitterModel.ts";
 import type {NativePlayerPlan} from "./nativePlayerVisionModel.ts";
-export const MAX_LIT_PATCHES=8;
+export const MAX_LIT_PATCHES=16;
 const dist=(a:WallPoint,b:WallPoint)=>Math.hypot(a.x-b.x,a.y-b.y);
 const cross=(a:WallPoint,b:WallPoint,c:WallPoint)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
 export function pointSegment(p:WallPoint,a:WallPoint,b:WallPoint){
@@ -108,10 +108,18 @@ export function planFixedLitPatches(observers:readonly NativePlayerPlan[],emitte
    if(disks.length)pairs.push({observer:o,lamp,disks});
   }
  }
- // Round-robin across observer/emitter pairs so one lamp does not consume
- // both slots while another has no visible patch. Global cap unchanged.
- for(let round=0;round<2;round++)for(const {observer:o,lamp,disks} of pairs){
-  const disk=disks[round];if(!disk)continue;
+ // Preserve observer priority from the authorized source planner. Each
+ // observer gets one validated disk before any gets a second. Within a row,
+ // prefer the largest disk of each emitter before its second band.
+ const grouped=new Map<string,typeof pairs>();
+ for(const pair of pairs){const row=grouped.get(pair.observer.tokenId);if(row)row.push(pair);else grouped.set(pair.observer.tokenId,[pair]);}
+ const rows=[...grouped.values()].map(row=>{
+  row.sort((a,b)=>b.disks[0].radius-a.disks[0].radius||a.lamp.id.localeCompare(b.lamp.id));
+  return [0,1].flatMap(round=>row.flatMap(({observer,lamp,disks})=>disks[round]?[{observer,lamp,disk:disks[round]}]:[]));
+ });
+ for(let round=0;round<MAX_LIT_PATCHES;round++)for(const row of rows){
+  const candidate=row[round];if(!candidate)continue;
+  const {observer:o,lamp,disk}=candidate;
   const signature=JSON.stringify(["fixed-lit",o.tokenId,lamp.id,disk.band,disk.position,disk.radius,o.zIndex]);
   patches.push({...o,position:disk.position,radius:disk.radius,band:disk.band,fixed:true,angle:360,rotation:0,lightType:"AUXILIARY",render:"color",signature});
   if(patches.length>=MAX_LIT_PATCHES)return patches;
