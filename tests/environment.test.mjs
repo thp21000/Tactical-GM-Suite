@@ -4572,3 +4572,20 @@ test("complex light budgets give each eligible observer one disk before allocati
  assert.ok(middle.uniforms.find(u=>u.name==="disk8").value.z>0);
  assert.equal(middle.uniforms.find(u=>u.name==="disk15").value.z,0);
 });
+
+import {filterVisionRoster,visionSceneAction} from "../src/features/environment/visionInterfaceModel.ts";
+test("vision interface shows only meaningful scene actions and filters roster without changing profiles",()=>{
+ const tokens=[{name:"Éliane",profile:{}},{name:"Garde",profile:{enabled:false}},{name:"Élie",profile:{enabled:true}}];
+ assert.deepEqual(filterVisionRoster(tokens,"elie","all").map(t=>t.name),["Élie"]);
+ assert.deepEqual(filterVisionRoster(tokens,"e","disabled").map(t=>t.name),["Garde"]);
+ assert.equal(filterVisionRoster(tokens,"","enabled").length,2);
+ assert.equal(filterVisionRoster(tokens,"","all").length,3);
+ const scene={v:1,paths:[],native:true,playerVision:true};
+ assert.equal(visionSceneAction(scene,true,"active"),"none");
+ assert.equal(visionSceneAction(scene,true,"noSources"),"none");
+ assert.equal(visionSceneAction({v:1,paths:[]},false,"off"),"none");
+ assert.equal(visionSceneAction({...scene,autoVision:false},true,"off"),"resume");
+ assert.equal(visionSceneAction(scene,false,"fog"),"repair");
+ assert.equal(visionSceneAction(scene,true,"provider"),"repair");
+ assert.equal(visionSceneAction(null,null,undefined),"none");
+});

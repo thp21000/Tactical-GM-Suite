@@ -5276,5 +5276,16 @@
   "vision.ui.observerBudget": "Observer budget per calculation",
   "vision.ui.observerBudgetReached": "Budget reached; additional sources may be excluded.",
   "vision.ui.zonePatchBudget": "Ambient patches",
-  "vision.ui.litPatchBudget": "Lit patches"
+  "vision.ui.litPatchBudget": "Lit patches",
+  "vision.ui.sceneShort": "Scene settings",
+  "vision.ui.sceneSettingsTitle": "Scene vision settings",
+  "vision.ui.resumeVision": "Resume automatic vision",
+  "vision.ui.technicalSettings": "Diagnostics and technical settings",
+  "environment.profiles.rosterSearch": "Search tokens…",
+  "environment.profiles.rosterFilter": "Filter profiles",
+  "environment.profiles.rosterFilter.all": "All",
+  "environment.profiles.rosterFilter.enabled": "Enabled",
+  "environment.profiles.rosterFilter.disabled": "Disabled",
+  "environment.profiles.rosterNoMatch": "No matching tokens.",
+  "environment.profiles.rosterInformation": "Information and player access"
 }

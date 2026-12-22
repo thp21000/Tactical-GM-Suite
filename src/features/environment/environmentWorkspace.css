@@ -321,3 +321,12 @@
 .env-roster-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .env-roster-actions>button{flex:1 1 auto;min-width:0}
 .env-roster-actions>button:last-child[aria-label]{flex:0 0 auto}
+
+/* Vision: compact operational header and responsive roster search. */
+.env-vision-quick-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.env-vision-state{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;margin:0}
+.env-vision-indicator{width:8px;height:8px;border-radius:50%;background:var(--tgm-obr-text-muted);flex:none}
+.env-vision-indicator.is-active{background:#359d6c}
+.env-vision-filter{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.env-vision-filter input{flex:2 1 120px;min-width:0}
+.env-vision-filter select{flex:1 1 100px;min-width:0}

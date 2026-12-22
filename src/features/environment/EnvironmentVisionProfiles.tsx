@@ -20,17 +20,18 @@ import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import type {VisionSystem} from "./environmentModel";
 import {effectiveVisionProfile,visualConditions,smokeVisionAdvice} from "./visionConditionModel";
+import {filterVisionRoster,type VisionRosterFilter} from "./visionInterfaceModel";
 import {visionRosterVisibility,visionSceneReady} from "./visionRosterModel";
 import {planNativeObserver} from "./nativeVisionEngineModel";
 import {sensesFor,defaultVision,newRegisteredVision,visionEnabled,parseVision,diagnoseVision,diagnoseVisionOverview,rulesAmbientAt,type VisionProfile,type VisionField,type TemporaryVision} from "./visionProfileModel";
 import {localFogSignature} from "./fogCompatibilityService";
 import {readVisionSnapshot,playerVisionCards,writeVisionProfile,registerVisionTokens,type VisionSnapshot} from "./visionProfileService";
 import {playerVisionFocus,playerVisionMapFocus,summarizePlayerVision} from "./playerVisionModel";
-import {parseVisionPreview,VISION_PREVIEW_KEY,VISION_PREVIEW_STATUS,matchingGmPreviewStatus,gmPreviewEligible,type GmPreviewStatus,PREVIEW_MAX_CELLS,PREVIEW_DEFAULT_CELLS} from "./visionPreviewModel";
+import {parseVisionPreview,VISION_PREVIEW_KEY,VISION_PREVIEW_STATUS,matchingGmPreviewStatus,type GmPreviewStatus,PREVIEW_MAX_CELLS,PREVIEW_DEFAULT_CELLS} from "./visionPreviewModel";
 import {convertGridToFeet,parseGridScale} from "../range/services/rangeUnits";
 const VISION_EDITOR_TABS=["profile","perception","integration"] as const;
 const SENSE_ICONS={normal:Sun,lowLight:Eye,darkvision:Moon,greaterDarkvision:Stars} as const;
-export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrReadyState;gm:boolean;system:VisionSystem;onOpenScene?:()=>void}){
+export function EnvironmentVisionProfiles({obr,gm,system}:{obr:ObrReadyState;gm:boolean;system:VisionSystem}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.profiles."+key);
  const ledger=useDetectionLedger(obr,gm,system),detection=ledger.records;
  const [editorTab,setEditorTab]=useState<typeof VISION_EDITOR_TABS[number]>("profile");
@@ -40,6 +41,7 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
  const [showOverview,setShowOverview]=useState(false),[ignoreZoneDarkness,setIgnoreZoneDarkness]=useState(false);
  const [playerFocus,setPlayerFocus]=useState("");
  const [addId,setAddId]=useState("");
+ const [rosterSearch,setRosterSearch]=useState(""),[rosterFilter,setRosterFilter]=useState<VisionRosterFilter>("all");
  const [previewToken,setPreviewToken]=useState(""),[previewSurface,setPreviewSurface]=useState(false),[previewCells,setPreviewCells]=useState<number|undefined>(undefined);
  const [previewState,setPreviewState]=useState<{state:GmPreviewStatus;count:number}|null>(null);
  const autoPreview=useRef(false);
@@ -101,6 +103,7 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
  // Focus never grants access; it is intersected with the current allowed cards on every render.
  useEffect(()=>{if(playerFocus&&snapshot&&!snapshot.gm&&!playerTokens.some(t=>t.id===playerFocus))setPlayerFocus("");},[playerFocus,snapshot,playerTokens]);
  const registered=tokens.filter(x=>x.configured),available=tokens.filter(x=>!x.configured);
+ const filtered=filterVisionRoster(registered,rosterSearch,rosterFilter);
  const source=registered.find(x=>x.id===observer),destination=tokens.find(x=>x.id===target);
  const togglePreview=(id:string,surface=true,cells:number|null|undefined=previewCells)=>{if(!gm||!scene)return;autoPreview.current=true;try{if(id){const nonce=crypto.randomUUID();localStorage.setItem(VISION_PREVIEW_KEY,JSON.stringify({room:OBR.room.id,token:id,nonce,...(surface?{surface:true}:{}),...(cells==null?{}:{cells})}));setPreviewState({state:"requested",count:0});}else{localStorage.removeItem(VISION_PREVIEW_KEY);setPreviewState(null);}setPreviewToken(id);setPreviewSurface(!!id&&surface);setPreviewCells(id?cells??undefined:undefined);}catch{setStatus("error");}};
 
@@ -174,7 +177,6 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
     <dt>{tr("nativeSignal")}</dt><dd>{tr("native."+token.nativeSignal)}</dd>
    </dl></div>;
   })}<p className="core-ws-muted">{tr("playerFocusHelp")}</p></>}<p className="core-ws-muted">{tr("playerNativeHelp")}</p></>:<>
-   <p>{tr("help")}</p>
    {!scene?<p>{t("environment.render.noScene")}</p>:<>
     {!source&&<div className="env-vision-roster">
      <div className="env-item"><strong>{tr("rosterTitle")} ({registered.length})</strong><small>{tr("rosterCount")} : {registered.filter(x=>visionEnabled(x.profile)).length}/{registered.length}</small>
@@ -182,20 +184,20 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
       <div className="env-roster-actions"><button type="button" className="env-primary" disabled={busy||!available.some(x=>x.id===addId)} onClick={()=>void addTokens(false)}><Plus size={15}/>{tr("rosterAdd")}</button><button type="button" disabled={busy} onClick={()=>void addTokens(true)}><MousePointer2 size={15}/>{tr("rosterAddSelection")}</button></div>
       {!registered.length&&<p>{tr("rosterEmpty")}</p>}
      </div>
-     {registered.map(item=><div key={item.id} className="env-item env-roster-row"><div className="env-roster-heading"><UserRound size={20}/><div><strong>{item.name}</strong><small>{t("environment.sense."+item.profile.sense)} · {item.assignment?.playerName??tr("rosterUnassigned")}{" · "+tr(visionRosterVisibility(item))}{item.hidden?" · "+tr("rosterStatsRestricted"):""}</small></div></div>
-      <small>{tr(nativeReason(item))}</small>{visionEnabled(item.profile)&&!sceneReady&&<small>{tr("rosterPendingHelp")}</small>}<div className="env-roster-actions"><button type="button" aria-pressed={visionEnabled(item.profile)} disabled={busy} className={visionEnabled(item.profile)&&sceneReady?"env-primary":""} onClick={()=>void changeRoster(item)}>{visionEnabled(item.profile)?<Eye size={16}/>:<EyeOff size={16}/>} {tr(rosterLabel(item.profile))}</button><button type="button" disabled={busy} onClick={()=>selectObserver(item.id)}><Settings size={15}/>{tr("rosterSettings")}</button><button type="button" disabled={busy||!gmPreviewEligible(item)} aria-pressed={previewToken===item.id} onClick={()=>togglePreview(previewToken===item.id?"":item.id,true,null)}>{previewToken===item.id?<EyeOff size={15}/>:<Eye size={15}/>} {tr(previewToken===item.id?"previewStop":"rosterPreview")}</button><button type="button" disabled={busy} title={tr("rosterRemove")} aria-label={tr("rosterRemove")+" "+item.name} onClick={()=>void changeRoster(item,true)}><Trash2 size={15}/></button></div>
+     {registered.length>0&&<div className="env-vision-filter"><input aria-label={tr("rosterSearch")} placeholder={tr("rosterSearch")} value={rosterSearch} onChange={e=>setRosterSearch(e.target.value)}/><select aria-label={tr("rosterFilter")} value={rosterFilter} onChange={e=>setRosterFilter(e.target.value as VisionRosterFilter)}>{(["all","enabled","disabled"] as const).map(x=><option key={x} value={x}>{tr("rosterFilter."+x)}</option>)}</select></div>}
+     {registered.length>0&&!filtered.length&&<p>{tr("rosterNoMatch")}</p>}
+     {filtered.map(item=><div key={item.id} className="env-item env-roster-row"><div className="env-roster-heading"><UserRound size={20}/><div><strong>{item.name}</strong><small>{t("environment.sense."+item.profile.sense)} · {item.assignment?.playerName??tr("rosterUnassigned")}{" · "+tr(visionRosterVisibility(item))}{item.hidden?" · "+tr("rosterStatsRestricted"):""}</small></div></div>
+      <div className="env-roster-actions"><button type="button" aria-pressed={visionEnabled(item.profile)} disabled={busy} className={visionEnabled(item.profile)&&sceneReady?"env-primary":""} onClick={()=>void changeRoster(item)}>{visionEnabled(item.profile)?<Eye size={16}/>:<EyeOff size={16}/>} {tr(rosterLabel(item.profile))}</button><button type="button" disabled={busy} onClick={()=>selectObserver(item.id)}><Settings size={15}/>{tr("rosterSettings")}</button><button type="button" disabled={busy} title={tr("rosterRemove")} aria-label={tr("rosterRemove")+" "+item.name} onClick={()=>void changeRoster(item,true)}><Trash2 size={15}/></button></div>
      </div>)}
-     <small>{tr("rosterHelp")}</small><div className="env-item"><strong>{tr("playerEngineTitle")}</strong><small>{tr(setup?.walls&&setup.playerVision?"playerEngineOn":"playerSceneOff")}</small>{onOpenScene&&<button type="button" onClick={onOpenScene}><Settings size={14}/>{tr("playerEngineSettings")}</button>}</div>
+     <EnvironmentDisclosure label={tr("rosterInformation")}><small>{tr("rosterHelp")}</small>{registered.map(item=><p key={item.id}><strong>{item.name}</strong> · {tr(nativeReason(item))}</p>)}</EnvironmentDisclosure>
     </div>}
     {previewToken&&<div className="env-item"><p role="status">{tr("rosterPreview")} : {tokens.find(x=>x.id===previewToken)?.name??tr("unknown")}</p><p role="status">{tr("previewState."+(previewState?.state??"requested"))}{previewState?.state==="rendered"?" · "+previewState.count:""}</p><small>{tr("rosterPreviewHelp")}</small><label><input type="checkbox" checked={previewSurface} onChange={e=>togglePreview(previewToken,e.target.checked)}/> {tr("previewSurface")}</label><label>{t("environment.comparison.previewRadius")} <select value={previewCells??""} onChange={e=>{const cells=e.target.value?Number(e.target.value):null;togglePreview(previewToken,previewSurface,cells);}}><option value="">{t("environment.comparison.autoRadius")}</option>{[3,6,9,PREVIEW_DEFAULT_CELLS,18,24,PREVIEW_MAX_CELLS].map(n=><option key={n} value={n}>{n} {t("environment.lights.grid")}</option>)}</select></label><small>{t("environment.comparison.previewRadiusHelp")}</small><button type="button" onClick={()=>togglePreview("")}>{tr("previewStop")}</button></div>}
     {source&&draft&&<>
      <button type="button" disabled={busy} onClick={()=>selectObserver("")}><ArrowLeft size={15}/>{tr("rosterBack")}</button>
      <div className="env-character-card"><UserRound size={25} aria-hidden="true"/><div><strong>{source.name}</strong><small>{sourceEffects?t("environment.sense."+sourceEffects.effective.sense):t("environment.sense."+source.profile.sense)}</small></div></div>
-     <small>{tr(rosterLabel(source.profile))}</small>
+     <small>{tr(rosterLabel(source.profile))} · {tr(nativeReason(source))}</small>
      <EditorTabs items={VISION_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
      <EditorGroup show={editorTab==="profile"}>
-     <button type="button" disabled={busy||!visionEnabled(source.profile)} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
-     <EnvironmentDisclosure label={tr("previewLegend")}><p>{tr("previewHelp")}</p><p>{tr("previewColors")}</p><p>{tr("previewSurfaceHelp")}</p><p>{tr("previewSurfaceColors")}</p></EnvironmentDisclosure>
      {!source.configured&&<small>{tr("default")}</small>}
      <strong>{t("environment.sense")}</strong>
      <div className="env-preset-grid" role="group" aria-label={t("environment.sense")}>{sensesFor(system).map(sense=>{const Icon=SENSE_ICONS[sense];return <button type="button" key={sense} disabled={busy} aria-pressed={draft.sense===sense} onClick={()=>patch({sense})}><Icon size={20}/>{t("environment.sense."+sense)}</button>;})}</div>
@@ -270,6 +272,7 @@ export function EnvironmentVisionProfiles({obr,gm,system,onOpenScene}:{obr:ObrRe
      <EditorGroup show={editorTab==="perception"&&visionEnabled(source.profile)}>
      <p>{t("environment.editor.savedPerception")}</p>
      <button type="button" disabled={busy||!visionEnabled(source.profile)} onClick={()=>togglePreview(previewToken===source.id?"":source.id)}><Eye size={14}/>{tr(previewToken===source.id?"previewStop":"previewStart")}</button>
+     <EnvironmentDisclosure label={tr("previewLegend")}><p>{tr("previewHelp")}</p><p>{tr("previewColors")}</p><p>{tr("previewSurfaceHelp")}</p><p>{tr("previewSurfaceColors")}</p></EnvironmentDisclosure>
      <h3 className="env-subheading">{tr("overviewTitle")}</h3>
      <label><input type="checkbox" checked={showOverview} onChange={e=>setShowOverview(e.target.checked)}/> {tr("overviewToggle")}</label>
      {showOverview&&<p className="core-ws-muted">{tr("overviewHelp")}</p>}

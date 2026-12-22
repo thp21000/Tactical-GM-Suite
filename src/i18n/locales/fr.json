@@ -5276,5 +5276,16 @@
   "vision.ui.observerBudget": "Budget d’observateurs par calcul",
   "vision.ui.observerBudgetReached": "Plafond atteint ; des sources supplémentaires peuvent être exclues.",
   "vision.ui.zonePatchBudget": "Portions ambiantes",
-  "vision.ui.litPatchBudget": "Portions éclairées"
+  "vision.ui.litPatchBudget": "Portions éclairées",
+  "vision.ui.sceneShort": "Réglages scène",
+  "vision.ui.sceneSettingsTitle": "Réglages de vision de la scène",
+  "vision.ui.resumeVision": "Reprendre la vision automatique",
+  "vision.ui.technicalSettings": "Diagnostics et réglages techniques",
+  "environment.profiles.rosterSearch": "Rechercher un token…",
+  "environment.profiles.rosterFilter": "Filtrer les profils",
+  "environment.profiles.rosterFilter.all": "Tous",
+  "environment.profiles.rosterFilter.enabled": "Actifs",
+  "environment.profiles.rosterFilter.disabled": "Désactivés",
+  "environment.profiles.rosterNoMatch": "Aucun token correspondant.",
+  "environment.profiles.rosterInformation": "Informations et accès des joueurs"
 }
