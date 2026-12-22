@@ -5268,5 +5268,9 @@
   "environment.architecture.movementCollisionEnabled": "Block movement through obstacles",
   "environment.architecture.movementCollisionConfirm": "Suspend movement collisions for all tokens in this scene? Vision stays active, but players can also cross walls. Enable collisions again after moving.",
   "environment.architecture.movementCollisionSuspended": "Collisions suspended for all tokens. Walls still block sight. Re-enable after special movement.",
-  "environment.architecture.movementCollisionHelp": "Enabled by default. Temporarily disable for teleportation or special placement, without stopping dynamic fog."
+  "environment.architecture.movementCollisionHelp": "Enabled by default. Temporarily disable for teleportation or special placement, without stopping dynamic fog.",
+  "environment.architecture.specialMove": "Allow next special move (15 s)",
+  "environment.architecture.specialMoveReady": "Next move allowed for selected tokens for 15 s. Other token collisions remain enabled.",
+  "environment.architecture.specialMoveUnavailable": "Cannot authorize: engine inactive, token not tracked or movement pending.",
+  "environment.architecture.specialMoveLimit": "Maximum 16 tokens authorized at once."
 }

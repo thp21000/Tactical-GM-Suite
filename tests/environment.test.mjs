@@ -4444,3 +4444,28 @@ test("scene collision override preserves native wall shadow geometry and default
  assert.equal(parseArchitecture({...scene,collisions:true}),null);
  assert.equal(planNativeWalls(scene)[0].blocking,true);
 });
+
+import {grantSpecialMoves,consumeSpecialMoves,SPECIAL_MOVE_TTL_MS,MAX_SPECIAL_MOVES} from "../src/features/environment/architectureCollisionModel.ts";
+test("GM special movement grant is scoped to one token, one movement and a short lifetime",()=>{
+ const now=1000,left={x:-50,y:0},right={x:50,y:0},wall={a:{x:0,y:-100},b:{x:0,y:100},elevation:0};
+ const first={id:"a",position:left,elevation:0},second={...first,id:"b"};
+ const prior=new Map([["a",left],["b",left]]);
+ const g=grantSpecialMoves(new Map(),[first],now);
+ assert.equal(g.count,1);
+ const unchanged=consumeSpecialMoves(g.grants,prior,[first,second],now+1);
+ assert.equal(unchanged.grants.size,1);assert.equal(unchanged.allowed.size,0);
+ const moved=[{...first,position:right},{...second,position:right}];
+ const used=consumeSpecialMoves(unchanged.grants,prior,moved,now+2);
+ assert.deepEqual([...used.allowed],["a"]);assert.equal(used.grants.size,0);
+ const outcome=reconcileCollisionMoves(prior,moved,[wall],used.allowed);
+ assert.deepEqual(outcome.positions.get("a"),right);
+ assert.deepEqual(outcome.corrections.map(c=>c.id),["b"]);
+ assert.equal(consumeSpecialMoves(g.grants,prior,moved,now+SPECIAL_MOVE_TTL_MS).allowed.size,0);
+ assert.equal(consumeSpecialMoves(g.grants,new Map([["a",{x:-60,y:0}]]),moved,now+1).allowed.size,0);
+ assert.equal(consumeSpecialMoves(g.grants,prior,[second],now+1).grants.size,0);
+ assert.equal(consumeSpecialMoves(used.grants,prior,moved,now+3).allowed.size,0);
+ const short=consumeSpecialMoves(g.grants,prior,[{...first,position:{x:-40,y:0}}],now+1);
+ assert.equal(short.grants.size,0);
+ const many=grantSpecialMoves(new Map(),Array.from({length:MAX_SPECIAL_MOVES+1},(_,i)=>({...first,id:String(i)})),now);
+ assert.equal(many.count,MAX_SPECIAL_MOVES);
+});

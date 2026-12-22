@@ -3,9 +3,10 @@ import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGameSystem";
 import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange} from "../../core/obr/sdkEvents";
-import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
+import {translate} from "../../i18n/translate";
+import {getTacticalTokenContextKeyFilters,isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {ARCHITECTURE_KEY,parseArchitecture,type WallPoint} from "./architectureModel";
-import {collisionSegments,reconcileCollisionMoves,sameCollisionPoint,type CollisionCorrection} from "./architectureCollisionModel";
+import {collisionSegments,reconcileCollisionMoves,sameCollisionPoint,grantSpecialMoves,consumeSpecialMoves,MAX_SPECIAL_MOVES,type SpecialMoveGrant,type CollisionToken,type CollisionCorrection} from "./architectureCollisionModel";
 import {readVision,visionProfileKey,parseVision} from "./visionProfileModel";
 import {elevationOf} from "./architectureElevationModel";
 import {nativeArchitectureGate} from "./nativeArchitectureModel";
@@ -22,9 +23,12 @@ export function setupArchitectureCollisionBackground(){
  OBR.onReady(()=>{
   let epoch=0,revision=0,role="",identity="",system:VisionSystem|null=null;
   let meta:Metadata|null=null,shared:Item[]|null=null,local:Item[]|null=null;
-  let positions=new Map<string,WallPoint>(),pending=new Map<string,CollisionCorrection>();
+  let positions=new Map<string,WallPoint>(),pending=new Map<string,CollisionCorrection>(),grants=new Map<string,SpecialMoveGrant>();
   let signature="",running=false,localSignature="",retry:ReturnType<typeof setTimeout>|undefined,failures=0;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
+  const tr=(key:string)=>translate(readPreferences().language,"environment.architecture."+key);
+  const tracked=(i:Item)=>isSupportedTacticalTokenItem(i)&&!i.attachedTo&&!!system&&(i.layer!=="PROP"||!!parseVision(i.metadata[visionProfileKey(system)],system));
+  const toToken=(i:Item):CollisionToken=>({id:i.id,position:i.position,elevation:elevationOf(readVision(i.metadata,system!))});
   const active=()=>{
    if(role!=="GM"||!enabled()||!meta||!shared||!local||!system||isPaused(meta))return null;
    const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
@@ -55,32 +59,65 @@ export function setupArchitectureCollisionBackground(){
   };
   const evaluate=()=>{
    const state=active();
-   if(!state||!shared||!system){signature="";positions.clear();pending.clear();return;}
+   if(!state||!shared||!system){signature="";positions.clear();pending.clear();grants.clear();return;}
    const walls=collisionSegments(state),key=JSON.stringify([system,walls]);
-   if(key!==signature){signature=key;positions.clear();pending.clear();}
-   const tokens=shared.filter(i=>isSupportedTacticalTokenItem(i)&&!i.attachedTo&&(i.layer!=="PROP"||!!parseVision(i.metadata[visionProfileKey(system!)],system!))).map(i=>({id:i.id,position:i.position,elevation:elevationOf(readVision(i.metadata,system!))}));
-   const result=reconcileCollisionMoves(positions,tokens,walls);positions=result.positions;
+   if(key!==signature){signature=key;positions.clear();pending.clear();grants.clear();}
+   const tokens=shared.filter(tracked).map(toToken);
+   const consumed=consumeSpecialMoves(grants,positions,tokens);grants=consumed.grants;
+   const result=reconcileCollisionMoves(positions,tokens,walls,consumed.allowed);positions=result.positions;
    pending=new Map(result.corrections.map(c=>[c.id,c]));void drain();
   };
   const refresh=async()=>{
-   const ticket=++epoch,room=OBR.room.id;revision++;signature="";localSignature="";failures=0;if(retry!==undefined)clearTimeout(retry);retry=undefined;positions.clear();pending.clear();meta=null;shared=null;local=null;system=null;
+   const ticket=++epoch,room=OBR.room.id;revision++;signature="";localSignature="";failures=0;if(retry!==undefined)clearTimeout(retry);retry=undefined;positions.clear();pending.clear();grants.clear();meta=null;shared=null;local=null;system=null;
    try{
     if(!await OBR.scene.isReady()||ticket!==epoch)return;
     const rev=revision;
     const [m,s,l,r,g]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.items.getItems(),OBR.scene.local.getItems(),OBR.player.getRole(),readGameSystem()]);
     if(ticket!==epoch||room!==OBR.room.id)return;
-    role=r;system=g;
+    role=r;system=g;refreshMenu();
     if(rev===revision){meta=m;shared=s;local=l;}else{meta??=m;shared??=s;local??=l;}
     evaluate();
    }catch(error){if(ticket===epoch)console.warn("[TGM wall collision setup]",error);}
+  };
+  // Context action lives in this very background instance, so no broadcast
+  // or shared token flag can be used to manufacture a bypass.
+  const menuId="fr.quentin.tactical-gm-suite/vision/specialMove";
+  let menuState="",menuQueue=Promise.resolve();
+  const refreshMenu=()=>{
+   menuQueue=menuQueue.catch(()=>undefined).then(async()=>{
+    const wanted=role==="GM"&&enabled()?readPreferences().language:"off";
+    if(wanted===menuState)return;
+    await OBR.contextMenu.remove(menuId).catch(()=>undefined);menuState="";
+    if(wanted!=="off")await OBR.contextMenu.create({
+     id:menuId,icons:[{icon:new URL("icon.svg",window.location.href).href,label:tr("specialMove"),filter:{min:1,roles:["GM"],every:getTacticalTokenContextKeyFilters()}}],
+     onClick:async context=>{
+      const ticket=epoch,room=OBR.room.id,geometry=signature,current=()=>ticket===epoch&&room===OBR.room.id&&geometry===signature&&!!active();
+      try{
+       if(!current()||await OBR.player.getRole()!=="GM"||!current()){await OBR.notification.show(tr("specialMoveUnavailable"),"INFO");return;}
+       const ids=new Set(context.items.map(i=>i.id));
+       if(ids.size>MAX_SPECIAL_MOVES){await OBR.notification.show(tr("specialMoveLimit"),"INFO");return;}
+       const items=await OBR.scene.items.getItems(i=>ids.has(i.id));
+       if(!current())return;
+       const eligible=items.filter(i=>tracked(i)&&positions.has(i.id)&&sameCollisionPoint(positions.get(i.id)!,i.position)&&!pending.has(i.id)).map(toToken);
+       if(eligible.length!==ids.size||!eligible.length){await OBR.notification.show(tr("specialMoveUnavailable"),"INFO");return;}
+       // All selected tokens must fit the bounded grant budget.
+       const result=grantSpecialMoves(grants,eligible);
+       if(result.count!==eligible.length){await OBR.notification.show(tr("specialMoveLimit"),"INFO");return;}
+       grants=result.grants;
+       await OBR.notification.show(tr("specialMoveReady"),"SUCCESS");
+      }catch{if(current())await OBR.notification.show(tr("specialMoveUnavailable"),"ERROR").catch(()=>undefined);}
+     }
+    });
+    menuState=wanted;
+   }).catch(()=>undefined);
   };
   subscribeSceneReady(()=>void refresh());
   subscribeSceneMetadata(m=>{revision++;meta=m;evaluate();});
   subscribeSceneItems(items=>{revision++;shared=items;evaluate();});
   OBR.scene.local.onChange(items=>{revision++;local=items;const next=providerItemFingerprint(items);if(next!==localSignature){localSignature=next;evaluate();}});
-  subscribePlayerChange(p=>{const key=p.id+"/"+p.role;if(identity!==key){identity=key;role=p.role;void refresh();}});
+  subscribePlayerChange(p=>{const key=p.id+"/"+p.role;if(identity!==key){identity=key;role=p.role;refreshMenu();void refresh();}});
   subscribeGameSystem(()=>void refresh());
-  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES)void refresh();});
+  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES){refreshMenu();void refresh();}});
   void refresh();
  });
 }

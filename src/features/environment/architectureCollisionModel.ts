@@ -22,13 +22,38 @@ export function crossesCollisionWall(from:WallPoint,to:WallPoint,walls:readonly 
 }
 export type CollisionToken={id:string;position:WallPoint;elevation:number};
 export type CollisionCorrection={id:string;attempted:WallPoint;safe:WallPoint};
-export function reconcileCollisionMoves(previous:ReadonlyMap<string,WallPoint>,tokens:readonly CollisionToken[],walls:readonly CollisionSegment[]){
+export function reconcileCollisionMoves(previous:ReadonlyMap<string,WallPoint>,tokens:readonly CollisionToken[],walls:readonly CollisionSegment[],allowed:ReadonlySet<string>=new Set()){
  const positions=new Map<string,WallPoint>(),corrections:CollisionCorrection[]=[];
  for(const token of tokens){
   const to=token.position;if(![to.x,to.y].every(Number.isFinite))continue;
   const from=previous.get(token.id);
-  if(from&&crossesCollisionWall(from,to,walls,token.elevation)){positions.set(token.id,{...from});corrections.push({id:token.id,attempted:{...to},safe:{...from}});}
+  if(from&&!allowed.has(token.id)&&crossesCollisionWall(from,to,walls,token.elevation)){positions.set(token.id,{...from});corrections.push({id:token.id,attempted:{...to},safe:{...from}});}
   else positions.set(token.id,{...to});
  }
  return {positions,corrections};
+}
+
+// Local GM grants, never stored in token or scene metadata. A grant is bound
+// to the last observed position and consumed by the first distinct move.
+export const SPECIAL_MOVE_TTL_MS=15000;
+export const MAX_SPECIAL_MOVES=16;
+export type SpecialMoveGrant={origin:WallPoint;expires:number};
+export function grantSpecialMoves(existing:ReadonlyMap<string,SpecialMoveGrant>,tokens:readonly CollisionToken[],now=Date.now()){
+ const grants=new Map([...existing].filter(([,g])=>g.expires>now));
+ let count=0;
+ for(const t of tokens){
+  if(![t.position.x,t.position.y].every(Number.isFinite)||(!grants.has(t.id)&&grants.size>=MAX_SPECIAL_MOVES))continue;
+  grants.set(t.id,{origin:{...t.position},expires:now+SPECIAL_MOVE_TTL_MS});count++;
+ }
+ return {grants,count};
+}
+export function consumeSpecialMoves(existing:ReadonlyMap<string,SpecialMoveGrant>,previous:ReadonlyMap<string,WallPoint>,tokens:readonly CollisionToken[],now=Date.now()){
+ const grants=new Map<string,SpecialMoveGrant>(),allowed=new Set<string>();
+ for(const t of tokens){
+  const g=existing.get(t.id),from=previous.get(t.id);
+  if(!g||g.expires<=now||!from||!sameCollisionPoint(g.origin,from)||![t.position.x,t.position.y].every(Number.isFinite))continue;
+  if(sameCollisionPoint(from,t.position))grants.set(t.id,g);
+  else allowed.add(t.id);
+ }
+ return {grants,allowed};
 }
