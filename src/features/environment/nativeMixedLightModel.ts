@@ -1,3 +1,4 @@
+import {rayBounds,mayConstrain} from "./nativeVisionBounds.ts";
 import type {ArchitectureScene,WallPoint} from "./architectureModel.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
 import type {NativeEmitterPlan} from "./nativeEmitterModel.ts";
@@ -25,6 +26,22 @@ export function coneClearance(p:WallPoint,observer:{position:WallPoint;angle:num
 }
 export function segmentsAt(state:ArchitectureScene,elevation:number){
  return state.paths.filter(p=>p.enabled&&!p.open&&p.kind!=="window"&&elevationOf(p)>=elevation).flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b})).concat(p.closed?[{a:p.points[p.points.length-1],b:p.points[0]}]:[]));
+}
+// A per-planning-pass elevation cache. Exact distance remains the final
+// authority; far wall bounds are only used to skip irrelevant computations.
+export function createWallClearance(state:ArchitectureScene){
+ const floors=new Map<number,{a:WallPoint;b:WallPoint;bounds:ReturnType<typeof rayBounds>}[]>();
+ return (elevation:number,a:WallPoint,b:WallPoint,cap:number)=>{
+  let walls=floors.get(elevation);
+  if(!walls){walls=segmentsAt(state,elevation).map(w=>({...w,bounds:rayBounds(w.a,w.b)}));floors.set(elevation,walls);}
+  const ray=rayBounds(a,b);
+  let radius=cap;
+  for(const w of walls){
+   if(mayConstrain(ray,w.bounds,radius))radius=Math.min(radius,segmentDistance(a,b,w.a,w.b));
+   if(radius<=0)return 0;
+  }
+  return radius;
+ };
 }
 // For a candidate disk, all rays from the observer/emitter to points in the
 // disk lie inside the respective centre-line capsule. Clearance from every
@@ -59,12 +76,11 @@ function candidatePositions(o:NativePlayerPlan,lamp:NativeEmitterPlan){
 }
 export function planFixedLitPatches(observers:readonly NativePlayerPlan[],emitters:readonly NativeEmitterPlan[],state:ArchitectureScene,limit?:(observer:NativePlayerPlan,lamp:NativeEmitterPlan,position:WallPoint,radius:number)=>number):NativePlayerPlan[]{
  if(!state.native||!state.playerVision||!state.nativeLighting||state.magicalDarkness)return [];
- const patches:NativePlayerPlan[]=[];
+ const patches:NativePlayerPlan[]=[],wallClearance=createWallClearance(state);
  // At most two disks per pair: one entirely inside bright light, one entirely
  // in the dim annulus. Each disk is still an AUXILIARY source, not a fog band.
  const pairs:{observer:NativePlayerPlan;lamp:NativeEmitterPlan;disks:LitDisk[]}[]=[];
  for(const o of observers){
-  const walls=segmentsAt(state,o.zIndex);
   for(const lamp of emitters){
    if(lamp.zIndex!==o.zIndex)continue;
    if(![o.radius,o.angle,o.rotation,o.position.x,o.position.y,lamp.radius,lamp.bright,lamp.angle,lamp.rotation,lamp.position.x,lamp.position.y].every(Number.isFinite)||o.radius<=0||lamp.radius<=0||o.angle<=0||o.angle>360||lamp.angle<=0||lamp.angle>360)continue;
@@ -79,10 +95,10 @@ export function planFixedLitPatches(observers:readonly NativePlayerPlan[],emitte
     // When there is no bright core, no inner boundary needs to be excluded.
     if(bright===0)radius=Math.min(o.radius-observerDistance,lamp.radius-lightDistance,coneClearance(position,o),coneClearance(position,lamp));
     if(radius<=2)continue;
-    for(const w of walls){
-     radius=Math.min(radius,segmentDistance(o.position,position,w.a,w.b),segmentDistance(lamp.position,position,w.a,w.b));
-     if(radius<=2)break;
-    }
+    radius=wallClearance(o.zIndex,o.position,position,radius);
+    if(radius<=2)continue;
+    radius=wallClearance(o.zIndex,lamp.position,position,radius);
+    if(radius<=2)continue;
     if(limit)radius=Math.min(radius,limit(o,lamp,position,radius));
     radius=Math.floor(radius-2);
     const previous=best[band];

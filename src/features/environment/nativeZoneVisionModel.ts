@@ -1,7 +1,8 @@
 import type {ArchitectureScene,WallPoint} from "./architectureModel.ts";
 import type {LightLevel} from "./environmentModel.ts";
 import type {NativePlayerPlan} from "./nativePlayerVisionModel.ts";
-import {coneClearance,pointSegment,segmentDistance,segmentsAt,MAX_LIT_PATCHES} from "./nativeMixedLightModel.ts";
+import {rayBounds,shapeBounds,mayConstrain} from "./nativeVisionBounds.ts";
+import {coneClearance,pointSegment,segmentDistance,createWallClearance} from "./nativeMixedLightModel.ts";
 import {containsZone,paintedContains,zoneOperations,magicalDarknessAt,type ZoneScene,type PaintedShape} from "./zoneModel.ts";
 export const MAX_ZONE_VISION_PATCHES=8;
 const dist=(a:WallPoint,b:WallPoint)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -35,13 +36,19 @@ function solidClearance(s:PaintedShape,a:WallPoint,b:WallPoint):number{
 // All positive shapes in blocking magical zones are conservatively treated
 // as opaque for ordinary sight. Erasures/clear overrides may under-reveal,
 // but cannot open an unverified path through a magical blocker.
-export function magicRayClearance(zones:ZoneScene,a:WallPoint,b:WallPoint):number{
- let radius=Infinity;
- for(const z of zones.zones)if(z.enabled&&z.darkness==="block")for(const op of zoneOperations(z))if(!op.erase){
-  radius=Math.min(radius,solidClearance(op.shape,a,b));if(radius<=0)return 0;
- }
- return radius;
+export function createMagicRayClearance(zones:ZoneScene){
+ const blockers=zones.zones.filter(z=>z.enabled&&z.darkness==="block").flatMap(z=>zoneOperations(z).filter(op=>!op.erase).map(op=>({shape:op.shape,bounds:shapeBounds(op.shape)})));
+ return (a:WallPoint,b:WallPoint,cap=Infinity):number=>{
+  const ray=rayBounds(a,b);let radius=cap;
+  for(const {shape,bounds} of blockers){
+   if(mayConstrain(ray,bounds,radius))radius=Math.min(radius,solidClearance(shape,a,b));
+   if(radius<=0)return 0;
+  }
+  return radius;
+ };
 }
+export function magicRayClearance(zones:ZoneScene,a:WallPoint,b:WallPoint):number{return createMagicRayClearance(zones)(a,b);}
+
 const anchors=(s:PaintedShape):WallPoint[]=>{
  if(s.k==="circle")return [{x:s.x,y:s.y}];
  if(s.k==="rect")return [{x:s.x+s.w/2,y:s.y+s.h/2}];
@@ -52,30 +59,35 @@ export type ZoneObserverPlans={bright:readonly NativePlayerPlan[];dim:readonly N
 type Candidate={plan:NativePlayerPlan;radius:number;position:WallPoint;band:LightLevel};
 export function planZoneVision(plans:ZoneObserverPlans,zones:ZoneScene,ambient:LightLevel,state:ArchitectureScene,globalMagic=false):NativePlayerPlan[]{
  if(!state.native||!state.playerVision)return [];
- const active=ruleZones(zones),shapes=active.zones.flatMap(z=>zoneOperations(z).map(op=>op.shape));
+ const active=ruleZones(zones),shapes=active.zones.flatMap(z=>zoneOperations(z).map(op=>({shape:op.shape,bounds:shapeBounds(op.shape)})));
+ const wallClearance=createWallClearance(state),magicClearance=createMagicRayClearance(active);
+ const darkById=new Map(plans.dark.map(p=>[p.tokenId,p])),magicById=new Map(plans.magic.map(p=>[p.tokenId,p])),dimById=new Map(plans.dim.map(p=>[p.tokenId,p]));
  const candidates:Candidate[][]=[];
  for(const o of plans.bright){
-  const dark=plans.dark.find(p=>p.tokenId===o.tokenId),magic=plans.magic.find(p=>p.tokenId===o.tokenId),dim=plans.dim.find(p=>p.tokenId===o.tokenId);
-  const walls=segmentsAt(state,o.zIndex);
-  const points=[o.position,...shapes.flatMap(anchors)];
+  const dark=darkById.get(o.tokenId),magic=magicById.get(o.tokenId),dim=dimById.get(o.tokenId);
+  const maxRadius=Math.max(o.radius,dark?.radius??0,magic?.radius??0,dim?.radius??0);
+  const origin=rayBounds(o.position,o.position);
+  const relevant=shapes.filter(s=>mayConstrain(origin,s.bounds,maxRadius));
+  const points=[o.position,...relevant.flatMap(s=>anchors(s.shape))];
   for(const fraction of [.25,.5,.75])for(let i=0;i<12;i++){
    const angle=(o.rotation+i*30)*Math.PI/180,r=o.radius*fraction;
    points.push({x:o.position.x+Math.sin(angle)*r,y:o.position.y-Math.cos(angle)*r});
   }
   const found:Candidate[]=[];
   for(const position of points){
-   if(![position.x,position.y].every(Number.isFinite))continue;
+   if(![position.x,position.y].every(Number.isFinite)||dist(o.position,position)>maxRadius)continue;
    const magical=globalMagic||magicalDarknessAt(active,position);
    const band=magical?"dark":localRuleLight(active,ambient,position);
    const plan=magical?magic:band==="bright"?o:band==="dim"?dim:dark;
    if(!plan)continue;
    let radius=Math.min(plan.radius-dist(plan.position,position),coneClearance(position,plan));
    if(radius<=2)continue;
-   for(const s of shapes){radius=Math.min(radius,shapeBoundaryClearance(s,position));if(radius<=2)break;}
+   const point=rayBounds(position,position);
+   for(const s of relevant){if(mayConstrain(point,s.bounds,radius))radius=Math.min(radius,shapeBoundaryClearance(s.shape,position));if(radius<=2)break;}
    if(radius<=2)continue;
-   if(!magic)radius=Math.min(radius,magicRayClearance(active,plan.position,position));
+   if(!magic)radius=magicClearance(plan.position,position,radius);
    if(radius<=2)continue;
-   for(const w of walls){radius=Math.min(radius,segmentDistance(plan.position,position,w.a,w.b));if(radius<=2)break;}
+   radius=wallClearance(plan.zIndex,plan.position,position,radius);
    radius=Math.floor(radius-2);
    if(radius>0)found.push({plan,position,radius,band});
   }
@@ -98,6 +110,10 @@ export function planZoneVision(plans:ZoneObserverPlans,zones:ZoneScene,ambient:L
 }
 // Artificial light patches may cross mundane lighting boundaries, but
 // never a magical blocking zone. Check both observer and emitter capsules.
+export function createZoneEmitterLimit(zones:ZoneScene){
+ const clearance=createMagicRayClearance(zones);
+ return (observer:NativePlayerPlan,emitter:{position:WallPoint},p:WallPoint,radius:number)=>clearance(emitter.position,p,clearance(observer.position,p,radius));
+}
 export function zoneEmitterLimit(zones:ZoneScene,observer:NativePlayerPlan,emitter:{position:WallPoint},p:WallPoint,radius:number){
- return Math.min(radius,magicRayClearance(zones,observer.position,p),magicRayClearance(zones,emitter.position,p));
+ return createZoneEmitterLimit(zones)(observer,emitter,p,radius);
 }

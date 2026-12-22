@@ -4469,3 +4469,32 @@ test("GM special movement grant is scoped to one token, one movement and a short
  const many=grantSpecialMoves(new Map(),Array.from({length:MAX_SPECIAL_MOVES+1},(_,i)=>({...first,id:String(i)})),now);
  assert.equal(many.count,MAX_SPECIAL_MOVES);
 });
+
+import {rayBounds,shapeBounds,boundsDistance,mayConstrain} from "../src/features/environment/nativeVisionBounds.ts";
+import {createWallClearance,segmentsAt,segmentDistance} from "../src/features/environment/nativeMixedLightModel.ts";
+import {createMagicRayClearance,createZoneEmitterLimit} from "../src/features/environment/nativeZoneVisionModel.ts";
+test("vision broad phase preserves exact capped wall clearance across elevations and distant geometry",()=>{
+ const paths=Array.from({length:24},(_,i)=>newWallPath("w"+i,"wall","wall",[{x:i*150-800,y:-100+i*10},{x:i*150-720,y:100+i*10}],false,i%3));
+ const scene={v:1,native:true,playerVision:true,paths};
+ const fast=createWallClearance(scene);
+ for(const elevation of [0,1,2,3])for(let i=0;i<30;i++){
+  const a={x:i*29-300,y:i*7-100},b={x:250-i*11,y:75-i*17},cap=30+i*5;
+  const exact=Math.min(cap,...segmentsAt(scene,elevation).map(w=>segmentDistance(a,b,w.a,w.b)));
+  assert.equal(fast(elevation,a,b,cap),exact);
+ }
+ const a=rayBounds({x:0,y:0},{x:100,y:100}),far=rayBounds({x:1000,y:1000},{x:1100,y:1100});
+ assert.ok(boundsDistance(a,far)>1000);
+ assert.equal(mayConstrain(a,far,120),false);
+ assert.equal(mayConstrain(a,far,Infinity),true);
+ assert.deepEqual(shapeBounds({k:"brush",r:10,p:[0,0,20,30]}),{minX:-10,minY:-10,maxX:30,maxY:40});
+});
+test("cached magical zone checks remain conservative at capped ray distances",()=>{
+ const zones={v:1,zones:[{enabled:true,darkness:"block",shape:{k:"circle",x:100,y:0,r:20}},{enabled:true,darkness:"block",shape:{k:"rect",x:5000,y:5000,w:100,h:100}}]};
+ const check=createMagicRayClearance(zones);
+ assert.equal(check({x:0,y:0},{x:200,y:0},50),0);
+ assert.equal(check({x:0,y:50},{x:200,y:50},50),30);
+ assert.equal(check({x:0,y:50},{x:200,y:50},10),10);
+ assert.equal(check({x:0,y:500},{x:200,y:500},10),10);
+ const limit=createZoneEmitterLimit(zones);
+ assert.equal(limit({position:{x:0,y:0}},{position:{x:200,y:0}},{x:0,y:0},25),0);
+});

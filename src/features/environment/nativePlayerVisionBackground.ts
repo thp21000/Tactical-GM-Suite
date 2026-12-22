@@ -1,4 +1,4 @@
-import {ruleZones,planZoneVision,zoneEmitterLimit} from "./nativeZoneVisionModel";
+import {ruleZones,planZoneVision,createZoneEmitterLimit} from "./nativeZoneVisionModel";
 import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
 import {planFixedLitPatches} from "./nativeMixedLightModel";
@@ -74,22 +74,20 @@ export function setupNativePlayerVisionBackground(){
     const emitters=state?.nativeLighting?planNativeEmitters(lightState,observers.map(o=>({id:o.id,position:o.position,rotation:o.rotation,visible:o.visible&&!o.hidden,elevation:o.profile.elevation})),grid):[];
     const sharing=state?.sharing??"individual";
     const sightLimit=state?.sightLimit;
-    const dimPlans=()=>planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit);
+    let dimCache:ReturnType<typeof planPlayerSources>|undefined;
+    const dimPlans=()=>dimCache??=planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit);
     const zonePlans=zoned&&state?planZoneVision({bright:planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit),dim:dimPlans(),dark:planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit),magic:planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit)},zones,ambient??"dark",state,magicalDarkness):[];
     const basePlans=zoned?zonePlans:planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit);
     const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
     trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
-    const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?(o,l,p,r)=>zoneEmitterLimit(zones,o,l,p,r):undefined):[];
+    const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
     const plans=gm?gmVisionPlans([...basePlans,...patches]):[...basePlans,...patches],delta=reconcilePlayerLights(local,plans);
     const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
     // Secondary lighting is experimental in uniform bright/dim scenes only.
     const secondary=reconcileNativeEmitters(local,plans.length&&ambient!=="dark"&&!zoned&&!sightLimit?emitters:[]);
     if(!await viewerCurrent())return;
-    if(secondary.remove.length&&current())await OBR.scene.local.deleteItems(secondary.remove);
-    if(!current())return;
-    if(delta.remove.length&&current())await OBR.scene.local.deleteItems(delta.remove);
-    if(!current())return;
-    if(grey.remove.length)await OBR.scene.local.deleteItems(grey.remove);
+    const obsolete=[...secondary.remove,...delta.remove,...grey.remove];
+    if(obsolete.length&&current())await OBR.scene.local.deleteItems(obsolete);
     if(!current())return;
     if(appearance&&grey.add){if(!await viewerCurrent())return;await OBR.scene.local.addItems([buildEffect().name("TGM native night vision").effectType("VIEWPORT").sksl(appearance.shader).uniforms(appearance.uniforms).layer("POST_PROCESS").blendMode("SATURATION").locked(true).disableHit(true).metadata({[NATIVE_GREY_OWNER]:true}).build()]);if(!current()){if(same())await clean(same);return;}}
     if(appearance&&grey.update&&current()){if(!await viewerCurrent())return;await OBR.scene.local.updateItems([grey.update],items=>{for(const item of items)if(isEffect(item)&&nativeGreyOwned(item))item.uniforms=appearance.uniforms;});if(!current()){if(same())await clean(same);return;}}
@@ -106,7 +104,7 @@ export function setupNativePlayerVisionBackground(){
      if(!current())return;await OBR.scene.local.addItems(created);if(!current()||!enabled()){if(same())await clean(same);return;}
     }
     if(current()){
-     const actual=await OBR.scene.local.getItems(nativePlayerOwned);if(!await viewerCurrent())return;
+     const actual=delta.add.length||delta.remove.length?await OBR.scene.local.getItems(nativePlayerOwned):local.filter(nativePlayerOwned);if(!await viewerCurrent())return;
      const remaining=reconcilePlayerLights(actual,plans);
      if(remaining.add.length||remaining.remove.length){publish("error");recovery.fail();return;}
      publish(plans.length?"active":"noSources",actual.length,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length);recovery.reset();
