@@ -5263,5 +5263,10 @@
   "vision.ui.quickBlock.provider": "Foreign vision or fog objects detected. No foreign data has been deleted.",
   "vision.ui.autoEnabled": "Starts automatically as soon as a token has enabled vision.",
   "vision.ui.autoPaused": "Automatic startup paused for this scene.",
-  "vision.ui.autoPause": "Pause dynamic vision"
+  "vision.ui.autoPause": "Pause dynamic vision",
+  "environment.architecture.movementCollisionTitle": "Movement collisions",
+  "environment.architecture.movementCollisionEnabled": "Block movement through obstacles",
+  "environment.architecture.movementCollisionConfirm": "Suspend movement collisions for all tokens in this scene? Vision stays active, but players can also cross walls. Enable collisions again after moving.",
+  "environment.architecture.movementCollisionSuspended": "Collisions suspended for all tokens. Walls still block sight. Re-enable after special movement.",
+  "environment.architecture.movementCollisionHelp": "Enabled by default. Temporarily disable for teleportation or special placement, without stopping dynamic fog."
 }

@@ -25,7 +25,7 @@ export function planNativeWalls(state:ArchitectureScene):NativeWallPlan[]{
  return state.paths.filter(p=>p.enabled&&!p.open&&p.kind!=="window").map(p=>{
   const position=p.points[0],points=p.points.map(v=>({x:v.x-position.x,y:v.y-position.y}));
   if(p.closed)points.push({x:0,y:0});
-  const data={id:p.id,position,points,doubleSided:!p.oneSided,blocking:p.collision,zIndex:elevationOf(p)};
+  const data={id:p.id,position,points,doubleSided:!p.oneSided,blocking:state.collisions!==false&&p.collision,zIndex:elevationOf(p)};
   return {...data,signature:JSON.stringify(data)};
  });
 }

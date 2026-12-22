@@ -4429,3 +4429,18 @@ test("attached GM vision keeps its identity on token motion and isolates inherit
  assert.equal(nativeVisionMotionNeedsReplan(true,false),true);
  assert.equal(nativeVisionMotionNeedsReplan(false,true),true);
 });
+
+test("scene collision override preserves native wall shadow geometry and defaults to blocking",()=>{
+ const wall=newWallPath("wall","Wall","wall",[{x:0,y:-100},{x:0,y:100}]);
+ const scene={v:1,native:true,playerVision:true,paths:[wall]};
+ const normal=planNativeWalls(scene)[0],paused=parseArchitecture({...scene,collisions:false});
+ assert.equal(normal.blocking,true);
+ assert.equal(paused.collisions,false);
+ const open=planNativeWalls(paused)[0];
+ assert.equal(open.blocking,false);
+ assert.deepEqual(open.points,normal.points);
+ assert.equal(open.doubleSided,normal.doubleSided);
+ assert.equal(open.zIndex,normal.zIndex);
+ assert.equal(parseArchitecture({...scene,collisions:true}),null);
+ assert.equal(planNativeWalls(scene)[0].blocking,true);
+});

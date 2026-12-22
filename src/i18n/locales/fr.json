@@ -5263,5 +5263,10 @@
   "vision.ui.quickBlock.provider": "Objets de vision ou de brouillard externes détectés. Aucune donnée externe n’a été supprimée.",
   "vision.ui.autoEnabled": "Démarrage automatique dès qu’un token possède une vision active.",
   "vision.ui.autoPaused": "Démarrage automatique suspendu pour cette scène.",
-  "vision.ui.autoPause": "Suspendre la vision dynamique"
+  "vision.ui.autoPause": "Suspendre la vision dynamique",
+  "environment.architecture.movementCollisionTitle": "Collisions de déplacement",
+  "environment.architecture.movementCollisionEnabled": "Bloquer les déplacements à travers les obstacles",
+  "environment.architecture.movementCollisionConfirm": "Suspendre les collisions de tous les tokens sur cette scène ? La vision reste active, mais les joueurs pourront aussi franchir les murs. Réactivez les collisions après le déplacement.",
+  "environment.architecture.movementCollisionSuspended": "Collisions suspendues pour tous les tokens. Les murs bloquent toujours la vision. Réactivez après le déplacement spécial.",
+  "environment.architecture.movementCollisionHelp": "Actif par défaut. Désactivez temporairement pour une téléportation ou un placement spécial, sans couper le brouillard dynamique."
 }
