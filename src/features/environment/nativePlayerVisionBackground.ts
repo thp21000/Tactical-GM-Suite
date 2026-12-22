@@ -3,7 +3,7 @@ import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
 import {planFixedLitPatches} from "./nativeMixedLightModel";
 import {planNativeEmitters,reconcileNativeEmitters} from "./nativeEmitterModel";
-import OBR,{buildLight,buildEffect,isEffect} from "@owlbear-rodeo/sdk";
+import OBR,{buildLight,buildEffect,isEffect,isLight} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
@@ -20,7 +20,7 @@ import {VISION_AMBIENT_KEY,parseVision,visionProfileKey,hasActiveVision} from ".
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
-import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,nativeVisionMotionNeedsReplan,reconcilePlayerLights,type NativePlayerState} from "./nativePlayerVisionModel";
+import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,nativeVisionMotionNeedsReplan,reconcilePlayerLights,reconcileMovingPlayerLights,reusableFixedPatch,type NativePlayerState} from "./nativePlayerVisionModel";
 import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,nativePlayerLightOwned,NATIVE_EMITTER_OWNER,NATIVE_GREY_OWNER,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
 import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
 import {createRenderQueue,createRenderRecovery,createRenderDeadline} from "./environmentRenderQueue";
@@ -81,7 +81,7 @@ export function setupNativePlayerVisionBackground(){
     const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
     trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
     const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
-    const plans=gm?gmVisionPlans([...basePlans,...patches]):[...basePlans,...patches],delta=reconcilePlayerLights(local,plans);
+    const plans=gm?gmVisionPlans([...basePlans,...patches]):[...basePlans,...patches],delta=reconcileMovingPlayerLights(local,plans);
     const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
     // Secondary lighting is experimental in uniform bright/dim scenes only.
     const secondary=reconcileNativeEmitters(local,plans.length&&ambient!=="dark"&&!zoned&&!sightLimit?emitters:[]);
@@ -91,6 +91,24 @@ export function setupNativePlayerVisionBackground(){
     if(!current())return;
     if(appearance&&grey.add){if(!await viewerCurrent())return;await OBR.scene.local.addItems([buildEffect().name("TGM native night vision").effectType("VIEWPORT").sksl(appearance.shader).uniforms(appearance.uniforms).layer("POST_PROCESS").blendMode("SATURATION").locked(true).disableHit(true).metadata({[NATIVE_GREY_OWNER]:true}).build()]);if(!current()){if(same())await clean(same);return;}}
     if(appearance&&grey.update&&current()){if(!await viewerCurrent())return;await OBR.scene.local.updateItems([grey.update],items=>{for(const item of items)if(isEffect(item)&&nativeGreyOwned(item))item.uniforms=appearance.uniforms;});if(!current()){if(same())await clean(same);return;}}
+    if(delta.update.length){
+     if(!await viewerCurrent())return;
+     const byId=new Map(delta.update.map(u=>[u.id,u]));
+     let applied=0;
+     await OBR.scene.local.updateItems(i=>byId.has(i.id),items=>{
+      if(!current())return;
+      for(const item of items){
+       const u=byId.get(item.id);
+       if(!u||!isLight(item)||item.metadata[NATIVE_PLAYER_OWNER]!==u.previousSignature||!reusableFixedPatch(item,u.plan))continue;
+       // Position, radius and ownership signature change together; never
+       // animate/interpolate between separately validated visibility disks.
+       item.position={...u.plan.position};item.attenuationRadius=u.plan.radius;
+       item.metadata[NATIVE_PLAYER_OWNER]=u.plan.signature;applied++;
+      }
+     });
+     if(!current()||!enabled()){if(same())await clean(same);return;}
+     if(applied!==delta.update.length){await clean(current);if(current()){publish("error");recovery.fail();}return;}
+    }
     if(delta.add.length){
      // Local GM or player sources only. Recheck role and scene epoch after async reads.
      if(!await viewerCurrent())return;
@@ -104,7 +122,7 @@ export function setupNativePlayerVisionBackground(){
      if(!current())return;await OBR.scene.local.addItems(created);if(!current()||!enabled()){if(same())await clean(same);return;}
     }
     if(current()){
-     const actual=delta.add.length||delta.remove.length?await OBR.scene.local.getItems(nativePlayerOwned):local.filter(nativePlayerOwned);if(!await viewerCurrent())return;
+     const actual=delta.add.length||delta.remove.length||delta.update.length?await OBR.scene.local.getItems(nativePlayerOwned):local.filter(nativePlayerOwned);if(!await viewerCurrent())return;
      const remaining=reconcilePlayerLights(actual,plans);
      if(remaining.add.length||remaining.remove.length){publish("error");recovery.fail();return;}
      publish(plans.length?"active":"noSources",actual.length,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length);recovery.reset();

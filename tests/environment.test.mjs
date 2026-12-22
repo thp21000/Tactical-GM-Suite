@@ -4498,3 +4498,26 @@ test("cached magical zone checks remain conservative at capped ray distances",()
  const limit=createZoneEmitterLimit(zones);
  assert.equal(limit({position:{x:0,y:0}},{position:{x:200,y:0}},{x:0,y:0},25),0);
 });
+
+import {fixedPatchClass,reconcileMovingPlayerLights} from "../src/features/environment/nativePlayerVisionModel.ts";
+test("moving fixed light disks reuse only matching owned observer/emitter/band/elevation",()=>{
+ const make=(tokenId="a",lamp="lamp",band="bright",position={x:100,y:50},radius=30,zIndex=0)=>({tokenId,position,radius,zIndex,band,angle:360,rotation:0,lightType:"AUXILIARY",fixed:true,render:"color",signature:JSON.stringify(["fixed-lit",tokenId,lamp,band,position,radius,zIndex])});
+ const p=make(),next=make("a","lamp","bright",{x:120,y:50},25);
+ const own={id:"owned",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},position:p.position,rotation:0,visible:true,lightType:"AUXILIARY",zIndex:0,attenuationRadius:p.radius,sourceRadius:0,falloff:0,innerAngle:360,outerAngle:360,disableAutoZIndex:true};
+ const foreign={...own,id:"foreign",metadata:{}};
+ assert.equal(fixedPatchClass(p.signature),fixedPatchClass(next.signature));
+ assert.deepEqual(reconcileMovingPlayerLights([own,foreign],[p]),{add:[],update:[],remove:[]});
+ assert.deepEqual(reconcileMovingPlayerLights([own,foreign],[next]),{add:[],update:[{id:"owned",previousSignature:p.signature,plan:next}],remove:[]});
+ for(const other of [make("b"),make("a","other"),make("a","lamp","dim"),make("a","lamp","bright",{x:100,y:50},30,1)]){
+  assert.deepEqual(reconcileMovingPlayerLights([own,foreign],[other]),{add:[other],update:[],remove:["owned"]});
+ }
+ assert.deepEqual(reconcileMovingPlayerLights([own,foreign],[]),{add:[],update:[],remove:["owned"]});
+ assert.deepEqual(reconcileMovingPlayerLights([{...own,attachedTo:"a"}],[next]),{add:[next],update:[],remove:["owned"]});
+ const z=(pos,radius)=>({...p,position:pos,radius,signature:JSON.stringify(["zone-lit","a",pos,radius,"bright",0])});
+ const za=z({x:0,y:0},20),zb=z({x:200,y:0},20),zc=z({x:210,y:0},15);
+ const item=(id,plan)=>({...own,id,position:plan.position,attenuationRadius:plan.radius,metadata:{[NATIVE_PLAYER_OWNER]:plan.signature}});
+ const result=reconcileMovingPlayerLights([item("left",za),item("right",zb)],[zc,za]);
+ assert.deepEqual(result.update.map(u=>u.id),["right"]);assert.deepEqual(result.remove,[]);assert.deepEqual(result.add,[]);
+ assert.equal(fixedPatchClass("bad"),null);
+ assert.equal(fixedPatchClass(JSON.stringify(["zone-lit","a",{x:0,y:0},-1,"bright",0])),null);
+});

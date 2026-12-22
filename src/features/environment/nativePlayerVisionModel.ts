@@ -83,3 +83,34 @@ export function gmVisionPlans(plans:readonly NativePlayerPlan[]):NativePlayerPla
 }
 export function nativeVisionMotionNeedsReplan(zoned:boolean,usesFixedPatches:boolean){return zoned||usesFixedPatches;}
 
+
+// Stable reuse class excludes position and radius but retains observer,
+// emitter, light band and elevation. Unknown signatures are never reused.
+export function fixedPatchClass(signature:unknown):string|null{
+ if(typeof signature!=="string"||signature.length>4096)return null;
+ try{
+  const a=JSON.parse(signature);
+  if(!Array.isArray(a))return null;
+  const validPoint=(p:unknown)=>!!p&&typeof p==="object"&&"x" in p&&"y" in p&&typeof p.x==="number"&&Number.isFinite(p.x)&&typeof p.y==="number"&&Number.isFinite(p.y);
+  const number=(n:unknown)=>typeof n==="number"&&Number.isFinite(n);
+  if(a.length===7&&a[0]==="fixed-lit"&&typeof a[1]==="string"&&typeof a[2]==="string"&&["bright","dim"].includes(a[3])&&validPoint(a[4])&&number(a[5])&&a[5]>0&&number(a[6]))return JSON.stringify([a[0],a[1],a[2],a[3],a[6]]);
+  if(a.length===6&&a[0]==="zone-lit"&&typeof a[1]==="string"&&validPoint(a[2])&&number(a[3])&&a[3]>0&&["bright","dim","dark"].includes(a[4])&&number(a[5]))return JSON.stringify([a[0],a[1],a[4],a[5]]);
+ }catch{/* malformed owned item is removed by normal reconciliation */}
+ return null;
+}
+export function reusableFixedPatch(i:NativePlayerItem,p:NativePlayerPlan){
+ const key=fixedPatchClass(p.signature);
+ return !!key&&p.fixed===true&&p.lightType==="AUXILIARY"&&p.angle===360&&p.rotation===0&&Number.isFinite(p.radius)&&p.radius>0&&[p.position.x,p.position.y].every(Number.isFinite)&&nativePlayerOwned(i)&&i.layer==="FOG"&&i.attachedTo===undefined&&i.visible===true&&i.lightType==="AUXILIARY"&&i.zIndex===p.zIndex&&i.disableAutoZIndex===true&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===360&&i.outerAngle===360&&i.rotation===0&&!!i.position&&[i.position.x,i.position.y,i.attenuationRadius].every(Number.isFinite)&&fixedPatchClass(i.metadata[NATIVE_PLAYER_OWNER])===key;
+}
+export type FixedPatchUpdate={id:string;previousSignature:string;plan:NativePlayerPlan};
+export function reconcileMovingPlayerLights(items:readonly NativePlayerItem[],plans:readonly NativePlayerPlan[]){
+ const exact=reconcilePlayerLights(items,plans),available=items.filter(i=>exact.remove.includes(i.id)),used=new Set<string>(),add:NativePlayerPlan[]=[],update:FixedPatchUpdate[]=[];
+ for(const p of exact.add){
+  const candidates=available.filter(i=>!used.has(i.id)&&reusableFixedPatch(i,p));
+  candidates.sort((a,b)=>Math.hypot(a.position!.x-p.position.x,a.position!.y-p.position.y)-Math.hypot(b.position!.x-p.position.x,b.position!.y-p.position.y)||a.id.localeCompare(b.id));
+  const match=candidates[0];
+  if(!match){add.push(p);continue;}
+  used.add(match.id);update.push({id:match.id,previousSignature:match.metadata[NATIVE_PLAYER_OWNER] as string,plan:p});
+ }
+ return {add,update,remove:exact.remove.filter(id=>!used.has(id))};
+}
