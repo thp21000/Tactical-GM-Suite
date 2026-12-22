@@ -3775,8 +3775,8 @@ test("experimental player engine requires filled fog, uniform bright scene, veri
  const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:50,y:60},rotation:350,profile:{v:1,sense:"normal",range:60,unit:"feet",blinded:false,elevation:2,field:{angle:90,offset:20,limit:{value:20,unit:"grid"}}},conditions:[]};
  const grid={dpi:100,rawScale:"5 ft"};
  const plans=planPlayerSources([observer,{...observer,id:"b",assignment:{playerId:"p2"}},{...observer,id:"c",hidden:true},{...observer,id:"d",conditions:[{id:"1",conditionId:"blinded"}]}],"p1","PF2E",grid);
- assert.equal(plans.length,1);const plan=plans[0];assert.equal(plan.radius,1200);assert.equal(plan.angle,90);assert.equal(plan.rotation,10);assert.equal(plan.zIndex,2);
- const light={id:"own",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:plan.signature},attachedTo:"a",visible:true,lightType:"PRIMARY",zIndex:2,attenuationRadius:1200,sourceRadius:0,falloff:0,innerAngle:90,outerAngle:90,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
+ assert.equal(plans.length,1);const plan=plans[0];assert.equal(plan.radius,2000);assert.equal(plan.angle,90);assert.equal(plan.rotation,10);assert.equal(plan.zIndex,2);
+ const light={id:"own",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:plan.signature},attachedTo:"a",visible:true,lightType:"PRIMARY",zIndex:2,attenuationRadius:2000,sourceRadius:0,falloff:0,innerAngle:90,outerAngle:90,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
  const foreign={...light,id:"foreign",metadata:{}};
  assert.deepEqual(reconcilePlayerLights([light,foreign],plans),{add:[],remove:[]});
  assert.deepEqual(reconcilePlayerLights([light,foreign],[]),{add:[],remove:["own"]});
@@ -4520,4 +4520,24 @@ test("moving fixed light disks reuse only matching owned observer/emitter/band/e
  assert.deepEqual(result.update.map(u=>u.id),["right"]);assert.deepEqual(result.remove,[]);assert.deepEqual(result.add,[]);
  assert.equal(fixedPatchClass("bad"),null);
  assert.equal(fixedPatchClass(JSON.stringify(["zone-lit","a",{x:0,y:0},-1,"bright",0])),null);
+});
+
+import {nativeObserverBudget,NATIVE_MAX_OBSERVERS,NATIVE_COMPLEX_MAX_OBSERVERS} from "../src/features/environment/nativePlayerVisionModel.ts";
+test("uniform native vision honors longer finite profiles and larger observer budgets without widening permissions",()=>{
+ const grid={dpi:100,rawScale:"5 ft"};
+ const base={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:0,y:0},rotation:0,profile:{...newRegisteredVision(),field:{angle:360,offset:0,limit:{value:40,unit:"grid"}}},conditions:[]};
+ const many=Array.from({length:40},(_,i)=>({...base,id:"a"+String(i).padStart(2,"0")}));
+ const plans=planPlayerSources(many,"p1","PF2E",grid);
+ assert.equal(plans.length,NATIVE_MAX_OBSERVERS);assert.equal(plans.length,32);
+ assert.ok(plans.every(p=>p.radius===4000));
+ assert.equal(nativeObserverBudget(false,false),32);assert.equal(nativeObserverBudget(true,false),8);assert.equal(nativeObserverBudget(false,true),8);
+ assert.equal(planPlayerSources(many,"p1","PF2E",grid,"individual","bright",false,[],undefined,NATIVE_COMPLEX_MAX_OBSERVERS).length,8);
+ assert.equal(planPlayerSources([base],"p1","PF2E",grid,"individual","bright",false,[],3)[0].radius,300);
+ assert.deepEqual(planPlayerSources(many,"p2","PF2E",grid),[]);
+ assert.deepEqual(planPlayerSources([{...base,hidden:true},{...base,id:"off",profile:{...base.profile,enabled:false}}],"p1","PF2E",grid),[]);
+ const tooFar={...base,profile:{...base.profile,field:{...base.profile.field,limit:{value:61,unit:"grid"}}}};
+ assert.deepEqual(planPlayerSources([tooFar],"p1","PF2E",grid),[]);
+ const dark={...base,profile:{...base.profile,sense:"darkvision",range:60,unit:"feet"}};
+ assert.equal(planPlayerSources([dark],"p1","DND5E",grid,"individual","dark")[0].radius,1200);
+ assert.deepEqual(planPlayerSources(many,"p1","PF2E",grid,"individual","bright",false,[],undefined,33),[]);
 });

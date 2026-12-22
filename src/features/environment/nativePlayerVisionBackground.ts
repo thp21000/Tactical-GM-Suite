@@ -20,7 +20,7 @@ import {VISION_AMBIENT_KEY,parseVision,visionProfileKey,hasActiveVision} from ".
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
-import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,nativeVisionMotionNeedsReplan,reconcilePlayerLights,reconcileMovingPlayerLights,reusableFixedPatch,type NativePlayerState} from "./nativePlayerVisionModel";
+import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,nativeVisionMotionNeedsReplan,nativeObserverBudget,reconcilePlayerLights,reconcileMovingPlayerLights,reusableFixedPatch,type NativePlayerState} from "./nativePlayerVisionModel";
 import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,nativePlayerLightOwned,NATIVE_EMITTER_OWNER,NATIVE_GREY_OWNER,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
 import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
 import {createRenderQueue,createRenderRecovery,createRenderDeadline} from "./environmentRenderQueue";
@@ -30,7 +30,7 @@ export function setupNativePlayerVisionBackground(){
  OBR.onReady(()=>{
   let epoch=0,identity="",metaSeen="",sharedSeen="",motionSeen="",localSeen="",statusSeen="",trackPositions=false;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
-  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
+  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string,observerBudget?:number,atBudget=false)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{}),...(observerBudget===undefined?{}:{observerBudget,atBudget})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
   const clean=async(current:()=>boolean)=>{if(!current())return;const local=await OBR.scene.local.getItems(nativePlayerVisualOwned);const lights=local.filter(nativePlayerLightOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await OBR.scene.local.deleteItems(lights.map(i=>i.id));if(effects.length&&current())await OBR.scene.local.deleteItems(effects.map(i=>i.id));};
   const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
    const scene=epoch,room=OBR.room.id,same=()=>scene===epoch&&room===OBR.room.id,current=()=>same()&&valid();
@@ -74,11 +74,14 @@ export function setupNativePlayerVisionBackground(){
     const emitters=state?.nativeLighting?planNativeEmitters(lightState,observers.map(o=>({id:o.id,position:o.position,rotation:o.rotation,visible:o.visible&&!o.hidden,elevation:o.profile.elevation})),grid):[];
     const sharing=state?.sharing??"individual";
     const sightLimit=state?.sightLimit;
-    let dimCache:ReturnType<typeof planPlayerSources>|undefined;
-    const dimPlans=()=>dimCache??=planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit);
-    const zonePlans=zoned&&state?planZoneVision({bright:planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit),dim:dimPlans(),dark:planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit),magic:planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit)},zones,ambient??"dark",state,magicalDarkness):[];
-    const basePlans=zoned?zonePlans:planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit);
     const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
+    const budget=nativeObserverBudget(zoned,usePatches);
+    let atBudget=false;
+    const recordBudget=(plans:ReturnType<typeof planPlayerSources>)=>{if(plans.length>=budget)atBudget=true;return plans;};
+    let dimCache:ReturnType<typeof planPlayerSources>|undefined;
+    const dimPlans=()=>dimCache??=recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit,budget));
+    const zonePlans=zoned&&state?planZoneVision({bright:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit,budget)),dim:dimPlans(),dark:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit,budget)),magic:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit,budget))},zones,ambient??"dark",state,magicalDarkness):[];
+    const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,budget));
     trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
     const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
     const plans=gm?gmVisionPlans([...basePlans,...patches]):[...basePlans,...patches],delta=reconcileMovingPlayerLights(local,plans);
@@ -125,7 +128,7 @@ export function setupNativePlayerVisionBackground(){
      const actual=delta.add.length||delta.remove.length||delta.update.length?await OBR.scene.local.getItems(nativePlayerOwned):local.filter(nativePlayerOwned);if(!await viewerCurrent())return;
      const remaining=reconcilePlayerLights(actual,plans);
      if(remaining.add.length||remaining.remove.length){publish("error");recovery.fail();return;}
-     publish(plans.length?"active":"noSources",actual.length,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length);recovery.reset();
+     publish(plans.length?"active":"noSources",actual.length,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length,undefined,budget,atBudget);recovery.reset();
     }
    }catch(error){if(same()){try{await clean(same);}catch{/* bounded recovery */}if(current()){publish("error");recovery.fail();}}throw error;}
   }),error=>console.warn("[TGM player vision]",error),12);

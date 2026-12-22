@@ -8,7 +8,10 @@ import {type VisionSystem,type LightLevel} from "./environmentModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {validDpi} from "../range/services/rangeUnits.ts";
 import {SPECTRE_PREFIX,hasRenderedVisionProvider} from "./visionProviderModel.ts";
-export const NATIVE_MAX_OBSERVERS=8,NATIVE_MAX_CELLS=12;
+export const NATIVE_MAX_OBSERVERS=32,NATIVE_COMPLEX_MAX_OBSERVERS=8;
+// Kept for legacy callers; the uniform source planner no longer caps by cells.
+export const NATIVE_MAX_CELLS=12;
+export function nativeObserverBudget(zoned:boolean,usesFixedPatches:boolean){return zoned||usesFixedPatches?NATIVE_COMPLEX_MAX_OBSERVERS:NATIVE_MAX_OBSERVERS;}
 export type NativePlayerState="off"|"gm"|"fog"|"provider"|"walls"|"ambient"|"mixed"|"noSources"|"active"|"error";
 export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true;gmAttached?:true;band?:"bright"|"dim"};
 export type NativePlayerItem=NativeWallObserved&{attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
@@ -28,8 +31,8 @@ export function nativePlayerGate(input:{enabled:boolean;role:string;allowGM?:boo
  if(delta.add.length||delta.remove.length)return "walls";
  return "active";
 }
-export function planPlayerSources(observers:readonly NativeObserver[],viewerId:string,system:VisionSystem,grid:RangeGridInfo,sharing:"individual"|"party"|"group"="individual",ambient:LightLevel="bright",magicalDarkness=false,emitters:readonly NativeEmitterPlan[]=[],sightLimit?:SightLimit):NativePlayerPlan[]{
- if(!validDpi(grid.dpi))return [];
+export function planPlayerSources(observers:readonly NativeObserver[],viewerId:string,system:VisionSystem,grid:RangeGridInfo,sharing:"individual"|"party"|"group"="individual",ambient:LightLevel="bright",magicalDarkness=false,emitters:readonly NativeEmitterPlan[]=[],sightLimit?:SightLimit,observerBudget=NATIVE_MAX_OBSERVERS):NativePlayerPlan[]{
+ if(!validDpi(grid.dpi)||!Number.isInteger(observerBudget)||observerBudget<1||observerBudget>NATIVE_MAX_OBSERVERS)return [];
  const plans:NativePlayerPlan[]=[];
  const own=observers.filter(o=>o.assignment?.playerId===viewerId&&o.visible&&!o.hidden&&o.configured&&o.profile.enabled!==false);
  const groups=new Set(own.flatMap(o=>o.profile.shareGroup?[o.profile.shareGroup]:[]));
@@ -43,11 +46,11 @@ export function planPlayerSources(observers:readonly NativeObserver[],viewerId:s
   if(carried>0){const lit=planNativeObserver({observer:o,viewerId:owner,system,grid,ambient:"dim",mixedLight:false});if(lit.ok){const radius=Math.min(lit.source.radius,carried);if(!result.ok||radius>=result.source.radius)result={ok:true,source:{...lit.source,radius}};}}
   if(!result.ok)continue;
   // In darkness no secondary light is allowed to widen an observer radius.
-  const source={...result.source,radius:Math.min(result.source.radius,grid.dpi*NATIVE_MAX_CELLS,sightDistance(sightLimit,grid.dpi)??Infinity),lightType:ambient==="dark"&&emitters.length>0?"AUXILIARY" as const:"PRIMARY" as const};
+  const source={...result.source,radius:Math.min(result.source.radius,sightDistance(sightLimit,grid.dpi)??Infinity),lightType:ambient==="dark"&&emitters.length>0?"AUXILIARY" as const:"PRIMARY" as const};
   // Attachment handles position/rotation. Signature covers non-transform parameters.
   const signature=JSON.stringify([source.tokenId,source.radius,source.angle,source.zIndex,o.profile.field?.offset??0,source.render,source.lightType]);
   plans.push({...source,signature});
-  if(plans.length>=NATIVE_MAX_OBSERVERS)break;
+  if(plans.length>=observerBudget)break;
  }
  return plans;
 }

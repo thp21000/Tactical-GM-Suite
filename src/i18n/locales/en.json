@@ -5026,7 +5026,7 @@
   "environment.architecture.quickFloorApply": "Apply to selected character",
   "environment.architecture.quickFloorHelp": "Changes the selected character's vision elevation without moving its token or changing maps. Useful for stairs and bridges.",
   "environment.playerEngine.title": "Individual native vision — experimental",
-  "environment.playerEngine.help": "Test scenes: native walls, filled fog, manual light or an available solar cycle. Fixed Environment rules zones are supported; visual-only zones no longer block the engine. Moving-map rules zones and active contexts remain unsupported. Zones and lights are approximated by bounded disks; corners may remain hidden. Each player needs an assigned profile with field limit. Maximum 8 observers, 8 ambient patches, 8 lit patches, 12 secondary lights, capped at 12 cells. Verify multiplayer rendering.",
+  "environment.playerEngine.help": "Test scenes: native walls, filled fog, manual light or an available solar cycle. Fixed Environment rules zones are supported; visual-only zones no longer block the engine. Moving-map rules zones and active contexts remain unsupported. Zones and lights are approximated by bounded disks; corners may remain hidden. Each player needs an assigned profile with field limit. Maximum 32 observers in uniform lighting, 8 in complex scenes, 8 ambient patches, 8 lit patches and 12 secondary lights. Finite sight ranges up to 6,000 pixels are supported; secondary lights remain capped at 12 cells. Verify multiplayer rendering.",
   "environment.playerEngine.confirm": "Enable local player vision on this test scene? Verify fog and walls with a second client. Fog is not filled automatically.",
   "environment.playerEngine.enabled": "Activation requested for scene",
   "environment.playerEngine.disabled": "Native vision inactive",
@@ -5214,7 +5214,7 @@
   "environment.profiles.rosterRemove": "Remove from vision",
   "environment.profiles.rosterRemoveConfirm": "Remove this token from vision and delete its vision settings for this system? The token stays on the map.",
   "environment.profiles.rosterBack": "Back to tokens",
-  "environment.profiles.rosterHelp": "An enabled token automatically starts dynamic scene vision. Disabling a token preserves its settings and removes its source. Fog stays in place when all sources are disabled. Current limits: 8 observers, 12 cells per source.",
+  "environment.profiles.rosterHelp": "An enabled token automatically starts dynamic scene vision. Disabling a token preserves its settings and removes its source. Fog stays in place when all sources are disabled. The profile range is used up to the technical 6,000-pixel limit; 32 observers in uniform lighting, 8 in complex scenes.",
   "environment.profiles.rosterAdded": "Token(s) added to vision.",
   "environment.profiles.rosterNothing": "No new compatible token to add.",
   "environment.profiles.rosterRemoved": "Token removed from vision.",
@@ -5272,5 +5272,7 @@
   "environment.architecture.specialMove": "Allow next special move (15 s)",
   "environment.architecture.specialMoveReady": "Next move allowed for selected tokens for 15 s. Other token collisions remain enabled.",
   "environment.architecture.specialMoveUnavailable": "Cannot authorize: engine inactive, token not tracked or movement pending.",
-  "environment.architecture.specialMoveLimit": "Maximum 16 tokens authorized at once."
+  "environment.architecture.specialMoveLimit": "Maximum 16 tokens authorized at once.",
+  "vision.ui.observerBudget": "Observer budget per calculation",
+  "vision.ui.observerBudgetReached": "Budget reached; additional sources may be excluded."
 }
