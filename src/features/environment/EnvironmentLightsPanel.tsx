@@ -6,6 +6,7 @@ import {lightEditKey} from "./lightHandleModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
 import {Lightbulb,Link,Eye,Pencil,Save,Trash2,X,MousePointer2} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
+import {createLightPreviewWriter} from "./lightPreview";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
@@ -23,6 +24,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  const [renderStatus,setRenderStatus]=useState<LightRenderStatus|null>(null);
  const [zones,setZones]=useState<ZoneScene>(emptyZones);
  const [probe,setProbe]=useState<{light:string;skipped:number;scale:string}|null>(null);
+ const previewWriter=useRef<ReturnType<typeof createLightPreviewWriter>|null>(null);
  const generation=useRef(0),saved=useRef(""),editBase=useRef<LightSource|null>(null);
  useEffect(()=>{
   if(!obr.isAvailable||!obr.isReady)return;
@@ -38,7 +40,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
     if(sig!==saved.current){saved.current=sig;setState(next);setProbe(null);}
    }catch{if(active)setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{generation.current++;saved.current="";setReady(false);setState(emptyLights());setZones(emptyZones());setDraft(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{previewWriter.current?.clear();generation.current++;saved.current="";setReady(false);setState(emptyLights());setZones(emptyZones());setDraft(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
   const offMeta=subscribeSceneMetadata(()=>void refresh());
   const readStatus=()=>{if(active)setRenderStatus(readLightRenderStatus(OBR.room.id));};
   const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===LIGHT_RENDER_STATUS)readStatus();};
@@ -82,6 +84,8 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
   }catch{if(current())setStatus("error");}
  };
  const openMap=async(id?:string)=>{const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;try{if(!ready||await OBR.player.getRole()!=="GM"||!current())return;if(id)localStorage.setItem(lightEditKey(room),id);const tool="fr.quentin.tactical-gm-suite/environment/lightTool",mode=tool+(id?"/edit":"/place");await OBR.tool.activateTool(tool);if(!current())return;await OBR.tool.activateMode(tool,mode);if(!current())return;if(await OBR.tool.getActiveToolMode()!==mode)throw Error("lightMode");if(current())setStatus(id?"handleHelp":"place");}catch{if(current())setStatus("error");}};
+ useEffect(()=>{if(!ready)return;const writer=createLightPreviewWriter(OBR.room.id);previewWriter.current=writer;return ()=>{writer.clear();if(previewWriter.current===writer)previewWriter.current=null;};},[ready]);
+ useEffect(()=>{const base=editBase.current;if(draft&&base&&ready)previewWriter.current?.update(base,draft);else previewWriter.current?.clear();},[draft,ready]);
  const patch=(change:Partial<LightSource>)=>setDraft(old=>old?{...old,...change}:null);
  const commit=()=>{
   const edited=parseLight(draft),original=editBase.current;
@@ -93,7 +97,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  useEnvironmentDraft(dirty,busy);
  const cancelEdit=()=>{if(busy||dirty&&!window.confirm(t("environment.ui.discardNavigation")))return;editBase.current=null;setDraft(null);};
  return <section className="core-ws-surface core-ws-section">
-  <h2><Lightbulb size={19} aria-hidden="true"/>{tr("title")}</h2>{!draft&&<><p>{tr("help")}</p><small>{t("vision.ui.nativeLightEditorHelp")}</small><div className="env-item"><strong>{tr("visualStatus")}</strong><small role="status">{tr("visualState."+(renderStatus?.state??"unknown"))}{renderStatus?" · "+renderStatus.resolved+"/"+renderStatus.requested+" "+tr("visualSources"):""}</small>{renderStatus&&renderStatus.skipped>0&&<small>{tr("visualSkipped")} : {renderStatus.skipped}</small>}</div></>}
+  <h2><Lightbulb size={19} aria-hidden="true"/>{tr("title")}</h2>{draft&&<small role="status">{tr("livePreview")}</small>}{!draft&&<><p>{tr("help")}</p><small>{t("vision.ui.nativeLightEditorHelp")}</small><div className="env-item"><strong>{tr("visualStatus")}</strong><small role="status">{tr("visualState."+(renderStatus?.state??"unknown"))}{renderStatus?" · "+renderStatus.resolved+"/"+renderStatus.requested+" "+tr("visualSources"):""}</small>{renderStatus&&renderStatus.skipped>0&&<small>{tr("visualSkipped")} : {renderStatus.skipped}</small>}</div></>}
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
    {!draft&&<><div className="core-ws-actions"><button type="button" disabled={busy} onClick={()=>void openMap()}><Lightbulb size={14}/>{tr("openTool")}</button><button type="button" disabled={busy} className="env-primary" onClick={()=>void selected("attach")}><Link size={14}/>{tr("attach")}</button><button type="button" disabled={busy} onClick={()=>void selected("probe")}><Eye size={14}/>{tr("probe")}</button></div>
    {probe&&<p role="status">{tr("probeResult")} : <strong>{probe.light==="dark"?tr("noArtificial"):t("environment.light."+probe.light)}</strong> · {tr("scale")}: {probe.scale} · {tr("probeSkipped")}: {probe.skipped}</p>}

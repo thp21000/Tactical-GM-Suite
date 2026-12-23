@@ -31,17 +31,13 @@ ${l.segments.map(wallTest).join("\n")}
  float motion=lt${i}<0.5||lt${i}>2.5?1.0:lt${i}<1.5?1.0-lm${i}.x*(0.09-0.055*sin(clock*3.1+${i}.0)-0.025*sin(clock*5.7+${i}.0)):1.0-lm${i}.x*(0.14-0.14*sin(clock*1.2+${i}.0));
  return clamp(strength*li${i}*motion${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
 }`).join("\n");
- const apply="  float lightSum=0.0; vec3 lightTint=vec3(0.0); float peak=0.0; vec3 dayGlow=vec3(0.0);\n"+sources.map((_,i)=>`  float l${i}=light${i}(coord); lightSum+=l${i}; peak=max(peak,l${i}); lightTint+=lc${i}.rgb*l${i}; dayGlow=max(dayGlow,lc${i}.rgb*l${i}*lm${i}.z);`).join("\n")+`
- if(lightSum>0.001){
-  vec3 tint=clamp(lightTint/lightSum,0.0,1.0);
-  // Mix illumination in approximate linear light, with bounded colored diffusion.
-  vec3 original=clamp(rgb,0.0,1.0);
-  vec3 lit=original*mix(vec3(1.0),tint,0.45);
-  vec3 restored=sqrt(max(mix(graded*graded,original*original,peak),vec3(0.0)));
-  graded=mix(restored,restored*mix(vec3(1.0),tint,0.38),peak);
-  graded=max(graded,mix(restored,lit,peak*0.25));
-  graded=graded+(vec3(1.0)-graded)*clamp(dayGlow*0.34,0.0,0.34);
- }`;
+ const apply=lightEnergy(sources)+`
+ // Restore illumination on the original texture, then add channel-wise
+ // emitted light instead of mixing in a flat color layer.
+ vec3 original=clamp(rgb,0.0,1.0);
+ graded=sqrt(max(mix(graded*graded,original*original,peak),vec3(0.0)));
+ graded=graded+(vec3(1.0)-graded)*energy;
+ `;
  return {declarations,functions,apply};
 }
 export function lightUniformValues(sources:ResolvedLight[]){
@@ -53,4 +49,11 @@ export function lightUniformValues(sources:ResolvedLight[]){
    {name:"lm"+i,value:{x:(l.animationStrength??100)/100,y:l.animationSpeed??1,z:l.day?1:0}},
    ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}}]:[])];
  });
+}
+
+// All visual passes use the same animated radial/cone field and wall mask.
+// Screen accumulation preserves texture contrast and combines overlapping
+// sources without replacing their colors with an averaged translucent paint.
+export function lightEnergy(sources:readonly ResolvedLight[]){
+ return " float peak=0.0; vec3 energy=vec3(0.0);\n"+sources.map((_,i)=>` float e${i}=light${i}(coord); peak=max(peak,e${i}); vec3 emission${i}=clamp(lc${i}.rgb*e${i}*(0.78+0.18*lm${i}.z),0.0,0.96); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i});`).join("\n");
 }

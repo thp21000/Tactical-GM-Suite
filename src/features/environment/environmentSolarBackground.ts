@@ -1,5 +1,8 @@
 import {LIGHT_RENDER_STATUS,lightRenderStatus,type LightRenderStatus} from "./lightRenderStatus";
 import {ownsRenderItem} from "./environmentRenderOwnership";
+import {readLightPreview,subscribeLightPreview,clearRoomLightPreview} from "./lightPreview";
+import {applyLightPreview} from "./lightPreviewModel";
+import {createRenderDeadline} from "./environmentRenderQueue";
 import {visionLightingPolicy} from "./visionLightingPolicy";
 import {emptyZones} from "./zoneModel";
 import {hasHeatWeather,planHeatWeather} from "./heatWeatherModel";
@@ -51,7 +54,10 @@ export function setupEnvironmentSolarBackground(){
    expiry.update(sceneMeta);
    const inputs=renderEnvironment(sceneMeta),active=policy(isPaused(sceneMeta));
    const grade=active.environment?inputs.grade:null,zones=active.environment?inputs.zones:emptyZones(),colorGrade=active.environment?inputs.colorGrade:undefined,weatherFrame=active.environment?inputs.frame:[];
-   const configured=parseLights(sceneMeta[LIGHT_SCENE_KEY]);
+   const savedLights=parseLights(sceneMeta[LIGHT_SCENE_KEY]),candidate=readLightPreview(room);
+   const preview=candidate&&await OBR.player.getRole()==="GM"?candidate:null;if(!current())return;
+   previewDeadline.update(preview?.expires??null);
+   const configured=applyLightPreview(savedLights,preview);
    const lightCount=configured.lights.filter(l=>l.enabled&&l.intensity>0).length;
    lightState=active.vision?configured:emptyLights();
    const animate=!reducedMotion(),quality=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));
@@ -112,13 +118,13 @@ export function setupEnvironmentSolarBackground(){
    if(current()){
     const observed=lights.length?await OBR.scene.local.getItems(i=>ownsRenderItem(i,"localSolar")):[];
     if(!current())return;
-    const diagnostic=lightRenderStatus(room,lightCount,lights.length,enabled&&active.vision,observed.length===1);
+    const diagnostic=lightRenderStatus(room,lightCount,lights.length,enabled&&active.vision,observed.length===(protectedMode&&lights.length?2:1));
     publishVisual(diagnostic);
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}
     signature=next;if(!wanted||enabled)recovery.reset();
    }
    }catch(error){if(current()){const count=lightState.lights.filter(l=>l.enabled&&l.intensity>0).length;publishVisual(lightRenderStatus(room,count,0,false,false,true));signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);if(current())recovery.fail();}throw error;}
-  },error=>{renderTelemetry.increment("solar","errors");signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);},24);
+  },error=>{renderTelemetry.increment("solar","errors");signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);},12);
   const recovery=createRenderRecovery(()=>{lightMemo.clear();renderTelemetry.increment("solar","retries");sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";queue.schedule();});
   watchRenderRefresh(()=>{lightMemo.clear();renderTelemetry.increment("solar","refreshes");recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
   const render=()=>queue.schedule();
@@ -143,8 +149,9 @@ export function setupEnvironmentSolarBackground(){
    }).catch(error=>console.warn("[TGM solar sync]",error));},450);
   };
 
-  const expiry=createContextExpiry(render);
-  subscribeSceneReady(()=>{visualSeen="";publishVisual({room:OBR.room.id,state:"off",requested:0,resolved:0,skipped:0});recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
+  const expiry=createContextExpiry(render),previewDeadline=createRenderDeadline(render);
+  subscribeLightPreview(()=>queue.schedule());
+  subscribeSceneReady(()=>{previewDeadline.clear();clearRoomLightPreview(OBR.room.id);visualSeen="";publishVisual({room:OBR.room.id,state:"off",requested:0,resolved:0,skipped:0});recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
   let fogMode:string|undefined;
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);

@@ -5293,9 +5293,9 @@
   "environment.architecture.relocationSelected": "Sélection mémorisée pendant 15 s. Clic droit sur le token de destination, puis Déplacer ici.",
   "environment.architecture.relocationUnavailable": "Téléportation impossible : sélection expirée, scène changée ou position modifiée.",
   "environment.architecture.relocationRequested": "Déplacement direct demandé. Les collisions des autres tokens restent actives.",
-  "environment.lights.switchMode": "Interrupteurs",
+  "environment.lights.switchMode": "Déplacement et interrupteurs",
   "environment.lights.placeMode": "Placer une lumière",
-  "environment.lights.switchHelp": "Cliquez sur une ampoule de la carte pour allumer ou éteindre la lumière. Utilisez Placer une lumière pour en ajouter.",
+  "environment.lights.switchHelp": "Mode accessible depuis les autres outils : cliquez sur une ampoule pour la basculer, ailleurs pour sélectionner normalement. Les autres modes restent disponibles.",
   "environment.lights.switchMiss": "Cliquez sur une icône d’éclairage.",
   "environment.lights.switchOn": "Allumer",
   "environment.lights.switchOff": "Éteindre",
@@ -5307,5 +5307,6 @@
   "environment.lights.visualState.empty": "Aucune lumière allumée",
   "environment.lights.visualState.blocked": "Rendu bloqué ou sources non admissibles — vérifier la qualité graphique, la pause et les limites",
   "environment.lights.visualState.created": "Effet graphique présent dans la scène (rendu GPU à vérifier)",
-  "environment.lights.visualState.error": "Erreur de création ou de vérification de l’effet"
+  "environment.lights.visualState.error": "Erreur de création ou de vérification de l’effet",
+  "environment.lights.livePreview": "Aperçu lumineux immédiat (MJ) ; enregistrer pour appliquer aux joueurs."
 }

@@ -5293,9 +5293,9 @@
   "environment.architecture.relocationSelected": "Selection stored for 15 s. Right-click the destination token, then Move here.",
   "environment.architecture.relocationUnavailable": "Cannot teleport: selection expired, scene changed or position changed.",
   "environment.architecture.relocationRequested": "Direct movement requested. Other tokens' collisions remain enabled.",
-  "environment.lights.switchMode": "Light switches",
+  "environment.lights.switchMode": "Move and light switches",
   "environment.lights.placeMode": "Place a light",
-  "environment.lights.switchHelp": "Click a map light icon to switch it on or off. Use Place a light to add one.",
+  "environment.lights.switchHelp": "Available from other tools: click a bulb to toggle it, elsewhere to select normally. Other modes remain available.",
   "environment.lights.switchMiss": "Click a light icon.",
   "environment.lights.switchOn": "Turn on",
   "environment.lights.switchOff": "Turn off",
@@ -5307,5 +5307,6 @@
   "environment.lights.visualState.empty": "No lights switched on",
   "environment.lights.visualState.blocked": "Rendering blocked or sources ineligible — check graphics quality, pause and limits",
   "environment.lights.visualState.created": "Graphics effect present in scene (GPU output not verified)",
-  "environment.lights.visualState.error": "Effect creation or verification failed"
+  "environment.lights.visualState.error": "Effect creation or verification failed",
+  "environment.lights.livePreview": "Live lighting preview (GM); save to apply for players."
 }

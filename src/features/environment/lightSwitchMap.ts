@@ -52,5 +52,5 @@ export function createLightSwitchMap(enabled:()=>boolean,notify:(key:string,vari
   const saved=await writeLights(current,old=>toggleLightSwitch(old,hit.id,hit.enabled));
   if(current())notify(saved?(hit.enabled?"switchOff":"switchOn"):"error",saved?"SUCCESS":"ERROR");
  };
- refresh(true);return {refresh,toggle};
+ refresh(true);return {refresh,toggle,hit:(point:{x:number;y:number})=>enabled()&&!!hitLightSwitch(switches,point)};
 }

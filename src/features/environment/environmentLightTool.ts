@@ -28,7 +28,7 @@ export function setupEnvironmentLightTool(){
     const icon=new URL("environment-light.svg",window.location.href).href;
     try{
      await OBR.tool.create({id:TOOL,icons:[{icon,label:tr("tool"),filter:{roles:["GM"]}}],disabled:{roles:["PLAYER"]},defaultMode:SWITCH});
-     await OBR.tool.createMode({id:SWITCH,icons:[{icon,label:tr("switchMode"),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"pointer"}],onActivate(){notify("switchHelp");},onToolClick(_,event){if(enabled())void switches.toggle(event.pointerPosition).catch(()=>notify("error","ERROR"));return false;}});
+     await OBR.tool.createMode({id:SWITCH,icons:[{icon,label:tr("switchMode"),filter:{roles:["GM"]}}],cursors:[{cursor:"default"}],preventDrag:{roles:["GM"]},onActivate(){notify("switchHelp");},onToolClick(_,event){if(!enabled()||!switches.hit(event.pointerPosition))return true;void switches.toggle(event.pointerPosition).catch(()=>notify("error","ERROR"));return false;}});
      await OBR.tool.createMode({id:MODE,icons:[{icon:new URL("environment-light-place.svg",window.location.href).href,label:tr("placeMode"),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
       onActivate(){if(enabled())notify("place");},
       onToolClick(_,event){

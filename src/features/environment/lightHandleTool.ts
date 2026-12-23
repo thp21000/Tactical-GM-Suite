@@ -5,12 +5,13 @@ import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {unitToPixels} from "../range/services/rangeUnits";
 import {lightEditKey,lightHandles,editLightHandle,type LightEditSnapshot,type LightHandle} from "./lightHandleModel";
 import {planLightSwitches,hitLightSwitch} from "./lightSwitchModel";
+import {createLightPreviewWriter} from "./lightPreview";
 import {isSupportedLightShape,writeLights} from "./lightSceneService";
 type Options={tool:string;valid:()=>boolean;scope:()=>()=>boolean;cleanupScope:()=>()=>boolean;notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void};
 export function createLightHandleTool(options:Options){
  const id=options.tool+"/edit",owner=id+"/handle";
  let active=false,epoch=0,registered=false,queue=Promise.resolve(),snapshot:LightEditSnapshot|null=null,scale=1,signature="",lastCheck=0,seen="",dirty=false,queued=false;
- type Drag={snapshot:LightEditSnapshot;kind:LightHandle;current:()=>boolean;done?:boolean;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
+ type Drag={preview:ReturnType<typeof createLightPreviewWriter>;snapshot:LightEditSnapshot;kind:LightHandle;current:()=>boolean;done?:boolean;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
  let drag:Drag|null=null;
  const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(e=>console.warn("[TGM light handles]",e));return queue;};
  const selected=()=>{try{return localStorage.getItem(lightEditKey(OBR.room.id))??"";}catch{return "";}};
@@ -54,7 +55,7 @@ export function createLightHandleTool(options:Options){
    }finally{queued=false;if(dirty&&active)refresh();}
   });
  };
- const cancel=()=>{const d=drag;drag=null;if(d){d.done=true;d.stop?.();}};
+ const cancel=(discard=true)=>{const d=drag;drag=null;if(d){d.done=true;d.stop?.();if(discard)d.preview.clear();}};
  const stop=()=>{active=false;epoch++;cancel();snapshot=null;signature="";dirty=false;const current=options.cleanupScope();void enqueue(()=>clear(current));};
  subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[LIGHT_SCENE_KEY]??null);if(next!==seen){seen=next;refresh();}});
  subscribeSceneItems(items=>{if(active&&snapshot?.source.anchor.kind==="token"){const anchor=snapshot.source.anchor;const item=items.find(i=>i.id===anchor.itemId);if(!item||JSON.stringify(item.position)!==JSON.stringify(snapshot.position)||item.rotation!==snapshot.rotation)refresh();}});
@@ -82,19 +83,20 @@ export function createLightHandleTool(options:Options){
     const p=event.pointerPosition,handles=lightHandles(snapshot).map(h=>({...h,d:Math.hypot(h.point.x-p.x,h.point.y-p.y)})).filter(h=>h.d<=14/scale).sort((a,b)=>a.d-b.d||(a.kind==="move"?-1:b.kind==="move"?1:0));
     const hit=handles[0];if(!hit)return;
     const ticket=epoch,guard=options.scope(),target=selected(),current=()=>active&&ticket===epoch&&target===selected()&&guard();
-    const d:Drag={snapshot,kind:hit.kind,current};drag=d;
+    const d:Drag={preview:createLightPreviewWriter(OBR.room.id),snapshot,kind:hit.kind,current};drag=d;
     void OBR.interaction.startItemInteraction(shape(hit.point,16/scale,"#3994d8",.7)).then(([update,stopInteraction])=>{if(d.done||drag!==d||!d.current()){stopInteraction();return;}d.update=update as typeof d.update;d.stop=stopInteraction;}).catch(console.warn);
    },
-   onToolDragMove(_,event){const d=drag;if(d&&d.current())d.update?.(item=>{item.position=event.pointerPosition;});},
+   onToolDragMove(_,event){const d=drag;if(d&&d.current()){d.update?.(item=>{item.position=event.pointerPosition;});const next=editLightHandle(d.snapshot,d.kind,event.pointerPosition);if(next)d.preview.update(d.snapshot.source,next);}},
    onToolDragEnd(_,event){
-    const d=drag;cancel();if(!d||!d.current())return;
+    const d=drag;cancel(false);if(!d)return;if(!d.current()){d.preview.clear();return;}
     const next=editLightHandle(d.snapshot,d.kind,event.pointerPosition);
-    if(!next){options.notify("error","ERROR");refresh();return;}
+    if(!next){d.preview.clear();options.notify("error","ERROR");refresh();return;}
+    d.preview.update(d.snapshot.source,next);
     void enqueue(async()=>{try{
      const fresh=await read(d.current);if(!fresh||JSON.stringify(fresh)!==JSON.stringify(d.snapshot)){if(d.current())options.notify("handleConflict","ERROR");return;}
      const saved=await writeLights(d.current,old=>old.lights.some(l=>l.id===next.id&&JSON.stringify(l)===JSON.stringify(d.snapshot.source))?{...old,lights:old.lights.map(l=>l.id===next.id?next:l)}:null);
      if(d.current())options.notify(saved?"saved":"handleConflict",saved?"SUCCESS":"ERROR");
-    }catch{if(d.current())options.notify("error","ERROR");}finally{signature="";refresh();}});
+    }catch{if(d.current())options.notify("error","ERROR");}finally{d.preview.clear();signature="";refresh();}});
    },
    onToolDragCancel(){cancel();refresh();},onKeyDown(_,e){if(e.key==="Escape"){cancel();refresh();}}
   });registered=true;
