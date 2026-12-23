@@ -4781,3 +4781,37 @@ test("localized light presets use French metric game distances and keep existing
  assert.equal(source.unit,"grid");
  assert.equal(localizedLightPreset(source,"reactor","GENERIC","fr").unit,"meters");
 });
+
+import {LIGHT_FX_KINDS,LIGHT_FX_PRESETS,parseLightFx,lightFxSettings,recommendedLightFx,budgetLightFx} from "../src/features/environment/lightFxModel.ts";
+test("light special effects are optional, validated and do not alter rule light distances",()=>{
+ const base=newLight("fx","Torch",{kind:"fixed",x:0,y:0});
+ assert.equal(LIGHT_FX_KINDS.length,20);
+ const grid={dpi:100,rawScale:"5 ft"};
+ const resolve=l=>resolveLights({v:1,lights:[l]},[],grid,[]).sources;
+ for(const kind of LIGHT_FX_KINDS){
+  const fx={kind,enabled:true};
+  const source=parseLight({...base,fx});
+  assert.deepEqual(source.fx,fx);
+  assert.ok(LIGHT_FX_PRESETS[kind].radius<=100);
+  const lights=resolve(source);
+  assert.equal(artificialLightAt(lights,{x:800,y:0}),artificialLightAt(resolve(base),{x:800,y:0}));
+  assert.match(lightShader(lights).functions,/float lightFxPattern/);
+  assert.match(lightShader(lights).apply,/if\(e0>0\.0\)/);
+  assert.equal(lightUniformValues(lights).filter(u=>/^lf[abc]0$/.test(u.name)).length,3);
+  assert.doesNotMatch(protectedLightingShader(emptyZones(),lights),/scene\.eval|uniform shader/);
+  assert.notEqual(lightGeometryKey(lights),lightGeometryKey(resolve(base)));
+ }
+ assert.equal(parseLightFx({kind:"embers",enabled:true,radius:101}),null);
+ assert.equal(parseLight({...base,fx:{kind:"invalid",enabled:true}}),null);
+ assert.equal(parseLightFx({kind:"embers",enabled:true,color:"#xyz"}),null);
+ assert.deepEqual(recommendedLightFx("campfire"),{kind:"embers",enabled:false});
+ assert.equal(lightFxSettings({kind:"embers",enabled:true},"#abcdef").color,"#abcdef");
+ assert.equal(lightFxSettings({kind:"embers",enabled:true,color:"#123456"},"#abcdef").color,"#123456");
+ const many=Array.from({length:12},(_,i)=>({...base,id:String(i),fx:{kind:"embers",enabled:true}}));
+ assert.equal(budgetLightFx(many,"low",true).filter(l=>l.fx.enabled).length,3);
+ assert.equal(budgetLightFx(many,"medium",true).filter(l=>l.fx.enabled).length,6);
+ assert.equal(budgetLightFx(many,"high",true).filter(l=>l.fx.enabled).length,12);
+ assert.equal(budgetLightFx(many,"high",false).filter(l=>l.fx.enabled).length,0);
+ assert.ok(many.every(l=>l.fx.enabled));
+ assert.doesNotMatch(lightShader(resolve({...base,fx:{kind:"embers",enabled:false}})).functions,/float lightFxPattern/);
+});

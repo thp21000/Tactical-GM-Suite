@@ -16,6 +16,7 @@ import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
 import {SOLAR_SCENE_KEY,parseSolar,deriveSolar,blendSolar,solarSyncKey,type SolarGrade} from "./solarModel";
+import {budgetLightFx} from "./lightFxModel";
 import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,qualityOf} from "./weatherSceneModel";
 import {writeSolar} from "./solarSceneService";
 import {LIGHT_SCENE_KEY,emptyLights,parseLights,type LightScene} from "./lightModel";
@@ -80,7 +81,7 @@ export function setupEnvironmentSolarBackground(){
      // Exact scene/item/fog snapshots and grid revision participate in the key.
      // Never reuse a previous scene or a prior wall/visibility snapshot.
      const clipKey=JSON.stringify(inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]));
-     lights=lightMemo.get([scope,JSON.stringify(lightState),currentShared,currentLocal,currentGrid,clipKey,animate],()=>resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones).sources.map(l=>animate?l:{...l,animation:"steady" as const}));
+     lights=lightMemo.get([scope,JSON.stringify(lightState),currentShared,currentLocal,currentGrid,clipKey,animate,quality],()=>budgetLightFx(resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones).sources.map(l=>animate?l:{...l,animation:"steady" as const}),quality,animate));
     }
    }
    if(!enabled||!lightState.lights.some(l=>l.enabled&&l.intensity>0))lightMemo.clear();

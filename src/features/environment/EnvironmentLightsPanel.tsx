@@ -1,6 +1,7 @@
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EditorTabs,EditorGroup,EditorActions,AngleDiagram} from "./EnvironmentEditorUi";
 import {readPreferences} from "../../core/storage/preferences";
+import {LIGHT_FX_KINDS,LIGHT_FX_PRESETS,lightFxSettings,recommendedLightFx,type LightFx} from "./lightFxModel";
 import {LIGHT_ANIMATIONS,animationPreset} from "./lightAnimationPresets";
 import {applyRuleLightPreset,ruleLightPresets,localizedLightPreset} from "./lightRulePresets";
 import {LIGHT_RENDER_STATUS,readLightRenderStatus,type LightRenderStatus} from "./lightRenderStatus";
@@ -18,7 +19,7 @@ import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEven
 import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
-const LIGHT_EDITOR_TABS=["general","beam","appearance","rules"] as const;
+const LIGHT_EDITOR_TABS=["general","beam","appearance","lightFx","rules"] as const;
 export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:string}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.lights."+key);
  const language=readPreferences().language;
@@ -116,12 +117,12 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <EditorGroup show={editorTab==="general"}>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <strong>{tr("preset")}</strong>
-     <div className="env-preset-grid" role="group" aria-label={tr("preset")}>{(Object.keys(LIGHT_PRESETS) as LightPreset[]).map(key=><button type="button" disabled={busy} key={key} onClick={()=>setDraft(old=>old?localizedLightPreset(old,key,system,language):null)}><span className="env-light-swatch" style={{background:LIGHT_PRESETS[key].color}}/><span>{tr(key)}</span></button>)}</div>
+     <div className="env-preset-grid" role="group" aria-label={tr("preset")}>{(Object.keys(LIGHT_PRESETS) as LightPreset[]).map(key=><button type="button" disabled={busy} key={key} onClick={()=>setDraft(old=>old?{...localizedLightPreset(old,key,system,language),fx:old.fx??recommendedLightFx(key)}:null)}><span className="env-light-swatch" style={{background:LIGHT_PRESETS[key].color}}/><span>{tr(key)}</span></button>)}</div>
      {Object.keys(ruleLightPresets(system)).length>0&&<label>{tr("rulePreset")}<select value="" onChange={e=>{const key=e.target.value;setDraft(old=>old?applyRuleLightPreset(old,system,key,language)??old:null);}}><option value="">—</option>{Object.keys(ruleLightPresets(system)).map(key=>{const p=applyRuleLightPreset(draft,system,key,language);return <option key={key} value={key}>{tr(key)}{p?" — "+p.bright+"/"+p.outer+" "+tr(p.unit):""}</option>;})}</select><small>{tr("rulePresetHelp")}</small></label>}
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
      </EditorGroup>
      <EditorGroup show={editorTab==="beam"}>
-     <div className="env-diagram-card"><AngleDiagram angle={draft.shape==="circle"?360:draft.coneAngle} offset={draft.direction} ratio={draft.outer>0?draft.bright/draft.outer:0} color={draft.color}/><div><strong>{tr(draft.shape)}</strong><small>{tr("bright")} : {Number.isFinite(draft.bright)?draft.bright:"—"} {tr(draft.unit)}</small><small>{tr("outer")} : {Number.isFinite(draft.outer)?draft.outer:"—"} {tr(draft.unit)}</small><small>{t("environment.editor.diagram")}</small></div></div>
+     <div className="env-diagram-card"><AngleDiagram angle={draft.shape==="circle"?360:draft.coneAngle} offset={draft.direction} ratio={draft.outer>0?draft.bright/draft.outer:0} color={draft.color} fxRatio={draft.fx?.enabled?lightFxSettings(draft.fx,draft.color).radius/100:undefined} fxColor={draft.fx?lightFxSettings(draft.fx,draft.color).color:undefined}/><div><strong>{tr(draft.shape)}</strong><small>{tr("bright")} : {Number.isFinite(draft.bright)?draft.bright:"—"} {tr(draft.unit)}</small><small>{tr("outer")} : {Number.isFinite(draft.outer)?draft.outer:"—"} {tr(draft.unit)}</small><small>{t("environment.editor.diagram")}</small></div></div>
      <label>{tr("unit")} <select value={draft.unit} onChange={e=>patch({unit:e.target.value as LightSource["unit"]})}>{(["grid","feet","meters"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <div className="env-field-pair">{numeric("bright",0,500,.5)}{numeric("outer",.1,500,.5)}</div>
      <label>{tr("shape")} <select value={draft.shape} onChange={e=>patch({shape:e.target.value as LightSource["shape"]})}><option value="circle">{tr("circle")}</option><option value="cone">{tr("cone")}</option></select></label>
@@ -140,6 +141,19 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
       {draft.animation!=="steady"&&<><label>{tr("animationStrength")} · {draft.animationStrength??100}%<input type="range" min={0} max={100} step={5} value={draft.animationStrength??100} onChange={e=>patch({animationStrength:e.target.valueAsNumber})}/></label>
       <label>{tr("animationSpeed")} · ×{draft.animationSpeed??1}<input type="range" min={.25} max={3} step={.25} value={draft.animationSpeed??1} onChange={e=>patch({animationSpeed:e.target.valueAsNumber})}/></label></>}
      </EnvironmentDisclosure>
+     </EditorGroup>
+     <EditorGroup show={editorTab==="lightFx"}>
+      <strong>{tr("fxTitle")}</strong><small>{tr("fxHelp")}</small>
+      <label><input type="checkbox" checked={draft.fx?.enabled===true} onChange={e=>patch({fx:{...draft.fx,kind:draft.fx?.kind??"embers",enabled:e.target.checked}})}/>{tr("fxEnabled")}</label>
+      <div className="env-preset-grid" role="group" aria-label={tr("fxTitle")}>{LIGHT_FX_KINDS.map(kind=><button type="button" disabled={busy} key={kind} aria-pressed={draft.fx?.kind===kind} className={draft.fx?.kind===kind?"env-primary":""} onClick={()=>patch({fx:{kind,enabled:draft.fx?.enabled===true}})}><span className="env-light-swatch" style={{background:LIGHT_FX_PRESETS[kind].color}}/><span>{tr("fx."+kind)}</span></button>)}</div>
+      {draft.fx&&(()=>{const fx=draft.fx,settings=lightFxSettings(fx,draft.color),change=(value:Partial<LightFx>)=>patch({fx:{...fx,...value}});return <>
+       <div className="env-diagram-card"><AngleDiagram angle={draft.shape==="circle"?360:draft.coneAngle} offset={draft.direction} ratio={draft.outer>0?draft.bright/draft.outer:0} color={draft.color} fxRatio={settings.radius/100} fxColor={settings.color}/><div><strong>{tr("fxRadius")}</strong><small>{Math.round(draft.outer*settings.radius/10)/10} {tr(draft.unit)}</small><small>{tr("fxRadiusHelp")}</small></div></div>
+       {(["density","speed","size","radius","intensity"] as const).map(key=><label key={key}>{tr("fxSetting."+key)} · {settings[key]}%<input type="range" min={key==="radius"||key==="size"?10:0} max={100} step={5} value={settings[key]} onChange={e=>change({[key]:e.target.valueAsNumber})}/></label>)}
+       <label><input type="checkbox" checked={fx.color===undefined} onChange={e=>change({color:e.target.checked?undefined:LIGHT_FX_PRESETS[fx.kind].color})}/>{tr("fxLinkedColor")}</label>
+       {fx.color!==undefined&&<label>{tr("color")} <input type="color" value={settings.color} onChange={e=>change({color:e.target.value})}/></label>}
+       <button type="button" onClick={()=>change({color:LIGHT_FX_PRESETS[fx.kind].color})}>{tr("fxPresetColor")}</button>
+       <button type="button" onClick={()=>patch({fx:{kind:fx.kind,enabled:fx.enabled}})}>{tr("fxReset")}</button>
+      </>;})()}
      </EditorGroup>
      <EditorGroup show={editorTab==="rules"}>
      <label><input type="checkbox" checked={draft.decorative===true} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>

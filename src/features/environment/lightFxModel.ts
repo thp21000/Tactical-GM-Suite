@@ -1,0 +1,52 @@
+// Optional local visual embellishments; never inputs to rule visibility.
+export const LIGHT_FX_KINDS=["embers","sparks","smoke","heat","ash","magicRays","runes","enchantedDust","divineRays","necroticMist","fireflies","pollen","mist","beamDust","spores","electricArcs","neonInterference","hologram","energyField","spectralVeil"] as const;
+export type LightFxKind=typeof LIGHT_FX_KINDS[number];
+export type LightFx={kind:LightFxKind;enabled:boolean;density?:number;speed?:number;size?:number;radius?:number;intensity?:number;color?:string};
+type FxDefaults={density:number;speed:number;size:number;radius:number;intensity:number;color:string;family:number;flow:number};
+export const LIGHT_FX_PRESETS:Record<LightFxKind,FxDefaults>={
+ embers:{density:65,speed:45,size:28,radius:55,intensity:85,color:"#ffac4a",family:0,flow:1},
+ sparks:{density:45,speed:75,size:20,radius:48,intensity:95,color:"#ffdf9a",family:1,flow:2},
+ smoke:{density:55,speed:25,size:75,radius:60,intensity:45,color:"#85858a",family:2,flow:.35},
+ heat:{density:50,speed:35,size:60,radius:45,intensity:40,color:"#ffa66a",family:3,flow:.7},
+ ash:{density:60,speed:30,size:24,radius:65,intensity:45,color:"#b1a69b",family:0,flow:-.45},
+ magicRays:{density:40,speed:45,size:35,radius:85,intensity:85,color:"#b39aff",family:4,flow:1},
+ runes:{density:40,speed:25,size:45,radius:65,intensity:80,color:"#bfa4ff",family:5,flow:.6},
+ enchantedDust:{density:65,speed:35,size:25,radius:80,intensity:70,color:"#d5b9ff",family:6,flow:.5},
+ divineRays:{density:30,speed:20,size:70,radius:100,intensity:75,color:"#fff0b0",family:4,flow:.35},
+ necroticMist:{density:60,speed:25,size:85,radius:75,intensity:60,color:"#9ec26b",family:2,flow:-.3},
+ fireflies:{density:45,speed:30,size:32,radius:90,intensity:80,color:"#caff71",family:6,flow:.8},
+ pollen:{density:65,speed:20,size:23,radius:85,intensity:55,color:"#f3dc90",family:0,flow:.2},
+ mist:{density:55,speed:20,size:90,radius:90,intensity:38,color:"#b9d1da",family:2,flow:.15},
+ beamDust:{density:70,speed:20,size:20,radius:100,intensity:65,color:"#fff3d4",family:0,flow:.12},
+ spores:{density:55,speed:18,size:40,radius:75,intensity:65,color:"#8ad8bf",family:6,flow:.25},
+ electricArcs:{density:50,speed:65,size:38,radius:65,intensity:95,color:"#a6ddff",family:7,flow:1.4},
+ neonInterference:{density:60,speed:50,size:35,radius:70,intensity:75,color:"#ff83eb",family:8,flow:1},
+ hologram:{density:55,speed:40,size:40,radius:70,intensity:70,color:"#73dcff",family:8,flow:.6},
+ energyField:{density:45,speed:35,size:55,radius:80,intensity:85,color:"#81efff",family:9,flow:.7},
+ spectralVeil:{density:50,speed:25,size:80,radius:90,intensity:55,color:"#b7b7ef",family:3,flow:-.4}
+};
+const num=(v:unknown,min:number,max:number):v is number=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
+export function parseLightFx(value:unknown):LightFx|null{
+ if(!value||typeof value!=="object"||Array.isArray(value))return null;
+ const x=value as Record<string,unknown>;
+ if(!LIGHT_FX_KINDS.includes(x.kind as LightFxKind)||typeof x.enabled!=="boolean")return null;
+ const result:LightFx={kind:x.kind as LightFxKind,enabled:x.enabled};
+ for(const k of ["density","speed","size","radius","intensity"] as const){
+  if(x[k]!==undefined){const v=x[k];if(!num(v,k==="radius"||k==="size"?10:0,100))return null;result[k]=Math.round(v);}
+ }
+ if(x.color!==undefined){if(typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color))return null;result.color=x.color.toLowerCase();}
+ return result;
+}
+export function lightFxSettings(fx:LightFx,lightColor:string){
+ return {...LIGHT_FX_PRESETS[fx.kind],...fx,color:fx.color??lightColor};
+}
+const recommendations:Record<string,LightFxKind>={torch:"sparks",lantern:"beamDust",campfire:"embers",magic:"magicRays",beam:"beamDust",candle:"smoke",hooded:"beamDust",spotlight:"beamDust",window:"beamDust",glow:"fireflies",embers:"ash",flashlight:"beamDust",streetLamp:"pollen",neon:"neonInterference",emergency:"electricArcs",reactor:"energyField"};
+export function recommendedLightFx(preset:string):LightFx|undefined{
+ const kind=recommendations[preset];return kind?{kind,enabled:false}:undefined;
+}
+export function lightFxBudget(quality:string,animate:boolean){return !animate||quality==="off"?0:quality==="low"?3:quality==="medium"?6:12;}
+// Stable source order; never remove or alter the saved configuration.
+export function budgetLightFx<T extends {fx?:LightFx}>(sources:readonly T[],quality:string,animate:boolean):T[]{
+ let remaining=lightFxBudget(quality,animate);
+ return sources.map(l=>{if(!l.fx?.enabled)return l;if(remaining-->0)return l;return {...l,fx:{...l.fx,enabled:false}};});
+}
