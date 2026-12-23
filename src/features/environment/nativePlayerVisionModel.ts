@@ -1,3 +1,4 @@
+import {reusableMovingBeam} from "./nativeMovingLightVision.ts";
 import {sightDistance,type SightLimit} from "./perceptionWeatherModel.ts";
 import {carriedLightRadius,type NativeEmitterPlan} from "./nativeEmitterModel.ts";
 import {type ArchitectureScene} from "./architectureModel.ts";
@@ -102,6 +103,7 @@ export function fixedPatchClass(signature:unknown):string|null{
  return null;
 }
 export function reusableFixedPatch(i:NativePlayerItem,p:NativePlayerPlan){
+ if(reusableMovingBeam(i,p))return true;
  const key=fixedPatchClass(p.signature);
  return !!key&&p.fixed===true&&p.lightType==="AUXILIARY"&&p.angle===360&&p.rotation===0&&Number.isFinite(p.radius)&&p.radius>0&&[p.position.x,p.position.y].every(Number.isFinite)&&nativePlayerOwned(i)&&i.layer==="FOG"&&i.attachedTo===undefined&&i.visible===true&&i.lightType==="AUXILIARY"&&i.zIndex===p.zIndex&&i.disableAutoZIndex===true&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===360&&i.outerAngle===360&&i.rotation===0&&!!i.position&&[i.position.x,i.position.y,i.attenuationRadius].every(Number.isFinite)&&fixedPatchClass(i.metadata[NATIVE_PLAYER_OWNER])===key;
 }

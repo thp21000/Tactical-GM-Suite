@@ -9,6 +9,7 @@ import {emptyZones} from "./zoneModel";
 import {hasHeatWeather,planHeatWeather} from "./heatWeatherModel";
 import {renderTelemetry} from "./renderTelemetry";
 import {isPaused} from "./environmentSafetyModel";
+import {movingBeamVisualKey,syncMovingBeamVisual} from "./nativeMovingLightVision";
 import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./environmentLocalSafety";
 import OBR,{type Item,type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
@@ -34,6 +35,7 @@ let initialized=false;
 export function setupEnvironmentSolarBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
+  let beamSeen="";
   let epoch=0,seen="",renderSeen="",rawRenderSeen="",itemSeen="",localSeen="",sharedFogSeen="",signature="",frame:SolarGrade|null=null,frameScope="";
   let visualSeen="";const publishVisual=(value:LightRenderStatus)=>{const s=JSON.stringify(value);if(s===visualSeen)return;visualSeen=s;try{localStorage.setItem(LIGHT_RENDER_STATUS,s);}catch{/* diagnostic only */}};
   let colorFrame:ColorGrade|null=null;
@@ -81,7 +83,7 @@ export function setupEnvironmentSolarBackground(){
      // Exact scene/item/fog snapshots and grid revision participate in the key.
      // Never reuse a previous scene or a prior wall/visibility snapshot.
      const clipKey=JSON.stringify(inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]));
-     lights=lightMemo.get([scope,JSON.stringify(lightState),currentShared,currentLocal,currentGrid,clipKey,animate,quality],()=>budgetLightFx(resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones).sources.map(l=>animate?l:{...l,animation:"steady" as const,motionFrozen:true}),quality,animate));
+     lights=lightMemo.get([scope,JSON.stringify(lightState),currentShared,currentLocal,currentGrid,clipKey,animate,quality],()=>budgetLightFx(resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones).sources.map(l=>syncMovingBeamVisual(l,lightState.lights.find(s=>s.id===l.id),currentLocal??[])).map(l=>animate?l:{...l,animation:"steady" as const,motionFrozen:true}),quality,animate));
     }
    }
    if(!enabled||!lightState.lights.some(l=>l.enabled&&l.intensity>0))lightMemo.clear();
@@ -155,7 +157,7 @@ export function setupEnvironmentSolarBackground(){
 
   const expiry=createContextExpiry(render),previewDeadline=createRenderDeadline(render);
   subscribeLightPreview(()=>queue.schedule());
-  subscribeSceneReady(()=>{previewDeadline.clear();clearRoomLightPreview(OBR.room.id);visualSeen="";publishVisual({room:OBR.room.id,state:"off",requested:0,resolved:0,skipped:0});recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
+  subscribeSceneReady(()=>{previewDeadline.clear();clearRoomLightPreview(OBR.room.id);visualSeen="";publishVisual({room:OBR.room.id,state:"off",requested:0,resolved:0,skipped:0});recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;beamSeen="";seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
   let fogMode:string|undefined;
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
@@ -174,8 +176,8 @@ export function setupEnvironmentSolarBackground(){
    if(changed&&requested())queue.schedule(hard);
   });
   OBR.scene.local.onChange(items=>{
-   const next=localFogSignature(items);
-   if(next!==localSeen){localSeen=next;local=items.filter(i=>i.type==="WALL"||i.type==="LIGHT"||i.layer==="FOG");if(requested())queue.schedule(true);}
+   const next=localFogSignature(items),beam=movingBeamVisualKey(items);
+   if(next!==localSeen||beam!==beamSeen){const geometryChanged=next!==localSeen;localSeen=next;beamSeen=beam;local=items.filter(i=>i.type==="WALL"||i.type==="LIGHT"||i.layer==="FOG");if(requested())queue.schedule(geometryChanged);}
   });
   OBR.scene.fog.onChange(()=>{filled=null;if(requested())queue.schedule(true);});
   OBR.scene.grid.onChange(()=>{grid=null;if(requested())queue.schedule(true);});

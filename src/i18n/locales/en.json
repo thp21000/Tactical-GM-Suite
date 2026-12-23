@@ -5386,7 +5386,7 @@
   "environment.lights.beamSpot": "Spot radius",
   "environment.lights.beamReach": "Spot distance",
   "environment.lights.beamSpotHelp": "Radius and distance are percentages of total range. The spot stays within that range. Guides show the starting direction.",
-  "environment.lights.beamDecorative": "Decorative rendering only: the moving beam and spot do not reveal fog. Reduced motion freezes movement.",
+  "environment.lights.beamDecorative": "Decorative lighting by default. Fixed projectors can enable experimental dynamic vision in Rules. Reduced motion freezes movement.",
   "environment.lights.hearth": "Brazier / hearth",
   "environment.lights.windowBeam": "Window / stained glass",
   "environment.lights.hearthDiameter": "Hearth diameter",
@@ -5422,7 +5422,7 @@
   "environment.lights.sourceVision.all": "All players",
   "environment.lights.sourceVisionConfirm": "Allow all players to see from this light, even without a nearby character?",
   "environment.lights.sourceVisionHelp": "Reveals fog from the source within its range and walls. Carried lights follow their token; assigned-player mode is limited to that player and the GM. The carrier must be visible and not hidden. Requires native vision and lighting, without rule zones or magical darkness.",
-  "environment.lights.sourceVisionUnavailable": "Vision is available for compatible point and directional lights, fixed or carried, and fixed extended emitters. Requires wall blocking and no restricted zone. Moving beams and carried extended emitters remain unsupported.",
+  "environment.lights.sourceVisionUnavailable": "Vision is available for compatible point and directional lights, fixed or carried, and fixed extended emitters and moving projectors. Requires wall blocking and no restricted zone. Carried extended emitters and moving beams remain unsupported.",
   "environment.lights.arcaneCrystal": "Arcane crystal",
   "environment.lights.sacredAltar": "Sacred altar",
   "environment.lights.necroticRune": "Necrotic rune",
@@ -5432,5 +5432,6 @@
   "environment.lights.energyBarrier": "Energy barrier",
   "environment.lights.alienSpore": "Bioluminescent spore",
   "environment.lights.sourceVision.owner": "Token's assigned player",
-  "environment.lights.sourceVisionExtendedHelp": "Experimental actual vision: several native sources cover a subset of the fixed emitter geometry without exceeding its nominal range. Near obstacles, revealed coverage is deliberately reduced or disabled. Visual effects and animations do not change this vision range. Requires active native vision and lighting."
+  "environment.lights.sourceVisionExtendedHelp": "Experimental actual vision: several native sources cover a subset of the fixed emitter geometry without exceeding its nominal range. Near obstacles, revealed coverage is deliberately reduced or disabled. Visual effects and animations do not change this vision range. Requires active native vision and lighting.",
+  "environment.lights.sourceVisionMovingHelp": "Experimental dynamic vision for fixed searchlights and lighthouses. The native cone follows the beam through local updates, with range and angle margins. The search spot grants additional sight only in an unobstructed area with a stable light radius. Up to two moving projectors per client; the remaining vision budget takes priority."
 }

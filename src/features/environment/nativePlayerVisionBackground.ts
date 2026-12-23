@@ -1,3 +1,6 @@
+import {movingProjection} from "./lightBeamMotion";
+import {movingVisionTag,movingVisionClock,MOVING_VISION_INTERVAL} from "./nativeMovingLightVision";
+import {reducedMotion,watchMotion} from "./environmentLocalSafety";
 import {planLightVision} from "./nativeLightVisionModel";
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
@@ -31,11 +34,14 @@ let initialized=false;
 export function setupNativePlayerVisionBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
+  let beamTimer:ReturnType<typeof setTimeout>|undefined;
+  const stopBeamTimer=()=>{if(beamTimer!==undefined)clearTimeout(beamTimer);beamTimer=undefined;};
   let epoch=0,identity="",metaSeen="",sharedSeen="",motionSeen="",localSeen="",statusSeen="",trackPositions=false,sceneAvailable=true,resetVisuals=true;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
   const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string,observerBudget?:number,atBudget=false,zonePatches?:number,litPatches?:number)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{}),...(observerBudget===undefined?{}:{observerBudget,atBudget}),...(zonePatches===undefined?{}:{zonePatches,litPatches,zoneBudget:MAX_ZONE_VISION_PATCHES,litBudget:MAX_LIT_PATCHES})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
   const clean=async(current:()=>boolean)=>{if(!current())return;const local=await OBR.scene.local.getItems(nativePlayerVisualOwned);const lights=local.filter(nativePlayerLightOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await OBR.scene.local.deleteItems(lights.map(i=>i.id));if(effects.length&&current())await OBR.scene.local.deleteItems(effects.map(i=>i.id));};
   const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
+   stopBeamTimer();
    const scene=epoch,room=OBR.room.id,same=()=>sceneAvailable&&scene===epoch&&room===OBR.room.id,current=()=>same()&&valid();
    try{
     if(!current()||!await OBR.scene.isReady()||!current())return;
@@ -102,7 +108,8 @@ export function setupNativePlayerVisionBackground(){
      const profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
      return {id:i.id,position:i.position,rotation:i.rotation,visible:i.visible,hidden:stat?.isHiddenFromPlayers===true,playerId:readTokenPlayerAssignment(i)?.playerId,elevation:profile?.elevation};
     });
-    const directLights=planLightVision(lightState,grid,gm,!!state?.nativeLighting&&!zoned&&!magicalDarkness,Math.max(0,budget-basePlans.length-patches.length),sightLimit,lightCarriers,self,lightState.lights.some(l=>l.vision&&l.enabled&&extendedLightVision(l))?nativeWallSegments(shared,local):null);
+    const frozen=reducedMotion();
+    const directLights=planLightVision(lightState,grid,gm,!!state?.nativeLighting&&!zoned&&!magicalDarkness,Math.max(0,budget-basePlans.length-patches.length),sightLimit,lightCarriers,self,lightState.lights.some(l=>l.vision&&l.enabled&&(extendedLightVision(l)||movingProjection(l.projection)))?nativeWallSegments(shared,local):null,{seconds:movingVisionClock(Date.now()),frozen});
     const combined=[...basePlans,...patches,...directLights];
     const plans=gm?gmVisionPlans(combined):combined,delta=reconcileMovingPlayerLights(local,plans);
     const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
@@ -126,7 +133,7 @@ export function setupNativePlayerVisionBackground(){
        if(!u||!isLight(item)||item.metadata[NATIVE_PLAYER_OWNER]!==u.previousSignature||!reusableFixedPatch(item,u.plan))continue;
        // Position, radius and ownership signature change together; never
        // animate/interpolate between separately validated visibility disks.
-       item.position={...u.plan.position};item.attenuationRadius=u.plan.radius;
+       item.position={...u.plan.position};item.rotation=u.plan.rotation;item.attenuationRadius=u.plan.radius;
        item.metadata[NATIVE_PLAYER_OWNER]=u.plan.signature;applied++;
       }
      });
@@ -152,12 +159,13 @@ export function setupNativePlayerVisionBackground(){
      const check=verifyNativeRender(actual,plans,expectedEmitters,appearance,state!);
      if(!check.ok){await clean(current);if(current()){publish("error");recovery.fail();}return;}
      publish(plans.length?"active":"noSources",check.sources,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length,undefined,budget,atBudget,zonePlans.length,patches.length);recovery.reset();
+     if(!frozen&&directLights.some(p=>movingVisionTag(p.signature)))beamTimer=setTimeout(()=>{beamTimer=undefined;queue.schedule();},MOVING_VISION_INTERVAL);
     }
    }catch(error){if(same()){try{await clean(same);}catch{/* bounded recovery */}if(current()){publish("error");recovery.fail();}}throw error;}
   }),error=>console.warn("[TGM player vision]",error),12);
   const recovery=createRenderRecovery(()=>queue.schedule(true));
   const deadline=createRenderDeadline(()=>queue.schedule(true));
-  const reset=()=>{epoch++;resetVisuals=true;trackPositions=false;metaSeen=sharedSeen=motionSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.invalidate();if(sceneAvailable)queue.schedule(true);};
+  const reset=()=>{stopBeamTimer();epoch++;resetVisuals=true;trackPositions=false;metaSeen=sharedSeen=motionSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.invalidate();if(sceneAvailable)queue.schedule(true);};
   subscribeSceneReady(ready=>{sceneAvailable=ready;reset();});
   subscribePlayerChange(player=>{const next=player.id+"/"+player.role;if(next!==identity){identity=next;reset();}});
   subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[PAUSE_KEY],meta[FOG_COMPAT_KEY],meta[VISION_AMBIENT_KEY],nativeSceneAmbient(meta),isLightDaytime(meta),meta[ZONE_SCENE_KEY],meta[LIGHT_SCENE_KEY],meta[CONTEXT_ACTIVE_KEY],meta[CONTEXT_CONFIG_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;queue.schedule(true);}});
@@ -169,11 +177,12 @@ export function setupNativePlayerVisionBackground(){
    else if(motion!==motionSeen){motionSeen=motion;if(trackPositions)queue.schedule();}
 
   });
-  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerVisualOwned(i)).map(i=>[i.id,i.metadata,i.visible,i.zIndex,i.attachedTo?undefined:i.position,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined,"sksl" in i?i.sksl:undefined,"blendMode" in i?i.blendMode:undefined,"uniforms" in i&&nativeGreyOwned(i)?i.uniforms:undefined])]);if(next!==localSeen){localSeen=next;queue.schedule();}});
+  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerVisualOwned(i)).map(i=>{const beam=movingVisionTag(i.metadata[NATIVE_PLAYER_OWNER]);return [i.id,beam?[beam.id,beam.key,beam.part]:i.metadata,i.visible,i.zIndex,i.attachedTo||beam?undefined:i.position,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined,"sksl" in i?i.sksl:undefined,"blendMode" in i?i.blendMode:undefined,"uniforms" in i&&nativeGreyOwned(i)?i.uniforms:undefined];})]);if(next!==localSeen){localSeen=next;queue.schedule();}});
   OBR.scene.fog.onChange(()=>queue.schedule(true));
   OBR.scene.grid.onChange(()=>queue.schedule(true));
   subscribeGameSystem(()=>queue.schedule(true));
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES)queue.schedule(true);});
+  watchMotion(()=>{stopBeamTimer();queue.schedule(true);});
   reset();
  });
 }
