@@ -5386,5 +5386,18 @@
   "environment.lights.beamSpot": "Rayon du spot",
   "environment.lights.beamReach": "Distance du spot",
   "environment.lights.beamSpotHelp": "Rayon et distance en pourcentage de la portée totale. Le spot reste dans cette portée. Les guides montrent l’orientation initiale.",
-  "environment.lights.beamDecorative": "Rendu décoratif uniquement : le faisceau mobile et son spot ne révèlent pas le brouillard. En mode animations réduites, le mouvement est figé."
+  "environment.lights.beamDecorative": "Rendu décoratif uniquement : le faisceau mobile et son spot ne révèlent pas le brouillard. En mode animations réduites, le mouvement est figé.",
+  "environment.lights.hearth": "Brasero / foyer",
+  "environment.lights.windowBeam": "Fenêtre / vitrail",
+  "environment.lights.hearthDiameter": "Diamètre du foyer",
+  "environment.lights.windowWidth": "Largeur de la fenêtre",
+  "environment.lights.hearthHelp": "La lumière part de toute la surface du foyer. Le rayon est mesuré depuis son bord. Rendu décoratif uniquement.",
+  "environment.lights.windowBeamHelp": "Projection sur un seul côté, depuis toute la largeur de la fenêtre. Le rayon est mesuré depuis l’ouverture. Rendu décoratif uniquement. L’allumage reste réglable dans les règles.",
+  "environment.lights.glassPalette": "Couleurs du vitrail",
+  "environment.lights.glassHelp": "Trois bandes colorées modulées par la couleur principale. Choisissez le blanc comme couleur principale pour conserver les teintes du vitrail.",
+  "environment.lights.glass.clear": "Verre clair",
+  "environment.lights.glass.cathedral": "Cathédrale",
+  "environment.lights.glass.arcane": "Arcanique",
+  "environment.lights.glass.sunset": "Soleil couchant",
+  "environment.lights.glass.ice": "Glace"
 }

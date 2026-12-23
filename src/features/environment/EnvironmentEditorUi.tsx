@@ -13,13 +13,15 @@ export function EditorActions({busy,onSave,onCancel}:{busy:boolean;onSave:()=>vo
  const {t}=useI18n();
  return <div className="env-editor-actions"><button type="button" disabled={busy} onClick={onCancel}><ArrowLeft size={15}/>{t("environment.editor.back")}</button><button type="button" className="env-primary" disabled={busy} onClick={onSave}><Save size={15}/>{t("environment.editor.save")}</button></div>;
 }
-export function AngleDiagram({angle=360,offset=0,ratio=1,color="currentColor",fxRatio,fxColor="#f4a8ff",lineRatio}:{angle?:number;offset?:number;ratio?:number;color?:string;fxRatio?:number;fxColor?:string;lineRatio?:number}){
+export function AngleDiagram({angle=360,offset=0,ratio=1,color="currentColor",fxRatio,fxColor="#f4a8ff",lineRatio,areaKind,areaRatio}:{angle?:number;offset?:number;ratio?:number;color?:string;fxRatio?:number;fxColor?:string;lineRatio?:number;areaKind?:"hearth"|"windowBeam";areaRatio?:number}){
  const a=Number.isFinite(angle)?Math.max(0,Math.min(360,angle)):360;
  const o=Number.isFinite(offset)?offset:0;
  const r=Number.isFinite(ratio)?Math.max(0,Math.min(1,ratio)):0;
  const fx=typeof fxRatio==="number"&&Number.isFinite(fxRatio)?Math.max(0,Math.min(1,fxRatio)):0;
  const line=typeof lineRatio==="number"&&Number.isFinite(lineRatio)&&lineRatio>0?Math.min(500,lineRatio):0;
  if(line){const radius=50/(1+line/2),half=radius*line/2;const capsule=(d:number)=>({x:60-d,y:60-half-d,width:2*d,height:2*(half+d),rx:d});return <svg className="env-angle-diagram" viewBox="0 0 120 120" aria-hidden="true"><g transform={"rotate("+o+" 60 60)"}><rect {...capsule(radius)} fill={color} fillOpacity=".15" stroke={color}/>{r>0&&<rect {...capsule(radius*r)} fill={color} fillOpacity=".3"/>}{fx>0&&<rect {...capsule(radius*fx)} fill="none" stroke={fxColor} strokeDasharray="3 3" strokeWidth="2"/>}<line x1="60" y1={60-half} x2="60" y2={60+half} stroke={color} strokeWidth="3" strokeLinecap="round"/></g></svg>;}
+ const area=typeof areaRatio==="number"&&Number.isFinite(areaRatio)&&areaRatio>0?Math.min(500,areaRatio):0;
+ if(area&&areaKind){const radius=50/(1+area/2),half=radius*area/2;const outline=(d:number)=>"M "+(60-half-d)+" 60 Q "+(60-half-d)+" "+(60-d)+" "+(60-half)+" "+(60-d)+" H "+(60+half)+" Q "+(60+half+d)+" "+(60-d)+" "+(60+half+d)+" 60 Z";return <svg className="env-angle-diagram" viewBox="0 0 120 120" aria-hidden="true"><g transform={"rotate("+o+" 60 60)"}>{areaKind==="hearth"?<><circle cx="60" cy="60" r={half+radius} fill={color} fillOpacity=".15" stroke={color}/><circle cx="60" cy="60" r={half+radius*r} fill={color} fillOpacity=".3"/>{fx>0&&<circle cx="60" cy="60" r={half+radius*fx} fill="none" stroke={fxColor} strokeDasharray="3 3"/>}<circle cx="60" cy="60" r={half} fill={color} fillOpacity=".8" stroke={color}/></>:<><path d={outline(radius)} fill={color} fillOpacity=".15" stroke={color}/>{r>0&&<path d={outline(radius*r)} fill={color} fillOpacity=".3"/>}{fx>0&&<path d={outline(radius*fx)} fill="none" stroke={fxColor} strokeDasharray="3 3"/>}<line x1={60-half} y1="60" x2={60+half} y2="60" stroke={color} strokeWidth="3" strokeLinecap="round"/></>}</g></svg>;}
  const sector=(radius:number)=>{
   const point=(v:number)=>[60+radius*Math.sin(v*Math.PI/180),60-radius*Math.cos(v*Math.PI/180)];
   const [x1,y1]=point(o-a/2),[x2,y2]=point(o+a/2);

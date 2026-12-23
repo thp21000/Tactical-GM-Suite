@@ -5386,5 +5386,18 @@
   "environment.lights.beamSpot": "Spot radius",
   "environment.lights.beamReach": "Spot distance",
   "environment.lights.beamSpotHelp": "Radius and distance are percentages of total range. The spot stays within that range. Guides show the starting direction.",
-  "environment.lights.beamDecorative": "Decorative rendering only: the moving beam and spot do not reveal fog. Reduced motion freezes movement."
+  "environment.lights.beamDecorative": "Decorative rendering only: the moving beam and spot do not reveal fog. Reduced motion freezes movement.",
+  "environment.lights.hearth": "Brazier / hearth",
+  "environment.lights.windowBeam": "Window / stained glass",
+  "environment.lights.hearthDiameter": "Hearth diameter",
+  "environment.lights.windowWidth": "Window width",
+  "environment.lights.hearthHelp": "Light comes from the entire hearth surface. Range is measured from its edge. Decorative only.",
+  "environment.lights.windowBeamHelp": "One-sided projection from the full window width. Range is measured from the opening. Decorative only. Switching remains configurable in rules.",
+  "environment.lights.glassPalette": "Stained glass colors",
+  "environment.lights.glassHelp": "Three color bands modulated by the main light color. Use white to preserve the glass colors.",
+  "environment.lights.glass.clear": "Clear glass",
+  "environment.lights.glass.cathedral": "Cathedral",
+  "environment.lights.glass.arcane": "Arcane",
+  "environment.lights.glass.sunset": "Sunset",
+  "environment.lights.glass.ice": "Ice"
 }
