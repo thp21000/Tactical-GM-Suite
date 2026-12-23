@@ -4939,3 +4939,48 @@ test("extended hearth and stained glass sources use one bounded field and stay d
  assert.deepEqual(parseLight(plain),plain);
  assert.doesNotMatch(protectedLightingShader(emptyZones(),frame.sources),/scene\.eval|uniform shader/);
 });
+
+import {GRAPHIC_PRESETS,applyGraphicPreset,lightGlyph} from "../src/features/environment/lightGraphicPresets.ts";
+import {saveLightGroup,deleteLightGroup,toggleLightGroup,groupLightState} from "../src/features/environment/lightGroupModel.ts";
+import {planLightVision} from "../src/features/environment/nativeLightVisionModel.ts";
+test("graphic presets include shapes, matching glyphs, and decimal extended handles",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("p","Preset",{kind:"fixed",x:0,y:0});
+ for(const key of GRAPHIC_PRESETS){
+  const next=applyGraphicPreset(base,key,"PF2E","fr");assert.ok(parseLight(next),key);assert.equal(next.unit,"meters");
+ }
+ const neon=applyGraphicPreset(base,"neon","PF2E","fr"),wall=applyGraphicPreset(base,"wallTorch","PF2E","fr");
+ assert.equal(neon.projection,"line");assert.equal(lightGlyph(neon),"line");
+ assert.equal(wall.projection,"wall");assert.equal(lightGlyph(wall),"wall");assert.ok(wall.length>0);
+ const snapshot={source:{...wall,unit:"grid",length:3.2},position:{x:0,y:0},rotation:0,grid};
+ assert.equal(lightHandles(snapshot).filter(h=>h.kind==="length"||h.kind==="lengthStart").length,2);
+ assert.equal(editLightHandle(snapshot,"lengthStart",{x:-175,y:0}).length,3.5);
+ assert.equal(parseLight({...wall,bright:2.3,outer:5.7,length:1.9}).outer,5.7);
+ assert.deepEqual(planNativeEmitters({v:1,lights:[wall]},[],grid),[]);
+ assert.equal(resolveLights({v:1,lights:[wall]},[],grid,[]).sources.length,1);
+});
+test("light groups survive serialization and switch atomically without deleting members",()=>{
+ const a=newLight("a","A",{kind:"fixed",x:0,y:0}),b={...a,id:"b",enabled:false};
+ const g={id:"room",name:"Room",members:["a","b"]};
+ const scene=saveLightGroup({v:1,lights:[a,b]},g,null);
+ assert.deepEqual(parseLights(scene),scene);
+ assert.equal(groupLightState(scene,g).state,"mixed");
+ const off=toggleLightGroup(scene,g,false);assert.ok(off.lights.every(l=>!l.enabled));
+ assert.ok(toggleLightGroup(off,g,true).lights.every(l=>l.enabled));
+ assert.equal(toggleLightGroup(scene,{...g,name:"stale"},false),null);
+ assert.equal(deleteLightGroup(scene,g).lights.length,2);
+ assert.deepEqual(parseLights({...scene,lights:[a]}).groups[0].members,["a"]);
+});
+test("direct light vision is opt-in and viewer scoped, with bounded native primary plans",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("vision","Vision",{kind:"fixed",x:0,y:0});
+ const gm={...base,vision:"gm"},all={...base,id:"all",vision:"all"},scene={v:1,lights:[gm,all]};
+ assert.ok(parseLight(gm));assert.equal(planLightVision(scene,grid,false,true,8).length,1);
+ assert.equal(planLightVision(scene,grid,true,true,8).length,2);
+ assert.equal(planLightVision(scene,grid,true,false,8).length,0);
+ assert.equal(planLightVision(scene,grid,true,true,1).length,1);
+ assert.equal(planLightVision({v:1,lights:[{...gm,enabled:false}]},grid,true,true,8).length,0);
+ assert.equal(parseLight({...gm,anchor:{kind:"token",itemId:"t"}}),null);
+ assert.equal(parseLight({...gm,walls:false}),null);
+ assert.equal(parseLight({...setLightProjection(base,"line"),vision:"all"}),null);
+ const p=planLightVision(scene,grid,true,true,8)[0];
+ assert.equal(p.fixed,true);assert.equal(p.lightType,"PRIMARY");assert.ok(p.radius<=1200);
+});

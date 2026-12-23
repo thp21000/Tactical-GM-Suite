@@ -1,6 +1,7 @@
 import OBR,{buildShape,buildCurve,type Item} from "@owlbear-rodeo/sdk";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
+import {LIGHT_GLYPH_POINTS} from "./lightGraphicPresets";
 import {isLightDaytime} from "./lightDayPolicy";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
 import {isSupportedLightShape,writeLights} from "./lightSceneService";
@@ -27,8 +28,8 @@ export function createLightSwitchMap(enabled:()=>boolean,notify:(key:string,vari
   const markers=next.flatMap(s=>{
    const r=s.radius,fill=s.operating==="on"?s.color:s.operating==="standby"?"#68636a":"#30343d";
    const circle=buildShape().shapeType("CIRCLE").width(r*2).height(r*2).position(s.position).fillColor(fill).fillOpacity(.95).strokeColor(s.operating==="on"?"#ffffff":s.operating==="standby"?"#e8c78c":"#9ca3af").strokeOpacity(1).strokeWidth(Math.max(1,r*.10)).layer("CONTROL").locked(true).disableHit(true).metadata({[OWNER]:true}).build();
-   const points=(s.enabled?[[-.4,-.08],[-.48,-.4],[-.22,-.65],[.22,-.65],[.48,-.4],[.4,-.08],[.17,.23],[.17,.46],[-.17,.46],[-.17,.23],[-.4,-.08]]:[[-.46,-.46],[.46,.46]]).map(([x,y])=>({x:x*r,y:y*r}));
-   const glyph=buildCurve().position(s.position).points(points).closed(s.enabled).tension(0).fillOpacity(0).strokeColor(s.operating==="on"?"#20242c":"#f1f5f9").strokeOpacity(1).strokeWidth(Math.max(1.5,r*.14)).layer("CONTROL").locked(true).disableHit(true).metadata({[OWNER]:true}).build();
+   const points=LIGHT_GLYPH_POINTS[s.glyph].map(([x,y])=>({x:x*r,y:y*r}));
+   const glyph=buildCurve().position(s.position).points(points).closed(true).tension(0).fillOpacity(0).strokeColor(s.operating==="on"?"#20242c":"#f1f5f9").strokeOpacity(1).strokeWidth(Math.max(1.5,r*.14)).layer("CONTROL").locked(true).disableHit(true).metadata({[OWNER]:true}).build();
    return [circle,glyph];
   });
   if(local.length)await OBR.scene.local.deleteItems(local.map(i=>i.id));

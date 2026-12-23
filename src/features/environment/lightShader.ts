@@ -40,7 +40,7 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  float soft=clamp(lv${i}.x,0.0,1.0);
  vec2 side=centerDistance>0.00001?vec2(-delta.y,delta.x)/centerDistance*min(centerDistance*0.15,lr${i}*0.035*soft):vec2(0.0);
  bool leftBlocked=false;bool rightBlocked=false;
-${l.areaRadius!==undefined||l.projection==="windowBeam"?l.segments.map(w=>`if(rayWall(lp${i}.xy,p,${vec(w.a)},${vec(w.b)},${w.oneSided?"1.0":"0.0"}))return 0.0;`).join("\n"):""}
+${l.areaRadius!==undefined||l.projection==="windowBeam"||l.projection==="wall"&&l.lineHalfLength!==undefined?l.segments.map(w=>`if(rayWall(lp${i}.xy,p,${vec(w.a)},${vec(w.b)},${w.oneSided?"1.0":"0.0"}))return 0.0;`).join("\n"):""}
 ${l.segments.map(wallTest).join("\n")}
  float shadow=1.0-0.30*soft*((leftBlocked?1.0:0.0)+(rightBlocked?1.0:0.0));
  float strength=lightFalloff(d,bright,outer,lv${i}.y)*cone*shadow;
@@ -91,7 +91,7 @@ function beamUniforms(l:ResolvedLight,i:number){
 
 function lightOrigin(l:ResolvedLight,i:number,p:string){
  if(l.areaRadius!==undefined)return `diskLightOrigin(lp${i}.xy,lar${i},${p})`;
- if(l.lineHalfLength!==undefined)return `lineLightOrigin(lp${i}.xy,${l.projection==="windowBeam"?`vec2(-la${i}.y,la${i}.x)`:`la${i}.xy`},ll${i},${p})`;
+ if(l.lineHalfLength!==undefined)return `lineLightOrigin(lp${i}.xy,${l.projection==="windowBeam"||l.projection==="wall"?`vec2(-la${i}.y,la${i}.x)`:`la${i}.xy`},ll${i},${p})`;
  return `lp${i}.xy`;
 }
 function glassUniforms(l:ResolvedLight,i:number){

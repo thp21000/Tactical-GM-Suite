@@ -1,3 +1,4 @@
+import {planLightVision} from "./nativeLightVisionModel";
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
@@ -61,7 +62,7 @@ export function setupNativePlayerVisionBackground(){
     // reveal from an unverified moving mask.
     const unsupportedZone=zones.zones.some(z=>z.mapAnchor?.auto);
     const gm=role==="GM";
-    const activeCount=shared.filter(i=>isSupportedTacticalTokenItem(i)&&hasActiveVision(i.metadata,system)).length;
+    const activeCount=shared.filter(i=>isSupportedTacticalTokenItem(i)&&hasActiveVision(i.metadata,system)).length+(state?.nativeLighting&&!zoned&&!magicalDarkness?lightState.lights.filter(l=>l.vision&&l.enabled&&l.intensity>0).length:0);
     if(gm&&enabled()&&shouldAutoActivateVision(state,activeCount,filled,isPaused(meta))){
      // Metadata events invalidate render generations during the two-step scene
      // activation. Use the scene/identity scope instead of the render ticket.
@@ -97,7 +98,9 @@ export function setupNativePlayerVisionBackground(){
     const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,budget));
     trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
     const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
-    const plans=gm?gmVisionPlans([...basePlans,...patches]):[...basePlans,...patches],delta=reconcileMovingPlayerLights(local,plans);
+    const directLights=planLightVision(lightState,grid,gm,!!state?.nativeLighting&&!zoned&&!magicalDarkness,Math.max(0,budget-basePlans.length-patches.length),sightLimit);
+    const combined=[...basePlans,...patches,...directLights];
+    const plans=gm?gmVisionPlans(combined):combined,delta=reconcileMovingPlayerLights(local,plans);
     const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
     // Secondary lighting is experimental in uniform bright/dim scenes only.
     const expectedEmitters=plans.length&&ambient!=="dark"&&!zoned&&!sightLimit?emitters:[];

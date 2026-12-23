@@ -53,7 +53,7 @@ export function createLightHandleTool(options:Options){
       if(outer)items.push(guide(next,outer,"#e8a24d"));
       if(bright)items.push(guide(next,bright,"#ffe4a8"));
       if(outer&&next.source.fx?.enabled)items.push(guide(next,outer*lightFxSettings(next.source.fx,next.source.color).radius/100,"#cda1ff"));
-      for(const h of handles)items.push(shape(h.point,12/scale,h.kind==="move"?"#ffffff":h.kind==="bright"?"#ffe4a8":h.kind==="outer"?"#e8a24d":h.kind==="fx"?"#cda1ff":h.kind==="length"?"#5eead4":"#3994d8",1));
+      for(const h of handles)items.push(shape(h.point,12/scale,h.kind==="move"?"#ffffff":h.kind==="bright"?"#ffe4a8":h.kind==="outer"?"#e8a24d":h.kind==="fx"?"#cda1ff":(h.kind==="length"||h.kind==="lengthStart"||h.kind==="lengthEnd")?"#5eead4":"#3994d8",1));
      }
      if(items.length)await OBR.scene.local.addItems(items);
     }

@@ -11,7 +11,7 @@ export async function writeLights(current:()=>boolean,change:(old:LightScene)=>L
  const meta=await OBR.scene.getMetadata();if(!current())return null;
  const raw=meta[LIGHT_SCENE_KEY],next=change(parseLights(raw));if(!next)return null;
  const value=parseLights(next);
- if(value.lights.length!==next.lights.length||jsonBytes(value)>LIGHT_BYTES)throw Error("lightQuota");
+ if(value.lights.length!==next.lights.length||(value.groups?.length??0)!==(next.groups?.length??0)||jsonBytes(value)>LIGHT_BYTES)throw Error("lightQuota");
  if(JSON.stringify(raw)===JSON.stringify(value))return value;
  if(await OBR.player.getRole()!=="GM"||!current())return null;
  const fresh=await OBR.scene.getMetadata();
