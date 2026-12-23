@@ -1,3 +1,4 @@
+import {createLightSwitchMap} from "./lightSwitchMap";
 import {createLightHandleTool} from "./lightHandleTool";
 import OBR from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
@@ -6,7 +7,7 @@ import {subscribePlayerChange,subscribeSceneReady} from "../../core/obr/sdkEvent
 import {translate} from "../../i18n/translate";
 import {appendLight,newLight} from "./lightModel";
 import {writeLights} from "./lightSceneService";
-const TOOL="fr.quentin.tactical-gm-suite/environment/lightTool",MODE=TOOL+"/place";
+const TOOL="fr.quentin.tactical-gm-suite/environment/lightTool",MODE=TOOL+"/place",SWITCH=TOOL+"/switch";
 let initialized=false;
 export function setupEnvironmentLightTool(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
@@ -16,8 +17,9 @@ export function setupEnvironmentLightTool(){
   const tr=(key:string)=>translate(readPreferences().language,"environment.lights."+key);
   const notify=(key:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>void OBR.notification.show(tr(key),variant).catch(()=>undefined);
   const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(error=>console.warn("[TGM lights tool]",error));};
+  const switches=createLightSwitchMap(enabled,notify);
   const handles=createLightHandleTool({tool:TOOL,valid:enabled,scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>enabled()&&scene===epoch&&room===OBR.room.id;},cleanupScope:()=>{const scene=epoch,room=OBR.room.id;return ()=>scene===epoch&&room===OBR.room.id;},notify});
-  const remove=async()=>{await handles.remove();await OBR.tool.removeMode(MODE).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
+  const remove=async()=>{await handles.remove();await OBR.tool.removeMode(MODE).catch(()=>undefined);await OBR.tool.removeMode(SWITCH).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
   const refresh=()=>{
    enqueue(async()=>{
     const wanted=enabled()?readPreferences().language:"off";if(wanted===signature)return;
@@ -25,8 +27,9 @@ export function setupEnvironmentLightTool(){
     if(wanted==="off"){signature=wanted;return;}
     const icon=new URL("environment-light.svg",window.location.href).href;
     try{
-     await OBR.tool.create({id:TOOL,icons:[{icon,label:tr("tool"),filter:{roles:["GM"]}}],disabled:{roles:["PLAYER"]},defaultMode:MODE});
-     await OBR.tool.createMode({id:MODE,icons:[{icon,label:tr("tool"),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
+     await OBR.tool.create({id:TOOL,icons:[{icon,label:tr("tool"),filter:{roles:["GM"]}}],disabled:{roles:["PLAYER"]},defaultMode:SWITCH});
+     await OBR.tool.createMode({id:SWITCH,icons:[{icon,label:tr("switchMode"),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"pointer"}],onActivate(){notify("switchHelp");},onToolClick(_,event){if(enabled())void switches.toggle(event.pointerPosition).catch(()=>notify("error","ERROR"));return false;}});
+     await OBR.tool.createMode({id:MODE,icons:[{icon:new URL("environment-light-place.svg",window.location.href).href,label:tr("placeMode"),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:"crosshair"}],
       onActivate(){if(enabled())notify("place");},
       onToolClick(_,event){
        if(!enabled())return false;
@@ -45,9 +48,9 @@ export function setupEnvironmentLightTool(){
    });
   };
   subscribeSceneReady(()=>{epoch++;handles.stop();});
-  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;handles.stop();refresh();}});
-  void OBR.player.getRole().then(next=>{if(role===undefined){role=next;refresh();}}).catch(console.warn);
-  window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES)refresh();});
+  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;handles.stop();switches.refresh(true);refresh();}});
+  void OBR.player.getRole().then(next=>{if(role===undefined){role=next;switches.refresh(true);refresh();}}).catch(console.warn);
+  window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES){switches.refresh(true);refresh();}});
   refresh();
  });
 }

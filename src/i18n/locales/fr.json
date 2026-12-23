@@ -5292,5 +5292,11 @@
   "environment.architecture.relocationDestination": "Téléportation MJ — déplacer ici",
   "environment.architecture.relocationSelected": "Sélection mémorisée pendant 15 s. Clic droit sur le token de destination, puis Déplacer ici.",
   "environment.architecture.relocationUnavailable": "Téléportation impossible : sélection expirée, scène changée ou position modifiée.",
-  "environment.architecture.relocationRequested": "Déplacement direct demandé. Les collisions des autres tokens restent actives."
+  "environment.architecture.relocationRequested": "Déplacement direct demandé. Les collisions des autres tokens restent actives.",
+  "environment.lights.switchMode": "Interrupteurs",
+  "environment.lights.placeMode": "Placer une lumière",
+  "environment.lights.switchHelp": "Cliquez sur une ampoule de la carte pour allumer ou éteindre la lumière. Utilisez Placer une lumière pour en ajouter.",
+  "environment.lights.switchMiss": "Cliquez sur une icône d’éclairage.",
+  "environment.lights.switchOn": "Allumer",
+  "environment.lights.switchOff": "Éteindre"
 }

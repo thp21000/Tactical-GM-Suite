@@ -242,13 +242,13 @@ test("local wall records take precedence without importing unrelated items",()=>
 });
 
 import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
-test("protected lighting only draws a black overlay, never samples scene pixels",()=>{
+test("protected lighting draws a bounded colored overlay, never samples scene pixels",()=>{
  const zones=createZone(emptyZones(),"z","Room",{k:"rect",x:0,y:0,w:100,h:100});zones.zones[0].light="dark";
  const lights=resolveLights(appendLight(emptyLights(),newLight("a","Torch",{kind:"fixed",x:0,y:0})),[],{dpi:100,rawScale:"5 ft"},[]).sources;
  const shader=protectedLightingShader(zones,lights);
  assert.doesNotMatch(shader,/uniform shader|scene\.eval/);
- assert.match(shader,/return half4\(0\.0,0\.0,0\.0,darkness\)/);
- assert.match(shader,/peak = max\(peak, light0\(coord\)\)/);
+ assert.match(shader,/return half4\(half3\(tint\*glow\),half\(alpha\)\)/);
+ assert.match(shader,/peak=max\(peak,glow0\)/);
  assert.match(shader,/brightness \+= 0\.32/);
 });
 
@@ -4629,4 +4629,27 @@ test("render readback checks every owned vision component, including wall, secon
  assert.equal(verifyNativeRender([source,effect],plans,[],appearance,scene).ok,true);
  assert.equal(verifyNativeRender([source,effect],plans,[],null,scene).ok,false);
  assert.equal(verifyNativeRender([source],plans,[],null,{...scene,paths:[newWallPath("w","Wall","wall",[{x:0,y:-10},{x:0,y:10}])]}).ok,false);
+});
+
+import {planLightSwitches,hitLightSwitch,toggleLightSwitch} from "../src/features/environment/lightSwitchModel.ts";
+test("persistent GM light switches include disabled sources and never toggle stale state",()=>{
+ const a=newLight("a","Torch",{kind:"fixed",x:100,y:100}),b={...newLight("b","Lantern",{kind:"token",itemId:"t"}),enabled:false};
+ const scene={v:1,lights:[a,b]};
+ const marks=planLightSwitches(scene,[{id:"t",position:{x:200,y:100}}],100);
+ assert.equal(marks.length,2);assert.equal(marks[1].enabled,false);
+ assert.equal(hitLightSwitch(marks,marks[1].position).id,"b");
+ assert.equal(hitLightSwitch(marks,{x:900,y:900}),undefined);
+ assert.equal(toggleLightSwitch(scene,"b",false).lights[1].enabled,true);
+ assert.equal(toggleLightSwitch(scene,"b",true),null);
+ assert.equal(planLightSwitches(scene,[],100).length,1);
+ const stacked=planLightSwitches({v:1,lights:[a,{...a,id:"c"}]},[],100);
+ assert.notDeepEqual(stacked[0].position,stacked[1].position);
+});
+test("protected glow is colored, premultiplied and never samples scene pixels",()=>{
+ const frame=resolveLights({v:1,lights:[newLight("a","Torch",{kind:"fixed",x:0,y:0})]},[],{dpi:100,rawScale:"5 ft"},[]);
+ const shader=protectedLightingShader(emptyZones(),frame.sources);
+ assert.match(shader,/tintSum\+=lc0\.rgb\*glow0/);
+ assert.match(shader,/darkness\+\(1\.0-darkness\)\*glow/);
+ assert.match(shader,/half3\(tint\*glow\)/);
+ assert.doesNotMatch(shader,/scene\.eval|uniform shader/);
 });
