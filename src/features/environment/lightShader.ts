@@ -7,7 +7,7 @@ const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
 const wallTest=(w:LightWall)=>"  if (rayWall(origin, p, "+vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0")+")) return 0.0;";
 export function lightShader(sources:ResolvedLight[]){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
- const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec4 lp"+i+"; uniform vec4 lc"+i+"; uniform vec4 la"+i+"; uniform vec3 lm"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")).join("\n");
+ const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec3 lm"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")).join("\n");
  const functions=`${LIGHT_FALLOFF_SHADER}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  vec2 r=target-source; vec2 s=b-a; vec2 q=a-source;
@@ -21,15 +21,15 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  vec2 origin=lp${i}.xy; vec2 delta=p-origin; float centerDistance=length(delta);
  float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};
  float clock=mod(time,1000.0)*lm${i}.y;
- float breathe=la${i}.w>2.5?1.0-0.18*lm${i}.x*(0.5+0.5*sin(clock*1.5+${i}.0)):1.0;
- float outer=lp${i}.w*breathe; float bright=lp${i}.z*breathe;
+ float breathe=lt${i}>2.5?1.0-0.18*lm${i}.x*(0.5+0.5*sin(clock*1.5+${i}.0)):1.0;
+ float outer=lr${i}*breathe; float bright=lp${i}.z*breathe;
  if(d>outer) return 0.0;
  float cone=centerDistance>0.00001?coneFalloff(dot(delta/centerDistance,la${i}.xy),la${i}.z):1.0;
  if(cone<=0.0)return 0.0;
 ${l.segments.map(wallTest).join("\n")}
  float strength=lightFalloff(d,bright,outer)*cone;
- float motion=la${i}.w<0.5||la${i}.w>2.5?1.0:la${i}.w<1.5?1.0-lm${i}.x*(0.09-0.055*sin(clock*3.1+${i}.0)-0.025*sin(clock*5.7+${i}.0)):1.0-lm${i}.x*(0.14-0.14*sin(clock*1.2+${i}.0));
- return clamp(strength*lc${i}.a*motion${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
+ float motion=lt${i}<0.5||lt${i}>2.5?1.0:lt${i}<1.5?1.0-lm${i}.x*(0.09-0.055*sin(clock*3.1+${i}.0)-0.025*sin(clock*5.7+${i}.0)):1.0-lm${i}.x*(0.14-0.14*sin(clock*1.2+${i}.0));
+ return clamp(strength*li${i}*motion${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
 }`).join("\n");
  const apply="  float lightSum=0.0; vec3 lightTint=vec3(0.0); float peak=0.0; vec3 dayGlow=vec3(0.0);\n"+sources.map((_,i)=>`  float l${i}=light${i}(coord); lightSum+=l${i}; peak=max(peak,l${i}); lightTint+=lc${i}.rgb*l${i}; dayGlow=max(dayGlow,lc${i}.rgb*l${i}*lm${i}.z);`).join("\n")+`
  if(lightSum>0.001){
@@ -47,9 +47,9 @@ ${l.segments.map(wallTest).join("\n")}
 export function lightUniformValues(sources:ResolvedLight[]){
  return sources.flatMap((l,i)=>{
   const rgb=Number.parseInt(l.color.slice(1),16),r=l.direction*Math.PI/180;
-  return [{name:"lp"+i,value:{x:l.position.x,y:l.position.y,z:l.bright,w:l.outer}},
-   {name:"lc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255,w:l.intensity/100}},
-   {name:"la"+i,value:{x:Math.sin(r),y:-Math.cos(r),z:l.shape==="cone"?Math.cos(l.coneAngle*Math.PI/360):-2,w:l.animation==="steady"?0:l.animation==="flicker"?1:l.animation==="pulse"?2:3}},
+  return [{name:"lp"+i,value:{x:l.position.x,y:l.position.y,z:l.bright}},{name:"lr"+i,value:l.outer},
+   {name:"lc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}},{name:"li"+i,value:l.intensity/100},
+   {name:"la"+i,value:{x:Math.sin(r),y:-Math.cos(r),z:l.shape==="cone"?Math.cos(l.coneAngle*Math.PI/360):-2}},{name:"lt"+i,value:l.animation==="steady"?0:l.animation==="flicker"?1:l.animation==="pulse"?2:3},
    {name:"lm"+i,value:{x:(l.animationStrength??100)/100,y:l.animationSpeed??1,z:l.day?1:0}},
    ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}}]:[])];
  });

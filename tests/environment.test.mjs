@@ -159,7 +159,7 @@ test("attached cone follows visible token rotation and ignores hidden or missing
  assert.equal(artificialLightAt(frame.sources,{x:100,y:0}),"dark");
  assert.equal(resolveLights(state,[{...carrier,visible:false}],grid,[]).sources.length,0);
  assert.equal(resolveLights(state,[],grid,[]).sources.length,0);
- assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lc0","la0","lm0"]);
+ assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lr0","lc0","li0","la0","lt0","lm0"]);
  assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:1,y:1,z:0});
  assert.match(lightShader(frame.sources).functions,/float light0/);
 });
@@ -4652,4 +4652,18 @@ test("protected glow is colored, premultiplied and never samples scene pixels",(
  assert.match(shader,/darkness\+\(1\.0-darkness\)\*glow/);
  assert.match(shader,/half3\(tint\*glow\)/);
  assert.doesNotMatch(shader,/scene\.eval|uniform shader/);
+});
+
+import {lightRenderStatus} from "../src/features/environment/lightRenderStatus.ts";
+test("light shader uniforms use only SDK-supported scalars and vectors of up to three components",()=>{
+ const frame=resolveLights({v:1,lights:[newLight("a","Torch",{kind:"fixed",x:100,y:100})]},[],{dpi:100,rawScale:"5 ft"},[]);
+ const u=lightUniformValues(frame.sources),source=frame.sources[0];
+ assert.equal(u.find(x=>x.name==="lr0").value,source.outer);
+ assert.equal(u.find(x=>x.name==="li0").value,source.intensity/100);
+ assert.ok(u.every(x=>typeof x.value==="number"||Object.keys(x.value).every(k=>["x","y","z"].includes(k))));
+ assert.doesNotMatch(lightShader(frame.sources).declarations,/uniform vec4/);
+ assert.equal(lightRenderStatus("room",1,1,true,true).state,"created");
+ assert.equal(lightRenderStatus("room",1,1,true,false).state,"error");
+ assert.equal(lightRenderStatus("room",2,1,true,true).skipped,1);
+ assert.equal(lightRenderStatus("room",1,0,false,false).state,"blocked");
 });

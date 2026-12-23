@@ -1,3 +1,5 @@
+import {LIGHT_RENDER_STATUS,lightRenderStatus,type LightRenderStatus} from "./lightRenderStatus";
+import {ownsRenderItem} from "./environmentRenderOwnership";
 import {visionLightingPolicy} from "./visionLightingPolicy";
 import {emptyZones} from "./zoneModel";
 import {hasHeatWeather,planHeatWeather} from "./heatWeatherModel";
@@ -28,6 +30,7 @@ export function setupEnvironmentSolarBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
   let epoch=0,seen="",renderSeen="",rawRenderSeen="",itemSeen="",localSeen="",sharedFogSeen="",signature="",frame:SolarGrade|null=null,frameScope="";
+  let visualSeen="";const publishVisual=(value:LightRenderStatus)=>{const s=JSON.stringify(value);if(s===visualSeen)return;visualSeen=s;try{localStorage.setItem(LIGHT_RENDER_STATUS,s);}catch{/* diagnostic only */}};
   let colorFrame:ColorGrade|null=null;
   let lightState:LightScene=emptyLights();
   const lightMemo=createSnapshotMemo<ReturnType<typeof resolveSceneLights>["sources"]>();
@@ -48,7 +51,9 @@ export function setupEnvironmentSolarBackground(){
    expiry.update(sceneMeta);
    const inputs=renderEnvironment(sceneMeta),active=policy(isPaused(sceneMeta));
    const grade=active.environment?inputs.grade:null,zones=active.environment?inputs.zones:emptyZones(),colorGrade=active.environment?inputs.colorGrade:undefined,weatherFrame=active.environment?inputs.frame:[];
-   lightState=active.vision?parseLights(sceneMeta[LIGHT_SCENE_KEY]):emptyLights();
+   const configured=parseLights(sceneMeta[LIGHT_SCENE_KEY]);
+   const lightCount=configured.lights.filter(l=>l.enabled&&l.intensity>0).length;
+   lightState=active.vision?configured:emptyLights();
    const animate=!reducedMotion(),quality=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));
    const heatWanted=animate&&quality!=="off"&&hasHeatWeather(weatherFrame,zones);
    const wanted=active.requested&&(heatWanted||colorZones(zones).length>0||activeColorGrade(colorGrade,false)!==null||colorFrame!==null||grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
@@ -104,8 +109,15 @@ export function setupEnvironmentSolarBackground(){
     await reconcileSolar(target,zones,lights,enabled,current,protectedMode,targetColor??undefined,heat);
     if(!current())return;frame=target;colorFrame=targetColor;frameScope=modeScope;
    }
-   if(current()){signature=next;if(!wanted||enabled)recovery.reset();}
-   }catch(error){if(current()){signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);if(current())recovery.fail();}throw error;}
+   if(current()){
+    const observed=lights.length?await OBR.scene.local.getItems(i=>ownsRenderItem(i,"localSolar")):[];
+    if(!current())return;
+    const diagnostic=lightRenderStatus(room,lightCount,lights.length,enabled&&active.vision,observed.length===1);
+    publishVisual(diagnostic);
+    if(diagnostic.state==="error"){signature="";recovery.fail();return;}
+    signature=next;if(!wanted||enabled)recovery.reset();
+   }
+   }catch(error){if(current()){const count=lightState.lights.filter(l=>l.enabled&&l.intensity>0).length;publishVisual(lightRenderStatus(room,count,0,false,false,true));signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);if(current())recovery.fail();}throw error;}
   },error=>{renderTelemetry.increment("solar","errors");signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);},24);
   const recovery=createRenderRecovery(()=>{lightMemo.clear();renderTelemetry.increment("solar","retries");sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";queue.schedule();});
   watchRenderRefresh(()=>{lightMemo.clear();renderTelemetry.increment("solar","refreshes");recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
@@ -132,7 +144,7 @@ export function setupEnvironmentSolarBackground(){
   };
 
   const expiry=createContextExpiry(render);
-  subscribeSceneReady(()=>{recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
+  subscribeSceneReady(()=>{visualSeen="";publishVisual({room:OBR.room.id,state:"off",requested:0,resolved:0,skipped:0});recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
   let fogMode:string|undefined;
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);

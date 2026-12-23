@@ -5298,5 +5298,14 @@
   "environment.lights.switchHelp": "Click a map light icon to switch it on or off. Use Place a light to add one.",
   "environment.lights.switchMiss": "Click a light icon.",
   "environment.lights.switchOn": "Turn on",
-  "environment.lights.switchOff": "Turn off"
+  "environment.lights.switchOff": "Turn off",
+  "environment.lights.visualStatus": "Lighting render on this client",
+  "environment.lights.visualSources": "resolved sources",
+  "environment.lights.visualSkipped": "Sources not rendered (range, obstacles, zone or anchor)",
+  "environment.lights.visualState.unknown": "Diagnostics unavailable",
+  "environment.lights.visualState.off": "Waiting for scene",
+  "environment.lights.visualState.empty": "No lights switched on",
+  "environment.lights.visualState.blocked": "Rendering blocked or sources ineligible — check graphics quality, pause and limits",
+  "environment.lights.visualState.created": "Graphics effect present in scene (GPU output not verified)",
+  "environment.lights.visualState.error": "Effect creation or verification failed"
 }

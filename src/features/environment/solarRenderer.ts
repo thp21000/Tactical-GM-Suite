@@ -73,7 +73,7 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
  renderTelemetry.increment("solar","reads");
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
- const existing=items.find(item=>isEffect(item)&&item.sksl===shader&&item.layer===layer);
+ const existing=items.find(item=>isEffect(item)&&item.sksl===shader&&item.layer===layer&&item.visible&&item.effectType==="VIEWPORT"&&item.blendMode==="SRC_OVER");
  const remove=items.filter(item=>!active||item.id!==existing?.id).map(item=>item.id);
  if(remove.length)await (renderTelemetry.increment("solar","deletes"), OBR.scene.local.deleteItems(remove));
  if(!current()||!active)return;

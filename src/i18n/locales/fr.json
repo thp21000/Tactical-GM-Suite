@@ -5298,5 +5298,14 @@
   "environment.lights.switchHelp": "Cliquez sur une ampoule de la carte pour allumer ou éteindre la lumière. Utilisez Placer une lumière pour en ajouter.",
   "environment.lights.switchMiss": "Cliquez sur une icône d’éclairage.",
   "environment.lights.switchOn": "Allumer",
-  "environment.lights.switchOff": "Éteindre"
+  "environment.lights.switchOff": "Éteindre",
+  "environment.lights.visualStatus": "Rendu lumineux sur ce client",
+  "environment.lights.visualSources": "sources calculées",
+  "environment.lights.visualSkipped": "Sources non rendues (portée, obstacle, zone ou ancrage)",
+  "environment.lights.visualState.unknown": "Diagnostic indisponible",
+  "environment.lights.visualState.off": "En attente de la scène",
+  "environment.lights.visualState.empty": "Aucune lumière allumée",
+  "environment.lights.visualState.blocked": "Rendu bloqué ou sources non admissibles — vérifier la qualité graphique, la pause et les limites",
+  "environment.lights.visualState.created": "Effet graphique présent dans la scène (rendu GPU à vérifier)",
+  "environment.lights.visualState.error": "Erreur de création ou de vérification de l’effet"
 }

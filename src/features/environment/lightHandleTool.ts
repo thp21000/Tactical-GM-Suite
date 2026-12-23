@@ -4,7 +4,8 @@ import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {unitToPixels} from "../range/services/rangeUnits";
 import {lightEditKey,lightHandles,editLightHandle,type LightEditSnapshot,type LightHandle} from "./lightHandleModel";
-import {writeLights} from "./lightSceneService";
+import {planLightSwitches,hitLightSwitch} from "./lightSwitchModel";
+import {isSupportedLightShape,writeLights} from "./lightSceneService";
 type Options={tool:string;valid:()=>boolean;scope:()=>()=>boolean;cleanupScope:()=>()=>boolean;notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void};
 export function createLightHandleTool(options:Options){
  const id=options.tool+"/edit",owner=id+"/handle";
@@ -26,7 +27,7 @@ export function createLightHandleTool(options:Options){
   if(source.anchor.kind==="fixed")return {source,position:{x:source.anchor.x,y:source.anchor.y},rotation:0,grid};
   if(source.anchor.kind==="shape")return null;
   const itemId=source.anchor.itemId,items=await OBR.scene.items.getItems([itemId]);if(!current())return null;
-  const item=items.find(i=>i.id===itemId&&i.visible&&isSupportedTacticalTokenItem(i));return item?{source,position:item.position,rotation:item.rotation,grid}:null;
+  const item=items.find(i=>i.id===itemId&&isSupportedTacticalTokenItem(i));return item?{source,position:item.position,rotation:item.rotation,grid}:null;
  };
  const shape=(point:{x:number;y:number},size:number,color:string,fill:number)=>buildShape().shapeType("CIRCLE").width(size).height(size).position(point).fillColor(color).fillOpacity(fill).strokeColor(color).strokeOpacity(.9).strokeWidth(2/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build();
  const refresh=()=>{
@@ -56,14 +57,25 @@ export function createLightHandleTool(options:Options){
  const cancel=()=>{const d=drag;drag=null;if(d){d.done=true;d.stop?.();}};
  const stop=()=>{active=false;epoch++;cancel();snapshot=null;signature="";dirty=false;const current=options.cleanupScope();void enqueue(()=>clear(current));};
  subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[LIGHT_SCENE_KEY]??null);if(next!==seen){seen=next;refresh();}});
- subscribeSceneItems(items=>{if(active&&snapshot?.source.anchor.kind==="token"){const anchor=snapshot.source.anchor;const item=items.find(i=>i.id===anchor.itemId);if(!item||!item.visible||JSON.stringify(item.position)!==JSON.stringify(snapshot.position)||item.rotation!==snapshot.rotation)refresh();}});
+ subscribeSceneItems(items=>{if(active&&snapshot?.source.anchor.kind==="token"){const anchor=snapshot.source.anchor;const item=items.find(i=>i.id===anchor.itemId);if(!item||JSON.stringify(item.position)!==JSON.stringify(snapshot.position)||item.rotation!==snapshot.rotation)refresh();}});
  subscribeSceneReady(()=>{seen="";stop();});
  OBR.scene.grid.onChange(()=>refresh());
  OBR.tool.onToolChange(tool=>{if(tool!==options.tool&&active)stop();});
+ OBR.tool.onToolModeChange(mode=>{if(mode!==id&&active)stop();});
  window.addEventListener("storage",e=>{if(active&&(e.key===null||e.key===lightEditKey(OBR.room.id))){cancel();epoch++;snapshot=null;signature="";refresh();}});
  return {stop,async remove(){stop();if(registered){await OBR.tool.removeMode(id).catch(()=>undefined);registered=false;}},async register(icon:string,label:string){
   await OBR.tool.createMode({id,icons:[{icon,label,filter:{activeTools:[options.tool],roles:["GM"]}}],cursors:[{cursor:"pointer"}],
    onActivate(){active=true;epoch++;signature="";options.notify("handleHelp");refresh();},onDeactivate:stop,
+   onToolClick(_,event){
+    if(!active||!options.valid()||drag)return false;
+    const ticket=epoch,guard=options.scope(),current=()=>active&&epoch===ticket&&guard(),point={...event.pointerPosition};
+    void enqueue(async()=>{if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
+     const [meta,items,dpi]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.items.getItems(),OBR.scene.grid.getDpi()]);if(!current())return;
+     const scene=parseLights(meta[LIGHT_SCENE_KEY]);const hit=hitLightSwitch(planLightSwitches(scene,items.filter(i=>isSupportedTacticalTokenItem(i)||isSupportedLightShape(i)),dpi),point);
+     if(!hit||scene.lights.find(l=>l.id===hit.id)?.anchor.kind==="shape")return;
+     localStorage.setItem(lightEditKey(OBR.room.id),hit.id);cancel();epoch++;snapshot=null;signature="";refresh();
+    });return false;
+   },
    onToolMove(){if(active&&!drag&&Date.now()-lastCheck>500){lastCheck=Date.now();void OBR.viewport.getScale().then(v=>{if(active&&Math.abs(v-scale)/scale>.15)refresh();}).catch(()=>undefined);}},
    onToolDragStart(_,event){
     if(!active||!options.valid()||!snapshot||drag)return;
