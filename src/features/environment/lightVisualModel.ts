@@ -45,9 +45,9 @@ float flameMotion(float clock,float phase){
 }
 // x: intensity, y: radius. All modes stay within the configured maximum.
 vec2 animationField(float mode,float clock,float phase,float amount){
- float t=clock+phase; float wave=0.5+0.5*sin(t*1.5); float noise=flameMotion(clock,phase);
+ if(mode<0.5||amount<=0.0)return vec2(1.0);
+ float t=clock+phase; float wave=0.5+0.5*sin(t*1.5); float noise=(mode<1.5||(mode>=4.5&&mode<5.5)||(mode>=6.5&&mode<7.5))?flameMotion(clock,phase):0.0;
  vec2 v=vec2(1.0);
- if(mode<0.5)return v;
  if(mode<1.5)v=vec2(0.35+0.65*noise,0.72+0.28*noise);
  else if(mode<2.5)v=vec2(0.20+0.80*wave,0.80+0.20*wave);
  else if(mode<3.5){float b=0.5+0.5*sin(t*0.95);v=vec2(0.42+0.58*b,0.50+0.50*b);}

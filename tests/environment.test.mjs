@@ -5117,3 +5117,39 @@ test("moving native beams reuse only matching owned sources; visual orientation 
  assert.equal(syncMovingBeamVisual(resolved,source,[]),resolved);
  assert.notEqual(movingBeamVisualKey([item]),movingBeamVisualKey([actual]));
 });
+
+import {requiresVisualProjection,lightVisionEligible} from "../src/features/environment/lightModel.ts";
+import {directVisionCounts} from "../src/features/environment/nativeLightVisionModel.ts";
+import {budgetLightFrame} from "../src/features/environment/lightFxModel.ts";
+test("mechanical lighting and explicit source vision are independent",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("plain","Plain",{kind:"fixed",x:0,y:0});
+ const decorative=parseLight({...base,decorative:true,vision:"gm"});
+ assert.ok(decorative);assert.equal(lightVisionEligible(decorative),true);
+ assert.equal(planNativeEmitters({v:1,lights:[decorative]},[],grid).length,0);
+ assert.equal(artificialLightAt(resolveLights({v:1,lights:[decorative]},[],grid,[]).sources,{x:0,y:0}),"dark");
+ assert.equal(planLightVision({v:1,lights:[decorative]},grid,true,true,8).length,1);
+ assert.equal(planLightVision({v:1,lights:[decorative]},grid,false,true,8).length,0);
+ const line=parseLight({...setLightProjection({...base,id:"line"},"line"),vision:"all"});
+ const beam=parseLight({...setLightProjection({...base,id:"beam"},"searchBeam"),vision:"all"});
+ assert.equal(requiresVisualProjection(line),true);assert.equal(requiresVisualProjection(beam),true);
+ assert.equal(requiresVisualProjection(base),false);
+ const scene={v:1,lights:[decorative,line,beam]};
+ const plans=planLightVision(scene,grid,true,true,12,undefined,[],"gm",[],{seconds:0,frozen:false});
+ const counts=directVisionCounts(plans);
+ assert.equal(counts.plain,1);assert.equal(counts.line,3);assert.ok(counts.beam>=1);
+ assert.equal(Object.keys(directVisionCounts([])).length,0);
+ assert.equal(planLightVision(scene,grid,true,false,12).length,0);
+});
+test("local lighting quality limits expensive FX and soft shadows without changing rules or saved data",()=>{
+ const base={...newLight("quality","Quality",{kind:"fixed",x:0,y:0}),segments:Array.from({length:13},()=>({})),shadowSoftness:80,fx:{kind:"smoke",enabled:true,density:80}};
+ const many=[base,{...base,id:"b"},{...base,id:"c"}];
+ const low=budgetLightFrame(many,"low",true),medium=budgetLightFrame(many,"medium",true),high=budgetLightFrame(many,"high",true);
+ assert.equal(low.filter(l=>l.fx.enabled).length,1);
+ assert.equal(low[0].fx.density,52);assert.equal(medium[0].fx.density,68);
+ assert.equal(low[0].shadowSoftness,0);assert.equal(medium[0].shadowSoftness,0);
+ assert.equal(high[0],base);assert.equal(high[0].shadowSoftness,80);
+ assert.equal(low[0].outer,base.outer);assert.equal(low[0].walls,base.walls);
+ assert.equal(base.fx.density,80);assert.equal(base.shadowSoftness,80);
+ assert.equal(budgetLightFrame([{...base,fx:{...base.fx,density:0}}],"high",true)[0].fx.enabled,false);
+ assert.equal(budgetLightFrame(many,"high",false).filter(l=>l.fx.enabled).length,0);
+});

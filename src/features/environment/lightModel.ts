@@ -325,10 +325,11 @@ export function lineLightOrigin(center:LightPoint,direction:number,halfLength:nu
 export function extendedLightVision(l:{projection?:unknown;length?:unknown}){
  return l.projection==="line"||areaProjection(l.projection)||l.projection==="wall"&&l.length!==undefined;
 }
+export function requiresVisualProjection(l:{projection?:unknown;length?:unknown}){return extendedLightVision(l)||movingProjection(l.projection);}
 function aVisionInvalid(x:Record<string,unknown>){
  if(!record(x.anchor)||x.walls!==true||x.zoneId!==undefined||x.vision==="owner"&&x.anchor.kind!=="token")return true;
  if(movingProjection(x.projection))return x.anchor.kind!=="fixed"||x.decorative!==true||!parseBeamMotion(x.beamMotion,x.projection);
  if(extendedLightVision(x))return x.anchor.kind!=="fixed"||x.decorative!==true||!num(x.length,.1,500);
- return (x.anchor.kind!=="fixed"&&x.anchor.kind!=="token")||x.decorative===true||x.length!==undefined||x.projection!==undefined&&x.projection!=="wall";
+ return (x.anchor.kind!=="fixed"&&x.anchor.kind!=="token")||x.length!==undefined||x.projection!==undefined&&x.projection!=="wall";
 }
 export function lightVisionEligible(l:LightSource){return !aVisionInvalid(l);}

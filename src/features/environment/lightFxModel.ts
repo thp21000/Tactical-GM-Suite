@@ -48,5 +48,18 @@ export function lightFxBudget(quality:string,animate:boolean){return !animate||q
 // Stable source order; never remove or alter the saved configuration.
 export function budgetLightFx<T extends {fx?:LightFx}>(sources:readonly T[],quality:string,animate:boolean):T[]{
  let remaining=lightFxBudget(quality,animate);
- return sources.map(l=>{if(!l.fx?.enabled)return l;if(remaining-->0)return l;return {...l,fx:{...l.fx,enabled:false}};});
+ return sources.map(l=>{if(!l.fx?.enabled)return l;const fx=l.fx,p=LIGHT_FX_PRESETS[fx.kind],density=fx.density??p.density,intensity=fx.intensity??p.intensity;
+  const cost=quality!=="high"&&[2,3,7].includes(p.family)?2:1;
+  if(density<=0||intensity<=0||remaining<cost)return {...l,fx:{...fx,enabled:false}};
+  remaining-=cost;return quality==="high"?l:{...l,fx:{...fx,density:Math.round(density*(quality==="low"?.65:.85))}};
+ });
+}
+
+// Local-only GPU quality policy. Never alter source ranges, rules, saved
+// presets or the central hard ray through walls.
+export function budgetLightFrame<T extends {fx?:LightFx;shadowSoftness?:number;segments:readonly unknown[]}>(sources:readonly T[],quality:string,animate:boolean):T[]{
+ return budgetLightFx(sources,quality,animate).map(l=>{
+  if(quality==="low"||quality==="medium"&&l.segments.length>12)return {...l,shadowSoftness:0};
+  return l;
+ });
 }

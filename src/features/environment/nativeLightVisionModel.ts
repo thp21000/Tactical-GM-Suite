@@ -16,7 +16,7 @@ export function planLightVision(scene:LightScene,grid:RangeGridInfo,gm:boolean,a
   if(l.anchor.kind==="token"&&!carrier)return false;
   return gm||l.vision==="all"||l.vision==="owner"&&!!viewerId&&carrier?.playerId===viewerId;
  });
- const standard=planNativeEmitters({v:1,lights:selected.filter(l=>!extendedLightVision(l)&&!movingProjection(l.projection))},visible,grid).slice(0,budget).flatMap<NativePlayerPlan>(p=>{
+ const standard=planNativeEmitters({v:1,lights:selected.filter(l=>!extendedLightVision(l)&&!movingProjection(l.projection)).map(l=>({...l,decorative:undefined}))},visible,grid).slice(0,budget).flatMap<NativePlayerPlan>(p=>{
   const radius=Math.min(p.radius,sightDistance(limit,grid.dpi)??Infinity);
   if(!Number.isFinite(radius)||radius<=0)return [];
   // Attached native sources follow the carrier through the SDK; no repeated
@@ -34,4 +34,18 @@ export function planLightVision(scene:LightScene,grid:RangeGridInfo,gm:boolean,a
   result.push(...planMovingLightVision(source,grid,walls,budget-result.length,motion.seconds,motion.frozen,sightDistance(limit,grid.dpi)??Infinity));
  }
  return result;
+}
+
+// Local diagnostic only: a configured scope is not proof of actual fog coverage.
+export function directVisionSourceId(signature:string):string|null{
+ try{const a=JSON.parse(signature);if(!Array.isArray(a))return null;
+  if((a[0]==="extended-light-vision"||a[0]==="moving-light-vision")&&typeof a[1]==="string")return a[1];
+  if(a[0]==="light-vision"&&typeof a[1]==="string"){const p=JSON.parse(a[1]);return Array.isArray(p)&&typeof p[0]==="string"?p[0]:null;}
+ }catch{/* malformed local signature */}
+ return null;
+}
+export function directVisionCounts(plans:readonly NativePlayerPlan[]){
+ const counts:Record<string,number>=Object.create(null);
+ for(const p of plans){const id=directVisionSourceId(p.signature);if(id)counts[id]=(counts[id]??0)+1;}
+ return counts;
 }

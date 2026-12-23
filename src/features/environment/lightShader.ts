@@ -25,6 +25,7 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
 `+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+`float light${i}(vec2 p){
  vec2 origin=${lightOrigin(l,i,"p")}; vec2 delta=p-origin; float centerDistance=length(delta);
  float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};
+ if(d>=lr${i}||li${i}<=0.0)return 0.0;
  float clock=mod(time,1000.0)*lm${i}.y;
  float phase=lv${i}.z;
  vec2 animated=animationField(lt${i},clock,phase,lm${i}.x);

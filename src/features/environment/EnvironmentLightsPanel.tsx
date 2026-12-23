@@ -1,3 +1,7 @@
+import {ARCHITECTURE_KEY,parseArchitecture,type ArchitectureScene} from "./architectureModel";
+import {writeArchitecture,activateNativeVisionScene} from "./architectureService";
+import {NATIVE_PLAYER_STATUS} from "./nativePlayerOwnership";
+import type {NativePlayerState} from "./nativePlayerVisionModel";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EditorTabs,EditorGroup,EditorActions,AngleDiagram} from "./EnvironmentEditorUi";
 import {readPreferences} from "../../core/storage/preferences";
@@ -20,7 +24,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {LIGHT_SCENE_KEY,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,lightVisionEligible,extendedLightVision,type LightScene,type LightSource,type LightProjection} from "./lightModel";
+import {LIGHT_SCENE_KEY,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,lightVisionEligible,extendedLightVision,requiresVisualProjection,type LightScene,type LightSource,type LightProjection} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
 const LIGHT_EDITOR_TABS=["general","beam","appearance","lightFx","rules"] as const;
@@ -32,6 +36,8 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  const [editorTab,setEditorTab]=useState<typeof LIGHT_EDITOR_TABS[number]>("general");
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [renderStatus,setRenderStatus]=useState<LightRenderStatus|null>(null);
+ const [architecture,setArchitecture]=useState<ArchitectureScene|null>(null);
+ const [nativeStatus,setNativeStatus]=useState<{state:NativePlayerState;directSources?:Record<string,number>}|null>(null);
  const [daytime,setDaytime]=useState(false);
  const [zones,setZones]=useState<ZoneScene>(emptyZones);
  const [probe,setProbe]=useState<{light:string;skipped:number;scale:string}|null>(null);
@@ -46,15 +52,15 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
     const ok=await OBR.scene.isReady();if(!active||ticket!==revision||scene!==generation.current)return;
     setReady(ok);if(!ok)return;
     const meta=await OBR.scene.getMetadata();if(!active||ticket!==revision||scene!==generation.current)return;
-    setZones(parseZones(meta[ZONE_SCENE_KEY]));setDaytime(isLightDaytime(meta));
+    setArchitecture(parseArchitecture(meta[ARCHITECTURE_KEY]));setZones(parseZones(meta[ZONE_SCENE_KEY]));setDaytime(isLightDaytime(meta));
     const next=parseLights(meta[LIGHT_SCENE_KEY]),sig=JSON.stringify(next);
     if(sig!==saved.current){saved.current=sig;setState(next);setProbe(null);}
    }catch{if(active)setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{previewWriter.current?.clear();generation.current++;saved.current="";setReady(false);setDaytime(false);setState(emptyLights());setZones(emptyZones());setDraft(null);setGroupDraft(null);setGroupBase(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{previewWriter.current?.clear();generation.current++;saved.current="";setReady(false);setArchitecture(null);setNativeStatus(null);setDaytime(false);setState(emptyLights());setZones(emptyZones());setDraft(null);setGroupDraft(null);setGroupBase(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
   const offMeta=subscribeSceneMetadata(()=>void refresh());
-  const readStatus=()=>{if(active)setRenderStatus(readLightRenderStatus(OBR.room.id));};
-  const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===LIGHT_RENDER_STATUS)readStatus();};
+  const readStatus=()=>{if(!active)return;setRenderStatus(readLightRenderStatus(OBR.room.id));try{const value=JSON.parse(localStorage.getItem(NATIVE_PLAYER_STATUS)??"null");setNativeStatus(value?.room===OBR.room.id?value:null);}catch{setNativeStatus(null);}};
+  const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===LIGHT_RENDER_STATUS||e.key===NATIVE_PLAYER_STATUS)readStatus();};
   window.addEventListener("storage",onStorage);readStatus();
   void refresh();return()=>{active=false;generation.current++;offReady();offMeta();window.removeEventListener("storage",onStorage);};
  },[obr.isAvailable,obr.isReady]);
@@ -66,6 +72,20 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
    const next=await writeLights(current,change);
    if(current()){if(next){setState(next);saved.current=JSON.stringify(next);setDraft(null);setGroupDraft(null);setGroupBase(null);editBase.current=null;setProbe(null);setStatus("saved");}else setStatus("error");}
   }catch{if(current())setStatus("error");}finally{setBusy(false);}
+ };
+ const startSourceVision=async()=>{
+  if(!ready||busy||!window.confirm(tr("sourceVisionStartConfirm")))return;
+  const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
+  setBusy(true);setStatus("");
+  try{
+   if(await OBR.player.getRole()!=="GM"||!current())return;
+   const saved=await writeArchitecture(current,old=>({...old,nativeLighting:true}));
+   if(!current())return;
+   if(!saved){setStatus("sourceVisionStartFailed");return;}
+   setArchitecture(saved);
+   const result=await activateNativeVisionScene(current);
+   if(current()){if(result.status==="requested"){setArchitecture(result.state);setStatus("sourceVisionStarted");}else setStatus("sourceVisionStartFailed");}
+  }catch{if(current())setStatus("sourceVisionStartFailed");}finally{setBusy(false);}
  };
  const selected=async(action:"attach"|"probe")=>{
   if(!ready||busy)return;
@@ -118,7 +138,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
    {!state.lights.length&&<p>{tr("empty")}</p>}</>}
    {draft&&!state.lights.some(l=>l.id===draft.id)&&<div className="env-item"><p role="status">{tr("error")}</p><button type="button" onClick={cancelEdit}>{t("environment.editor.back")}</button></div>}
    {!groupDraft&&state.lights.map(l=>draft&&draft.id!==l.id?null:<div key={l.id} className="env-item" data-editing={draft?.id===l.id}><small>{tr("operating."+lightOperatingState(draft??l,daytime))}</small>
-    <div className="env-item-heading"><strong><svg width="20" height="20" viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".95" fill={l.color}/><polygon points={LIGHT_GLYPH_POINTS[lightGlyph(l)].map(p=>p.join(",")).join(" ")} fill="none" stroke="#20242c" strokeWidth=".14"/></svg>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.projection??l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.decorative?" · "+tr("decorative"):""}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
+    <div className="env-item-heading"><strong><svg width="20" height="20" viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".95" fill={l.color}/><polygon points={LIGHT_GLYPH_POINTS[lightGlyph(l)].map(p=>p.join(",")).join(" ")} fill="none" stroke="#20242c" strokeWidth=".14"/></svg>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.projection??l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.vision?" · "+tr("sourceVision")+" : "+tr("sourceVision."+l.vision):l.decorative?" · "+tr("visualOnly"):""}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
     {draft?.id===l.id?<>
      <EditorTabs items={LIGHT_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
      <EditorGroup show={editorTab==="general"}>
@@ -173,14 +193,19 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
       </>;})()}
      </EditorGroup>
      <EditorGroup show={editorTab==="rules"}>
-     <label><input type="checkbox" checked={draft.decorative===true} disabled={draft.projection==="line"||movingProjection(draft.projection)||areaProjection(draft.projection)||draft.projection==="wall"&&draft.length!==undefined} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>
-     <label>{tr("sourceVision")}<select disabled={!lightVisionEligible(draft)} value={draft.vision??""} onChange={e=>{const v=e.target.value;if(v==="all"&&!window.confirm(tr("sourceVisionConfirm")))return;patch({vision:v==="gm"||v==="all"||v==="owner"?v:undefined});}}><option value="">{tr("sourceVision.off")}</option><option value="gm">{tr("sourceVision.gm")}</option>{draft.anchor.kind==="token"&&<option value="owner">{tr("sourceVision.owner")}</option>}<option value="all">{tr("sourceVision.all")}</option></select></label><small>{tr(lightVisionEligible(draft)?movingProjection(draft.projection)?"sourceVisionMovingHelp":extendedLightVision(draft)?"sourceVisionExtendedHelp":"sourceVisionHelp":"sourceVisionUnavailable")}</small>
+     <div className="env-item"><strong><Eye size={16}/> {tr("sourceVision")}</strong><small>{tr("sourceVisionIndependent")}</small>
+     <label>{tr("sourceVisionAudience")}<select disabled={!lightVisionEligible(draft)} value={draft.vision??""} onChange={e=>{const v=e.target.value;if(v==="all"&&!window.confirm(tr("sourceVisionConfirm")))return;patch({vision:v==="gm"||v==="all"||v==="owner"?v:undefined});}}><option value="">{tr("sourceVision.off")}</option><option value="gm">{tr("sourceVision.gm")}</option>{draft.anchor.kind==="token"&&<option value="owner">{tr("sourceVision.owner")}</option>}<option value="all">{tr("sourceVision.all")}</option></select></label><small>{tr(lightVisionEligible(draft)?movingProjection(draft.projection)?"sourceVisionMovingHelp":extendedLightVision(draft)?"sourceVisionExtendedHelp":"sourceVisionHelp":"sourceVisionUnavailable")}</small>
+     {!lightVisionEligible(draft)&&!draft.walls&&<button type="button" disabled={busy} onClick={()=>patch({walls:true})}>{tr("sourceVisionEnableWalls")}</button>}
+     {!lightVisionEligible(draft)&&draft.zoneId&&<small>{tr("sourceVisionZoneBlock")}</small>}
+     {draft.vision&&<><small role="status">{JSON.stringify(draft)!==JSON.stringify(editBase.current)?tr("sourceVisionPending"):!draft.enabled||lightOperatingState(draft,daytime)!=="on"?tr("sourceVisionStandby"):!architecture?.nativeLighting||!architecture.native||!architecture.playerVision||architecture.autoVision===false?tr("sourceVisionSceneOff"):nativeStatus?.state==="active"&&(nativeStatus.directSources?.[draft.id]??0)>0?tr("sourceVisionRendered")+" · "+nativeStatus.directSources![draft.id]:tr("sourceVisionNotRendered")+(nativeStatus?" · "+t("environment.playerEngine.state."+nativeStatus.state):"")}</small>
+     {(!architecture?.nativeLighting||!architecture.native||!architecture.playerVision||architecture.autoVision===false||nativeStatus?.state==="fog")&&<button type="button" disabled={busy} onClick={()=>void startSourceVision()}>{tr("sourceVisionStart")}</button>}</>}
+     </div><div className="env-item"><strong>{tr("mechanicalLighting")}</strong>{requiresVisualProjection(draft)?<small>{tr("mechanicalUnsupported")}</small>:<><label><input type="checkbox" checked={draft.decorative!==true} onChange={e=>patch({decorative:e.target.checked?undefined:true})}/>{tr("mechanicalEnabled")}</label><small>{tr("mechanicalHelp")}</small></>}</div>
       <label>{tr("zoneLimit")}<select value={draft.zoneId??""} onChange={e=>patch({zoneId:e.target.value||undefined})}><option value="">{tr("wholeScene")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.enabled?"":" · "+t("environment.solar.off")}</option>)}{draft.zoneId&&!zones.zones.some(z=>z.id===draft.zoneId)&&<option value={draft.zoneId}>{tr("missingZone")}</option>}</select></label>
       <small>{tr("zoneHelp")}</small>
      <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>
      </EditorGroup>
      <EditorActions busy={busy} onSave={commit} onCancel={cancelEdit}/>
-    </>:<div className="core-ws-actions"><button type="button" aria-pressed={l.enabled} className={l.enabled?"env-primary":""} disabled={busy} onClick={()=>void save(old=>old.lights.some(x=>x.id===l.id&&x.enabled===l.enabled)?{...old,lights:old.lights.map(x=>x.id===l.id?{...x,enabled:!x.enabled}:x)}:null)}>{tr(l.enabled?"switchOff":"switchOn")}</button><button type="button" disabled={busy||l.anchor.kind==="shape"} onClick={()=>void openMap(l.id)}><MousePointer2 size={14}/>{tr("mapEdit")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setEditorTab("general");setDraft({...l});setStatus("");}}><Pencil size={14}/>{tr("edit")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
+    </>:<div className="core-ws-actions"><button type="button" aria-pressed={l.enabled} className={l.enabled?"env-primary":""} disabled={busy} onClick={()=>void save(old=>old.lights.some(x=>x.id===l.id&&x.enabled===l.enabled)?{...old,lights:old.lights.map(x=>x.id===l.id?{...x,enabled:!x.enabled}:x)}:null)}>{tr(l.enabled?"switchOff":"switchOn")}</button><button type="button" disabled={busy||l.anchor.kind==="shape"} onClick={()=>void openMap(l.id)}><MousePointer2 size={14}/>{tr("mapEdit")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setEditorTab("general");setDraft({...l});setStatus("");}}><Pencil size={14}/>{tr("edit")}</button><button type="button" disabled={busy} onClick={()=>{editBase.current=l;setEditorTab("rules");setDraft({...l});setStatus("");}}><Eye size={14}/>{tr("sourceVisionShort")}</button><button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirm")))void save(old=>({...old,lights:old.lights.filter(x=>x.id!==l.id)}));}}><Trash2 size={14}/>{tr("delete")}</button></div>}
    </div>)}
   </>}
   {status&&<p role="status">{tr(status)}</p>}<EnvironmentDisclosure label={t("environment.ui.details")}><p>{tr("limit")}</p><p>{tr("note")}</p></EnvironmentDisclosure>

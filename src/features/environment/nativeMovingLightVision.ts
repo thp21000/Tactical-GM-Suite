@@ -49,7 +49,7 @@ export function reusableMovingBeam(i:NativePlayerItem,p:NativePlayerPlan){
 }
 type BeamItem={type:string;metadata:Record<string,unknown>;visible?:boolean;rotation?:number;position?:{x:number;y:number};lightType?:string;attachedTo?:string};
 export function movingBeamVisualKey(items:readonly BeamItem[]){
- return JSON.stringify(items.flatMap(i=>{const t=movingVisionTag(i.metadata[NATIVE_PLAYER_OWNER]);return nativePlayerOwned(i)&&t?[[t,i.rotation,i.position,i.visible]]:[];}));
+ return JSON.stringify(items.flatMap(i=>{const t=movingVisionTag(i.metadata[NATIVE_PLAYER_OWNER]);return nativePlayerOwned(i)&&t?.part==="shaft"?[[t,i.rotation,i.position,i.visible]]:[];}));
 }
 // The authorized viewer's rendered beam follows the observed native shaft
 // rather than an unrelated GPU clock. Other viewers retain visual motion.
