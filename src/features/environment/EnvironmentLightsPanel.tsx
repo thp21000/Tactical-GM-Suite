@@ -1,7 +1,7 @@
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EditorTabs,EditorGroup,EditorActions,AngleDiagram} from "./EnvironmentEditorUi";
 import {readPreferences} from "../../core/storage/preferences";
-import {GRAPHIC_PRESETS,applyGraphicPreset,graphicBase,graphicProjection,lightGlyph,LIGHT_GLYPH_POINTS} from "./lightGraphicPresets";
+import {GRAPHIC_PRESETS,applyGraphicPreset,graphicProjection,lightGlyph,LIGHT_GLYPH_POINTS} from "./lightGraphicPresets";
 import {saveLightGroup,deleteLightGroup,toggleLightGroup,groupLightState,MAX_LIGHT_GROUPS,type LightGroup} from "./lightGroupModel";
 import {GLASS_PALETTES,GLASS_COLORS,areaProjection,type GlassPalette} from "./lightAreaModel";
 import {BEAM_MODES,movingProjection,type BeamMotion} from "./lightBeamMotion";
@@ -20,7 +20,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,lightVisionEligible,type LightScene,type LightSource,type LightProjection} from "./lightModel";
+import {LIGHT_SCENE_KEY,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,lightVisionEligible,type LightScene,type LightSource,type LightProjection} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
 const LIGHT_EDITOR_TABS=["general","beam","appearance","lightFx","rules"] as const;
@@ -124,7 +124,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <EditorGroup show={editorTab==="general"}>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <strong>{tr("preset")}</strong>
-     <div className="env-preset-grid" role="group" aria-label={tr("preset")}>{GRAPHIC_PRESETS.map(key=><button type="button" disabled={busy||draft.anchor.kind==="shape"&&!!graphicProjection(key)} key={key} aria-pressed={draft.graphicPreset===key} className={draft.graphicPreset===key?"env-primary":""} onClick={()=>setDraft(old=>old?applyGraphicPreset(old,key,system,language):null)}><svg width="26" height="26" viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".95" fill={LIGHT_PRESETS[graphicBase(key)].color}/><polygon points={LIGHT_GLYPH_POINTS[lightGlyph(applyGraphicPreset(draft,key,system,language))].map(p=>p.join(",")).join(" ")} fill="none" stroke="#20242c" strokeWidth=".14"/></svg><span>{tr(key)}</span></button>)}</div>
+     <div className="env-preset-grid" role="group" aria-label={tr("preset")}>{GRAPHIC_PRESETS.map(key=><button type="button" disabled={busy||draft.anchor.kind==="shape"&&!!graphicProjection(key)} key={key} aria-pressed={draft.graphicPreset===key} className={draft.graphicPreset===key?"env-primary":""} onClick={()=>setDraft(old=>old?applyGraphicPreset(old,key,system,language):null)}><svg width="26" height="26" viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".95" fill={applyGraphicPreset(draft,key,system,language).color}/><polygon points={LIGHT_GLYPH_POINTS[lightGlyph(applyGraphicPreset(draft,key,system,language))].map(p=>p.join(",")).join(" ")} fill="none" stroke="#20242c" strokeWidth=".14"/></svg><span>{tr(key)}</span></button>)}</div>
      {Object.keys(ruleLightPresets(system)).length>0&&<label>{tr("rulePreset")}<select value="" onChange={e=>{const key=e.target.value;setDraft(old=>old?applyRuleLightPreset(old,system,key,language)??old:null);}}><option value="">—</option>{Object.keys(ruleLightPresets(system)).map(key=>{const p=applyRuleLightPreset(draft,system,key,language);return <option key={key} value={key}>{tr(key)}{p?" — "+p.bright+"/"+p.outer+" "+tr(p.unit):""}</option>;})}</select><small>{tr("rulePresetHelp")}</small></label>}
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
      </EditorGroup>
@@ -174,7 +174,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      </EditorGroup>
      <EditorGroup show={editorTab==="rules"}>
      <label><input type="checkbox" checked={draft.decorative===true} disabled={draft.projection==="line"||movingProjection(draft.projection)||areaProjection(draft.projection)||draft.projection==="wall"&&draft.length!==undefined} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>
-     <label>{tr("sourceVision")}<select disabled={!lightVisionEligible(draft)} value={draft.vision??""} onChange={e=>{const v=e.target.value;if(v==="all"&&!window.confirm(tr("sourceVisionConfirm")))return;patch({vision:v==="gm"||v==="all"?v:undefined});}}><option value="">{tr("sourceVision.off")}</option><option value="gm">{tr("sourceVision.gm")}</option><option value="all">{tr("sourceVision.all")}</option></select></label><small>{tr(lightVisionEligible(draft)?"sourceVisionHelp":"sourceVisionUnavailable")}</small>
+     <label>{tr("sourceVision")}<select disabled={!lightVisionEligible(draft)} value={draft.vision??""} onChange={e=>{const v=e.target.value;if(v==="all"&&!window.confirm(tr("sourceVisionConfirm")))return;patch({vision:v==="gm"||v==="all"||v==="owner"?v:undefined});}}><option value="">{tr("sourceVision.off")}</option><option value="gm">{tr("sourceVision.gm")}</option>{draft.anchor.kind==="token"&&<option value="owner">{tr("sourceVision.owner")}</option>}<option value="all">{tr("sourceVision.all")}</option></select></label><small>{tr(lightVisionEligible(draft)?"sourceVisionHelp":"sourceVisionUnavailable")}</small>
       <label>{tr("zoneLimit")}<select value={draft.zoneId??""} onChange={e=>patch({zoneId:e.target.value||undefined})}><option value="">{tr("wholeScene")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.enabled?"":" · "+t("environment.solar.off")}</option>)}{draft.zoneId&&!zones.zones.some(z=>z.id===draft.zoneId)&&<option value={draft.zoneId}>{tr("missingZone")}</option>}</select></label>
       <small>{tr("zoneHelp")}</small>
      <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>

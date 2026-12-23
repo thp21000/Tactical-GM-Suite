@@ -98,7 +98,11 @@ export function setupNativePlayerVisionBackground(){
     const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,budget));
     trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
     const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
-    const directLights=planLightVision(lightState,grid,gm,!!state?.nativeLighting&&!zoned&&!magicalDarkness,Math.max(0,budget-basePlans.length-patches.length),sightLimit);
+    const lightCarriers=shared.filter(isSupportedTacticalTokenItem).map(i=>{
+     const profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
+     return {id:i.id,position:i.position,rotation:i.rotation,visible:i.visible,hidden:stat?.isHiddenFromPlayers===true,playerId:readTokenPlayerAssignment(i)?.playerId,elevation:profile?.elevation};
+    });
+    const directLights=planLightVision(lightState,grid,gm,!!state?.nativeLighting&&!zoned&&!magicalDarkness,Math.max(0,budget-basePlans.length-patches.length),sightLimit,lightCarriers,self);
     const combined=[...basePlans,...patches,...directLights];
     const plans=gm?gmVisionPlans(combined):combined,delta=reconcileMovingPlayerLights(local,plans);
     const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);

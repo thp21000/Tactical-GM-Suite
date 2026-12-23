@@ -4978,9 +4978,51 @@ test("direct light vision is opt-in and viewer scoped, with bounded native prima
  assert.equal(planLightVision(scene,grid,true,false,8).length,0);
  assert.equal(planLightVision(scene,grid,true,true,1).length,1);
  assert.equal(planLightVision({v:1,lights:[{...gm,enabled:false}]},grid,true,true,8).length,0);
- assert.equal(parseLight({...gm,anchor:{kind:"token",itemId:"t"}}),null);
+ assert.ok(parseLight({...gm,anchor:{kind:"token",itemId:"t"}}));
+ assert.equal(parseLight({...gm,anchor:{kind:"shape",itemId:"t"}}),null);
  assert.equal(parseLight({...gm,walls:false}),null);
  assert.equal(parseLight({...setLightProjection(base,"line"),vision:"all"}),null);
  const p=planLightVision(scene,grid,true,true,8)[0];
  assert.equal(p.fixed,true);assert.equal(p.lightType,"PRIMARY");assert.ok(p.radius<=1200);
+});
+
+test("carried light vision follows its carrier and never grants another player owner-only sight",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("carry","Carried",{kind:"token",itemId:"t"});
+ const owner={...base,vision:"owner"},gmOnly={...base,id:"gm",vision:"gm"},all={...base,id:"all",vision:"all"};
+ const scene={v:1,lights:[owner,gmOnly,all]},carrier={id:"t",position:{x:200,y:300},rotation:45,visible:true,playerId:"alice"};
+ const plan=(gm,viewer,carriers=[carrier],s=scene)=>planLightVision(s,grid,gm,true,12,undefined,carriers,viewer);
+ assert.equal(plan(false,"alice").length,2);
+ assert.equal(plan(false,"bob").length,1);
+ assert.equal(plan(true,"gm").length,3);
+ assert.equal(plan(false,"alice",[]).length,0);
+ assert.equal(plan(false,"alice",[{...carrier,hidden:true}]).length,0);
+ assert.equal(plan(false,"alice",[{...carrier,visible:false}]).length,0);
+ assert.equal(plan(false,"alice",[{...carrier,playerId:"bob"}]).length,1);
+ assert.equal(plan(false,"alice",[{...carrier,playerId:undefined}],{v:1,lights:[owner]}).length,0);
+ assert.equal(plan(false,undefined,[carrier],{v:1,lights:[owner]}).length,0);
+ assert.equal(parseLight({...owner,anchor:{kind:"fixed",x:0,y:0}}),null);
+ assert.ok(parseLight(owner));
+ const first=plan(false,"alice")[0],moved=plan(false,"alice",[{...carrier,position:{x:400,y:500},rotation:90}])[0];
+ assert.equal(first.tokenId,"t");assert.equal(first.fixed,undefined);
+ assert.deepEqual(moved.position,{x:400,y:500});assert.equal(moved.rotation,90);
+ assert.equal(first.signature,moved.signature);
+ assert.ok(plan(false,"alice").every(p=>p.lightType==="PRIMARY"));
+});
+test("magic and holographic graphic presets have distinct geometry, animations, icons and optional effects",()=>{
+ const base=newLight("magic","Magic",{kind:"fixed",x:0,y:0});
+ assert.equal(GRAPHIC_PRESETS.length,29);
+ const make=key=>applyGraphicPreset(base,key,"PF2E","fr");
+ for(const key of ["arcaneCrystal","sacredAltar","necroticRune","portal","holographicConsole","holographicProjector","energyBarrier","alienSpore"]){
+  const light=make(key);assert.ok(parseLight(light),key);assert.equal(light.day,true);assert.equal(light.fx.enabled,false);assert.equal(light.unit,"meters");
+ }
+ const crystal=make("arcaneCrystal"),portal=make("portal"),holo=make("holographicConsole"),projector=make("holographicProjector"),barrier=make("energyBarrier");
+ assert.equal(lightGlyph(crystal),"crystal");assert.equal(crystal.fx.kind,"magicRays");
+ assert.equal(portal.projection,"hearth");assert.equal(lightGlyph(portal),"portal");assert.equal(portal.fx.kind,"runes");
+ assert.equal(holo.projection,"line");assert.equal(lightGlyph(holo),"hologram");
+ assert.equal(projector.projection,"windowBeam");assert.equal(projector.fx.kind,"hologram");
+ assert.equal(barrier.projection,"line");assert.equal(barrier.fx.kind,"energyField");
+ assert.equal(make("sacredAltar").fx.kind,"divineRays");
+ assert.equal(make("necroticRune").fx.kind,"necroticMist");
+ assert.equal(make("alienSpore").fx.kind,"spores");
+ assert.equal(applyGraphicPreset({...base,fx:{kind:"embers",enabled:true}},"portal","PF2E","fr").fx.kind,"embers");
 });
