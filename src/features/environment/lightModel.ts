@@ -10,7 +10,7 @@ export type LightPoint={x:number;y:number};
 export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:string}|{kind:"shape";itemId:string};
 export type LightUnit="grid"|"feet"|"meters";
 export type LightAnimation="steady"|"flicker"|"pulse"|"breathe";
-export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;zoneId?:string;day?:boolean;decorative?:true};
+export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;shadowSoftness?:number;diffusion?:number;zoneId?:string;day?:boolean;decorative?:true};
 export type LightScene={v:1;lights:LightSource[]};
 export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean;emitter?:ShapeEmitter};
 export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean;elevation?:number};
@@ -27,13 +27,14 @@ const tenth=(x:number)=>Math.round(x*10)/10;
 const angle=(x:number)=>(x%360+360)%360;
 export function parseLight(x:unknown):LightSource|null{
  if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.enabled!=="boolean"||!record(x.anchor)||!oneOf(x.unit,["grid","feet","meters"] as const)||!num(x.bright,0,500)||!num(x.outer,0.1,500)||x.bright>x.outer||!oneOf(x.shape,["circle","cone"] as const)||!num(x.direction,0,360)||!num(x.coneAngle,5,180)||typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color)||!num(x.intensity,0,100)||!oneOf(x.animation,["steady","flicker","pulse","breathe"] as const)||typeof x.walls!=="boolean")return null;
+ if(x.shadowSoftness!==undefined&&!num(x.shadowSoftness,0,100)||x.diffusion!==undefined&&!num(x.diffusion,0,100))return null;
  if(x.decorative!==undefined&&x.decorative!==true)return null;
  if(x.day!==undefined&&typeof x.day!=="boolean")return null;
  if(x.animationStrength!==undefined&&!num(x.animationStrength,0,100)||x.animationSpeed!==undefined&&!num(x.animationSpeed,.25,3)||x.zoneId!==undefined&&!text(x.zoneId,64))return null;
  const a=x.anchor;
  const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y)}:(a.kind==="token"||a.kind==="shape")&&text(a.itemId,128)?{kind:a.kind,itemId:a.itemId}:null;
  if(!anchor)return null;
- return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{}),...(x.decorative===true?{decorative:true as const}:{})};
+ return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.shadowSoftness==="number"?{shadowSoftness:tenth(x.shadowSoftness)}:{}),...(typeof x.diffusion==="number"?{diffusion:tenth(x.diffusion)}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{}),...(x.decorative===true?{decorative:true as const}:{})};
 }
 export function parseLights(x:unknown):LightScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.lights)||x.lights.length>MAX_LIGHTS)return emptyLights();

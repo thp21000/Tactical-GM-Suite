@@ -3,8 +3,7 @@ import {lightMasks} from "./zoneMasks.ts";
 import {lightShader,lightEnergy,LIGHT_RESPONSE_SHADER} from "./lightShader.ts";
 import type {ZoneScene} from "./zoneModel.ts";
 import type {ResolvedLight} from "./lightModel.ts";
-// Ambient attenuation under fog. The emission pass uses SCREEN, not SRC_OVER. Neither can sample,
-// restore or copy any pixel of the scene or of another extension's fog.
+// Single HARD_LIGHT modulation below fog; never sample or restore scene pixels.
 export function protectedLightingShader(zones:ZoneScene,lights:ResolvedLight[]){
  const {zones:active,code,weights}=lightMasks(zones);
  const lighting=lightShader(lights);

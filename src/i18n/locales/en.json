@@ -3626,7 +3626,7 @@
   "environment.lights.intensity": "Visual intensity",
   "environment.lights.animation": "Animation",
   "environment.lights.steady": "Steady",
-  "environment.lights.flicker": "Gentle flicker",
+  "environment.lights.flicker": "Natural flicker (flame)",
   "environment.lights.pulse": "Slow pulse",
   "environment.lights.walls": "Stop at available local native walls",
   "environment.lights.preset": "Visual preset",
@@ -5312,5 +5312,9 @@
   "environment.lights.visualState.standby": "Lights on daylight standby — automatically turn on at dusk.",
   "environment.lights.operating.off": "Manually off",
   "environment.lights.operating.standby": "Standby — daylight",
-  "environment.lights.operating.on": "On"
+  "environment.lights.operating.on": "On",
+  "environment.lights.shadowSoftness": "Shadow softness",
+  "environment.lights.shadowSoftnessHelp": "Softens the lit edge of shadows without illuminating through walls. 0%: hard shadows.",
+  "environment.lights.diffusion": "Light diffusion",
+  "environment.lights.diffusionHelp": "Low: concentrated light. High: broader falloff inside the existing radius."
 }

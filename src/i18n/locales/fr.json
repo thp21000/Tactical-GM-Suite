@@ -3626,7 +3626,7 @@
   "environment.lights.intensity": "Intensité visuelle",
   "environment.lights.animation": "Animation",
   "environment.lights.steady": "Stable",
-  "environment.lights.flicker": "Scintillement doux",
+  "environment.lights.flicker": "Scintillement naturel (flamme)",
   "environment.lights.pulse": "Pulsation lente",
   "environment.lights.walls": "Arrêter aux murs natifs locaux disponibles",
   "environment.lights.preset": "Préréglage graphique",
@@ -5312,5 +5312,9 @@
   "environment.lights.visualState.standby": "Lumières en veille de jour — allumage automatique au crépuscule.",
   "environment.lights.operating.off": "Éteinte manuellement",
   "environment.lights.operating.standby": "En veille — plein jour",
-  "environment.lights.operating.on": "Allumée"
+  "environment.lights.operating.on": "Allumée",
+  "environment.lights.shadowSoftness": "Douceur des ombres",
+  "environment.lights.shadowSoftnessHelp": "Adoucit le bord éclairé des ombres, sans éclairer à travers les murs. 0 % : ombres nettes.",
+  "environment.lights.diffusion": "Diffusion lumineuse",
+  "environment.lights.diffusionHelp": "Faible : lumière concentrée. Forte : dégradé plus étendu dans le rayon existant."
 }

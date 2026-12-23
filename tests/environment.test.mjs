@@ -159,7 +159,7 @@ test("attached cone follows visible token rotation and ignores hidden or missing
  assert.equal(artificialLightAt(frame.sources,{x:100,y:0}),"dark");
  assert.equal(resolveLights(state,[{...carrier,visible:false}],grid,[]).sources.length,0);
  assert.equal(resolveLights(state,[],grid,[]).sources.length,0);
- assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lr0","lc0","li0","la0","lt0","lm0"]);
+ assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lr0","lc0","li0","la0","lt0","lm0","lv0"]);
  assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:1,y:1});
  assert.match(lightShader(frame.sources).functions,/float light0/);
 });
@@ -3537,7 +3537,7 @@ test("visual light presets are valid and preserve mechanical rule ranges and car
  assert.equal(applyRuleLightPreset(source,"PF2E","ruleTorch").decorative,undefined);
  const resolved=resolveLights({v:1,lights:[newLight("a","A",{kind:"fixed",x:0,y:0})]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
  assert.equal(artificialLightAt(resolved,{x:400,y:0}),"bright");assert.equal(artificialLightAt(resolved,{x:800,y:0}),"dim");assert.equal(artificialLightAt(resolved,{x:801,y:0}),"dark");
- assert.match(lightShader(resolved).functions,/lightFalloff\(d,bright,outer\)/);
+ assert.match(lightShader(resolved).functions,/lightFalloff\(d,bright,outer,lv0\.y\)/);
  assert.match(lightShader(resolved).apply,/max\(delta,vec3\(0\.0\)\)/);
  const protectedCode=protectedLightingShader(emptyZones(),resolved);assert.match(protectedCode,/lightFalloff/);assert.doesNotMatch(protectedCode,/scene\.eval|uniform shader|dayGlow/);
 });
@@ -4713,4 +4713,36 @@ test("daylight is scheduling, not a second light or an intensity boost",()=>{
  assert.deepEqual(lightUniformValues(a),lightUniformValues(b));
  assert.equal(protectedLightingShader(emptyZones(),a),protectedLightingShader(emptyZones(),b));
  assert.equal(lightRenderStatus("room",0,0,false,false,false,1).state,"standby");
+});
+
+import {lightPhase,softShadowFactor} from "../src/features/environment/lightVisualModel.ts";
+test("light diffusion stays inside the radius and softer shadows never bypass the central wall ray",()=>{
+ assert.equal(lightFalloff(8,4,8,100),0);
+ assert.equal(lightFalloff(0,4,8,0),1);
+ assert.ok(lightFalloff(5,4,8,100)>lightFalloff(5,4,8,0));
+ for(const diffusion of [0,50,100]){
+  let last=1;
+  for(let i=0;i<=100;i++){const v=lightFalloff(8*i/100,4,8,diffusion);assert.ok(v>=0&&v<=last+1e-8);last=v;}
+ }
+ assert.equal(softShadowFactor(true,false,false,100),0);
+ assert.equal(softShadowFactor(false,true,true,0),1);
+ assert.equal(softShadowFactor(false,false,false,100),1);
+ assert.ok(softShadowFactor(false,true,true,100)<softShadowFactor(false,true,false,100));
+ assert.equal(lightPhase("torch-a"),lightPhase("torch-a"));
+ assert.notEqual(lightPhase("torch-a"),lightPhase("torch-b"));
+ const source={...newLight("a","Torch",{kind:"fixed",x:0,y:0}),shadowSoftness:80,diffusion:70};
+ assert.equal(parseLight(source).shadowSoftness,80);
+ assert.equal(parseLight(source).diffusion,70);
+ assert.equal(parseLight({...source,shadowSoftness:101}),null);
+ assert.equal(parseLight({...source,diffusion:-1}),null);
+ const wall={a:{x:50,y:-100},b:{x:50,y:100},oneSided:false};
+ const frame=resolveLights({v:1,lights:[source]},[],{dpi:100,rawScale:"5 ft"},[wall]);
+ const shader=lightShader(frame.sources);
+ assert.match(shader.functions,/rayWall\(origin, p/);
+ assert.match(shader.functions,/rayWall\(origin\+side,p/);
+ assert.match(shader.functions,/flameMotion\(clock,phase\)/);
+ assert.match(shader.functions,/flickerRadius/);
+ assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lv0").value.x,.8);
+ assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lv0").value.y,.7);
+ assert.doesNotMatch(protectedLightingShader(emptyZones(),frame.sources),/scene\.eval|uniform shader/);
 });

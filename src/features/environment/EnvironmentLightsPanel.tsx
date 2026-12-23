@@ -127,6 +127,8 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <EditorGroup show={editorTab==="appearance"}>
      <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
      <label>{tr("intensity")} · {draft.intensity}%<input type="range" min={0} max={100} step={1} value={draft.intensity} onChange={e=>patch({intensity:e.target.valueAsNumber})}/></label><small>{tr("falloffHelp")}</small>
+     <label>{tr("shadowSoftness")} · {draft.shadowSoftness??45}%<input type="range" min={0} max={100} step={5} value={draft.shadowSoftness??45} onChange={e=>patch({shadowSoftness:e.target.valueAsNumber})}/></label><small>{tr("shadowSoftnessHelp")}</small>
+     <label>{tr("diffusion")} · {draft.diffusion??50}%<input type="range" min={0} max={100} step={5} value={draft.diffusion??50} onChange={e=>patch({diffusion:e.target.valueAsNumber})}/></label><small>{tr("diffusionHelp")}</small>
 
      <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse","breathe"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <label><input type="checkbox" checked={draft.day===true} onChange={e=>patch({day:e.target.checked})}/>{tr("day")}</label><small>{tr("dayHelp")}</small><small role="status">{tr("operating."+lightOperatingState(draft,daytime))}</small>
