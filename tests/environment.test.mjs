@@ -4981,7 +4981,7 @@ test("direct light vision is opt-in and viewer scoped, with bounded native prima
  assert.ok(parseLight({...gm,anchor:{kind:"token",itemId:"t"}}));
  assert.equal(parseLight({...gm,anchor:{kind:"shape",itemId:"t"}}),null);
  assert.equal(parseLight({...gm,walls:false}),null);
- assert.equal(parseLight({...setLightProjection(base,"line"),vision:"all"}),null);
+ assert.ok(parseLight({...setLightProjection(base,"line"),vision:"all"}));
  const p=planLightVision(scene,grid,true,true,8)[0];
  assert.equal(p.fixed,true);assert.equal(p.lightType,"PRIMARY");assert.ok(p.radius<=1200);
 });
@@ -5025,4 +5025,43 @@ test("magic and holographic graphic presets have distinct geometry, animations, 
  assert.equal(make("necroticRune").fx.kind,"necroticMist");
  assert.equal(make("alienSpore").fx.kind,"spores");
  assert.equal(applyGraphicPreset({...base,fx:{kind:"embers",enabled:true}},"portal","PF2E","fr").fx.kind,"embers");
+});
+
+import {planExtendedLightVision} from "../src/features/environment/nativeExtendedLightVision.ts";
+test("fixed extended vision is opt-in, bounded by nominal geometry and conservative around walls",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("extended","Extended",{kind:"fixed",x:0,y:0});
+ const line=parseLight({...setLightProjection(base,"line"),length:4,bright:1,outer:2,unit:"grid",direction:90,vision:"all"});
+ const wall=parseLight({...setLightProjection(base,"wall"),length:4,bright:1,outer:2,unit:"grid",decorative:true,vision:"gm"});
+ const window=parseLight({...setLightProjection(base,"windowBeam"),length:4,bright:1,outer:2,unit:"grid",vision:"all"});
+ const hearth=parseLight({...setLightProjection(base,"hearth"),length:4,bright:1,outer:2,unit:"grid",vision:"all"});
+ assert.ok(line&&wall&&window&&hearth);
+ const plans=planExtendedLightVision(line,grid,[],12);
+ assert.equal(plans.length,3);assert.ok(plans.every(p=>p.fixed&&p.lightType==="PRIMARY"&&p.radius===200&&p.angle===360));
+ assert.ok(Math.abs(plans[1].position.x-200)<1e-8);
+ assert.equal(planExtendedLightVision(hearth,grid,[],12).length,5);
+ assert.equal(planExtendedLightVision(line,grid,[],1).length,1);
+ assert.ok(planExtendedLightVision(line,grid,[],12,90).every(p=>p.radius===90));
+ for(const source of [wall,window]){
+  assert.ok(planExtendedLightVision(source,grid,[],12).every(p=>p.angle===180&&p.rotation===0));
+  const behind={a:{x:-500,y:0},b:{x:500,y:0},oneSided:false};
+  assert.equal(planExtendedLightVision(source,grid,[behind],12).length,3);
+ }
+ const obstacle={a:{x:80,y:-500},b:{x:80,y:500},oneSided:false};
+ const restricted=planExtendedLightVision(line,grid,[obstacle],12);
+ assert.equal(restricted.length,1);assert.ok(restricted[0].radius<80);
+ assert.deepEqual(planExtendedLightVision(line,grid,null,12),[]);
+ assert.deepEqual(planExtendedLightVision({...line,enabled:false},grid,[],12),[]);
+ assert.deepEqual(planExtendedLightVision(line,grid,[{a:{x:0,y:-10},b:{x:0,y:10},oneSided:false}],12),[]);
+ assert.equal(parseLight({...line,anchor:{kind:"token",itemId:"t"}}),null);
+ assert.equal(parseLight({...line,vision:"owner"}),null);
+ assert.equal(parseLight({...line,walls:false}),null);
+ assert.equal(parseLight({...line,zoneId:"zone"}),null);
+ assert.equal(parseLight({...setLightProjection(base,"rotatingBeam"),vision:"all"}),null);
+ const scene={v:1,lights:[line,wall]};
+ assert.equal(planLightVision(scene,grid,false,true,12,undefined,[],"p",[]).length,3);
+ assert.equal(planLightVision(scene,grid,true,true,12,undefined,[],"gm",[]).length,6);
+ assert.equal(planLightVision(scene,grid,true,true,2,undefined,[],"gm",[]).length,2);
+ assert.equal(planLightVision(scene,grid,true,true,12).length,0);
+ assert.equal(planLightVision(scene,grid,true,false,12,undefined,[],"gm",[]).length,0);
+ assert.deepEqual(planNativeEmitters(scene,[],grid),[]);
 });

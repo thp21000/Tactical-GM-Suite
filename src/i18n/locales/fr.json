@@ -5422,7 +5422,7 @@
   "environment.lights.sourceVision.all": "Tous les joueurs",
   "environment.lights.sourceVisionConfirm": "Autoriser tous les joueurs à voir depuis cette lumière, même sans personnage à proximité ?",
   "environment.lights.sourceVisionHelp": "Révèle le brouillard depuis la source dans la limite de sa portée et des obstacles. Une lumière portée suit le token ; en mode Joueur du token, seuls le joueur attribué et le MJ en bénéficient. Le porteur doit être visible et non masqué. Nécessite le moteur de vision et l’éclairage natif actifs, hors zones de règles et obscurité magique.",
-  "environment.lights.sourceVisionUnavailable": "Réservée aux sources fixes ou portées par un token, ponctuelles ou directionnelles, non décoratives, bloquées par les murs et sans zone de restriction. Les sources étendues et faisceaux mobiles restent incompatibles.",
+  "environment.lights.sourceVisionUnavailable": "Vision disponible pour les sources ponctuelles et directionnelles compatibles, fixes ou portées, et pour les émetteurs étendus fixes. Nécessite des murs actifs et aucune zone de restriction. Les faisceaux mobiles et les émetteurs étendus portés restent incompatibles.",
   "environment.lights.arcaneCrystal": "Cristal arcanique",
   "environment.lights.sacredAltar": "Autel sacré",
   "environment.lights.necroticRune": "Rune nécrotique",
@@ -5431,5 +5431,6 @@
   "environment.lights.holographicProjector": "Projecteur holographique",
   "environment.lights.energyBarrier": "Barrière énergétique",
   "environment.lights.alienSpore": "Spore bioluminescente",
-  "environment.lights.sourceVision.owner": "Joueur du token"
+  "environment.lights.sourceVision.owner": "Joueur du token",
+  "environment.lights.sourceVisionExtendedHelp": "Vision réelle expérimentale : plusieurs sources natives couvrent une partie de la géométrie fixe, sans dépasser sa portée nominale. Près des obstacles, la zone révélée est volontairement réduite ou désactivée. Les effets et animations ne modifient pas cette portée de vision. Nécessite le moteur de vision et l’éclairage natif actifs."
 }

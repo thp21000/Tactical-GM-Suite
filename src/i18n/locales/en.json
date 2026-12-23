@@ -5422,7 +5422,7 @@
   "environment.lights.sourceVision.all": "All players",
   "environment.lights.sourceVisionConfirm": "Allow all players to see from this light, even without a nearby character?",
   "environment.lights.sourceVisionHelp": "Reveals fog from the source within its range and walls. Carried lights follow their token; assigned-player mode is limited to that player and the GM. The carrier must be visible and not hidden. Requires native vision and lighting, without rule zones or magical darkness.",
-  "environment.lights.sourceVisionUnavailable": "Only fixed or token-carried point or directional, non-decorative, wall-blocked sources without a zone restriction. Extended sources and moving beams remain unsupported.",
+  "environment.lights.sourceVisionUnavailable": "Vision is available for compatible point and directional lights, fixed or carried, and fixed extended emitters. Requires wall blocking and no restricted zone. Moving beams and carried extended emitters remain unsupported.",
   "environment.lights.arcaneCrystal": "Arcane crystal",
   "environment.lights.sacredAltar": "Sacred altar",
   "environment.lights.necroticRune": "Necrotic rune",
@@ -5431,5 +5431,6 @@
   "environment.lights.holographicProjector": "Holographic projector",
   "environment.lights.energyBarrier": "Energy barrier",
   "environment.lights.alienSpore": "Bioluminescent spore",
-  "environment.lights.sourceVision.owner": "Token's assigned player"
+  "environment.lights.sourceVision.owner": "Token's assigned player",
+  "environment.lights.sourceVisionExtendedHelp": "Experimental actual vision: several native sources cover a subset of the fixed emitter geometry without exceeding its nominal range. Near obstacles, revealed coverage is deliberately reduced or disabled. Visual effects and animations do not change this vision range. Requires active native vision and lighting."
 }

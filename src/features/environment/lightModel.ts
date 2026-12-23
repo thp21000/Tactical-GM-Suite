@@ -322,5 +322,12 @@ export function lineLightOrigin(center:LightPoint,direction:number,halfLength:nu
  return {x:center.x+axis.x*t,y:center.y+axis.y*t};
 }
 
-function aVisionInvalid(x:Record<string,unknown>){return !record(x.anchor)||(x.anchor.kind!=="fixed"&&x.anchor.kind!=="token")||x.vision==="owner"&&x.anchor.kind!=="token"||x.walls!==true||x.decorative===true||x.zoneId!==undefined||x.length!==undefined||x.projection!==undefined&&x.projection!=="wall";}
+export function extendedLightVision(l:{projection?:unknown;length?:unknown}){
+ return l.projection==="line"||areaProjection(l.projection)||l.projection==="wall"&&l.length!==undefined;
+}
+function aVisionInvalid(x:Record<string,unknown>){
+ if(!record(x.anchor)||x.walls!==true||x.zoneId!==undefined||x.vision==="owner"&&x.anchor.kind!=="token")return true;
+ if(extendedLightVision(x))return x.anchor.kind!=="fixed"||x.decorative!==true||!num(x.length,.1,500);
+ return (x.anchor.kind!=="fixed"&&x.anchor.kind!=="token")||x.decorative===true||x.length!==undefined||x.projection!==undefined&&x.projection!=="wall";
+}
 export function lightVisionEligible(l:LightSource){return !aVisionInvalid(l);}

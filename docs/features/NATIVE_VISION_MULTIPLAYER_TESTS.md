@@ -46,3 +46,6 @@ All rows below remain **NOT RUN** in a live room. Use the same GM + two player a
 | Pause, disable, F5, reconnect | Owned sources/effects cleaned or reconciled; no orphaned items | Not run |
 
 For latency, record video at a known frame rate and count frames between observable token motion and corresponding fog update; report median and worst observed delay from at least 10 moves in each simple/complex scene. Record GPU/browser, number of walls, observers and emitters. Do not equate render queue delay with measured frame latency.
+
+### Fixed extended sources (0.6.160)
+With native lighting active, test a fixed neon, hearth and extended window in an open room; turn on direct vision for GM only, then all players. Verify no coverage exceeds the nominal capsule/disk/forward half-plane. Place walls beside and across the source, including a window wall behind the aperture: coverage may be reduced or absent but must not cross blockers. Open/close doors, turn off the group, change solar phase, change scene and reduce observer budget. Check that the ordinary decorative lighting does not grant sight without explicit authorization. Test with two independent player clients, including one without a token. Moving and carried extended sources must remain ineligible. Not executed in a live room.
