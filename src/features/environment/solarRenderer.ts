@@ -7,7 +7,7 @@ import {lightMasks} from "./zoneMasks";
 import {neutralSolarGrade,type SolarGrade} from "./solarModel";
 import type {ZoneScene} from "./zoneModel";
 import {lightShader,lightUniformValues} from "./lightShader";
-import {protectedLightingShader,protectedEmissionShader} from "./protectedLightingShader";
+import {protectedLightingShader} from "./protectedLightingShader";
 import type {ResolvedLight} from "./lightModel";
 import {boundedMemo} from "./environmentRenderQueue";
 import {activeColorGrade,colorGradeUniforms,COLOR_GRADE_SHADER,COLOR_GRADE_HELPER,type ColorGrade} from "./colorGradeModel";
@@ -73,7 +73,7 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
  const g=grade??neutralSolarGrade(),lightUniforms=lightUniformValues(lights);
  const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniforms,...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode),...(activeHeat?.uniforms??[])];
- const passes=active?[{shader:shaderMemo("base:"+shaderKey,()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color,activeHeat)),blend:"SRC_OVER" as const,uniforms,z:0},...(protectedMode&&lights.length?[{shader:shaderMemo("emission:"+lightGeometryKey(lights),()=>protectedEmissionShader(lights)),blend:"SCREEN" as const,uniforms:lightUniforms,z:1}]:[])]:[];
+ const passes=active?[{shader:shaderMemo("base:"+shaderKey,()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color,activeHeat)),blend:protectedMode?"HARD_LIGHT" as const:"SRC_OVER" as const,uniforms,z:0}]:[];
  renderTelemetry.increment("solar","reads");
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
  const kept=new Set<string>(),updates=new Map<string,Uniform[]>(),add=[];

@@ -6,6 +6,7 @@ import {lightEditKey} from "./lightHandleModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
 import {Lightbulb,Link,Eye,Pencil,Save,Trash2,X,MousePointer2} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
+import {isLightDaytime,scheduledLights,lightOperatingState} from "./lightDayPolicy";
 import {createLightPreviewWriter} from "./lightPreview";
 import {useEffect,useRef,useState} from "react";
 import OBR from "@owlbear-rodeo/sdk";
@@ -22,6 +23,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  const [editorTab,setEditorTab]=useState<typeof LIGHT_EDITOR_TABS[number]>("general");
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const [renderStatus,setRenderStatus]=useState<LightRenderStatus|null>(null);
+ const [daytime,setDaytime]=useState(false);
  const [zones,setZones]=useState<ZoneScene>(emptyZones);
  const [probe,setProbe]=useState<{light:string;skipped:number;scale:string}|null>(null);
  const previewWriter=useRef<ReturnType<typeof createLightPreviewWriter>|null>(null);
@@ -35,12 +37,12 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
     const ok=await OBR.scene.isReady();if(!active||ticket!==revision||scene!==generation.current)return;
     setReady(ok);if(!ok)return;
     const meta=await OBR.scene.getMetadata();if(!active||ticket!==revision||scene!==generation.current)return;
-    setZones(parseZones(meta[ZONE_SCENE_KEY]));
+    setZones(parseZones(meta[ZONE_SCENE_KEY]));setDaytime(isLightDaytime(meta));
     const next=parseLights(meta[LIGHT_SCENE_KEY]),sig=JSON.stringify(next);
     if(sig!==saved.current){saved.current=sig;setState(next);setProbe(null);}
    }catch{if(active)setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{previewWriter.current?.clear();generation.current++;saved.current="";setReady(false);setState(emptyLights());setZones(emptyZones());setDraft(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{previewWriter.current?.clear();generation.current++;saved.current="";setReady(false);setDaytime(false);setState(emptyLights());setZones(emptyZones());setDraft(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
   const offMeta=subscribeSceneMetadata(()=>void refresh());
   const readStatus=()=>{if(active)setRenderStatus(readLightRenderStatus(OBR.room.id));};
   const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===LIGHT_RENDER_STATUS)readStatus();};
@@ -69,7 +71,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
    }else{
     const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
     if(!current())return;
-    const frame=resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,parseZones(meta[ZONE_SCENE_KEY]));
+    const frame=resolveSceneLights(scheduledLights(parseLights(meta[LIGHT_SCENE_KEY]),isLightDaytime(meta)),items,dpi,scale.raw,local,parseZones(meta[ZONE_SCENE_KEY]));
     setProbe({light:artificialLightAt(frame.sources,token.position),skipped:frame.skippedRules??frame.skipped,scale:scale.raw});setStatus("");
    }
   }catch{if(current())setStatus("error");}
@@ -104,7 +106,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
    {state.lights.some(l=>l.anchor.kind!=="fixed")&&<button type="button" disabled={busy} onClick={()=>void removeOrphans()}><Trash2 size={14}/>{tr("removeOrphans")}</button>}
    {!state.lights.length&&<p>{tr("empty")}</p>}</>}
    {draft&&!state.lights.some(l=>l.id===draft.id)&&<div className="env-item"><p role="status">{tr("error")}</p><button type="button" onClick={cancelEdit}>{t("environment.editor.back")}</button></div>}
-   {state.lights.map(l=>draft&&draft.id!==l.id?null:<div key={l.id} className="env-item" data-editing={draft?.id===l.id}>
+   {state.lights.map(l=>draft&&draft.id!==l.id?null:<div key={l.id} className="env-item" data-editing={draft?.id===l.id}><small>{tr("operating."+lightOperatingState(draft??l,daytime))}</small>
     <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.decorative?" · "+tr("decorative"):""}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
     {draft?.id===l.id?<>
      <EditorTabs items={LIGHT_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
@@ -127,7 +129,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <label>{tr("intensity")} · {draft.intensity}%<input type="range" min={0} max={100} step={1} value={draft.intensity} onChange={e=>patch({intensity:e.target.valueAsNumber})}/></label><small>{tr("falloffHelp")}</small>
 
      <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse","breathe"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
-     <label><input type="checkbox" checked={draft.day===true} onChange={e=>patch({day:e.target.checked})}/>{tr("day")}</label><small>{tr("dayHelp")}</small>
+     <label><input type="checkbox" checked={draft.day===true} onChange={e=>patch({day:e.target.checked})}/>{tr("day")}</label><small>{tr("dayHelp")}</small><small role="status">{tr("operating."+lightOperatingState(draft,daytime))}</small>
      <EnvironmentDisclosure label={tr("advanced")}>
       {draft.animation!=="steady"&&<><label>{tr("animationStrength")} · {draft.animationStrength??100}%<input type="range" min={0} max={100} step={5} value={draft.animationStrength??100} onChange={e=>patch({animationStrength:e.target.valueAsNumber})}/></label>
       <label>{tr("animationSpeed")} · ×{draft.animationSpeed??1}<input type="range" min={.25} max={3} step={.25} value={draft.animationSpeed??1} onChange={e=>patch({animationSpeed:e.target.valueAsNumber})}/></label></>}

@@ -1,6 +1,7 @@
 import {LIGHT_RENDER_STATUS,lightRenderStatus,type LightRenderStatus} from "./lightRenderStatus";
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import {readLightPreview,subscribeLightPreview,clearRoomLightPreview} from "./lightPreview";
+import {isLightDaytime,scheduledLights,lightOperatingState} from "./lightDayPolicy";
 import {applyLightPreview} from "./lightPreviewModel";
 import {createRenderDeadline} from "./environmentRenderQueue";
 import {visionLightingPolicy} from "./visionLightingPolicy";
@@ -57,7 +58,9 @@ export function setupEnvironmentSolarBackground(){
    const savedLights=parseLights(sceneMeta[LIGHT_SCENE_KEY]),candidate=readLightPreview(room);
    const preview=candidate&&await OBR.player.getRole()==="GM"?candidate:null;if(!current())return;
    previewDeadline.update(preview?.expires??null);
-   const configured=applyLightPreview(savedLights,preview);
+   const draftLights=applyLightPreview(savedLights,preview),daytime=isLightDaytime(sceneMeta);
+   const configured=scheduledLights(draftLights,daytime);
+   const standby=draftLights.lights.filter(l=>lightOperatingState(l,daytime)==="standby").length;
    const lightCount=configured.lights.filter(l=>l.enabled&&l.intensity>0).length;
    lightState=active.vision?configured:emptyLights();
    const animate=!reducedMotion(),quality=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));
@@ -87,7 +90,7 @@ export function setupEnvironmentSolarBackground(){
    const heat=enabled?planHeatWeather(weatherFrame,zones,quality,grid?.dpi??150,!animate,protectedMode):null;
    const target=enabled?grade:null;
    const targetColor=enabled?activeColorGrade(colorGrade,protectedMode):null;
-   const next=JSON.stringify([scope,enabled,protectedMode,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights,heat?.key??null,heat?.uniforms??null]:null]);
+   const next=JSON.stringify([scope,enabled,protectedMode,lightCount,standby,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights,heat?.key??null,heat?.uniforms??null]:null]);
    if(wanted&&!enabled)recovery.fail();
    if(next===signature){renderTelemetry.increment("solar","skipped");if(!wanted||enabled)recovery.reset();return;}
    const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
@@ -118,7 +121,7 @@ export function setupEnvironmentSolarBackground(){
    if(current()){
     const observed=lights.length?await OBR.scene.local.getItems(i=>ownsRenderItem(i,"localSolar")):[];
     if(!current())return;
-    const diagnostic=lightRenderStatus(room,lightCount,lights.length,enabled&&active.vision,observed.length===(protectedMode&&lights.length?2:1));
+    const diagnostic=lightRenderStatus(room,lightCount,lights.length,enabled&&active.vision,observed.length===1,false,standby);
     publishVisual(diagnostic);
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}
     signature=next;if(!wanted||enabled)recovery.reset();
@@ -157,11 +160,11 @@ export function setupEnvironmentSolarBackground(){
    sceneMeta=meta;expiry.update(meta);
    const solar=parseSolar(meta[SOLAR_SCENE_KEY]),raw=solarSyncKey(solar);if(raw!==seen){seen=raw;sync();}
    const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta)]),hard=mode!==fogMode;fogMode=mode;
-   const rawRender=JSON.stringify([mode,meta[SOLAR_SCENE_KEY]??null,meta[LIGHT_SCENE_KEY]??null,meta[WEATHER_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]);
+   const rawRender=JSON.stringify([mode,meta[SOLAR_SCENE_KEY]??null,meta[LIGHT_SCENE_KEY]??null,meta[WEATHER_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null,isLightDaytime(meta)]);
    if(rawRender===rawRenderSeen)return;rawRenderSeen=rawRender;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
    const inputs=renderEnvironment(meta);
-   const next=JSON.stringify([inputs.solarKey,lightState,mode,lightState.lights.some(l=>l.zoneId)?inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]):null]);
+   const next=JSON.stringify([inputs.solarKey,isLightDaytime(meta),lightState,mode,lightState.lights.some(l=>l.zoneId)?inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]):null]);
    if(next!==renderSeen){renderSeen=next;if(requested())queue.schedule(hard);}
   });
   subscribeSceneItems(items=>{

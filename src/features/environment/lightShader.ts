@@ -7,7 +7,7 @@ const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
 const wallTest=(w:LightWall)=>"  if (rayWall(origin, p, "+vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0")+")) return 0.0;";
 export function lightShader(sources:ResolvedLight[]){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
- const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec3 lm"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")).join("\n");
+ const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")).join("\n");
  const functions=`${LIGHT_FALLOFF_SHADER}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  vec2 r=target-source; vec2 s=b-a; vec2 q=a-source;
@@ -32,11 +32,12 @@ ${l.segments.map(wallTest).join("\n")}
  return clamp(strength*li${i}*motion${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
 }`).join("\n");
  const apply=lightEnergy(sources)+`
- // Restore illumination on the original texture, then add channel-wise
- // emitted light instead of mixing in a flat color layer.
+ // Restore illumination on the original texture and modulate its channels
+ // with the same animated light field.
  vec3 original=clamp(rgb,0.0,1.0);
  graded=sqrt(max(mix(graded*graded,original*original,peak),vec3(0.0)));
- graded=graded+(vec3(1.0)-graded)*energy;
+ ${LIGHT_RESPONSE_SHADER}
+ graded=graded+(vec3(1.0)-graded)*max(delta,vec3(0.0))+graded*min(delta,vec3(0.0));
  `;
  return {declarations,functions,apply};
 }
@@ -46,7 +47,7 @@ export function lightUniformValues(sources:ResolvedLight[]){
   return [{name:"lp"+i,value:{x:l.position.x,y:l.position.y,z:l.bright}},{name:"lr"+i,value:l.outer},
    {name:"lc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}},{name:"li"+i,value:l.intensity/100},
    {name:"la"+i,value:{x:Math.sin(r),y:-Math.cos(r),z:l.shape==="cone"?Math.cos(l.coneAngle*Math.PI/360):-2}},{name:"lt"+i,value:l.animation==="steady"?0:l.animation==="flicker"?1:l.animation==="pulse"?2:3},
-   {name:"lm"+i,value:{x:(l.animationStrength??100)/100,y:l.animationSpeed??1,z:l.day?1:0}},
+   {name:"lm"+i,value:{x:(l.animationStrength??100)/100,y:l.animationSpeed??1}},
    ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}}]:[])];
  });
 }
@@ -54,6 +55,7 @@ export function lightUniformValues(sources:ResolvedLight[]){
 // All visual passes use the same animated radial/cone field and wall mask.
 // Screen accumulation preserves texture contrast and combines overlapping
 // sources without replacing their colors with an averaged translucent paint.
+export const LIGHT_RESPONSE_SHADER="vec3 delta=0.30*energy-0.18*max(vec3(peak)-energy,vec3(0.0));";
 export function lightEnergy(sources:readonly ResolvedLight[]){
- return " float peak=0.0; vec3 energy=vec3(0.0);\n"+sources.map((_,i)=>` float e${i}=light${i}(coord); peak=max(peak,e${i}); vec3 emission${i}=clamp(lc${i}.rgb*e${i}*(0.78+0.18*lm${i}.z),0.0,0.96); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i});`).join("\n");
+ return " float peak=0.0; vec3 energy=vec3(0.0);\n"+sources.map((_,i)=>` float e${i}=light${i}(coord); peak=max(peak,e${i}); vec3 emission${i}=clamp(lc${i}.rgb*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i});`).join("\n");
 }

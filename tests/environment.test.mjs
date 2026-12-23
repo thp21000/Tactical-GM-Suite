@@ -160,7 +160,7 @@ test("attached cone follows visible token rotation and ignores hidden or missing
  assert.equal(resolveLights(state,[{...carrier,visible:false}],grid,[]).sources.length,0);
  assert.equal(resolveLights(state,[],grid,[]).sources.length,0);
  assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lr0","lc0","li0","la0","lt0","lm0"]);
- assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:1,y:1,z:0});
+ assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:1,y:1});
  assert.match(lightShader(frame.sources).functions,/float light0/);
 });
 test("native wall geometry stops rays, respects direction and fails closed at budget",()=>{
@@ -241,13 +241,13 @@ test("local wall records take precedence without importing unrelated items",()=>
  assert.equal(shared[0].visible,true);
 });
 
-import {protectedLightingShader,protectedEmissionShader} from "../src/features/environment/protectedLightingShader.ts";
+import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
 test("protected lighting draws a bounded colored overlay, never samples scene pixels",()=>{
  const zones=createZone(emptyZones(),"z","Room",{k:"rect",x:0,y:0,w:100,h:100});zones.zones[0].light="dark";
  const lights=resolveLights(appendLight(emptyLights(),newLight("a","Torch",{kind:"fixed",x:0,y:0})),[],{dpi:100,rawScale:"5 ft"},[]).sources;
  const shader=protectedLightingShader(zones,lights);
  assert.doesNotMatch(shader,/uniform shader|scene\.eval/);
- assert.match(shader,/return half4\(0\.0,0\.0,0\.0,half\(darkness\)\)/);
+ assert.match(shader,/return half4\(half3\(modulation\*alpha\),half\(alpha\)\)/);
  assert.match(shader,/peak=max\(peak,e0\)/);
  assert.match(shader,/brightness \+= 0\.32/);
 });
@@ -616,7 +616,7 @@ test("shape lights measure distance from rotated outline and retain conservative
  const walls=[{a:{x:120,y:-100},b:{x:120,y:100},oneSided:false}];
  assert.equal(artificialLightAt(resolveLights(state,[carrier],grid,walls).sources,{x:130,y:0}),"dark");
  assert.match(lightShader(frame.sources).functions,/emitter0_poly0/);
- assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value.z,1);
+ assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value.z,undefined);
  assert.match(lightShader(frame.sources).apply,/energy/);
  assert.doesNotMatch(protectedLightingShader(emptyZones(),frame.sources),/dayGlow|scene\.eval/);
  assert.doesNotThrow(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:state},[],["shape"]));
@@ -3538,7 +3538,7 @@ test("visual light presets are valid and preserve mechanical rule ranges and car
  const resolved=resolveLights({v:1,lights:[newLight("a","A",{kind:"fixed",x:0,y:0})]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
  assert.equal(artificialLightAt(resolved,{x:400,y:0}),"bright");assert.equal(artificialLightAt(resolved,{x:800,y:0}),"dim");assert.equal(artificialLightAt(resolved,{x:801,y:0}),"dark");
  assert.match(lightShader(resolved).functions,/lightFalloff\(d,bright,outer\)/);
- assert.match(lightShader(resolved).apply,/graded\+\(vec3\(1\.0\)-graded\)\*energy/);
+ assert.match(lightShader(resolved).apply,/max\(delta,vec3\(0\.0\)\)/);
  const protectedCode=protectedLightingShader(emptyZones(),resolved);assert.match(protectedCode,/lightFalloff/);assert.doesNotMatch(protectedCode,/scene\.eval|uniform shader|dayGlow/);
 });
 
@@ -4649,8 +4649,8 @@ test("protected glow is colored, premultiplied and never samples scene pixels",(
  const frame=resolveLights({v:1,lights:[newLight("a","Torch",{kind:"fixed",x:0,y:0})]},[],{dpi:100,rawScale:"5 ft"},[]);
  const shader=protectedLightingShader(emptyZones(),frame.sources);
  assert.match(shader,/emission0=clamp\(lc0\.rgb\*e0/);
- assert.match(shader,/darkness=clamp\(\(1\.0-brightness\)\*\(1\.0-peak\)/);
- assert.match(protectedEmissionShader(frame.sources),/half3\(energy\)/);
+ assert.match(shader,/brightness\+\(1\.0-brightness\)\*peak/);
+ assert.match(shader,/half3\(modulation\*alpha\)/);
  assert.doesNotMatch(shader,/scene\.eval|uniform shader/);
 });
 
@@ -4682,10 +4682,35 @@ test("light preview is local, scoped, expires and cannot overwrite a concurrent 
  const changed={v:1,lights:[{...base,enabled:false}]};
  assert.equal(applyLightPreview(changed,preview),changed);
 });
-test("protected light emission uses the same animated field, screen energy and no scene sampling",()=>{
+test("single protected modulation uses the same animated field and no scene sampling",()=>{
  const frame=resolveLights({v:1,lights:[newLight("a","Torch",{kind:"fixed",x:0,y:0}),newLight("b","Magic",{kind:"fixed",x:100,y:0})]},[],{dpi:100,rawScale:"5 ft"},[]);
- const emission=protectedEmissionShader(frame.sources);
+ const emission=protectedLightingShader(emptyZones(),frame.sources);
  assert.match(emission,/energy=vec3\(1\.0\)-\(vec3\(1\.0\)-energy\)\*\(vec3\(1\.0\)-emission1\)/);
  assert.match(emission,/float motion=/);assert.match(emission,/lightFalloff/);
  assert.doesNotMatch(emission,/scene\.eval|uniform shader/);
+});
+
+import {isLightDaytime,scheduledLights,lightOperatingState} from "../src/features/environment/lightDayPolicy.ts";
+test("daylight is scheduling, not a second light or an intensity boost",()=>{
+ const torch={...newLight("a","Torch",{kind:"fixed",x:0,y:0}),day:false},always={...torch,id:"b",day:true},off={...torch,id:"c",enabled:false};
+ const state={v:1,lights:[torch,always,off]};
+ const noon={...emptySolar(),mode:"manual",minute:720},night={...noon,minute:0},indoor={...noon,indoor:true};
+ const meta=solar=>({[AS]:solar});
+ assert.equal(isLightDaytime(meta(noon)),true);
+ assert.equal(isLightDaytime(meta(night)),false);
+ assert.equal(isLightDaytime(meta(indoor)),false);
+ assert.equal(isLightDaytime({[AA]:"bright"}),true);
+ assert.equal(isLightDaytime({[AA]:"dark"}),false);
+ assert.deepEqual(scheduledLights(state,true).lights.map(l=>l.id),["b"]);
+ assert.equal(scheduledLights(state,false),state);
+ assert.equal(lightOperatingState(torch,true),"standby");
+ assert.equal(lightOperatingState(torch,false),"on");
+ assert.equal(lightOperatingState(off,false),"off");
+ assert.equal(planLightSwitches(state,[],100,true).find(l=>l.id==="a").operating,"standby");
+ assert.equal(planLightSwitches(state,[],100,true).find(l=>l.id==="a").enabled,true);
+ const grid={dpi:100,rawScale:"5 ft"};
+ const a=resolveLights({v:1,lights:[torch]},[],grid,[]).sources,b=resolveLights({v:1,lights:[{...torch,day:true}]},[],grid,[]).sources;
+ assert.deepEqual(lightUniformValues(a),lightUniformValues(b));
+ assert.equal(protectedLightingShader(emptyZones(),a),protectedLightingShader(emptyZones(),b));
+ assert.equal(lightRenderStatus("room",0,0,false,false,false,1).state,"standby");
 });

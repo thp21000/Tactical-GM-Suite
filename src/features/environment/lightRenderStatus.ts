@@ -1,8 +1,8 @@
 export const LIGHT_RENDER_STATUS="fr.quentin.tactical-gm-suite/environment/lightRenderStatus";
-export type LightRenderStatus={room:string;state:"off"|"blocked"|"empty"|"created"|"error";requested:number;resolved:number;skipped:number};
-export function lightRenderStatus(room:string,requested:number,resolved:number,enabled:boolean,present:boolean,error=false):LightRenderStatus{
- return {room,state:error?"error":!requested?"empty":!enabled?"blocked":!resolved?"blocked":present?"created":"error",requested,resolved,skipped:Math.max(0,requested-resolved)};
+export type LightRenderStatus={room:string;state:"off"|"blocked"|"empty"|"created"|"error"|"standby";requested:number;resolved:number;skipped:number};
+export function lightRenderStatus(room:string,requested:number,resolved:number,enabled:boolean,present:boolean,error=false,standby=0):LightRenderStatus{
+ return {room,state:error?"error":!requested?(standby>0?"standby":"empty"):!enabled?"blocked":!resolved?"blocked":present?"created":"error",requested,resolved,skipped:Math.max(0,requested-resolved)};
 }
 export function readLightRenderStatus(room:string):LightRenderStatus|null{
- try{const x=JSON.parse(localStorage.getItem(LIGHT_RENDER_STATUS)??"null");return x&&x.room===room&&["off","blocked","empty","created","error"].includes(x.state)&&[x.requested,x.resolved,x.skipped].every(n=>Number.isInteger(n)&&n>=0&&n<=12)?x:null;}catch{return null;}
+ try{const x=JSON.parse(localStorage.getItem(LIGHT_RENDER_STATUS)??"null");return x&&x.room===room&&["off","blocked","empty","created","error","standby"].includes(x.state)&&[x.requested,x.resolved,x.skipped].every(n=>Number.isInteger(n)&&n>=0&&n<=12)?x:null;}catch{return null;}
 }

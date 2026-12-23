@@ -3635,7 +3635,7 @@
   "environment.lights.neon": "Néon",
   "environment.lights.emergency": "Éclairage de secours",
   "environment.lights.reactor": "Réacteur énergétique",
-  "environment.lights.falloffHelp": "Dégradé progressif jusqu’au rayon total. L’intensité, la couleur et l’animation sont visuelles ; les deux rayons définissent toujours les règles de vision. Le halo de jour est désactivé avec la protection du brouillard.",
+  "environment.lights.falloffHelp": "Dégradé progressif jusqu’au rayon total. L’intensité, la couleur et l’animation modulent la même lumière ; les deux rayons définissent les règles de vision. L’horaire s’applique au rendu et aux règles.",
   "environment.lights.torch": "Torche",
   "environment.lights.lantern": "Lanterne",
   "environment.lights.campfire": "Feu de camp",
@@ -3969,7 +3969,7 @@
   "environment.lights.handleHelp": "Sélectionnez le mode Modifier sur la carte dans la barre des lumières. Glissez le point blanc (position fixe), jaune clair (rayon vif), orange (rayon total) ou bleu (direction du cône).",
   "environment.lights.handleConflict": "La source, le porteur ou la grille a changé : modification annulée.",
   "environment.lights.day": "Éclairer aussi en plein jour",
-  "environment.lights.dayHelp": "Halo coloré supplémentaire en mode graphique normal. Désactivé en mode de protection du brouillard ; sans effet sur les règles.",
+  "environment.lights.dayHelp": "Décoché : allumage automatique au crépuscule, la nuit, à l’aube et en intérieur ; extinction en journée. Coché : la même lumière fonctionne aussi le jour. Aucun halo supplémentaire.",
   "environment.lights.shapeAttached": "Forme dessinée",
   "environment.lights.rulePreset": "Préréglage de règles",
   "environment.lights.rulePresetHelp": "Portées en pieds : lumière vive puis rayon total. L’ouverture du cône est une approximation réglable ; pas de gestion du combustible.",
@@ -5308,5 +5308,9 @@
   "environment.lights.visualState.blocked": "Rendu bloqué ou sources non admissibles — vérifier la qualité graphique, la pause et les limites",
   "environment.lights.visualState.created": "Effet graphique présent dans la scène (rendu GPU à vérifier)",
   "environment.lights.visualState.error": "Erreur de création ou de vérification de l’effet",
-  "environment.lights.livePreview": "Aperçu lumineux immédiat (MJ) ; enregistrer pour appliquer aux joueurs."
+  "environment.lights.livePreview": "Aperçu lumineux immédiat (MJ) ; enregistrer pour appliquer aux joueurs.",
+  "environment.lights.visualState.standby": "Lumières en veille de jour — allumage automatique au crépuscule.",
+  "environment.lights.operating.off": "Éteinte manuellement",
+  "environment.lights.operating.standby": "En veille — plein jour",
+  "environment.lights.operating.on": "Allumée"
 }

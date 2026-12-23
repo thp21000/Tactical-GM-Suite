@@ -19,6 +19,7 @@ import {readFogFilled} from "./fogCompatibilityService";
 import {VISION_AMBIENT_KEY,parseVision,visionProfileKey,hasActiveVision} from "./visionProfileModel";
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
+import {isLightDaytime,scheduledLights} from "./lightDayPolicy";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
 import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,nativeVisionMotionNeedsReplan,nativeObserverBudget,reconcilePlayerLights,reconcileMovingPlayerLights,reusableFixedPatch,type NativePlayerState} from "./nativePlayerVisionModel";
 import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,nativePlayerLightOwned,NATIVE_EMITTER_OWNER,NATIVE_GREY_OWNER,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
@@ -54,7 +55,7 @@ export function setupNativePlayerVisionBackground(){
     deadline.update(env.context?.expiresAt??null);
     const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
     const ambient=nativeSceneAmbient(meta),magicalDarkness=nativeSceneMagic(meta,ambient);
-    const lightState=parseLights(meta[LIGHT_SCENE_KEY]);
+    const lightState=scheduledLights(parseLights(meta[LIGHT_SCENE_KEY]),isLightDaytime(meta));
     const zones=ruleZones(parseZones(meta[ZONE_SCENE_KEY])),zoned=zones.zones.length>0;
     // Auto-following map geometry can lag the actual map transform. Do not
     // reveal from an unverified moving mask.
@@ -152,7 +153,7 @@ export function setupNativePlayerVisionBackground(){
   const reset=()=>{epoch++;resetVisuals=true;trackPositions=false;metaSeen=sharedSeen=motionSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.invalidate();if(sceneAvailable)queue.schedule(true);};
   subscribeSceneReady(ready=>{sceneAvailable=ready;reset();});
   subscribePlayerChange(player=>{const next=player.id+"/"+player.role;if(next!==identity){identity=next;reset();}});
-  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[PAUSE_KEY],meta[FOG_COMPAT_KEY],meta[VISION_AMBIENT_KEY],nativeSceneAmbient(meta),meta[ZONE_SCENE_KEY],meta[LIGHT_SCENE_KEY],meta[CONTEXT_ACTIVE_KEY],meta[CONTEXT_CONFIG_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;queue.schedule(true);}});
+  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[PAUSE_KEY],meta[FOG_COMPAT_KEY],meta[VISION_AMBIENT_KEY],nativeSceneAmbient(meta),isLightDaytime(meta),meta[ZONE_SCENE_KEY],meta[LIGHT_SCENE_KEY],meta[CONTEXT_ACTIVE_KEY],meta[CONTEXT_CONFIG_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;queue.schedule(true);}});
   subscribeSceneItems(items=>{
    const tokens=items.filter(isSupportedTacticalTokenItem);
    const next=JSON.stringify([providerItemFingerprint(items),tokens.map(i=>{const stat=readEmbeddedStatToken(i);return [i.id,i.visible,readTokenPlayerAssignment(i)?.playerId,i.metadata[visionProfileKey("PF2E")],i.metadata[visionProfileKey("DND5E")],i.metadata[visionProfileKey("GENERIC")],stat?.isHiddenFromPlayers,(stat?.conditions??[]).map(c=>[c.id,c.conditionId])];})]);

@@ -11,6 +11,7 @@ import type {VisionSystem} from "./environmentModel";
 import {VISION_AMBIENT_KEY,visionProfileKey,parseVision,parseAmbient,readVision,newRegisteredVision,type VisionProfile,type RulesAmbient} from "./visionProfileModel";
 import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
+import {isLightDaytime,scheduledLights} from "./lightDayPolicy";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
 import {readFogItems,readFogFilled,fogIndicators,nativeWallSegments} from "./fogCompatibilityService";
 import {effectiveEnvironment} from "./contextAmbienceModel";
@@ -96,7 +97,7 @@ export async function readVisionSnapshot(system:VisionSystem,current:()=>boolean
  const zones=parseZones(meta[ZONE_SCENE_KEY]),walls=nativeWallSegments(items,local);
  const compatibility=visionCompatibilityStatus(parseFogCompatibility(meta[FOG_COMPAT_KEY]),fogIndicators(items,local,filled),walls!==null);
  const architecture=parseArchitecture(meta[ARCHITECTURE_KEY]);
- const scene={solar:environment.solar,zones,weather:environment.weather,sightLimit:architecture?.sightLimit,sceneConcealment:architecture?.sceneConcealment,ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(parseLights(meta[LIGHT_SCENE_KEY]),items,dpi,scale.raw,local,zones),walls,grid:{dpi,rawScale:scale.raw}};
+ const scene={solar:environment.solar,zones,weather:environment.weather,sightLimit:architecture?.sightLimit,sceneConcealment:architecture?.sceneConcealment,ambient:environment.ambient,baseAmbient:parseAmbient(meta[VISION_AMBIENT_KEY]),contextExpiresAt:environment.context?.expiresAt,lights:resolveSceneLights(scheduledLights(parseLights(meta[LIGHT_SCENE_KEY]),isLightDaytime(meta)),items,dpi,scale.raw,local,zones),walls,grid:{dpi,rawScale:scale.raw}};
  return {gm:true as const,compatibility,nativeSetup:{walls:architecture?.native===true,playerVision:architecture?.playerVision===true,filled},tokens:tokens.map(t=>({...t,nativeSignal:nativeLightSignal(t.id,local)})),scene};
 }
 export type VisionSnapshot=NonNullable<Awaited<ReturnType<typeof readVisionSnapshot>>>;

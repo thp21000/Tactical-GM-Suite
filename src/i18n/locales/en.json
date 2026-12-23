@@ -3635,7 +3635,7 @@
   "environment.lights.neon": "Neon",
   "environment.lights.emergency": "Emergency light",
   "environment.lights.reactor": "Energy reactor",
-  "environment.lights.falloffHelp": "Progressive falloff to the total radius. Intensity, color and animation are visual; the two radii still define vision rules. Daytime glow is disabled in fog protection mode.",
+  "environment.lights.falloffHelp": "Progressive falloff to the total radius. Intensity, color and animation modulate the same light; both radii define vision rules. Scheduling applies to rendering and rules.",
   "environment.lights.torch": "Torch",
   "environment.lights.lantern": "Lantern",
   "environment.lights.campfire": "Campfire",
@@ -3969,7 +3969,7 @@
   "environment.lights.handleHelp": "Select Edit on map in the light toolbar. Drag white (fixed position), pale yellow (bright radius), orange (outer radius) or blue (cone direction).",
   "environment.lights.handleConflict": "Light, carrier or grid changed: edit cancelled.",
   "environment.lights.day": "Also illuminate in daylight",
-  "environment.lights.dayHelp": "Additional colored glow in normal rendering. Disabled in fog-protection mode; no rules impact.",
+  "environment.lights.dayHelp": "Unchecked: automatically on at dusk, at night, at dawn and indoors; off during daylight. Checked: the same light also operates during daylight. No additional glow.",
   "environment.lights.shapeAttached": "Drawn shape",
   "environment.lights.rulePreset": "Rules preset",
   "environment.lights.rulePresetHelp": "Ranges in feet: bright radius, then total radius. Cone angle is an adjustable approximation; fuel is not tracked.",
@@ -5308,5 +5308,9 @@
   "environment.lights.visualState.blocked": "Rendering blocked or sources ineligible — check graphics quality, pause and limits",
   "environment.lights.visualState.created": "Graphics effect present in scene (GPU output not verified)",
   "environment.lights.visualState.error": "Effect creation or verification failed",
-  "environment.lights.livePreview": "Live lighting preview (GM); save to apply for players."
+  "environment.lights.livePreview": "Live lighting preview (GM); save to apply for players.",
+  "environment.lights.visualState.standby": "Lights on daylight standby — automatically turn on at dusk.",
+  "environment.lights.operating.off": "Manually off",
+  "environment.lights.operating.standby": "Standby — daylight",
+  "environment.lights.operating.on": "On"
 }

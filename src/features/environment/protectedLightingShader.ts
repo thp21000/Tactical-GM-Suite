@@ -1,6 +1,6 @@
 import {MASK_HELPERS} from "./vendor/tempest/render/mask.ts";
 import {lightMasks} from "./zoneMasks.ts";
-import {lightShader,lightEnergy} from "./lightShader.ts";
+import {lightShader,lightEnergy,LIGHT_RESPONSE_SHADER} from "./lightShader.ts";
 import type {ZoneScene} from "./zoneModel.ts";
 import type {ResolvedLight} from "./lightModel.ts";
 // Ambient attenuation under fog. The emission pass uses SCREEN, not SRC_OVER. Neither can sample,
@@ -23,21 +23,14 @@ half4 main(float2 coord) {
 ${overrides}
  brightness+=sun_bright*max(0.0,1.0-total);
  ${lightEnergy(lights)}
- float darkness=clamp((1.0-brightness)*(1.0-peak),0.0,1.0);
- return half4(0.0,0.0,0.0,half(darkness));
+ ${LIGHT_RESPONSE_SHADER}
+ vec3 response=clamp(vec3(brightness+(1.0-brightness)*peak)+delta,0.0,1.30);
+ // HARD_LIGHT with a neutral 0.5 source is identity. Encode only the
+ // departure from identity, so unlit daylight is fully transparent.
+ vec3 change=response-vec3(1.0);
+ float alpha=max(abs(change.r),max(abs(change.g),abs(change.b)));
+ vec3 modulation=clamp(vec3(0.5)+0.5*change/max(alpha,0.00001),0.0,1.0);
+ return half4(half3(modulation*alpha),half(alpha));
 }`;
 }
 
-// This pass emits only light energy. It is composed on DRAWING, below
-// native fog; it cannot sample or reconstruct obscured pixels.
-export function protectedEmissionShader(lights:ResolvedLight[]){
- const lighting=lightShader(lights);
- return `${lighting.declarations}
-${MASK_HELPERS}
-${lighting.functions}
-half4 main(float2 coord){
- ${lightEnergy(lights)}
- float alpha=max(energy.r,max(energy.g,energy.b));
- return half4(half3(energy),half(alpha));
-}`;
-}
