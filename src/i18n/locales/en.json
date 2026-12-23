@@ -5365,5 +5365,10 @@
   "environment.lights.fx.neonInterference": "Neon interference",
   "environment.lights.fx.hologram": "Holographic scan",
   "environment.lights.fx.energyField": "Energy field",
-  "environment.lights.fx.spectralVeil": "Spectral veil"
+  "environment.lights.fx.spectralVeil": "Spectral veil",
+  "environment.lights.wall": "Wall light (180°)",
+  "environment.lights.line": "Linear light / neon",
+  "environment.lights.length": "Tube length",
+  "environment.lights.wallHelp": "Aim the half-light toward the room. It illuminates only the forward side and is compatible with native vision, subject to its other limits.",
+  "environment.lights.lineHelp": "Tube centered on the anchor, with adjustable length and direction. Range is measured from the line. Decorative rendering only for now: does not reveal fog."
 }

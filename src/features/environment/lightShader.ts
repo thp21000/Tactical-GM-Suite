@@ -10,8 +10,8 @@ const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
 const wallTest=(w:LightWall)=>{const args=vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0");return "  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0){if(!leftBlocked)leftBlocked=rayWall(origin+side,p,"+args+");if(!rightBlocked)rightBlocked=rayWall(origin-side,p,"+args+");}";};
 export function lightShader(sources:ResolvedLight[]){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
- const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")+(l.fx?.enabled?" uniform vec3 lfa"+i+"; uniform vec3 lfb"+i+"; uniform vec3 lfc"+i+";":"")).join("\n");
- const functions=`${LIGHT_FALLOFF_SHADER}${FLAME_FIELD_SHADER}${sources.some(l=>l.fx?.enabled)?LIGHT_FX_SHADER:""}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
+ const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(l.fx?.enabled?" uniform vec3 lfa"+i+"; uniform vec3 lfb"+i+"; uniform vec3 lfc"+i+";":"")).join("\n");
+ const functions=`${LIGHT_FALLOFF_SHADER}${FLAME_FIELD_SHADER}${sources.some(l=>l.fx?.enabled)?LIGHT_FX_SHADER:""}\nvec2 lineLightOrigin(vec2 center,vec2 axis,float halfLength,vec2 p){return center+axis*clamp(dot(p-center,axis),-halfLength,halfLength);}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  vec2 r=target-source; vec2 s=b-a; vec2 q=a-source;
  if(one>0.5 && cross2(s,source-a)<=0.0) return false;
@@ -21,7 +21,7 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  return t>0.00001 && t<=1.0 && u>=0.0 && u<=1.0;
 }
 `+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+`float light${i}(vec2 p){
- vec2 origin=lp${i}.xy; vec2 delta=p-origin; float centerDistance=length(delta);
+ vec2 origin=${l.lineHalfLength!==undefined?`lineLightOrigin(lp${i}.xy,la${i}.xy,ll${i},p)`:`lp${i}.xy`}; vec2 delta=p-origin; float centerDistance=length(delta);
  float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};
  float clock=mod(time,1000.0)*lm${i}.y;
  float phase=lv${i}.z;
@@ -57,7 +57,7 @@ export function lightUniformValues(sources:ResolvedLight[]){
    {name:"lc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}},{name:"li"+i,value:l.intensity/100},
    {name:"la"+i,value:{x:Math.sin(r),y:-Math.cos(r),z:l.shape==="cone"?Math.cos(l.coneAngle*Math.PI/360):-2}},{name:"lt"+i,value:lightAnimationCode(l.animation)},
    {name:"lm"+i,value:{x:(l.animationStrength??100)/100,y:l.animationSpeed??1}},{name:"lv"+i,value:{x:(l.shadowSoftness??45)/100,y:(l.diffusion??50)/100,z:lightPhase(l.id)}},
-   ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}}]:[]),...fxUniforms(l,i)];
+   ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}}]:[]),...(l.lineHalfLength!==undefined?[{name:"ll"+i,value:l.lineHalfLength}]:[]),...fxUniforms(l,i)];
  });
 }
 
@@ -66,7 +66,7 @@ export function lightUniformValues(sources:ResolvedLight[]){
 // sources without replacing their colors with an averaged translucent paint.
 export const LIGHT_RESPONSE_SHADER="vec3 delta=0.30*energy-0.18*max(vec3(peak)-energy,vec3(0.0));";
 export function lightEnergy(sources:readonly ResolvedLight[]){
- return " float peak=0.0; vec3 energy=vec3(0.0);\n"+sources.map((l,i)=>` float e${i}=light${i}(coord); peak=max(peak,e${i}); vec3 emission${i}=clamp(lc${i}.rgb*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i});${l.fx?.enabled?` if(e${i}>0.0){float fx${i}=lightFxPattern((coord-lp${i}.xy)/max(1.0,lr${i}*lfb${i}.x),mod(time,1000.0)*2.0,lfa${i}.x,lfa${i}.y,lfa${i}.z,lfb${i}.y,lv${i}.z)*lfb${i}.z*e${i}; energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-lfc${i}*fx${i});}`:""}`).join("\n");
+ return " float peak=0.0; vec3 energy=vec3(0.0);\n"+sources.map((l,i)=>` float e${i}=light${i}(coord); peak=max(peak,e${i}); vec3 emission${i}=clamp(lc${i}.rgb*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i});${l.fx?.enabled?` if(e${i}>0.0){float fx${i}=lightFxPattern((coord-${l.lineHalfLength!==undefined?`lineLightOrigin(lp${i}.xy,la${i}.xy,ll${i},coord)`:`lp${i}.xy`})/max(1.0,lr${i}*lfb${i}.x),mod(time,1000.0)*2.0,lfa${i}.x,lfa${i}.y,lfa${i}.z,lfb${i}.y,lv${i}.z)*lfb${i}.z*e${i}; energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-lfc${i}*fx${i});}`:""}`).join("\n");
 }
 
 function fxUniforms(l:ResolvedLight,i:number){

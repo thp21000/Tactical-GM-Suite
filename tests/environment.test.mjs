@@ -4815,3 +4815,46 @@ test("light special effects are optional, validated and do not alter rule light 
  assert.ok(many.every(l=>l.fx.enabled));
  assert.doesNotMatch(lightShader(resolve({...base,fx:{kind:"embers",enabled:false}})).functions,/float lightFxPattern/);
 });
+
+import {setLightProjection,lineLightOrigin} from "../src/features/environment/lightModel.ts";
+import {lightGuidePoints} from "../src/features/environment/lightHandleModel.ts";
+test("wall lights illuminate only the forward half-plane and use native 180 degree emitters",()=>{
+ const base=newLight("wall","Wall",{kind:"fixed",x:0,y:0}),wall=parseLight(setLightProjection(base,"wall")),grid={dpi:100,rawScale:"5 ft"};
+ assert.equal(wall.projection,"wall");assert.equal(wall.coneAngle,180);
+ assert.equal(parseLight({...wall,coneAngle:90}),null);
+ const resolved=resolveLights({v:1,lights:[wall]},[],grid,[]).sources;
+ assert.equal(artificialLightAt(resolved,{x:0,y:-100}),"bright");
+ assert.equal(artificialLightAt(resolved,{x:0,y:100}),"dark");
+ assert.equal(planNativeEmitters({v:1,lights:[wall]},[],grid)[0].angle,180);
+ const guide=lightGuidePoints({source:wall,position:{x:0,y:0},rotation:0,grid},100);
+ assert.ok(guide.every(p=>p.y<=1e-8));
+});
+test("linear source has bounded capsule geometry, adjustable handles and no native fog contribution",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("tube","Tube",{kind:"fixed",x:0,y:0});
+ const line=parseLight({...setLightProjection(base,"line"),length:4,bright:1,outer:2,direction:90});
+ assert.equal(line.decorative,true);
+ assert.equal(parseLight({...line,decorative:undefined}),null);
+ assert.equal(parseLight({...line,length:0}),null);
+ assert.equal(parseLight({...line,anchor:{kind:"shape",itemId:"x"}}),null);
+ const wall={a:{x:350,y:-100},b:{x:350,y:100},oneSided:false};
+ const result=resolveLights({v:1,lights:[line]},[],grid,[wall]).sources;
+ assert.equal(result[0].lineHalfLength,200);assert.equal(result[0].segments.length,1);
+ assert.ok(Math.abs(lineLightOrigin({x:0,y:0},90,200,{x:400,y:50}).x-200)<1e-8);
+ assert.ok(Math.abs(lineLightOrigin({x:0,y:0},90,200,{x:100,y:50}).x-100)<1e-8);
+ assert.equal(artificialLightAt(result,{x:0,y:0}),"dark");
+ assert.deepEqual(planNativeEmitters({v:1,lights:[line]},[],grid),[]);
+ assert.match(lightShader(result).functions,/lineLightOrigin\(lp0.xy,la0.xy,ll0,p\)/);
+ assert.equal(lightUniformValues(result).find(u=>u.name==="ll0").value,200);
+ const snapshot={source:line,position:{x:0,y:0},rotation:0,grid};
+ assert.ok(lightHandles(snapshot).some(h=>h.kind==="length"));
+ assert.equal(editLightHandle(snapshot,"length",{x:300,y:0}).length,6);
+ const points=lightGuidePoints(snapshot,200);
+ assert.ok(Math.abs(Math.max(...points.map(p=>p.x))-400)<1e-8);
+ const fx={...line,fx:{kind:"electricArcs",enabled:true,radius:50}};
+ const fxSnapshot={...snapshot,source:fx};
+ assert.ok(lightHandles(fxSnapshot).some(h=>h.kind==="fx"));
+ assert.equal(editLightHandle(fxSnapshot,"fx",{x:0,y:50}).fx.radius,25);
+ const normal=applyLightPreset(line,"torch");
+ assert.equal(normal.projection,undefined);assert.equal(normal.length,undefined);
+ assert.deepEqual(parseLight(normal),normal);
+});

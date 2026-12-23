@@ -16,7 +16,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
+import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,type LightScene,type LightSource,type LightPreset} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
 const LIGHT_EDITOR_TABS=["general","beam","appearance","lightFx","rules"] as const;
@@ -111,7 +111,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
    {!state.lights.length&&<p>{tr("empty")}</p>}</>}
    {draft&&!state.lights.some(l=>l.id===draft.id)&&<div className="env-item"><p role="status">{tr("error")}</p><button type="button" onClick={cancelEdit}>{t("environment.editor.back")}</button></div>}
    {state.lights.map(l=>draft&&draft.id!==l.id?null:<div key={l.id} className="env-item" data-editing={draft?.id===l.id}><small>{tr("operating."+lightOperatingState(draft??l,daytime))}</small>
-    <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.decorative?" · "+tr("decorative"):""}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
+    <div className="env-item-heading"><strong><span className="env-light-dot" style={{background:l.color}} aria-hidden="true"/>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?"fixed":l.anchor.kind==="shape"?"shapeAttached":"attached")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.projection??l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.decorative?" · "+tr("decorative"):""}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
     {draft?.id===l.id?<>
      <EditorTabs items={LIGHT_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>
      <EditorGroup show={editorTab==="general"}>
@@ -122,11 +122,13 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
      </EditorGroup>
      <EditorGroup show={editorTab==="beam"}>
-     <div className="env-diagram-card"><AngleDiagram angle={draft.shape==="circle"?360:draft.coneAngle} offset={draft.direction} ratio={draft.outer>0?draft.bright/draft.outer:0} color={draft.color} fxRatio={draft.fx?.enabled?lightFxSettings(draft.fx,draft.color).radius/100:undefined} fxColor={draft.fx?lightFxSettings(draft.fx,draft.color).color:undefined}/><div><strong>{tr(draft.shape)}</strong><small>{tr("bright")} : {Number.isFinite(draft.bright)?draft.bright:"—"} {tr(draft.unit)}</small><small>{tr("outer")} : {Number.isFinite(draft.outer)?draft.outer:"—"} {tr(draft.unit)}</small><small>{t("environment.editor.diagram")}</small></div></div>
+     <div className="env-diagram-card"><AngleDiagram lineRatio={draft.projection==="line"?(draft.length??0)/Math.max(.1,draft.outer):undefined} angle={draft.shape==="circle"?360:draft.coneAngle} offset={draft.direction} ratio={draft.outer>0?draft.bright/draft.outer:0} color={draft.color} fxRatio={draft.fx?.enabled?lightFxSettings(draft.fx,draft.color).radius/100:undefined} fxColor={draft.fx?lightFxSettings(draft.fx,draft.color).color:undefined}/><div><strong>{tr(draft.projection??draft.shape)}</strong><small>{tr("bright")} : {Number.isFinite(draft.bright)?draft.bright:"—"} {tr(draft.unit)}</small><small>{tr("outer")} : {Number.isFinite(draft.outer)?draft.outer:"—"} {tr(draft.unit)}</small><small>{t("environment.editor.diagram")}</small></div></div>
      <label>{tr("unit")} <select value={draft.unit} onChange={e=>patch({unit:e.target.value as LightSource["unit"]})}>{(["grid","feet","meters"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <div className="env-field-pair">{numeric("bright",0,500,.5)}{numeric("outer",.1,500,.5)}</div>
-     <label>{tr("shape")} <select value={draft.shape} onChange={e=>patch({shape:e.target.value as LightSource["shape"]})}><option value="circle">{tr("circle")}</option><option value="cone">{tr("cone")}</option></select></label>
-     {draft.shape==="cone"&&<>{numeric("direction",0,360)}{numeric("coneAngle",5,180)}</>}
+     <label>{tr("shape")} <select value={draft.projection??draft.shape} onChange={e=>setDraft(old=>old?setLightProjection(old,e.target.value as "circle"|"cone"|"wall"|"line"):null)}><option value="circle">{tr("circle")}</option><option value="cone">{tr("cone")}</option><option value="wall">{tr("wall")}</option><option value="line" disabled={draft.anchor.kind==="shape"}>{tr("line")}</option></select></label>
+     {draft.projection==="wall"&&<small>{tr("wallHelp")}</small>}
+     {draft.projection==="line"&&<><small>{tr("lineHelp")}</small><label>{tr("length")} ({tr(draft.unit)}) <input type="number" min={.1} max={500} step={.1} value={draft.length??draft.outer} onChange={e=>patch({length:e.target.valueAsNumber})}/></label>{numeric("direction",0,360)}</>}
+     {draft.shape==="cone"&&<>{numeric("direction",0,360)}{draft.projection!=="wall"&&numeric("coneAngle",5,180)}</>}
      </EditorGroup>
      <EditorGroup show={editorTab==="appearance"}>
      <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
@@ -147,7 +149,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
       <label><input type="checkbox" checked={draft.fx?.enabled===true} onChange={e=>patch({fx:{...draft.fx,kind:draft.fx?.kind??"embers",enabled:e.target.checked}})}/>{tr("fxEnabled")}</label>
       <div className="env-preset-grid" role="group" aria-label={tr("fxTitle")}>{LIGHT_FX_KINDS.map(kind=><button type="button" disabled={busy} key={kind} aria-pressed={draft.fx?.kind===kind} className={draft.fx?.kind===kind?"env-primary":""} onClick={()=>patch({fx:{kind,enabled:draft.fx?.enabled===true}})}><span className="env-light-swatch" style={{background:LIGHT_FX_PRESETS[kind].color}}/><span>{tr("fx."+kind)}</span></button>)}</div>
       {draft.fx&&(()=>{const fx=draft.fx,settings=lightFxSettings(fx,draft.color),change=(value:Partial<LightFx>)=>patch({fx:{...fx,...value}});return <>
-       <div className="env-diagram-card"><AngleDiagram angle={draft.shape==="circle"?360:draft.coneAngle} offset={draft.direction} ratio={draft.outer>0?draft.bright/draft.outer:0} color={draft.color} fxRatio={settings.radius/100} fxColor={settings.color}/><div><strong>{tr("fxRadius")}</strong><small>{Math.round(draft.outer*settings.radius/10)/10} {tr(draft.unit)}</small><small>{tr("fxRadiusHelp")}</small></div></div>
+       <div className="env-diagram-card"><AngleDiagram lineRatio={draft.projection==="line"?(draft.length??0)/Math.max(.1,draft.outer):undefined} angle={draft.shape==="circle"?360:draft.coneAngle} offset={draft.direction} ratio={draft.outer>0?draft.bright/draft.outer:0} color={draft.color} fxRatio={settings.radius/100} fxColor={settings.color}/><div><strong>{tr("fxRadius")}</strong><small>{Math.round(draft.outer*settings.radius/10)/10} {tr(draft.unit)}</small><small>{tr("fxRadiusHelp")}</small></div></div>
        {(["density","speed","size","radius","intensity"] as const).map(key=><label key={key}>{tr("fxSetting."+key)} · {settings[key]}%<input type="range" min={key==="radius"||key==="size"?10:0} max={100} step={5} value={settings[key]} onChange={e=>change({[key]:e.target.valueAsNumber})}/></label>)}
        <label><input type="checkbox" checked={fx.color===undefined} onChange={e=>change({color:e.target.checked?undefined:LIGHT_FX_PRESETS[fx.kind].color})}/>{tr("fxLinkedColor")}</label>
        {fx.color!==undefined&&<label>{tr("color")} <input type="color" value={settings.color} onChange={e=>change({color:e.target.value})}/></label>}
@@ -156,7 +158,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
       </>;})()}
      </EditorGroup>
      <EditorGroup show={editorTab==="rules"}>
-     <label><input type="checkbox" checked={draft.decorative===true} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>
+     <label><input type="checkbox" checked={draft.decorative===true} disabled={draft.projection==="line"} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>
       <label>{tr("zoneLimit")}<select value={draft.zoneId??""} onChange={e=>patch({zoneId:e.target.value||undefined})}><option value="">{tr("wholeScene")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.enabled?"":" · "+t("environment.solar.off")}</option>)}{draft.zoneId&&!zones.zones.some(z=>z.id===draft.zoneId)&&<option value={draft.zoneId}>{tr("missingZone")}</option>}</select></label>
       <small>{tr("zoneHelp")}</small>
      <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>

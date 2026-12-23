@@ -5365,5 +5365,10 @@
   "environment.lights.fx.neonInterference": "Interférences néon",
   "environment.lights.fx.hologram": "Scan holographique",
   "environment.lights.fx.energyField": "Champ énergétique",
-  "environment.lights.fx.spectralVeil": "Voile spectral"
+  "environment.lights.fx.spectralVeil": "Voile spectral",
+  "environment.lights.wall": "Applique murale (180°)",
+  "environment.lights.line": "Éclairage linéaire / néon",
+  "environment.lights.length": "Longueur du tube",
+  "environment.lights.wallHelp": "Orientez la demi-lumière vers la pièce. La source éclaire uniquement vers l’avant et reste compatible avec la vision native, sous réserve de ses autres limites.",
+  "environment.lights.lineHelp": "Tube centré sur l’ancrage, orientable et réglable en longueur. La portée est mesurée depuis la ligne. Rendu décoratif uniquement pour le moment : ne révèle pas le brouillard."
 }

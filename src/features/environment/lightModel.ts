@@ -12,12 +12,13 @@ export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:st
 export type LightUnit="grid"|"feet"|"meters";
 export type {LightAnimation} from "./lightAnimationPresets.ts";
 import {LIGHT_ANIMATIONS,type LightAnimation} from "./lightAnimationPresets.ts";
-export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;shadowSoftness?:number;diffusion?:number;fx?:LightFx;zoneId?:string;day?:boolean;decorative?:true};
+export type LightProjection="wall"|"line";
+export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;shadowSoftness?:number;diffusion?:number;fx?:LightFx;projection?:LightProjection;length?:number;zoneId?:string;day?:boolean;decorative?:true};
 export type LightScene={v:1;lights:LightSource[]};
 export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean;emitter?:ShapeEmitter};
 export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean;elevation?:number};
 export type NativeWall={points:LightPoint[];position:LightPoint;scale:LightPoint;rotation:number;visible:boolean;doubleSided:boolean;zIndex?:number};
-export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[];clipZone?:EnvironmentZone;emitter?:ShapeEmitter;emitterRotation?:number};
+export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[];clipZone?:EnvironmentZone;emitter?:ShapeEmitter;emitterRotation?:number;lineHalfLength?:number};
 export type LightFrame={sources:ResolvedLight[];skipped:number;skippedRules?:number};
 export const emptyLights=():LightScene=>({v:1,lights:[]});
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
@@ -30,6 +31,10 @@ const angle=(x:number)=>(x%360+360)%360;
 export function parseLight(x:unknown):LightSource|null{
  if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.enabled!=="boolean"||!record(x.anchor)||!oneOf(x.unit,["grid","feet","meters"] as const)||!num(x.bright,0,500)||!num(x.outer,0.1,500)||x.bright>x.outer||!oneOf(x.shape,["circle","cone"] as const)||!num(x.direction,0,360)||!num(x.coneAngle,5,180)||typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color)||!num(x.intensity,0,100)||!oneOf(x.animation,LIGHT_ANIMATIONS)||typeof x.walls!=="boolean")return null;
  if(x.shadowSoftness!==undefined&&!num(x.shadowSoftness,0,100)||x.diffusion!==undefined&&!num(x.diffusion,0,100))return null;
+ if(x.projection!==undefined&&!oneOf(x.projection,["wall","line"] as const))return null;
+ if(x.projection==="wall"&&(x.shape!=="cone"||x.coneAngle!==180))return null;
+ if(x.projection==="line"&&(x.shape!=="circle"||x.anchor.kind==="shape"||!num(x.length,.1,500)||x.decorative!==true))return null;
+ if(x.projection!=="line"&&x.length!==undefined)return null;
  const fx=x.fx===undefined?undefined:parseLightFx(x.fx);if(fx===null)return null;
  if(x.decorative!==undefined&&x.decorative!==true)return null;
  if(x.day!==undefined&&typeof x.day!=="boolean")return null;
@@ -37,7 +42,7 @@ export function parseLight(x:unknown):LightSource|null{
  const a=x.anchor;
  const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y)}:(a.kind==="token"||a.kind==="shape")&&text(a.itemId,128)?{kind:a.kind,itemId:a.itemId}:null;
  if(!anchor)return null;
- return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.shadowSoftness==="number"?{shadowSoftness:tenth(x.shadowSoftness)}:{}),...(typeof x.diffusion==="number"?{diffusion:tenth(x.diffusion)}:{}),...(fx?{fx}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{}),...(x.decorative===true?{decorative:true as const}:{})};
+ return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.shadowSoftness==="number"?{shadowSoftness:tenth(x.shadowSoftness)}:{}),...(typeof x.diffusion==="number"?{diffusion:tenth(x.diffusion)}:{}),...(fx?{fx}:{}),...(x.projection==="wall"||x.projection==="line"?{projection:x.projection}:{}),...(x.projection==="line"&&typeof x.length==="number"?{length:tenth(x.length)}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{}),...(x.decorative===true?{decorative:true as const}:{})};
 }
 export function parseLights(x:unknown):LightScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.lights)||x.lights.length>MAX_LIGHTS)return emptyLights();
@@ -196,7 +201,7 @@ export const LIGHT_VISUAL_PRESETS:Record<LightPreset,Pick<LightSource,"intensity
     "diffusion": 70
   }
 };
-export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{return {...source,...LIGHT_PRESETS[preset],...LIGHT_VISUAL_PRESETS[preset],unit:"grid"};}
+export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{const next={...source,...LIGHT_PRESETS[preset],...LIGHT_VISUAL_PRESETS[preset],unit:"grid" as const};delete next.projection;delete next.length;return next;}
 export function newLight(id:string,name:string,anchor:LightAnchor):LightSource{
  return {id,name,anchor,enabled:true,unit:"grid",...LIGHT_PRESETS.torch,direction:0,...LIGHT_VISUAL_PRESETS.torch,walls:true};
 }
@@ -256,19 +261,22 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
   const p=l.anchor.kind==="fixed"?{x:l.anchor.x,y:l.anchor.y}:carrier?.visible?carrier.position:undefined;
   const bright=unitToPixels(l.bright,l.unit,grid),outer=unitToPixels(l.outer,l.unit,grid);
   if(!p||!coord(p.x)||!coord(p.y)||bright===undefined||outer===undefined||!num(bright,0,1000000)||!num(outer,.01,1000000)||carrier&&!num(carrier.rotation,-1e6,1e6)||l.walls&&walls===null){skip();continue;}
+  const lineHalfLength=l.projection==="line"?unitToPixels(l.length??0,l.unit,grid):undefined;
+  if(l.projection==="line"&&(lineHalfLength===undefined||!num(lineHalfLength,.01,1000000))){skip();continue;}
+  const half=lineHalfLength===undefined?undefined:lineHalfLength/2;
   const segments:LightWall[]=[];
   if(l.walls)for(const w of walls??[]){
-   if(distanceToWall(p,w)<=outer+(emitter?.radius??0)){segments.push(w);if(segments.length>MAX_NEAR_WALLS)break;}
+   if(distanceToWall(p,w)<=outer+(emitter?.radius??0)+(half??0)){segments.push(w);if(segments.length>MAX_NEAR_WALLS)break;}
   }
   if(segments.length>MAX_NEAR_WALLS){skip();continue;}
-  sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments,...(clipZone?{clipZone}:{}),...(emitter?{emitter,emitterRotation:carrier!.rotation}:{})});
+  sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments,...(half===undefined?{}:{lineHalfLength:half}),...(clipZone?{clipZone}:{}),...(emitter?{emitter,emitterRotation:carrier!.rotation}:{})});
  }
  return {sources,skipped,...(skippedRules!==skipped?{skippedRules}:{})};
 }
 export function artificialLightAt(sources:ResolvedLight[],point:LightPoint):LightLevel{
  let light:LightLevel="dark";
  for(const l of sources){
-  if(l.decorative)continue;
+  if(l.decorative||l.projection==="line")continue;
   if(l.clipZone&&!containsZone(l.clipZone,point))continue;
   const d=sub(point,l.position),centerDistance=Math.hypot(d.x,d.y),distance=l.emitter?emitterDistance(l.emitter,d,l.emitterRotation??0):centerDistance;
   if(distance>l.outer)continue;
@@ -285,4 +293,17 @@ export function artificialLightAt(sources:ResolvedLight[],point:LightPoint):Ligh
 export function orphanLightIds(state:LightScene,existingIds:ReadonlySet<string>){return state.lights.flatMap(l=>l.anchor.kind!=="fixed"&&!existingIds.has(l.anchor.itemId)?[l.id]:[]);}
 export function combineLight(ambient:LightLevel,artificial:LightLevel):LightLevel{
  return ambient==="bright"||artificial==="bright"?"bright":ambient==="dim"||artificial==="dim"?"dim":"dark";
+}
+
+// Existing circular/conical emitters retain their settings. A linear light
+// cannot be represented faithfully by a native point fog light.
+export function setLightProjection(l:LightSource,kind:"circle"|"cone"|"wall"|"line"):LightSource{
+ if(kind==="line"&&l.anchor.kind!=="shape")return {...l,shape:"circle",projection:"line",length:l.length??Math.max(.1,Math.min(500,l.outer)),decorative:true};
+ if(kind==="wall")return {...l,shape:"cone",coneAngle:180,projection:"wall",length:undefined};
+ return {...l,shape:kind==="cone"?"cone":"circle",projection:undefined,length:undefined};
+}
+export function lineLightOrigin(center:LightPoint,direction:number,halfLength:number,p:LightPoint):LightPoint{
+ const angle=direction*Math.PI/180,axis={x:Math.sin(angle),y:-Math.cos(angle)};
+ const t=Math.max(-halfLength,Math.min(halfLength,(p.x-center.x)*axis.x+(p.y-center.y)*axis.y));
+ return {x:center.x+axis.x*t,y:center.y+axis.y*t};
 }

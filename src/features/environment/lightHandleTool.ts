@@ -1,9 +1,10 @@
-import OBR,{buildShape,type Item} from "@owlbear-rodeo/sdk";
+import OBR,{buildShape,buildCurve,type Item} from "@owlbear-rodeo/sdk";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
 import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {unitToPixels} from "../range/services/rangeUnits";
-import {lightEditKey,lightHandles,editLightHandle,type LightEditSnapshot,type LightHandle} from "./lightHandleModel";
+import {lightFxSettings} from "./lightFxModel";
+import {lightEditKey,lightHandles,editLightHandle,lightGuidePoints,type LightEditSnapshot,type LightHandle} from "./lightHandleModel";
 import {planLightSwitches,hitLightSwitch} from "./lightSwitchModel";
 import {createLightPreviewWriter} from "./lightPreview";
 import {isSupportedLightShape,writeLights} from "./lightSceneService";
@@ -31,6 +32,10 @@ export function createLightHandleTool(options:Options){
   const item=items.find(i=>i.id===itemId&&isSupportedTacticalTokenItem(i));return item?{source,position:item.position,rotation:item.rotation,grid}:null;
  };
  const shape=(point:{x:number;y:number},size:number,color:string,fill:number)=>buildShape().shapeType("CIRCLE").width(size).height(size).position(point).fillColor(color).fillOpacity(fill).strokeColor(color).strokeOpacity(.9).strokeWidth(2/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build();
+ const guide=(s:LightEditSnapshot,radius:number,color:string)=>{
+  const points=lightGuidePoints(s,radius).map(p=>({x:p.x-s.position.x,y:p.y-s.position.y}));
+  return buildCurve().position(s.position).points(points).closed(true).tension(0).fillOpacity(0).strokeColor(color).strokeOpacity(.9).strokeWidth(2/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build();
+ };
  const refresh=()=>{
   if(!active)return;dirty=true;if(queued)return;queued=true;
   void enqueue(async()=>{
@@ -45,9 +50,10 @@ export function createLightHandleTool(options:Options){
      const handles=lightHandles(next),bright=unitToPixels(next.source.bright,next.source.unit,next.grid),outer=unitToPixels(next.source.outer,next.source.unit,next.grid);
      const items:Item[]=[];
      if(handles.length){
-      if(outer)items.push(shape(next.position,outer*2,"#e8a24d",0));
-      if(bright)items.push(shape(next.position,bright*2,"#ffe4a8",0));
-      for(const h of handles)items.push(shape(h.point,12/scale,h.kind==="move"?"#ffffff":h.kind==="bright"?"#ffe4a8":h.kind==="outer"?"#e8a24d":"#3994d8",1));
+      if(outer)items.push(guide(next,outer,"#e8a24d"));
+      if(bright)items.push(guide(next,bright,"#ffe4a8"));
+      if(outer&&next.source.fx?.enabled)items.push(guide(next,outer*lightFxSettings(next.source.fx,next.source.color).radius/100,"#cda1ff"));
+      for(const h of handles)items.push(shape(h.point,12/scale,h.kind==="move"?"#ffffff":h.kind==="bright"?"#ffe4a8":h.kind==="outer"?"#e8a24d":h.kind==="fx"?"#cda1ff":h.kind==="length"?"#5eead4":"#3994d8",1));
      }
      if(items.length)await OBR.scene.local.addItems(items);
     }

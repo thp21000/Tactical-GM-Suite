@@ -13,11 +13,13 @@ export function EditorActions({busy,onSave,onCancel}:{busy:boolean;onSave:()=>vo
  const {t}=useI18n();
  return <div className="env-editor-actions"><button type="button" disabled={busy} onClick={onCancel}><ArrowLeft size={15}/>{t("environment.editor.back")}</button><button type="button" className="env-primary" disabled={busy} onClick={onSave}><Save size={15}/>{t("environment.editor.save")}</button></div>;
 }
-export function AngleDiagram({angle=360,offset=0,ratio=1,color="currentColor",fxRatio,fxColor="#f4a8ff"}:{angle?:number;offset?:number;ratio?:number;color?:string;fxRatio?:number;fxColor?:string}){
+export function AngleDiagram({angle=360,offset=0,ratio=1,color="currentColor",fxRatio,fxColor="#f4a8ff",lineRatio}:{angle?:number;offset?:number;ratio?:number;color?:string;fxRatio?:number;fxColor?:string;lineRatio?:number}){
  const a=Number.isFinite(angle)?Math.max(0,Math.min(360,angle)):360;
  const o=Number.isFinite(offset)?offset:0;
  const r=Number.isFinite(ratio)?Math.max(0,Math.min(1,ratio)):0;
  const fx=typeof fxRatio==="number"&&Number.isFinite(fxRatio)?Math.max(0,Math.min(1,fxRatio)):0;
+ const line=typeof lineRatio==="number"&&Number.isFinite(lineRatio)&&lineRatio>0?Math.min(500,lineRatio):0;
+ if(line){const radius=50/(1+line/2),half=radius*line/2;const capsule=(d:number)=>({x:60-d,y:60-half-d,width:2*d,height:2*(half+d),rx:d});return <svg className="env-angle-diagram" viewBox="0 0 120 120" aria-hidden="true"><g transform={"rotate("+o+" 60 60)"}><rect {...capsule(radius)} fill={color} fillOpacity=".15" stroke={color}/>{r>0&&<rect {...capsule(radius*r)} fill={color} fillOpacity=".3"/>}{fx>0&&<rect {...capsule(radius*fx)} fill="none" stroke={fxColor} strokeDasharray="3 3" strokeWidth="2"/>}<line x1="60" y1={60-half} x2="60" y2={60+half} stroke={color} strokeWidth="3" strokeLinecap="round"/></g></svg>;}
  const sector=(radius:number)=>{
   const point=(v:number)=>[60+radius*Math.sin(v*Math.PI/180),60-radius*Math.cos(v*Math.PI/180)];
   const [x1,y1]=point(o-a/2),[x2,y2]=point(o+a/2);
