@@ -5370,5 +5370,21 @@
   "environment.lights.line": "Linear light / neon",
   "environment.lights.length": "Tube length",
   "environment.lights.wallHelp": "Aim the half-light toward the room. It illuminates only the forward side and is compatible with native vision, subject to its other limits.",
-  "environment.lights.lineHelp": "Tube centered on the anchor, with adjustable length and direction. Range is measured from the line. Decorative rendering only for now: does not reveal fog."
+  "environment.lights.lineHelp": "Tube centered on the anchor, with adjustable length and direction. Range is measured from the line. Decorative rendering only for now: does not reveal fog.",
+  "environment.lights.rotatingBeam": "Rotating lighthouse",
+  "environment.lights.searchBeam": "Searchlight",
+  "environment.lights.beamMovement": "Beam movement",
+  "environment.lights.rotatingBeamHelp": "The beam rotates continuously around its anchor. Direction sets its starting angle.",
+  "environment.lights.searchBeamHelp": "The beam extends from its anchor to a moving spot. Choose its movement and sweep arc.",
+  "environment.lights.beamMode": "Sweep type",
+  "environment.lights.beamMode.rotate": "Continuous rotation",
+  "environment.lights.beamMode.sweep": "Back and forth",
+  "environment.lights.beamMode.wander": "Irregular sweep",
+  "environment.lights.beamSpeed": "Angular speed",
+  "environment.lights.beamReverse": "Reverse direction",
+  "environment.lights.beamArc": "Sweep arc",
+  "environment.lights.beamSpot": "Spot radius",
+  "environment.lights.beamReach": "Spot distance",
+  "environment.lights.beamSpotHelp": "Radius and distance are percentages of total range. The spot stays within that range. Guides show the starting direction.",
+  "environment.lights.beamDecorative": "Decorative rendering only: the moving beam and spot do not reveal fog. Reduced motion freezes movement."
 }

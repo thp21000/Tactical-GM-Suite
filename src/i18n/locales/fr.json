@@ -5370,5 +5370,21 @@
   "environment.lights.line": "Éclairage linéaire / néon",
   "environment.lights.length": "Longueur du tube",
   "environment.lights.wallHelp": "Orientez la demi-lumière vers la pièce. La source éclaire uniquement vers l’avant et reste compatible avec la vision native, sous réserve de ses autres limites.",
-  "environment.lights.lineHelp": "Tube centré sur l’ancrage, orientable et réglable en longueur. La portée est mesurée depuis la ligne. Rendu décoratif uniquement pour le moment : ne révèle pas le brouillard."
+  "environment.lights.lineHelp": "Tube centré sur l’ancrage, orientable et réglable en longueur. La portée est mesurée depuis la ligne. Rendu décoratif uniquement pour le moment : ne révèle pas le brouillard.",
+  "environment.lights.rotatingBeam": "Phare rotatif",
+  "environment.lights.searchBeam": "Projecteur de recherche",
+  "environment.lights.beamMovement": "Mouvement du faisceau",
+  "environment.lights.rotatingBeamHelp": "Le faisceau tourne en continu autour de son ancrage. L’orientation définit son angle initial.",
+  "environment.lights.searchBeamHelp": "Le faisceau part de son ancrage et accompagne un spot mobile. Choisissez son mouvement et son arc de recherche.",
+  "environment.lights.beamMode": "Type de balayage",
+  "environment.lights.beamMode.rotate": "Rotation continue",
+  "environment.lights.beamMode.sweep": "Va-et-vient",
+  "environment.lights.beamMode.wander": "Balayage irrégulier",
+  "environment.lights.beamSpeed": "Vitesse angulaire",
+  "environment.lights.beamReverse": "Inverser le sens",
+  "environment.lights.beamArc": "Arc de balayage",
+  "environment.lights.beamSpot": "Rayon du spot",
+  "environment.lights.beamReach": "Distance du spot",
+  "environment.lights.beamSpotHelp": "Rayon et distance en pourcentage de la portée totale. Le spot reste dans cette portée. Les guides montrent l’orientation initiale.",
+  "environment.lights.beamDecorative": "Rendu décoratif uniquement : le faisceau mobile et son spot ne révèlent pas le brouillard. En mode animations réduites, le mouvement est figé."
 }

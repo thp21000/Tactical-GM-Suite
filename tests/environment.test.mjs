@@ -4858,3 +4858,40 @@ test("linear source has bounded capsule geometry, adjustable handles and no nati
  assert.equal(normal.projection,undefined);assert.equal(normal.length,undefined);
  assert.deepEqual(parseLight(normal),normal);
 });
+
+import {beamOffset,beamSpot,defaultBeamMotion,parseBeamMotion} from "../src/features/environment/lightBeamMotion.ts";
+test("rotating and search beams have bounded motion, one visual field and no fog contribution",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("beam","Beam",{kind:"fixed",x:0,y:0});
+ const lighthouse=parseLight(setLightProjection(base,"rotatingBeam"));
+ const search=parseLight(setLightProjection(base,"searchBeam"));
+ assert.equal(lighthouse.decorative,true);assert.equal(search.decorative,true);
+ assert.equal(lighthouse.shape,"cone");assert.equal(search.beamMotion.mode,"sweep");
+ assert.equal(parseLight({...search,decorative:undefined}),null);
+ assert.equal(parseLight({...search,anchor:{kind:"shape",itemId:"x"}}),null);
+ assert.equal(parseLight({...search,beamMotion:{...search.beamMotion,speed:91}}),null);
+ assert.equal(parseBeamMotion({...defaultBeamMotion("rotatingBeam"),mode:"sweep"},"rotatingBeam"),null);
+ assert.equal(beamOffset(lighthouse.beamMotion,1),24);
+ assert.equal(beamOffset({...lighthouse.beamMotion,reverse:true},1),336);
+ assert.equal(beamOffset(search.beamMotion,100,true),0);
+ for(const mode of ["sweep","wander"]){
+  const m={...search.beamMotion,mode};
+  for(let i=0;i<1000;i++)assert.ok(Math.abs(beamOffset(m,i/10))<=m.arc/2+1e-8);
+ }
+ const spot=beamSpot(100,{...search.beamMotion,reach:95,spot:35});
+ assert.equal(spot.radius,35);assert.equal(spot.distance,65);
+ const frame=resolveLights({v:1,lights:[lighthouse,search]},[],grid,[]);
+ assert.equal(frame.sources.length,2);
+ assert.equal(artificialLightAt(frame.sources,{x:0,y:-100}),"dark");
+ assert.deepEqual(planNativeEmitters({v:1,lights:[lighthouse,search]},[],grid),[]);
+ const shader=lightShader(frame.sources);
+ assert.match(shader.functions,/movingBeamAxis\(la0.xy,lbm0,time\)/);
+ assert.match(shader.functions,/strength=max\(strength\*0.42\*shaftEnd,spot\*shadow\)/);
+ assert.match(shader.functions,/spotDistance=min\(outer\*lbs1.y,outer-spotRadius\)/);
+ assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lbm0").value.x,0);
+ assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lbm1").value.x,1);
+ assert.equal(lightUniformValues([{...frame.sources[0],motionFrozen:true}]).find(u=>u.name==="lbm0").value.y,0);
+ assert.doesNotMatch(protectedLightingShader(emptyZones(),frame.sources),/scene\.eval|uniform shader/);
+ const plain=applyLightPreset(search,"torch");
+ assert.equal(plain.projection,undefined);assert.equal(plain.beamMotion,undefined);
+ assert.deepEqual(parseLight(plain),plain);
+});

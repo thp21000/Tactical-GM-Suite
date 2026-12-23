@@ -1,3 +1,4 @@
+import {movingProjection,BEAM_MOTION_SHADER,BEAM_MODES} from "./lightBeamMotion.ts";
 import {lightFxSettings} from "./lightFxModel.ts";
 import {LIGHT_FX_SHADER} from "./lightFxShader.ts";
 import {lightAnimationCode} from "./lightAnimationPresets.ts";
@@ -10,8 +11,8 @@ const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
 const wallTest=(w:LightWall)=>{const args=vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0");return "  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0){if(!leftBlocked)leftBlocked=rayWall(origin+side,p,"+args+");if(!rightBlocked)rightBlocked=rayWall(origin-side,p,"+args+");}";};
 export function lightShader(sources:ResolvedLight[]){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
- const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(l.fx?.enabled?" uniform vec3 lfa"+i+"; uniform vec3 lfb"+i+"; uniform vec3 lfc"+i+";":"")).join("\n");
- const functions=`${LIGHT_FALLOFF_SHADER}${FLAME_FIELD_SHADER}${sources.some(l=>l.fx?.enabled)?LIGHT_FX_SHADER:""}\nvec2 lineLightOrigin(vec2 center,vec2 axis,float halfLength,vec2 p){return center+axis*clamp(dot(p-center,axis),-halfLength,halfLength);}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
+ const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(movingProjection(l.projection)?" uniform vec3 lbm"+i+";":"")+(l.projection==="searchBeam"?" uniform vec2 lbs"+i+";":"")+(l.fx?.enabled?" uniform vec3 lfa"+i+"; uniform vec3 lfb"+i+"; uniform vec3 lfc"+i+";":"")).join("\n");
+ const functions=`${LIGHT_FALLOFF_SHADER}${FLAME_FIELD_SHADER}${sources.some(l=>movingProjection(l.projection))?BEAM_MOTION_SHADER:""}${sources.some(l=>l.fx?.enabled)?LIGHT_FX_SHADER:""}\nvec2 lineLightOrigin(vec2 center,vec2 axis,float halfLength,vec2 p){return center+axis*clamp(dot(p-center,axis),-halfLength,halfLength);}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  vec2 r=target-source; vec2 s=b-a; vec2 q=a-source;
  if(one>0.5 && cross2(s,source-a)<=0.0) return false;
@@ -29,14 +30,19 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  float flickerRadius=animated.y;
  float outer=lr${i}*flickerRadius; float bright=lp${i}.z*flickerRadius;
  if(d>outer) return 0.0;
- float cone=centerDistance>0.00001?coneFalloff(dot(delta/centerDistance,la${i}.xy),la${i}.z):1.0;
- if(cone<=0.0)return 0.0;
+ vec2 axis=${movingProjection(l.projection)?`movingBeamAxis(la${i}.xy,lbm${i},time)`:`la${i}.xy`};
+ float cone=centerDistance>0.00001?coneFalloff(dot(delta/centerDistance,axis),la${i}.z):1.0;
+ ${l.projection==="searchBeam"?`float spotRadius=max(0.00001,outer*lbs${i}.x);
+ float spotDistance=min(outer*lbs${i}.y,outer-spotRadius);
+ float spot=1.0-smoothstep(spotRadius*0.30,spotRadius,length(delta-axis*spotDistance));
+ if(cone<=0.0&&spot<=0.0)return 0.0;`:"if(cone<=0.0)return 0.0;"}
  float soft=clamp(lv${i}.x,0.0,1.0);
  vec2 side=centerDistance>0.00001?vec2(-delta.y,delta.x)/centerDistance*min(centerDistance*0.15,lr${i}*0.035*soft):vec2(0.0);
  bool leftBlocked=false;bool rightBlocked=false;
 ${l.segments.map(wallTest).join("\n")}
  float shadow=1.0-0.30*soft*((leftBlocked?1.0:0.0)+(rightBlocked?1.0:0.0));
  float strength=lightFalloff(d,bright,outer,lv${i}.y)*cone*shadow;
+ ${l.projection==="searchBeam"?`// A single field: the ground spot and beam are unioned, not added.\n float shaftEnd=1.0-smoothstep(spotDistance,spotDistance+spotRadius,d);\n strength=max(strength*0.42*shaftEnd,spot*shadow);`:""}
  float motion=animated.x;
  return clamp(strength*li${i}*motion${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
 }`).join("\n");
@@ -57,7 +63,7 @@ export function lightUniformValues(sources:ResolvedLight[]){
    {name:"lc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}},{name:"li"+i,value:l.intensity/100},
    {name:"la"+i,value:{x:Math.sin(r),y:-Math.cos(r),z:l.shape==="cone"?Math.cos(l.coneAngle*Math.PI/360):-2}},{name:"lt"+i,value:lightAnimationCode(l.animation)},
    {name:"lm"+i,value:{x:(l.animationStrength??100)/100,y:l.animationSpeed??1}},{name:"lv"+i,value:{x:(l.shadowSoftness??45)/100,y:(l.diffusion??50)/100,z:lightPhase(l.id)}},
-   ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}}]:[]),...(l.lineHalfLength!==undefined?[{name:"ll"+i,value:l.lineHalfLength}]:[]),...fxUniforms(l,i)];
+   ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}}]:[]),...(l.lineHalfLength!==undefined?[{name:"ll"+i,value:l.lineHalfLength}]:[]),...beamUniforms(l,i),...fxUniforms(l,i)];
  });
 }
 
@@ -73,4 +79,10 @@ function fxUniforms(l:ResolvedLight,i:number){
  if(!l.fx?.enabled)return [];
  const s=lightFxSettings(l.fx,l.color),rgb=Number.parseInt(s.color.slice(1),16);
  return [{name:"lfa"+i,value:{x:s.family,y:s.density/100,z:s.size/100}},{name:"lfb"+i,value:{x:s.radius/100,y:s.speed/100*s.flow,z:s.intensity/100}},{name:"lfc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}}];
+}
+
+function beamUniforms(l:ResolvedLight,i:number){
+ if(!movingProjection(l.projection)||!l.beamMotion)return [];
+ const m=l.beamMotion;
+ return [{name:"lbm"+i,value:{x:BEAM_MODES.indexOf(m.mode),y:l.motionFrozen?0:m.speed*Math.PI/180*(m.reverse?-1:1),z:m.arc*Math.PI/360}},...(l.projection==="searchBeam"?[{name:"lbs"+i,value:{x:m.spot/100,y:m.reach/100}}]:[])];
 }

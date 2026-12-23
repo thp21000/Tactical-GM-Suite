@@ -13,7 +13,7 @@ export function planNativeEmitters(state:LightScene,carriers:readonly EmitterCar
  if(!validDpi(grid.dpi))return [];
  const byId=new Map(carriers.map(c=>[c.id,c])),out:NativeEmitterPlan[]=[];
  for(const light of state.lights){
-  if(!light.enabled||light.intensity<=0||light.decorative||light.projection==="line"||!light.walls||light.zoneId||light.anchor.kind==="shape")continue;
+  if(!light.enabled||light.intensity<=0||light.decorative||(light.projection==="line"||light.projection==="rotatingBeam"||light.projection==="searchBeam")||!light.walls||light.zoneId||light.anchor.kind==="shape")continue;
   const carrier=light.anchor.kind==="token"?byId.get(light.anchor.itemId):undefined;
   if(light.anchor.kind==="token"&&(!carrier||!carrier.visible))continue;
   const position=light.anchor.kind==="fixed"?{x:light.anchor.x,y:light.anchor.y}:carrier?.position;

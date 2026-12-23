@@ -1,6 +1,7 @@
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EditorTabs,EditorGroup,EditorActions,AngleDiagram} from "./EnvironmentEditorUi";
 import {readPreferences} from "../../core/storage/preferences";
+import {BEAM_MODES,movingProjection,type BeamMotion} from "./lightBeamMotion";
 import {LIGHT_FX_KINDS,LIGHT_FX_PRESETS,lightFxSettings,recommendedLightFx,type LightFx} from "./lightFxModel";
 import {LIGHT_ANIMATIONS,animationPreset} from "./lightAnimationPresets";
 import {applyRuleLightPreset,ruleLightPresets,localizedLightPreset} from "./lightRulePresets";
@@ -16,7 +17,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,type LightScene,type LightSource,type LightPreset} from "./lightModel";
+import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,type LightScene,type LightSource,type LightPreset,type LightProjection} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
 const LIGHT_EDITOR_TABS=["general","beam","appearance","lightFx","rules"] as const;
@@ -125,10 +126,17 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <div className="env-diagram-card"><AngleDiagram lineRatio={draft.projection==="line"?(draft.length??0)/Math.max(.1,draft.outer):undefined} angle={draft.shape==="circle"?360:draft.coneAngle} offset={draft.direction} ratio={draft.outer>0?draft.bright/draft.outer:0} color={draft.color} fxRatio={draft.fx?.enabled?lightFxSettings(draft.fx,draft.color).radius/100:undefined} fxColor={draft.fx?lightFxSettings(draft.fx,draft.color).color:undefined}/><div><strong>{tr(draft.projection??draft.shape)}</strong><small>{tr("bright")} : {Number.isFinite(draft.bright)?draft.bright:"—"} {tr(draft.unit)}</small><small>{tr("outer")} : {Number.isFinite(draft.outer)?draft.outer:"—"} {tr(draft.unit)}</small><small>{t("environment.editor.diagram")}</small></div></div>
      <label>{tr("unit")} <select value={draft.unit} onChange={e=>patch({unit:e.target.value as LightSource["unit"]})}>{(["grid","feet","meters"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
      <div className="env-field-pair">{numeric("bright",0,500,.5)}{numeric("outer",.1,500,.5)}</div>
-     <label>{tr("shape")} <select value={draft.projection??draft.shape} onChange={e=>setDraft(old=>old?setLightProjection(old,e.target.value as "circle"|"cone"|"wall"|"line"):null)}><option value="circle">{tr("circle")}</option><option value="cone">{tr("cone")}</option><option value="wall">{tr("wall")}</option><option value="line" disabled={draft.anchor.kind==="shape"}>{tr("line")}</option></select></label>
+     <label>{tr("shape")} <select value={draft.projection??draft.shape} onChange={e=>setDraft(old=>old?setLightProjection(old,e.target.value as "circle"|"cone"|LightProjection):null)}><option value="circle">{tr("circle")}</option><option value="cone">{tr("cone")}</option><option value="wall">{tr("wall")}</option><option value="line" disabled={draft.anchor.kind==="shape"}>{tr("line")}</option><option value="rotatingBeam" disabled={draft.anchor.kind==="shape"}>{tr("rotatingBeam")}</option><option value="searchBeam" disabled={draft.anchor.kind==="shape"}>{tr("searchBeam")}</option></select></label>
      {draft.projection==="wall"&&<small>{tr("wallHelp")}</small>}
      {draft.projection==="line"&&<><small>{tr("lineHelp")}</small><label>{tr("length")} ({tr(draft.unit)}) <input type="number" min={.1} max={500} step={.1} value={draft.length??draft.outer} onChange={e=>patch({length:e.target.valueAsNumber})}/></label>{numeric("direction",0,360)}</>}
      {draft.shape==="cone"&&<>{numeric("direction",0,360)}{draft.projection!=="wall"&&numeric("coneAngle",5,180)}</>}
+     {movingProjection(draft.projection)&&draft.beamMotion&&(()=>{const m=draft.beamMotion,change=(p:Partial<BeamMotion>)=>patch({beamMotion:{...m,...p}});return <div className="env-item"><strong>{tr("beamMovement")}</strong><small>{tr(draft.projection==="rotatingBeam"?"rotatingBeamHelp":"searchBeamHelp")}</small>
+      {draft.projection==="searchBeam"&&<label>{tr("beamMode")} <select value={m.mode} onChange={e=>change({mode:e.target.value as BeamMotion["mode"]})}>{BEAM_MODES.map(x=><option key={x} value={x}>{tr("beamMode."+x)}</option>)}</select></label>}
+      <label>{tr("beamSpeed")} · {m.speed}°/s<input type="range" min={1} max={90} step={1} value={m.speed} onChange={e=>change({speed:e.target.valueAsNumber})}/></label>
+      <label><input type="checkbox" checked={m.reverse} onChange={e=>change({reverse:e.target.checked})}/>{tr("beamReverse")}</label>
+      {m.mode!=="rotate"&&<label>{tr("beamArc")} · {m.arc}°<input type="range" min={10} max={360} step={5} value={m.arc} onChange={e=>change({arc:e.target.valueAsNumber})}/></label>}
+      {draft.projection==="searchBeam"&&<><label>{tr("beamSpot")} · {m.spot}%<input type="range" min={3} max={35} step={1} value={m.spot} onChange={e=>change({spot:e.target.valueAsNumber})}/></label><label>{tr("beamReach")} · {m.reach}%<input type="range" min={20} max={95} step={1} value={m.reach} onChange={e=>change({reach:e.target.valueAsNumber})}/></label><small>{tr("beamSpotHelp")}</small></>}
+      <small>{tr("beamDecorative")}</small></div>;})()}
      </EditorGroup>
      <EditorGroup show={editorTab==="appearance"}>
      <label>{tr("color")} <input type="color" value={draft.color} onChange={e=>patch({color:e.target.value})}/></label>
@@ -158,7 +166,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
       </>;})()}
      </EditorGroup>
      <EditorGroup show={editorTab==="rules"}>
-     <label><input type="checkbox" checked={draft.decorative===true} disabled={draft.projection==="line"} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>
+     <label><input type="checkbox" checked={draft.decorative===true} disabled={draft.projection==="line"||movingProjection(draft.projection)} onChange={e=>patch({decorative:e.target.checked?true:undefined})}/> {tr("decorative")}</label><small>{tr("decorativeHelp")}</small>
       <label>{tr("zoneLimit")}<select value={draft.zoneId??""} onChange={e=>patch({zoneId:e.target.value||undefined})}><option value="">{tr("wholeScene")}</option>{zones.zones.map(z=><option key={z.id} value={z.id}>{z.name}{z.enabled?"":" · "+t("environment.solar.off")}</option>)}{draft.zoneId&&!zones.zones.some(z=>z.id===draft.zoneId)&&<option value={draft.zoneId}>{tr("missingZone")}</option>}</select></label>
       <small>{tr("zoneHelp")}</small>
      <label><input type="checkbox" checked={draft.walls} onChange={e=>patch({walls:e.target.checked})}/> {tr("walls")}</label>
