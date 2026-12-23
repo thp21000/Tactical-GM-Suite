@@ -160,7 +160,7 @@ test("attached cone follows visible token rotation and ignores hidden or missing
  assert.equal(resolveLights(state,[{...carrier,visible:false}],grid,[]).sources.length,0);
  assert.equal(resolveLights(state,[],grid,[]).sources.length,0);
  assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lr0","lc0","li0","la0","lt0","lm0","lv0"]);
- assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:1,y:1});
+ assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:.85,y:1.15});
  assert.match(lightShader(frame.sources).functions,/float light0/);
 });
 test("native wall geometry stops rays, respects direction and fails closed at budget",()=>{
@@ -4745,4 +4745,39 @@ test("light diffusion stays inside the radius and softer shadows never bypass th
  assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lv0").value.x,.8);
  assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lv0").value.y,.7);
  assert.doesNotMatch(protectedLightingShader(emptyZones(),frame.sources),/scene\.eval|uniform shader/);
+});
+
+import {LIGHT_ANIMATIONS,animationPreset,lightAnimationCode} from "../src/features/environment/lightAnimationPresets.ts";
+import {localizedLightPreset} from "../src/features/environment/lightRulePresets.ts";
+test("animation library offers fifteen animated effects, stable shader codes and validated settings",()=>{
+ const source=newLight("x","Test",{kind:"fixed",x:0,y:0});
+ assert.equal(LIGHT_ANIMATIONS.length,16);
+ assert.equal(new Set(LIGHT_ANIMATIONS.map(lightAnimationCode)).size,16);
+ for(const mode of LIGHT_ANIMATIONS){
+  const next={...source,...animationPreset(mode)};
+  assert.deepEqual(parseLight(next),next);
+  const frame=resolveLights({v:1,lights:[next]},[],{dpi:100,rawScale:"5 ft"},[]);
+  assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lt0").value,lightAnimationCode(mode));
+  assert.match(lightShader(frame.sources).functions,/vec2 animationField/);
+  assert.match(lightShader(frame.sources).functions,/mix\(vec2\(1\.0\),clamp\(v/);
+ }
+ assert.equal(parseLight({...source,animation:"invalid"}),null);
+ assert.equal(parseLight({...source,animation:"steady"}).animation,"steady");
+});
+test("localized light presets use French metric game distances and keep existing sources unchanged",()=>{
+ const source=newLight("x","Test",{kind:"fixed",x:0,y:0});
+ for(const system of ["PF2E","DND5E"]){
+  const torch=localizedLightPreset(source,"torch",system,"fr");
+  assert.deepEqual([torch.unit,torch.bright,torch.outer],["meters",6,12]);
+  const lantern=localizedLightPreset(source,"lantern",system,"fr");
+  assert.deepEqual([lantern.unit,lantern.bright,lantern.outer],["meters",9,18]);
+  const bullseye=localizedLightPreset(source,"hooded",system,"fr");
+  assert.deepEqual([bullseye.unit,bullseye.bright,bullseye.outer,bullseye.shape],["meters",18,36,"cone"]);
+  assert.deepEqual([localizedLightPreset(source,"torch",system,"en").unit,localizedLightPreset(source,"torch",system,"en").outer],["feet",40]);
+ }
+ assert.deepEqual([applyRuleLightPreset(source,"DND5E","ruleCandle","fr").bright,applyRuleLightPreset(source,"DND5E","ruleCandle","fr").outer],[1.5,3]);
+ assert.equal(applyRuleLightPreset(source,"PF2E","ruleCandle","fr"),null);
+ assert.deepEqual([applyRuleLightPreset(source,"DND5E","ruleLamp","fr").bright,applyRuleLightPreset(source,"DND5E","ruleLamp","fr").outer],[4.5,13.5]);
+ assert.equal(source.unit,"grid");
+ assert.equal(localizedLightPreset(source,"reactor","GENERIC","fr").unit,"meters");
 });

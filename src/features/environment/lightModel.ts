@@ -9,7 +9,8 @@ export const MAX_LIGHTS=12,LIGHT_BYTES=5000,MAX_WALLS=2048,MAX_NEAR_WALLS=24,MAX
 export type LightPoint={x:number;y:number};
 export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:string}|{kind:"shape";itemId:string};
 export type LightUnit="grid"|"feet"|"meters";
-export type LightAnimation="steady"|"flicker"|"pulse"|"breathe";
+export type {LightAnimation} from "./lightAnimationPresets.ts";
+import {LIGHT_ANIMATIONS,type LightAnimation} from "./lightAnimationPresets.ts";
 export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;shadowSoftness?:number;diffusion?:number;zoneId?:string;day?:boolean;decorative?:true};
 export type LightScene={v:1;lights:LightSource[]};
 export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean;emitter?:ShapeEmitter};
@@ -26,7 +27,7 @@ const oneOf=<T extends string>(x:unknown,values:readonly T[]):x is T=>typeof x==
 const tenth=(x:number)=>Math.round(x*10)/10;
 const angle=(x:number)=>(x%360+360)%360;
 export function parseLight(x:unknown):LightSource|null{
- if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.enabled!=="boolean"||!record(x.anchor)||!oneOf(x.unit,["grid","feet","meters"] as const)||!num(x.bright,0,500)||!num(x.outer,0.1,500)||x.bright>x.outer||!oneOf(x.shape,["circle","cone"] as const)||!num(x.direction,0,360)||!num(x.coneAngle,5,180)||typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color)||!num(x.intensity,0,100)||!oneOf(x.animation,["steady","flicker","pulse","breathe"] as const)||typeof x.walls!=="boolean")return null;
+ if(!record(x)||!text(x.id,64)||!text(x.name,80)||typeof x.enabled!=="boolean"||!record(x.anchor)||!oneOf(x.unit,["grid","feet","meters"] as const)||!num(x.bright,0,500)||!num(x.outer,0.1,500)||x.bright>x.outer||!oneOf(x.shape,["circle","cone"] as const)||!num(x.direction,0,360)||!num(x.coneAngle,5,180)||typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color)||!num(x.intensity,0,100)||!oneOf(x.animation,LIGHT_ANIMATIONS)||typeof x.walls!=="boolean")return null;
  if(x.shadowSoftness!==undefined&&!num(x.shadowSoftness,0,100)||x.diffusion!==undefined&&!num(x.diffusion,0,100))return null;
  if(x.decorative!==undefined&&x.decorative!==true)return null;
  if(x.day!==undefined&&typeof x.day!=="boolean")return null;
@@ -46,124 +47,156 @@ export function parseLights(x:unknown):LightScene{
 export const LIGHT_PRESETS={
  torch:{bright:4,outer:8,color:"#ffad52",shape:"circle",animation:"flicker",coneAngle:60},
  lantern:{bright:6,outer:12,color:"#ffdb94",shape:"circle",animation:"steady",coneAngle:60},
- campfire:{bright:4,outer:8,color:"#ff8844",shape:"circle",animation:"flicker",coneAngle:60},
- magic:{bright:4,outer:8,color:"#a6ccff",shape:"circle",animation:"pulse",coneAngle:60},
+ campfire:{bright:4,outer:8,color:"#ff8844",shape:"circle",animation:"campfireFlicker",coneAngle:60},
+ magic:{bright:4,outer:8,color:"#a6ccff",shape:"circle",animation:"magicWave",coneAngle:60},
  beam:{bright:6,outer:12,color:"#f3f5ff",shape:"cone",animation:"steady",coneAngle:60},
- candle:{bright:1,outer:2,color:"#ffc27a",shape:"circle",animation:"flicker",coneAngle:60},
- hooded:{bright:12,outer:24,color:"#ffd59a",shape:"cone",animation:"flicker",coneAngle:53},
+ candle:{bright:1,outer:2,color:"#ffc27a",shape:"circle",animation:"candleFlicker",coneAngle:60},
+ hooded:{bright:12,outer:24,color:"#ffd59a",shape:"cone",animation:"steady",coneAngle:53},
  spotlight:{bright:18,outer:30,color:"#fff4dc",shape:"cone",animation:"steady",coneAngle:30},
  window:{bright:.5,outer:3,color:"#ffcf8a",shape:"circle",animation:"steady",coneAngle:60},
- glow:{bright:.5,outer:2,color:"#b48cff",shape:"circle",animation:"pulse",coneAngle:60},
- embers:{bright:.5,outer:2,color:"#ff6a2a",shape:"circle",animation:"breathe",coneAngle:60},
+ glow:{bright:.5,outer:2,color:"#b48cff",shape:"circle",animation:"bioluminescence",coneAngle:60},
+ embers:{bright:.5,outer:2,color:"#ff6a2a",shape:"circle",animation:"embersGlow",coneAngle:60},
  flashlight:{bright:8,outer:18,color:"#e5efff",shape:"cone",animation:"steady",coneAngle:38},
  streetLamp:{bright:5,outer:10,color:"#ffe1aa",shape:"circle",animation:"steady",coneAngle:60},
- neon:{bright:1.5,outer:5,color:"#ec65ff",shape:"circle",animation:"steady",coneAngle:60},
- emergency:{bright:3,outer:7,color:"#ff5145",shape:"circle",animation:"pulse",coneAngle:60},
- reactor:{bright:5,outer:12,color:"#70eaff",shape:"circle",animation:"breathe",coneAngle:60}
+ neon:{bright:1.5,outer:5,color:"#ec65ff",shape:"circle",animation:"unstableNeon",coneAngle:60},
+ emergency:{bright:3,outer:7,color:"#ff5145",shape:"circle",animation:"emergencyPulse",coneAngle:60},
+ reactor:{bright:5,outer:12,color:"#70eaff",shape:"circle",animation:"reactorPulse",coneAngle:60}
 } as const;
 export type LightPreset=keyof typeof LIGHT_PRESETS;
 // Artistic values, not photometric measurements. Rule presets override ranges separately.
-export const LIGHT_VISUAL_PRESETS:Record<LightPreset,Pick<LightSource,"intensity"|"animationStrength"|"animationSpeed"|"day">>={
+export const LIGHT_VISUAL_PRESETS:Record<LightPreset,Pick<LightSource,"intensity"|"animationStrength"|"animationSpeed"|"day"|"shadowSoftness"|"diffusion">>={
   "torch": {
-    "intensity": 92,
-    "animationStrength": 65,
+    "intensity": 95,
+    "animationStrength": 85,
     "animationSpeed": 1.15,
-    "day": false
+    "day": false,
+    "shadowSoftness": 55,
+    "diffusion": 55
   },
   "lantern": {
     "intensity": 90,
     "animationStrength": 0,
     "animationSpeed": 1,
-    "day": false
+    "day": false,
+    "shadowSoftness": 45,
+    "diffusion": 65
   },
   "campfire": {
     "intensity": 100,
-    "animationStrength": 80,
+    "animationStrength": 90,
     "animationSpeed": 1.1,
-    "day": true
+    "day": true,
+    "shadowSoftness": 80,
+    "diffusion": 70
   },
   "magic": {
-    "intensity": 92,
-    "animationStrength": 35,
-    "animationSpeed": 0.65,
-    "day": true
+    "intensity": 95,
+    "animationStrength": 85,
+    "animationSpeed": 0.8,
+    "day": true,
+    "shadowSoftness": 65,
+    "diffusion": 65
   },
   "beam": {
     "intensity": 100,
     "animationStrength": 0,
     "animationSpeed": 1,
-    "day": true
+    "day": true,
+    "shadowSoftness": 15,
+    "diffusion": 35
   },
   "candle": {
-    "intensity": 75,
-    "animationStrength": 60,
-    "animationSpeed": 1.1,
-    "day": false
+    "intensity": 78,
+    "animationStrength": 80,
+    "animationSpeed": 1,
+    "day": false,
+    "shadowSoftness": 65,
+    "diffusion": 40
   },
   "hooded": {
     "intensity": 94,
-    "animationStrength": 20,
-    "animationSpeed": 0.85,
-    "day": false
+    "animationStrength": 0,
+    "animationSpeed": 1,
+    "day": false,
+    "shadowSoftness": 25,
+    "diffusion": 55
   },
   "spotlight": {
     "intensity": 100,
     "animationStrength": 0,
     "animationSpeed": 1,
-    "day": true
+    "day": true,
+    "shadowSoftness": 20,
+    "diffusion": 45
   },
   "window": {
-    "intensity": 82,
+    "intensity": 85,
     "animationStrength": 0,
     "animationSpeed": 1,
-    "day": true
+    "day": true,
+    "shadowSoftness": 70,
+    "diffusion": 75
   },
   "glow": {
-    "intensity": 88,
-    "animationStrength": 40,
+    "intensity": 90,
+    "animationStrength": 85,
     "animationSpeed": 0.65,
-    "day": true
+    "day": true,
+    "shadowSoftness": 75,
+    "diffusion": 65
   },
   "embers": {
-    "intensity": 70,
-    "animationStrength": 50,
-    "animationSpeed": 0.6,
-    "day": false
+    "intensity": 75,
+    "animationStrength": 80,
+    "animationSpeed": 0.55,
+    "day": false,
+    "shadowSoftness": 70,
+    "diffusion": 35
   },
   "flashlight": {
     "intensity": 100,
     "animationStrength": 0,
     "animationSpeed": 1,
-    "day": true
+    "day": true,
+    "shadowSoftness": 15,
+    "diffusion": 40
   },
   "streetLamp": {
-    "intensity": 88,
+    "intensity": 90,
     "animationStrength": 0,
     "animationSpeed": 1,
-    "day": true
+    "day": true,
+    "shadowSoftness": 55,
+    "diffusion": 70
   },
   "neon": {
-    "intensity": 85,
-    "animationStrength": 0,
-    "animationSpeed": 1,
-    "day": true
+    "intensity": 90,
+    "animationStrength": 85,
+    "animationSpeed": 0.9,
+    "day": true,
+    "shadowSoftness": 60,
+    "diffusion": 55
   },
   "emergency": {
-    "intensity": 80,
-    "animationStrength": 45,
-    "animationSpeed": 0.5,
-    "day": true
+    "intensity": 90,
+    "animationStrength": 95,
+    "animationSpeed": 0.8,
+    "day": true,
+    "shadowSoftness": 35,
+    "diffusion": 55
   },
   "reactor": {
-    "intensity": 95,
-    "animationStrength": 35,
-    "animationSpeed": 0.6,
-    "day": true
+    "intensity": 98,
+    "animationStrength": 90,
+    "animationSpeed": 0.75,
+    "day": true,
+    "shadowSoftness": 65,
+    "diffusion": 70
   }
 };
 export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{return {...source,...LIGHT_PRESETS[preset],...LIGHT_VISUAL_PRESETS[preset],unit:"grid"};}
 export function newLight(id:string,name:string,anchor:LightAnchor):LightSource{
- return {id,name,anchor,enabled:true,unit:"grid",...LIGHT_PRESETS.torch,direction:0,intensity:85,walls:true};
+ return {id,name,anchor,enabled:true,unit:"grid",...LIGHT_PRESETS.torch,direction:0,...LIGHT_VISUAL_PRESETS.torch,walls:true};
 }
 export function appendLight(state:LightScene,source:LightSource):LightScene|null{
  const parsed=parseLight(source);if(!parsed||state.lights.length>=MAX_LIGHTS||state.lights.some(l=>l.id===parsed.id))return null;

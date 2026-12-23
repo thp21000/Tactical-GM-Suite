@@ -41,6 +41,28 @@ float flameNoise(float x){
  return mix(flameHash(i),flameHash(i+1.0),u);
 }
 float flameMotion(float clock,float phase){
- return 0.55*flameNoise(clock*2.7+phase)+0.30*flameNoise(clock*6.3+phase*1.71)+0.15*flameNoise(clock*13.1+phase*2.37);
+ return 0.55*flameNoise(clock*2.0+phase)+0.30*flameNoise(clock*3.1+phase*1.71)+0.15*flameNoise(clock*4.1+phase*2.37);
+}
+// x: intensity, y: radius. All modes stay within the configured maximum.
+vec2 animationField(float mode,float clock,float phase,float amount){
+ float t=clock+phase; float wave=0.5+0.5*sin(t*1.5); float noise=flameMotion(clock,phase);
+ vec2 v=vec2(1.0);
+ if(mode<0.5)return v;
+ if(mode<1.5)v=vec2(0.35+0.65*noise,0.72+0.28*noise);
+ else if(mode<2.5)v=vec2(0.20+0.80*wave,0.80+0.20*wave);
+ else if(mode<3.5){float b=0.5+0.5*sin(t*0.95);v=vec2(0.42+0.58*b,0.50+0.50*b);}
+ else if(mode<4.5){float b=flameNoise(clock*1.7+phase);v=vec2(0.42+0.58*b,0.76+0.24*b);}
+ else if(mode<5.5){float b=clamp(noise*1.3,0.0,1.0);v=vec2(0.28+0.72*b,0.66+0.34*b);}
+ else if(mode<6.5){float b=flameNoise(clock*0.7+phase);v=vec2(0.18+0.82*b,0.70+0.30*b);}
+ else if(mode<7.5){float b=flameNoise(clock*1.3+phase)*noise;v=vec2(0.12+0.88*b,0.55+0.45*b);}
+ else if(mode<8.5){float b=0.5+0.5*sin(t*1.15+sin(t*0.42));v=vec2(0.30+0.70*b,0.68+0.32*b);}
+ else if(mode<9.5){float b=fract(t*0.34);float h=max(1.0-smoothstep(0.0,0.16,abs(b-0.18)),0.75*(1.0-smoothstep(0.0,0.13,abs(b-0.42))));v=vec2(0.25+0.75*h,0.78+0.22*h);}
+ else if(mode<10.5){float b=pow(0.5+0.5*sin(t*0.8),4.0);v=vec2(0.18+0.82*b,0.60+0.40*b);}
+ else if(mode<11.5){float b=smoothstep(0.18,0.82,flameNoise(clock*1.1+phase));v=vec2(0.25+0.75*b,1.0);}
+ else if(mode<12.5){float b=smoothstep(0.25,0.75,0.5+0.5*sin(t*2.0));v=vec2(0.18+0.82*b,0.85+0.15*b);}
+ else if(mode<13.5){float b=0.5+0.5*sin(t*1.0);v=vec2(0.32+0.68*b,0.62+0.38*b);}
+ else if(mode<14.5){float b=0.5+0.5*sin(t*0.55+sin(t*0.27));v=vec2(0.20+0.80*b,0.74+0.26*b);}
+ else {float b=pow(0.5+0.5*sin(t*0.70),3.0);v=vec2(0.16+0.84*b,0.80+0.20*b);}
+ return mix(vec2(1.0),clamp(v,vec2(0.0),vec2(1.0)),clamp(amount,0.0,1.0));
 }
 `;

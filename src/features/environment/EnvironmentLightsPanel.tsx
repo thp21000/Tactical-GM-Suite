@@ -1,6 +1,8 @@
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EditorTabs,EditorGroup,EditorActions,AngleDiagram} from "./EnvironmentEditorUi";
-import {applyRuleLightPreset,ruleLightPresets} from "./lightRulePresets";
+import {readPreferences} from "../../core/storage/preferences";
+import {LIGHT_ANIMATIONS,animationPreset} from "./lightAnimationPresets";
+import {applyRuleLightPreset,ruleLightPresets,localizedLightPreset} from "./lightRulePresets";
 import {LIGHT_RENDER_STATUS,readLightRenderStatus,type LightRenderStatus} from "./lightRenderStatus";
 import {lightEditKey} from "./lightHandleModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones,type ZoneScene} from "./zoneModel";
@@ -13,12 +15,13 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,applyLightPreset,orphanLightIds,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
+import {LIGHT_SCENE_KEY,LIGHT_PRESETS,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,type LightScene,type LightSource,type LightPreset} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
 const LIGHT_EDITOR_TABS=["general","beam","appearance","rules"] as const;
 export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:string}){
  const {t}=useI18n(),tr=(key:string)=>t("environment.lights."+key);
+ const language=readPreferences().language;
  const [state,setState]=useState<LightScene>(emptyLights),[draft,setDraft]=useState<LightSource|null>(null);
  const [editorTab,setEditorTab]=useState<typeof LIGHT_EDITOR_TABS[number]>("general");
  const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
@@ -67,7 +70,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
    if(!current())return;
    const token=action==="attach"?selectedLightCarrier(items,selection):selectedVisibleToken(items,selection);if(!token){setStatus("select");return;}
    if(action==="attach"){
-    await save(old=>{const shape=token.type==="SHAPE",source=newLight(crypto.randomUUID(),tr(shape?"window":"torch")+" "+(old.lights.length+1),{kind:shape?"shape":"token",itemId:token.id});return appendLight(old,shape?applyLightPreset(source,"window"):source);});
+    await save(old=>{const shape=token.type==="SHAPE",source=newLight(crypto.randomUUID(),tr(shape?"window":"torch")+" "+(old.lights.length+1),{kind:shape?"shape":"token",itemId:token.id});return appendLight(old,localizedLightPreset(source,shape?"window":"torch",system,language));});
    }else{
     const [meta,dpi,scale,local]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),readFogItems()]);
     if(!current())return;
@@ -113,8 +116,8 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <EditorGroup show={editorTab==="general"}>
      <label>{tr("name")} <input value={draft.name} maxLength={80} onChange={e=>patch({name:e.target.value})}/></label>
      <strong>{tr("preset")}</strong>
-     <div className="env-preset-grid" role="group" aria-label={tr("preset")}>{(Object.keys(LIGHT_PRESETS) as LightPreset[]).map(key=><button type="button" disabled={busy} key={key} onClick={()=>setDraft(old=>old?applyLightPreset(old,key):null)}><span className="env-light-swatch" style={{background:LIGHT_PRESETS[key].color}}/><span>{tr(key)}</span></button>)}</div>
-     {Object.keys(ruleLightPresets(system)).length>0&&<label>{tr("rulePreset")}<select value="" onChange={e=>{const key=e.target.value;setDraft(old=>old?applyRuleLightPreset(old,system,key)??old:null);}}><option value="">—</option>{Object.keys(ruleLightPresets(system)).map(key=><option key={key} value={key}>{tr(key)}</option>)}</select><small>{tr("rulePresetHelp")}</small></label>}
+     <div className="env-preset-grid" role="group" aria-label={tr("preset")}>{(Object.keys(LIGHT_PRESETS) as LightPreset[]).map(key=><button type="button" disabled={busy} key={key} onClick={()=>setDraft(old=>old?localizedLightPreset(old,key,system,language):null)}><span className="env-light-swatch" style={{background:LIGHT_PRESETS[key].color}}/><span>{tr(key)}</span></button>)}</div>
+     {Object.keys(ruleLightPresets(system)).length>0&&<label>{tr("rulePreset")}<select value="" onChange={e=>{const key=e.target.value;setDraft(old=>old?applyRuleLightPreset(old,system,key,language)??old:null);}}><option value="">—</option>{Object.keys(ruleLightPresets(system)).map(key=>{const p=applyRuleLightPreset(draft,system,key,language);return <option key={key} value={key}>{tr(key)}{p?" — "+p.bright+"/"+p.outer+" "+tr(p.unit):""}</option>;})}</select><small>{tr("rulePresetHelp")}</small></label>}
      <label><input type="checkbox" checked={draft.enabled} onChange={e=>patch({enabled:e.target.checked})}/> {tr("enabled")}</label>
      </EditorGroup>
      <EditorGroup show={editorTab==="beam"}>
@@ -130,7 +133,8 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <label>{tr("shadowSoftness")} · {draft.shadowSoftness??45}%<input type="range" min={0} max={100} step={5} value={draft.shadowSoftness??45} onChange={e=>patch({shadowSoftness:e.target.valueAsNumber})}/></label><small>{tr("shadowSoftnessHelp")}</small>
      <label>{tr("diffusion")} · {draft.diffusion??50}%<input type="range" min={0} max={100} step={5} value={draft.diffusion??50} onChange={e=>patch({diffusion:e.target.valueAsNumber})}/></label><small>{tr("diffusionHelp")}</small>
 
-     <label>{tr("animation")} <select value={draft.animation} onChange={e=>patch({animation:e.target.value as LightSource["animation"]})}>{(["steady","flicker","pulse","breathe"] as const).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+     <strong>{tr("animationPresets")}</strong><small>{tr("animationPresetHelp")}</small>
+     <div className="env-preset-grid" role="group" aria-label={tr("animationPresets")}>{LIGHT_ANIMATIONS.map(key=><button type="button" key={key} aria-pressed={draft.animation===key} className={draft.animation===key?"env-primary":""} disabled={busy} onClick={()=>patch(animationPreset(key))}><span>{tr(key)}</span></button>)}</div>
      <label><input type="checkbox" checked={draft.day===true} onChange={e=>patch({day:e.target.checked})}/>{tr("day")}</label><small>{tr("dayHelp")}</small><small role="status">{tr("operating."+lightOperatingState(draft,daytime))}</small>
      <EnvironmentDisclosure label={tr("advanced")}>
       {draft.animation!=="steady"&&<><label>{tr("animationStrength")} · {draft.animationStrength??100}%<input type="range" min={0} max={100} step={5} value={draft.animationStrength??100} onChange={e=>patch({animationStrength:e.target.valueAsNumber})}/></label>

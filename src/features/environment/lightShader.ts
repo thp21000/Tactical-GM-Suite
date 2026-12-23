@@ -1,3 +1,4 @@
+import {lightAnimationCode} from "./lightAnimationPresets.ts";
 import {LIGHT_FALLOFF_SHADER,FLAME_FIELD_SHADER,lightPhase} from "./lightVisualModel.ts";
 import {maskFunction,polygonFunction} from "./vendor/tempest/render/mask.ts";
 import {zoneStrokes} from "./zoneModel.ts";
@@ -22,10 +23,9 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};
  float clock=mod(time,1000.0)*lm${i}.y;
  float phase=lv${i}.z;
- float flame=lt${i}>0.5&&lt${i}<1.5?flameMotion(clock,phase):0.5;
- float breathe=lt${i}>2.5?1.0-0.18*lm${i}.x*(0.5+0.5*sin(clock*1.5+phase)):1.0;
- float flickerRadius=lt${i}>0.5&&lt${i}<1.5?1.0-0.10*lm${i}.x*(1.0-flame):1.0;
- float outer=lr${i}*breathe*flickerRadius; float bright=lp${i}.z*breathe*flickerRadius;
+ vec2 animated=animationField(lt${i},clock,phase,lm${i}.x);
+ float flickerRadius=animated.y;
+ float outer=lr${i}*flickerRadius; float bright=lp${i}.z*flickerRadius;
  if(d>outer) return 0.0;
  float cone=centerDistance>0.00001?coneFalloff(dot(delta/centerDistance,la${i}.xy),la${i}.z):1.0;
  if(cone<=0.0)return 0.0;
@@ -35,7 +35,7 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
 ${l.segments.map(wallTest).join("\n")}
  float shadow=1.0-0.30*soft*((leftBlocked?1.0:0.0)+(rightBlocked?1.0:0.0));
  float strength=lightFalloff(d,bright,outer,lv${i}.y)*cone*shadow;
- float motion=lt${i}<0.5||lt${i}>2.5?1.0:lt${i}<1.5?1.0-lm${i}.x*(0.24*(1.0-flame)):1.0-lm${i}.x*(0.14-0.14*sin(clock*1.2+phase));
+ float motion=animated.x;
  return clamp(strength*li${i}*motion${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
 }`).join("\n");
  const apply=lightEnergy(sources)+`
@@ -53,7 +53,7 @@ export function lightUniformValues(sources:ResolvedLight[]){
   const rgb=Number.parseInt(l.color.slice(1),16),r=l.direction*Math.PI/180;
   return [{name:"lp"+i,value:{x:l.position.x,y:l.position.y,z:l.bright}},{name:"lr"+i,value:l.outer},
    {name:"lc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}},{name:"li"+i,value:l.intensity/100},
-   {name:"la"+i,value:{x:Math.sin(r),y:-Math.cos(r),z:l.shape==="cone"?Math.cos(l.coneAngle*Math.PI/360):-2}},{name:"lt"+i,value:l.animation==="steady"?0:l.animation==="flicker"?1:l.animation==="pulse"?2:3},
+   {name:"la"+i,value:{x:Math.sin(r),y:-Math.cos(r),z:l.shape==="cone"?Math.cos(l.coneAngle*Math.PI/360):-2}},{name:"lt"+i,value:lightAnimationCode(l.animation)},
    {name:"lm"+i,value:{x:(l.animationStrength??100)/100,y:l.animationSpeed??1}},{name:"lv"+i,value:{x:(l.shadowSoftness??45)/100,y:(l.diffusion??50)/100,z:lightPhase(l.id)}},
    ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}}]:[])];
  });
