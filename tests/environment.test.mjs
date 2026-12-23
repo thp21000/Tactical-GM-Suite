@@ -5153,3 +5153,29 @@ test("local lighting quality limits expensive FX and soft shadows without changi
  assert.equal(budgetLightFrame([{...base,fx:{...base.fx,density:0}}],"high",true)[0].fx.enabled,false);
  assert.equal(budgetLightFrame(many,"high",false).filter(l=>l.fx.enabled).length,0);
 });
+
+import {GRAPHIC_FAMILIES,FX_FAMILIES,defaultLightListFilter,filteredLights,lightListCounts,normalizeLightSearch} from "../src/features/environment/lightCatalogModel.ts";
+test("light catalog families cover every preset exactly once",()=>{
+ const graphics=Object.values(GRAPHIC_FAMILIES).flat(),effects=Object.values(FX_FAMILIES).flat();
+ assert.equal(graphics.length,GRAPHIC_PRESETS.length);
+ assert.deepEqual([...graphics].sort(),[...GRAPHIC_PRESETS].sort());
+ assert.equal(effects.length,LIGHT_FX_KINDS.length);
+ assert.deepEqual([...effects].sort(),[...LIGHT_FX_KINDS].sort());
+});
+test("light workspace filters use actual operating state, groups and accent-insensitive search",()=>{
+ const a={...newLight("a","Éclairage mural",{kind:"fixed",x:0,y:0}),day:true};
+ const b={...newLight("b","Torche",{kind:"fixed",x:0,y:0}),day:false};
+ const d={...newLight("d","Néon",{kind:"fixed",x:0,y:0}),enabled:false};
+ const scene={v:1,lights:[a,b,d],groups:[{id:"room",name:"Entrée",members:["a","b"]}]};
+ const f=defaultLightListFilter(),ids=items=>items.map(l=>l.id);
+ assert.deepEqual(lightListCounts(scene,true),{on:1,standby:1,off:1});
+ assert.deepEqual(lightListCounts(scene,false),{on:2,standby:0,off:1});
+ assert.deepEqual(ids(filteredLights(scene,{...f,query:"ECLAIRAGE"},true)),["a"]);
+ assert.deepEqual(ids(filteredLights(scene,{...f,query:"entree"},true)),["a","b"]);
+ assert.deepEqual(ids(filteredLights(scene,{...f,state:"standby",group:"id:room"},true)),["b"]);
+ assert.deepEqual(ids(filteredLights(scene,{...f,group:"ungrouped"},true)),["d"]);
+ assert.deepEqual(ids(filteredLights(scene,{...f,group:"id:missing"},true)),[]);
+ assert.deepEqual(ids(filteredLights(scene,{...f,query:"laser"},true,l=>l.id==="d"?"Laser":"")),["d"]);
+ assert.equal(normalizeLightSearch("  ÉTÉ  "),"ete");
+ assert.equal(scene.lights.length,3);assert.equal(scene.groups[0].members.length,2);
+});

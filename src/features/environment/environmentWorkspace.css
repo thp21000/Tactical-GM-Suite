@@ -330,3 +330,20 @@
 .env-vision-filter{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
 .env-vision-filter input{flex:2 1 120px;min-width:0}
 .env-vision-filter select{flex:1 1 100px;min-width:0}
+
+/* Light workspace: compact summary, catalogue sections and local diagnostics. */
+.environment-ws .env-light-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}
+.app-shell .environment-ws .env-light-summary button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:48px;min-width:0;white-space:normal;text-align:center;padding:6px}
+.environment-ws .env-light-summary strong{font-size:18px;font-variant-numeric:tabular-nums}
+.environment-ws .env-light-summary small{font-size:11px;overflow-wrap:anywhere}
+.environment-ws .env-light-filters,.environment-ws .env-light-catalog{display:grid;gap:6px;min-width:0}
+.environment-ws .env-light-catalog{padding-top:8px;border-top:1px solid var(--tgm-obr-border)}
+.environment-ws .env-light-catalog .env-preset-grid button{min-height:64px;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.environment-ws .env-light-catalog .env-preset-grid button small{font-size:10px;line-height:1.2}
+.environment-ws .env-light-card-meta{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.environment-ws .env-light-card-meta:empty{display:none}
+.environment-ws .env-light-card-meta small{padding:2px 6px;border:1px solid var(--tgm-obr-border);border-radius:8px;overflow-wrap:anywhere}
+.environment-ws .env-light-operating{display:flex;align-items:center;gap:5px}
+.environment-ws .env-light-operating:before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor;opacity:.65}
+.environment-ws .env-light-operating[data-state=on],.environment-ws .env-light-vision-state[data-active=true]{color:#87cda8}
+.environment-ws .env-light-operating[data-state=standby]{color:#e0bb7a}
