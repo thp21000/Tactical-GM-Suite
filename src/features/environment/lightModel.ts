@@ -275,6 +275,18 @@ export function rayWallFraction(source:LightPoint,target:LightPoint,w:LightWall)
 export function rayBlocked(source:LightPoint,target:LightPoint,w:LightWall){
  return rayWallFraction(source,target,w)!==null;
 }
+// Cheap axis-aligned rejection before the exact distance calculation. Reject only clearly distant
+// segments; near the boundary the exact existing distance test decides.
+export function nearbyLightWalls(p:LightPoint,radius:number,walls:readonly LightWall[],limit=MAX_NEAR_WALLS){
+ const segments:LightWall[]=[];
+ const margin=1e-6*Math.max(1,radius,Math.abs(p.x),Math.abs(p.y));
+ const reach=radius+margin;
+ for(const w of walls){
+  if(Math.min(w.a.x,w.b.x)>p.x+reach||Math.max(w.a.x,w.b.x)<p.x-reach||Math.min(w.a.y,w.b.y)>p.y+reach||Math.max(w.a.y,w.b.y)<p.y-reach)continue;
+  if(distanceToWall(p,w)<=radius){segments.push(w);if(segments.length>limit)break;}
+ }
+ return segments;
+}
 export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:RangeGridInfo,walls:LightWall[]|null,zones?:ZoneScene):LightFrame{
  const byId=new Map(carriers.map(c=>[c.id,c]));
  const sources:ResolvedLight[]=[];let skipped=0,skippedRules=0;
@@ -293,10 +305,7 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
   const extended=l.projection==="line"||areaProjection(l.projection)||l.projection==="wall"&&l.length!==undefined,extent=extended?unitToPixels(l.length??0,l.unit,grid):undefined;
   if(extended&&(extent===undefined||!num(extent,.01,1000000))){skip();continue;}
   const half=extent===undefined?undefined:extent/2;
-  const segments:LightWall[]=[];
-  if(l.walls)for(const w of walls??[]){
-   if(distanceToWall(p,w)<=outer+(emitter?.radius??0)+(half??0)){segments.push(w);if(segments.length>MAX_NEAR_WALLS)break;}
-  }
+  const segments=l.walls?nearbyLightWalls(p,outer+(emitter?.radius??0)+(half??0),walls??[]):[];
   if(segments.length>MAX_NEAR_WALLS){skip();continue;}
   sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments,...(half===undefined?{}:l.projection==="hearth"?{areaRadius:half}:{lineHalfLength:half}),...(clipZone?{clipZone}:{}),...(emitter?{emitter,emitterRotation:carrier!.rotation}:{})});
  }

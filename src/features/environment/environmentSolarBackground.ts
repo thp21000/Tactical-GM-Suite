@@ -116,12 +116,13 @@ export function setupEnvironmentSolarBackground(){
     if(enabled&&lightState.lights.some(l=>l.enabled&&l.intensity>0)){
      if(!grid){const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);if(!current())return;grid??={dpi,raw:scale.raw};}
      const currentGrid=grid,currentShared=shared,currentLocal=local;
-     // Exact scene/item/fog snapshots and grid revision participate in the key.
-     // Never reuse a previous scene or a prior wall/visibility snapshot.
+     // Key by the relevant geometry, not entire SDK array identities. Unrelated
+     // token changes and native LIGHT updates cannot invalidate wall resolution.
+     // Include scope, unknown snapshots, all wall transforms and carrier shapes.
      const clipKey=JSON.stringify(inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]));
-     lights=lightMemo.get([scope,JSON.stringify(lightState),currentShared,currentLocal,currentGrid,clipKey,animate,lightQuality],()=>budgetLightFrame(resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones).sources.map(l=>animate?l:{...l,animation:"steady" as const,motionFrozen:true}),lightQuality,animate));
+     lights=lightMemo.get([scope,JSON.stringify(lightState.lights),currentShared===null?null:lightingItemSignature(currentShared,lightState),currentLocal===null?null:lightingItemSignature(currentLocal,lightState),currentGrid.dpi,currentGrid.raw,clipKey,animate,lightQuality],()=>budgetLightFrame(resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones).sources.map(l=>animate?l:{...l,animation:"steady" as const,motionFrozen:true}),lightQuality,animate));
      // A rotating shaft changes only its direction uniform, not the walls or FX budget.
-     if(beamItems.length)lights=lights.map(l=>syncMovingBeamVisual(l,lightState.lights.find(s=>s.id===l.id),beamItems));
+     if(beamItems.length&&lights.some(l=>l.vision&&(l.projection==="rotatingBeam"||l.projection==="searchBeam"))){const savedById=new Map(lightState.lights.map(l=>[l.id,l]));lights=lights.map(l=>syncMovingBeamVisual(l,savedById.get(l.id),beamItems));}
      lights=lights.map(l=>lightWeatherAir(l,active.environment?inputs.weather:null,inputs.zones));
      if(fxFallback)lights=withoutLightFx(lights);
      lights=adaptLightDetail(lights,zoomBand);

@@ -1,3 +1,4 @@
+import {reconcileIndexed} from "./nativeReconcileIndex.ts";
 import type {LightScene,LightPoint} from "./lightModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {unitToPixels,validDpi} from "../range/services/rangeUnits.ts";
@@ -30,10 +31,5 @@ export function carriedLightRadius(emitters:readonly NativeEmitterPlan[],id:stri
  return Math.max(0,...emitters.filter(p=>p.tokenId===id&&p.angle===360&&p.zIndex===zIndex).map(p=>p.radius));
 }
 export function reconcileNativeEmitters(items:readonly NativeEmitterItem[],plans:readonly NativeEmitterPlan[]){
- const owned=items.filter(nativeEmitterOwned),keep=new Set<string>(),add:NativeEmitterPlan[]=[];
- for(const p of plans){
-  const match=owned.find(i=>!keep.has(i.id)&&i.layer==="FOG"&&i.metadata[NATIVE_EMITTER_OWNER]===p.signature&&i.visible===true&&i.lightType==="SECONDARY"&&i.attachedTo===p.tokenId&&i.zIndex===p.zIndex&&i.disableAutoZIndex===true&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&typeof i.attenuationRadius==="number"&&Math.abs(i.attenuationRadius-p.radius)<.1&&(p.tokenId?i.disableAttachmentBehavior?.includes("COPY")&&i.disableAttachmentBehavior.includes("SCALE"):i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation));
-  if(match)keep.add(match.id);else add.push(p);
- }
- return {add,remove:owned.filter(i=>!keep.has(i.id)).map(i=>i.id)};
+ return reconcileIndexed(items,plans,NATIVE_EMITTER_OWNER,nativeEmitterOwned,(i,p)=>i.layer==="FOG"&&i.metadata[NATIVE_EMITTER_OWNER]===p.signature&&i.visible===true&&i.lightType==="SECONDARY"&&i.attachedTo===p.tokenId&&i.zIndex===p.zIndex&&i.disableAutoZIndex===true&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&typeof i.attenuationRadius==="number"&&Math.abs(i.attenuationRadius-p.radius)<.1&&(p.tokenId?i.disableAttachmentBehavior?.includes("COPY")&&i.disableAttachmentBehavior.includes("SCALE"):i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation));
 }

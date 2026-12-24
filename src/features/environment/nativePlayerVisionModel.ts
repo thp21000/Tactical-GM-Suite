@@ -1,4 +1,5 @@
-import {reusableMovingBeam} from "./nativeMovingLightVision.ts";
+import {bucketBy,reconcileIndexed} from "./nativeReconcileIndex.ts";
+import {reusableMovingBeam,movingVisionTag} from "./nativeMovingLightVision.ts";
 import {sightDistance,type SightLimit} from "./perceptionWeatherModel.ts";
 import {carriedLightRadius,type NativeEmitterPlan} from "./nativeEmitterModel.ts";
 import {type ArchitectureScene} from "./architectureModel.ts";
@@ -60,9 +61,7 @@ export function playerLightMatches(i:NativePlayerItem,p:NativePlayerPlan){
  return nativePlayerOwned(i)&&i.layer==="FOG"&&i.metadata[NATIVE_PLAYER_OWNER]===p.signature&&(p.fixed?i.attachedTo===undefined&&i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation:i.attachedTo===p.tokenId)&&i.visible===true&&i.lightType===p.lightType&&i.zIndex===p.zIndex&&close(i.attenuationRadius,p.radius)&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&i.disableAutoZIndex===true&&(p.fixed||i.disableAttachmentBehavior?.includes("COPY")===true&&i.disableAttachmentBehavior?.includes("SCALE")===true&&(i.disableAttachmentBehavior?.includes("VISIBLE")===true)===(p.gmAttached===true));
 }
 export function reconcilePlayerLights(items:readonly NativePlayerItem[],plans:readonly NativePlayerPlan[]){
- const owned=items.filter(nativePlayerOwned),keep=new Set<string>(),add:NativePlayerPlan[]=[];
- for(const p of plans){const match=owned.find(i=>!keep.has(i.id)&&playerLightMatches(i,p));if(match)keep.add(match.id);else add.push(p);}
- return {add,remove:owned.filter(i=>!keep.has(i.id)).map(i=>i.id)};
+ return reconcileIndexed(items,plans,NATIVE_PLAYER_OWNER,nativePlayerOwned,playerLightMatches);
 }
 
 // Uniform darkness: local saturation blend only, never scene sampling or fog masking.
@@ -108,12 +107,21 @@ export function reusableFixedPatch(i:NativePlayerItem,p:NativePlayerPlan){
  return !!key&&p.fixed===true&&p.lightType==="AUXILIARY"&&p.angle===360&&p.rotation===0&&Number.isFinite(p.radius)&&p.radius>0&&[p.position.x,p.position.y].every(Number.isFinite)&&nativePlayerOwned(i)&&i.layer==="FOG"&&i.attachedTo===undefined&&i.visible===true&&i.lightType==="AUXILIARY"&&i.zIndex===p.zIndex&&i.disableAutoZIndex===true&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===360&&i.outerAngle===360&&i.rotation===0&&!!i.position&&[i.position.x,i.position.y,i.attenuationRadius].every(Number.isFinite)&&fixedPatchClass(i.metadata[NATIVE_PLAYER_OWNER])===key;
 }
 export type FixedPatchUpdate={id:string;previousSignature:string;plan:NativePlayerPlan};
+function reuseClass(signature:unknown){
+ const beam=movingVisionTag(signature);
+ return beam?JSON.stringify(["beam",beam.id,beam.key,beam.part]):fixedPatchClass(signature);
+}
 export function reconcileMovingPlayerLights(items:readonly NativePlayerItem[],plans:readonly NativePlayerPlan[]){
- const exact=reconcilePlayerLights(items,plans),available=items.filter(i=>exact.remove.includes(i.id)),used=new Set<string>(),add:NativePlayerPlan[]=[],update:FixedPatchUpdate[]=[];
+ const exact=reconcilePlayerLights(items,plans),removeIds=new Set(exact.remove),available=bucketBy(items.filter(i=>removeIds.has(i.id)),i=>reuseClass(i.metadata[NATIVE_PLAYER_OWNER])),used=new Set<string>(),add:NativePlayerPlan[]=[],update:FixedPatchUpdate[]=[];
  for(const p of exact.add){
-  const candidates=available.filter(i=>!used.has(i.id)&&reusableFixedPatch(i,p));
-  candidates.sort((a,b)=>Math.hypot(a.position!.x-p.position.x,a.position!.y-p.position.y)-Math.hypot(b.position!.x-p.position.x,b.position!.y-p.position.y)||a.id.localeCompare(b.id));
-  const match=candidates[0];
+  const key=reuseClass(p.signature);let match:NativePlayerItem|undefined,best=Infinity;
+  // Find the closest fully validated candidate in one pass. Keep the
+  // previous distance/localeCompare tie-break and exact-match priority.
+  for(const i of key===null?[]:available.get(key)??[]){
+   if(used.has(i.id)||!reusableFixedPatch(i,p))continue;
+   const distance=Math.hypot(i.position!.x-p.position.x,i.position!.y-p.position.y);
+   if(!match||(distance-best||i.id.localeCompare(match.id))<0){match=i;best=distance;}
+  }
   if(!match){add.push(p);continue;}
   used.add(match.id);update.push({id:match.id,previousSignature:match.metadata[NATIVE_PLAYER_OWNER] as string,plan:p});
  }

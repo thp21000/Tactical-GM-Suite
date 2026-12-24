@@ -1,3 +1,4 @@
+import {reconcileIndexed} from "./nativeReconcileIndex.ts";
 import {nativePlayerLightOwned} from "./nativePlayerOwnership.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
 import {type ArchitectureScene,type WallPoint} from "./architectureModel.ts";
@@ -34,7 +35,5 @@ export function nativeWallMatches(item:NativeWallObserved,plan:NativeWallPlan){
  return nativeWallOwned(item)&&item.metadata[NATIVE_WALL_OWNER]===plan.signature&&item.layer==="FOG"&&item.visible===true&&item.rotation===0&&item.zIndex===plan.zIndex&&item.scale?.x===1&&item.scale?.y===1&&item.position?.x===plan.position.x&&item.position?.y===plan.position.y&&JSON.stringify(item.points)===JSON.stringify(plan.points)&&item.doubleSided===plan.doubleSided&&item.blocking===plan.blocking;
 }
 export function reconcileNativeWalls(existing:readonly NativeWallObserved[],plans:readonly NativeWallPlan[]){
- const owned=existing.filter(nativeWallOwned),keep=new Set<string>(),add:NativeWallPlan[]=[];
- for(const p of plans){const match=owned.find(i=>!keep.has(i.id)&&nativeWallMatches(i,p));if(match)keep.add(match.id);else add.push(p);}
- return {add,remove:owned.filter(i=>!keep.has(i.id)).map(i=>i.id)};
+ return reconcileIndexed(existing,plans,NATIVE_WALL_OWNER,nativeWallOwned,nativeWallMatches);
 }

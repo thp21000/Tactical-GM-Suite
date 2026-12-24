@@ -23,8 +23,8 @@ export function weatherAirVector(weather:WeatherScene):LightPoint{
 export function lightWeatherAir(l:ResolvedLight,weather:WeatherScene|null,zones:ZoneScene):ResolvedLight{
  if(!activeLightEffects(l).some(f=>f.followWeather&&lightFxAirflow(f.kind)))return l;
  if(!weather)return {...l,weatherAir:zero()};
- const zone=[...zones.zones].reverse().find(z=>z.enabled&&z.weather!=="inherit"&&containsZone(z,l.position));
- return {...l,weatherAir:weatherAirVector(zone?zoneWeatherProfile(zone):weather)};
+ for(let i=zones.zones.length-1;i>=0;i--){const zone=zones.zones[i];if(zone.enabled&&zone.weather!=="inherit"&&containsZone(zone,l.position))return {...l,weatherAir:weatherAirVector(zoneWeatherProfile(zone))};}
+ return {...l,weatherAir:weatherAirVector(weather)};
 }
 export function lightWeatherKey(weather:WeatherScene,zones:ZoneScene){
  return JSON.stringify([weatherAirVector(weather),zones.zones.filter(z=>z.enabled&&z.weather!=="inherit").map(z=>[z.shape,z.operations??[],weatherAirVector(zoneWeatherProfile(z))])]);

@@ -13,12 +13,13 @@ type Dict=Record<string,unknown>;
 type Mapping=Readonly<Record<string,string>>;
 const object=(x:unknown):x is Dict=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const has=(x:object,k:string)=>Object.prototype.hasOwnProperty.call(x,k);
+const reverseAliases=new Map<Mapping,ReadonlyMap<string,string>>([fields,anchorFields,fxFields,beamFields,groupFields].map(map=>[map,new Map(Object.entries(map).map(([key,alias])=>[alias,key]))] as const));
 function remap(value:unknown,map:Mapping,decode:boolean):Dict{
  if(!object(value))throw Error("invalid light record");
  const out:Dict={};
  for(const [key,v] of Object.entries(value)){
   if(v===undefined&&!decode)continue;
-  const target=decode?Object.keys(map).find(k=>map[k]===key):has(map,key)?map[key]:undefined;
+  const target=decode?reverseAliases.get(map)?.get(key):has(map,key)?map[key]:undefined;
   if(!target)throw Error("unknown light field");
   out[target]=v;
  }

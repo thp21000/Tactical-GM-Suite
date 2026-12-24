@@ -5936,3 +5936,59 @@ test("daylight standby does not report a missing lighting pass",()=>{
  assert.equal(environmentDiagnostics(meta,[],"high",false,false,1000,true).wanted.localSolar,false);
  assert.equal(environmentDiagnostics({...meta,[LIGHT_SCENE_KEY]:{v:1,lights:[{...l,day:true}]}},[],"high",false,false,1000,true).wanted.localSolar,true);
 });
+
+import {reconcileIndexed} from "../src/features/environment/nativeReconcileIndex.ts";
+import {nearbyLightWalls} from "../src/features/environment/lightModel.ts";
+import {lightingItemSignature} from "../src/features/environment/lightResolutionFingerprint.ts";
+test("indexed reconciliation preserves exact match order and duplicate or corrupt item cleanup",()=>{
+ const owner="owner",owns=i=>i.type==="LIGHT"&&typeof i.metadata[owner]==="string";
+ const matches=(i,p)=>i.metadata[owner]===p.signature&&i.layer==="FOG"&&i.radius===p.radius;
+ const plan=(i)=>({signature:"sig"+i,radius:i+1});
+ const item=(i,id="item"+i)=>({id,type:"LIGHT",layer:"FOG",metadata:{[owner]:"sig"+i},radius:i+1});
+ const reference=(items,plans)=>{
+  const owned=items.filter(owns),keep=new Set(),add=[];
+  for(const p of plans){const m=owned.find(i=>!keep.has(i.id)&&matches(i,p));if(m)keep.add(m.id);else add.push(p);}
+  return {add,remove:owned.filter(i=>!keep.has(i.id)).map(i=>i.id)};
+ };
+ const plans=Array.from({length:100},(_,i)=>plan(i));
+ const items=[{...item(0,"bad"),radius:-1},item(0,"first"),item(0,"duplicate"),...Array.from({length:98},(_,i)=>item(i+1)),{...item(99,"foreign"),type:"IMAGE"},{...item(99,"wrong-layer"),layer:"DRAWING"}];
+ let comparisons=0;
+ const actual=reconcileIndexed(items,plans,owner,owns,(i,p)=>{comparisons++;return matches(i,p);});
+ assert.deepEqual(actual,reference(items,plans));
+ assert.ok(comparisons<=102,"only candidates with matching ownership signatures are checked");
+ assert.deepEqual(actual.add,[plan(99)]);
+ assert.deepEqual(actual.remove,["bad","duplicate","wrong-layer"]);
+ assert.deepEqual(reconcileIndexed(items,[plan(0),plan(0),plan(0)],owner,owns,matches),reference(items,[plan(0),plan(0),plan(0)]));
+ assert.deepEqual(reconcileIndexed([...items].reverse(),plans,owner,owns,matches),reference([...items].reverse(),plans));
+});
+test("near-wall broad phase matches the original ordered exact-distance selection",()=>{
+ const exact=(p,w)=>{const dx=w.b.x-w.a.x,dy=w.b.y-w.a.y,n=dx*dx+dy*dy,t=n?Math.max(0,Math.min(1,((p.x-w.a.x)*dx+(p.y-w.a.y)*dy)/n)):0;return Math.hypot(p.x-w.a.x-dx*t,p.y-w.a.y-dy*t);};
+ const walls=Array.from({length:2048},(_,i)=>({a:{x:Math.sin(i*1.7)*5000,y:Math.cos(i*.9)*5000},b:{x:Math.sin(i*2.7)*5000,y:Math.cos(i*.7)*5000},oneSided:i%2===0,elevation:i%4}));
+ walls.unshift({a:{x:100,y:-50},b:{x:100,y:50},oneSided:false},{a:{x:100.00001,y:0},b:{x:100.00001,y:0},oneSided:false});
+ for(const p of [{x:0,y:0},{x:1200,y:-800},{x:1e6,y:1e6}])for(const radius of [0,100,100.00001,800,6000])for(const limit of [0,24,2048]){
+  assert.deepEqual(nearbyLightWalls(p,radius,walls,limit),walls.filter(w=>exact(p,w)<=radius).slice(0,limit+1));
+ }
+});
+test("lighting resolution fingerprint ignores unrelated items but retains relevant geometry and ordering",()=>{
+ const base=newLight("memo-light","Lamp",{kind:"token",itemId:"carrier"}),scene={v:1,lights:[base]};
+ const carrier={id:"carrier",type:"IMAGE",layer:"CHARACTER",visible:true,position:{x:10,y:20},rotation:0,metadata:{}};
+ const other={...carrier,id:"other"},wall={id:"wall",type:"WALL",layer:"FOG",visible:true,position:{x:0,y:0},scale:{x:1,y:1},rotation:0,doubleSided:true,points:[{x:0,y:0},{x:100,y:0}],zIndex:0};
+ const items=[carrier,other,wall],key=lightingItemSignature(items,scene);
+ assert.equal(lightingItemSignature([carrier,{...other,position:{x:999,y:100}},wall],scene),key);
+ assert.equal(lightingItemSignature([{...carrier,metadata:{irrelevant:true}},other,wall],scene),key);
+ for(const patch of [{position:{x:50,y:20}},{rotation:30},{visible:false},{layer:"MAP"}])assert.notEqual(lightingItemSignature([{...carrier,...patch},other,wall],scene),key);
+ for(const patch of [{visible:false},{rotation:20},{scale:{x:2,y:1}},{doubleSided:false},{points:[{x:0,y:0},{x:200,y:0}]},{zIndex:3}])assert.notEqual(lightingItemSignature([carrier,other,{...wall,...patch}],scene),key);
+ assert.notEqual(lightingItemSignature([wall,carrier,other],scene),key);
+ assert.equal(lightingItemSignature(items,{...scene,lights:[{...base,enabled:false}]}),"[]");
+ const shape={...carrier,type:"SHAPE",layer:"DRAWING",shapeType:"RECTANGLE",width:50,height:80,scale:{x:1,y:1}};
+ const shaped={v:1,lights:[{...base,anchor:{kind:"shape",itemId:"carrier"}}]};
+ assert.notEqual(lightingItemSignature([shape],shaped),lightingItemSignature([{...shape,width:100}],shaped));
+});
+test("zero-density or zero-intensity FX retain their uniforms but bypass expensive kernels",()=>{
+ const base=newLight("zero-fx","Light",{kind:"fixed",x:0,y:0}),light={...base,fx:{kind:"embers",enabled:true,density:0,intensity:0}};
+ const sources=resolveLights({v:1,lights:[light]},[],{dpi:100,rawScale:"5 ft"},[]).sources,shader=lightShader(sources);
+ assert.match(shader.apply,/if\(lfb0\.z>0\.0&&lfa0\.y>0\.0\)\{float fr0/);
+ assert.equal(lightUniformValues(sources).find(u=>u.name==="lfa0").value.y,0);
+ assert.equal(lightUniformValues(sources).find(u=>u.name==="lfb0").value.z,0);
+ assert.match(protectedLightingShader(emptyZones(),sources),/if\(lfb0\.z>0\.0&&lfa0\.y>0\.0\)/);
+});
