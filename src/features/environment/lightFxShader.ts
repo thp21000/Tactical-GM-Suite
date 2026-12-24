@@ -190,6 +190,39 @@ float fxRayField(vec2 p,vec2 q,float geometry,float extent,float r,float clock,f
  float nearSource=smoothstep(0.0,0.035,r);
  return clamp(result*transmission*nearSource*(1.0-smoothstep(0.55,1.0,r))*density,0.0,1.0);
 }
+// Jagged, tapered arcs with a bright conducting channel, a diffuse corona
+// and secondary forks that emerge from the primary branch. The envelope
+// grows outward from the nearest emitting point; no isolated radial rings.
+float fxElectric(vec2 q,float r,float clock,float density,float size,float phase){
+ float angle=atan(q.x,q.y+0.00001);
+ float lanes=3.0+floor(density*6.0);
+ float lane=(angle+3.14159265)/6.2831853*lanes;
+ float index=floor(lane);
+ float result=0.0;
+ float cycle=clock*1.35+0.32+fract(phase*0.17)*0.12;
+ float event=floor(cycle),age=fract(cycle);
+ for(int j=0;j<3;j++){
+  float cell=index+float(j)-1.0,wrapped=mod(cell+lanes,lanes);
+  float seed=lightFxHash(vec2(wrapped+0.71,phase+event*0.41));
+  float reach=0.34+0.61*seed;
+  float front=reach*smoothstep(0.0,0.22,age);
+  if(r>front)continue;
+  float n=lightFxNoise(vec2(r*18.0,wrapped+phase+event*1.9))-0.5;
+  float fine=lightFxNoise(vec2(r*41.0,seed*29.0+event*1.1))-0.5;
+  float center=cell+0.5+(n*0.45+fine*0.15)*smoothstep(0.0,0.13,r);
+  float width=(0.012+size*0.035)*(1.0-r*0.55);
+  float d=abs(lane-center);
+  float core=exp(-2.8*d*d/max(width*width,0.000001));
+  float corona=exp(-1.6*d*d/max(width*width*14.0,0.000001));
+  float branchStart=0.20+0.28*seed,branchAge=max(0.0,r-branchStart);
+  float fork=center+(seed>0.5?1.0:-1.0)*branchAge*(0.6+seed*0.9);
+  float bd=abs(lane-fork);
+  float branch=exp(-4.2*bd*bd/max(width*width,0.000001))*smoothstep(0.0,0.08,branchAge)*(1.0-smoothstep(branchStart+0.10,branchStart+0.32,r));
+  float envelope=smoothstep(0.0,0.12,age)*(1.0-smoothstep(0.48,1.0,age))*(1.0-smoothstep(front*0.75,front,r));
+  result=max(result,(core*0.86+corona*0.22+branch*0.48)*envelope);
+ }
+ return clamp(result,0.0,1.0);
+}
 vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float t,float kind,float density,float size,float flow,float phase,vec3 tint,vec3 air){
  float r=length(q);
  if(r>=1.0||density<=0.0)return vec4(0.0);
@@ -204,7 +237,8 @@ vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float
  }else if(kind==3.0){
   // A light modulation suggesting heat shimmer (not screen refraction).
   float n=lightFxNoise(p*6.0+vec2(phase*0.03,r*5.0-clock));
-  float ripple=pow(0.5+0.5*sin(r*24.0-clock*3.0+n*4.0),7.0);
+  float fine=lightFxNoise(p*13.0+vec2(n*2.4,r*8.0-clock*1.7));
+  float ripple=smoothstep(0.36,0.88,0.65*n+0.35*fine);
   glow=ripple*density*(1.0-smoothstep(0.10,0.85,r))*0.36;
  }else if(kind==5.0||kind==8.0){
   glow=fxRayField(p,q,geometry,extent,r,clock,density,size,phase);
@@ -214,13 +248,17 @@ vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float
   float a=atan(q.x,q.y+0.00001);
   vec2 uv=vec2(a*1.909859+phase*0.02,r*4.0-clock*0.35);
   vec2 k=fract(uv)-vec2(0.5);
-  float glyph=1.0-smoothstep(0.035,0.09+size*0.05,min(abs(k.x),abs(k.x+k.y*0.8)));
-  glow=glyph*(1.0-smoothstep(0.17,0.32,length(k)))*smoothstep(0.08,0.25,r)*density;
+  float seed=lightFxHash(floor(uv)+vec2(phase*0.03,4.7));
+  float stem=abs(k.x+0.08*sin(seed*6.2831853));
+  float fork=min(abs(k.x+k.y*(seed>0.5?0.8:-0.8)),abs(k.y+0.14));
+  float glyph=1.0-smoothstep(0.025,0.065+size*0.04,min(stem,fork));
+  float halo=1.0-smoothstep(0.07,0.20,min(stem,fork));
+  float life=sin(clamp(r,0.0,1.0)*3.14159265);
+  glow=(glyph*0.8+halo*0.2)*(1.0-smoothstep(0.17,0.32,length(k)))*life*density;
  }else if(kind==15.0){
-  float a=atan(q.x,q.y+0.00001);
-  float jag=lightFxNoise(vec2(r*19.0,floor(clock*2.0)+phase*0.03));
-  float branch=pow(0.5+0.5*cos(a*(2.0+floor(density*4.0))+jag*3.0+phase),20.0);
-  glow=branch*(1.0-smoothstep(0.3,1.0,r))*(0.55+0.45*lightFxNoise(vec2(clock,phase)))*density;
+  glow=fxElectric(q,r,clock,density,size,phase)*density;
+  float v=clamp(glow*fade,0.0,1.0);
+  return vec4(mix(tint,vec3(0.94,0.98,1.0),smoothstep(0.15,0.75,v))*v,0.0);
  }else if(kind==16.0||kind==17.0){
   float scan=1.0-smoothstep(0.018,0.045+size*0.045,abs(fract(r*5.0-clock*0.35)-0.5));
   float variation=lightFxNoise(vec2(p.x*9.0+p.y*5.0,phase+floor(clock*1.5)));

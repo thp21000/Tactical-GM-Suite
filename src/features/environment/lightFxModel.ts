@@ -1,7 +1,7 @@
 // Optional local visual embellishments; never inputs to rule visibility.
 export const LIGHT_FX_KINDS=["embers","sparks","smoke","heat","ash","magicRays","runes","enchantedDust","divineRays","necroticMist","fireflies","pollen","mist","beamDust","spores","electricArcs","neonInterference","hologram","energyField","spectralVeil"] as const;
 export type LightFxKind=typeof LIGHT_FX_KINDS[number];
-export type LightFx={kind:LightFxKind;enabled:boolean;density?:number;speed?:number;size?:number;radius?:number;intensity?:number;airDirection?:number;airStrength?:number;turbulence?:number;color?:string};
+export type LightFx={kind:LightFxKind;enabled:boolean;density?:number;speed?:number;size?:number;radius?:number;intensity?:number;followWeather?:boolean;airDirection?:number;airStrength?:number;turbulence?:number;color?:string};
 type FxDefaults={density:number;speed:number;size:number;radius:number;intensity:number;color:string;family:number;flow:number};
 export const LIGHT_FX_PRESETS:Record<LightFxKind,FxDefaults>={
  embers:{density:78,speed:45,size:42,radius:55,intensity:95,color:"#ffac4a",family:0,flow:1},
@@ -34,13 +34,14 @@ export function parseLightFx(value:unknown):LightFx|null{
  for(const k of ["density","speed","size","radius","intensity"] as const){
   if(x[k]!==undefined){const v=x[k];if(!num(v,k==="radius"||k==="size"?10:0,100))return null;result[k]=Math.round(v);}
  }
+ if(x.followWeather!==undefined){if(typeof x.followWeather!=="boolean")return null;if(x.followWeather)result.followWeather=true;}
  for(const k of ["airStrength","turbulence"] as const){if(x[k]!==undefined){if(!num(x[k],0,100))return null;result[k]=Math.round(x[k]);}}
  if(x.airDirection!==undefined){if(!num(x.airDirection,0,360))return null;result.airDirection=Math.round(x.airDirection)%360;}
  if(x.color!==undefined){if(typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color))return null;result.color=x.color.toLowerCase();}
  return result;
 }
 export function lightFxSettings(fx:LightFx,lightColor:string){
- return {...LIGHT_FX_PRESETS[fx.kind],airDirection:90,airStrength:0,turbulence:50,...fx,color:fx.color??lightColor};
+ return {...LIGHT_FX_PRESETS[fx.kind],followWeather:false,airDirection:90,airStrength:0,turbulence:50,...fx,color:fx.color??lightColor};
 }
 const recommendations:Record<string,LightFxKind>={torch:"sparks",lantern:"beamDust",campfire:"embers",magic:"magicRays",beam:"beamDust",candle:"smoke",hooded:"beamDust",spotlight:"beamDust",window:"beamDust",glow:"fireflies",embers:"ash",flashlight:"beamDust",streetLamp:"pollen",neon:"neonInterference",emergency:"electricArcs",reactor:"energyField"};
 export function recommendedLightFx(preset:string):LightFx|undefined{
@@ -72,6 +73,6 @@ export function lightFxAirflow(kind:LightFxKind){
  return ["embers","sparks","smoke","ash","enchantedDust","necroticMist","fireflies","pollen","mist","beamDust","spores","spectralVeil"].includes(kind);
 }
 export function lightFxAirVector(fx:LightFx){
- const s=lightFxSettings(fx,"#ffffff"),a=s.airDirection*Math.PI/180,amount=lightFxAirflow(fx.kind)?s.airStrength/100:0;
+ const s=lightFxSettings(fx,"#ffffff"),a=s.airDirection*Math.PI/180,amount=lightFxAirflow(fx.kind)&&!s.followWeather?s.airStrength/100:0;
  return {x:Math.sin(a)*amount,y:Math.cos(a)*amount,z:s.turbulence/100};
 }

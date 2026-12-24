@@ -5483,8 +5483,10 @@
   "environment.lights.visionStandbyShort": "Vision on standby",
   "environment.lights.presetVisionWarning": "Changing the preset resets direct vision authorization. Check it in Rules before saving.",
   "environment.lights.fxAirTitle": "Air currents and turbulence",
-  "environment.lights.fxAirHelp": "Local visual particle drift without changing weather or vision. 0° is forward, 90° is right relative to the light. Turbulence varies trajectories and wisps. Effects stay inside the illuminated shape.",
+  "environment.lights.fxAirHelp": "Set an independent current or follow weather wind. In manual mode, 0° is forward and 90° is right relative to the light. Visual only, confined to the illuminated shape.",
   "environment.lights.fxAirStrength": "Current strength",
   "environment.lights.fxAirDirection": "Current direction (relative to light)",
-  "environment.lights.fxTurbulence": "Turbulence"
+  "environment.lights.fxTurbulence": "Turbulence",
+  "environment.lights.fxFollowWeather": "Follow weather wind",
+  "environment.lights.fxFollowWeatherHelp": "Uses effective weather wind at the light’s anchor, including local weather zones. A weather-free zone blocks global wind. If Environment is disabled, no weather wind is applied. Turbulence remains adjustable."
 }

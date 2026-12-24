@@ -17,6 +17,7 @@ import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
 import {SOLAR_SCENE_KEY,parseSolar,deriveSolar,blendSolar,solarSyncKey,type SolarGrade} from "./solarModel";
+import {lightWeatherAir} from "./lightWeatherAir";
 import {budgetLightFrame} from "./lightFxModel";
 import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,qualityOf} from "./weatherSceneModel";
 import {writeSolar} from "./solarSceneService";
@@ -86,6 +87,7 @@ export function setupEnvironmentSolarBackground(){
      lights=lightMemo.get([scope,JSON.stringify(lightState),currentShared,currentLocal,currentGrid,clipKey,animate,quality],()=>budgetLightFrame(resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones).sources.map(l=>animate?l:{...l,animation:"steady" as const,motionFrozen:true}),quality,animate));
      // A rotating shaft changes only its direction uniform, not the walls or FX budget.
      if(beamItems.length)lights=lights.map(l=>syncMovingBeamVisual(l,lightState.lights.find(s=>s.id===l.id),beamItems));
+     lights=lights.map(l=>lightWeatherAir(l,active.environment?inputs.weather:null,inputs.zones));
     }
    }
    if(!enabled||!lightState.lights.some(l=>l.enabled&&l.intensity>0))lightMemo.clear();
@@ -169,7 +171,7 @@ export function setupEnvironmentSolarBackground(){
    if(rawRender===rawRenderSeen)return;rawRenderSeen=rawRender;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
    const inputs=renderEnvironment(meta);
-   const next=JSON.stringify([inputs.solarKey,isLightDaytime(meta),lightState,mode,lightState.lights.some(l=>l.zoneId)?inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]):null]);
+   const next=JSON.stringify([inputs.solarKey,lightState.lights.some(l=>l.fx?.enabled&&l.fx.followWeather)?inputs.lightAirKey:null,isLightDaytime(meta),lightState,mode,lightState.lights.some(l=>l.zoneId)?inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]):null]);
    if(next!==renderSeen){renderSeen=next;if(requested())queue.schedule(hard);}
   });
   subscribeSceneItems(items=>{

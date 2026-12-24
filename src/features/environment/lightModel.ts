@@ -21,7 +21,7 @@ export type LightScene={v:1;lights:LightSource[];groups?:LightGroup[]};
 export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean;emitter?:ShapeEmitter};
 export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean;elevation?:number};
 export type NativeWall={points:LightPoint[];position:LightPoint;scale:LightPoint;rotation:number;visible:boolean;doubleSided:boolean;zIndex?:number};
-export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[];clipZone?:EnvironmentZone;emitter?:ShapeEmitter;emitterRotation?:number;lineHalfLength?:number;areaRadius?:number;motionFrozen?:boolean};
+export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[];clipZone?:EnvironmentZone;emitter?:ShapeEmitter;emitterRotation?:number;lineHalfLength?:number;areaRadius?:number;weatherAir?:LightPoint;motionFrozen?:boolean};
 export type LightFrame={sources:ResolvedLight[];skipped:number;skippedRules?:number};
 export const emptyLights=():LightScene=>({v:1,lights:[]});
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);

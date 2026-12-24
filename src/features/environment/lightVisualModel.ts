@@ -51,8 +51,8 @@ vec2 animationField(float mode,float clock,float phase,float amount){
  if(mode<1.5)v=vec2(0.35+0.65*noise,0.72+0.28*noise);
  else if(mode<2.5)v=vec2(0.20+0.80*wave,0.80+0.20*wave);
  else if(mode<3.5){float b=0.5+0.5*sin(t*0.95);v=vec2(0.42+0.58*b,0.50+0.50*b);}
- else if(mode<4.5){float b=flameNoise(clock*1.7+phase);v=vec2(0.42+0.58*b,0.76+0.24*b);}
- else if(mode<5.5){float b=clamp(noise*1.3,0.0,1.0);v=vec2(0.28+0.72*b,0.66+0.34*b);}
+ else if(mode<4.5){float b=0.75*flameNoise(clock*1.7+phase)+0.25*flameNoise(clock*5.3+phase*1.9);v=vec2(0.42+0.58*b,0.76+0.24*b);}
+ else if(mode<5.5){float gust=flameNoise(clock*0.55+phase*0.73);float b=clamp(noise*1.04+gust*0.26,0.0,1.0);v=vec2(0.28+0.72*b,0.66+0.34*b);}
  else if(mode<6.5){float b=flameNoise(clock*0.7+phase);v=vec2(0.18+0.82*b,0.70+0.30*b);}
  else if(mode<7.5){float b=flameNoise(clock*1.3+phase)*noise;v=vec2(0.12+0.88*b,0.55+0.45*b);}
  else if(mode<8.5){float b=0.5+0.5*sin(t*1.15+sin(t*0.42));v=vec2(0.30+0.70*b,0.68+0.32*b);}
