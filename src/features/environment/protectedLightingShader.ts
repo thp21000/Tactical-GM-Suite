@@ -24,6 +24,9 @@ ${overrides}
  ${lightEnergy(lights)}
  ${LIGHT_RESPONSE_SHADER}
  vec3 response=clamp(vec3(brightness+(1.0-brightness)*peak)+delta,0.0,1.30);
+ // No particle may erase the ambient illumination. In daylight the
+ // underlying map remains legible even with multiple absorptive effects.
+ response=max(response,vec3(clamp(brightness,0.0,1.0)*0.65));
  // HARD_LIGHT with a neutral 0.5 source is identity. Encode only the
  // departure from identity, so unlit daylight is fully transparent.
  vec3 change=response-vec3(1.0);

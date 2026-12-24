@@ -59,6 +59,11 @@ jobs:
       - name: Environment unit tests
         run: npm run test:environment
 
+      - name: Compile generated SkSL lighting shaders
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tgm-sksl" --no-save --ignore-scripts canvaskit-wasm@0.40.0
+          TGM_SKSL_NODE_MODULES="$RUNNER_TEMP/tgm-sksl" node --experimental-strip-types tests/light-sksl.test.mjs
+
       - name: Typecheck
         run: npm run typecheck
 

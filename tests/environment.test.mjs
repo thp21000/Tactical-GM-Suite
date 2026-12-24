@@ -5374,12 +5374,12 @@ test("multi-FX share one light field, have independent uniforms, weather and bou
  assert.deepEqual(u.find(x=>x.name==="lfe0_1").value,windy.weatherAir);
  assert.equal((shader.functions.match(/float light0\(vec2 p\)/g)||[]).length,1);
  assert.equal((shader.apply.match(/=light0\(coord\)/g)||[]).length,1);
- assert.equal((shader.apply.match(/=lightFxPattern\(/g)||[]).length,3);
+ assert.equal((shader.apply.match(/=lightFxPattern(?:\d+)?\(/g)||[]).length,3);
  assert.match(shader.functions,/float focus=1\.0-smoothstep/);
  assert.doesNotMatch(protectedLightingShader(emptyZones(),[windy]),/scene\.eval|uniform shader/);
  assert.notEqual(lightGeometryKey([resolved]),lightGeometryKey([{...resolved,fxExtra:undefined}]));
  const disabled={...resolved,fx:{...resolved.fx,enabled:false}};
- assert.equal((lightShader([disabled]).apply.match(/=lightFxPattern\(/g)||[]).length,2);
+ assert.equal((lightShader([disabled]).apply.match(/=lightFxPattern(?:\d+)?\(/g)||[]).length,2);
  assert.equal(activeLightEffects(budgetLightFx([resolved],"medium",true)[0]).length,3);
  assert.equal(activeLightEffects(budgetLightFx([resolved],"high",false)[0]).length,0);
  const many=Array.from({length:6},(_,i)=>({...resolved,id:String(i)}));
@@ -5426,4 +5426,19 @@ test("day-enabled lights do not disable ordinary vision in bright ambient and ex
  assert.equal(daylightTokenBudget(16,6,"dark",false),16);
  assert.equal(daylightTokenBudget(16,6,"bright",true),16);
  assert.equal(daylightTokenBudget(1,8,"bright",false),1);
+});
+
+test("stacked FX specialize actual kernels and keep daylight brightness bounded",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("day","Day",{kind:"fixed",x:0,y:0});
+ const fire=applyGraphicPreset(base,"campfire","PF2E","fr"),lights=resolveLights({v:1,lights:[fire]},[],grid,[]).sources;
+ const shader=lightShader(lights);
+ assert.match(shader.functions,/vec4 lightFxPattern0\(/);
+ assert.match(shader.functions,/vec4 lightFxPattern2\(/);
+ assert.match(shader.functions,/vec4 lightFxPattern3\(/);
+ assert.match(shader.functions,/j<12;j\+\+/);
+ assert.match(shader.functions,/j<4;j\+\+/);
+ assert.doesNotMatch(shader.functions,/if\(kind==0\.0\|\|kind==1\.0\|\|kind==4\.0/);
+ assert.notEqual(lightGeometryKey(lights),lightGeometryKey(lights.map(l=>({...l,fx:{...l.fx,kind:"sparks"}}))));
+ assert.match(protectedLightingShader(emptyZones(),lights),/response=max\(response,vec3\(clamp\(brightness,0\.0,1\.0\)\*0\.65\)\)/);
+ assert.doesNotMatch(protectedLightingShader(emptyZones(),lights),/scene\.eval|uniform shader/);
 });

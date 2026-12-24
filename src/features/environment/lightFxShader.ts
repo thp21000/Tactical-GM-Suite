@@ -1,7 +1,7 @@
 // Analytic source-bound particles and volumetric-style motifs, in a local
 // emitter frame (x = across, y = forward). No scene sampling or fog writes.
 // Geometry: 0 point/cone, 1 line along y, 2 disk, 3 aperture along x.
-export const LIGHT_FX_SHADER=`
+const lightFxHelpers=(particleLimit:number,smokeLimit:number)=>`
 float lightFxHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float lightFxNoise(vec2 p){
  vec2 i=floor(p),u=fract(p);u=u*u*(3.0-2.0*u);
@@ -50,9 +50,9 @@ vec3 fxCoolingColor(vec3 tint,float age){
  return mix(mix(hot,tint,smoothstep(0.03,0.45,age)),cool,smoothstep(0.42,1.0,age));
 }
 vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint,vec3 air){
- float count=ceil(density*24.0);
+ float count=ceil(density*${particleLimit}.0);
  vec3 emission=vec3(0.0);float opacity=0.0;
- for(int j=0;j<24;j++){
+ for(int j=0;j<${particleLimit};j++){
   float i=float(j);
   if(i>=count)break;
   float initial=lightFxHash(vec2(i+0.31,phase+2.17));
@@ -120,9 +120,9 @@ vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,
 // depth approximation. No scene sampling or displaced fog pixels.
 vec4 fxSmoke(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint,vec3 air){
  float depth=0.0,scatter=0.0;
- for(int j=0;j<6;j++){
+ for(int j=0;j<${smokeLimit};j++){
   float i=float(j);
-  if(i>=ceil(density*6.0))break;
+  if(i>=ceil(density*${smokeLimit}.0))break;
   float seed=lightFxHash(vec2(i+2.3,phase+6.9));
   float cycle=clock*(0.14+seed*0.16)+seed;
   float age=fract(cycle),birth=floor(cycle);
@@ -225,28 +225,33 @@ float fxElectric(vec2 q,float r,float clock,float density,float size,float phase
  }
  return clamp(result,0.0,1.0);
 }
-vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float t,float kind,float density,float size,float flow,float phase,vec3 tint,vec3 air){
- float r=length(q);
- if(r>=1.0||density<=0.0)return vec4(0.0);
- float clock=t*abs(flow);
- float fade=1.0-smoothstep(0.72,1.0,r);
- float halfAngle=cutoff<=-1.5?3.14159265:acos(clamp(cutoff,-1.0,1.0));
- float glow=0.0;
- if(kind==0.0||kind==1.0||kind==4.0||kind==7.0||kind==10.0||kind==11.0||kind==13.0||kind==14.0){
+`;
+
+// Specialize the dispatcher for the actual FX kind rather than compiling all
+// eight paths into every invocation. Limit total expensive analytic loops.
+const FX_GROUPS=[[0,1,4,7,10,11,13,14],[2,9,12,19],[3],[5,8],[6],[15],[16,17],[18]];
+const FX_BODIES=[
+`
   return fxParticles(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint,air)*fade;
- }else if(kind==2.0||kind==9.0||kind==12.0||kind==19.0){
-  return fxSmoke(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint,air)*fade;
- }else if(kind==3.0){
-  // A light modulation suggesting heat shimmer (not screen refraction).
+}
+`,
+`  return fxSmoke(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint,air)*fade;
+}
+`,
+`  // A light modulation suggesting heat shimmer (not screen refraction).
   float n=lightFxNoise(p*6.0+vec2(phase*0.03,r*5.0-clock));
   float fine=lightFxNoise(p*13.0+vec2(n*2.4,r*8.0-clock*1.7));
   float ripple=smoothstep(0.36,0.88,0.65*n+0.35*fine);
-  glow=ripple*density*(1.0-smoothstep(0.10,0.85,r))*0.36;
- }else if(kind==5.0||kind==8.0){
-  glow=fxRayField(p,q,geometry,extent,r,clock,density,size,phase);
-  if(kind==8.0)glow=pow(max(0.0,glow),0.72)*0.82;
- }else if(kind==6.0){
-  // Small glyph-like strokes on rings that expand from the emitter.
+  glow=ripple*density*(1.0-smoothstep(0.10,0.85,r))*0.36; float value=clamp(glow*fade,0.0,1.0);
+ return vec4(mix(tint,vec3(1.0),0.25*value)*value,0.0);
+}
+`,
+`  glow=fxRayField(p,q,geometry,extent,r,clock,density,size,phase);
+  if(kind==8.0)glow=pow(max(0.0,glow),0.72)*0.82; float value=clamp(glow*fade,0.0,1.0);
+ return vec4(mix(tint,vec3(1.0),0.25*value)*value,0.0);
+}
+`,
+`  // Small glyph-like strokes on rings that expand from the emitter.
   float a=atan(q.x,q.y+0.00001);
   vec2 uv=vec2(a*1.909859+phase*0.02,r*4.0-clock*0.35);
   vec2 k=fract(uv)-vec2(0.5);
@@ -256,20 +261,46 @@ vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float
   float glyph=1.0-smoothstep(0.025,0.065+size*0.04,min(stem,fork));
   float halo=1.0-smoothstep(0.07,0.20,min(stem,fork));
   float life=sin(clamp(r,0.0,1.0)*3.14159265);
-  glow=(glyph*0.8+halo*0.2)*(1.0-smoothstep(0.17,0.32,length(k)))*life*density;
- }else if(kind==15.0){
-  glow=fxElectric(q,r,clock,density,size,phase)*density;
-  float v=clamp(glow*fade,0.0,1.0);
-  return vec4(mix(tint,vec3(0.94,0.98,1.0),smoothstep(0.15,0.75,v))*v,0.0);
- }else if(kind==16.0||kind==17.0){
-  float scan=1.0-smoothstep(0.018,0.045+size*0.045,abs(fract(r*5.0-clock*0.35)-0.5));
-  float variation=lightFxNoise(vec2(p.x*9.0+p.y*5.0,phase+floor(clock*1.5)));
-  glow=scan*(0.45+0.55*variation)*density*(1.0-smoothstep(0.45,1.0,r));
- }else{
-  float ring=1.0-smoothstep(0.018,0.045+size*0.06,abs(fract(r*3.0-clock*0.24)-0.5));
-  glow=ring*density*(1.0-smoothstep(0.4,1.0,r));
- }
- float value=clamp(glow*fade,0.0,1.0);
+  glow=(glyph*0.8+halo*0.2)*(1.0-smoothstep(0.17,0.32,length(k)))*life*density; float value=clamp(glow*fade,0.0,1.0);
  return vec4(mix(tint,vec3(1.0),0.25*value)*value,0.0);
 }
+`,
+`  glow=fxElectric(q,r,clock,density,size,phase)*density;
+  float v=clamp(glow*fade,0.0,1.0);
+  return vec4(mix(tint,vec3(0.94,0.98,1.0),smoothstep(0.15,0.75,v))*v,0.0);
+}
+`,
+`  float scan=1.0-smoothstep(0.018,0.045+size*0.045,abs(fract(r*5.0-clock*0.35)-0.5));
+  float variation=lightFxNoise(vec2(p.x*9.0+p.y*5.0,phase+floor(clock*1.5)));
+  glow=scan*(0.45+0.55*variation)*density*(1.0-smoothstep(0.45,1.0,r)); float value=clamp(glow*fade,0.0,1.0);
+ return vec4(mix(tint,vec3(1.0),0.25*value)*value,0.0);
+}
+`,
+`  float ring=1.0-smoothstep(0.018,0.045+size*0.06,abs(fract(r*3.0-clock*0.24)-0.5));
+  glow=ring*density*(1.0-smoothstep(0.4,1.0,r)); float value=clamp(glow*fade,0.0,1.0);
+ return vec4(mix(tint,vec3(1.0),0.25*value)*value,0.0);
+}
+`
+];
+const FX_HEADER=`vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float t,float kind,float density,float size,float flow,float phase,vec3 tint,vec3 air){
+ float r=length(q);
+ if(r>=1.0||density<=0.0)return vec4(0.0);
+ float clock=t*abs(flow);
+ float fade=1.0-smoothstep(0.72,1.0,r);
+ float halfAngle=cutoff<=-1.5?3.14159265:acos(clamp(cutoff,-1.0,1.0));
+ float glow=0.0;
 `;
+export function lightFxKernelName(kinds:readonly number[],kind:number){
+ return new Set(kinds).size===1?"lightFxPattern":"lightFxPattern"+kind;
+}
+export function lightFxShaderForKinds(kinds:readonly number[]){
+ if(!kinds.length)return "";
+ const particles=kinds.filter(k=>FX_GROUPS[0].includes(k)).length,smoke=kinds.filter(k=>FX_GROUPS[1].includes(k)).length;
+ const particleLimit=kinds.length===1?24:Math.max(2,Math.min(12,Math.floor(24/Math.max(1,particles))));
+ const smokeLimit=kinds.length===1?6:Math.max(1,Math.min(4,Math.floor(6/Math.max(1,smoke))));
+ return lightFxHelpers(particleLimit,smokeLimit)+[...new Set(kinds)].map(kind=>{
+  const group=FX_GROUPS.findIndex(g=>g.includes(kind));
+  if(group<0)throw Error("Unknown light effect");
+  return FX_HEADER.replace("lightFxPattern",lightFxKernelName(kinds,kind))+FX_BODIES[group];
+ }).join("\n");
+}
