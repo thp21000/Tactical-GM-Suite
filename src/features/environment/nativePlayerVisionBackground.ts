@@ -1,3 +1,5 @@
+import {renderTelemetry} from "./renderTelemetry";
+import type {RenderCounter} from "./renderTelemetryModel";
 import {movingProjection} from "./lightBeamMotion";
 import {movingVisionTag,movingVisionClock,MOVING_VISION_INTERVAL} from "./nativeMovingLightVision";
 import {reducedMotion,watchMotion} from "./environmentLocalSafety";
@@ -39,23 +41,24 @@ export function setupNativePlayerVisionBackground(){
   const stopBeamTimer=()=>{if(beamTimer!==undefined)clearTimeout(beamTimer);beamTimer=undefined;};
   let epoch=0,identity="",metaSeen="",sharedSeen="",motionSeen="",localSeen="",statusSeen="",trackPositions=false,sceneAvailable=true,resetVisuals=true;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
-  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string,observerBudget?:number,atBudget=false,zonePatches?:number,litPatches?:number,directSources?:Record<string,number>)=>{const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{}),...(observerBudget===undefined?{}:{observerBudget,atBudget}),...(zonePatches===undefined?{}:{zonePatches,litPatches,zoneBudget:MAX_ZONE_VISION_PATCHES,litBudget:MAX_LIT_PATCHES}),...(directSources?{directSources}:{})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
-  const clean=async(current:()=>boolean)=>{if(!current())return;const local=await OBR.scene.local.getItems(nativePlayerVisualOwned);const lights=local.filter(nativePlayerLightOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await OBR.scene.local.deleteItems(lights.map(i=>i.id));if(effects.length&&current())await OBR.scene.local.deleteItems(effects.map(i=>i.id));};
+  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string,observerBudget?:number,atBudget=false,zonePatches?:number,litPatches?:number,directSources?:Record<string,number>)=>{if(state==="error")renderTelemetry.increment("vision","errors");const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{}),...(observerBudget===undefined?{}:{observerBudget,atBudget}),...(zonePatches===undefined?{}:{zonePatches,litPatches,zoneBudget:MAX_ZONE_VISION_PATCHES,litBudget:MAX_LIT_PATCHES}),...(directSources?{directSources}:{})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
+  const count=<T,>(key:RenderCounter,call:()=>Promise<T>)=>{renderTelemetry.increment("vision",key);return call();};
+  const clean=async(current:()=>boolean)=>{if(!current())return;const local=await count("reads",()=>OBR.scene.local.getItems(nativePlayerVisualOwned));const lights=local.filter(nativePlayerLightOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await count("deletes",()=>OBR.scene.local.deleteItems(lights.map(i=>i.id)));if(effects.length&&current())await count("deletes",()=>OBR.scene.local.deleteItems(effects.map(i=>i.id)));};
   const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
-   stopBeamTimer();
+   stopBeamTimer();renderTelemetry.increment("vision","runs");
    const scene=epoch,room=OBR.room.id,same=()=>sceneAvailable&&scene===epoch&&room===OBR.room.id,current=()=>same()&&valid();
    try{
     if(!current()||!await OBR.scene.isReady()||!current())return;
-    const [meta,shared,initialLocal,filled,role,self,system,dpi,scale]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.items.getItems(),OBR.scene.local.getItems(),readFogFilled(),OBR.player.getRole(),OBR.player.getId(),readGameSystem(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    const [meta,shared,initialLocal,filled,role,self,system,dpi,scale]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.items.getItems(),count("reads",()=>OBR.scene.local.getItems()),readFogFilled(),OBR.player.getRole(),OBR.player.getId(),readGameSystem(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
     if(!current())return;
     // Do not reuse the previous identity's local sources, even when a
     // different viewer's fixed disk happens to have the same signature.
     let local=initialLocal;
     if(resetVisuals){
      const ids=local.filter(nativePlayerVisualOwned).map(i=>i.id);
-     if(ids.length&&current())await OBR.scene.local.deleteItems(ids);
+     if(ids.length&&current())await count("deletes",()=>OBR.scene.local.deleteItems(ids));
      if(!current())return;
-     local=await OBR.scene.local.getItems();if(!current())return;
+     local=await count("reads",()=>OBR.scene.local.getItems());if(!current())return;
      if(local.some(nativePlayerVisualOwned)){publish("error");recovery.fail();return;}
      resetVisuals=false;
     }
@@ -84,6 +87,7 @@ export function setupNativePlayerVisionBackground(){
     }
     const status=nativePlayerGate({enabled:enabled(),role,allowGM:true,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone||nativeMechanicalLightConflict(lightState,ambient,!!state?.nativeLighting,zoned)});
     if(status!=="active"){await clean(current);if(current())publish(status);recovery.reset();return;}
+    renderTelemetry.increment("vision","reconciles");
     const rawObservers=shared.filter(isSupportedTacticalTokenItem).flatMap(i=>{
      const assignment=readTokenPlayerAssignment(i),profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
      if(!profile||(!gm&&!assignment?.playerId))return [];
@@ -122,14 +126,15 @@ export function setupNativePlayerVisionBackground(){
     const secondary=reconcileNativeEmitters(local,expectedEmitters);
     if(!await viewerCurrent())return;
     const obsolete=[...secondary.remove,...delta.remove,...grey.remove];
-    if(obsolete.length&&current())await OBR.scene.local.deleteItems(obsolete);
+    if(obsolete.length&&current())await count("deletes",()=>OBR.scene.local.deleteItems(obsolete));
     if(!current())return;
-    if(appearance&&grey.add){if(!await viewerCurrent())return;await OBR.scene.local.addItems([buildEffect().name("TGM native night vision").effectType("VIEWPORT").sksl(appearance.shader).uniforms(appearance.uniforms).layer("POST_PROCESS").blendMode("SATURATION").locked(true).disableHit(true).metadata({[NATIVE_GREY_OWNER]:true}).build()]);if(!current()){if(same())await clean(same);return;}}
-    if(appearance&&grey.update&&current()){if(!await viewerCurrent())return;await OBR.scene.local.updateItems([grey.update],items=>{for(const item of items)if(isEffect(item)&&nativeGreyOwned(item))item.uniforms=appearance.uniforms;});if(!current()){if(same())await clean(same);return;}}
+    if(appearance&&grey.add){if(!await viewerCurrent())return;await count("adds",()=>OBR.scene.local.addItems([buildEffect().name("TGM native night vision").effectType("VIEWPORT").sksl(appearance.shader).uniforms(appearance.uniforms).layer("POST_PROCESS").blendMode("SATURATION").locked(true).disableHit(true).metadata({[NATIVE_GREY_OWNER]:true}).build()]));if(!current()){if(same())await clean(same);return;}}
+    if(appearance&&grey.update&&current()){if(!await viewerCurrent())return;const id=grey.update;await count("updates",()=>OBR.scene.local.updateItems([id],items=>{for(const item of items)if(isEffect(item)&&nativeGreyOwned(item))item.uniforms=appearance.uniforms;}));if(!current()){if(same())await clean(same);return;}}
     if(delta.update.length){
      if(!await viewerCurrent())return;
      const byId=new Map(delta.update.map(u=>[u.id,u]));
      let applied=0;
+     renderTelemetry.increment("vision","updates");
      await OBR.scene.local.updateItems(i=>byId.has(i.id),items=>{
       if(!current())return;
       for(const item of items){
@@ -148,17 +153,17 @@ export function setupNativePlayerVisionBackground(){
      // Local GM or player sources only. Recheck role and scene epoch after async reads.
      if(!await viewerCurrent())return;
      const created=delta.add.map(p=>{const builder=buildLight().name(gm?"TGM GM vision":p.fixed?"TGM lit area":"TGM player vision").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType(p.lightType).zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PLAYER_OWNER]:p.signature});if(!p.fixed)builder.attachedTo(p.tokenId).disableAttachmentBehavior(p.gmAttached?["SCALE","COPY","VISIBLE"]:["SCALE","COPY"]);return builder.build();});
-     if(!current())return;await OBR.scene.local.addItems(created);
+     if(!current())return;await count("adds",()=>OBR.scene.local.addItems(created));
      if(!current()||!enabled()){if(same())await clean(same);return;}
     }
     if(secondary.add.length&&current()){
      if(!await viewerCurrent())return;
      const created=secondary.add.map(p=>{const builder=buildLight().name("TGM native secondary light").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType("SECONDARY").zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_EMITTER_OWNER]:p.signature});if(p.tokenId)builder.attachedTo(p.tokenId).disableAttachmentBehavior(["SCALE","COPY"]);return builder.build();});
-     if(!current())return;await OBR.scene.local.addItems(created);if(!current()||!enabled()){if(same())await clean(same);return;}
+     if(!current())return;await count("adds",()=>OBR.scene.local.addItems(created));if(!current()||!enabled()){if(same())await clean(same);return;}
     }
     if(current()){
      const changed=obsolete.length||delta.add.length||delta.update.length||secondary.add.length||grey.add||grey.update;
-     const actual=changed?await OBR.scene.local.getItems():local;
+     const actual=changed?await count("reads",()=>OBR.scene.local.getItems()):local;
      if(!await viewerCurrent())return;
      const check=verifyNativeRender(actual,plans,expectedEmitters,appearance,state!);
      if(!check.ok){await clean(current);if(current()){publish("error");recovery.fail();}return;}
@@ -167,7 +172,7 @@ export function setupNativePlayerVisionBackground(){
     }
    }catch(error){if(same()){try{await clean(same);}catch{/* bounded recovery */}if(current()){publish("error");recovery.fail();}}throw error;}
   }),error=>console.warn("[TGM player vision]",error),12);
-  const recovery=createRenderRecovery(()=>queue.schedule(true));
+  const recovery=createRenderRecovery(()=>{renderTelemetry.increment("vision","retries");queue.schedule(true);});
   const deadline=createRenderDeadline(()=>queue.schedule(true));
   const reset=()=>{stopBeamTimer();epoch++;resetVisuals=true;trackPositions=false;metaSeen=sharedSeen=motionSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.invalidate();if(sceneAvailable)queue.schedule(true);};
   subscribeSceneReady(ready=>{sceneAvailable=ready;reset();});

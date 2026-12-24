@@ -5270,7 +5270,7 @@ test("light FX currents are optional, local, validated and independent of vision
  assert.match(shader.functions,/float fine=lightFxNoise/);
  assert.match(shader.functions,/float transmission=exp\(-opticalPath\*1\.65\)/);
  assert.match(shader.functions,/for\(int j=0;j<3;j\+\+\)/);
- assert.match(shader.apply,/lfc0,vec3\(lfd0\.xy\+fxFrame\(lfe0,fa0\),lfd0\.z\)\)/);
+ assert.match(shader.apply,/lfc0,vec3\(lfd0\.xy\+fxFrame\(lfe0,fa0\),lfd0\.z\),-1\.0,lp0\.xy,fa0,fr0\)/);
  assert.doesNotMatch(protectedLightingShader(emptyZones(),sources),/scene\.eval|uniform shader/);
  assert.deepEqual(planNativeEmitters({v:1,lights:[light]},[],grid),planNativeEmitters({v:1,lights:[base]},[],grid));
  assert.equal(artificialLightAt(sources,{x:0,y:0}),artificialLightAt(resolveLights({v:1,lights:[base]},[],grid,[]).sources,{x:0,y:0}));
@@ -5913,4 +5913,26 @@ test("particle collision has a bounded complete-source wall budget and retains t
  assert.match(shader.apply,/0\.0,lp0\.xy,fa0,fr0\)/);
  assert.match(lightShader([{...source,segments:[]}]).apply,/-1\.0,lp0\.xy,fa0,fr0\)/);
  assert.doesNotMatch(code,/scene\.eval|uniform shader/);
+});
+
+import {parseRenderTelemetrySample,renderTelemetryDelta,renderMeasurementReport} from "../src/features/environment/renderTelemetryModel.ts";
+test("render measurement reports only interval deltas and rejects process restarts",()=>{
+ const telemetry=createRenderTelemetry();telemetry.increment("vision","reads");
+ const start={session:"test",ms:100,counters:telemetry.snapshot()};
+ telemetry.increment("vision","reads");telemetry.increment("vision","updates");telemetry.increment("solar","reconciles");
+ const end={session:"test",ms:5100,counters:telemetry.snapshot()};
+ const delta=renderTelemetryDelta(start,end);
+ assert.equal(delta.durationMs,5000);assert.equal(delta.counters.vision.reads,1);assert.equal(delta.counters.vision.updates,1);assert.equal(delta.counters.solar.reconciles,1);
+ assert.equal(renderTelemetryDelta(start,{...end,session:"restarted"}),null);
+ assert.equal(renderTelemetryDelta(end,start),null);
+ assert.equal(renderTelemetryDelta(start,{...end,counters:createRenderTelemetry().snapshot()}),null);
+ assert.equal(parseRenderTelemetrySample({...end,ms:NaN}),null);
+ const report=renderMeasurementReport(delta,"0.6.183","commit",0);
+ assert.equal(report.durationMs,5000);assert.equal(report.version,"0.6.183");assert.equal(JSON.stringify(report).includes("session"),false);assert.equal(JSON.stringify(report).includes("test"),false);
+});
+test("daylight standby does not report a missing lighting pass",()=>{
+ const l={...newLight("standby-diagnostic","Light",{kind:"fixed",x:0,y:0}),enabled:true,day:false};
+ const meta={[LIGHT_SCENE_KEY]:{v:1,lights:[l]},[AA]:"bright"};
+ assert.equal(environmentDiagnostics(meta,[],"high",false,false,1000,true).wanted.localSolar,false);
+ assert.equal(environmentDiagnostics({...meta,[LIGHT_SCENE_KEY]:{v:1,lights:[{...l,day:true}]}},[],"high",false,false,1000,true).wanted.localSolar,true);
 });

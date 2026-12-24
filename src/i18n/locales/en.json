@@ -5564,5 +5564,22 @@
   "environment.lights.catalogPreviewPlay": "Animate",
   "environment.lights.catalogPreviewApply": "Apply this preset",
   "environment.lights.catalogPreviewHelp": "Illustrative miniature of the preset shape, color, animation and effects. Distances are normalized. Walls, fog, weather and actual GPU rendering are not simulated. Reduced motion is respected. Nothing changes until you apply the preset.",
-  "environment.lights.fxCollisionHelp": "When walls block light, particles and smoke may also be clipped along their trajectories. This visual calculation is limited to six sources and 24 wall segments per frame; beyond that, the usual light mask still applies."
+  "environment.lights.fxCollisionHelp": "When walls block light, particles and smoke may also be clipped along their trajectories. This visual calculation is limited to six sources and 24 wall segments per frame; beyond that, the usual light mask still applies.",
+  "environment.telemetry.vision": "Native vision",
+  "environment.telemetry.measurementTitle": "Measure a rendering session",
+  "environment.telemetry.measurementHelp": "Start a measurement, perform a scenario in this scene, then end it. Compare trials with the same duration and actions. Counters describe local operations, not FPS, GPU time or visible latency. No automatic test or scene changes.",
+  "environment.telemetry.measurementStart": "Start measurement",
+  "environment.telemetry.measurementEnd": "End measurement",
+  "environment.telemetry.measurementCancel": "Cancel",
+  "environment.telemetry.measurementRunning": "Measurement running: perform the planned actions without changing scenes.",
+  "environment.telemetry.measurementInvalid": "Invalid measurement: renderer replaced or counters reset. Start again.",
+  "environment.telemetry.measurementDuration": "Measured duration",
+  "environment.telemetry.measurementExport": "Export measurements JSON",
+  "environment.validation.case.visionIsolation": "Individual vision: two distinct players, assigned sources, different ranges and senses; check actual visible areas on each screen.",
+  "environment.validation.case.visionWalls": "Walls and doors: GM and player movement, collision, door opening/closing and delay between movement and vision; record actual results.",
+  "environment.validation.case.lightSwitching": "Switches and groups: day/night, rapid toggles, shape edits and carrier movement during a transition.",
+  "environment.validation.case.lightFx": "Special effects: three-effect campfire, moving searchlight, wind, wall and door; compare trajectories and reduced motion rendering.",
+  "environment.validation.case.lightStorage": "Storage: backup, explicit compact conversion with updated clients, groups and restoration to standard format if size permits.",
+  "environment.validation.case.lightRecovery": "Graphics recovery: manual safe mode, retry, scene/role changes and reconnect; verify vision and removal of stale items.",
+  "environment.validation.case.lightStress": "Load: compare 1, 4, 12 and up to 16 lights within capacity using identical quality, map and movement; record operations and observed smoothness."
 }

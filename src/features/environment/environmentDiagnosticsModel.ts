@@ -1,3 +1,4 @@
+import {isLightDaytime,lightOperatingState} from "./lightDayPolicy.ts";
 import {visionLightingPolicy} from "./visionLightingPolicy.ts";
 import {jsonBytes} from "../../core/storage/roomBudget.ts";
 import {SCENE_ADVISORY_BYTES,sceneMetadataEntries} from "./sceneMetadataModel.ts";
@@ -44,7 +45,7 @@ export function environmentDiagnostics(meta:Record<string,unknown>,items:readonl
  const event=parseEvent(meta[FX_EVENT_KEY]);
  const render=renderEnvironment(meta,now),local=localRenderCounts(items),active=eventPlayback(event,now);
  const wanted={localWeather:policy.weather!=="off"&&(render.frame.length>0||localWeatherGroups(zones.zones).length>0),
-  localSolar:policy.solar&&(enabled&&(render.grade!==null||!!render.colorGrade||zones.zones.some(z=>z.enabled&&(z.light!=="inherit"||!!z.colorGrade)))||visionEnabled&&lights.lights.some(l=>l.enabled&&l.intensity>0)),
+  localSolar:policy.solar&&(enabled&&(render.grade!==null||!!render.colorGrade||zones.zones.some(z=>z.enabled&&(z.light!=="inherit"||!!z.colorGrade)))||visionEnabled&&lights.lights.some(l=>lightOperatingState(l,isLightDaytime(meta,now))==="on")),
   localFx:policy.fx!=="off"&&(zones.zones.some(z=>z.enabled&&z.fx&&z.fx.intensity>0&&(z.fx.fluid!=="none"||z.fx.filter!=="none"||!!z.fx.atmosphere))||!reduced&&active.active&&(!event?.zoneId||zones.zones.some(z=>z.id===event.zoneId&&z.enabled)))};
  const fluidZones=zones.zones.filter(z=>z.enabled&&z.fx&&z.fx.intensity>0&&z.fx.fluid!=="none").length;
  const fxItems=items?.filter(i=>ownsRenderItem(i,"localFx"))??null;

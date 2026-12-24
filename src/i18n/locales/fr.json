@@ -5564,5 +5564,22 @@
   "environment.lights.catalogPreviewPlay": "Animer",
   "environment.lights.catalogPreviewApply": "Appliquer ce préréglage",
   "environment.lights.catalogPreviewHelp": "Miniature illustrative : forme, couleur, animation et effets du préréglage. Les distances sont normalisées. Les murs, le brouillard, la météo et le rendu GPU réel ne sont pas simulés. Les animations réduites sont respectées. Rien n’est modifié avant l’application.",
-  "environment.lights.fxCollisionHelp": "Lorsque les murs bloquent la lumière, les particules et la fumée peuvent aussi être coupées sur leur trajet. Ce calcul visuel est limité à six sources et 24 segments de murs par rendu ; au-delà, le masque lumineux habituel reste appliqué."
+  "environment.lights.fxCollisionHelp": "Lorsque les murs bloquent la lumière, les particules et la fumée peuvent aussi être coupées sur leur trajet. Ce calcul visuel est limité à six sources et 24 segments de murs par rendu ; au-delà, le masque lumineux habituel reste appliqué.",
+  "environment.telemetry.vision": "Vision native",
+  "environment.telemetry.measurementTitle": "Mesurer une session de rendu",
+  "environment.telemetry.measurementHelp": "Démarrez une mesure, effectuez un scénario sur cette scène, puis terminez-la. Comparez deux essais de même durée et avec les mêmes actions. Les compteurs correspondent aux opérations locales, pas aux FPS, au temps GPU ou à la latence visuelle. Aucun test automatique ni modification de scène.",
+  "environment.telemetry.measurementStart": "Démarrer la mesure",
+  "environment.telemetry.measurementEnd": "Terminer la mesure",
+  "environment.telemetry.measurementCancel": "Annuler",
+  "environment.telemetry.measurementRunning": "Mesure en cours : effectuez les actions prévues sans changer de scène.",
+  "environment.telemetry.measurementInvalid": "Mesure invalide : le processus a été remplacé ou ses compteurs ont été réinitialisés. Recommencez.",
+  "environment.telemetry.measurementDuration": "Durée mesurée",
+  "environment.telemetry.measurementExport": "Exporter les mesures JSON",
+  "environment.validation.case.visionIsolation": "Vision individuelle : deux joueurs distincts, sources attribuées, portée et sens différents ; vérifier les zones réellement visibles sur chaque écran.",
+  "environment.validation.case.visionWalls": "Murs et portes : déplacement MJ et joueurs, collision, ouverture/fermeture, latence entre déplacement et vision ; noter les résultats réels.",
+  "environment.validation.case.lightSwitching": "Interrupteurs et groupes : jour/nuit, allumages rapides, modification de forme et déplacement des porteurs pendant une transition.",
+  "environment.validation.case.lightFx": "Effets spéciaux : feu de camp à trois effets, projecteur mobile, vent, mur et porte ; comparer les trajectoires et le rendu avec les animations réduites.",
+  "environment.validation.case.lightStorage": "Stockage : sauvegarde, conversion compacte explicite avec clients à jour, groupes, retour au format standard si la taille le permet.",
+  "environment.validation.case.lightRecovery": "Récupération graphique : mode de secours manuel, relance, changement de scène, rôle et reconnexion ; vérifier la vision et la disparition des objets obsolètes.",
+  "environment.validation.case.lightStress": "Charge : comparer 1, 4, 12 et jusqu’à 16 sources selon la capacité, qualité identique, carte et parcours identiques ; relever opérations et fluidité observée."
 }
