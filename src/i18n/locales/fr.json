@@ -5481,5 +5481,10 @@
   "environment.lights.visionReadyShort": "Vision native vérifiée",
   "environment.lights.visionPendingShort": "Vision non vérifiée",
   "environment.lights.visionStandbyShort": "Vision en veille",
-  "environment.lights.presetVisionWarning": "Changer de préréglage réinitialise l’autorisation de vision directe. Vérifiez-la dans Règles avant d’enregistrer."
+  "environment.lights.presetVisionWarning": "Changer de préréglage réinitialise l’autorisation de vision directe. Vérifiez-la dans Règles avant d’enregistrer.",
+  "environment.lights.fxAirTitle": "Courants d’air et turbulence",
+  "environment.lights.fxAirHelp": "Déviation visuelle locale des particules, sans modifier la météo ni la vision. 0° suit l’avant de la lumière ; 90° vers sa droite. La turbulence fait varier les trajectoires et les volutes. Les effets restent limités à la forme éclairée.",
+  "environment.lights.fxAirStrength": "Force du courant",
+  "environment.lights.fxAirDirection": "Direction du courant (relative à la lumière)",
+  "environment.lights.fxTurbulence": "Turbulence"
 }

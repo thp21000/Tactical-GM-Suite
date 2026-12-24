@@ -5481,5 +5481,10 @@
   "environment.lights.visionReadyShort": "Native vision verified",
   "environment.lights.visionPendingShort": "Vision not verified",
   "environment.lights.visionStandbyShort": "Vision on standby",
-  "environment.lights.presetVisionWarning": "Changing the preset resets direct vision authorization. Check it in Rules before saving."
+  "environment.lights.presetVisionWarning": "Changing the preset resets direct vision authorization. Check it in Rules before saving.",
+  "environment.lights.fxAirTitle": "Air currents and turbulence",
+  "environment.lights.fxAirHelp": "Local visual particle drift without changing weather or vision. 0° is forward, 90° is right relative to the light. Turbulence varies trajectories and wisps. Effects stay inside the illuminated shape.",
+  "environment.lights.fxAirStrength": "Current strength",
+  "environment.lights.fxAirDirection": "Current direction (relative to light)",
+  "environment.lights.fxTurbulence": "Turbulence"
 }

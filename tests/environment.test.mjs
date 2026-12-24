@@ -5245,3 +5245,33 @@ test("fine light particles cool, trail and extinguish without changing the mecha
  const stored={...base,fx:{kind:"embers",enabled:true,density:35,size:20,intensity:40}};
  assert.deepEqual(parseLight(stored).fx,stored.fx);
 });
+
+import {lightFxAirVector,lightFxAirflow} from "../src/features/environment/lightFxModel.ts";
+test("light FX currents are optional, local, validated and independent of vision",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("air","Air",{kind:"fixed",x:0,y:0});
+ const fx={kind:"smoke",enabled:true,airStrength:80,airDirection:90,turbulence:65};
+ assert.deepEqual(parseLightFx(fx),fx);
+ assert.equal(parseLightFx({...fx,airDirection:360}).airDirection,0);
+ assert.equal(parseLightFx({...fx,airDirection:361}),null);
+ assert.equal(parseLightFx({...fx,airStrength:-1}),null);
+ assert.equal(parseLightFx({...fx,turbulence:101}),null);
+ assert.equal(parseLightFx({...fx,turbulence:NaN}),null);
+ assert.equal(lightFxAirflow("smoke"),true);assert.equal(lightFxAirflow("magicRays"),false);
+ const air=lightFxAirVector(fx);assert.ok(Math.abs(air.x-.8)<1e-8);assert.ok(Math.abs(air.y)<1e-8);assert.equal(air.z,.65);
+ assert.deepEqual(lightFxAirVector({...fx,airDirection:0}),{x:0,y:.8,z:.65});
+ assert.equal(lightFxAirVector({...fx,kind:"magicRays"}).x,0);
+ const old=parseLightFx({kind:"embers",enabled:true});assert.deepEqual(old,{kind:"embers",enabled:true});assert.equal(lightFxAirVector(old).z,.5);
+ const light=parseLight({...base,fx}),sources=resolveLights({v:1,lights:[light]},[],grid,[]).sources;
+ assert.deepEqual(lightUniformValues(sources).find(u=>u.name==="lfd0").value,air);
+ const shader=lightShader(sources);
+ assert.match(shader.declarations,/uniform vec3 lfd0/);
+ assert.match(shader.functions,/vec2 fxAirDrift/);
+ assert.match(shader.functions,/fxAirDrift\(start,previousAge,born/);
+ assert.match(shader.functions,/float fine=lightFxNoise/);
+ assert.match(shader.functions,/float transmission=exp\(-opticalPath\*1\.65\)/);
+ assert.match(shader.functions,/for\(int j=0;j<3;j\+\+\)/);
+ assert.match(shader.apply,/lfc0,lfd0\)/);
+ assert.doesNotMatch(protectedLightingShader(emptyZones(),sources),/scene\.eval|uniform shader/);
+ assert.deepEqual(planNativeEmitters({v:1,lights:[light]},[],grid),planNativeEmitters({v:1,lights:[base]},[],grid));
+ assert.equal(artificialLightAt(sources,{x:0,y:0}),artificialLightAt(resolveLights({v:1,lights:[base]},[],grid,[]).sources,{x:0,y:0}));
+});

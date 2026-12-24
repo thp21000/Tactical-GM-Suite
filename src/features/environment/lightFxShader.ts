@@ -25,6 +25,14 @@ vec2 fxHeading(float geometry,float halfAngle,float a,float b){
 // Each analytic particle has an independent birth, lifetime, velocity,
 // drag, curvature, size and color. The previous position defines a real
 // trailing segment, not a stretched ellipse centered on the current point.
+// Coherent gusts sampled at the birth time, plus local eddies. Analytic
+// advection starts at zero displacement so particles never spawn away from
+// their emitter; a trail uses the same gust and its own earlier age.
+vec2 fxAirDrift(vec2 origin,float age,float born,float seed,vec3 air,float mobility){
+ float gust=0.72+0.28*sin(born*0.71+origin.x*1.7+origin.y*2.1);
+ vec2 eddy=vec2(sin(born*0.43+origin.y*3.1+age*3.0),cos(born*0.51-origin.x*2.9+age*2.6));
+ return mobility*(air.xy*age*age*0.48*gust+eddy*air.z*age*age*0.10*(0.6+0.4*seed));
+}
 vec2 fxTrajectory(vec2 birth,vec2 heading,float age,float reach,float drag,float bend,float seed){
  vec2 side=vec2(heading.y,-heading.x);
  float travel=reach*age*(1.0+drag*(1.0-age));
@@ -41,7 +49,7 @@ vec3 fxCoolingColor(vec3 tint,float age){
  vec3 cool=tint*vec3(0.72,0.38,0.19);
  return mix(mix(hot,tint,smoothstep(0.03,0.45,age)),cool,smoothstep(0.42,1.0,age));
 }
-vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint){
+vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint,vec3 air){
  float count=ceil(density*24.0);
  vec3 emission=vec3(0.0);float opacity=0.0;
  for(int j=0;j<24;j++){
@@ -66,21 +74,33 @@ vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,
   float reach=(0.24+0.68*b)*(spark?1.0:ember?0.76:organic?0.66:0.72);
   float drag=spark?0.90:ember?0.60:0.25;
   float bend=spark?0.025:ember?0.11:organic?0.24:0.16;
-  vec2 center=fxTrajectory(start,heading,age,reach,drag,bend,seed);
+  float born=(birthIndex-initial)/rate;
+  float mobility=spark?0.25:ember?0.70:organic?0.65:1.0;
+  vec2 center=fxTrajectory(start,heading,age,reach,drag,bend*(0.45+air.z),seed)+fxAirDrift(start,age,born,seed,air,mobility);
   float width=(0.0016+0.013*size)*(0.55+1.15*a);
   width*=thermal?mix(1.0,0.38,age):organic?1.35:0.76;
   float tail=spark?0.12+0.12*b:ember?0.035:0.0;
-  vec2 previous=fxTrajectory(start,heading,max(0.0,age-tail),reach,drag,bend,seed);
+  float previousAge=max(0.0,age-tail);
+  vec2 previous=fxTrajectory(start,heading,previousAge,reach,drag,bend*(0.45+air.z),seed)+fxAirDrift(start,previousAge,born,seed,air,mobility);
   float distanceToHead=length(p-center);
   if(distanceToHead>length(center-previous)+width*5.0)continue;
   float life=fxLife(age);
-  float core=1.0-smoothstep(width*0.18,width,distanceToHead);
+  // Procedural microtexture in each particle’s own frame: irregular
+  // ash flakes, ember crust and softly lit organic grains, not uniform dots.
+  vec2 grain=(p-center)/max(width,0.00001);
+  float spin=seed*6.2831853+age*(a-0.5)*5.0;
+  vec2 tex=vec2(grain.x*cos(spin)-grain.y*sin(spin),grain.x*sin(spin)+grain.y*cos(spin));
+  float coarse=0.5,detail=0.5;
+  if(distanceToHead<width*1.7){coarse=lightFxNoise(tex*2.9+vec2(seed*31.0,a*17.0));detail=lightFxNoise(tex*7.2+vec2(b*21.0,seed*43.0));}
+  float edge=distanceToHead*(1.0+(coarse-0.5)*(dust?0.68:0.22));
+  float core=(1.0-smoothstep(width*0.18,width,edge))*(0.74+0.26*detail);
   float halo=exp(-2.2*distanceToHead*distanceToHead/max(width*width*8.0,0.00000001));
   float trail=tail>0.0?1.0-smoothstep(width*0.12,width*0.85,fxSegmentDistance(p,previous,center)):0.0;
   float taper=clamp(1.0-length(p-center)/max(length(center-previous),0.00001),0.0,1.0);
   float flicker=0.65+0.35*lightFxNoise(vec2(age*9.0,seed*43.0));
   float blink=organic?0.10+0.90*pow(0.5+0.5*sin(age*12.0+seed*6.2831853),3.0):flicker;
-  vec3 color=thermal?fxCoolingColor(tint,age):mix(tint,vec3(1.0),0.12+0.30*core);
+  float facet=clamp(0.64+0.28*coarse+0.22*detail,0.0,1.0);
+  vec3 color=thermal?fxCoolingColor(tint,age)*facet:mix(tint,vec3(1.0),0.12+0.30*core)*facet;
   float hot=thermal?1.0-smoothstep(0.20,1.0,age)*0.82:1.0;
   float brightness=life*blink*hot;
   float intensity=clamp(core*0.92+halo*0.22+trail*taper*(spark?0.78:0.35),0.0,1.0)*brightness;
@@ -96,7 +116,7 @@ vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,
 }
 // Small overlapping expanding puffs, with turbulence and an optical
 // depth approximation. No scene sampling or displaced fog pixels.
-vec4 fxSmoke(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint){
+vec4 fxSmoke(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint,vec3 air){
  float depth=0.0,scatter=0.0;
  for(int j=0;j<6;j++){
   float i=float(j);
@@ -108,19 +128,27 @@ vec4 fxSmoke(vec2 p,float geometry,float extent,float halfAngle,float clock,floa
   float b=lightFxHash(vec2(i+birth*1.27,phase+1.0));
   vec2 origin=fxSpawn(geometry,extent,a,b);
   vec2 heading=fxHeading(geometry,halfAngle,seed,b);
-  vec2 center=fxTrajectory(origin,heading,age,0.32+0.40*b,0.18,0.19,seed);
+  float born=(birth-seed)/(0.14+seed*0.16);
+  vec2 center=fxTrajectory(origin,heading,age,0.32+0.40*b,0.18,0.19*(0.45+air.z),seed)+fxAirDrift(origin,age,born,seed,air,1.20);
   float width=(0.055+0.09*size)+(0.15+0.24*size)*age;
   vec2 v=(p-center)/max(width,0.00001);
+  // Puffs stretch with the current instead of translating a flat texture.
+  float wind=length(air.xy);
+  vec2 windAxis=air.xy/max(wind,0.00001);
+  v-=windAxis*dot(v,windAxis)*min(0.48,wind*age*0.52);
   float d=length(v);
   if(d>1.45)continue;
   vec2 uv=v*(2.5+age*1.5)+vec2(seed*19.0,age*2.7);
   float coarse=lightFxNoise(uv);
   vec2 curl=vec2(coarse-0.5,lightFxNoise(uv+vec2(7.7,3.8))-0.5);
-  float detail=lightFxNoise(uv*2.1+curl*1.3);
-  float edge=d+(coarse-0.5)*0.46+(detail-0.5)*0.18;
+  float detail=lightFxNoise(uv*2.1+curl*(0.6+air.z*1.4));
+  float fine=lightFxNoise(uv*4.3+curl*2.7+vec2(2.4,8.1));
+  float edge=d+(coarse-0.5)*0.46+(detail-0.5)*0.18+(fine-0.5)*0.075;
   float puff=exp(-2.9*edge*edge)*(0.48+0.52*detail)*fxLife(age);
   float optical=puff*(1.0-age*0.68)*(kind==12.0?0.42:0.80);
-  depth+=optical;scatter+=optical*(0.65+0.35*coarse);
+  // Source-facing rims pick up more light; the far side is denser.
+  float rim=clamp(0.70-0.30*dot(v,heading),0.22,1.0);
+  depth+=optical;scatter+=optical*(0.48+0.32*coarse+0.20*fine)*rim;
  }
  float alpha=1.0-exp(-depth);
  vec3 color=kind==2.0?mix(vec3(0.28,0.30,0.32),tint,0.24):kind==12.0?mix(vec3(0.72,0.78,0.82),tint,0.32):mix(vec3(0.35),tint,0.65);
@@ -129,18 +157,40 @@ vec4 fxSmoke(vec2 p,float geometry,float extent,float halfAngle,float clock,floa
 // q is measured from the nearest point of the luminous geometry;
 // p is measured from its center, so line/aperture details do not repeat
 // identically along the entire emitter.
+// Irregular, independently seeded ray bundles. Each filament originates
+// at the emitter (or a sample along its line), broadens with distance and
+// scatters into a soft surrounding shaft. Three neighboring lanes only.
 float fxRayField(vec2 p,vec2 q,float geometry,float extent,float r,float clock,float density,float size,float phase){
- float a=atan(q.x,q.y+0.00001);
- float lanes=3.0+floor(density*9.0);
- float across=geometry>2.5?p.x:geometry>0.5&&geometry<1.5?p.y:0.0;
- float angle=geometry>0.5&&geometry<1.5||geometry>2.5?across/max(extent,0.07)*3.14159265:a;
- float v=angle*lanes+phase*0.07+0.15*sin(clock*0.6+r*2.0);
- float filament=pow(max(0.0,0.5+0.5*cos(v)),7.0+12.0*(1.0-size));
- float envelope=(1.0-smoothstep(0.22,1.0,r))*smoothstep(0.0,0.04,r);
- float streak=0.62+0.38*sin(r*12.0-clock*2.4+sin(v)*0.6);
- return filament*envelope*streak;
+ bool aperture=geometry>2.5;
+ bool linear=geometry>0.5&&geometry<1.5||aperture;
+ float across=aperture?p.x:p.y;
+ float lanes=5.0+floor(density*11.0);
+ float angle=atan(q.x,q.y+0.00001);
+ float coord=linear?(across/max(extent,0.00001)*0.5+0.5)*lanes:((angle+3.14159265)/6.2831853)*lanes;
+ float index=floor(coord);
+ float result=0.0;
+ for(int j=0;j<3;j++){
+  float cell=index+float(j)-1.0;
+  if(linear&&(cell<0.0||cell>=lanes))continue;
+  float wrapped=mod(cell+lanes,lanes);
+  float seed=lightFxHash(vec2(wrapped+0.3,phase+2.7));
+  float offset=0.16+0.68*seed;
+  float d=abs(coord-cell-offset);
+  float width=(0.045+size*0.14)*(0.65+seed*0.75)+r*(0.06+size*0.09);
+  float core=exp(-2.8*d*d/max(width*width,0.00001));
+  float surround=exp(-2.0*d*d/max(width*width*8.0,0.00001));
+  float structure=lightFxNoise(vec2(wrapped*2.3+phase*0.17,r*7.5-clock*0.25));
+  float fine=lightFxNoise(vec2(wrapped*5.7+phase*0.37,r*19.0-clock*0.52));
+  float variation=0.54+0.33*structure+0.13*fine;
+  float strength=0.34+0.66*lightFxHash(vec2(wrapped+6.1,phase+9.4));
+  result+=(core*0.74+surround*0.26)*strength*variation;
+ }
+ float opticalPath=r*(0.70+size*0.9);
+ float transmission=exp(-opticalPath*1.65);
+ float nearSource=smoothstep(0.0,0.035,r);
+ return clamp(result*transmission*nearSource*(1.0-smoothstep(0.55,1.0,r))*density,0.0,1.0);
 }
-vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float t,float kind,float density,float size,float flow,float phase,vec3 tint){
+vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float t,float kind,float density,float size,float flow,float phase,vec3 tint,vec3 air){
  float r=length(q);
  if(r>=1.0||density<=0.0)return vec4(0.0);
  float clock=t*abs(flow);
@@ -148,9 +198,9 @@ vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float
  float halfAngle=cutoff<=-1.5?3.14159265:acos(clamp(cutoff,-1.0,1.0));
  float glow=0.0;
  if(kind==0.0||kind==1.0||kind==4.0||kind==7.0||kind==10.0||kind==11.0||kind==13.0||kind==14.0){
-  return fxParticles(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint)*fade;
+  return fxParticles(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint,air)*fade;
  }else if(kind==2.0||kind==9.0||kind==12.0||kind==19.0){
-  return fxSmoke(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint)*fade;
+  return fxSmoke(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint,air)*fade;
  }else if(kind==3.0){
   // A light modulation suggesting heat shimmer (not screen refraction).
   float n=lightFxNoise(p*6.0+vec2(phase*0.03,r*5.0-clock));
