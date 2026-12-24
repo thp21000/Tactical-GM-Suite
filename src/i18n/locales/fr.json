@@ -5557,5 +5557,11 @@
   "environment.lights.storageStandardConfirm": "Revenir au format standard sans modifier les réglages des lumières ?",
   "environment.lights.storageCompactWarning": "Le format compact exige la version 0.6.180 ou ultérieure sur tous les clients. Aucun réglage ni identifiant n’est supprimé. La compression ne change pas le plafond de 16 sources.",
   "environment.lights.storageStandardTooLarge": "Le retour au format standard dépasserait 5 000 octets. Réduisez d’abord les données de la scène.",
-  "environment.lights.storageUnreadable": "Données de lumières illisibles ou format non pris en charge. Les modifications sont bloquées pour ne pas effacer les données."
+  "environment.lights.storageUnreadable": "Données de lumières illisibles ou format non pris en charge. Les modifications sont bloquées pour ne pas effacer les données.",
+  "environment.lights.catalogPreviewTitle": "Aperçu animé du préréglage",
+  "environment.lights.catalogPreviewChoose": "Préréglage à visualiser",
+  "environment.lights.catalogPreviewPause": "Mettre en pause",
+  "environment.lights.catalogPreviewPlay": "Animer",
+  "environment.lights.catalogPreviewApply": "Appliquer ce préréglage",
+  "environment.lights.catalogPreviewHelp": "Miniature illustrative : forme, couleur, animation et effets du préréglage. Les distances sont normalisées. Les murs, le brouillard, la météo et le rendu GPU réel ne sont pas simulés. Les animations réduites sont respectées. Rien n’est modifié avant l’application."
 }

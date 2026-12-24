@@ -5848,3 +5848,31 @@ test("compressed scenes can preserve configurations above the verbose quota with
  const toggled=toggleLightGroup(grouped,g,false);
  assert.deepEqual(parseLightRecord(encodeCompactLights(toggled)),toggled);
 });
+
+import {catalogPreviewFrame,catalogPreviewField,catalogPreviewParticles,PREVIEW_WIDTH,PREVIEW_HEIGHT} from "../src/features/environment/lightCatalogPreviewModel.ts";
+test("catalog miniature supports every preset with bounded independent animated fields",()=>{
+ const base=newLight("catalog","Preview",{kind:"fixed",x:0,y:0});
+ for(const key of GRAPHIC_PRESETS){
+  const source=applyGraphicPreset(base,key,"PF2E","fr"),before=JSON.stringify(source);
+  const a=catalogPreviewFrame(source,0),b=catalogPreviewFrame(source,2.1);
+  assert.ok(a.outer>0&&a.bright>=0&&a.bright<=a.outer,key);
+  assert.deepEqual(catalogPreviewFrame(source,4,true),catalogPreviewFrame(source,0,true),key);
+  for(const frame of [a,b]) {
+   for(let x=0;x<=PREVIEW_WIDTH;x+=5)for(let y=0;y<=PREVIEW_HEIGHT;y+=5){
+    const value=catalogPreviewField(source,frame,{x,y});assert.ok(Number.isFinite(value)&&value>=0&&value<=1,key);
+   }
+   const particles=catalogPreviewParticles(source,frame);
+   assert.ok(particles.length<=42,key);
+   assert.ok(particles.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.alpha>0&&p.alpha<=1&&p.size>0),key);
+  }
+  assert.equal(JSON.stringify(source),before,key);
+ }
+ const moving=applyGraphicPreset(base,"lighthouse","PF2E","fr"),a=catalogPreviewFrame(moving,0),b=catalogPreviewFrame(moving,2);
+ assert.notDeepEqual(a.axis,b.axis);
+ const cone=applyGraphicPreset(base,"flashlight","PF2E","fr"),f=catalogPreviewFrame(cone,0);
+ assert.ok(catalogPreviewField(cone,f,{x:f.center.x,y:f.center.y-10})>0);
+ assert.equal(catalogPreviewField(cone,f,{x:f.center.x,y:f.center.y+10}),0);
+ const fire=applyGraphicPreset(base,"campfire","PF2E","fr");
+ assert.notEqual(catalogPreviewFrame(fire,0).motion,catalogPreviewFrame(fire,1).motion);
+ assert.deepEqual(catalogPreviewParticles(fire,catalogPreviewFrame(fire,2,true)),catalogPreviewParticles(fire,catalogPreviewFrame(fire,0,true)));
+});

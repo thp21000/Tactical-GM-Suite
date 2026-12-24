@@ -6,7 +6,8 @@ The browser never needs a remote font service. The scene uses native paths.
 import json
 import time
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from io import BytesIO
 from fontTools.ttLib import TTFont
 from fontTools.pens.basePen import BasePen
@@ -61,14 +62,21 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 def download(slug, file):
     url = f"https://raw.githubusercontent.com/google/fonts/{REV}/ofl/{slug}/{file}"
-    for attempt in range(3):
+    for attempt in range(5):
         try:
-            with urlopen(url, timeout=30) as response:
+            with urlopen(Request(url, headers={"User-Agent": "Tactical-GM-Suite-font-build"}), timeout=30) as response:
                 return response.read()
-        except Exception:
-            if attempt == 2:
+        except HTTPError as error:
+            if attempt == 4 or error.code not in (408, 429, 500, 502, 503, 504):
                 raise
-            time.sleep(attempt + 1)
+            retry = error.headers.get("Retry-After", "")
+            delay = min(60, max(10 * (2 ** attempt), int(retry) if retry.isdigit() else 0))
+            print(f"Font download HTTP {error.code}, retry in {delay}s: {slug}/{file}", flush=True)
+            time.sleep(delay)
+        except (URLError, TimeoutError):
+            if attempt == 4:
+                raise
+            time.sleep(min(60, 5 * (2 ** attempt)))
 
 class OutlinePen(BasePen):
     def __init__(self, glyphset):
@@ -89,6 +97,11 @@ for entry in CATALOG:
     license_file = OUT / (slug + "-OFL.txt")
     if target.exists() and license_file.exists():
         continue
+    # Fetch the required license before generating or publishing any outline.
+    license_bytes = license_file.read_bytes() if license_file.exists() else download(slug,"OFL.txt")
+    if not license_bytes or b"SIL OPEN FONT LICENSE" not in license_bytes.upper():
+        raise ValueError(f"Invalid OFL license: {slug}")
+    license_file.write_bytes(license_bytes)
     font = TTFont(BytesIO(download(slug, entry["file"])))
     glyphset = font.getGlyphSet()
     cmap = font.getBestCmap()
@@ -112,6 +125,5 @@ for entry in CATALOG:
     assert all(str(ord(c)) in glyphs for c in "Archis Varruk 0123456789"), entry["font"]
     data = {"unitsPerEm":font["head"].unitsPerEm, "glyphs":glyphs, "kern":kern}
     target.write_text(json.dumps(data, separators=(",",":")), encoding="utf-8")
-    license_file.write_bytes(download(slug,"OFL.txt"))
     print(entry["font"], len(glyphs), "glyphs")
 print("Token name fonts ready:",len(CATALOG))

@@ -35,6 +35,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Cache pinned generated font outlines and licenses
+        uses: actions/cache@v4
+        with:
+          path: public/assets/stats/name-fonts-v1
+          key: stat-name-fonts-${{ hashFiles('scripts/generate-stat-name-fonts.py') }}
+
       - name: Install font outline generator
         run: python -m pip install fonttools==4.55.3
 
