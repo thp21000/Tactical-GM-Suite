@@ -2,7 +2,8 @@ import {movingProjection} from "./lightBeamMotion.ts";
 import {planMovingLightVision,MAX_MOVING_VISION_LIGHTS} from "./nativeMovingLightVision.ts";
 import {planExtendedLightVision} from "./nativeExtendedLightVision.ts";
 import {extendedLightVision,lightVisionEligible,type LightScene,type LightWall} from "./lightModel.ts";
-import {planNativeEmitters,type EmitterCarrier} from "./nativeEmitterModel.ts";
+import type {LightLevel} from "./environmentModel.ts";
+import {planNativeEmitters,type EmitterCarrier,type NativeEmitterPlan} from "./nativeEmitterModel.ts";
 import {sightDistance,type SightLimit} from "./perceptionWeatherModel.ts";
 import type {NativePlayerPlan} from "./nativePlayerVisionModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes.ts";
@@ -48,4 +49,30 @@ export function directVisionCounts(plans:readonly NativePlayerPlan[]){
  const counts:Record<string,number>=Object.create(null);
  for(const p of plans){const id=directVisionSourceId(p.signature);if(id)counts[id]=(counts[id]??0)+1;}
  return counts;
+}
+
+// Explicit fog vision is not mechanical illumination. In uniformly bright
+// ambient light, an ordinary lamp cannot make the rule visibility darker
+// or introduce a mixed dark/light region. Keep the existing safety gate
+// for dim/dark or rule zones, where this is not guaranteed.
+export function nativeMechanicalLightConflict(scene:LightScene,ambient:LightLevel|null,nativeLighting:boolean,zoned:boolean){
+ return !nativeLighting&&(ambient!=="bright"||zoned)&&scene.lights.some(l=>l.enabled&&l.intensity>0&&!l.decorative);
+}
+export function directLightVisionAllowed(ambient:LightLevel|null,zoned:boolean,magicalDarkness:boolean){
+ return ambient!==null&&!zoned&&!magicalDarkness;
+}
+// Secondary lights cannot add needed illumination in uniform bright
+// ambient light. Avoid the extra fog pass and duplicate primary/secondary
+// sources; keep the existing dim-light behavior for other emitters.
+export function daylightSecondaryEmitters(emitters:readonly NativeEmitterPlan[],direct:readonly NativePlayerPlan[],ambient:LightLevel|null,zoned:boolean,limited:boolean,hasPlans:boolean):NativeEmitterPlan[]{
+ if(!hasPlans||ambient!=="dim"||zoned||limited)return [];
+ const ids=new Set(direct.map(p=>directVisionSourceId(p.signature)).filter(Boolean));
+ return emitters.filter(p=>!ids.has(p.id));
+}
+// When daylight enables more token observers than at night, do not let
+// them consume every slot needed for explicitly authorized light vision.
+// Reserve at most eight actual, validated light plans, leaving at least
+// one token slot, and only in uniform bright light.
+export function daylightTokenBudget(budget:number,directCount:number,ambient:LightLevel|null,zoned:boolean){
+ return ambient==="bright"&&!zoned?Math.max(1,budget-Math.min(8,Math.max(0,directCount),Math.max(0,budget-1))):budget;
 }

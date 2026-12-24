@@ -1,7 +1,7 @@
 import {movingProjection} from "./lightBeamMotion";
 import {movingVisionTag,movingVisionClock,MOVING_VISION_INTERVAL} from "./nativeMovingLightVision";
 import {reducedMotion,watchMotion} from "./environmentLocalSafety";
-import {planLightVision,directVisionCounts} from "./nativeLightVisionModel";
+import {planLightVision,directVisionCounts,nativeMechanicalLightConflict,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget} from "./nativeLightVisionModel";
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
@@ -68,7 +68,7 @@ export function setupNativePlayerVisionBackground(){
     // reveal from an unverified moving mask.
     const unsupportedZone=zones.zones.some(z=>z.mapAnchor?.auto);
     const gm=role==="GM";
-    const activeCount=shared.filter(i=>isSupportedTacticalTokenItem(i)&&hasActiveVision(i.metadata,system)).length+(state?.nativeLighting&&!zoned&&!magicalDarkness?lightState.lights.filter(l=>l.vision&&l.enabled&&l.intensity>0).length:0);
+    const activeCount=shared.filter(i=>isSupportedTacticalTokenItem(i)&&hasActiveVision(i.metadata,system)).length+(directLightVisionAllowed(ambient,zoned,magicalDarkness)?lightState.lights.filter(l=>l.vision&&l.enabled&&l.intensity>0).length:0);
     if(gm&&enabled()&&shouldAutoActivateVision(state,activeCount,filled,isPaused(meta))){
      // Metadata events invalidate render generations during the two-step scene
      // activation. Use the scene/identity scope instead of the render ticket.
@@ -81,7 +81,7 @@ export function setupNativePlayerVisionBackground(){
      if(result.status==="error")recovery.fail();else recovery.reset();
      return;
     }
-    const status=nativePlayerGate({enabled:enabled(),role,allowGM:true,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone||!state?.nativeLighting&&lightState.lights.some(l=>l.enabled&&l.intensity>0&&!l.decorative)});
+    const status=nativePlayerGate({enabled:enabled(),role,allowGM:true,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone||nativeMechanicalLightConflict(lightState,ambient,!!state?.nativeLighting,zoned)});
     if(status!=="active"){await clean(current);if(current())publish(status);recovery.reset();return;}
     const rawObservers=shared.filter(isSupportedTacticalTokenItem).flatMap(i=>{
      const assignment=readTokenPlayerAssignment(i),profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
@@ -96,25 +96,28 @@ export function setupNativePlayerVisionBackground(){
     const sightLimit=state?.sightLimit;
     const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
     const budget=nativeObserverBudget(zoned,usePatches);
-    let atBudget=false;
-    const recordBudget=(plans:ReturnType<typeof planPlayerSources>)=>{if(plans.length>=budget)atBudget=true;return plans;};
-    let dimCache:ReturnType<typeof planPlayerSources>|undefined;
-    const dimPlans=()=>dimCache??=recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit,budget));
-    const zonePlans=zoned&&state?planZoneVision({bright:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit,budget)),dim:dimPlans(),dark:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit,budget)),magic:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit,budget))},zones,ambient??"dark",state,magicalDarkness):[];
-    const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,budget));
-    trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
-    const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
     const lightCarriers=shared.filter(isSupportedTacticalTokenItem).map(i=>{
      const profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
      return {id:i.id,position:i.position,rotation:i.rotation,visible:i.visible,hidden:stat?.isHiddenFromPlayers===true,playerId:readTokenPlayerAssignment(i)?.playerId,elevation:profile?.elevation};
     });
     const frozen=reducedMotion();
-    const directLights=planLightVision(lightState,grid,gm,!!state?.nativeLighting&&!zoned&&!magicalDarkness,Math.max(0,budget-basePlans.length-patches.length),sightLimit,lightCarriers,self,lightState.lights.some(l=>l.vision&&l.enabled&&(extendedLightVision(l)||movingProjection(l.projection)))?nativeWallSegments(shared,local):null,{seconds:movingVisionClock(Date.now()),frozen});
+    const directCandidates=planLightVision(lightState,grid,gm,directLightVisionAllowed(ambient,zoned,magicalDarkness),budget,sightLimit,lightCarriers,self,lightState.lights.some(l=>l.vision&&l.enabled&&(extendedLightVision(l)||movingProjection(l.projection)))?nativeWallSegments(shared,local):null,{seconds:movingVisionClock(Date.now()),frozen});
+    const tokenBudget=daylightTokenBudget(budget,directCandidates.length,ambient,zoned);
+    let atBudget=false;
+    const recordBudget=(plans:ReturnType<typeof planPlayerSources>)=>{if(plans.length>=tokenBudget)atBudget=true;return plans;};
+    let dimCache:ReturnType<typeof planPlayerSources>|undefined;
+    const dimPlans=()=>dimCache??=recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit,budget));
+    const zonePlans=zoned&&state?planZoneVision({bright:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit,budget)),dim:dimPlans(),dark:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit,budget)),magic:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit,budget))},zones,ambient??"dark",state,magicalDarkness):[];
+    const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,tokenBudget));
+    trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
+    const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
+    const directLights=directCandidates.slice(0,Math.max(0,budget-basePlans.length-patches.length));
+    if(directLights.length<directCandidates.length)atBudget=true;
     const combined=[...basePlans,...patches,...directLights];
     const plans=gm?gmVisionPlans(combined):combined,delta=reconcileMovingPlayerLights(local,plans);
     const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
-    // Secondary lighting is experimental in uniform bright/dim scenes only.
-    const expectedEmitters=plans.length&&ambient!=="dark"&&!zoned&&!sightLimit?emitters:[];
+    // Secondary lighting is only useful in uniform dim ambient light.
+    const expectedEmitters=daylightSecondaryEmitters(emitters,directLights,ambient,zoned,!!sightLimit,plans.length>0);
     const secondary=reconcileNativeEmitters(local,expectedEmitters);
     if(!await viewerCurrent())return;
     const obsolete=[...secondary.remove,...delta.remove,...grey.remove];
