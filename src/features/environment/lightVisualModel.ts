@@ -4,9 +4,12 @@ const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/Math.max(b-a,.00001));return t*t*(3-2*t);};
 export function lightFalloff(distance:number,bright:number,outer:number,diffusion=50){
  if(![distance,bright,outer].every(Number.isFinite)||outer<=0||bright<0||bright>outer||distance<0||distance>=outer)return 0;
- const core=bright>0?1-.40*smooth(0,bright,distance):.60;
+ const spread=clamp(diffusion/100),r=distance/outer;
+ // Finite inverse-square-inspired core and a separately eased outer tail.
+ // No singularity at the emitter and no change to the mechanical radii.
+ const core=(bright>0?1:.60)/(1+(4-2.8*spread)*r*r);
  const tail=1-smooth(bright,outer,distance);
- return Math.pow(core*tail,1.55-1.10*clamp(diffusion/100))*(1-smooth(Math.max(0,outer*.92),outer,distance));
+ return core*Math.pow(tail,1.60-1.05*spread)*(1-smooth(outer*.90,outer,distance));
 }
 export function coneFalloff(cosine:number,cutoff:number){
  if(cutoff<=-1.5)return 1;
@@ -15,9 +18,10 @@ export function coneFalloff(cosine:number,cutoff:number){
 export const LIGHT_FALLOFF_SHADER=`
 float lightFalloff(float d,float bright,float outer,float diffusion){
  if(d>=outer) return 0.0;
- float core=bright>0.0?1.0-0.40*smoothstep(0.0,max(bright,0.00001),d):0.60;
+ float spread=clamp(diffusion,0.0,1.0),r=d/max(outer,0.00001);
+ float core=(bright>0.0?1.0:0.60)/(1.0+(4.0-2.8*spread)*r*r);
  float tail=1.0-smoothstep(bright,max(outer,bright+0.00001),d);
- return pow(max(0.0,core*tail),1.55-1.10*clamp(diffusion,0.0,1.0))*(1.0-smoothstep(max(0.0,outer*0.92),outer,d));
+ return core*pow(max(0.0,tail),1.60-1.05*spread)*(1.0-smoothstep(outer*0.90,outer,d));
 }
 float coneFalloff(float cosine,float cutoff){
  if(cutoff<=-1.5)return 1.0;
@@ -34,6 +38,46 @@ export function softShadowFactor(centerBlocked:boolean,leftBlocked:boolean,right
  if(centerBlocked)return 0;
  return 1-0.60*clamp(softness/100)*((Number(leftBlocked)+Number(rightBlocked))/2);
 }
+// Conservative penumbra on the lit side of a wall. The caller must
+// reject the hard central wall ray before applying this attenuation.
+type ShadowPoint={x:number;y:number};
+type ShadowWall={a:ShadowPoint;b:ShadowPoint;oneSided?:boolean};
+const sub=(a:ShadowPoint,b:ShadowPoint)=>({x:a.x-b.x,y:a.y-b.y});
+const cross=(a:ShadowPoint,b:ShadowPoint)=>a.x*b.y-a.y*b.x;
+export function wallEdgePenumbra(source:ShadowPoint,target:ShadowPoint,wall:ShadowWall,outer:number,softness:number){
+ if(![source.x,source.y,target.x,target.y,wall.a.x,wall.a.y,wall.b.x,wall.b.y,outer,softness].every(Number.isFinite)||outer<=0||softness<=0)return 1;
+ const soft=clamp(softness/100),s=sub(wall.b,wall.a);
+ if(Math.hypot(s.x,s.y)<.00001||wall.oneSided&&cross(s,sub(source,wall.a))<=0)return 1;
+ const p=sub(target,source);
+ const edge=(endpoint:ShadowPoint)=>{
+  const e=sub(endpoint,source),len=Math.hypot(e.x,e.y);
+  if(len<.00001)return 1;
+  const along=(p.x*e.x+p.y*e.y)/len;
+  if(along<=len)return 1;
+  const width=Math.min(outer*.10,outer*.035*soft*(along-len)/Math.max(len,outer*.01));
+  if(width<.00001)return 1;
+  const distance=Math.abs(cross(e,p))/len;
+  return 1-.68*soft*(1-smooth(0,width,distance));
+ };
+ return Math.min(edge(wall.a),edge(wall.b));
+}
+export const WALL_PENUMBRA_SHADER=`
+float endpointPenumbra(vec2 source,vec2 target,vec2 endpoint,float outer,float soft){
+ vec2 e=endpoint-source,p=target-source;
+ float len=length(e);
+ if(len<0.00001)return 1.0;
+ float along=dot(p,e)/len;
+ if(along<=len)return 1.0;
+ float width=min(outer*0.10,outer*0.035*soft*(along-len)/max(len,outer*0.01));
+ if(width<0.00001)return 1.0;
+ float distanceToEdge=abs(cross2(e,p))/len;
+ return 1.0-0.68*soft*(1.0-smoothstep(0.0,width,distanceToEdge));
+}
+float wallPenumbra(vec2 source,vec2 target,vec2 a,vec2 b,float one,float outer,float soft){
+ if(length(b-a)<0.00001||one>0.5&&cross2(b-a,source-a)<=0.0)return 1.0;
+ return min(endpointPenumbra(source,target,a,outer,soft),endpointPenumbra(source,target,b,outer,soft));
+}
+`;
 export const FLAME_FIELD_SHADER=`
 float flameHash(float n){return fract(sin(n*127.1+311.7)*43758.5453);}
 float flameNoise(float x){

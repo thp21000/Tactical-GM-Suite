@@ -13,9 +13,9 @@ const dir=dirname(require.resolve("canvaskit-wasm"));
 const ck=await init({locateFile:file=>join(dir,file)});
 const grid={dpi:100,rawScale:"5 ft"};
 const base=newLight("light","Light",{kind:"fixed",x:100,y:100});
-const resolve=lights=>budgetLightFrame(resolveLights({v:1,lights},[],grid,[]).sources,"high",true);
-function compile(name,lights){
- const source=protectedLightingShader(emptyZones(),resolve(lights));
+const resolve=(lights,walls=[])=>budgetLightFrame(resolveLights({v:1,lights},[],grid,walls).sources,"high",true);
+function compile(name,lights,walls=[]){
+ const source=protectedLightingShader(emptyZones(),resolve(lights,walls));
  let error="";
  const effect=ck.RuntimeEffect.Make(source,message=>{error+=message;});
  assert.ok(effect,name+": "+error);
@@ -32,3 +32,13 @@ for(const key of GRAPHIC_PRESETS){
  const lights=withoutLightFx([applyGraphicPreset(base,key,"PF2E","fr")]);
  compile("recovery "+key,lights);
 }
+
+const walls=[
+ {a:{x:140,y:65},b:{x:140,y:115},oneSided:false},
+ {a:{x:140,y:145},b:{x:140,y:200},oneSided:false},
+ {a:{x:60,y:160},b:{x:140,y:160},oneSided:true}
+];
+for(const key of ["torch","campfire","neon","wallTorch","window","searchlight"]){
+ compile("wall penumbra "+key,[applyGraphicPreset(base,key,"PF2E","fr")],walls);
+}
+compile("multiple wall-lit emitters",Array.from({length:4},(_,i)=>applyGraphicPreset({...base,id:"wallfire"+i},"campfire","PF2E","fr")),walls);

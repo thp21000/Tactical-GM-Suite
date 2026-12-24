@@ -3,13 +3,13 @@ import {movingProjection,BEAM_MOTION_SHADER,BEAM_MODES} from "./lightBeamMotion.
 import {LIGHT_FX_KINDS,lightFxSettings,lightFxAirVector,activeLightEffects} from "./lightFxModel.ts";
 import {lightFxShaderForKinds,lightFxKernelName} from "./lightFxShader.ts";
 import {lightAnimationCode} from "./lightAnimationPresets.ts";
-import {LIGHT_FALLOFF_SHADER,FLAME_FIELD_SHADER,lightPhase} from "./lightVisualModel.ts";
+import {LIGHT_FALLOFF_SHADER,FLAME_FIELD_SHADER,WALL_PENUMBRA_SHADER,lightPhase} from "./lightVisualModel.ts";
 import {maskFunction,polygonFunction} from "./vendor/tempest/render/mask.ts";
 import {zoneStrokes} from "./zoneModel.ts";
 import type {ResolvedLight,LightWall} from "./lightModel.ts";
 const f=(n:number)=>{const s=(Math.round(n*10)/10).toString();return s.includes(".")?s:s+".0";};
 const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
-const wallTest=(w:LightWall)=>{const args=vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0");return "  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0){if(!leftBlocked)leftBlocked=rayWall(origin+side,p,"+args+");if(!rightBlocked)rightBlocked=rayWall(origin-side,p,"+args+");}";};
+const wallTest=(w:LightWall)=>{const args=vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0");return "  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0)shadow=min(shadow,wallPenumbra(origin,p,"+args+",outer,soft));";};
 export function lightShader(sources:ResolvedLight[]){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
  const kinds=sources.flatMap(l=>activeLightEffects(l).map(f=>LIGHT_FX_KINDS.indexOf(f.kind)));
@@ -23,6 +23,7 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  float t=cross2(q,s)/det; float u=cross2(q,r)/det;
  return t>0.00001 && t<=1.0 && u>=0.0 && u<=1.0;
 }
+${sources.some(l=>l.segments.length>0)?WALL_PENUMBRA_SHADER:""}
 `+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+`float light${i}(vec2 p){
  vec2 origin=${lightOrigin(l,i,"p")}; vec2 delta=p-origin; float centerDistance=length(delta);
  float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};
@@ -40,11 +41,9 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  float spot=1.0-smoothstep(spotRadius*0.30,spotRadius,length(delta-axis*spotDistance));
  if(cone<=0.0&&spot<=0.0)return 0.0;`:"if(cone<=0.0)return 0.0;"}
  float soft=clamp(lv${i}.x,0.0,1.0);
- vec2 side=centerDistance>0.00001?vec2(-delta.y,delta.x)/centerDistance*min(centerDistance*0.15,lr${i}*0.035*soft):vec2(0.0);
- bool leftBlocked=false;bool rightBlocked=false;
+ float shadow=1.0;
 ${l.areaRadius!==undefined||l.projection==="windowBeam"||l.projection==="wall"&&l.lineHalfLength!==undefined?l.segments.map(w=>`if(rayWall(lp${i}.xy,p,${vec(w.a)},${vec(w.b)},${w.oneSided?"1.0":"0.0"}))return 0.0;`).join("\n"):""}
 ${l.segments.map(wallTest).join("\n")}
- float shadow=1.0-0.30*soft*((leftBlocked?1.0:0.0)+(rightBlocked?1.0:0.0));
  float strength=lightFalloff(d,bright,outer,lv${i}.y)*cone*shadow;
  ${l.projection==="searchBeam"?`// A single field: the ground spot and beam are unioned, not added.\n float shaftEnd=1.0-smoothstep(spotDistance,spotDistance+spotRadius,d);\n strength=max(strength*0.42*shaftEnd,spot*shadow);`:""}
  float motion=animated.x;

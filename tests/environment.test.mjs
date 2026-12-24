@@ -4739,7 +4739,7 @@ test("light diffusion stays inside the radius and softer shadows never bypass th
  const frame=resolveLights({v:1,lights:[source]},[],{dpi:100,rawScale:"5 ft"},[wall]);
  const shader=lightShader(frame.sources);
  assert.match(shader.functions,/rayWall\(origin, p/);
- assert.match(shader.functions,/rayWall\(origin\+side,p/);
+ assert.match(shader.functions,/wallPenumbra\(origin,p/);
  assert.match(shader.functions,/flameMotion\(clock,phase\)/);
  assert.match(shader.functions,/flickerRadius/);
  assert.equal(lightUniformValues(frame.sources).find(u=>u.name==="lv0").value.x,.8);
@@ -5469,4 +5469,37 @@ test("render rejection triggers at most one local retry and never writes into a 
  let current=true;count=0;await assert.rejects(renderLightWithFallback(lights,()=>current,async()=>{count++;current=false;throw Error("stale");}),/stale/);assert.equal(count,1);
  count=0;await renderLightWithFallback(lights,()=>false,async()=>{count++;});assert.equal(count,0);
  count=0;await assert.rejects(renderLightWithFallback(withoutLightFx(lights),()=>true,async()=>{count++;throw Error("base");}),/base/);assert.equal(count,1);
+});
+
+import {wallEdgePenumbra} from "../src/features/environment/lightVisualModel.ts";
+test("continuous lit-side penumbra widens behind wall endpoints, never adds light",()=>{
+ const source={x:0,y:0},wall={a:{x:50,y:0},b:{x:50,y:100},oneSided:false},outer=400;
+ const sample=(x,y,softness=100)=>wallEdgePenumbra(source,{x,y},wall,outer,softness);
+ assert.equal(sample(25,-1),1);
+ assert.equal(sample(100,-1,0),1);
+ assert.ok(sample(100,-1)<sample(100,-5));
+ assert.equal(sample(100,-50),1);
+ assert.ok(sample(200,-8)<sample(100,-8));
+ assert.ok(sample(100,-1,100)<sample(100,-1,50));
+ let previous=0;
+ for(let i=1;i<=80;i++){const p={x:100,y:-i/4};assert.equal(rayWallFraction(source,p,wall),null);const factor=sample(p.x,p.y);assert.ok(factor>=0&&factor<=1&&factor>=previous-1e-8);previous=factor;}
+ assert.notEqual(rayWallFraction(source,{x:100,y:50},wall),null);
+ assert.equal(wallEdgePenumbra(source,{x:100,y:-1},{...wall,oneSided:true,a:wall.b,b:wall.a},outer,100),1);
+ assert.equal(wallEdgePenumbra(source,{x:100,y:-1},{a:wall.a,b:wall.a},outer,100),1);
+ const light={...newLight("soft-wall","Soft wall",{kind:"fixed",x:0,y:0}),unit:"grid",bright:2,outer:4,shadowSoftness:80};
+ const grid={dpi:100,rawScale:"5 ft"},resolved=resolveLights({v:1,lights:[light]},[],grid,[wall]).sources;
+ const shader=lightShader(resolved);
+ assert.match(shader.functions,/if \(rayWall\(origin, p,[^\n]+return 0\.0;/);
+ assert.match(shader.functions,/shadow=min\(shadow,wallPenumbra/);
+ assert.doesNotMatch(shader.functions,/leftBlocked|rightBlocked/);
+ assert.doesNotMatch(protectedLightingShader(emptyZones(),resolved),/scene\.eval|uniform shader/);
+});
+test("distance attenuation is finite, monotone and smooth at the bright boundary",()=>{
+ for(const diffusion of [0,25,50,75,100])for(const bright of [0,3,6,9,10]){
+  let last=1;
+  for(let i=0;i<=200;i++){const v=lightFalloff(i/20,bright,10,diffusion);assert.ok(Number.isFinite(v)&&v>=0&&v<=last+1e-8);last=v;}
+  assert.equal(last,0);
+  if(bright>0&&bright<10){const a=lightFalloff(bright-.0001,bright,10,diffusion),b=lightFalloff(bright+.0001,bright,10,diffusion);assert.ok(Math.abs(a-b)<.0001);}
+ }
+ assert.ok(lightFalloff(5,5,10,90)>lightFalloff(5,5,10,10));
 });
