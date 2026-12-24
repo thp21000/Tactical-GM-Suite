@@ -5625,3 +5625,68 @@ test("zoom detail only scales local effect density and soft shadows",()=>{
  assert.equal(lightDetailFactor({...l,emitter:{radius:1000}},0),1);
  assert.equal(activeLightEffects(far[0]).length,activeLightEffects(l).length);
 });
+
+import {mechanicalEmitterCarriers} from "../src/features/environment/nativeLightVisionModel.ts";
+import {nativeVisualFingerprint} from "../src/features/environment/nativeVisualFingerprint.ts";
+import {solarRenderMatches,solarRenderVerified,solarRenderFingerprint,solarUniformsEqual} from "../src/features/environment/solarRenderVerification.ts";
+test("mechanical carried lights do not require observer registration or grant direct sight",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("carry-audit","Lamp",{kind:"token",itemId:"unregistered"});
+ const light={...base,enabled:true,walls:true,day:true},scene={v:1,lights:[light]};
+ const carrier={id:"unregistered",position:{x:50,y:80},rotation:20,visible:true};
+ const visible=mechanicalEmitterCarriers([carrier,{...carrier,id:"hidden",hidden:true},{...carrier,id:"invisible",visible:false}]);
+ assert.deepEqual(visible.map(c=>c.id),["unregistered"]);
+ const plans=planNativeEmitters(scene,visible,grid);assert.equal(plans.length,1);assert.equal(plans[0].tokenId,"unregistered");
+ assert.equal(planLightVision(scene,grid,false,true,8,undefined,[carrier],"player").length,0);
+ assert.equal(planLightVision({v:1,lights:[{...light,vision:"owner"}]},grid,false,true,8,undefined,[carrier],"player").length,0);
+ assert.equal(planLightVision({v:1,lights:[{...light,vision:"all"}]},grid,false,true,8,undefined,[carrier],"player").length,1);
+ assert.equal(planNativeEmitters(scene,mechanicalEmitterCarriers([{...carrier,hidden:true}]),grid).length,0);
+});
+test("native verification rejects lights on the wrong layer and notices changed fog properties",()=>{
+ const state={v:1,native:true,playerVision:true,paths:[]},grid={dpi:100,rawScale:"5 ft"};
+ const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:0,y:0},rotation:0,profile:newRegisteredVision(),conditions:[]};
+ const plans=planPlayerSources([observer],"p1","PF2E",grid),p=plans[0];
+ const source={id:"source-audit",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},attachedTo:"a",position:p.position,rotation:p.rotation,visible:true,lightType:p.lightType,zIndex:p.zIndex,attenuationRadius:p.radius,sourceRadius:0,falloff:0,innerAngle:p.angle,outerAngle:p.angle,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
+ assert.equal(verifyNativeRender([source],plans,[],null,state).ok,true);
+ const fingerprint=JSON.stringify(nativeVisualFingerprint([source]));
+ assert.equal(JSON.stringify(nativeVisualFingerprint([{...source,position:{x:55,y:80},rotation:45}])),fingerprint);
+ for(const patch of [{layer:"DRAWING"},{lightType:"SECONDARY"},{sourceRadius:3},{falloff:0.1},{innerAngle:30},{disableAutoZIndex:false},{attachedTo:"other"},{disableAttachmentBehavior:["COPY"]}]){
+  const altered={...source,...patch};
+  assert.notEqual(JSON.stringify(nativeVisualFingerprint([altered])),fingerprint);
+  assert.equal(verifyNativeRender([altered],plans,[],null,state).ok,false);
+ }
+ const emitter={id:"lamp",position:{x:0,y:0},rotation:0,angle:360,radius:100,bright:50,zIndex:0,signature:"lamp-audit"};
+ const secondary={...source,id:"secondary-audit",attachedTo:undefined,position:emitter.position,rotation:0,lightType:"SECONDARY",attenuationRadius:100,innerAngle:360,outerAngle:360,zIndex:0,metadata:{[NATIVE_EMITTER_OWNER]:emitter.signature}};
+ assert.equal(verifyNativeRender([source,secondary],plans,[emitter],null,state).ok,true);
+ assert.equal(verifyNativeRender([source,{...secondary,layer:"DRAWING"}],plans,[emitter],null,state).ok,false);
+ const wall={id:"w-audit",type:"WALL",layer:"FOG",metadata:{},visible:true,position:{x:0,y:0},rotation:0,scale:{x:1,y:1},points:[{x:0,y:0},{x:0,y:100}],blocking:true,doubleSided:true};
+ assert.notDeepEqual(nativeVisualFingerprint([wall]),nativeVisualFingerprint([{...wall,blocking:false}]));
+ assert.notDeepEqual(nativeVisualFingerprint([wall]),nativeVisualFingerprint([{...wall,rotation:45}]));
+ assert.deepEqual(nativeVisualFingerprint([source,wall]),nativeVisualFingerprint([wall,source]));
+});
+test("solar readback validates complete effect and ignores foreign effects",()=>{
+ const uniforms=[{name:"sun_bright",value:.6},{name:"lp0",value:{x:100,y:50,z:30}}],pass={shader:"half4 main(float2 p){return half4(1);}",blend:"HARD_LIGHT",uniforms,z:0};
+ const item={id:"solar-audit",type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true},layer:"DRAWING",visible:true,effectType:"VIEWPORT",blendMode:"HARD_LIGHT",sksl:pass.shader,uniforms,zIndex:0,disableAutoZIndex:true};
+ const foreign={...item,id:"foreign-audit",metadata:{}};
+ assert.ok(solarRenderMatches(item,pass,true));
+ assert.ok(solarRenderVerified([item,foreign],[pass],true));
+ assert.ok(solarRenderVerified([foreign],[],true));
+ assert.equal(solarRenderVerified([item],[],true),false);
+ assert.equal(solarRenderVerified([], [pass],true),false);
+ assert.equal(solarRenderVerified([item,{...item,id:"duplicate"}],[pass],true),false);
+ assert.equal(solarRenderMatches({...item,uniforms:[...uniforms].reverse()},pass,true),true);
+ assert.equal(solarUniformsEqual([{name:"a",value:.6}],[{name:"a",value:.60000001}]),true);
+ assert.equal(solarUniformsEqual([{name:"a",value:NaN}],[{name:"a",value:NaN}]),false);
+ assert.equal(solarUniformsEqual([{name:"a",value:1},{name:"a",value:1}],[{name:"a",value:1},{name:"b",value:1}]),false);
+ const key=solarRenderFingerprint([item]);
+ for(const patch of [{layer:"POST_PROCESS"},{blendMode:"SRC_OVER"},{visible:false},{sksl:"invalid"},{uniforms:[]},{effectType:"ATTACHMENT"},{disableAutoZIndex:false}]){
+  const altered={...item,...patch};
+  assert.equal(solarRenderVerified([altered],[pass],true),false);
+  assert.notEqual(solarRenderFingerprint([altered]),key);
+ }
+ assert.equal(solarRenderFingerprint([foreign,item]),key);
+ assert.notEqual(solarRenderFingerprint([]),key);
+});
+test("zoom adaptation does not resurrect zero-density effects",()=>{
+ const light={outer:30,fx:{kind:"embers",enabled:true,density:0},shadowSoftness:80};
+ assert.equal(adaptLightDetail([light],0)[0].fx.density,0);
+});

@@ -6,7 +6,7 @@ import {nativeEmitterOwned,NATIVE_EMITTER_OWNER} from "./nativePlayerOwnership.t
 export const NATIVE_EMITTER_LIMIT=12,NATIVE_EMITTER_CELLS=12;
 export type EmitterCarrier={id:string;position:LightPoint;rotation:number;visible:boolean;elevation?:number};
 export type NativeEmitterPlan={id:string;tokenId?:string;position:LightPoint;rotation:number;angle:number;radius:number;bright:number;zIndex:number;signature:string};
-export type NativeEmitterItem={id:string;type:string;metadata:Record<string,unknown>;position?:LightPoint;rotation?:number;visible?:boolean;attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;zIndex?:number;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
+export type NativeEmitterItem={id:string;type:string;layer?:string;metadata:Record<string,unknown>;position?:LightPoint;rotation?:number;visible?:boolean;attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;zIndex?:number;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
 // Native fog lights have no color and sourceRadius is shadow softness, not a
 // bright-light boundary. Use the existing outer radius, with hard shadows.
 export function planNativeEmitters(state:LightScene,carriers:readonly EmitterCarrier[],grid:RangeGridInfo):NativeEmitterPlan[]{
@@ -32,7 +32,7 @@ export function carriedLightRadius(emitters:readonly NativeEmitterPlan[],id:stri
 export function reconcileNativeEmitters(items:readonly NativeEmitterItem[],plans:readonly NativeEmitterPlan[]){
  const owned=items.filter(nativeEmitterOwned),keep=new Set<string>(),add:NativeEmitterPlan[]=[];
  for(const p of plans){
-  const match=owned.find(i=>!keep.has(i.id)&&i.metadata[NATIVE_EMITTER_OWNER]===p.signature&&i.visible===true&&i.lightType==="SECONDARY"&&i.attachedTo===p.tokenId&&i.zIndex===p.zIndex&&i.disableAutoZIndex===true&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&typeof i.attenuationRadius==="number"&&Math.abs(i.attenuationRadius-p.radius)<.1&&(p.tokenId?i.disableAttachmentBehavior?.includes("COPY")&&i.disableAttachmentBehavior.includes("SCALE"):i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation));
+  const match=owned.find(i=>!keep.has(i.id)&&i.layer==="FOG"&&i.metadata[NATIVE_EMITTER_OWNER]===p.signature&&i.visible===true&&i.lightType==="SECONDARY"&&i.attachedTo===p.tokenId&&i.zIndex===p.zIndex&&i.disableAutoZIndex===true&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&typeof i.attenuationRadius==="number"&&Math.abs(i.attenuationRadius-p.radius)<.1&&(p.tokenId?i.disableAttachmentBehavior?.includes("COPY")&&i.disableAttachmentBehavior.includes("SCALE"):i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation));
   if(match)keep.add(match.id);else add.push(p);
  }
  return {add,remove:owned.filter(i=>!keep.has(i.id)).map(i=>i.id)};

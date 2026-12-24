@@ -52,3 +52,19 @@ With native lighting active, test a fixed neon, hearth and extended window in an
 
 ### Moving source vision (0.6.161)
 Test fixed lighthouse and searchlight in rotation, sweep and irregular modes with GM/all-player vision, including a player without an assigned token. Verify that only the current conservative cone is visible, the previous cone disappears, and the spot is revealed only when safe. Add walls and close doors; verify no spot sight around corners. Test group off, daylight standby, reduced motion, role change, scene change, module pause and budget exhaustion. Compare the observed native orientation with the local visual beam during motion and record latency and frame rate on two clients. No live execution yet.
+
+## Lighting integration acceptance — 0.6.177
+Status: NOT RUN. In a disposable room use a GM and two players, disable external vision providers first, and record actual visible pixels as well as native diagnostics.
+| Scenario | Expected |
+| --- | --- |
+| Visible unregistered token carrying a mechanical lamp, nearby registered observers | Mechanical illumination participates without granting that carrier/player direct vision. |
+| Hide carrier on map or via Stat Tracker | Native mechanical emitter removed; direct source remains denied for hidden carriers. Check visual-only carrier rendering separately. |
+| Delete owned local solar effect in controlled debug session | Render invalidates and recreates the effect; foreign effects unchanged. |
+| Change owned light layer, type or angle in a controlled debug session | Native verification rejects the mismatched light and repairs it. |
+| Campfire with three FX, both day-enabled and daylight standby | Graphics follow schedule; vision respects scope; compare day/night and protected fog. |
+| Rapid group toggle, move carrier, edit door during fade | No stale geometry; no extra native reveal while switching. |
+| Low/high detail, zoom out/in, manual safe mode | FX density/softness respond locally; no changes to saved scene, other players' settings or native coverage. |
+| Moving searchlight, wall collision, reduced motion | Native shaft and visual beam agree; no revealed area outside permitted range; test spots and doors. |
+| Reconnect and change scene/role | No previous scene's owned light/effect remains or reappears. |
+| Repeat with Smoke & Spectre | External items preserved, explicit conflict status where applicable. |
+Collect FPS and frame timings with a baseline, 1/4/12 lights, mixed presets, dense walls, multiple zoom levels, browser/GPU details. No release sign-off until checked in an actual room.

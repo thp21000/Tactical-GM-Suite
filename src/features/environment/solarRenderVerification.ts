@@ -1,0 +1,33 @@
+import {ownsRenderItem,type LocalRenderItem} from "./environmentRenderOwnership.ts";
+export type SolarObserved=LocalRenderItem&{id:string;layer?:string;visible?:boolean;effectType?:string;blendMode?:string;sksl?:string;uniforms?:unknown;zIndex?:number;disableAutoZIndex?:boolean};
+export type SolarExpected={shader:string;blend:string;uniforms:unknown;z:number};
+// Host serialization can reorder uniforms or round floating-point values.
+// Compare semantically, but reject missing, duplicate or nonfinite values.
+function sameValue(a:unknown,b:unknown):boolean{
+ if(typeof a==="number"&&typeof b==="number")return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-6*Math.max(1,Math.abs(a),Math.abs(b));
+ if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>sameValue(v,b[i]));
+ if(a&&b&&typeof a==="object"&&typeof b==="object"){
+  const x=a as Record<string,unknown>,y=b as Record<string,unknown>,keys=Object.keys(x);
+  return keys.length===Object.keys(y).length&&keys.every(k=>Object.prototype.hasOwnProperty.call(y,k)&&sameValue(x[k],y[k]));
+ }
+ return a===b;
+}
+export function solarUniformsEqual(a:unknown,b:unknown){
+ if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)return false;
+ const map=new Map<string,unknown>();
+ for(const u of a){if(!u||typeof u.name!=="string"||map.has(u.name))return false;map.set(u.name,u.value);}
+ const seen=new Set<string>();
+ return b.every(u=>{if(!u||typeof u.name!=="string"||seen.has(u.name)||!map.has(u.name))return false;seen.add(u.name);return sameValue(map.get(u.name),u.value);});
+}
+export function solarRenderMatches(item:SolarObserved,pass:SolarExpected,protectedMode:boolean,checkUniforms=true){
+ return ownsRenderItem(item,"localSolar")&&item.sksl===pass.shader&&item.layer===(protectedMode?"DRAWING":"POST_PROCESS")&&item.visible===true&&item.effectType==="VIEWPORT"&&item.blendMode===pass.blend&&(!protectedMode||item.zIndex===pass.z&&item.disableAutoZIndex===true)&&(!checkUniforms||solarUniformsEqual(item.uniforms,pass.uniforms));
+}
+export function solarRenderVerified(items:readonly SolarObserved[],passes:readonly SolarExpected[],protectedMode:boolean){
+ const owned=items.filter(i=>ownsRenderItem(i,"localSolar"));
+ if(owned.length!==passes.length)return false;
+ const kept=new Set<string>();
+ return passes.every(pass=>{const item=owned.find(i=>!kept.has(i.id)&&solarRenderMatches(i,pass,protectedMode));if(!item)return false;kept.add(item.id);return true;});
+}
+export function solarRenderFingerprint(items:readonly SolarObserved[]){
+ return JSON.stringify(items.filter(i=>ownsRenderItem(i,"localSolar")).map(i=>[i.id,i.layer,i.visible,i.effectType,i.blendMode,i.sksl,i.uniforms,i.zIndex,i.disableAutoZIndex]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+}

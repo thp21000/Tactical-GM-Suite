@@ -1,7 +1,7 @@
 import {movingProjection} from "./lightBeamMotion";
 import {movingVisionTag,movingVisionClock,MOVING_VISION_INTERVAL} from "./nativeMovingLightVision";
 import {reducedMotion,watchMotion} from "./environmentLocalSafety";
-import {planLightVision,directVisionCounts,nativeMechanicalLightConflict,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget} from "./nativeLightVisionModel";
+import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,nativeMechanicalLightConflict,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget} from "./nativeLightVisionModel";
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
@@ -28,6 +28,7 @@ import {LIGHT_SCENE_KEY,parseLights,extendedLightVision} from "./lightModel";
 import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,nativeVisionMotionNeedsReplan,nativeObserverBudget,reconcilePlayerLights,reconcileMovingPlayerLights,reusableFixedPatch,type NativePlayerState} from "./nativePlayerVisionModel";
 import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,nativePlayerLightOwned,NATIVE_EMITTER_OWNER,NATIVE_GREY_OWNER,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
 import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
+import {nativeVisualFingerprint} from "./nativeVisualFingerprint";
 import {verifyNativeRender} from "./nativeRenderVerification";
 import {createRenderQueue,createRenderRecovery,createRenderDeadline} from "./environmentRenderQueue";
 let initialized=false;
@@ -91,15 +92,15 @@ export function setupNativePlayerVisionBackground(){
     const observers=gm?gmVisionObservers(rawObservers,self):rawObservers;
     const viewerCurrent=async()=>enabled()&&current()&&await OBR.player.getRole()===role&&await OBR.player.getId()===self&&current();
     const grid={dpi,rawScale:scale.raw};
-    const emitters=state?.nativeLighting?planNativeEmitters(lightState,observers.map(o=>({id:o.id,position:o.position,rotation:o.rotation,visible:o.visible&&!o.hidden,elevation:o.profile.elevation})),grid):[];
-    const sharing=state?.sharing??"individual";
-    const sightLimit=state?.sightLimit;
-    const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
-    const budget=nativeObserverBudget(zoned,usePatches);
     const lightCarriers=shared.filter(isSupportedTacticalTokenItem).map(i=>{
      const profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
      return {id:i.id,position:i.position,rotation:i.rotation,visible:i.visible,hidden:stat?.isHiddenFromPlayers===true,playerId:readTokenPlayerAssignment(i)?.playerId,elevation:profile?.elevation};
     });
+    const emitters=state?.nativeLighting?planNativeEmitters(lightState,mechanicalEmitterCarriers(lightCarriers),grid):[];
+    const sharing=state?.sharing??"individual";
+    const sightLimit=state?.sightLimit;
+    const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
+    const budget=nativeObserverBudget(zoned,usePatches);
     const frozen=reducedMotion();
     const directCandidates=planLightVision(lightState,grid,gm,directLightVisionAllowed(ambient,zoned,magicalDarkness),budget,sightLimit,lightCarriers,self,lightState.lights.some(l=>l.vision&&l.enabled&&(extendedLightVision(l)||movingProjection(l.projection)))?nativeWallSegments(shared,local):null,{seconds:movingVisionClock(Date.now()),frozen});
     const tokenBudget=daylightTokenBudget(budget,directCandidates.length,ambient,zoned);
@@ -180,7 +181,7 @@ export function setupNativePlayerVisionBackground(){
    else if(motion!==motionSeen){motionSeen=motion;if(trackPositions)queue.schedule();}
 
   });
-  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),items.filter(i=>i.type==="WALL"||nativePlayerVisualOwned(i)).map(i=>{const beam=movingVisionTag(i.metadata[NATIVE_PLAYER_OWNER]);return [i.id,beam?[beam.id,beam.key,beam.part]:i.metadata,i.visible,i.zIndex,i.attachedTo||beam?undefined:i.position,"points" in i?i.points:undefined,"attenuationRadius" in i?i.attenuationRadius:undefined,"sksl" in i?i.sksl:undefined,"blendMode" in i?i.blendMode:undefined,"uniforms" in i&&nativeGreyOwned(i)?i.uniforms:undefined];})]);if(next!==localSeen){localSeen=next;queue.schedule();}});
+  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),nativeVisualFingerprint(items)]);if(next!==localSeen){localSeen=next;queue.schedule();}});
   OBR.scene.fog.onChange(()=>queue.schedule(true));
   OBR.scene.grid.onChange(()=>queue.schedule(true));
   subscribeGameSystem(()=>queue.schedule(true));

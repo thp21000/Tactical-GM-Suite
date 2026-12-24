@@ -24,7 +24,7 @@ export function adaptLightDetail<T extends DetailLight>(sources:readonly T[],ban
  return sources.map(l=>{
   const factor=lightDetailFactor(l,band);
   if(factor===1)return l;
-  const effects=lightEffects(l).map(f=>f.enabled?{...f,density:Math.max(1,Math.round((f.density??LIGHT_FX_PRESETS[f.kind].density)*factor))}:f);
+  const effects=lightEffects(l).map(f=>f.enabled?{...f,density:Math.max(0,Math.round((f.density??LIGHT_FX_PRESETS[f.kind].density)*factor))}:f);
   return {...l,...lightFxFields(effects),shadowSoftness:factor<=.55?0:l.shadowSoftness};
  });
 }

@@ -1,5 +1,6 @@
 import type {HeatPlan} from "./heatWeatherModel";
 import {renderTelemetry} from "./renderTelemetry";
+import {solarRenderMatches,solarRenderVerified,solarUniformsEqual} from "./solarRenderVerification";
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
 import {MASK_HELPERS} from "./vendor/tempest/render/mask";
@@ -78,9 +79,9 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
  const kept=new Set<string>(),updates=new Map<string,Uniform[]>(),add=[];
  for(const pass of passes){
-  const existing=items.find(item=>!kept.has(item.id)&&isEffect(item)&&item.sksl===pass.shader&&item.layer===layer&&item.visible&&item.effectType==="VIEWPORT"&&item.blendMode===pass.blend&&(!protectedMode||item.zIndex===pass.z&&item.disableAutoZIndex===true));
+  const existing=items.find(item=>!kept.has(item.id)&&solarRenderMatches(item,pass,protectedMode,false));
   if(existing&&isEffect(existing)){
-   kept.add(existing.id);if(JSON.stringify(existing.uniforms)!==JSON.stringify(pass.uniforms))updates.set(existing.id,pass.uniforms);
+   kept.add(existing.id);if(!solarUniformsEqual(existing.uniforms,pass.uniforms))updates.set(existing.id,pass.uniforms);
   }else{
    const builder=buildEffect().effectType("VIEWPORT").sksl(pass.shader).position({x:0,y:0}).uniforms(pass.uniforms).layer(layer).blendMode(pass.blend).locked(true).disableHit(true).metadata({[OWNER]:true});
    if(protectedMode)builder.disableAutoZIndex(true).zIndex(pass.z);
@@ -93,4 +94,10 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  if(updates.size)await (renderTelemetry.increment("solar","updates"),OBR.scene.local.updateItems(i=>updates.has(i.id),items=>{for(const item of items)if(current()&&isEffect(item))item.uniforms=updates.get(item.id)!;}));
  if(!current())return;
  if(add.length)await (renderTelemetry.increment("solar","adds"),OBR.scene.local.addItems(add));
+ if(!current())return;
+ const changed=remove.length||updates.size||add.length;
+ const actual=changed?(renderTelemetry.increment("solar","reads"),await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"))):items;
+ if(!current())return;
+ if(!solarRenderVerified(actual,passes,protectedMode))throw Error("solar render readback mismatch");
+ return actual;
 }

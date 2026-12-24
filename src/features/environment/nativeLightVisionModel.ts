@@ -8,6 +8,11 @@ import {sightDistance,type SightLimit} from "./perceptionWeatherModel.ts";
 import type {NativePlayerPlan} from "./nativePlayerVisionModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes.ts";
 export type LightVisionCarrier=EmitterCarrier&{playerId?:string;hidden?:boolean};
+// Mechanical illumination does not require the carrier to have a vision profile or player assignment.
+// Hidden or invisible carriers must not contribute new mechanical sources.
+export function mechanicalEmitterCarriers(carriers:readonly LightVisionCarrier[]):EmitterCarrier[]{
+ return carriers.filter(c=>c.visible&&!c.hidden).map(c=>({id:c.id,position:c.position,rotation:c.rotation,visible:true,elevation:c.elevation}));
+}
 export function planLightVision(scene:LightScene,grid:RangeGridInfo,gm:boolean,allowed:boolean,budget:number,limit?:SightLimit,carriers:readonly LightVisionCarrier[]=[],viewerId?:string,walls:readonly LightWall[]|null=null,motion?:{seconds:number;frozen:boolean}):NativePlayerPlan[]{
  if(!allowed||!Number.isInteger(budget)||budget<=0)return [];
  const visible=carriers.filter(c=>c.visible&&!c.hidden),byId=new Map(visible.map(c=>[c.id,c]));
