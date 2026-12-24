@@ -5497,5 +5497,14 @@
   "environment.lights.fxReplacePresetConfirm": "Appliquer ce préréglage complet et remplacer les effets spéciaux actuels ?",
   "environment.lights.fxBudgetHelp": "La qualité graphique et le budget de la scène peuvent limiter les effets affichés sur ce client. Le guide de carte représente l’effet actif de plus grande portée.",
   "environment.lights.fxRenderCount": "Effets préparés / demandés sur ce client",
-  "environment.lights.fxQuota": "Limite de stockage des lumières atteinte. Réduisez le nombre de sources ou de réglages personnalisés."
+  "environment.lights.fxQuota": "Limite de stockage des lumières atteinte. Réduisez le nombre de sources ou de réglages personnalisés.",
+  "environment.lights.fxSafeTitle": "Mode de secours graphique",
+  "environment.lights.fxSafeToggle": "Désactiver les effets spéciaux sur cet appareil",
+  "environment.lights.fxSafeHelp": "Conserve les couleurs, la portée, les animations lumineuses et la vision réelle. Les particules et effets spéciaux sont suspendus localement sans modifier les lumières enregistrées. Ce réglage s’applique à cet appareil, pas aux autres joueurs.",
+  "environment.lights.fxSafeManual": "Mode de secours manuel : effets spéciaux suspendus.",
+  "environment.lights.fxSafeAutomatic": "Mode de secours automatique : le rendu a été refusé ou n’a pas été retrouvé. Les effets spéciaux sont suspendus pour cette scène sur ce client.",
+  "environment.lights.fxSafeRetry": "Relancer le rendu complet",
+  "environment.lights.fxSafeDiagnostics": "Ouvrir les diagnostics",
+  "environment.lights.fxRetryRequested": "Relance du rendu demandée.",
+  "environment.lights.fxRenderVerificationHelp": "La présence d’un objet graphique est vérifiée ; l’image réellement affichée par le GPU ne peut pas être contrôlée par ce diagnostic."
 }

@@ -5,6 +5,7 @@ import {protectedLightingShader} from "../src/features/environment/protectedLigh
 import {newLight,resolveLights} from "../src/features/environment/lightModel.ts";
 import {GRAPHIC_PRESETS,applyGraphicPreset} from "../src/features/environment/lightGraphicPresets.ts";
 import {LIGHT_FX_KINDS,budgetLightFrame} from "../src/features/environment/lightFxModel.ts";
+import {withoutLightFx} from "../src/features/environment/lightRenderRecovery.ts";
 import {emptyZones} from "../src/features/environment/zoneModel.ts";
 const require=createRequire(join(process.env.TGM_SKSL_NODE_MODULES||process.cwd(),"package.json"));
 const init=require("canvaskit-wasm");
@@ -26,3 +27,8 @@ for(const kind of LIGHT_FX_KINDS)compile(kind,[{...base,fx:{kind,enabled:true}}]
 for(const key of GRAPHIC_PRESETS)compile(key,[applyGraphicPreset(base,key,"PF2E","fr")]);
 compile("four campfires",Array.from({length:4},(_,i)=>applyGraphicPreset({...base,id:"fire"+i},"campfire","PF2E","fr")));
 compile("twelve emitters",Array.from({length:12},(_,i)=>({...base,id:"light"+i,fx:{kind:"embers",enabled:true}})));
+
+for(const key of GRAPHIC_PRESETS){
+ const lights=withoutLightFx([applyGraphicPreset(base,key,"PF2E","fr")]);
+ compile("recovery "+key,lights);
+}

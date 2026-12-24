@@ -5442,3 +5442,31 @@ test("stacked FX specialize actual kernels and keep daylight brightness bounded"
  assert.match(protectedLightingShader(emptyZones(),lights),/response=max\(response,vec3\(clamp\(brightness,0\.0,1\.0\)\*0\.65\)\)/);
  assert.doesNotMatch(protectedLightingShader(emptyZones(),lights),/scene\.eval|uniform shader/);
 });
+
+import {withoutLightFx,renderLightWithFallback} from "../src/features/environment/lightRenderRecovery.ts";
+test("graphics recovery retains base lighting and all saved effects and vision scopes",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("recovery","Recovery",{kind:"fixed",x:0,y:0});
+ const fire=applyGraphicPreset(base,"campfire","PF2E","fr");
+ const source=parseLight({...fire,vision:"all"}),lights=resolveLights({v:1,lights:[source]},[],grid,[]).sources;
+ assert.equal(activeLightEffects(lights[0]).length,3);
+ const safe=withoutLightFx(lights);
+ assert.equal(activeLightEffects(safe[0]).length,0);
+ assert.equal(lightEffects(safe[0]).length,3);
+ assert.deepEqual({...safe[0],fx:lights[0].fx,fxExtra:lights[0].fxExtra},lights[0]);
+ assert.equal(activeLightEffects(lights[0]).length,3);
+ assert.equal(safe[0].vision,"all");
+ assert.deepEqual(safe[0].segments,lights[0].segments);
+ assert.equal(artificialLightAt(safe,{x:0,y:0}),artificialLightAt(lights,{x:0,y:0}));
+ assert.doesNotMatch(protectedLightingShader(emptyZones(),safe),/fxParticles|scene\.eval|uniform shader/);
+});
+test("render rejection triggers at most one local retry and never writes into a stale scene",async()=>{
+ const light={id:"test",fx:{kind:"embers",enabled:true}},lights=[light];
+ const attempts=[];
+ const ok=await renderLightWithFallback(lights,()=>true,async input=>{attempts.push(input);if(attempts.length===1)throw Error("SDK rejection");});
+ assert.equal(ok.fallback,true);assert.equal(attempts.length,2);assert.equal(ok.lights[0].fx.enabled,false);assert.equal(light.fx.enabled,true);
+ const normal=await renderLightWithFallback(lights,()=>true,async()=>{});assert.equal(normal.fallback,false);assert.equal(normal.lights,lights);
+ let count=0;await assert.rejects(renderLightWithFallback(lights,()=>true,async()=>{count++;throw Error("SDK rejection");}),/SDK rejection/);assert.equal(count,2);
+ let current=true;count=0;await assert.rejects(renderLightWithFallback(lights,()=>current,async()=>{count++;current=false;throw Error("stale");}),/stale/);assert.equal(count,1);
+ count=0;await renderLightWithFallback(lights,()=>false,async()=>{count++;});assert.equal(count,0);
+ count=0;await assert.rejects(renderLightWithFallback(withoutLightFx(lights),()=>true,async()=>{count++;throw Error("base");}),/base/);assert.equal(count,1);
+});

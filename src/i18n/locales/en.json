@@ -5497,5 +5497,14 @@
   "environment.lights.fxReplacePresetConfirm": "Apply this complete preset and replace the current special effects?",
   "environment.lights.fxBudgetHelp": "Graphics quality and the scene budget may limit the effects shown on this client. The map guide represents the widest active effect.",
   "environment.lights.fxRenderCount": "Effects prepared / requested on this client",
-  "environment.lights.fxQuota": "Light storage limit reached. Reduce the number of sources or custom settings."
+  "environment.lights.fxQuota": "Light storage limit reached. Reduce the number of sources or custom settings.",
+  "environment.lights.fxSafeTitle": "Graphics recovery mode",
+  "environment.lights.fxSafeToggle": "Disable special effects on this device",
+  "environment.lights.fxSafeHelp": "Keeps light colors, range, animations and actual vision. Particles and special effects are suspended locally without changing saved lights. This setting applies to this device, not other players.",
+  "environment.lights.fxSafeManual": "Manual recovery mode: special effects suspended.",
+  "environment.lights.fxSafeAutomatic": "Automatic recovery mode: rendering was rejected or the render object was not found. Special effects are suspended for this scene on this client.",
+  "environment.lights.fxSafeRetry": "Retry full rendering",
+  "environment.lights.fxSafeDiagnostics": "Open diagnostics",
+  "environment.lights.fxRetryRequested": "Render retry requested.",
+  "environment.lights.fxRenderVerificationHelp": "The graphics item is checked; this diagnostic cannot verify the actual pixels drawn by the GPU."
 }
