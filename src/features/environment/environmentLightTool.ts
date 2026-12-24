@@ -7,7 +7,8 @@ import {subscribePlayerChange,subscribeSceneReady} from "../../core/obr/sdkEvent
 import {translate} from "../../i18n/translate";
 import {readGameSystem} from "../../core/preferences/roomGameSystem";
 import {applyGraphicPreset} from "./lightGraphicPresets";
-import {appendLight,newLight} from "./lightModel";
+import {newLightId,compactNewLight} from "./lightStorageModel";
+import {appendLight,newLight,MAX_LIGHTS} from "./lightModel";
 import {writeLights} from "./lightSceneService";
 const TOOL="fr.quentin.tactical-gm-suite/environment/lightTool",MODE=TOOL+"/place",SWITCH=TOOL+"/switch";
 let initialized=false;
@@ -38,8 +39,8 @@ export function setupEnvironmentLightTool(){
        const room=OBR.room.id,scene=epoch,point={...event.pointerPosition};
        const current=()=>enabled()&&epoch===scene&&OBR.room.id===room;
        enqueue(async()=>{
-        try{const system=await readGameSystem();if(!current())return;const language=readPreferences().language;const next=await writeLights(current,old=>appendLight(old,applyGraphicPreset(newLight(crypto.randomUUID(),tr("torch")+" "+(old.lights.length+1),{kind:"fixed",...point}),"torch",system,language)));if(current())notify(next?"saved":"error",next?"SUCCESS":"ERROR");}
-        catch(error){console.warn("[TGM light placement]",error);if(current())notify("error","ERROR");}
+        try{const system=await readGameSystem();if(!current())return;const language=readPreferences().language;const next=await writeLights(current,old=>{if(old.lights.length>=MAX_LIGHTS)throw Error("lightCountLimit");return appendLight(old,compactNewLight(applyGraphicPreset(newLight(newLightId(),tr("torch")+" "+(old.lights.length+1),{kind:"fixed",...point}),"torch",system,language)));});if(current())notify(next?"saved":"error",next?"SUCCESS":"ERROR");}
+        catch(error){console.warn("[TGM light placement]",error);if(current())notify(error instanceof Error&&error.message==="lightQuota"?"fxQuota":error instanceof Error&&error.message==="lightCountLimit"?"lightCountLimit":"error","ERROR");}
        });
        return false;
       }

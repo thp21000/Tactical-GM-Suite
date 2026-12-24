@@ -5,11 +5,12 @@ import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{isWall,type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {nativeWallSegments} from "./fogCompatibilityService";
-import {LIGHT_SCENE_KEY,LIGHT_BYTES,parseLights,resolveLights,type LightScene} from "./lightModel";
+import {LIGHT_SCENE_KEY,LIGHT_BYTES,MAX_LIGHTS,parseLights,resolveLights,type LightScene} from "./lightModel";
 export async function writeLights(current:()=>boolean,change:(old:LightScene)=>LightScene|null):Promise<LightScene|null>{
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return null;
  const meta=await OBR.scene.getMetadata();if(!current())return null;
  const raw=meta[LIGHT_SCENE_KEY],next=change(parseLights(raw));if(!next)return null;
+ if(next.lights.length>MAX_LIGHTS)throw Error("lightCountLimit");
  const value=parseLights(next);
  if(value.lights.length!==next.lights.length||(value.groups?.length??0)!==(next.groups?.length??0)||jsonBytes(value)>LIGHT_BYTES)throw Error("lightQuota");
  if(JSON.stringify(raw)===JSON.stringify(value))return value;

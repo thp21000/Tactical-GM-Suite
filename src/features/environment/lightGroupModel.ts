@@ -1,3 +1,4 @@
+import {MAX_LIGHTS} from "./lightLimits.ts";
 import type {LightScene} from "./lightModel.ts";
 export const MAX_LIGHT_GROUPS=8;
 export type LightGroup={id:string;name:string;members:string[]};
@@ -6,7 +7,7 @@ export function parseLightGroups(raw:unknown,ids:ReadonlySet<string>):LightGroup
  if(!Array.isArray(raw)||raw.length>MAX_LIGHT_GROUPS)return null;
  const result:LightGroup[]=[];
  for(const g of raw){
-  if(!g||typeof g.id!=="string"||!g.id.trim()||g.id.length>64||typeof g.name!=="string"||!g.name.trim()||g.name.length>60||!Array.isArray(g.members)||g.members.length>12||g.members.some((id:unknown)=>typeof id!=="string"||id.length>64)||result.some(x=>x.id===g.id))return null;
+  if(!g||typeof g.id!=="string"||!g.id.trim()||g.id.length>64||typeof g.name!=="string"||!g.name.trim()||g.name.length>60||!Array.isArray(g.members)||g.members.length>MAX_LIGHTS||g.members.some((id:unknown)=>typeof id!=="string"||id.length>64)||result.some(x=>x.id===g.id))return null;
   result.push({id:g.id,name:g.name.trim(),members:[...new Set<string>(g.members)].filter(id=>ids.has(id))});
  }
  return result;

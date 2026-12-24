@@ -3,7 +3,7 @@ import {createRequire} from "node:module";
 import {join,dirname} from "node:path";
 import {lightShader} from "../src/features/environment/lightShader.ts";
 import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
-import {newLight,resolveLights} from "../src/features/environment/lightModel.ts";
+import {MAX_LIGHTS,newLight,resolveLights} from "../src/features/environment/lightModel.ts";
 import {GRAPHIC_PRESETS,applyGraphicPreset} from "../src/features/environment/lightGraphicPresets.ts";
 import {LIGHT_FX_KINDS,budgetLightFrame} from "../src/features/environment/lightFxModel.ts";
 import {withoutLightFx} from "../src/features/environment/lightRenderRecovery.ts";
@@ -53,3 +53,6 @@ for(const key of GRAPHIC_PRESETS){
  let error="";const effect=ck.RuntimeEffect.Make(source,message=>{error+=message;});
  assert.ok(effect,"normal optical fragment "+key+": "+error);effect.delete();
 }
+
+compile("sixteen emitters, bounded FX",Array.from({length:MAX_LIGHTS},(_,i)=>({...base,id:"expanded"+i,anchor:{kind:"fixed",x:100+i*50,y:100},fx:{kind:"embers",enabled:true}})));
+compile("sixteen mixed emitters with walls",Array.from({length:MAX_LIGHTS},(_,i)=>applyGraphicPreset({...base,id:"mixed"+i,anchor:{kind:"fixed",x:100+i*50,y:100}},["torch","lantern","campfire","neon"][i%4],"PF2E","fr")),walls);
