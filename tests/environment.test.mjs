@@ -5541,3 +5541,57 @@ test("optical halo and texture response are bounded by the existing light field"
  assert.match(protectedCode,/0\.18\*haloEnergy/);
  assert.doesNotMatch(protectedCode,/scene\.eval|uniform shader|textureWeight/);
 });
+
+import {LIGHT_SWITCH_STYLES,lightSwitchStyle,lightSwitchDuration,lightSwitchCurve,createLightSwitchTransitions,applyLightSwitchLevels} from "../src/features/environment/lightSwitchModel.ts";
+test("light switching curves are bounded, monotone and preset-specific",()=>{
+ const base=newLight("switch","Switch",{kind:"fixed",x:0,y:0});
+ for(const style of LIGHT_SWITCH_STYLES)for(const on of [true,false]){
+  let last=0;
+  for(let i=0;i<=100;i++){const v=lightSwitchCurve(style,on,i/100);assert.ok(v>=last-1e-10&&v<=1);last=v;}
+  assert.equal(last,1);
+ }
+ for(const key of GRAPHIC_PRESETS){const l=applyGraphicPreset(base,key,"PF2E","fr");assert.ok(LIGHT_SWITCH_STYLES.includes(lightSwitchStyle(l)));}
+ assert.equal(lightSwitchStyle(applyGraphicPreset(base,"campfire","PF2E","fr")),"flame");
+ assert.equal(lightSwitchStyle(applyGraphicPreset(base,"neon","PF2E","fr")),"electric");
+ assert.equal(lightSwitchStyle(applyGraphicPreset(base,"lighthouse","PF2E","fr")),"warmup");
+ assert.equal(lightSwitchStyle(applyGraphicPreset(base,"portal","PF2E","fr")),"magic");
+ assert.equal(lightSwitchDuration("instant",true),0);
+ assert.equal(parseLight({...base,switchStyle:"invalid"}),null);
+ assert.equal(parseLight({...base,switchStyle:"instant"}).switchStyle,"instant");
+ assert.equal(applyGraphicPreset({...base,switchStyle:"instant"},"campfire","PF2E","fr").switchStyle,undefined);
+});
+test("local power transitions reverse continuously and retain no deleted or changed geometry",()=>{
+ const base={...newLight("switch","Switch",{kind:"fixed",x:0,y:0}),enabled:true,day:true,switchStyle:"soft"},scene={v:1,lights:[base]};
+ const off={...scene,lights:[{...base,enabled:false}]},model=createLightSwitchTransitions();
+ assert.equal(model.update(scene,false,0,true).levels.get(base.id),1);
+ const first=model.update(off,false,10,true);assert.equal(first.levels.get(base.id),1);assert.equal(first.scene.lights[0].enabled,true);
+ const half=model.update(off,false,185,true);assert.equal(half.levels.get(base.id),.5);
+ const reverse=model.update(scene,false,185,true);assert.equal(reverse.levels.get(base.id),.5);
+ assert.equal(model.update(scene,false,435,true).levels.get(base.id),1);
+ model.update(off,false,500,true);
+ assert.equal(model.update(off,false,850,true).scene.lights.length,0);
+ model.update(scene,false,1000,true);
+ const changed={...off,lights:[{...off.lights[0],anchor:{kind:"fixed",x:100,y:50}}]};
+ assert.equal(model.update(changed,false,1010,true).scene.lights.length,0);
+ assert.equal(model.update({v:1,lights:[]},false,1011,true).scene.lights.length,0);
+ assert.equal(model.update(scene,false,1020,true).levels.get(base.id),0);
+ assert.equal(model.update(off,false,1050,false).scene.lights.length,0);
+ model.clear();assert.equal(model.update(scene,false,1100,true).levels.get(base.id),1);
+ assert.equal(model.update({...scene,lights:[{...base,intensity:0}]},false,1110,true).scene.lights.length,0);
+});
+test("daylight transitions remain local and use current wall snapshots",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base={...newLight("day-switch","Switch",{kind:"fixed",x:0,y:0}),enabled:true,day:false,switchStyle:"soft",vision:"all",walls:true},scene={v:1,lights:[base]};
+ const model=createLightSwitchTransitions();model.update(scene,false,0,true);
+ model.update(scene,true,10,true);const fade=model.update(scene,true,185,true);
+ assert.equal(scheduledLights(scene,true).lights.length,0);
+ assert.equal(fade.levels.get(base.id),.5);
+ const wall={a:{x:50,y:-100},b:{x:50,y:100},oneSided:false};
+ const resolved=resolveLights(fade.scene,[],grid,[wall]).sources,visual=applyLightSwitchLevels(resolved,fade.levels);
+ assert.equal(visual[0].intensity,base.intensity*.5);
+ assert.deepEqual(visual[0].segments,resolved[0].segments);
+ assert.equal(resolveLights(fade.scene,[],grid,null).sources.length,0);
+ assert.equal(base.intensity,resolved[0].intensity);
+ assert.equal(model.update(scene,true,360,true).scene.lights.length,0);
+ assert.equal(model.update(scene,false,400,true).levels.get(base.id),0);
+ const reduced=model.update(scene,false,410,false);assert.equal(reduced.levels.get(base.id),1);assert.equal(reduced.transitioning,0);
+});

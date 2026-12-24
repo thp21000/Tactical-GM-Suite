@@ -5512,5 +5512,14 @@
   "environment.lights.haloHelp": "Renforce le cœur lumineux dans la forme existante, sans dépasser les murs ni la portée. 0 % désactive ce renforcement.",
   "environment.lights.textureRetention": "Préservation des textures",
   "environment.lights.textureRetentionHelp": "Réduit l’effet de peinture colorée. En rendu normal, le renforcement diffus tient compte de la couleur du pixel de la carte. Avec le brouillard protégé, seule la modulation chromatique est ajustée. Pas de réflexion physique ni de carte de matériaux.",
-  "environment.lights.opticsReset": "Rétablir les réglages optiques du préréglage"
+  "environment.lights.opticsReset": "Rétablir les réglages optiques du préréglage",
+  "environment.lights.switchStyle": "Allumage et extinction",
+  "environment.lights.switchAuto": "Automatique (préréglage)",
+  "environment.lights.switch.instant": "Instantané",
+  "environment.lights.switch.flame": "Flamme progressive",
+  "environment.lights.switch.electric": "Amorçage électrique",
+  "environment.lights.switch.warmup": "Montée en puissance",
+  "environment.lights.switch.magic": "Manifestation magique",
+  "environment.lights.switch.soft": "Fondu doux",
+  "environment.lights.switchTransitionHelp": "Transition graphique à l’allumage, à l’extinction et au changement jour/nuit. Les règles et la vision changent sans attendre la transition. Les animations réduites désactivent ces transitions. La modification et la suppression d’une source restent immédiates."
 }

@@ -5512,5 +5512,14 @@
   "environment.lights.haloHelp": "Enhances the luminous core inside the existing field, without exceeding walls or range. 0% disables this enhancement.",
   "environment.lights.textureRetention": "Texture preservation",
   "environment.lights.textureRetentionHelp": "Reduces the colored paint effect. Normal rendering uses the map pixel color for diffuse lift. Protected fog only adjusts color modulation. No physical reflections or material maps.",
-  "environment.lights.opticsReset": "Restore preset optical settings"
+  "environment.lights.opticsReset": "Restore preset optical settings",
+  "environment.lights.switchStyle": "Switch-on and switch-off",
+  "environment.lights.switchAuto": "Automatic (preset)",
+  "environment.lights.switch.instant": "Instant",
+  "environment.lights.switch.flame": "Progressive flame",
+  "environment.lights.switch.electric": "Electrical ignition",
+  "environment.lights.switch.warmup": "Warm-up",
+  "environment.lights.switch.magic": "Magical manifestation",
+  "environment.lights.switch.soft": "Soft fade",
+  "environment.lights.switchTransitionHelp": "Visual transition on switching or day/night changes. Rules and vision do not wait for the transition. Reduced motion disables transitions. Editing or deleting a source remains immediate."
 }

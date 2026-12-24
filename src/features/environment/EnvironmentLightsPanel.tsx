@@ -6,6 +6,7 @@ import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EditorTabs,EditorGroup,EditorActions,AngleDiagram} from "./EnvironmentEditorUi";
 import {readPreferences} from "../../core/storage/preferences";
 import {GRAPHIC_FAMILIES,FX_FAMILIES,defaultLightListFilter,filteredLights,lightListCounts,normalizeLightSearch,type LightListFilter} from "./lightCatalogModel";
+import {LIGHT_SWITCH_STYLES,lightSwitchStyle,type LightSwitchStyle} from "./lightSwitchModel";
 import {lightOptics} from "./lightOpticsModel";
 import {applyGraphicPreset,graphicProjection,lightGlyph,LIGHT_GLYPH_POINTS} from "./lightGraphicPresets";
 import {saveLightGroup,deleteLightGroup,toggleLightGroup,groupLightState,MAX_LIGHT_GROUPS,type LightGroup} from "./lightGroupModel";
@@ -195,6 +196,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <label>{tr("diffusion")} · {draft.diffusion??50}%<input type="range" min={0} max={100} step={5} value={draft.diffusion??50} onChange={e=>patch({diffusion:e.target.valueAsNumber})}/></label><small>{tr("diffusionHelp")}</small>
      <EnvironmentDisclosure label={tr("opticsTitle")}><label>{tr("halo")} · {lightOptics(draft).halo}%<input type="range" min={0} max={100} step={5} value={lightOptics(draft).halo} onChange={e=>patch({halo:e.target.valueAsNumber})}/></label><small>{tr("haloHelp")}</small><label>{tr("textureRetention")} · {lightOptics(draft).textureRetention}%<input type="range" min={0} max={100} step={5} value={lightOptics(draft).textureRetention} onChange={e=>patch({textureRetention:e.target.valueAsNumber})}/></label><small>{tr("textureRetentionHelp")}</small><button type="button" disabled={busy} onClick={()=>patch({halo:undefined,textureRetention:undefined})}>{tr("opticsReset")}</button></EnvironmentDisclosure>
 
+     <label>{tr("switchStyle")}<select value={draft.switchStyle??"auto"} onChange={e=>patch({switchStyle:e.target.value==="auto"?undefined:e.target.value as LightSwitchStyle})}><option value="auto">{tr("switchAuto")} — {tr("switch."+lightSwitchStyle({...draft,switchStyle:undefined}))}</option>{LIGHT_SWITCH_STYLES.map(style=><option key={style} value={style}>{tr("switch."+style)}</option>)}</select></label><small>{tr("switchTransitionHelp")}</small>
      <strong>{tr("animationPresets")}</strong><small>{tr("animationPresetHelp")}</small>
      <div className="env-preset-grid" role="group" aria-label={tr("animationPresets")}>{LIGHT_ANIMATIONS.map(key=><button type="button" key={key} aria-pressed={draft.animation===key} className={draft.animation===key?"env-primary":""} disabled={busy} onClick={()=>patch(animationPreset(key))}><span>{tr(key)}</span></button>)}</div>
      <label><input type="checkbox" checked={draft.day===true} onChange={e=>patch({day:e.target.checked})}/>{tr("day")}</label><small>{tr("dayHelp")}</small><small role="status">{tr("operating."+lightOperatingState(draft,daytime))}</small>
