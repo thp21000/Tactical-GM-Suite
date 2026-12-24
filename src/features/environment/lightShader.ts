@@ -1,6 +1,6 @@
 import {AREA_LIGHT_SHADER,GLASS_COLORS} from "./lightAreaModel.ts";
 import {movingProjection,BEAM_MOTION_SHADER,BEAM_MODES} from "./lightBeamMotion.ts";
-import {lightFxSettings} from "./lightFxModel.ts";
+import {LIGHT_FX_KINDS,lightFxSettings} from "./lightFxModel.ts";
 import {LIGHT_FX_SHADER} from "./lightFxShader.ts";
 import {lightAnimationCode} from "./lightAnimationPresets.ts";
 import {LIGHT_FALLOFF_SHADER,FLAME_FIELD_SHADER,lightPhase} from "./lightVisualModel.ts";
@@ -73,15 +73,15 @@ export function lightUniformValues(sources:ResolvedLight[]){
 // All visual passes use the same animated radial/cone field and wall mask.
 // Screen accumulation preserves texture contrast and combines overlapping
 // sources without replacing their colors with an averaged translucent paint.
-export const LIGHT_RESPONSE_SHADER="vec3 delta=0.30*energy-0.18*max(vec3(peak)-energy,vec3(0.0));";
+export const LIGHT_RESPONSE_SHADER="vec3 delta=0.30*energy-0.18*max(vec3(peak)-energy,vec3(0.0))+0.24*fxRadiance;";
 export function lightEnergy(sources:readonly ResolvedLight[]){
- return " float peak=0.0; vec3 energy=vec3(0.0);\n"+sources.map((l,i)=>` float e${i}=light${i}(coord); peak=max(peak,e${i}); vec3 emission${i}=clamp(${l.projection==="windowBeam"?`lc${i}.rgb*glassColor(dot(coord-lp${i}.xy,vec2(-la${i}.y,la${i}.x))/max(ll${i},0.00001),lgA${i},lgB${i},lgC${i})`:`lc${i}.rgb`}*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i});${l.fx?.enabled?` if(e${i}>0.0){float fx${i}=lightFxPattern((coord-${lightOrigin(l,i,"coord")})/max(1.0,lr${i}*lfb${i}.x),mod(time,1000.0)*2.0,lfa${i}.x,lfa${i}.y,lfa${i}.z,lfb${i}.y,lv${i}.z)*lfb${i}.z*e${i}; energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-lfc${i}*fx${i});}`:""}`).join("\n");
+ return " float peak=0.0; vec3 energy=vec3(0.0); vec3 fxRadiance=vec3(0.0);\n"+sources.map((l,i)=>` float e${i}=light${i}(coord); peak=max(peak,e${i}); vec3 emission${i}=clamp(${l.projection==="windowBeam"?`lc${i}.rgb*glassColor(dot(coord-lp${i}.xy,vec2(-la${i}.y,la${i}.x))/max(ll${i},0.00001),lgA${i},lgB${i},lgC${i})`:`lc${i}.rgb`}*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i});${l.fx?.enabled?` if(e${i}>0.0){float fr${i}=max(1.0,lr${i}*lfb${i}.x); vec2 fa${i}=${movingProjection(l.projection)?`movingBeamAxis(la${i}.xy,lbm${i},time)`:`la${i}.xy`}; vec2 fp${i}=fxFrame((coord-lp${i}.xy)/fr${i},fa${i}); vec2 fq${i}=fxFrame((coord-${lightOrigin(l,i,"coord")})/fr${i},fa${i}); float fx${i}=lightFxPattern(fp${i},fq${i},${l.areaRadius!==undefined?"2.0":l.lineHalfLength!==undefined?(l.projection==="windowBeam"||l.projection==="wall"?"3.0":"1.0"):"0.0"},${l.areaRadius!==undefined?`lar${i}/fr${i}`:l.lineHalfLength!==undefined?`ll${i}/fr${i}`:"0.0"},la${i}.z,mod(time,1000.0)*2.0,lfa${i}.x,lfa${i}.y,lfa${i}.z,lfb${i}.y,lv${i}.z)*lfb${i}.z*sqrt(e${i}); vec3 fc${i}=mix(lfc${i},vec3(1.0),0.38*fx${i}); fxRadiance=vec3(1.0)-(vec3(1.0)-fxRadiance)*(vec3(1.0)-fc${i}*fx${i});}`:""}`).join("\n");
 }
 
 function fxUniforms(l:ResolvedLight,i:number){
  if(!l.fx?.enabled)return [];
  const s=lightFxSettings(l.fx,l.color),rgb=Number.parseInt(s.color.slice(1),16);
- return [{name:"lfa"+i,value:{x:s.family,y:s.density/100,z:s.size/100}},{name:"lfb"+i,value:{x:s.radius/100,y:s.speed/100*s.flow,z:s.intensity/100}},{name:"lfc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}}];
+ return [{name:"lfa"+i,value:{x:LIGHT_FX_KINDS.indexOf(l.fx.kind),y:s.density/100,z:s.size/100}},{name:"lfb"+i,value:{x:s.radius/100,y:s.speed/100*s.flow,z:s.intensity/100}},{name:"lfc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}}];
 }
 
 function beamUniforms(l:ResolvedLight,i:number){

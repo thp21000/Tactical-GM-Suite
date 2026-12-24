@@ -4808,8 +4808,8 @@ test("light special effects are optional, validated and do not alter rule light 
  assert.equal(lightFxSettings({kind:"embers",enabled:true},"#abcdef").color,"#abcdef");
  assert.equal(lightFxSettings({kind:"embers",enabled:true,color:"#123456"},"#abcdef").color,"#123456");
  const many=Array.from({length:12},(_,i)=>({...base,id:String(i),fx:{kind:"embers",enabled:true}}));
- assert.equal(budgetLightFx(many,"low",true).filter(l=>l.fx.enabled).length,3);
- assert.equal(budgetLightFx(many,"medium",true).filter(l=>l.fx.enabled).length,6);
+ assert.equal(budgetLightFx(many,"low",true).filter(l=>l.fx.enabled).length,1);
+ assert.equal(budgetLightFx(many,"medium",true).filter(l=>l.fx.enabled).length,3);
  assert.equal(budgetLightFx(many,"high",true).filter(l=>l.fx.enabled).length,12);
  assert.equal(budgetLightFx(many,"high",false).filter(l=>l.fx.enabled).length,0);
  assert.ok(many.every(l=>l.fx.enabled));
@@ -5178,4 +5178,49 @@ test("light workspace filters use actual operating state, groups and accent-inse
  assert.deepEqual(ids(filteredLights(scene,{...f,query:"laser"},true,l=>l.id==="d"?"Laser":"")),["d"]);
  assert.equal(normalizeLightSearch("  ÉTÉ  "),"ete");
  assert.equal(scene.lights.length,3);assert.equal(scene.groups[0].members.length,2);
+});
+
+test("special effects are emitted in the local shape frame and remain masked by the light field",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("fx-shape","FX",{kind:"fixed",x:20,y:30});
+ const make=kind=>parseLight({...setLightProjection(base,kind),fx:{kind:"embers",enabled:true,radius:70,speed:45,density:80,size:30,intensity:90}});
+ const inputs=[make("circle"),make("cone"),make("line"),make("hearth"),make("windowBeam"),make("rotatingBeam"),make("searchBeam")];
+ for(const input of inputs){
+  assert.ok(input);
+  const scene={v:1,lights:[input]},sources=resolveLights(scene,[],grid,[]).sources,shader=lightShader(sources);
+  assert.equal(sources.length,1);
+  assert.match(shader.functions,/vec2 fxSpawn/);
+  assert.match(shader.functions,/vec2 fxHeading/);
+  assert.match(shader.functions,/fxLife\(age\)/);
+  assert.match(shader.functions,/for\(int j=0;j<12;j\+\+\)/);
+  assert.match(shader.functions,/if\(r>=1\.0\|\|density<=0\.0\)return 0\.0/);
+  assert.match(shader.apply,/if\(e0>0\.0\)/);
+  assert.match(shader.apply,/fxFrame\(\(coord-lp0.xy\)\/fr0,fa0\)/);
+  assert.match(shader.apply,/fxRadiance/);
+  assert.match(shader.apply,/sqrt\(e0\)/);
+  assert.doesNotMatch(protectedLightingShader(emptyZones(),sources),/scene\.eval|uniform shader/);
+  assert.equal(artificialLightAt(sources,{x:20,y:30}),artificialLightAt(resolveLights({v:1,lights:[{...input,fx:undefined}]},[],grid,[]).sources,{x:20,y:30}));
+ }
+ const apply=i=>lightShader(resolveLights({v:1,lights:[inputs[i]]},[],grid,[]).sources).apply;
+ assert.match(apply(0),/lightFxPattern\(fp0,fq0,0\.0,0\.0/);
+ assert.match(apply(2),/lightFxPattern\(fp0,fq0,1\.0,ll0\/fr0/);
+ assert.match(apply(3),/lightFxPattern\(fp0,fq0,2\.0,lar0\/fr0/);
+ assert.match(apply(4),/lightFxPattern\(fp0,fq0,3\.0,ll0\/fr0/);
+ assert.match(apply(4),/lineLightOrigin\(lp0.xy,vec2\(-la0.y,la0.x\),ll0,coord\)/);
+ assert.match(apply(5),/fa0=movingBeamAxis\(la0.xy,lbm0,time\)/);
+ assert.match(apply(6),/fa0=movingBeamAxis\(la0.xy,lbm0,time\)/);
+ const wall=parseLight({...setLightProjection(base,"wall"),length:3,decorative:true,fx:{kind:"magicRays",enabled:true}});
+ assert.match(lightShader(resolveLights({v:1,lights:[wall]},[],grid,[]).sources).apply,/lightFxPattern\(fp0,fq0,3\.0,ll0\/fr0/);
+});
+test("all twenty special effects retain distinct shader identifiers and zero speed freezes emission time",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("fx-style","FX",{kind:"fixed",x:0,y:0});
+ for(const [index,kind] of LIGHT_FX_KINDS.entries()){
+  const source=parseLight({...base,fx:{kind,enabled:true,speed:0}});
+  const sources=resolveLights({v:1,lights:[source]},[],grid,[]).sources;
+  const u=lightUniformValues(sources);
+  assert.equal(u.find(x=>x.name==="lfa0").value.x,index);
+  assert.equal(Math.abs(u.find(x=>x.name==="lfb0").value.y),0);
+ }
+ const noFx=lightShader(resolveLights({v:1,lights:[base]},[],grid,[]).sources);
+ assert.doesNotMatch(noFx.functions,/fxParticles/);
+ assert.match(noFx.apply,/vec3 fxRadiance=vec3\(0\.0\)/);
 });
