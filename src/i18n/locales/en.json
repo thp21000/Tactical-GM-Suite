@@ -5488,5 +5488,14 @@
   "environment.lights.fxAirDirection": "Current direction (relative to light)",
   "environment.lights.fxTurbulence": "Turbulence",
   "environment.lights.fxFollowWeather": "Follow weather wind",
-  "environment.lights.fxFollowWeatherHelp": "Uses effective weather wind at the light’s anchor, including local weather zones. A weather-free zone blocks global wind. If Environment is disabled, no weather wind is applied. Turbulence remains adjustable."
+  "environment.lights.fxFollowWeatherHelp": "Uses effective weather wind at the light’s anchor, including local weather zones. A weather-free zone blocks global wind. If Environment is disabled, no weather wind is applied. Turbulence remains adjustable.",
+  "environment.lights.fxMultipleHelp": "Add up to three different effects to this light. Each has its own settings and switch.",
+  "environment.lights.fxEnableAll": "Enable all",
+  "environment.lights.fxDisableAll": "Disable all",
+  "environment.lights.fxRemove": "Remove",
+  "environment.lights.fxIndividualSettings": "Effect settings",
+  "environment.lights.fxReplacePresetConfirm": "Apply this complete preset and replace the current special effects?",
+  "environment.lights.fxBudgetHelp": "Graphics quality and the scene budget may limit the effects shown on this client. The map guide represents the widest active effect.",
+  "environment.lights.fxRenderCount": "Effects prepared / requested on this client",
+  "environment.lights.fxQuota": "Light storage limit reached. Reduce the number of sources or custom settings."
 }

@@ -6,7 +6,7 @@ import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {translate} from "../../i18n/translate";
 import {readGameSystem} from "../../core/preferences/roomGameSystem";
-import {localizedLightPreset} from "./lightRulePresets";
+import {applyGraphicPreset} from "./lightGraphicPresets";
 import {appendLight,newLight} from "./lightModel";
 import {writeLights} from "./lightSceneService";
 const TOOL="fr.quentin.tactical-gm-suite/environment/lightTool",MODE=TOOL+"/place",SWITCH=TOOL+"/switch";
@@ -38,7 +38,7 @@ export function setupEnvironmentLightTool(){
        const room=OBR.room.id,scene=epoch,point={...event.pointerPosition};
        const current=()=>enabled()&&epoch===scene&&OBR.room.id===room;
        enqueue(async()=>{
-        try{const system=await readGameSystem();if(!current())return;const language=readPreferences().language;const next=await writeLights(current,old=>appendLight(old,localizedLightPreset(newLight(crypto.randomUUID(),tr("torch")+" "+(old.lights.length+1),{kind:"fixed",...point}),"torch",system,language)));if(current())notify(next?"saved":"error",next?"SUCCESS":"ERROR");}
+        try{const system=await readGameSystem();if(!current())return;const language=readPreferences().language;const next=await writeLights(current,old=>appendLight(old,applyGraphicPreset(newLight(crypto.randomUUID(),tr("torch")+" "+(old.lights.length+1),{kind:"fixed",...point}),"torch",system,language)));if(current())notify(next?"saved":"error",next?"SUCCESS":"ERROR");}
         catch(error){console.warn("[TGM light placement]",error);if(current())notify("error","ERROR");}
        });
        return false;

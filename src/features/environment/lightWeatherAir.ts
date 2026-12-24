@@ -1,4 +1,4 @@
-import {lightFxAirflow} from "./lightFxModel.ts";
+import {lightFxAirflow,activeLightEffects} from "./lightFxModel.ts";
 import type {ResolvedLight,LightPoint} from "./lightModel.ts";
 import {containsZone,type ZoneScene} from "./zoneModel.ts";
 import {zoneWeatherProfile} from "./zoneWeatherModel.ts";
@@ -21,7 +21,7 @@ export function weatherAirVector(weather:WeatherScene):LightPoint{
 // partition priority. Anchor sampling deliberately avoids per-pixel zone
 // physics. No changes to the light's saved settings or rule geometry.
 export function lightWeatherAir(l:ResolvedLight,weather:WeatherScene|null,zones:ZoneScene):ResolvedLight{
- if(!l.fx?.enabled||!l.fx.followWeather||!lightFxAirflow(l.fx.kind))return l;
+ if(!activeLightEffects(l).some(f=>f.followWeather&&lightFxAirflow(f.kind)))return l;
  if(!weather)return {...l,weatherAir:zero()};
  const zone=[...zones.zones].reverse().find(z=>z.enabled&&z.weather!=="inherit"&&containsZone(z,l.position));
  return {...l,weatherAir:weatherAirVector(zone?zoneWeatherProfile(zone):weather)};

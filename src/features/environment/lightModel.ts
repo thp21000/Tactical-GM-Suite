@@ -1,7 +1,7 @@
 import {parseLightGroups,type LightGroup} from "./lightGroupModel.ts";
 import {areaProjection,validGlass,type GlassPalette} from "./lightAreaModel.ts";
 import {movingProjection,defaultBeamMotion,parseBeamMotion,type BeamMotion,type MovingProjection} from "./lightBeamMotion.ts";
-import {parseLightFx,type LightFx} from "./lightFxModel.ts";
+import {parseLightFxStack,type LightFx} from "./lightFxModel.ts";
 import {validVisionElevation} from "./architectureElevationModel.ts";
 import {emitterDistance,type ShapeEmitter} from "./lightCarrierGeometry.ts";
 import {containsZone,type EnvironmentZone,type ZoneScene} from "./zoneModel.ts";
@@ -16,7 +16,7 @@ export type LightUnit="grid"|"feet"|"meters";
 export type {LightAnimation} from "./lightAnimationPresets.ts";
 import {LIGHT_ANIMATIONS,type LightAnimation} from "./lightAnimationPresets.ts";
 export type LightProjection="wall"|"line"|"hearth"|"windowBeam"|MovingProjection;
-export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;shadowSoftness?:number;diffusion?:number;fx?:LightFx;projection?:LightProjection;length?:number;beamMotion?:BeamMotion;glass?:GlassPalette;graphicPreset?:string;vision?:"gm"|"all"|"owner";zoneId?:string;day?:boolean;decorative?:true};
+export type LightSource={id:string;name:string;enabled:boolean;anchor:LightAnchor;unit:LightUnit;bright:number;outer:number;shape:"circle"|"cone";direction:number;coneAngle:number;color:string;intensity:number;animation:LightAnimation;walls:boolean;animationStrength?:number;animationSpeed?:number;shadowSoftness?:number;diffusion?:number;fx?:LightFx;fxExtra?:LightFx[];projection?:LightProjection;length?:number;beamMotion?:BeamMotion;glass?:GlassPalette;graphicPreset?:string;vision?:"gm"|"all"|"owner";zoneId?:string;day?:boolean;decorative?:true};
 export type LightScene={v:1;lights:LightSource[];groups?:LightGroup[]};
 export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:boolean;emitter?:ShapeEmitter};
 export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean;elevation?:number};
@@ -45,14 +45,14 @@ export function parseLight(x:unknown):LightSource|null{
  if(movingProjection(x.projection)&&(x.shape!=="cone"||x.anchor.kind==="shape"||x.decorative!==true||!motion)||!movingProjection(x.projection)&&x.beamMotion!==undefined)return null;
  if(x.graphicPreset!==undefined&&!text(x.graphicPreset,32))return null;
  if(x.vision!==undefined&&(!oneOf(x.vision,["gm","all","owner"] as const)||aVisionInvalid(x)))return null;
- const fx=x.fx===undefined?undefined:parseLightFx(x.fx);if(fx===null)return null;
+ const effects=parseLightFxStack(x.fx,x.fxExtra);if(!effects)return null;
  if(x.decorative!==undefined&&x.decorative!==true)return null;
  if(x.day!==undefined&&typeof x.day!=="boolean")return null;
  if(x.animationStrength!==undefined&&!num(x.animationStrength,0,100)||x.animationSpeed!==undefined&&!num(x.animationSpeed,.25,3)||x.zoneId!==undefined&&!text(x.zoneId,64))return null;
  const a=x.anchor;
  const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y)}:(a.kind==="token"||a.kind==="shape")&&text(a.itemId,128)?{kind:a.kind,itemId:a.itemId}:null;
  if(!anchor)return null;
- return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.shadowSoftness==="number"?{shadowSoftness:tenth(x.shadowSoftness)}:{}),...(typeof x.diffusion==="number"?{diffusion:tenth(x.diffusion)}:{}),...(fx?{fx}:{}),...(typeof x.graphicPreset==="string"?{graphicPreset:x.graphicPreset}:{}),...(x.vision==="gm"||x.vision==="all"||x.vision==="owner"?{vision:x.vision}:{}),...(x.projection==="wall"||x.projection==="line"||movingProjection(x.projection)||areaProjection(x.projection)?{projection:x.projection}:{}),...(motion?{beamMotion:motion}:{}),...((x.projection==="line"||x.projection==="wall"||areaProjection(x.projection))&&typeof x.length==="number"?{length:tenth(x.length)}:{}),...(validGlass(x.glass)?{glass:x.glass}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{}),...(x.decorative===true?{decorative:true as const}:{})};
+ return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.shadowSoftness==="number"?{shadowSoftness:tenth(x.shadowSoftness)}:{}),...(typeof x.diffusion==="number"?{diffusion:tenth(x.diffusion)}:{}),...(effects.fx?{fx:effects.fx}:{}),...(effects.fxExtra?{fxExtra:effects.fxExtra}:{}),...(typeof x.graphicPreset==="string"?{graphicPreset:x.graphicPreset}:{}),...(x.vision==="gm"||x.vision==="all"||x.vision==="owner"?{vision:x.vision}:{}),...(x.projection==="wall"||x.projection==="line"||movingProjection(x.projection)||areaProjection(x.projection)?{projection:x.projection}:{}),...(motion?{beamMotion:motion}:{}),...((x.projection==="line"||x.projection==="wall"||areaProjection(x.projection))&&typeof x.length==="number"?{length:tenth(x.length)}:{}),...(validGlass(x.glass)?{glass:x.glass}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{}),...(x.decorative===true?{decorative:true as const}:{})};
 }
 export function parseLights(x:unknown):LightScene{
  if(!record(x)||x.v!==1||!Array.isArray(x.lights)||x.lights.length>MAX_LIGHTS)return emptyLights();

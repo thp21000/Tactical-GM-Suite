@@ -1,6 +1,6 @@
 import {AREA_LIGHT_SHADER,GLASS_COLORS} from "./lightAreaModel.ts";
 import {movingProjection,BEAM_MOTION_SHADER,BEAM_MODES} from "./lightBeamMotion.ts";
-import {LIGHT_FX_KINDS,lightFxSettings,lightFxAirVector} from "./lightFxModel.ts";
+import {LIGHT_FX_KINDS,lightFxSettings,lightFxAirVector,activeLightEffects} from "./lightFxModel.ts";
 import {LIGHT_FX_SHADER} from "./lightFxShader.ts";
 import {lightAnimationCode} from "./lightAnimationPresets.ts";
 import {LIGHT_FALLOFF_SHADER,FLAME_FIELD_SHADER,lightPhase} from "./lightVisualModel.ts";
@@ -12,8 +12,8 @@ const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
 const wallTest=(w:LightWall)=>{const args=vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0");return "  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0){if(!leftBlocked)leftBlocked=rayWall(origin+side,p,"+args+");if(!rightBlocked)rightBlocked=rayWall(origin-side,p,"+args+");}";};
 export function lightShader(sources:ResolvedLight[]){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
- const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(l.areaRadius!==undefined?" uniform float lar"+i+";":"")+(l.projection==="windowBeam"?" uniform vec3 lgA"+i+"; uniform vec3 lgB"+i+"; uniform vec3 lgC"+i+";":"")+(movingProjection(l.projection)?" uniform vec3 lbm"+i+";":"")+(l.projection==="searchBeam"?" uniform vec2 lbs"+i+";":"")+(l.fx?.enabled?" uniform vec3 lfa"+i+"; uniform vec3 lfb"+i+"; uniform vec3 lfc"+i+"; uniform vec3 lfd"+i+"; uniform vec2 lfe"+i+";":"")).join("\n");
- const functions=`${LIGHT_FALLOFF_SHADER}${FLAME_FIELD_SHADER}${sources.some(l=>l.areaRadius!==undefined||l.projection==="windowBeam")?AREA_LIGHT_SHADER:""}${sources.some(l=>movingProjection(l.projection))?BEAM_MOTION_SHADER:""}${sources.some(l=>l.fx?.enabled)?LIGHT_FX_SHADER:""}\nvec2 lineLightOrigin(vec2 center,vec2 axis,float halfLength,vec2 p){return center+axis*clamp(dot(p-center,axis),-halfLength,halfLength);}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
+ const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+";"+(l.emitter?" uniform vec2 ls"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(l.areaRadius!==undefined?" uniform float lar"+i+";":"")+(l.projection==="windowBeam"?" uniform vec3 lgA"+i+"; uniform vec3 lgB"+i+"; uniform vec3 lgC"+i+";":"")+(movingProjection(l.projection)?" uniform vec3 lbm"+i+";":"")+(l.projection==="searchBeam"?" uniform vec2 lbs"+i+";":"")+activeLightEffects(l).map((_,j)=>fxDeclarations(fxIndex(i,j))).join("")).join("\n");
+ const functions=`${LIGHT_FALLOFF_SHADER}${FLAME_FIELD_SHADER}${sources.some(l=>l.areaRadius!==undefined||l.projection==="windowBeam")?AREA_LIGHT_SHADER:""}${sources.some(l=>movingProjection(l.projection))?BEAM_MOTION_SHADER:""}${sources.some(l=>activeLightEffects(l).length>0)?LIGHT_FX_SHADER:""}\nvec2 lineLightOrigin(vec2 center,vec2 axis,float halfLength,vec2 p){return center+axis*clamp(dot(p-center,axis),-halfLength,halfLength);}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  vec2 r=target-source; vec2 s=b-a; vec2 q=a-source;
  if(one>0.5 && cross2(s,source-a)<=0.0) return false;
@@ -75,13 +75,20 @@ export function lightUniformValues(sources:ResolvedLight[]){
 // sources without replacing their colors with an averaged translucent paint.
 export const LIGHT_RESPONSE_SHADER="vec3 delta=0.30*energy-0.18*max(vec3(peak)-energy,vec3(0.0))+0.62*fxRadiance-vec3(0.42*fxExtinction);";
 export function lightEnergy(sources:readonly ResolvedLight[]){
- return " float peak=0.0; vec3 energy=vec3(0.0); vec3 fxRadiance=vec3(0.0); float fxExtinction=0.0;\n"+sources.map((l,i)=>` float e${i}=light${i}(coord); peak=max(peak,e${i}); vec3 emission${i}=clamp(${l.projection==="windowBeam"?`lc${i}.rgb*glassColor(dot(coord-lp${i}.xy,vec2(-la${i}.y,la${i}.x))/max(ll${i},0.00001),lgA${i},lgB${i},lgC${i})`:`lc${i}.rgb`}*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i});${l.fx?.enabled?` if(e${i}>0.0){float fr${i}=max(1.0,lr${i}*lfb${i}.x); vec2 fa${i}=${movingProjection(l.projection)?`movingBeamAxis(la${i}.xy,lbm${i},time)`:`la${i}.xy`}; vec2 fp${i}=fxFrame((coord-lp${i}.xy)/fr${i},fa${i}); vec2 fq${i}=fxFrame((coord-${lightOrigin(l,i,"coord")})/fr${i},fa${i}); vec4 fx${i}=lightFxPattern(fp${i},fq${i},${l.areaRadius!==undefined?"2.0":l.lineHalfLength!==undefined?(l.projection==="windowBeam"||l.projection==="wall"?"3.0":"1.0"):"0.0"},${l.areaRadius!==undefined?`lar${i}/fr${i}`:l.lineHalfLength!==undefined?`ll${i}/fr${i}`:"0.0"},la${i}.z,mod(time,1000.0)*2.0,lfa${i}.x,lfa${i}.y,lfa${i}.z,lfb${i}.y,lv${i}.z,lfc${i},vec3(lfd${i}.xy+fxFrame(lfe${i},fa${i}),lfd${i}.z))*lfb${i}.z*sqrt(e${i}); fxRadiance=vec3(1.0)-(vec3(1.0)-fxRadiance)*(vec3(1.0)-clamp(fx${i}.rgb,0.0,1.0)); fxExtinction=1.0-(1.0-fxExtinction)*(1.0-clamp(fx${i}.a,0.0,1.0));}`:""}`).join("\n");
+ return " float peak=0.0; vec3 energy=vec3(0.0); vec3 fxRadiance=vec3(0.0); float fxExtinction=0.0;\n"+sources.map((l,i)=>` float e${i}=light${i}(coord); peak=max(peak,e${i}); vec3 emission${i}=clamp(${l.projection==="windowBeam"?`lc${i}.rgb*glassColor(dot(coord-lp${i}.xy,vec2(-la${i}.y,la${i}.x))/max(ll${i},0.00001),lgA${i},lgB${i},lgC${i})`:`lc${i}.rgb`}*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i});${activeLightEffects(l).map((_,j)=>fxApply(l,i,fxIndex(i,j),j)).join("")}`).join("\n");
 }
 
+// Keep the first slot's existing shader names; subsequent slots are unique.
+const fxIndex=(i:number,j:number)=>j===0?String(i):i+"_"+j;
+function fxDeclarations(k:string){return " uniform vec3 lfa"+k+"; uniform vec3 lfb"+k+"; uniform vec3 lfc"+k+"; uniform vec3 lfd"+k+"; uniform vec2 lfe"+k+";";}
+function fxApply(l:ResolvedLight,i:number,k:string,j:number){
+ return ` if(e${i}>0.0){float fr${k}=max(1.0,lr${i}*lfb${k}.x); vec2 fa${k}=${movingProjection(l.projection)?`movingBeamAxis(la${i}.xy,lbm${i},time)`:`la${i}.xy`}; vec2 fp${k}=fxFrame((coord-lp${i}.xy)/fr${k},fa${k}); vec2 fq${k}=fxFrame((coord-${lightOrigin(l,i,"coord")})/fr${k},fa${k}); vec4 fx${k}=lightFxPattern(fp${k},fq${k},${l.areaRadius!==undefined?"2.0":l.lineHalfLength!==undefined?(l.projection==="windowBeam"||l.projection==="wall"?"3.0":"1.0"):"0.0"},${l.areaRadius!==undefined?`lar${i}/fr${k}`:l.lineHalfLength!==undefined?`ll${i}/fr${k}`:"0.0"},la${i}.z,mod(time,1000.0)*2.0,lfa${k}.x,lfa${k}.y,lfa${k}.z,lfb${k}.y,lv${i}.z${j?"+ "+(j*31.7).toFixed(1):""},lfc${k},vec3(lfd${k}.xy+fxFrame(lfe${k},fa${k}),lfd${k}.z))*lfb${k}.z*sqrt(e${i}); fxRadiance=vec3(1.0)-(vec3(1.0)-fxRadiance)*(vec3(1.0)-clamp(fx${k}.rgb,0.0,1.0)); fxExtinction=1.0-(1.0-fxExtinction)*(1.0-clamp(fx${k}.a,0.0,1.0));}`;
+}
 function fxUniforms(l:ResolvedLight,i:number){
- if(!l.fx?.enabled)return [];
- const s=lightFxSettings(l.fx,l.color),rgb=Number.parseInt(s.color.slice(1),16);
- return [{name:"lfa"+i,value:{x:LIGHT_FX_KINDS.indexOf(l.fx.kind),y:s.density/100,z:s.size/100}},{name:"lfb"+i,value:{x:s.radius/100,y:s.speed/100*s.flow,z:s.intensity/100}},{name:"lfc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}},{name:"lfd"+i,value:lightFxAirVector(l.fx)},{name:"lfe"+i,value:l.fx.followWeather?l.weatherAir??{x:0,y:0}:{x:0,y:0}}];
+ return activeLightEffects(l).flatMap((fx,j)=>{
+  const k=fxIndex(i,j),s=lightFxSettings(fx,l.color),rgb=Number.parseInt(s.color.slice(1),16);
+  return [{name:"lfa"+k,value:{x:LIGHT_FX_KINDS.indexOf(fx.kind),y:s.density/100,z:s.size/100}},{name:"lfb"+k,value:{x:s.radius/100,y:s.speed/100*s.flow,z:s.intensity/100}},{name:"lfc"+k,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}},{name:"lfd"+k,value:lightFxAirVector(fx)},{name:"lfe"+k,value:fx.followWeather?l.weatherAir??{x:0,y:0}:{x:0,y:0}}];
+ });
 }
 
 function beamUniforms(l:ResolvedLight,i:number){

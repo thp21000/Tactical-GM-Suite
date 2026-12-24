@@ -77,7 +77,9 @@ vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,
   float born=(birthIndex-initial)/rate;
   float mobility=spark?0.25:ember?0.70:organic?0.65:1.0;
   vec2 center=fxTrajectory(start,heading,age,reach,drag,bend*(0.45+air.z),seed)+fxAirDrift(start,age,born,seed,air,mobility);
-  float width=(0.0016+0.013*size)*(0.55+1.15*a);
+  float depth=clamp(0.18+0.68*b+0.12*sin(age*4.0+seed*6.2831853),0.0,1.0);
+  float focus=1.0-smoothstep(0.48,1.0,depth);
+  float width=(0.0016+0.013*size)*(0.55+1.15*a)*mix(1.25,0.65,depth);
   width*=thermal?mix(1.0,0.38,age):organic?1.35:0.76;
   float tail=spark?0.12+0.12*b:ember?0.035:0.0;
   float previousAge=max(0.0,age-tail);
@@ -94,7 +96,7 @@ vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,
   if(distanceToHead<width*1.7){coarse=lightFxNoise(tex*2.9+vec2(seed*31.0,a*17.0));detail=lightFxNoise(tex*7.2+vec2(b*21.0,seed*43.0));}
   float edge=distanceToHead*(1.0+(coarse-0.5)*(dust?0.68:0.22));
   float core=(1.0-smoothstep(width*0.18,width,edge))*(0.74+0.26*detail);
-  float halo=exp(-2.2*distanceToHead*distanceToHead/max(width*width*8.0,0.00000001));
+  float halo=exp(-2.2*distanceToHead*distanceToHead/max(width*width*mix(14.0,5.0,focus),0.00000001));
   float trail=tail>0.0?1.0-smoothstep(width*0.12,width*0.85,fxSegmentDistance(p,previous,center)):0.0;
   float taper=clamp(1.0-length(p-center)/max(length(center-previous),0.00001),0.0,1.0);
   float flicker=0.65+0.35*lightFxNoise(vec2(age*9.0,seed*43.0));
@@ -102,7 +104,7 @@ vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,
   float facet=clamp(0.64+0.28*coarse+0.22*detail,0.0,1.0);
   vec3 color=thermal?fxCoolingColor(tint,age)*facet:mix(tint,vec3(1.0),0.12+0.30*core)*facet;
   float hot=thermal?1.0-smoothstep(0.20,1.0,age)*0.82:1.0;
-  float brightness=life*blink*hot;
+  float brightness=life*blink*hot*mix(0.46,1.0,focus);
   float intensity=clamp(core*0.92+halo*0.22+trail*taper*(spark?0.78:0.35),0.0,1.0)*brightness;
   if(dust){
    // Non-incandescent dust is a small illuminated mote; ash also

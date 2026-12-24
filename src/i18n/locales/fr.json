@@ -5488,5 +5488,14 @@
   "environment.lights.fxAirDirection": "Direction du courant (relative à la lumière)",
   "environment.lights.fxTurbulence": "Turbulence",
   "environment.lights.fxFollowWeather": "Suivre le vent de la météo",
-  "environment.lights.fxFollowWeatherHelp": "Utilise le vent de la météo effective au niveau de la source, y compris les zones locales. Une zone sans météo coupe le courant global. Si le module Environnement est désactivé, aucun vent météo n’est appliqué. La turbulence reste réglable."
+  "environment.lights.fxFollowWeatherHelp": "Utilise le vent de la météo effective au niveau de la source, y compris les zones locales. Une zone sans météo coupe le courant global. Si le module Environnement est désactivé, aucun vent météo n’est appliqué. La turbulence reste réglable.",
+  "environment.lights.fxMultipleHelp": "Ajoutez jusqu’à trois effets différents à cette lumière. Chacun possède ses propres réglages et son interrupteur.",
+  "environment.lights.fxEnableAll": "Tout activer",
+  "environment.lights.fxDisableAll": "Tout désactiver",
+  "environment.lights.fxRemove": "Retirer",
+  "environment.lights.fxIndividualSettings": "Réglages de cet effet",
+  "environment.lights.fxReplacePresetConfirm": "Appliquer ce préréglage complet et remplacer les effets spéciaux actuels ?",
+  "environment.lights.fxBudgetHelp": "La qualité graphique et le budget de la scène peuvent limiter les effets affichés sur ce client. Le guide de carte représente l’effet actif de plus grande portée.",
+  "environment.lights.fxRenderCount": "Effets préparés / demandés sur ce client",
+  "environment.lights.fxQuota": "Limite de stockage des lumières atteinte. Réduisez le nombre de sources ou de réglages personnalisés."
 }

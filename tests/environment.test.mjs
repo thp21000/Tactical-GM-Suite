@@ -5013,7 +5013,7 @@ test("magic and holographic graphic presets have distinct geometry, animations, 
  assert.equal(GRAPHIC_PRESETS.length,29);
  const make=key=>applyGraphicPreset(base,key,"PF2E","fr");
  for(const key of ["arcaneCrystal","sacredAltar","necroticRune","portal","holographicConsole","holographicProjector","energyBarrier","alienSpore"]){
-  const light=make(key);assert.ok(parseLight(light),key);assert.equal(light.day,true);assert.equal(light.fx.enabled,false);assert.equal(light.unit,"meters");
+  const light=make(key);assert.ok(parseLight(light),key);assert.equal(light.day,true);assert.equal(light.fx.enabled,true);assert.equal(light.unit,"meters");
  }
  const crystal=make("arcaneCrystal"),portal=make("portal"),holo=make("holographicConsole"),projector=make("holographicProjector"),barrier=make("energyBarrier");
  assert.equal(lightGlyph(crystal),"crystal");assert.equal(crystal.fx.kind,"magicRays");
@@ -5024,7 +5024,7 @@ test("magic and holographic graphic presets have distinct geometry, animations, 
  assert.equal(make("sacredAltar").fx.kind,"divineRays");
  assert.equal(make("necroticRune").fx.kind,"necroticMist");
  assert.equal(make("alienSpore").fx.kind,"spores");
- assert.equal(applyGraphicPreset({...base,fx:{kind:"embers",enabled:true}},"portal","PF2E","fr").fx.kind,"embers");
+ assert.equal(applyGraphicPreset({...base,fx:{kind:"embers",enabled:true}},"portal","PF2E","fr").fx.kind,"runes");
 });
 
 import {planExtendedLightVision} from "../src/features/environment/nativeExtendedLightVision.ts";
@@ -5320,4 +5320,73 @@ test("electrical FX use tapering channels, forks and corona inside the light fie
  assert.match(shader.functions,/if\(r>front\)continue/);
  assert.match(shader.apply,/if\(e0>0\.0\)/);
  assert.doesNotMatch(protectedLightingShader(emptyZones(),lights),/scene\.eval|uniform shader/);
+});
+
+import {MAX_LIGHT_FX,lightEffects,activeLightEffects,lightFxFields,parseLightFxStack,widestLightFx} from "../src/features/environment/lightFxModel.ts";
+import {graphicEffects} from "../src/features/environment/lightGraphicPresets.ts";
+test("multiple light effects round-trip with legacy compatibility and strict unique limits",()=>{
+ const base=newLight("stack","Stack",{kind:"fixed",x:0,y:0}),legacy={...base,fx:{kind:"smoke",enabled:true,density:32}};
+ assert.deepEqual(parseLight(legacy),legacy);
+ const fx=[{kind:"embers",enabled:true},{kind:"smoke",enabled:true,color:"#808080",followWeather:true},{kind:"heat",enabled:false,radius:25}];
+ const source=parseLight({...base,...lightFxFields(fx)});
+ assert.deepEqual(lightEffects(source),fx);assert.equal(activeLightEffects(source).length,2);
+ assert.deepEqual(parseLights({v:1,lights:[source]}).lights[0],source);
+ assert.equal(parseLight({...source,fxExtra:[...source.fxExtra,fx[0]]}),null);
+ assert.equal(parseLight({...source,fxExtra:[fx[0]]}),null);
+ assert.equal(parseLight({...source,fxExtra:[{kind:"invalid",enabled:true}]}),null);
+ assert.equal(parseLight({...source,fx:undefined}),null);
+ assert.equal(parseLightFxStack(undefined,[]),null);
+ assert.equal(MAX_LIGHT_FX,3);
+ assert.deepEqual(lightEffects(parseLight({...source,...lightFxFields(fx.slice(1))})),fx.slice(1));
+ assert.equal(lightEffects(parseLight({...source,...lightFxFields([])})).length,0);
+});
+test("all 29 graphic presets have curated effect recipes and preserve regulatory distances",()=>{
+ const base=newLight("recipe","Recipe",{kind:"fixed",x:0,y:0});
+ for(const key of GRAPHIC_PRESETS){
+  const light=applyGraphicPreset(base,key,"PF2E","fr"),effects=graphicEffects(key);
+  assert.ok(parseLight(light),key);assert.ok(effects.length>=1&&effects.length<=MAX_LIGHT_FX,key);
+  assert.deepEqual(lightEffects(light),effects,key);
+  assert.ok(effects.every(f=>f.enabled),key);
+  assert.equal(new Set(effects.map(f=>f.kind)).size,effects.length,key);
+ }
+ const fire=applyGraphicPreset(base,"campfire","PF2E","fr");
+ assert.deepEqual(lightEffects(fire).map(f=>f.kind),["embers","smoke","heat"]);
+ assert.equal(fire.projection,"hearth");
+ const torch=applyGraphicPreset(base,"torch","PF2E","fr");
+ assert.equal(torch.bright,6);assert.equal(torch.outer,12);
+ const first=graphicEffects("campfire");first[0].enabled=false;
+ assert.equal(graphicEffects("campfire")[0].enabled,true);
+});
+test("multi-FX share one light field, have independent uniforms, weather and bounded GPU allocation",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("multi","Multi",{kind:"fixed",x:0,y:0});
+ const fx=[{kind:"embers",enabled:true,radius:60},{kind:"smoke",enabled:true,radius:90,followWeather:true},{kind:"heat",enabled:true,radius:40}];
+ const light=parseLight({...base,...lightFxFields(fx)}),scene={v:1,lights:[light]};
+ const resolved=resolveLights(scene,[],grid,[]).sources[0];
+ const windy=lightWeatherAir(resolved,{...emptyWeather(),wind:80,direction:90},emptyZones());
+ const shader=lightShader([windy]),u=lightUniformValues([windy]);
+ assert.equal(widestLightFx(light).kind,"smoke");
+ assert.equal(new Set(u.map(x=>x.name)).size,u.length);
+ for(const [suffix,kind] of [["0","embers"],["0_1","smoke"],["0_2","heat"]]){
+  assert.equal(u.find(x=>x.name==="lfa"+suffix).value.x,LIGHT_FX_KINDS.indexOf(kind));
+  assert.ok(shader.declarations.includes("uniform vec3 lfa"+suffix+";"));
+ }
+ assert.deepEqual(u.find(x=>x.name==="lfe0").value,{x:0,y:0});
+ assert.deepEqual(u.find(x=>x.name==="lfe0_1").value,windy.weatherAir);
+ assert.equal((shader.functions.match(/float light0\(vec2 p\)/g)||[]).length,1);
+ assert.equal((shader.apply.match(/=light0\(coord\)/g)||[]).length,1);
+ assert.equal((shader.apply.match(/=lightFxPattern\(/g)||[]).length,3);
+ assert.match(shader.functions,/float focus=1\.0-smoothstep/);
+ assert.doesNotMatch(protectedLightingShader(emptyZones(),[windy]),/scene\.eval|uniform shader/);
+ assert.notEqual(lightGeometryKey([resolved]),lightGeometryKey([{...resolved,fxExtra:undefined}]));
+ const disabled={...resolved,fx:{...resolved.fx,enabled:false}};
+ assert.equal((lightShader([disabled]).apply.match(/=lightFxPattern\(/g)||[]).length,2);
+ assert.equal(activeLightEffects(budgetLightFx([resolved],"medium",true)[0]).length,3);
+ assert.equal(activeLightEffects(budgetLightFx([resolved],"high",false)[0]).length,0);
+ const many=Array.from({length:6},(_,i)=>({...resolved,id:String(i)}));
+ const high=budgetLightFx(many,"high",true);
+ assert.equal(high.reduce((n,l)=>n+activeLightEffects(l).length,0),12);
+ assert.ok(high.every(l=>l.fx.enabled));
+ assert.equal(lightEffects(resolved).length,3);assert.ok(lightEffects(resolved).every(f=>f.enabled));
+ assert.deepEqual(planNativeEmitters(scene,[],grid),planNativeEmitters({v:1,lights:[base]},[],grid));
+ assert.equal(artificialLightAt([resolved],{x:0,y:0}),artificialLightAt(resolveLights({v:1,lights:[base]},[],grid,[]).sources,{x:0,y:0}));
 });

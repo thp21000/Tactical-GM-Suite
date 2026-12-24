@@ -347,3 +347,7 @@
 .environment-ws .env-light-operating:before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor;opacity:.65}
 .environment-ws .env-light-operating[data-state=on],.environment-ws .env-light-vision-state[data-active=true]{color:#87cda8}
 .environment-ws .env-light-operating[data-state=standby]{color:#e0bb7a}
+
+.environment-ws .env-light-fx-card{min-width:0;gap:6px}
+.environment-ws .env-light-fx-card .core-ws-actions{align-items:center;justify-content:space-between;flex-wrap:wrap}
+.environment-ws .env-light-catalog .env-preset-grid button small{overflow-wrap:anywhere;white-space:normal}

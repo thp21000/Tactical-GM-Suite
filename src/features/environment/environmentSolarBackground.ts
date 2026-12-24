@@ -18,7 +18,7 @@ import {subscribePlayerChange,subscribeSceneMetadata,subscribeSceneReady,subscri
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
 import {SOLAR_SCENE_KEY,parseSolar,deriveSolar,blendSolar,solarSyncKey,type SolarGrade} from "./solarModel";
 import {lightWeatherAir} from "./lightWeatherAir";
-import {budgetLightFrame} from "./lightFxModel";
+import {activeLightEffects,budgetLightFrame} from "./lightFxModel";
 import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,qualityOf} from "./weatherSceneModel";
 import {writeSolar} from "./solarSceneService";
 import {LIGHT_SCENE_KEY,emptyLights,parseLights,type LightScene} from "./lightModel";
@@ -128,7 +128,7 @@ export function setupEnvironmentSolarBackground(){
    if(current()){
     const observed=lights.length?await OBR.scene.local.getItems(i=>ownsRenderItem(i,"localSolar")):[];
     if(!current())return;
-    const diagnostic=lightRenderStatus(room,lightCount,lights.length,enabled&&active.vision,observed.length===1,false,standby);
+    const diagnostic={...lightRenderStatus(room,lightCount,lights.length,enabled&&active.vision,observed.length===1,false,standby),fxRequested:lightState.lights.filter(l=>l.enabled&&l.intensity>0).reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:observed.length===1?lights.reduce((n,l)=>n+activeLightEffects(l).length,0):0};
     publishVisual(diagnostic);
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}
     signature=next;if(!wanted||enabled)recovery.reset();
@@ -171,7 +171,7 @@ export function setupEnvironmentSolarBackground(){
    if(rawRender===rawRenderSeen)return;rawRenderSeen=rawRender;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
    const inputs=renderEnvironment(meta);
-   const next=JSON.stringify([inputs.solarKey,lightState.lights.some(l=>l.fx?.enabled&&l.fx.followWeather)?inputs.lightAirKey:null,isLightDaytime(meta),lightState,mode,lightState.lights.some(l=>l.zoneId)?inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]):null]);
+   const next=JSON.stringify([inputs.solarKey,lightState.lights.some(l=>activeLightEffects(l).some(f=>f.followWeather))?inputs.lightAirKey:null,isLightDaytime(meta),lightState,mode,lightState.lights.some(l=>l.zoneId)?inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]):null]);
    if(next!==renderSeen){renderSeen=next;if(requested())queue.schedule(hard);}
   });
   subscribeSceneItems(items=>{

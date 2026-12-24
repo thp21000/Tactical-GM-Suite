@@ -40,6 +40,24 @@ export function parseLightFx(value:unknown):LightFx|null{
  if(x.color!==undefined){if(typeof x.color!=="string"||!/^#[0-9a-f]{6}$/i.test(x.color))return null;result.color=x.color.toLowerCase();}
  return result;
 }
+// Preserve the legacy first FX field; additional effects use a compact
+// optional array. Existing scenes do not require migration.
+export const MAX_LIGHT_FX=3;
+export type LightFxStack={fx?:LightFx;fxExtra?:LightFx[]};
+export function lightEffects(l:LightFxStack):LightFx[]{return [...(l.fx?[l.fx]:[]),...(l.fxExtra??[])];}
+export function activeLightEffects(l:LightFxStack){return lightEffects(l).filter(f=>f.enabled);}
+export function lightFxFields(effects:readonly LightFx[]):LightFxStack{
+ return {fx:effects[0],fxExtra:effects.length>1?effects.slice(1):undefined};
+}
+export function parseLightFxStack(fx:unknown,extra:unknown):LightFxStack|null{
+ if(extra!==undefined&&(!Array.isArray(extra)||extra.length<1||extra.length>=MAX_LIGHT_FX||fx===undefined))return null;
+ const raw=[...(fx===undefined?[]:[fx]),...(Array.isArray(extra)?extra:[])],effects=raw.map(parseLightFx);
+ if(effects.some(f=>!f)||new Set(effects.map(f=>f?.kind)).size!==effects.length)return null;
+ return lightFxFields(effects as LightFx[]);
+}
+export function widestLightFx(l:LightFxStack){
+ return activeLightEffects(l).reduce<LightFx|undefined>((best,f)=>!best||(f.radius??LIGHT_FX_PRESETS[f.kind].radius)>(best.radius??LIGHT_FX_PRESETS[best.kind].radius)?f:best,undefined);
+}
 export function lightFxSettings(fx:LightFx,lightColor:string){
  return {...LIGHT_FX_PRESETS[fx.kind],followWeather:false,airDirection:90,airStrength:0,turbulence:50,...fx,color:fx.color??lightColor};
 }
@@ -49,18 +67,25 @@ export function recommendedLightFx(preset:string):LightFx|undefined{
 }
 export function lightFxBudget(quality:string,animate:boolean){return !animate||quality==="off"?0:quality==="low"?3:quality==="medium"?6:12;}
 // Stable source order; never remove or alter the saved configuration.
-export function budgetLightFx<T extends {fx?:LightFx}>(sources:readonly T[],quality:string,animate:boolean):T[]{
+export function budgetLightFx<T extends LightFxStack>(sources:readonly T[],quality:string,animate:boolean):T[]{
  let remaining=lightFxBudget(quality,animate);
- return sources.map(l=>{if(!l.fx?.enabled)return l;const fx=l.fx,p=LIGHT_FX_PRESETS[fx.kind],density=fx.density??p.density,intensity=fx.intensity??p.intensity;
+ const stacks=sources.map(lightEffects),results=stacks.map(effects=>[...effects]);
+ // Give each source its first effect before allocating additional effects.
+ // A campfire in medium/high can retain all three if budget permits.
+ for(let slot=0;slot<MAX_LIGHT_FX;slot++)for(let i=0;i<stacks.length;i++){
+  const fx=stacks[i][slot];if(!fx?.enabled)continue;
+  const p=LIGHT_FX_PRESETS[fx.kind],density=fx.density??p.density,intensity=fx.intensity??p.intensity;
   const cost=quality!=="high"&&[0,1,2,3,6,7].includes(p.family)?2:1;
-  if(density<=0||intensity<=0||remaining<cost)return {...l,fx:{...fx,enabled:false}};
-  remaining-=cost;return quality==="high"?l:{...l,fx:{...fx,density:Math.round(density*(quality==="low"?.65:.85))}};
- });
+  if(density<=0||intensity<=0||remaining<cost){results[i][slot]={...fx,enabled:false};continue;}
+  remaining-=cost;
+  if(quality!=="high")results[i][slot]={...fx,density:Math.round(density*(quality==="low"?.65:.85))};
+ }
+ return sources.map((l,i)=>results[i].every((f,j)=>f===stacks[i][j])?l:{...l,...lightFxFields(results[i])});
 }
 
 // Local-only GPU quality policy. Never alter source ranges, rules, saved
 // presets or the central hard ray through walls.
-export function budgetLightFrame<T extends {fx?:LightFx;shadowSoftness?:number;segments:readonly unknown[]}>(sources:readonly T[],quality:string,animate:boolean):T[]{
+export function budgetLightFrame<T extends LightFxStack & {shadowSoftness?:number;segments:readonly unknown[]}>(sources:readonly T[],quality:string,animate:boolean):T[]{
  return budgetLightFx(sources,quality,animate).map(l=>{
   if(quality==="low"||quality==="medium"&&l.segments.length>12)return {...l,shadowSoftness:0};
   return l;

@@ -1,5 +1,5 @@
 import {areaProjection,diskLightOrigin} from "./lightAreaModel.ts";
-import {lightFxSettings} from "./lightFxModel.ts";
+import {lightFxSettings,widestLightFx,lightEffects,lightFxFields} from "./lightFxModel.ts";
 import {parseLight,lineLightOrigin,type LightSource,type LightPoint} from "./lightModel.ts";
 import {unitToPixels} from "../range/services/rangeUnits.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
@@ -18,8 +18,9 @@ export function lightHandles(s:LightEditSnapshot){
  if(l.shape==="cone")handles.push({kind:"direction",point:at(aperture?outer+Math.max(half*.25,outer*.15):outer,direction)});
  if((areaProjection(l.projection)||aperture)&&half>0){handles.push({kind:"length",point:at(half,direction+Math.PI/2)});handles.push({kind:"lengthStart",point:at(half,direction-Math.PI/2)});}
  if(l.projection==="line"){const length=unitToPixels(l.length??0,l.unit,grid);if(length&&Number.isFinite(length)){handles.push({kind:"length",point:at(length/2,direction)});handles.push({kind:"lengthStart",point:at(length/2,direction+Math.PI)});handles.push({kind:"direction",point:at(length/2+outer,direction)});}}
- if(l.fx?.enabled){
-  const radius=outer*lightFxSettings(l.fx,l.color).radius/100;
+ const fx=widestLightFx(l);
+ if(fx){
+  const radius=outer*lightFxSettings(fx,l.color).radius/100;
   const half=l.projection==="line"||areaProjection(l.projection)||aperture?(unitToPixels(l.length??0,l.unit,grid)??0)/2:0;
   handles.push({kind:"fx",point:l.projection==="hearth"?at(half+radius,direction+Math.PI*.75):aperture?{x:p.x+half*Math.cos(direction)+radius*Math.sin(direction),y:p.y+half*Math.sin(direction)-radius*Math.cos(direction)}:l.projection==="line"?at(half+radius,direction+Math.PI):at(radius,direction+(l.shape==="cone"?l.coneAngle*Math.PI/540:Math.PI*.75))});
  }
@@ -36,7 +37,7 @@ export function editLightHandle(s:LightEditSnapshot,kind:LightHandle,p:LightPoin
  if(kind==="fx"){
   const origin=l.projection==="line"?lineLightOrigin(s.position,l.direction+s.rotation,(l.length??0)*unit/2,p):radiusOrigin;
   const distance=Math.hypot(p.x-origin.x,p.y-origin.y);
-  return l.fx?.enabled?parseLight({...l,fx:{...l.fx,radius:clamp(Math.round(distance/(unit*l.outer)*100),10,100)}}):null;
+  const fx=widestLightFx(l);return fx?parseLight({...l,...lightFxFields(lightEffects(l).map(f=>f.kind===fx.kind?{...f,radius:clamp(Math.round(distance/(unit*l.outer)*100),10,100)}:f))}):null;
  }
  if(kind==="length"||kind==="lengthStart"||kind==="lengthEnd"){
   if(l.projection!=="line"&&!areaProjection(l.projection)&&!(l.projection==="wall"&&l.length!==undefined))return null;
