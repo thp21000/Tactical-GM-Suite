@@ -5521,5 +5521,12 @@
   "environment.lights.switch.warmup": "Warm-up",
   "environment.lights.switch.magic": "Magical manifestation",
   "environment.lights.switch.soft": "Soft fade",
-  "environment.lights.switchTransitionHelp": "Visual transition on switching or day/night changes. Rules and vision do not wait for the transition. Reduced motion disables transitions. Editing or deleting a source remains immediate."
+  "environment.lights.switchTransitionHelp": "Visual transition on switching or day/night changes. Rules and vision do not wait for the transition. Reduced motion disables transitions. Editing or deleting a source remains immediate.",
+  "environment.lights.zoomDetail": "Zoom-based detail",
+  "environment.lights.zoomDetail.0": "Very distant zoom",
+  "environment.lights.zoomDetail.1": "Distant zoom",
+  "environment.lights.zoomDetail.2": "Intermediate zoom",
+  "environment.lights.zoomDetail.3": "Close zoom",
+  "environment.lights.zoomDetail.4": "No zoom-based detail reduction",
+  "environment.lights.zoomDetailHelp": "Small distant effects use fewer particles and simpler shadows. Extended lights retain more detail. Local adaptation does not change rules or saved settings."
 }

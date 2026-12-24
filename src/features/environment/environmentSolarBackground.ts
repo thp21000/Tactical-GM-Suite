@@ -1,4 +1,5 @@
-import {createLightSwitchTransitions,applyLightSwitchLevels} from "./lightSwitchModel";
+import {createLightSwitchTransitions,applyLightSwitchLevels} from "./lightSwitchTransitionModel";
+import {adaptLightDetail,zoomDetailBand,type ZoomDetailBand} from "./lightZoomDetailModel";
 import {LOCAL_LIGHT_FX_SAFE_MODE,readLightFxSafeMode,withoutLightFx,renderLightWithFallback,type LightFxFallback} from "./lightRenderRecovery";
 import {LIGHT_RENDER_STATUS,lightRenderStatus,type LightRenderStatus} from "./lightRenderStatus";
 import {ownsRenderItem} from "./environmentRenderOwnership";
@@ -40,6 +41,16 @@ export function setupEnvironmentSolarBackground(){
  OBR.onReady(()=>{
   let beamSeen="",beamItems:Item[]=[];
   let automaticFxFallback=false;
+  let zoomBand:ZoomDetailBand=4,zoomWanted=false,zoomPending=false,zoomRevision=0;
+  let zoomTimer:ReturnType<typeof setTimeout>|undefined;
+  const stopZoom=()=>{zoomWanted=false;zoomRevision++;if(zoomTimer!==undefined)clearTimeout(zoomTimer);zoomTimer=undefined;zoomBand=4;};
+  const armZoom=()=>{if(!zoomWanted||zoomPending||zoomTimer!==undefined)return;zoomTimer=setTimeout(()=>{zoomTimer=undefined;void sampleZoom();},500);};
+  const sampleZoom=async()=>{
+   if(!zoomWanted||zoomPending)return;zoomPending=true;const ticket=zoomRevision;
+   try{const scale=await OBR.viewport.getScale();if(ticket!==zoomRevision||!zoomWanted)return;const next=zoomDetailBand(scale,zoomBand);if(next!==zoomBand){zoomBand=next;queue.schedule();}}
+   catch{if(ticket===zoomRevision&&zoomWanted&&zoomBand!==4){zoomBand=4;queue.schedule();}}
+   finally{zoomPending=false;armZoom();}
+  };
   const switches=createLightSwitchTransitions();let hadPreview=false;
   let switchTimer:ReturnType<typeof setTimeout>|undefined;
   const stopSwitchTimer=()=>{if(switchTimer!==undefined)clearTimeout(switchTimer);switchTimer=undefined;};
@@ -78,6 +89,8 @@ export function setupEnvironmentSolarBackground(){
    const switching=switches.update(active.vision?draftLights:emptyLights(),daytime,performance.now(),active.vision&&animate&&!preview&&!hadPreview);
    hadPreview=!!preview;
    lightState=active.vision?switching.scene:emptyLights();
+   const wantsZoom=active.vision&&animate&&!readLightFxSafeMode()&&!automaticFxFallback&&lightState.lights.some(l=>l.enabled&&l.intensity>0&&activeLightEffects(l).length>0);
+   if(wantsZoom&&!zoomWanted){zoomWanted=true;void sampleZoom();}else if(!wantsZoom&&zoomWanted)stopZoom();
    let fxFallback:LightFxFallback|undefined=readLightFxSafeMode()?"manual":automaticFxFallback?"automatic":undefined;
    const heatWanted=animate&&quality!=="off"&&hasHeatWeather(weatherFrame,zones);
    const wanted=active.requested&&(heatWanted||colorZones(zones).length>0||activeColorGrade(colorGrade,false)!==null||colorFrame!==null||grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
@@ -89,7 +102,7 @@ export function setupEnvironmentSolarBackground(){
     const signals=fogIndicators(shared??[],shared===null?null:local,filled);
     protectedMode=protectFog(parseFogCompatibility(sceneMeta[FOG_COMPAT_KEY]),signals);
     enabled=signals.known;
-    if(!enabled)resetSwitches();
+    if(!enabled){stopZoom();resetSwitches();}
     if(frameScope&&frameScope!==JSON.stringify([scope,protectedMode,active.environment,active.vision])){
      resetSwitches();const baseline=switches.update(active.vision?draftLights:emptyLights(),daytime,performance.now(),false);
      switching.levels=baseline.levels;switching.transitioning=0;lightState=baseline.scene;
@@ -105,6 +118,7 @@ export function setupEnvironmentSolarBackground(){
      if(beamItems.length)lights=lights.map(l=>syncMovingBeamVisual(l,lightState.lights.find(s=>s.id===l.id),beamItems));
      lights=lights.map(l=>lightWeatherAir(l,active.environment?inputs.weather:null,inputs.zones));
      if(fxFallback)lights=withoutLightFx(lights);
+     lights=adaptLightDetail(lights,zoomBand);
      lights=applyLightSwitchLevels(lights,switching.levels);
      // A single paced local timer; ordinary render events coalesce with it.
      if(switching.transitioning>0)switchTimer=setTimeout(()=>{switchTimer=undefined;queue.schedule();},80);
@@ -117,14 +131,14 @@ export function setupEnvironmentSolarBackground(){
    const heat=enabled?planHeatWeather(weatherFrame,zones,quality,grid?.dpi??150,!animate,protectedMode):null;
    const target=enabled?grade:null;
    const targetColor=enabled?activeColorGrade(colorGrade,protectedMode):null;
-   const next=JSON.stringify([scope,enabled,protectedMode,lightCount,standby,fxFallback??null,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights,heat?.key??null,heat?.uniforms??null]:null]);
+   const next=JSON.stringify([scope,enabled,protectedMode,lightCount,standby,fxFallback??null,zoomBand,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights,heat?.key??null,heat?.uniforms??null]:null]);
    if(wanted&&!enabled)recovery.fail();
    if(next===signature){renderTelemetry.increment("solar","skipped");if(!wanted||enabled)recovery.reset();return;}
    const {reconcileSolar}=await import("./solarRenderer");if(!current())return;
    signature="";
    const renderFrame=async(g:SolarGrade|null,c:ColorGrade|null)=>{
     const result=await renderLightWithFallback(lights,current,frameLights=>reconcileSolar(g,zones,frameLights,enabled,current,protectedMode,c??undefined,heat));
-    if(current()&&result.fallback){lights=result.lights;automaticFxFallback=true;fxFallback="automatic";renderTelemetry.increment("solar","retries");console.warn("[TGM solar render] FX fallback enabled after SDK error");}
+    if(current()&&result.fallback){stopZoom();lights=result.lights;automaticFxFallback=true;fxFallback="automatic";renderTelemetry.increment("solar","retries");console.warn("[TGM solar render] FX fallback enabled after SDK error");}
    };
    const modeScope=JSON.stringify([scope,protectedMode,active.environment,active.vision]);
    // Switching fog mode must never interpolate using the old post-process.
@@ -155,21 +169,21 @@ export function setupEnvironmentSolarBackground(){
     // Missing or duplicate owned render items can also justify a single
     // retry without FX. Do not retry every animation tick.
     if(observed.length!==1&&lights.some(l=>activeLightEffects(l).length)){
-     lights=withoutLightFx(lights);automaticFxFallback=true;fxFallback="automatic";
+     stopZoom();lights=withoutLightFx(lights);automaticFxFallback=true;fxFallback="automatic";
      await reconcileSolar(target,zones,lights,enabled,current,protectedMode,targetColor??undefined,heat);
      if(!current())return;
      observed=await OBR.scene.local.getItems(i=>ownsRenderItem(i,"localSolar"));if(!current())return;
     }
     const operating=configured.lights.filter(l=>l.enabled&&l.intensity>0),operatingIds=new Set(operating.map(l=>l.id)),resolvedOn=lights.filter(l=>operatingIds.has(l.id));
-    const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision,observed.length===1,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:observed.length===1?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{})};
+    const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision,observed.length===1,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:observed.length===1?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{})};
     publishVisual(diagnostic);
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}
     signature=next;if(!wanted||enabled)recovery.reset();
    }
-   }catch(error){if(current()){resetSwitches();const count=lightState.lights.filter(l=>l.enabled&&l.intensity>0).length;publishVisual(lightRenderStatus(room,count,0,false,false,true));signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);if(current())recovery.fail();}throw error;}
+   }catch(error){if(current()){stopZoom();resetSwitches();const count=lightState.lights.filter(l=>l.enabled&&l.intensity>0).length;publishVisual(lightRenderStatus(room,count,0,false,false,true));signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);if(current())recovery.fail();}throw error;}
   },error=>{renderTelemetry.increment("solar","errors");signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);},12);
   const recovery=createRenderRecovery(()=>{lightMemo.clear();renderTelemetry.increment("solar","retries");sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";queue.schedule();});
-  watchRenderRefresh(()=>{resetSwitches();automaticFxFallback=false;lightMemo.clear();renderTelemetry.increment("solar","refreshes");recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
+  watchRenderRefresh(()=>{stopZoom();resetSwitches();automaticFxFallback=false;lightMemo.clear();renderTelemetry.increment("solar","refreshes");recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
   const render=()=>queue.schedule();
   const sync=()=>{
    const ticket=++syncRequest;if(syncTimer!==undefined)clearTimeout(syncTimer);
@@ -194,7 +208,7 @@ export function setupEnvironmentSolarBackground(){
 
   const expiry=createContextExpiry(render),previewDeadline=createRenderDeadline(render);
   subscribeLightPreview(()=>queue.schedule());
-  subscribeSceneReady(()=>{resetSwitches();automaticFxFallback=false;previewDeadline.clear();clearRoomLightPreview(OBR.room.id);visualSeen="";publishVisual({room:OBR.room.id,state:"off",requested:0,resolved:0,skipped:0});recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;beamSeen="";beamItems=[];seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
+  subscribeSceneReady(()=>{stopZoom();resetSwitches();automaticFxFallback=false;previewDeadline.clear();clearRoomLightPreview(OBR.room.id);visualSeen="";publishVisual({room:OBR.room.id,state:"off",requested:0,resolved:0,skipped:0});recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;beamSeen="";beamItems=[];seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
   let fogMode:string|undefined;
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
@@ -219,9 +233,9 @@ export function setupEnvironmentSolarBackground(){
   OBR.scene.fog.onChange(()=>{filled=null;if(requested())queue.schedule(true);});
   OBR.scene.grid.onChange(()=>{resetSwitches();grid=null;if(requested())queue.schedule(true);});
   let role:string|undefined;
-  subscribePlayerChange(player=>{if(player.role!==role){resetSwitches();lightMemo.clear();role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;beamSeen="";beamItems=[];filled=null;grid=null;queue.schedule(true);sync();}});
+  subscribePlayerChange(player=>{if(player.role!==role){stopZoom();resetSwitches();lightMemo.clear();role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;beamSeen="";beamItems=[];filled=null;grid=null;queue.schedule(true);sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});
-  window.addEventListener("storage",event=>{if(event.key===LOCAL_LIGHT_FX_SAFE_MODE||event.key===null){resetSwitches();automaticFxFallback=false;signature="";recovery.reset();queue.schedule(true);}if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=JSON.stringify(policy()),q=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));if(next!==wasRequested||q!==qualitySeen){resetSwitches();wasRequested=next;qualitySeen=q;recovery.reset();queue.schedule(true);}sync();}});
-  watchMotion(()=>{resetSwitches();queue.schedule(true);});render();sync();
+  window.addEventListener("storage",event=>{if(event.key===LOCAL_LIGHT_FX_SAFE_MODE||event.key===null){resetSwitches();automaticFxFallback=false;signature="";recovery.reset();queue.schedule(true);}if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=JSON.stringify(policy()),q=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));if(next!==wasRequested||q!==qualitySeen){stopZoom();resetSwitches();wasRequested=next;qualitySeen=q;recovery.reset();queue.schedule(true);}sync();}});
+  watchMotion(()=>{stopZoom();resetSwitches();queue.schedule(true);});render();sync();
  });
 }

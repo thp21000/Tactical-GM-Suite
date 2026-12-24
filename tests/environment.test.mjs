@@ -5542,7 +5542,7 @@ test("optical halo and texture response are bounded by the existing light field"
  assert.doesNotMatch(protectedCode,/scene\.eval|uniform shader|textureWeight/);
 });
 
-import {LIGHT_SWITCH_STYLES,lightSwitchStyle,lightSwitchDuration,lightSwitchCurve,createLightSwitchTransitions,applyLightSwitchLevels} from "../src/features/environment/lightSwitchModel.ts";
+import {LIGHT_SWITCH_STYLES,lightSwitchStyle,lightSwitchDuration,lightSwitchCurve,createLightSwitchTransitions,applyLightSwitchLevels} from "../src/features/environment/lightSwitchTransitionModel.ts";
 test("light switching curves are bounded, monotone and preset-specific",()=>{
  const base=newLight("switch","Switch",{kind:"fixed",x:0,y:0});
  for(const style of LIGHT_SWITCH_STYLES)for(const on of [true,false]){
@@ -5594,4 +5594,34 @@ test("daylight transitions remain local and use current wall snapshots",()=>{
  assert.equal(model.update(scene,true,360,true).scene.lights.length,0);
  assert.equal(model.update(scene,false,400,true).levels.get(base.id),0);
  const reduced=model.update(scene,false,410,false);assert.equal(reduced.levels.get(base.id),1);assert.equal(reduced.transitioning,0);
+});
+
+import {adaptLightDetail,lightDetailFactor,zoomDetailBand} from "../src/features/environment/lightZoomDetailModel.ts";
+test("zoom detail bands are stable and unknown zoom preserves details",()=>{
+ assert.equal(zoomDetailBand(.1),0);
+ assert.equal(zoomDetailBand(.13,0),0);
+ assert.equal(zoomDetailBand(.15,0),1);
+ assert.equal(zoomDetailBand(.12,1),1);
+ assert.equal(zoomDetailBand(.11,1),0);
+ assert.equal(zoomDetailBand(2,0),4);
+ assert.equal(zoomDetailBand(NaN,0),4);
+ assert.equal(zoomDetailBand(0,0),4);
+});
+test("zoom detail only scales local effect density and soft shadows",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base={...newLight("zoom","Zoom",{kind:"fixed",x:0,y:0}),unit:"grid",bright:1,outer:2,shadowSoftness:80,fx:{kind:"embers",enabled:true,density:80},vision:"all"};
+ const lights=resolveLights({v:1,lights:[base]},[],grid,[]).sources;
+ assert.equal(lights.length,1);
+ const l=lights[0],close=adaptLightDetail(lights,4),far=adaptLightDetail(lights,0);
+ assert.equal(close[0],l);
+ assert.equal(lightDetailFactor(l,0),.55);
+ assert.equal(far[0].fx.density,44);
+ assert.equal(far[0].shadowSoftness,0);
+ assert.equal(far[0].vision,"all");assert.equal(far[0].outer,l.outer);assert.equal(far[0].intensity,l.intensity);
+ assert.equal(l.fx.density,80);assert.equal(l.shadowSoftness,80);
+ assert.equal(lightGeometryKey(lights),lightGeometryKey(far));
+ assert.equal(artificialLightAt(lights,{x:10,y:0}),artificialLightAt(far,{x:10,y:0}));
+ assert.equal(lightDetailFactor({...l,lineHalfLength:1000},0),1);
+ assert.equal(lightDetailFactor({...l,areaRadius:1000},0),1);
+ assert.equal(lightDetailFactor({...l,emitter:{radius:1000}},0),1);
+ assert.equal(activeLightEffects(far[0]).length,activeLightEffects(l).length);
 });

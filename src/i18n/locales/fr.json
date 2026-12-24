@@ -5521,5 +5521,12 @@
   "environment.lights.switch.warmup": "Montée en puissance",
   "environment.lights.switch.magic": "Manifestation magique",
   "environment.lights.switch.soft": "Fondu doux",
-  "environment.lights.switchTransitionHelp": "Transition graphique à l’allumage, à l’extinction et au changement jour/nuit. Les règles et la vision changent sans attendre la transition. Les animations réduites désactivent ces transitions. La modification et la suppression d’une source restent immédiates."
+  "environment.lights.switchTransitionHelp": "Transition graphique à l’allumage, à l’extinction et au changement jour/nuit. Les règles et la vision changent sans attendre la transition. Les animations réduites désactivent ces transitions. La modification et la suppression d’une source restent immédiates.",
+  "environment.lights.zoomDetail": "Détails selon le zoom",
+  "environment.lights.zoomDetail.0": "Zoom très éloigné",
+  "environment.lights.zoomDetail.1": "Zoom éloigné",
+  "environment.lights.zoomDetail.2": "Zoom intermédiaire",
+  "environment.lights.zoomDetail.3": "Zoom rapproché",
+  "environment.lights.zoomDetail.4": "Détails sans réduction liée au zoom",
+  "environment.lights.zoomDetailHelp": "Les petits effets éloignés utilisent moins de particules et des ombres plus simples. Les lumières étendues gardent davantage de détails. Adaptation locale, sans changement des règles ni des réglages sauvegardés."
 }
