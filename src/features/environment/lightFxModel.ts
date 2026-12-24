@@ -4,9 +4,9 @@ export type LightFxKind=typeof LIGHT_FX_KINDS[number];
 export type LightFx={kind:LightFxKind;enabled:boolean;density?:number;speed?:number;size?:number;radius?:number;intensity?:number;color?:string};
 type FxDefaults={density:number;speed:number;size:number;radius:number;intensity:number;color:string;family:number;flow:number};
 export const LIGHT_FX_PRESETS:Record<LightFxKind,FxDefaults>={
- embers:{density:65,speed:45,size:28,radius:55,intensity:85,color:"#ffac4a",family:0,flow:1},
- sparks:{density:45,speed:75,size:20,radius:48,intensity:95,color:"#ffdf9a",family:1,flow:2},
- smoke:{density:55,speed:25,size:75,radius:60,intensity:45,color:"#85858a",family:2,flow:.35},
+ embers:{density:78,speed:45,size:42,radius:55,intensity:95,color:"#ffac4a",family:0,flow:1},
+ sparks:{density:58,speed:75,size:35,radius:48,intensity:100,color:"#ffdf9a",family:1,flow:2},
+ smoke:{density:68,speed:35,size:75,radius:60,intensity:70,color:"#85858a",family:2,flow:.35},
  heat:{density:50,speed:35,size:60,radius:45,intensity:40,color:"#ffa66a",family:3,flow:.7},
  ash:{density:60,speed:30,size:24,radius:65,intensity:45,color:"#b1a69b",family:0,flow:-.45},
  magicRays:{density:40,speed:45,size:35,radius:85,intensity:85,color:"#b39aff",family:4,flow:1},
@@ -17,7 +17,7 @@ export const LIGHT_FX_PRESETS:Record<LightFxKind,FxDefaults>={
  fireflies:{density:45,speed:30,size:32,radius:90,intensity:80,color:"#caff71",family:6,flow:.8},
  pollen:{density:65,speed:20,size:23,radius:85,intensity:55,color:"#f3dc90",family:0,flow:.2},
  mist:{density:55,speed:20,size:90,radius:90,intensity:38,color:"#b9d1da",family:2,flow:.15},
- beamDust:{density:70,speed:20,size:20,radius:100,intensity:65,color:"#fff3d4",family:0,flow:.12},
+ beamDust:{density:85,speed:20,size:30,radius:100,intensity:75,color:"#fff3d4",family:0,flow:.12},
  spores:{density:55,speed:18,size:40,radius:75,intensity:65,color:"#8ad8bf",family:6,flow:.25},
  electricArcs:{density:50,speed:65,size:38,radius:65,intensity:95,color:"#a6ddff",family:7,flow:1.4},
  neonInterference:{density:60,speed:50,size:35,radius:70,intensity:75,color:"#ff83eb",family:8,flow:1},

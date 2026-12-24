@@ -4795,7 +4795,7 @@ test("light special effects are optional, validated and do not alter rule light 
   assert.ok(LIGHT_FX_PRESETS[kind].radius<=100);
   const lights=resolve(source);
   assert.equal(artificialLightAt(lights,{x:800,y:0}),artificialLightAt(resolve(base),{x:800,y:0}));
-  assert.match(lightShader(lights).functions,/float lightFxPattern/);
+  assert.match(lightShader(lights).functions,/vec4 lightFxPattern/);
   assert.match(lightShader(lights).apply,/if\(e0>0\.0\)/);
   assert.equal(lightUniformValues(lights).filter(u=>/^lf[abc]0$/.test(u.name)).length,3);
   assert.doesNotMatch(protectedLightingShader(emptyZones(),lights),/scene\.eval|uniform shader/);
@@ -4813,7 +4813,7 @@ test("light special effects are optional, validated and do not alter rule light 
  assert.equal(budgetLightFx(many,"high",true).filter(l=>l.fx.enabled).length,12);
  assert.equal(budgetLightFx(many,"high",false).filter(l=>l.fx.enabled).length,0);
  assert.ok(many.every(l=>l.fx.enabled));
- assert.doesNotMatch(lightShader(resolve({...base,fx:{kind:"embers",enabled:false}})).functions,/float lightFxPattern/);
+ assert.doesNotMatch(lightShader(resolve({...base,fx:{kind:"embers",enabled:false}})).functions,/vec4 lightFxPattern/);
 });
 
 import {setLightProjection,lineLightOrigin} from "../src/features/environment/lightModel.ts";
@@ -5191,8 +5191,8 @@ test("special effects are emitted in the local shape frame and remain masked by 
   assert.match(shader.functions,/vec2 fxSpawn/);
   assert.match(shader.functions,/vec2 fxHeading/);
   assert.match(shader.functions,/fxLife\(age\)/);
-  assert.match(shader.functions,/for\(int j=0;j<12;j\+\+\)/);
-  assert.match(shader.functions,/if\(r>=1\.0\|\|density<=0\.0\)return 0\.0/);
+  assert.match(shader.functions,/for\(int j=0;j<24;j\+\+\)/);
+  assert.match(shader.functions,/if\(r>=1\.0\|\|density<=0\.0\)return vec4\(0\.0\)/);
   assert.match(shader.apply,/if\(e0>0\.0\)/);
   assert.match(shader.apply,/fxFrame\(\(coord-lp0.xy\)\/fr0,fa0\)/);
   assert.match(shader.apply,/fxRadiance/);
@@ -5223,4 +5223,25 @@ test("all twenty special effects retain distinct shader identifiers and zero spe
  const noFx=lightShader(resolveLights({v:1,lights:[base]},[],grid,[]).sources);
  assert.doesNotMatch(noFx.functions,/fxParticles/);
  assert.match(noFx.apply,/vec3 fxRadiance=vec3\(0\.0\)/);
+});
+
+test("fine light particles cool, trail and extinguish without changing the mechanical light",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("optics","Optics",{kind:"fixed",x:0,y:0});
+ for(const kind of ["embers","sparks","ash","smoke","mist","fireflies","beamDust"]){
+  const light=parseLight({...base,fx:{kind,enabled:true,density:90,size:40,intensity:90}});
+  const sources=resolveLights({v:1,lights:[light]},[],grid,[]).sources;
+  const shader=lightShader(sources);
+  assert.match(shader.functions,/vec3 fxCoolingColor/);
+  assert.match(shader.functions,/floor\(cycle\)/);
+  assert.match(shader.functions,/fxSegmentDistance\(p,previous,center\)/);
+  assert.match(shader.functions,/vec4 fxSmoke/);
+  assert.match(shader.functions,/float alpha=1\.0-exp\(-depth\)/);
+  assert.match(shader.apply,/fxExtinction=1\.0-/);
+  assert.match(shader.apply,/0\.62\*fxRadiance-vec3\(0\.42\*fxExtinction\)/);
+  assert.match(shader.apply,/lfb0\.z\*sqrt\(e0\)/);
+  assert.doesNotMatch(protectedLightingShader(emptyZones(),sources),/scene\.eval|uniform shader/);
+  assert.deepEqual(planNativeEmitters({v:1,lights:[light]},[],grid),planNativeEmitters({v:1,lights:[base]},[],grid));
+ }
+ const stored={...base,fx:{kind:"embers",enabled:true,density:35,size:20,intensity:40}};
+ assert.deepEqual(parseLight(stored).fx,stored.fx);
 });
