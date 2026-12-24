@@ -5506,5 +5506,11 @@
   "environment.lights.fxSafeRetry": "Retry full rendering",
   "environment.lights.fxSafeDiagnostics": "Open diagnostics",
   "environment.lights.fxRetryRequested": "Render retry requested.",
-  "environment.lights.fxRenderVerificationHelp": "The graphics item is checked; this diagnostic cannot verify the actual pixels drawn by the GPU."
+  "environment.lights.fxRenderVerificationHelp": "The graphics item is checked; this diagnostic cannot verify the actual pixels drawn by the GPU.",
+  "environment.lights.opticsTitle": "Halo and surface response",
+  "environment.lights.halo": "Halo intensity",
+  "environment.lights.haloHelp": "Enhances the luminous core inside the existing field, without exceeding walls or range. 0% disables this enhancement.",
+  "environment.lights.textureRetention": "Texture preservation",
+  "environment.lights.textureRetentionHelp": "Reduces the colored paint effect. Normal rendering uses the map pixel color for diffuse lift. Protected fog only adjusts color modulation. No physical reflections or material maps.",
+  "environment.lights.opticsReset": "Restore preset optical settings"
 }

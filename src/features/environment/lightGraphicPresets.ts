@@ -20,7 +20,7 @@ export function applyGraphicPreset(source:LightSource,key:GraphicPreset,system:s
   if(key==="stainedGlass")next={...next,glass:"cathedral"};
  }
  if(extra){if(extra.color)next.color=extra.color;if(extra.animation){next.animation=extra.animation;next.animationStrength=85;next.animationSpeed=0.85;}if(extra.day!==undefined)next.day=extra.day;if(extra.size&&next.length!==undefined)next.length=Math.max(.1,Math.min(500,Math.round(next.outer*extra.size*10)/10));}
- return {...next,...GRAPHIC_OPTICS[key],graphicPreset:key,...lightFxFields(graphicEffects(key))};
+ return {...next,...GRAPHIC_OPTICS[key],halo:undefined,textureRetention:undefined,graphicPreset:key,...lightFxFields(graphicEffects(key))};
 }
 export type LightGlyph="bulb"|"flame"|"lantern"|"beam"|"line"|"wall"|"window"|"hearth"|"search"|"lighthouse"|"magic"|"energy"|"crystal"|"portal"|"hologram";
 export function lightGlyph(l:LightSource):LightGlyph{

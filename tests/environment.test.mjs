@@ -159,7 +159,7 @@ test("attached cone follows visible token rotation and ignores hidden or missing
  assert.equal(artificialLightAt(frame.sources,{x:100,y:0}),"dark");
  assert.equal(resolveLights(state,[{...carrier,visible:false}],grid,[]).sources.length,0);
  assert.equal(resolveLights(state,[],grid,[]).sources.length,0);
- assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lr0","lc0","li0","la0","lt0","lm0","lv0"]);
+ assert.deepEqual(lightUniformValues(frame.sources).map(u=>u.name),["lp0","lr0","lc0","li0","la0","lt0","lm0","lv0","lo0"]);
  assert.deepEqual(lightUniformValues(frame.sources).find(u=>u.name==="lm0").value,{x:.85,y:1.15});
  assert.match(lightShader(frame.sources).functions,/float light0/);
 });
@@ -5502,4 +5502,42 @@ test("distance attenuation is finite, monotone and smooth at the bright boundary
   if(bright>0&&bright<10){const a=lightFalloff(bright-.0001,bright,10,diffusion),b=lightFalloff(bright+.0001,bright,10,diffusion);assert.ok(Math.abs(a-b)<.0001);}
  }
  assert.ok(lightFalloff(5,5,10,90)>lightFalloff(5,5,10,10));
+});
+
+import {lightOptics,opticalHalo,opticalTextureWeight} from "../src/features/environment/lightOpticsModel.ts";
+test("optical defaults are preset-specific, optional and preserve mechanical vision",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("optics2","Optics",{kind:"fixed",x:0,y:0});
+ assert.deepEqual(parseLight(base),base);
+ assert.equal(parseLight({...base,halo:101}),null);
+ assert.equal(parseLight({...base,textureRetention:-1}),null);
+ assert.equal(parseLight({...base,halo:NaN}),null);
+ const fire=applyGraphicPreset({...base,halo:3,textureRetention:5},"campfire","PF2E","fr");
+ assert.equal(fire.halo,undefined);assert.equal(fire.textureRetention,undefined);
+ assert.ok(lightOptics(fire).halo>lightOptics(applyGraphicPreset(base,"flashlight","PF2E","fr")).halo);
+ for(const key of GRAPHIC_PRESETS){const p=applyGraphicPreset(base,key,"PF2E","fr"),optics=lightOptics(p);assert.ok(parseLight(p),key);assert.ok(optics.halo>=0&&optics.halo<=100&&optics.textureRetention>=0&&optics.textureRetention<=100);}
+ const manual=parseLight({...base,halo:0,textureRetention:100});
+ assert.deepEqual(lightOptics(manual),{halo:0,textureRetention:100});
+ const resolved=resolveLights({v:1,lights:[manual]},[],grid,[]).sources;
+ assert.deepEqual(lightUniformValues(resolved).find(u=>u.name==="lo0").value,{x:0,y:1});
+ assert.deepEqual(planNativeEmitters({v:1,lights:[manual]},[],grid),planNativeEmitters({v:1,lights:[base]},[],grid));
+ assert.equal(artificialLightAt(resolved,{x:0,y:0}),artificialLightAt(resolveLights({v:1,lights:[base]},[],grid,[]).sources,{x:0,y:0}));
+ assert.equal(lightGeometryKey(resolved),lightGeometryKey(resolveLights({v:1,lights:[base]},[],grid,[]).sources));
+});
+test("optical halo and texture response are bounded by the existing light field",()=>{
+ assert.equal(opticalHalo(0,100),0);assert.equal(opticalHalo(1,0),0);
+ assert.equal(opticalHalo(1,100),1);assert.equal(opticalHalo(.5,100),.125);
+ assert.ok(opticalHalo(.5,30)<opticalHalo(.5,70));
+ assert.equal(opticalTextureWeight(0,100,0),1);
+ assert.equal(opticalTextureWeight(0,100,1),0);
+ assert.equal(opticalTextureWeight(1,100,1),1);
+ assert.equal(opticalTextureWeight(0,0,1),1);
+ assert.ok(opticalTextureWeight(.2,100,.8)<opticalTextureWeight(.8,100,.8));
+ const source={...newLight("optical","Optical",{kind:"fixed",x:0,y:0}),halo:60,textureRetention:80};
+ const lights=resolveLights({v:1,lights:[source]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ const shader=lightShader(lights),protectedCode=protectedLightingShader(emptyZones(),lights);
+ assert.match(shader.apply,/opticalCore0=mix\(emission0,vec3\(e0\),0\.60\)\*e0\*e0\*lo0\.x/);
+ assert.match(shader.apply,/textureResponse=max\(textureResponse,e0\*lo0\.y\)/);
+ assert.match(shader.apply,/clamp\(original\*1\.6,0\.0,1\.0\)/);
+ assert.match(protectedCode,/0\.18\*haloEnergy/);
+ assert.doesNotMatch(protectedCode,/scene\.eval|uniform shader|textureWeight/);
 });

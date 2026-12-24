@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {join,dirname} from "node:path";
+import {lightShader} from "../src/features/environment/lightShader.ts";
 import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
 import {newLight,resolveLights} from "../src/features/environment/lightModel.ts";
 import {GRAPHIC_PRESETS,applyGraphicPreset} from "../src/features/environment/lightGraphicPresets.ts";
@@ -42,3 +43,13 @@ for(const key of ["torch","campfire","neon","wallTorch","window","searchlight"])
  compile("wall penumbra "+key,[applyGraphicPreset(base,key,"PF2E","fr")],walls);
 }
 compile("multiple wall-lit emitters",Array.from({length:4},(_,i)=>applyGraphicPreset({...base,id:"wallfire"+i},"campfire","PF2E","fr")),walls);
+
+// Compile the normal lighting fragment in isolation as well as the
+// protected path, without requiring the browser-only Owlbear SDK.
+for(const key of GRAPHIC_PRESETS){
+ const lights=resolve([applyGraphicPreset(base,key,"PF2E","fr")],walls);
+ const code=lightShader(lights);
+ const source=code.declarations+"\n"+code.functions+"\nhalf4 main(float2 coord){vec3 rgb=vec3(0.18,0.48,0.78);vec3 graded=rgb*0.4;\n"+code.apply+"\nreturn half4(half3(clamp(graded,0.0,1.0)),1.0);}";
+ let error="";const effect=ck.RuntimeEffect.Make(source,message=>{error+=message;});
+ assert.ok(effect,"normal optical fragment "+key+": "+error);effect.delete();
+}

@@ -5506,5 +5506,11 @@
   "environment.lights.fxSafeRetry": "Relancer le rendu complet",
   "environment.lights.fxSafeDiagnostics": "Ouvrir les diagnostics",
   "environment.lights.fxRetryRequested": "Relance du rendu demandée.",
-  "environment.lights.fxRenderVerificationHelp": "La présence d’un objet graphique est vérifiée ; l’image réellement affichée par le GPU ne peut pas être contrôlée par ce diagnostic."
+  "environment.lights.fxRenderVerificationHelp": "La présence d’un objet graphique est vérifiée ; l’image réellement affichée par le GPU ne peut pas être contrôlée par ce diagnostic.",
+  "environment.lights.opticsTitle": "Halo et réaction des surfaces",
+  "environment.lights.halo": "Intensité du halo",
+  "environment.lights.haloHelp": "Renforce le cœur lumineux dans la forme existante, sans dépasser les murs ni la portée. 0 % désactive ce renforcement.",
+  "environment.lights.textureRetention": "Préservation des textures",
+  "environment.lights.textureRetentionHelp": "Réduit l’effet de peinture colorée. En rendu normal, le renforcement diffus tient compte de la couleur du pixel de la carte. Avec le brouillard protégé, seule la modulation chromatique est ajustée. Pas de réflexion physique ni de carte de matériaux.",
+  "environment.lights.opticsReset": "Rétablir les réglages optiques du préréglage"
 }

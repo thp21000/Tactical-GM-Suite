@@ -6,6 +6,7 @@ import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {EditorTabs,EditorGroup,EditorActions,AngleDiagram} from "./EnvironmentEditorUi";
 import {readPreferences} from "../../core/storage/preferences";
 import {GRAPHIC_FAMILIES,FX_FAMILIES,defaultLightListFilter,filteredLights,lightListCounts,normalizeLightSearch,type LightListFilter} from "./lightCatalogModel";
+import {lightOptics} from "./lightOpticsModel";
 import {applyGraphicPreset,graphicProjection,lightGlyph,LIGHT_GLYPH_POINTS} from "./lightGraphicPresets";
 import {saveLightGroup,deleteLightGroup,toggleLightGroup,groupLightState,MAX_LIGHT_GROUPS,type LightGroup} from "./lightGroupModel";
 import {GLASS_PALETTES,GLASS_COLORS,areaProjection,type GlassPalette} from "./lightAreaModel";
@@ -192,6 +193,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
      <label>{tr("intensity")} · {draft.intensity}%<input type="range" min={0} max={100} step={1} value={draft.intensity} onChange={e=>patch({intensity:e.target.valueAsNumber})}/></label><small>{tr("falloffHelp")}</small>
      <label>{tr("shadowSoftness")} · {draft.shadowSoftness??45}%<input type="range" min={0} max={100} step={5} value={draft.shadowSoftness??45} onChange={e=>patch({shadowSoftness:e.target.valueAsNumber})}/></label><small>{tr("shadowSoftnessHelp")}</small>
      <label>{tr("diffusion")} · {draft.diffusion??50}%<input type="range" min={0} max={100} step={5} value={draft.diffusion??50} onChange={e=>patch({diffusion:e.target.valueAsNumber})}/></label><small>{tr("diffusionHelp")}</small>
+     <EnvironmentDisclosure label={tr("opticsTitle")}><label>{tr("halo")} · {lightOptics(draft).halo}%<input type="range" min={0} max={100} step={5} value={lightOptics(draft).halo} onChange={e=>patch({halo:e.target.valueAsNumber})}/></label><small>{tr("haloHelp")}</small><label>{tr("textureRetention")} · {lightOptics(draft).textureRetention}%<input type="range" min={0} max={100} step={5} value={lightOptics(draft).textureRetention} onChange={e=>patch({textureRetention:e.target.valueAsNumber})}/></label><small>{tr("textureRetentionHelp")}</small><button type="button" disabled={busy} onClick={()=>patch({halo:undefined,textureRetention:undefined})}>{tr("opticsReset")}</button></EnvironmentDisclosure>
 
      <strong>{tr("animationPresets")}</strong><small>{tr("animationPresetHelp")}</small>
      <div className="env-preset-grid" role="group" aria-label={tr("animationPresets")}>{LIGHT_ANIMATIONS.map(key=><button type="button" key={key} aria-pressed={draft.animation===key} className={draft.animation===key?"env-primary":""} disabled={busy} onClick={()=>patch(animationPreset(key))}><span>{tr(key)}</span></button>)}</div>
