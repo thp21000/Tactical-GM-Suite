@@ -1,3 +1,4 @@
+import {decodeCompactLights,encodeCompactLights,isCompactLightRecord,sameLightWire} from "./lightSceneCodec.ts";
 import {parseLightGroups,type LightGroup} from "./lightGroupModel.ts";
 import {areaProjection,validGlass,type GlassPalette} from "./lightAreaModel.ts";
 import {movingProjection,defaultBeamMotion,parseBeamMotion,type BeamMotion,type MovingProjection} from "./lightBeamMotion.ts";
@@ -60,14 +61,25 @@ export function parseLight(x:unknown):LightSource|null{
  if(!anchor)return null;
  return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.shadowSoftness==="number"?{shadowSoftness:tenth(x.shadowSoftness)}:{}),...(typeof x.diffusion==="number"?{diffusion:tenth(x.diffusion)}:{}),...(typeof x.halo==="number"?{halo:tenth(x.halo)}:{}),...(typeof x.textureRetention==="number"?{textureRetention:tenth(x.textureRetention)}:{}),...(oneOf(x.switchStyle,LIGHT_SWITCH_STYLES)?{switchStyle:x.switchStyle}:{}),...(effects.fx?{fx:effects.fx}:{}),...(effects.fxExtra?{fxExtra:effects.fxExtra}:{}),...(typeof x.graphicPreset==="string"?{graphicPreset:x.graphicPreset}:{}),...(x.vision==="gm"||x.vision==="all"||x.vision==="owner"?{vision:x.vision}:{}),...(x.projection==="wall"||x.projection==="line"||movingProjection(x.projection)||areaProjection(x.projection)?{projection:x.projection}:{}),...(motion?{beamMotion:motion}:{}),...((x.projection==="line"||x.projection==="wall"||areaProjection(x.projection))&&typeof x.length==="number"?{length:tenth(x.length)}:{}),...(validGlass(x.glass)?{glass:x.glass}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{}),...(x.decorative===true?{decorative:true as const}:{})};
 }
-export function parseLights(x:unknown):LightScene{
- if(!record(x)||x.v!==1||!Array.isArray(x.lights)||x.lights.length>MAX_LIGHTS)return emptyLights();
+// Normalize runtime data without imposing the verbose wire size. Only
+// callers that validate the chosen serialized format may write it.
+export function normalizeLightScene(x:unknown):LightScene|null{
+ if(!record(x)||x.v!==1||!Array.isArray(x.lights)||x.lights.length>MAX_LIGHTS)return null;
  const lights=x.lights.map(parseLight);
- if(lights.some(l=>!l)||new Set(lights.map(l=>l?.id)).size!==lights.length)return emptyLights();
- const groups=parseLightGroups(x.groups,new Set((lights as LightSource[]).map(l=>l.id)));if(!groups)return emptyLights();
+ if(lights.some(l=>!l)||new Set(lights.map(l=>l?.id)).size!==lights.length)return null;
+ const groups=parseLightGroups(x.groups,new Set((lights as LightSource[]).map(l=>l.id)));if(!groups)return null;
  const state={v:1 as const,lights:lights as LightSource[],...(groups.length?{groups}:{})};
- return new TextEncoder().encode(JSON.stringify(state)).length<=LIGHT_BYTES?state:emptyLights();
+ return state;
 }
+export function parseLightRecord(raw:unknown):LightScene|null{
+ if(isCompactLightRecord(raw)){
+  const state=normalizeLightScene(decodeCompactLights(raw));
+  return state&&sameLightWire(raw,encodeCompactLights(state))?state:null;
+ }
+ const state=normalizeLightScene(raw);
+ return state&&new TextEncoder().encode(JSON.stringify(state)).length<=LIGHT_BYTES?state:null;
+}
+export function parseLights(raw:unknown):LightScene{return parseLightRecord(raw)??emptyLights();}
 export const LIGHT_PRESETS={
  torch:{bright:4,outer:8,color:"#ffad52",shape:"circle",animation:"flicker",coneAngle:60},
  lantern:{bright:6,outer:12,color:"#ffdb94",shape:"circle",animation:"steady",coneAngle:60},

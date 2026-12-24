@@ -5,7 +5,8 @@ import {equalCanonical,parseAmbienceLibrary,ambienceLibraryKey} from "./ambience
 import {WEATHER_SCENE_KEY,parseWeather} from "./weatherSceneModel.ts";
 import {SOLAR_SCENE_KEY,parseSolar} from "./solarModel.ts";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel.ts";
-import {LIGHT_SCENE_KEY,parseLights} from "./lightModel.ts";
+import {LIGHT_SCENE_KEY,parseLights,parseLightRecord} from "./lightModel.ts";
+import {isCompactLightRecord} from "./lightSceneCodec.ts";
 import {VISION_AMBIENT_KEY,parseAmbient,parseVision,visionProfileKey} from "./visionProfileModel.ts";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel.ts";
 import {CONTEXT_CONFIG_KEY,parseContextConfig} from "./contextAmbienceModel.ts";
@@ -13,6 +14,7 @@ export {ambienceLibraryKey,parseAmbienceLibrary};
 export function validateEnvironmentScene(scene:Record<string,unknown>,tokenIds:readonly string[],shapeIds:readonly string[]=[],mapIds:readonly string[]=[]){
  for(const [key,parse] of [[ARCHITECTURE_KEY,parseArchitecture],[EVENT_SCHEDULE_KEY,parseEventSchedule],[PAUSE_KEY,parsePause],[CONTEXT_CONFIG_KEY,parseContextConfig],[WEATHER_SCENE_KEY,parseWeather],[SOLAR_SCENE_KEY,parseSolar],[ZONE_SCENE_KEY,parseZones],[LIGHT_SCENE_KEY,parseLights],[VISION_AMBIENT_KEY,parseAmbient],[FOG_COMPAT_KEY,parseFogCompatibility]] as const){
   const value=scene[key];if(value==null)continue;
+  if(key===LIGHT_SCENE_KEY&&isCompactLightRecord(value)){if(!parseLightRecord(value))throw Error("invalid");continue;}
   if(!equalCanonical(value,parse(value)))throw Error("invalid");
  }
  if(scene[ZONE_SCENE_KEY]!=null&&parseZones(scene[ZONE_SCENE_KEY]).zones.some(z=>z.mapAnchor&&!mapIds.includes(z.mapAnchor.pose.id)))throw Error("sceneMismatch");

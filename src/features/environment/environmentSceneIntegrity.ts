@@ -4,7 +4,7 @@ import {equalCanonical} from "./ambienceModel.ts";
 import {WEATHER_SCENE_KEY,emptyWeather,parseWeather,parseWeatherRecord} from "./weatherSceneModel.ts";
 import {SOLAR_SCENE_KEY,emptySolar,parseSolar} from "./solarModel.ts";
 import {ZONE_SCENE_KEY,emptyZones,parseZones} from "./zoneModel.ts";
-import {LIGHT_SCENE_KEY,emptyLights,parseLights} from "./lightModel.ts";
+import {LIGHT_SCENE_KEY,emptyLights,parseLights,parseLightRecord} from "./lightModel.ts";
 import {FOG_COMPAT_KEY} from "./fogCompatibilityModel.ts";
 import {EVENT_SCHEDULE_KEY,parseEventSchedule} from "./eventScheduleModel.ts";
 // Rendering falls back to defaults. Ordinary writes must not erase a record
@@ -20,6 +20,7 @@ export function readableEnvironmentRecord(key:string,raw:unknown):boolean{
  if(key===ACTIVE_AMBIENCE_KEY)return readableActiveAmbience(raw);
  if(raw==null)return true;
  if(key===WEATHER_SCENE_KEY)return parseWeatherRecord(raw)!==null;
+ if(key===LIGHT_SCENE_KEY)return parseLightRecord(raw)!==null;
  const entry=records.find(e=>e[0]===key);
  if(!entry)return true;
  const parsed=entry[1](raw),neutral=entry[2]();

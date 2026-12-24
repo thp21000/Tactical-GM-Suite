@@ -1,3 +1,4 @@
+import {lightWireRecord} from "./lightSceneCodec.ts";
 import {MAX_LIGHTS,LIGHT_BYTES} from "./lightLimits.ts";
 import type {LightScene,LightSource} from "./lightModel.ts";
 import {jsonBytes} from "../../core/storage/roomBudget.ts";
@@ -23,3 +24,5 @@ export function lightStorageUsage(scene:LightScene,raw:unknown=scene){
  const bytes=jsonBytes(raw),count=scene.lights.length;
  return {bytes,count,remainingBytes:Math.max(0,LIGHT_BYTES-bytes),remainingSources:Math.max(0,MAX_LIGHTS-count),maxBytes:LIGHT_BYTES,maxSources:MAX_LIGHTS,full:bytes>=LIGHT_BYTES||count>=MAX_LIGHTS};
 }
+
+export function projectedLightStorage(scene:LightScene,compact:boolean){return lightStorageUsage(scene,lightWireRecord(scene,compact));}

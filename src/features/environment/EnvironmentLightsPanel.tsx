@@ -16,7 +16,8 @@ import {LIGHT_FX_PRESETS,lightFxSettings,lightFxAirflow,lightEffects,lightFxFiel
 import {LIGHT_ANIMATIONS,animationPreset} from "./lightAnimationPresets";
 import {applyRuleLightPreset,ruleLightPresets} from "./lightRulePresets";
 import {LOCAL_LIGHT_FX_SAFE_MODE,readLightFxSafeMode,writeLightFxSafeMode} from "./lightRenderRecovery";
-import {newLightId,compactNewLight,lightStorageUsage} from "./lightStorageModel";
+import {isCompactLightRecord,sameLightWire} from "./lightSceneCodec";
+import {newLightId,compactNewLight,projectedLightStorage} from "./lightStorageModel";
 import {jsonBytes} from "../../core/storage/roomBudget";
 import {LOCAL_LIGHT_ADAPTIVE,readAdaptiveLightBudget,writeAdaptiveLightBudget} from "./lightAdaptiveBudget";
 import {requestRenderRefresh} from "./environmentLocalSafety";
@@ -32,7 +33,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
-import {LIGHT_SCENE_KEY,MAX_LIGHTS,emptyLights,parseLights,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,lightVisionEligible,extendedLightVision,requiresVisualProjection,type LightScene,type LightSource,type LightProjection} from "./lightModel";
+import {LIGHT_SCENE_KEY,MAX_LIGHTS,emptyLights,parseLights,parseLightRecord,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,lightVisionEligible,extendedLightVision,requiresVisualProjection,type LightScene,type LightSource,type LightProjection} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
 const LIGHT_WORKSPACE_TABS=["lightList","lightGroups","lightDiagnostics"] as const;
@@ -51,6 +52,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  const [renderStatus,setRenderStatus]=useState<LightRenderStatus|null>(null);
  const [safeFx,setSafeFx]=useState(readLightFxSafeMode);
  const [adaptive,setAdaptive]=useState(readAdaptiveLightBudget),[storedBytes,setStoredBytes]=useState(0);
+ const [compact,setCompact]=useState(false),[unreadable,setUnreadable]=useState(false);
  const [architecture,setArchitecture]=useState<ArchitectureScene|null>(null);
  const [nativeStatus,setNativeStatus]=useState<{state:NativePlayerState;directSources?:Record<string,number>}|null>(null);
  const [daytime,setDaytime]=useState(false);
@@ -68,26 +70,27 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
     setReady(ok);if(!ok)return;
     const meta=await OBR.scene.getMetadata();if(!active||ticket!==revision||scene!==generation.current)return;
     setArchitecture(parseArchitecture(meta[ARCHITECTURE_KEY]));setZones(parseZones(meta[ZONE_SCENE_KEY]));setDaytime(isLightDaytime(meta));
-    setStoredBytes(jsonBytes(meta[LIGHT_SCENE_KEY]));
+    setStoredBytes(jsonBytes(meta[LIGHT_SCENE_KEY]));setCompact(isCompactLightRecord(meta[LIGHT_SCENE_KEY]));setUnreadable(meta[LIGHT_SCENE_KEY]!=null&&!parseLightRecord(meta[LIGHT_SCENE_KEY]));
     const next=parseLights(meta[LIGHT_SCENE_KEY]),sig=JSON.stringify(next);
     if(sig!==saved.current){saved.current=sig;setState(next);setProbe(null);}
    }catch{if(active)setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{previewWriter.current?.clear();generation.current++;saved.current="";setReady(false);setArchitecture(null);setNativeStatus(null);setWorkspace("lightList");setFilter(defaultLightListFilter());setDaytime(false);setState(emptyLights());setStoredBytes(0);setZones(emptyZones());setDraft(null);setGroupDraft(null);setGroupBase(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
+  const offReady=subscribeSceneReady(()=>{previewWriter.current?.clear();generation.current++;saved.current="";setReady(false);setArchitecture(null);setNativeStatus(null);setWorkspace("lightList");setFilter(defaultLightListFilter());setDaytime(false);setState(emptyLights());setStoredBytes(0);setCompact(false);setUnreadable(false);setZones(emptyZones());setDraft(null);setGroupDraft(null);setGroupBase(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
   const offMeta=subscribeSceneMetadata(()=>void refresh());
   const readStatus=()=>{if(!active)return;setSafeFx(readLightFxSafeMode());setAdaptive(readAdaptiveLightBudget());setRenderStatus(readLightRenderStatus(OBR.room.id));try{const value=JSON.parse(localStorage.getItem(NATIVE_PLAYER_STATUS)??"null");setNativeStatus(value?.room===OBR.room.id?value:null);}catch{setNativeStatus(null);}};
   const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===LIGHT_RENDER_STATUS||e.key===NATIVE_PLAYER_STATUS||e.key===LOCAL_LIGHT_FX_SAFE_MODE||e.key===LOCAL_LIGHT_ADAPTIVE)readStatus();};
   window.addEventListener("storage",onStorage);readStatus();
   void refresh();return()=>{active=false;generation.current++;offReady();offMeta();window.removeEventListener("storage",onStorage);};
  },[obr.isAvailable,obr.isReady]);
- const save=async(change:(old:LightScene)=>LightScene|null)=>{
+ const save=async(change:(old:LightScene)=>LightScene|null,format?:"compact"|"standard")=>{
   if(!ready||busy)return;
   const scene=generation.current,room=OBR.room.id,current=()=>scene===generation.current&&room===OBR.room.id;
   setBusy(true);setStatus("");
   try{
-   const next=await writeLights(current,change);
-   if(current()){if(next){setStoredBytes(jsonBytes(next));setState(next);saved.current=JSON.stringify(next);setDraft(null);setGroupDraft(null);setGroupBase(null);editBase.current=null;setProbe(null);setStatus("saved");}else setStatus("error");}
-  }catch(error){if(current())setStatus(error instanceof Error&&error.message==="lightQuota"?"fxQuota":error instanceof Error&&error.message==="lightCountLimit"?"lightCountLimit":"error");}finally{setBusy(false);}
+   const next=await writeLights(current,change,format);
+   const fresh=next&&current()?await OBR.scene.getMetadata().catch(()=>null):null;
+   if(current()){if(next){const actual=fresh?parseLights(fresh[LIGHT_SCENE_KEY]):next;if(fresh){setStoredBytes(jsonBytes(fresh[LIGHT_SCENE_KEY]));setCompact(isCompactLightRecord(fresh[LIGHT_SCENE_KEY]));setUnreadable(fresh[LIGHT_SCENE_KEY]!=null&&!parseLightRecord(fresh[LIGHT_SCENE_KEY]));}setState(actual);saved.current=JSON.stringify(actual);setDraft(null);setGroupDraft(null);setGroupBase(null);editBase.current=null;setProbe(null);setStatus("saved");}else setStatus("error");}
+  }catch(error){if(current())setStatus(error instanceof Error&&error.message==="lightQuota"?"fxQuota":error instanceof Error&&error.message==="lightCountLimit"?"lightCountLimit":error instanceof Error&&error.message==="invalidEnvironmentRecord"?"storageUnreadable":"error");}finally{setBusy(false);}
  };
  const startSourceVision=async()=>{
   if(!ready||busy||!window.confirm(tr("sourceVisionStartConfirm")))return;
@@ -137,7 +140,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  const commit=()=>{
   const edited=parseLight(draft),original=editBase.current;
   if(!edited||!original||edited.id!==original.id){setStatus("error");return;}
-  if(lightStorageUsage({...state,lights:state.lights.map(l=>l.id===edited.id?edited:l)}).bytes>capacity.maxBytes){setStatus("fxQuota");return;}
+  if(projectedLightStorage({...state,lights:state.lights.map(l=>l.id===edited.id?edited:l)},compact).bytes>capacity.maxBytes){setStatus("fxQuota");return;}
   void save(old=>old.lights.some(l=>l.id===edited.id&&JSON.stringify(l)===JSON.stringify(original))?{...old,lights:old.lights.map(l=>l.id===edited.id?edited:l)}:null);
  };
  const numeric=(key:"bright"|"outer"|"direction"|"coneAngle"|"intensity",min:number,max:number,step=.1)=>draft?<label>{tr(key)} <input type="number" min={min} max={max} step={step} value={Number.isFinite(draft[key])?draft[key]:""} onChange={e=>patch({[key]:e.target.valueAsNumber})}/></label>:null;
@@ -145,17 +148,19 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  useEnvironmentDraft(dirty,busy);
  useEffect(()=>{setFilter(f=>f.group.startsWith("id:")&&!state.groups?.some(g=>g.id===f.group.slice(3))?{...f,group:"all"}:f);},[state.groups]);
  const counts=lightListCounts(state,daytime);
- const capacity=lightStorageUsage(state),used=storedBytes;
+ const capacity=projectedLightStorage(state,compact),used=storedBytes;
+ const alternate=projectedLightStorage(state,!compact);
+ const changeFormat=()=>{if(busy||unreadable||!state.lights.length||alternate.bytes>capacity.maxBytes||!window.confirm(tr(compact?"storageStandardConfirm":"storageCompactConfirm")))return;void save(old=>sameLightWire(old,state)?old:null,compact?"standard":"compact");};
  const parsedDraft=draft?parseLight(draft):null;
- const projected=parsedDraft?lightStorageUsage({...state,lights:state.lights.map(l=>l.id===parsedDraft.id?parsedDraft:l)}):null;
- const full=capacity.remainingSources===0||used>=capacity.maxBytes;
+ const projected=parsedDraft?projectedLightStorage({...state,lights:state.lights.map(l=>l.id===parsedDraft.id?parsedDraft:l)},compact):null;
+ const full=unreadable||capacity.remainingSources===0||used>=capacity.maxBytes;
  const visibleLights=filteredLights(state,filter,daytime,l=>tr(l.projection??l.shape)+" "+(l.graphicPreset?tr(l.graphicPreset):""));
  const visiblePreset=(key:string)=>!presetQuery.trim()||normalizeLightSearch(tr(key)).includes(normalizeLightSearch(presetQuery));
  const openEditor=(l:LightSource,tab:typeof LIGHT_EDITOR_TABS[number])=>{editBase.current=l;setEditorTab(tab);setGraphicFamily("all");setFxFamily("all");setPresetQuery("");setDraft({...l});setStatus("");};
  const cancelEdit=()=>{if(busy||dirty&&!window.confirm(t("environment.ui.discardNavigation")))return;editBase.current=null;setDraft(null);};
  return <section className="core-ws-surface core-ws-section">
   <h2><Lightbulb size={19} aria-hidden="true"/>{tr("title")}</h2>{draft&&<small role="status">{tr("livePreview")}</small>}{!draft&&!groupDraft&&<EditorTabs items={LIGHT_WORKSPACE_TABS} value={workspace} onChange={setWorkspace}/>}
-  {ready&&!groupDraft&&<div className="env-item"><strong>{tr("storageCapacity")} · {capacity.count}/{capacity.maxSources}</strong><progress aria-label={tr("storageCapacity")} value={Math.min(used,capacity.maxBytes)} max={capacity.maxBytes}/><small>{used.toLocaleString(language)} / {capacity.maxBytes.toLocaleString(language)} {tr("storageBytes")}</small>{projected&&<small>{tr("storageAfterEdit")} : {projected.bytes.toLocaleString(language)} / {capacity.maxBytes.toLocaleString(language)} {tr("storageBytes")}</small>}{projected&&projected.bytes>capacity.maxBytes&&<small role="status">{tr("fxQuota")}</small>}{capacity.count>=12&&<small>{tr("storageUpgradeHelp")}</small>}{full&&<small role="status">{tr(capacity.remainingSources===0?"lightCountLimit":"fxQuota")}</small>}<small>{tr("storageCapacityHelp")}</small></div>}
+  {ready&&!groupDraft&&<div className="env-item"><strong>{tr("storageCapacity")} · {capacity.count}/{capacity.maxSources}</strong><progress aria-label={tr("storageCapacity")} value={Math.min(used,capacity.maxBytes)} max={capacity.maxBytes}/><small>{used.toLocaleString(language)} / {capacity.maxBytes.toLocaleString(language)} {tr("storageBytes")}</small>{projected&&<small>{tr("storageAfterEdit")} : {projected.bytes.toLocaleString(language)} / {capacity.maxBytes.toLocaleString(language)} {tr("storageBytes")}</small>}{projected&&projected.bytes>capacity.maxBytes&&<small role="status">{tr("fxQuota")}</small>}{capacity.count>=12&&<small>{tr("storageUpgradeHelp")}</small>}{full&&<small role="status">{tr(unreadable?"storageUnreadable":capacity.remainingSources===0?"lightCountLimit":"fxQuota")}</small>}<small>{tr("storageCapacityHelp")}</small><small>{tr("storageFormat")} : {tr(compact?"storageCompact":"storageStandard")}</small>{compact&&<small>{tr("storageCompactWarning")}</small>}{!draft&&!unreadable&&state.lights.length>0&&<EnvironmentDisclosure label={tr("storageOptimize")}><small>{tr(compact?"storageStandardSize":"storageCompactSize")} : {alternate.bytes.toLocaleString(language)} {tr("storageBytes")}</small>{!compact&&used>alternate.bytes&&<small>{tr("storageSavings")} : {(used-alternate.bytes).toLocaleString(language)} {tr("storageBytes")} ({Math.round((used-alternate.bytes)*100/used)} %)</small>}<button type="button" disabled={busy||alternate.bytes>capacity.maxBytes} onClick={changeFormat}>{tr(compact?"storageRestoreStandard":"storageEnableCompact")}</button>{compact&&alternate.bytes>capacity.maxBytes&&<small>{tr("storageStandardTooLarge")}</small>}<small>{tr("storageCompactWarning")}</small></EnvironmentDisclosure>}</div>}
   {!draft&&!groupDraft&&workspace!=="lightDiagnostics"&&(safeFx||renderStatus?.fxFallback==="automatic")&&<div className="env-item"><small role="status">{tr(safeFx?"fxSafeManual":"fxSafeAutomatic")}</small><button type="button" onClick={()=>setWorkspace("lightDiagnostics")}>{tr("fxSafeDiagnostics")}</button></div>}
   {!draft&&!groupDraft&&workspace==="lightDiagnostics"&&<><div className="env-item"><strong>{tr("visualStatus")}</strong><small role="status">{tr("visualState."+(renderStatus?.state??"unknown"))}{renderStatus?" · "+renderStatus.resolved+"/"+renderStatus.requested+" "+tr("visualSources"):""}</small>{renderStatus&&renderStatus.skipped>0&&<small>{tr("visualSkipped")} : {renderStatus.skipped}</small>}{renderStatus?.fxRequested!==undefined&&<small>{tr("fxRenderCount")} : {renderStatus.fxResolved??0}/{renderStatus.fxRequested}</small>}{renderStatus?.zoomBand!==undefined&&<small>{tr("zoomDetail")} : {tr("zoomDetail."+renderStatus.zoomBand)}</small>}<small>{tr("zoomDetailHelp")}</small><small>{tr("fxRenderVerificationHelp")}</small></div><div className="env-item"><strong>{tr("adaptiveTitle")}</strong><label><input type="checkbox" checked={adaptive} onChange={e=>{const value=e.target.checked;if(writeAdaptiveLightBudget(value)){setAdaptive(value);setStatus("");}else setStatus("error");}}/>{tr("adaptiveToggle")}</label><small>{tr("adaptiveHelp")}</small>{adaptive&&renderStatus?.effectiveQuality&&<small>{tr("adaptiveQuality")} : {tr("adaptive."+renderStatus.effectiveQuality)} / {tr("adaptive."+(renderStatus.requestedQuality??renderStatus.effectiveQuality))}</small>}{adaptive&&renderStatus?.updateMs!==undefined&&<small>{tr("adaptiveLatency")} : {renderStatus.updateMs} ms</small>}</div><div className="env-item"><strong>{tr("fxSafeTitle")}</strong><label><input type="checkbox" checked={safeFx} onChange={e=>{const value=e.target.checked;if(writeLightFxSafeMode(value)){setSafeFx(value);setStatus("");}else setStatus("error");}}/>{tr("fxSafeToggle")}</label><small>{tr("fxSafeHelp")}</small>{(safeFx||renderStatus?.fxFallback==="automatic")&&<small role="status">{tr(safeFx?"fxSafeManual":"fxSafeAutomatic")}</small>}<button type="button" disabled={!ready||safeFx} onClick={()=>{if(requestRenderRefresh(OBR.room.id))setStatus("fxRetryRequested");else setStatus("error");}}>{tr("fxSafeRetry")}</button></div><div className="env-item"><strong>{tr("sourceVision")}</strong><small>{nativeStatus?t("environment.playerEngine.state."+nativeStatus.state):tr("visualState.unknown")}</small><small>{t("vision.ui.nativeLightEditorHelp")}</small><button type="button" disabled={busy||!ready} onClick={()=>void startSourceVision()}>{tr("sourceVisionStart")}</button></div></>}
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>

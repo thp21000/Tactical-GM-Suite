@@ -5543,5 +5543,19 @@
   "environment.lights.adaptive.off": "Off",
   "environment.lights.adaptive.low": "Low",
   "environment.lights.adaptive.medium": "Medium",
-  "environment.lights.adaptive.high": "High"
+  "environment.lights.adaptive.high": "High",
+  "environment.lights.storageFormat": "Storage format",
+  "environment.lights.storageCompact": "Compact (v2)",
+  "environment.lights.storageStandard": "Standard (v1)",
+  "environment.lights.storageOptimize": "Optimize storage",
+  "environment.lights.storageCompactSize": "Size after compression",
+  "environment.lights.storageStandardSize": "Standard format size",
+  "environment.lights.storageSavings": "Estimated savings",
+  "environment.lights.storageEnableCompact": "Compact lights",
+  "environment.lights.storageRestoreStandard": "Restore standard format",
+  "environment.lights.storageCompactConfirm": "Convert this scene's lights to the lossless compact format? All participants must use version 0.6.180 or later. Older versions cannot read these lights. A backup before conversion is recommended.",
+  "environment.lights.storageStandardConfirm": "Restore the standard format without changing light settings?",
+  "environment.lights.storageCompactWarning": "Compact format requires version 0.6.180 or later on every client. No settings or IDs are removed. Compression does not change the 16-source cap.",
+  "environment.lights.storageStandardTooLarge": "Restoring the standard format would exceed 5,000 bytes. Reduce scene data first.",
+  "environment.lights.storageUnreadable": "Unreadable light data or unsupported format. Edits are blocked to prevent data loss."
 }

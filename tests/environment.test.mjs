@@ -5787,3 +5787,64 @@ test("both visual paths skip entire source evaluation and accumulation outside b
  assert.equal(lightShader([moved]).functions,shader.functions);
  assert.equal(lightMayReachPixel(moved,{x:0,y:0}),false);
 });
+
+import {encodeCompactLights,decodeCompactLights,isCompactLightRecord,lightWireRecord,sameLightWire} from "../src/features/environment/lightSceneCodec.ts";
+import {normalizeLightScene,parseLightRecord} from "../src/features/environment/lightModel.ts";
+import {projectedLightStorage} from "../src/features/environment/lightStorageModel.ts";
+test("lossless compact light format preserves all graphic presets, identity and rules",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("legacy-id","Éclairage 🕯",{kind:"fixed",x:100.1,y:-80.2});
+ for(const key of GRAPHIC_PRESETS){
+  const light=parseLight(applyGraphicPreset(base,key,"PF2E","fr"));
+  const scene={v:1,lights:[light],groups:[{id:"room",name:"Pièce",members:[light.id]}]};
+  const wire=encodeCompactLights(scene),decoded=parseLightRecord(wire);
+  assert.deepEqual(decoded,scene,key);
+  assert.ok(projectedLightStorage(scene,true).bytes<projectedLightStorage(scene,false).bytes,key);
+  assert.ok(readableEnvironmentRecord(LIGHT_SCENE_KEY,wire),key);
+  assert.doesNotThrow(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:wire},[]));
+  const resolve=s=>resolveLights(s,[],grid,[]).sources;
+  assert.deepEqual(lightUniformValues(resolve(decoded)),lightUniformValues(resolve(scene)),key);
+  assert.deepEqual(planNativeEmitters(decoded,[],grid),planNativeEmitters(scene,[],grid),key);
+  assert.deepEqual(parseLightRecord(lightWireRecord(decoded,false)),scene,key);
+ }
+ const custom=parseLight({...base,anchor:{kind:"token",itemId:"token-id"},vision:"owner",enabled:false,day:true,halo:0,textureRetention:100,switchStyle:"instant",fx:{kind:"smoke",enabled:false,density:0,radius:10,size:10,speed:0,intensity:0,followWeather:true,airDirection:270,airStrength:32,turbulence:0,color:"#113355"},fxExtra:[{kind:"embers",enabled:true},{kind:"heat",enabled:true}]});
+ assert.ok(custom);
+ const clipped=parseLight({...custom,id:"zone-light",vision:undefined,zoneId:"zone-id"});assert.ok(clipped);
+ const s={v:1,lights:[custom,clipped]},wire=encodeCompactLights(s);
+ assert.deepEqual(parseLightRecord(wire),s);assert.doesNotThrow(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:wire},["token-id"]));assert.throws(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:wire},[]),/sceneMismatch/);
+ assert.equal(isCompactLightRecord(wire),true);
+ assert.deepEqual(lightWireRecord(emptyLights(),true),emptyLights());
+ assert.deepEqual(parseLights(s),s);
+});
+test("compact wire format rejects unknown fields, duplicates, malformed values and oversized records",()=>{
+ const base=parseLight(newLight("compact","Light",{kind:"fixed",x:0,y:0})),wire=encodeCompactLights({v:1,lights:[base]});
+ const invalid=[
+  {...wire,v:3},{...wire,unexpected:true},{...wire,l:[{...wire.l[0],unexpected:1}]},
+  {...wire,l:[{...wire.l[0],e:"true"}]},{...wire,l:[{...wire.l[0],a:{k:"fixed",x:0,y:0,unexpected:1}}]},
+  {...wire,l:[wire.l[0],wire.l[0]]},{...wire,g:[{i:"g",n:"Group",m:["unknown"]}]},
+  {...wire,l:[{...wire.l[0],fs:[{k:"smoke",e:true}]}]},
+  {...wire,l:[{...wire.l[0],n:"é".repeat(3000)}]}
+ ];
+ for(const raw of invalid){assert.equal(parseLightRecord(raw),null);assert.deepEqual(parseLights(raw),emptyLights());assert.equal(readableEnvironmentRecord(LIGHT_SCENE_KEY,raw),false);assert.throws(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:raw},[]),/invalid/);}
+ assert.deepEqual(parseLightRecord({l:wire.l,v:2}),{v:1,lights:[base]});
+ assert.equal(decodeCompactLights({...wire,l:[{...wire.l[0],__proto__:null,unknown:1}]}),null);
+ assert.ok(sameLightWire({x:1,y:2},{y:2,x:1}));
+ assert.equal(sameLightWire({x:1},{x:2}),false);
+});
+test("compressed scenes can preserve configurations above the verbose quota without increasing the wire cap",()=>{
+ const base=newLight("compact","Campfire",{kind:"fixed",x:0,y:0});
+ const lights=Array.from({length:MAX_LIGHTS},(_,i)=>parseLight(applyGraphicPreset({...base,id:"fire"+i,name:"Feu de camp "+i},"campfire","PF2E","fr")));
+ const candidates=lights.map((_,i)=>({v:1,lights:lights.slice(0,i+1)}));
+ const scene=candidates.find(s=>projectedLightStorage(s,false).bytes>5000&&projectedLightStorage(s,true).bytes<=5000);
+ assert.ok(scene,"expected at least one scene that fits only in compact format");
+ const wire=lightWireRecord(scene,true);
+ assert.equal(parseLightRecord(scene),null);
+ assert.deepEqual(normalizeLightScene(scene),scene);
+ assert.deepEqual(parseLightRecord(wire),scene);
+ assert.equal(readableEnvironmentRecord(LIGHT_SCENE_KEY,wire),true);
+ assert.doesNotThrow(()=>validateEnvironmentScene({[LIGHT_SCENE_KEY]:wire},[]));
+ const g={id:"g",name:"Feux",members:scene.lights.map(l=>l.id)};
+ const grouped=saveLightGroup(scene,g,null);
+ assert.deepEqual(parseLightRecord(encodeCompactLights(grouped)),grouped);
+ const toggled=toggleLightGroup(grouped,g,false);
+ assert.deepEqual(parseLightRecord(encodeCompactLights(toggled)),toggled);
+});

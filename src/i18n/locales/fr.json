@@ -5543,5 +5543,19 @@
   "environment.lights.adaptive.off": "Désactivée",
   "environment.lights.adaptive.low": "Basse",
   "environment.lights.adaptive.medium": "Moyenne",
-  "environment.lights.adaptive.high": "Haute"
+  "environment.lights.adaptive.high": "Haute",
+  "environment.lights.storageFormat": "Format de stockage",
+  "environment.lights.storageCompact": "Compact (v2)",
+  "environment.lights.storageStandard": "Standard (v1)",
+  "environment.lights.storageOptimize": "Optimiser le stockage",
+  "environment.lights.storageCompactSize": "Taille après compression",
+  "environment.lights.storageStandardSize": "Taille au format standard",
+  "environment.lights.storageSavings": "Économie estimée",
+  "environment.lights.storageEnableCompact": "Compacter les lumières",
+  "environment.lights.storageRestoreStandard": "Revenir au format standard",
+  "environment.lights.storageCompactConfirm": "Convertir les lumières de cette scène au format compact sans perte ? Tous les participants doivent utiliser la version 0.6.180 ou ultérieure. Les anciennes versions ne pourront pas lire ces lumières. Une sauvegarde avant conversion est recommandée.",
+  "environment.lights.storageStandardConfirm": "Revenir au format standard sans modifier les réglages des lumières ?",
+  "environment.lights.storageCompactWarning": "Le format compact exige la version 0.6.180 ou ultérieure sur tous les clients. Aucun réglage ni identifiant n’est supprimé. La compression ne change pas le plafond de 16 sources.",
+  "environment.lights.storageStandardTooLarge": "Le retour au format standard dépasserait 5 000 octets. Réduisez d’abord les données de la scène.",
+  "environment.lights.storageUnreadable": "Données de lumières illisibles ou format non pris en charge. Les modifications sont bloquées pour ne pas effacer les données."
 }
