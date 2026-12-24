@@ -5741,3 +5741,49 @@ test("adaptive effect budget degrades and recovers with hysteresis without excee
  assert.equal(model.configure("off",true),"off");
  assert.equal(model.observe(500,21000),false);
 });
+
+import {lightCullRadius,lightMayReachPixel,polygonCullExtent} from "../src/features/environment/lightSpatialCulling.ts";
+test("spatial light broad phase is conservative for point, line, disk, polygon and moving beam",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base={...newLight("cull","Cull",{kind:"fixed",x:100,y:100}),unit:"grid",bright:1,outer:2};
+ const l=resolveLights({v:1,lights:[base]},[],grid,[]).sources[0];
+ assert.equal(lightCullRadius(l),201);
+ assert.equal(lightMayReachPixel(l,{x:300,y:100}),true);
+ assert.equal(lightMayReachPixel(l,{x:302,y:100}),false);
+ assert.equal(lightMayReachPixel(l,{x:250,y:250}),false);
+ assert.equal(lightMayReachPixel(l,{x:NaN,y:0}),true);
+ const extended=[{...l,lineHalfLength:150},{...l,areaRadius:150},{...l,emitter:{points:[-150,-40,150,-40,150,40,-150,40],radius:150}}];
+ assert.ok(polygonCullExtent(extended[2].emitter)>150);
+ for(const source of extended){
+  assert.ok(lightMayReachPixel(source,{x:450,y:100}));
+  assert.equal(lightMayReachPixel(source,{x:500,y:100}),false);
+  // Every sampled point within outer radius of any possible emitting
+  // point must pass the enclosing bound, including rotated contours.
+  for(let i=0;i<32;i++)for(let j=0;j<32;j++){
+   const a=i*Math.PI/16,b=j*Math.PI/16,r=source.lineHalfLength??source.areaRadius??polygonCullExtent(source.emitter);
+   const p={x:100+r*Math.cos(a)+source.outer*Math.cos(b),y:100+r*Math.sin(a)+source.outer*Math.sin(b)};
+   assert.ok(lightMayReachPixel(source,p));
+  }
+ }
+ for(const preset of ["lighthouse","searchlight"]){
+  const beam=resolveLights({v:1,lights:[applyGraphicPreset(base,preset,"PF2E","fr")]},[],grid,[]).sources[0];
+  for(let i=0;i<72;i++){const a=i*Math.PI/36;assert.ok(lightMayReachPixel(beam,{x:beam.position.x+beam.outer*Math.cos(a),y:beam.position.y+beam.outer*Math.sin(a)}));}
+ }
+});
+test("both visual paths skip entire source evaluation and accumulation outside bounds",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("spatial","Spatial",{kind:"fixed",x:0,y:0});
+ const sources=resolveLights({v:1,lights:[applyGraphicPreset(base,"campfire","PF2E","fr")]},[],grid,[]).sources;
+ const shader=lightShader(sources),protectedCode=protectedLightingShader(emptyZones(),sources);
+ for(const apply of [shader.apply,protectedCode]){
+  assert.match(apply,/if\(lightMayReachPixel\(coord,lp0\.xy,lr0\+lar0\+1\.0\)\)\{float e0=light0\(coord\); if\(e0>0\.0\)\{peak=max/);
+ }
+ assert.match(shader.functions,/if\(max\(abs\(d\.x\),abs\(d\.y\)\)>radius\)return false/);
+ const polygon={...sources[0],areaRadius:undefined,projection:undefined,emitter:{points:[-40,-50,40,-50,40,50,-40,50],radius:65},emitterRotation:35};
+ const polyShader=lightShader([polygon]);
+ assert.match(polyShader.apply,/lr0\+le0\+1\.0/);
+ assert.equal(lightUniformValues([polygon]).find(u=>u.name==="le0").value,65);
+ assert.doesNotMatch(protectedCode,/scene\.eval|uniform shader/);
+ const moved={...sources[0],position:{x:10000,y:20000}};
+ assert.equal(lightGeometryKey(sources),lightGeometryKey([moved]));
+ assert.equal(lightShader([moved]).functions,shader.functions);
+ assert.equal(lightMayReachPixel(moved,{x:0,y:0}),false);
+});

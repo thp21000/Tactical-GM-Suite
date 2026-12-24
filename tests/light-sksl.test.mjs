@@ -56,3 +56,7 @@ for(const key of GRAPHIC_PRESETS){
 
 compile("sixteen emitters, bounded FX",Array.from({length:MAX_LIGHTS},(_,i)=>({...base,id:"expanded"+i,anchor:{kind:"fixed",x:100+i*50,y:100},fx:{kind:"embers",enabled:true}})));
 compile("sixteen mixed emitters with walls",Array.from({length:MAX_LIGHTS},(_,i)=>applyGraphicPreset({...base,id:"mixed"+i,anchor:{kind:"fixed",x:100+i*50,y:100}},["torch","lantern","campfire","neon"][i%4],"PF2E","fr")),walls);
+
+// Distant and extended sources still compile as a single pass, while
+// the broad phase skips expensive paths at every non-overlapping pixel.
+compile("sixteen separated lights",Array.from({length:MAX_LIGHTS},(_,i)=>applyGraphicPreset({...base,id:"far"+i,anchor:{kind:"fixed",x:100+i*3000,y:100}},["campfire","neon","searchlight","stainedGlass"][i%4],"PF2E","fr")),walls);
