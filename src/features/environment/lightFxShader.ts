@@ -49,7 +49,7 @@ vec3 fxCoolingColor(vec3 tint,float age){
  vec3 cool=tint*vec3(0.72,0.38,0.19);
  return mix(mix(hot,tint,smoothstep(0.03,0.45,age)),cool,smoothstep(0.42,1.0,age));
 }
-vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint,vec3 air){
+vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint,vec3 air,float collisionSlot,vec2 worldOrigin,vec2 worldAxis,float worldRadius){
  float count=ceil(density*${particleLimit}.0);
  vec3 emission=vec3(0.0);float opacity=0.0;
  for(int j=0;j<${particleLimit};j++){
@@ -86,6 +86,11 @@ vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,
   vec2 previous=fxTrajectory(start,heading,previousAge,reach,drag,bend*(0.45+air.z),seed)+fxAirDrift(start,previousAge,born,seed,air,mobility);
   float distanceToHead=length(p-center);
   if(distanceToHead>length(center-previous)+width*5.0)continue;
+  if(collisionSlot>=0.0){
+   float midAge=age*0.5;
+   vec2 mid=fxTrajectory(start,heading,midAge,reach,drag,bend*(0.45+air.z),seed)+fxAirDrift(start,midAge,born,seed,air,mobility);
+   if(fxTrajectoryBlocked(collisionSlot,start,mid,center,p,worldOrigin,worldAxis,worldRadius))continue;
+  }
   float life=fxLife(age);
   // Procedural microtexture in each particle’s own frame: irregular
   // ash flakes, ember crust and softly lit organic grains, not uniform dots.
@@ -118,7 +123,7 @@ vec4 fxParticles(vec2 p,float geometry,float extent,float halfAngle,float clock,
 }
 // Small overlapping expanding puffs, with turbulence and an optical
 // depth approximation. No scene sampling or displaced fog pixels.
-vec4 fxSmoke(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint,vec3 air){
+vec4 fxSmoke(vec2 p,float geometry,float extent,float halfAngle,float clock,float density,float size,float kind,float phase,vec3 tint,vec3 air,float collisionSlot,vec2 worldOrigin,vec2 worldAxis,float worldRadius){
  float depth=0.0,scatter=0.0;
  for(int j=0;j<${smokeLimit};j++){
   float i=float(j);
@@ -140,6 +145,11 @@ vec4 fxSmoke(vec2 p,float geometry,float extent,float halfAngle,float clock,floa
   v-=windAxis*dot(v,windAxis)*min(0.48,wind*age*0.52);
   float d=length(v);
   if(d>1.45)continue;
+  if(collisionSlot>=0.0){
+   float midAge=age*0.5;
+   vec2 mid=fxTrajectory(origin,heading,midAge,0.32+0.40*b,0.18,0.19*(0.45+air.z),seed)+fxAirDrift(origin,midAge,born,seed,air,1.20);
+   if(fxTrajectoryBlocked(collisionSlot,origin,mid,center,p,worldOrigin,worldAxis,worldRadius))continue;
+  }
   vec2 uv=v*(2.5+age*1.5)+vec2(seed*19.0,age*2.7);
   float coarse=lightFxNoise(uv);
   vec2 curl=vec2(coarse-0.5,lightFxNoise(uv+vec2(7.7,3.8))-0.5);
@@ -232,10 +242,10 @@ float fxElectric(vec2 q,float r,float clock,float density,float size,float phase
 const FX_GROUPS=[[0,1,4,7,10,11,13,14],[2,9,12,19],[3],[5,8],[6],[15],[16,17],[18]];
 const FX_BODIES=[
 `
-  return fxParticles(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint,air)*fade;
+  return fxParticles(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint,air,collisionSlot,worldOrigin,worldAxis,worldRadius)*fade;
 }
 `,
-`  return fxSmoke(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint,air)*fade;
+`  return fxSmoke(p,geometry,extent,halfAngle,clock,density,size,kind,phase,tint,air,collisionSlot,worldOrigin,worldAxis,worldRadius)*fade;
 }
 `,
 `  // A light modulation suggesting heat shimmer (not screen refraction).
@@ -282,7 +292,7 @@ const FX_BODIES=[
 }
 `
 ];
-const FX_HEADER=`vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float t,float kind,float density,float size,float flow,float phase,vec3 tint,vec3 air){
+const FX_HEADER=`vec4 lightFxPattern(vec2 p,vec2 q,float geometry,float extent,float cutoff,float t,float kind,float density,float size,float flow,float phase,vec3 tint,vec3 air,float collisionSlot,vec2 worldOrigin,vec2 worldAxis,float worldRadius){
  float r=length(q);
  if(r>=1.0||density<=0.0)return vec4(0.0);
  float clock=t*abs(flow);

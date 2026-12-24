@@ -5563,5 +5563,6 @@
   "environment.lights.catalogPreviewPause": "Mettre en pause",
   "environment.lights.catalogPreviewPlay": "Animer",
   "environment.lights.catalogPreviewApply": "Appliquer ce préréglage",
-  "environment.lights.catalogPreviewHelp": "Miniature illustrative : forme, couleur, animation et effets du préréglage. Les distances sont normalisées. Les murs, le brouillard, la météo et le rendu GPU réel ne sont pas simulés. Les animations réduites sont respectées. Rien n’est modifié avant l’application."
+  "environment.lights.catalogPreviewHelp": "Miniature illustrative : forme, couleur, animation et effets du préréglage. Les distances sont normalisées. Les murs, le brouillard, la météo et le rendu GPU réel ne sont pas simulés. Les animations réduites sont respectées. Rien n’est modifié avant l’application.",
+  "environment.lights.fxCollisionHelp": "Lorsque les murs bloquent la lumière, les particules et la fumée peuvent aussi être coupées sur leur trajet. Ce calcul visuel est limité à six sources et 24 segments de murs par rendu ; au-delà, le masque lumineux habituel reste appliqué."
 }

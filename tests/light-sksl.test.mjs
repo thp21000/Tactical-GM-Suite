@@ -60,3 +60,7 @@ compile("sixteen mixed emitters with walls",Array.from({length:MAX_LIGHTS},(_,i)
 // Distant and extended sources still compile as a single pass, while
 // the broad phase skips expensive paths at every non-overlapping pixel.
 compile("sixteen separated lights",Array.from({length:MAX_LIGHTS},(_,i)=>applyGraphicPreset({...base,id:"far"+i,anchor:{kind:"fixed",x:100+i*3000,y:100}},["campfire","neon","searchlight","stainedGlass"][i%4],"PF2E","fr")),walls);
+
+const denseFxWalls=Array.from({length:24},(_,i)=>({a:{x:140+i*2,y:70},b:{x:140+i*2,y:110},oneSided:i%2===0}));
+compile("particle wall collision dense budget",[{...applyGraphicPreset(base,"campfire","PF2E","fr"),walls:true}],denseFxWalls);
+compile("particle wall collision mixed sources",["torch","campfire","window","neon","alienSpore","lighthouse"].map((key,i)=>({...applyGraphicPreset({...base,id:"collision"+i},key,"PF2E","fr"),walls:true})),walls);

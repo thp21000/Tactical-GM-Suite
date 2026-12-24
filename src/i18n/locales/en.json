@@ -5563,5 +5563,6 @@
   "environment.lights.catalogPreviewPause": "Pause",
   "environment.lights.catalogPreviewPlay": "Animate",
   "environment.lights.catalogPreviewApply": "Apply this preset",
-  "environment.lights.catalogPreviewHelp": "Illustrative miniature of the preset shape, color, animation and effects. Distances are normalized. Walls, fog, weather and actual GPU rendering are not simulated. Reduced motion is respected. Nothing changes until you apply the preset."
+  "environment.lights.catalogPreviewHelp": "Illustrative miniature of the preset shape, color, animation and effects. Distances are normalized. Walls, fog, weather and actual GPU rendering are not simulated. Reduced motion is respected. Nothing changes until you apply the preset.",
+  "environment.lights.fxCollisionHelp": "When walls block light, particles and smoke may also be clipped along their trajectories. This visual calculation is limited to six sources and 24 wall segments per frame; beyond that, the usual light mask still applies."
 }

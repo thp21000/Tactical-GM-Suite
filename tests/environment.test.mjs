@@ -5876,3 +5876,41 @@ test("catalog miniature supports every preset with bounded independent animated 
  assert.notEqual(catalogPreviewFrame(fire,0).motion,catalogPreviewFrame(fire,1).motion);
  assert.deepEqual(catalogPreviewParticles(fire,catalogPreviewFrame(fire,2,true)),catalogPreviewParticles(fire,catalogPreviewFrame(fire,0,true)));
 });
+
+import {fxCollisionSlots,fxTrajectoryBlocked,fxWorldPoint,fxTrajectoryKind,FX_COLLISION_WALL_LIMIT,FX_COLLISION_SOURCE_LIMIT} from "../src/features/environment/lightFxCollisionModel.ts";
+test("particle trajectory clips against wall chords and the puff or trail footprint",()=>{
+ const w={a:{x:50,y:-40},b:{x:50,y:40},oneSided:false};
+ const birth={x:0,y:0},mid={x:25,y:10},head={x:80,y:0};
+ assert.equal(fxTrajectoryBlocked(birth,mid,head,head,[w]),true);
+ assert.equal(fxTrajectoryBlocked(birth,mid,{x:40,y:0},{x:60,y:0},[w]),true);
+ assert.equal(fxTrajectoryBlocked(birth,mid,{x:40,y:0},{x:42,y:0},[w]),false);
+ // A curved path can cross a wall and return to the original side.
+ assert.equal(fxTrajectoryBlocked(birth,{x:60,y:10},{x:20,y:0},{x:21,y:0},[w]),true);
+ assert.equal(fxTrajectoryBlocked(birth,mid,head,head,[]),false);
+ assert.equal(fxTrajectoryBlocked(birth,mid,head,head,[{...w,oneSided:true,a:w.b,b:w.a}]),false);
+ assert.deepEqual(fxWorldPoint({x:1,y:2},{x:100,y:200},{x:0,y:-1},10),{x:110,y:180});
+ assert.deepEqual(fxWorldPoint({x:1,y:2},{x:100,y:200},{x:1,y:0},10),{x:120,y:210});
+});
+test("particle collision has a bounded complete-source wall budget and retains the hard light mask",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("collision","Collision",{kind:"fixed",x:0,y:0});
+ const wall={a:{x:50,y:-40},b:{x:50,y:40},oneSided:false};
+ const source=resolveLights({v:1,lights:[{...applyGraphicPreset(base,"campfire","PF2E","fr"),enabled:true,walls:true}]},[],grid,[wall]).sources[0];
+ assert.ok(source);assert.equal(fxTrajectoryKind("smoke"),true);assert.equal(fxTrajectoryKind("runes"),false);
+ assert.deepEqual(fxCollisionSlots([source]),[0]);
+ assert.deepEqual(fxCollisionSlots([{...source,segments:[]},source]),[-1,1]);
+ assert.deepEqual(fxCollisionSlots([{...source,fx:{kind:"heat",enabled:true},fxExtra:undefined}]),[-1]);
+ const dense={...source,segments:Array.from({length:FX_COLLISION_WALL_LIMIT},()=>wall)};
+ assert.deepEqual(fxCollisionSlots([dense,source]),[0,-1]);
+ const many=Array.from({length:FX_COLLISION_SOURCE_LIMIT+1},()=>source);
+ assert.deepEqual(fxCollisionSlots(many),[0,1,2,3,4,5,-1]);
+ const shader=lightShader([source]),code=protectedLightingShader(emptyZones(),[source]);
+ assert.match(shader.functions,/bool fxWallBlocked\(float slot/);
+ assert.match(shader.functions,/if\(slot==0\.0\)/);
+ assert.match(shader.functions,/fxWallBlocked\(slot,a,m\)\|\|fxWallBlocked\(slot,m,h\)\|\|fxWallBlocked\(slot,h,p\)/);
+ assert.match(shader.functions,/fxTrajectoryBlocked\(collisionSlot,start,mid,center,p/);
+ assert.match(shader.functions,/fxTrajectoryBlocked\(collisionSlot,origin,mid,center,p/);
+ assert.match(shader.functions,/if \(rayWall\(origin, p,[^\n]+return 0\.0;/);
+ assert.match(shader.apply,/0\.0,lp0\.xy,fa0,fr0\)/);
+ assert.match(lightShader([{...source,segments:[]}]).apply,/-1\.0,lp0\.xy,fa0,fr0\)/);
+ assert.doesNotMatch(code,/scene\.eval|uniform shader/);
+});
