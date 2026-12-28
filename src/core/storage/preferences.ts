@@ -3,14 +3,14 @@ import {
   isLanguagePreference,
   type GameSystemPreference,
   type LanguagePreference,
-} from "../config/appOptions";
-import { STORAGE_KEYS } from "../constants/ids";
+} from "../config/appOptions.ts";
+import { STORAGE_KEYS } from "../constants/ids.ts";
 import {
   createDefaultModuleStates,
   normalizeModuleStates,
   type ModuleStateMap,
-} from "../modules/moduleState";
-import { readJson, removeItem, writeJson } from "./localStorage";
+} from "../modules/moduleState.ts";
+import { removeItem, writeJson } from "./localStorage.ts";
 
 export type ThemePreference = "dark";
 export type { GameSystemPreference, LanguagePreference };
@@ -29,8 +29,12 @@ export const defaultPreferences: Preferences = {
   moduleStates: createDefaultModuleStates(),
 };
 
-export function readPreferences(): Preferences {
-  const stored = readJson<Partial<Preferences> & {moduleSchemaVersion?:number}>(STORAGE_KEYS.PREFERENCES, {});
+function normalizePreferences(raw: string | null): Preferences {
+  let stored: Partial<Preferences> & {moduleSchemaVersion?:number} = {};
+  try {
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    if (value && typeof value === "object" && !Array.isArray(value)) stored = value as typeof stored;
+  } catch { /* unreadable data uses the existing defaults */ }
 
   return {
     theme: "dark",
@@ -41,6 +45,27 @@ export function readPreferences(): Preferences {
     moduleStates: normalizeModuleStates(stored.moduleSchemaVersion===3?stored.moduleStates:stored.moduleSchemaVersion===2?{...stored.moduleStates,"loot-table":true}:{...stored.moduleStates,calendar:true,"loot-table":true}),
   };
 }
+
+// Check the actual serialized value on every read: writes from this or another
+// iframe and imports remain immediately visible, without depending on events.
+export function createPreferencesReader(readRaw: () => string | null): () => Preferences {
+  let previous: string | null | undefined;
+  let cached: Preferences | undefined;
+  return () => {
+    let raw: string | null;
+    try { raw = readRaw(); } catch { raw = null; }
+    if (!cached || raw !== previous) {
+      cached = normalizePreferences(raw);
+      previous = raw;
+    }
+    // Preserve the existing fresh, mutable return contract for every caller.
+    return { ...cached, moduleStates: { ...cached.moduleStates } };
+  };
+}
+
+export const readPreferences = createPreferencesReader(() =>
+  typeof window === "undefined" ? null : window.localStorage.getItem(STORAGE_KEYS.PREFERENCES)
+);
 
 export function savePreferences(preferences: Preferences): boolean {
   return writeJson(STORAGE_KEYS.PREFERENCES, {

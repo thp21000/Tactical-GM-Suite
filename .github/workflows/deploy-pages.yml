@@ -77,16 +77,22 @@ jobs:
         run: npm run build
 
       - name: Build report and locale unit tests
-        run: node --experimental-strip-types --test tests/build-size.test.mjs tests/locale-pack.test.mjs
+        run: node --experimental-strip-types --test tests/build-size.test.mjs tests/locale-pack.test.mjs tests/bundle-attribution.test.mjs tests/preferences-cache.test.mjs
 
       - name: Measure generated JavaScript and CSS
         run: node scripts/audit-build-size.mjs dist "$RUNNER_TEMP/tgm-build-size.json"
+
+      - name: Verify module attribution report
+        run: node scripts/bundle-attribution.mjs dist/.vite/tgm-module-sizes.json
 
       - name: Upload build size report
         uses: actions/upload-artifact@v4
         with:
           name: build-size-report
-          path: ${{ runner.temp }}/tgm-build-size.json
+          path: |
+            ${{ runner.temp }}/tgm-build-size.json
+            dist/.vite/tgm-module-sizes.json
+          include-hidden-files: true
 
       - name: Upload artifact
         if: github.event_name != 'pull_request'

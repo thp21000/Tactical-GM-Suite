@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { packLocales } from "./src/i18n/localePack";
+import { bundleAttribution } from "./scripts/bundle-attribution.mjs";
 import { execFileSync } from "node:child_process";
 import react from "@vitejs/plugin-react";
 import soundCatalog from "./src/features/stats/services/statTrackerSoundCatalog.json";
@@ -47,7 +48,7 @@ export default defineConfig({
     "import.meta.env.VITE_APP_COMMIT": JSON.stringify(getBuildCommit()),
   },
   base: "/Tactical-GM-Suite/",
-  plugins: [packedLocales(), react()],
+  plugins: [packedLocales(), react(), bundleAttribution()],
   build: {
     manifest: true,
     rollupOptions: {
