@@ -77,7 +77,7 @@ jobs:
         run: npm run build
 
       - name: Build report and locale unit tests
-        run: node --experimental-strip-types --test tests/build-size.test.mjs tests/locale-pack.test.mjs tests/bundle-attribution.test.mjs tests/preferences-cache.test.mjs tests/background-deferred.test.mjs tests/sdk-fanout.test.mjs tests/memory-optimization.test.mjs tests/render-cache-lifecycle.test.mjs
+        run: node --experimental-strip-types --test tests/build-size.test.mjs tests/locale-pack.test.mjs tests/bundle-attribution.test.mjs tests/preferences-cache.test.mjs tests/background-deferred.test.mjs tests/sdk-fanout.test.mjs tests/memory-optimization.test.mjs tests/render-cache-lifecycle.test.mjs tests/performance-budget.test.mjs
 
       - name: Measure generated JavaScript and CSS
         run: node scripts/audit-build-size.mjs dist "$RUNNER_TEMP/tgm-build-size.json"
@@ -85,12 +85,17 @@ jobs:
       - name: Verify module attribution report
         run: node scripts/bundle-attribution.mjs dist/.vite/tgm-module-sizes.json
 
+      - name: Check performance regression budget
+        run: node scripts/check-performance-budget.mjs "$RUNNER_TEMP/tgm-build-size.json" docs/performance-baseline.json "$RUNNER_TEMP/tgm-performance-budget.json"
+
       - name: Upload build size report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-size-report
           path: |
             ${{ runner.temp }}/tgm-build-size.json
+            ${{ runner.temp }}/tgm-performance-budget.json
             dist/.vite/tgm-module-sizes.json
           include-hidden-files: true
 

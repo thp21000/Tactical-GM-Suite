@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "version": "0.7.92",
+  "commit": "6c64276cb79f7a8425e77e47ec958604d8a44089",
+  "workflowRun": 52275765214,
+  "headroomPercent": 5,
+  "metrics": {
+    "totalJs": 3207106,
+    "totalJsGzip": 946688,
+    "totalCss": 227904,
+    "totalCssGzip": 46164,
+    "mainJs": 888892,
+    "mainJsGzip": 254762,
+    "backgroundJs": 1525925,
+    "backgroundJsGzip": 463655,
+    "largestJs": 682896
+  }
+}
