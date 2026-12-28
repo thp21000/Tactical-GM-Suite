@@ -5519,7 +5519,7 @@
   "environment.lights.fogCompositor.map": "Compatible lighting — colored glows",
   "environment.lights.fogCompositor.mapProbe": "Transparent test — Map layer",
   "environment.lights.fogCompositor.drawingProbe": "Transparent test — Drawing layer",
-  "environment.lights.fogCompositorHelp": "Day/night is active in Day/night and Advanced modes. Glow-only and particles-only modes isolate light rendering. Night tint is now stronger.",
+  "environment.lights.fogCompositorHelp": "The solar veil gradually clears in lit areas, following light shapes, animation and walls. Glow-only and particles-only modes do not draw day/night.",
   "environment.lights.fogIsolation.solar": "Visual lighting and day/night cycle",
   "environment.lights.fogIsolation.weather": "Visual weather",
   "environment.lights.fogIsolation.fx": "Visual water, ambience and events",

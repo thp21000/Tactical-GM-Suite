@@ -6085,7 +6085,7 @@ test("native compatible light uses an explicit origin and colored emission only"
 });
 
 
-import {nativeSolarPasses,nativeAmbientColor,NATIVE_AMBIENT_SHADER} from "../src/features/environment/nativeSolarPasses.ts";
+import {nativeSolarPasses,nativeAmbientColor,nativeAmbientShader,NATIVE_AMBIENT_SHADER} from "../src/features/environment/nativeSolarPasses.ts";
 test("native ambient and advanced modes keep the exact verified light pass",()=>{
  const source={...newLight("compat-fx","Light",{kind:"fixed",x:100,y:100}),fx:{kind:"embers",enabled:true}};
  const sources=resolveLights({v:1,lights:[source]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
@@ -6099,7 +6099,10 @@ test("native ambient and advanced modes keep the exact verified light pass",()=>
  for(const [mode,expected] of [["ambient",plain[0]],["advanced",particles[0]]]){
   const passes=nativeSolarPasses(plan,sources,night,mode,4);
   assert.equal(passes.length,2);
-  assert.equal(passes[0].shader,NATIVE_AMBIENT_SHADER);
+  assert.equal(passes[0].shader,nativeAmbientShader(withoutLightFx(sources)));
+  assert.match(passes[0].shader,/float relief=smoothstep\(0\.0,0\.85,coverage\)/);
+  assert.deepEqual(passes[0].uniforms.find(u=>u.name==="solarOrigin").value,passes[0].bounded.position);
+  assert.doesNotMatch(passes[0].shader,/nativeFxField|fxTrajectoryBlocked|uniform shader|scene\.eval|uniform mat3/);
   assert.deepEqual(passes[0].bounded.position,{x:0,y:0});
   assert.equal(passes[0].bounded.width,200);
   assert.equal(passes[0].z,4);
@@ -6154,4 +6157,19 @@ test("native tint follows the actual calendar brightness with a visible night co
  assert.equal(solarVisualStatus("map",night,true,true,[]).reason,"diagnosticMode");
  assert.equal(solarVisualStatus("advanced",null,true,true,[]).reason,"noGrade");
  assert.equal(solarVisualStatus("advanced",night,true,false,[]).reason,"noMap");
+});
+
+
+test("ambient relief reuses masked moving light fields but not particle kernels",()=>{
+ const source={...newLight("mask","Mask",{kind:"fixed",x:100,y:100}),fx:{kind:"embers",enabled:true}};
+ const walls=[{a:{x:140,y:0},b:{x:140,y:200},oneSided:false}];
+ const sources=resolveLights({v:1,lights:[source]},[],{dpi:100,rawScale:"5 ft"},walls).sources;
+ assert.equal(sources.length,1);
+ const shader=nativeAmbientShader(sources);
+ assert.match(shader,/float v0=light0\(coord\)/);
+ assert.match(shader,/rayWall\(origin, p/);
+ assert.match(shader,/clamp\(skyAlpha,0\.0,0\.72\)\*\(1\.0-relief\)/);
+ assert.match(shader,/coverage=max\(coverage,v0\)/);
+ assert.doesNotMatch(shader,/nativeFxField|fxRadiance|fxExtinction|uniform shader|scene\.eval/);
+ assert.equal(nativeAmbientShader([]),NATIVE_AMBIENT_SHADER);
 });

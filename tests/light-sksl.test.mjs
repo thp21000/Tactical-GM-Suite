@@ -3,7 +3,7 @@ import {createRequire} from "node:module";
 import {join,dirname} from "node:path";
 import {lightShader,lightUniformValues} from "../src/features/environment/lightShader.ts";
 import {compatibleLightShader} from "../src/features/environment/compatibleLightShader.ts";
-import {nativeSolarPasses} from "../src/features/environment/nativeSolarPasses.ts";
+import {nativeSolarPasses,nativeAmbientShader} from "../src/features/environment/nativeSolarPasses.ts";
 import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
 import {MAX_LIGHTS,newLight,resolveLights} from "../src/features/environment/lightModel.ts";
 import {GRAPHIC_PRESETS,applyGraphicPreset} from "../src/features/environment/lightGraphicPresets.ts";
@@ -140,6 +140,7 @@ for(const key of GRAPHIC_PRESETS){
  const lights=resolve([applyGraphicPreset(base,key,"PF2E","fr")],walls);
  const effect=ck.RuntimeEffect.Make(compatibleLightShader(lights,true));
  assert.ok(effect,"native restored "+key);effect.delete();
+ const ambient=ck.RuntimeEffect.Make(nativeAmbientShader(lights));assert.ok(ambient,"ambient relief "+key);ambient.delete();
 }
 const area={position:{x:0,y:0},width:512,height:512,map:{min:{x:0,y:0},max:{x:400,y:400}}};
 const upgradedSurface=ck.MakeSurface(512,512);
@@ -147,9 +148,9 @@ assert.ok(upgradedSurface);
 const upgradedCanvas=upgradedSurface.getCanvas(),upgradedPaint=new ck.Paint();
 upgradedPaint.setBlendMode(ck.BlendMode.SrcOver);
 const grade={brightness:1,tint:[1,1,1],saturation:1,phase:"day",moon:0};
-function renderUpgraded(grade,mode){
+function renderUpgraded(grade,mode,lights=safeLights,onlyAmbient=false){
  upgradedCanvas.clear(ck.Color(80,80,80,1));
- const passes=nativeSolarPasses(area,safeLights,grade,mode,1);
+ const passes=nativeSolarPasses(area,lights,grade,mode,1).filter(pass=>!onlyAmbient||pass.uniforms.some(u=>u.name==="skyAlpha"));
  for(const pass of passes){
   const effect=ck.RuntimeEffect.Make(pass.shader);assert.ok(effect);
   const entries=new Map(pass.uniforms.map(u=>[u.name,u.value]));entries.set("time",0);
@@ -165,7 +166,7 @@ function renderUpgraded(grade,mode){
   upgradedSurface.flush();upgradedPaint.setShader(null);shader.delete();effect.delete();
  }
  const pixel=(x,y)=>[...upgradedCanvas.readPixels(x,y,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB})];
- return {center:pixel(32,32),map:pixel(350,350),outside:pixel(500,500)};
+ return {center:pixel(32,32),near:pixel(110,32),edge:pixel(190,32),map:pixel(350,350),outside:pixel(500,500)};
 }
 const restoredDay=renderUpgraded(grade,"advanced"),restoredNight=renderUpgraded({...grade,brightness:0,tint:[.7,.8,1],phase:"night"},"advanced");
 assert.deepEqual(restoredDay,renderUpgraded(grade,"particles"));
@@ -173,7 +174,16 @@ assert.ok(restoredDay.center[0]>80);
 assert.ok(restoredDay.map.slice(0,3).every(n=>Math.abs(n-80)<=2));
 assert.ok(restoredNight.map[0]>0&&restoredNight.map[0]<50&&restoredNight.map[2]>restoredNight.map[0]);
 assert.ok(restoredNight.center[0]>restoredNight.map[0]);
+ assert.ok(restoredNight.center.every((v,i)=>Math.abs(v-restoredDay.center[i])<=2),"fully lit pixels retain daytime texture and color");
 assert.ok(restoredNight.outside.slice(0,3).every(n=>Math.abs(n-80)<=2));
+const nightGrade={...grade,brightness:0,tint:[.7,.8,1],phase:"night"};
+const relief=renderUpgraded(nightGrade,"advanced",safeLights,true);
+assert.ok(relief.center.slice(0,3).every(n=>Math.abs(n-80)<=2),"ambient alone is transparent in strong light");
+assert.ok(relief.near[0]>relief.edge[0]&&relief.edge[0]>=relief.map[0],"ambient relief fades with distance");
+const blockedLights=resolve([{...base,anchor:{kind:"fixed",x:32,y:32},color:"#ffcc66",intensity:100,animation:"steady",bright:1,outer:2}], [{a:{x:90,y:0},b:{x:90,y:200},oneSided:false}]);
+const blocked=renderUpgraded(nightGrade,"advanced",blockedLights,true);
+assert.ok(blocked.near.slice(0,3).every((n,i)=>Math.abs(n-blocked.map[i])<=2),"wall blocks ambient relief");
+assert.ok(blocked.center.slice(0,3).every(n=>Math.abs(n-80)<=2),"unblocked light core remains visible");
 upgradedPaint.delete();upgradedSurface.dispose();
 console.log("SkSL raster OK: independent native day/night and light passes");
 

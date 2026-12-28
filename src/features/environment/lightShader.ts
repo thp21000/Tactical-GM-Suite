@@ -90,6 +90,12 @@ export function lightEnergy(sources:readonly ResolvedLight[],nativeFx=false){
  return " float peak=0.0; vec3 energy=vec3(0.0); vec3 fxRadiance=vec3(0.0); float fxExtinction=0.0; vec3 haloEnergy=vec3(0.0); float textureResponse=0.0;\n"+sources.map((l,i)=>` if(lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})){float e${i}=light${i}(coord); if(e${i}>0.0){peak=max(peak,e${i}); vec3 emission${i}=clamp(${l.projection==="windowBeam"?`lc${i}.rgb*glassColor(dot(coord-lp${i}.xy,vec2(-la${i}.y,la${i}.x))/max(ll${i},0.00001),lgA${i},lgB${i},lgC${i})`:`lc${i}.rgb`}*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i}); vec3 opticalCore${i}=mix(emission${i},vec3(e${i}),0.60)*e${i}*e${i}*lo${i}.x; haloEnergy=vec3(1.0)-(vec3(1.0)-haloEnergy)*(vec3(1.0)-opticalCore${i}); textureResponse=max(textureResponse,e${i}*lo${i}.y);${activeLightEffects(l).map((fx,j)=>nativeFx?nativeFxApply(l,i,fxIndex(i,j),j):fxApply(l,i,fxIndex(i,j),j,lightFxKernelName(kinds,LIGHT_FX_KINDS.indexOf(fx.kind)),slots[i])).join("")}}}`).join("\n");
 }
 
+// Reuse the exact animated light field for ambient relief, without calculating
+// color, optical halos or particles a second time.
+export function lightCoverage(sources:readonly ResolvedLight[]){
+ return "float coverage=0.0;\n"+sources.map((l,i)=>`if(lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})){float v${i}=light${i}(coord);if(v${i}>0.0&&v${i}<=1.0)coverage=max(coverage,v${i});}`).join("\n");
+}
+
 function fxWallShader(sources:readonly ResolvedLight[]){
  const slots=fxCollisionSlots(sources);
  return "bool fxWallBlocked(float slot,vec2 from,vec2 to){\n"+sources.map((l,i)=>slots[i]<0?"":`if(slot==${i}.0){${l.segments.map(w=>`if(rayWall(from,to,${vec(w.a)},${vec(w.b)},${w.oneSided?"1.0":"0.0"}))return true;`).join("\n")}return false;}`).join("\n")+"\nreturn false;\n}\n";

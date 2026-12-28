@@ -5519,7 +5519,7 @@
   "environment.lights.fogCompositor.map": "Éclairage compatible — halos colorés",
   "environment.lights.fogCompositor.mapProbe": "Test transparent — couche Carte",
   "environment.lights.fogCompositor.drawingProbe": "Test transparent — couche Dessin",
-  "environment.lights.fogCompositorHelp": "Le cycle jour/nuit est actif dans les modes Cycle jour/nuit et Avancé. Les modes Halos seuls et Particules seules servent à isoler le rendu lumineux. Le voile solaire est plus marqué la nuit.",
+  "environment.lights.fogCompositorHelp": "Le voile solaire s’efface progressivement dans les zones éclairées, en suivant les formes, les animations et les murs. Les modes Halos seuls et Particules seules n’affichent pas le cycle jour/nuit.",
   "environment.lights.fogIsolation.solar": "Éclairage graphique et cycle jour/nuit",
   "environment.lights.fogIsolation.weather": "Météo graphique",
   "environment.lights.fogIsolation.fx": "Eau, ambiances et événements graphiques",
