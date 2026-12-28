@@ -76,6 +76,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build report unit tests
+        run: node --test tests/build-size.test.mjs
+
       - name: Measure generated JavaScript and CSS
         run: node scripts/audit-build-size.mjs dist "$RUNNER_TEMP/tgm-build-size.json"
 

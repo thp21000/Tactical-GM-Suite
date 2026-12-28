@@ -10,7 +10,7 @@ import type { AppRoute } from "./core/types/coreTypes";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 const DebugPage=lazy(()=>import("./features/debug/DebugPage").then(m=>({default:m.DebugPage})));
 const InitiativePage=lazy(()=>import("./features/initiative/InitiativePage").then(m=>({default:m.InitiativePage})));
-import { ModulesPage } from "./features/modules/ModulesPage";
+const ModulesPage=lazy(()=>import("./features/modules/ModulesPage").then(m=>({default:m.ModulesPage})));
 const RangePage=lazy(()=>import("./features/range/RangePage").then(m=>({default:m.RangePage})));
 const SettingsPage=lazy(()=>import("./features/settings/SettingsPage").then(m=>({default:m.SettingsPage})));
 const StatTrackerPage=lazy(()=>import("./features/stats/StatTrackerPage").then(m=>({default:m.StatTrackerPage})));

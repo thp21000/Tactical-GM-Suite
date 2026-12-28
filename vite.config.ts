@@ -25,6 +25,7 @@ export default defineConfig({
   base: "/Tactical-GM-Suite/",
   plugins: [react()],
   build: {
+    manifest: true,
     rollupOptions: {
       input: {
         main: "index.html",
