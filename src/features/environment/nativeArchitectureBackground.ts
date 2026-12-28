@@ -2,7 +2,7 @@ import {nativePlayerLightOwned,nativeGreyOwned,nativePlayerVisualOwned,withNativ
 import OBR,{buildWall,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
-import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
+import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange,subscribeSceneLocalItems} from "../../core/obr/sdkEvents";
 import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel";
 import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel";
 import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
@@ -59,7 +59,7 @@ export function setupNativeArchitectureBackground(){
   subscribeSceneReady(ready=>{sceneAvailable=ready;epoch++;metaSeen=sharedSeen=localSeen=statusSeen="";publish("unknown");recovery.reset();queue.invalidate();refresh(true);});
   subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[FOG_COMPAT_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;refresh(true);}});
   subscribeSceneItems(items=>{const next=providerItemFingerprint(items);if(next!==sharedSeen){sharedSeen=next;refresh(true);}});
-  OBR.scene.local.onChange(items=>{const next=fingerprint(items);if(next!==localSeen){localSeen=next;refresh();}});
+  subscribeSceneLocalItems(items=>{const next=fingerprint(items);if(next!==localSeen){localSeen=next;refresh();}});
   subscribePlayerChange(player=>{const next=player.id+"/"+player.role;if(next!==identity){identity=next;refresh(true);}});
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES)refresh(true);});
   publish("unknown");refresh(true);

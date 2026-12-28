@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange,subscribeRoomMetadata} from "../../core/obr/sdkEvents";
+import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange,subscribeRoomMetadata,subscribeSceneGrid,subscribeSceneLocalItems} from "../../core/obr/sdkEvents";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {detectionMapOwned,detectionMapHeartbeatKey,detectionMapCleanupIds,DETECTION_MAP_HEARTBEAT_PREFIX} from "./detectionMarkerModel";
@@ -35,11 +35,11 @@ export function setupDetectionMapCleanup(){
   subscribeSceneItems(invalidate);
   subscribeSceneMetadata(invalidate);
   subscribeRoomMetadata(invalidate);
-  OBR.scene.grid.onChange(invalidate);
+  subscribeSceneGrid(invalidate);
   let player="",party="";
   subscribePlayerChange(p=>{const next=JSON.stringify([p.id,p.connectionId,p.role]);if(player&&player!==next)invalidate();player=next;});
   OBR.party.onChange(players=>{const next=JSON.stringify(players.map(p=>[p.id,p.connectionId,p.role]).sort());if(party&&party!==next)invalidate();party=next;});
-  OBR.scene.local.onChange(items=>{if(items.some(detectionMapOwned))schedule();});
+  subscribeSceneLocalItems(items=>{if(items.some(detectionMapOwned))schedule();});
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key.startsWith(DETECTION_MAP_HEARTBEAT_PREFIX)&&e.newValue===null)schedule();});
   schedule(true);
  });

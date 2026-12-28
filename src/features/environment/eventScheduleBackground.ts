@@ -26,7 +26,7 @@ export function startEventScheduleBackground(){
   },180);
  };
  subscribeSceneReady(()=>{epoch++;seen="";hasEntries=undefined;refresh();});
- subscribeSceneMetadata(meta=>{const raw=meta[EVENT_SCHEDULE_KEY],next=JSON.stringify(raw??null);hasEntries=!!parseEventSchedule(raw)?.entries.length;if(next!==seen){seen=next;refresh();}});
+ subscribeSceneMetadata(meta=>{const raw=meta[EVENT_SCHEDULE_KEY],next=JSON.stringify(raw??null);if(next!==seen){seen=next;hasEntries=!!parseEventSchedule(raw)?.entries.length;refresh();}});
  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;refresh();}});
  subscribeCalendarProjectUpdates(msg=>{if(msg.storageKey==="tgm-calendar.project."+OBR.room.id)refresh();});
  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES)refresh();});

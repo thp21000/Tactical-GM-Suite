@@ -6,7 +6,7 @@ import {isPaused,renderPolicy} from "./environmentSafetyModel";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
-import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
+import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneGrid} from "../../core/obr/sdkEvents";
 import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,qualityOf} from "./weatherSceneModel";
 import {ZONE_SCENE_KEY,parseZones,emptyZones} from "./zoneModel";
 import {createFxRenderProjection} from "./environmentFxRenderProjection";
@@ -76,7 +76,7 @@ export function setupEnvironmentFxBackground(){
    if(zoneKey!==zoneSeen){zoneSeen=zoneKey;zoneFollows=parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.enabled&&z.fx?.weatherResponse);}
    const hardKey=JSON.stringify([zoneKey,meta[FX_EVENT_KEY]??null,isPaused(meta)]),hard=hardKey!==hardSeen;hardSeen=hardKey;
    const next=JSON.stringify([hardKey,zoneFollows?[meta[WEATHER_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]:null]);if(next!==seen){seen=next;schedule(hard);}});
-  OBR.scene.grid.onChange(()=>{grid.clear();schedule();});
+  subscribeSceneGrid(()=>{grid.clear();schedule();});
   const preferencesChanged=()=>{const next=preferenceKey();if(next!==preferencesSeen){preferencesSeen=next;recovery.reset();schedule();}};
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY)preferencesChanged();});
   watchMotion(preferencesChanged);schedule();

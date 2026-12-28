@@ -12,7 +12,7 @@ import {planNativeEmitters,reconcileNativeEmitters} from "./nativeEmitterModel";
 import OBR,{buildLight,buildEffect,isEffect,isLight} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
-import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
+import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange,subscribeSceneLocalItems,subscribeSceneFog,subscribeSceneGrid} from "../../core/obr/sdkEvents";
 import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGameSystem";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
@@ -186,9 +186,9 @@ export function setupNativePlayerVisionBackground(){
    else if(motion!==motionSeen){motionSeen=motion;if(trackPositions)queue.schedule();}
 
   });
-  OBR.scene.local.onChange(items=>{const next=JSON.stringify([providerItemFingerprint(items),nativeVisualFingerprint(items)]);if(next!==localSeen){localSeen=next;queue.schedule();}});
-  OBR.scene.fog.onChange(()=>queue.schedule(true));
-  OBR.scene.grid.onChange(()=>queue.schedule(true));
+  subscribeSceneLocalItems(items=>{const next=JSON.stringify([providerItemFingerprint(items),nativeVisualFingerprint(items)]);if(next!==localSeen){localSeen=next;queue.schedule();}});
+  subscribeSceneFog(()=>queue.schedule(true));
+  subscribeSceneGrid(()=>queue.schedule(true));
   subscribeGameSystem(()=>queue.schedule(true));
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES)queue.schedule(true);});
   watchMotion(()=>{stopBeamTimer();queue.schedule(true);});

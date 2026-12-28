@@ -18,7 +18,7 @@ import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./envi
 import OBR,{type Item,type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
-import {subscribePlayerChange,subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
+import {subscribePlayerChange,subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribeSceneLocalItems,subscribeSceneFog,subscribeSceneGrid} from "../../core/obr/sdkEvents";
 import {subscribeCalendarProjectUpdates} from "../calendar/vendor/storage/projectSync";
 import {SOLAR_SCENE_KEY,parseSolar,deriveSolar,blendSolar,solarSyncKey,type SolarGrade} from "./solarModel";
 import {lightWeatherAir} from "./lightWeatherAir";
@@ -231,13 +231,13 @@ export function setupEnvironmentSolarBackground(){
    const hard=f!==sharedFogSeen,changed=hard||next!==itemSeen;sharedFogSeen=f;itemSeen=next;
    if(changed&&requested()){if(hard)resetSwitches();queue.schedule(hard);}
   });
-  OBR.scene.local.onChange(items=>{
+  subscribeSceneLocalItems(items=>{
    if(!solarWriting&&solarFingerprint!==undefined&&solarRenderFingerprint(items)!==solarFingerprint){signature="";queue.schedule();}
    const next=localFogSignature(items),beam=movingBeamVisualKey(items);
    if(next!==localSeen||beam!==beamSeen){const geometryChanged=next!==localSeen;localSeen=next;beamSeen=beam;beamItems=items.filter(i=>i.type==="LIGHT");if(geometryChanged||local===null)local=items.filter(i=>i.type==="WALL"||i.type==="LIGHT"||i.layer==="FOG");if(requested())queue.schedule(geometryChanged);}
   });
-  OBR.scene.fog.onChange(()=>{filled=null;if(requested())queue.schedule(true);});
-  OBR.scene.grid.onChange(()=>{resetSwitches();grid=null;if(requested())queue.schedule(true);});
+  subscribeSceneFog(()=>{filled=null;if(requested())queue.schedule(true);});
+  subscribeSceneGrid(()=>{resetSwitches();grid=null;if(requested())queue.schedule(true);});
   let role:string|undefined;
   subscribePlayerChange(player=>{if(player.role!==role){resetAdaptive();clearSolarWatch();stopZoom();resetSwitches();lightMemo.clear();role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;beamSeen="";beamItems=[];filled=null;grid=null;queue.schedule(true);sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});

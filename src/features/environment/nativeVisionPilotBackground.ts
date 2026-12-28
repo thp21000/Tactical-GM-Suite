@@ -3,7 +3,7 @@ import {elevationOf} from "./architectureElevationModel";
 import OBR,{buildLight,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
-import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
+import {subscribeSceneReady,subscribeSceneMetadata,subscribeSceneItems,subscribePlayerChange,subscribeSceneGrid,subscribeSceneFog,subscribeSceneLocalItems} from "../../core/obr/sdkEvents";
 import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGameSystem";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
@@ -103,9 +103,9 @@ export function setupNativeVisionPilotBackground(){
    const next=JSON.stringify([req.nonce,source?.visible,source?.type,source?.layer,source?.metadata["fr.quentin.tactical-gm-suite/environment/vision/PF2E"],source?.metadata["fr.quentin.tactical-gm-suite/environment/vision/DND5E"],source?.metadata["fr.quentin.tactical-gm-suite/environment/vision/GENERIC"],stat?.isHiddenFromPlayers,(stat?.conditions??[]).map(c=>[c.id,c.conditionId]),items.filter(i=>i.type==="LIGHT").map(i=>i.id).sort(),providerItemFingerprint(items)]);
    if(next!==sourceSeen){sourceSeen=next;queue.schedule(true);}
   });
-  OBR.scene.grid.onChange(()=>{if(request())queue.schedule(true);});
-  OBR.scene.fog.onChange(()=>{if(request())queue.schedule(true);});
-  OBR.scene.local.onChange(items=>{const next=localFogSignature(items)+providerItemFingerprint(items);if(next!==localSeen){localSeen=next;if(request()||items.some(nativePilotOwned))queue.schedule();}});
+  subscribeSceneGrid(()=>{if(request())queue.schedule(true);});
+  subscribeSceneFog(()=>{if(request())queue.schedule(true);});
+  subscribeSceneLocalItems(items=>{const next=localFogSignature(items)+providerItemFingerprint(items);if(next!==localSeen){localSeen=next;if(request()||items.some(nativePilotOwned))queue.schedule();}});
   subscribeGameSystem(()=>{if(request())queue.schedule(true);});
   window.addEventListener("storage",e=>{if(e.key===null||e.key===NATIVE_PILOT_REQUEST){recovery.reset();queue.schedule(true);}else if(e.key===STORAGE_KEYS.PREFERENCES&&!enabled())stop();});
   // No pilot resumes after a reload; remove only our own local test items.

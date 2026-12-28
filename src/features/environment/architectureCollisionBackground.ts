@@ -2,7 +2,7 @@ import OBR,{type Item,type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGameSystem";
-import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange} from "../../core/obr/sdkEvents";
+import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange,subscribeSceneLocalItems} from "../../core/obr/sdkEvents";
 import {translate} from "../../i18n/translate";
 import {getTacticalTokenContextKeyFilters,isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {ARCHITECTURE_KEY,parseArchitecture,type WallPoint} from "./architectureModel";
@@ -186,7 +186,7 @@ export function setupArchitectureCollisionBackground(){
   subscribeSceneReady(ready=>{sceneAvailable=ready;void refresh();});
   subscribeSceneMetadata(m=>{if(!sceneAvailable)return;revision++;meta=m;if(loaded)evaluate();});
   subscribeSceneItems(items=>{if(!sceneAvailable)return;revision++;sharedRevision++;shared=items;if(loaded)evaluate();});
-  OBR.scene.local.onChange(items=>{if(!sceneAvailable)return;revision++;local=items;const next=providerItemFingerprint(items);if(next!==localSignature){localSignature=next;if(loaded)evaluate();}});
+  subscribeSceneLocalItems(items=>{if(!sceneAvailable)return;revision++;local=items;const next=providerItemFingerprint(items);if(next!==localSignature){localSignature=next;if(loaded)evaluate();}});
   subscribePlayerChange(p=>{const key=p.id+"/"+p.role;if(identity!==key){identity=key;role=p.role;refreshMenu();void refresh();}});
   subscribeGameSystem(()=>void refresh());
   window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES){refreshMenu();void refresh();}});

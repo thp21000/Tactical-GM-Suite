@@ -1,7 +1,7 @@
 import OBR,{buildPath,Command,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
-import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange} from "../../core/obr/sdkEvents";
+import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange,subscribeSceneGrid,subscribeSceneLocalItems} from "../../core/obr/sdkEvents";
 import {readGameSystem,subscribeGameSystem} from "../../core/preferences/roomGameSystem";
 import {visionPreviewOwned} from "./visionSafetyModel";
 import {clearRoomVisionRequest,watchVisionStop} from "./visionSafetyService";
@@ -109,8 +109,8 @@ export function setupVisionPreviewBackground(){
   subscribeSceneReady(reset);
   subscribeSceneItems(refresh);
   subscribeSceneMetadata(meta=>{if(request()){expiry.update(meta);refresh();}});
-  OBR.scene.grid.onChange(refresh);
-  OBR.scene.local.onChange(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;refresh();}const own=JSON.stringify(items.filter(visionPreviewOwned).map(i=>i.id).sort());if(own!==previewSeen){previewSeen=own;refresh();}if(!request()&&items.some(visionPreviewOwned))queue.schedule();});
+  subscribeSceneGrid(refresh);
+  subscribeSceneLocalItems(items=>{const next=localFogSignature(items);if(next!==localSeen){localSeen=next;refresh();}const own=JSON.stringify(items.filter(visionPreviewOwned).map(i=>i.id).sort());if(own!==previewSeen){previewSeen=own;refresh();}if(!request()&&items.some(visionPreviewOwned))queue.schedule();});
   subscribePlayerChange(player=>{
    const changed=roleSeen!==undefined&&(roleSeen!==player.role||playerSeen!==player.id);
    roleSeen=player.role;playerSeen=player.id;

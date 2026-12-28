@@ -1,6 +1,6 @@
 import {watchLocalModule} from "../../../core/modules/localModuleBackground";
 import {MODULE_IDS,STORAGE_KEYS} from "../../../core/constants/ids";
-import {subscribePlayerChange,subscribeSceneReady,subscribeSceneItems} from "../../../core/obr/sdkEvents";
+import {subscribePlayerChange,subscribeSceneReady,subscribeSceneItems,subscribeSceneGrid} from "../../../core/obr/sdkEvents";
 import {translate} from "../../../i18n/translate";
 import OBR,{buildPath,buildText,Command,type Item} from "@owlbear-rodeo/sdk";
 import {readGameSystem,subscribeGameSystem} from "../../../core/preferences/roomGameSystem";
@@ -249,7 +249,7 @@ export function setupRangeOverlayBackground(){
    if(next!==language){language=next;schedule();}
   };
   window.addEventListener("storage",onStorage);
-  const offGrid=OBR.scene.grid.onChange(()=>{geometryCache.clear();geometryScope="";schedule();});
+  const offGrid=subscribeSceneGrid(()=>{geometryCache.clear();geometryScope="";schedule();});
   const offReady=subscribeSceneReady(ready=>{geometryCache.clear();geometryScope="";sceneSignature="";if(ready)schedule();else revision++;});
   const offPlayer=subscribePlayerChange(player=>{const signature=JSON.stringify([player.id,player.role]);if(signature===playerSignature)return;playerSignature=signature;geometryCache.clear();geometryScope="";schedule();});
   schedule();

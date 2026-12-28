@@ -5,3 +5,8 @@ export const subscribePlayerChange=createSharedSubscription<Player>(emit=>OBR.pl
 export const subscribeSceneReady=createSharedSubscription<boolean>(emit=>OBR.scene.onReadyChange(emit));
 export const subscribeSceneItems=createSharedSubscription<Item[]>(emit=>OBR.scene.items.onChange(emit));
 export const subscribeSceneMetadata=createSharedSubscription<Metadata>(emit=>OBR.scene.onMetadataChange(emit));
+
+// Grid/fog consumers only invalidate their own snapshots; no event payload is cached.
+export const subscribeSceneGrid=createSharedSubscription<void>(emit=>OBR.scene.grid.onChange(()=>emit(undefined)));
+export const subscribeSceneFog=createSharedSubscription<void>(emit=>OBR.scene.fog.onChange(()=>emit(undefined)));
+export const subscribeSceneLocalItems=createSharedSubscription<Item[]>(emit=>OBR.scene.local.onChange(emit));

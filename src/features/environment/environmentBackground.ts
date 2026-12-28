@@ -4,7 +4,7 @@ import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./envi
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
-import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
+import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneGrid} from "../../core/obr/sdkEvents";
 import {LOCAL_WEATHER_KEY,WEATHER_SCENE_KEY,qualityOf} from "./weatherSceneModel";
 import {ZONE_SCENE_KEY} from "./zoneModel";
 import {CONTEXT_CONFIG_KEY,CONTEXT_ACTIVE_KEY} from "./contextAmbienceModel";
@@ -67,7 +67,7 @@ export function setupEnvironmentBackground(){
    const next=JSON.stringify([paused,renderEnvironment(meta).weatherKey]);
    if(next!==seen){seen=next;if(quality()!=="off")queue.schedule(hard);}
   });
-  OBR.scene.grid.onChange(()=>{gridDpi=null;gridRevision++;if(quality()!=="off")queue.schedule(true);});
+  subscribeSceneGrid(()=>{gridDpi=null;gridRevision++;if(quality()!=="off")queue.schedule(true);});
   window.addEventListener("storage",e=>{if(e.key===null||e.key===LOCAL_WEATHER_KEY||e.key===STORAGE_KEYS.PREFERENCES){const q=quality();if(q!==qualitySeen){qualitySeen=q;recovery.reset();queue.schedule(true);}}});
   watchMotion(()=>queue.schedule(true));qualitySeen=quality();queue.schedule();
  });
