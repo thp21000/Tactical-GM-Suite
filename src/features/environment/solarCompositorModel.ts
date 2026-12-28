@@ -1,9 +1,9 @@
 // Device-local diagnostic. Never changes the scene's native visibility.
 export const LOCAL_SOLAR_COMPOSITOR="fr.quentin.tactical-gm-suite/environment/solarCompositor";
-export const SOLAR_COMPOSITORS=["map","advanced","colorProbe","mapProbe","drawingProbe"] as const;
+export const SOLAR_COMPOSITORS=["map","particles","advanced","colorProbe","mapProbe","drawingProbe"] as const;
 export type SolarCompositor=typeof SOLAR_COMPOSITORS[number];
 export function solarCompositorOf(raw:unknown):SolarCompositor{
- return raw==="advanced"||raw==="colorProbe"||raw==="mapProbe"||raw==="drawingProbe"?raw:"map";
+ return raw==="particles"||raw==="advanced"||raw==="colorProbe"||raw==="mapProbe"||raw==="drawingProbe"?raw:"map";
 }
 export function readSolarCompositor(){
  try{return solarCompositorOf(localStorage.getItem(LOCAL_SOLAR_COMPOSITOR));}catch{return "map" as const;}

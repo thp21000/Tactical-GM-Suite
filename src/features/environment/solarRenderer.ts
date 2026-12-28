@@ -1,4 +1,4 @@
-import {compatibleLightShader} from "./compatibleLightShader";
+import {compatibleLightShader,compatibleAmbientUniforms} from "./compatibleLightShader";
 import {boundedSolarCompositor,TRANSPARENT_SOLAR_PROBE,COLOR_SOLAR_PROBE,type SolarCompositor} from "./solarCompositorModel";
 import {boundedSolarUniforms,type BoundedSolarPlan} from "./boundedSolarModel";
 import type {HeatPlan} from "./heatWeatherModel";
@@ -73,15 +73,16 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  const color=activeColorGrade(colorGrade,protectedMode);
  // The protected path can never sample a displaced pixel or restore fog.
  const activeHeat=protectedMode?null:heat;
- const compatible=!!bounded&&compositor==="map";
- const active=enabled&&bounded!==null&&(!compatible||lights.length>0)&&(!!activeHeat||colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
+ const compatible=!!bounded&&(compositor==="map"||compositor==="particles"||compositor==="advanced");
+ const particles=compatible&&compositor!=="map",ambient=compatible&&compositor==="advanced";
+ const active=enabled&&bounded!==null&&(!compatible||lights.length>0||ambient&&!!grade&&!!bounded?.map)&&(!!activeHeat||colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
  if(!active)clearSolarRenderCache();
- const shaderKey=active?JSON.stringify([protectedMode,!!bounded,compatible,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode),activeHeat?.key??null]):"";
+ const shaderKey=active?JSON.stringify([protectedMode,!!bounded,compatible,particles,ambient,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode),activeHeat?.key??null]):"";
  const composition=bounded?boundedSolarCompositor(compositor,mapDepth):null;
  const layer=composition?.layer??(protectedMode?"DRAWING":"POST_PROCESS");
  const g=grade??neutralSolarGrade(),lightUniforms=lightUniformValues(lights);
  const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniforms,...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode),...(activeHeat?.uniforms??[]),...(bounded?boundedSolarUniforms(bounded):[])];
- const passes=active?[{shader:composition?.probe?(compositor==="colorProbe"?COLOR_SOLAR_PROBE:TRANSPARENT_SOLAR_PROBE):shaderMemo("base:"+shaderKey,()=>compatible?compatibleLightShader(lights):protectedMode?protectedLightingShader(zones,lights,!!bounded):zoneSolarShader(zones,lights,!!color,activeHeat)),blend:"SRC_OVER" as const,uniforms:composition?.probe?[]:compatible?[{name:"solarOrigin",value:bounded!.position},...lightUniforms]:uniforms,z:composition?.z??0,layer,bounded:bounded??undefined}]:[];
+ const passes=active?[{shader:composition?.probe?(compositor==="colorProbe"?COLOR_SOLAR_PROBE:TRANSPARENT_SOLAR_PROBE):shaderMemo("base:"+shaderKey,()=>compatible?compatibleLightShader(lights,particles,ambient):protectedMode?protectedLightingShader(zones,lights,!!bounded):zoneSolarShader(zones,lights,!!color,activeHeat)),blend:"SRC_OVER" as const,uniforms:composition?.probe?[]:compatible?[{name:"solarOrigin",value:bounded!.position},...lightUniforms,...(ambient?compatibleAmbientUniforms(bounded!,grade):[])]:uniforms,z:composition?.z??0,layer,bounded:bounded??undefined}]:[];
  renderTelemetry.increment("solar","reads");
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
  const kept=new Set<string>(),updates=new Map<string,Uniform[]>(),add=[];

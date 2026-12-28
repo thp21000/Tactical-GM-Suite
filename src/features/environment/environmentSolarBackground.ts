@@ -198,10 +198,10 @@ export function setupEnvironmentSolarBackground(){
    }
    if(current()){
     const operating=configured.lights.filter(l=>l.enabled&&l.intensity>0),operatingIds=new Set(operating.map(l=>l.id)),resolvedOn=lights.filter(l=>operatingIds.has(l.id));
-    const adaptRequested=enabled&&active.vision&&animate&&!fxFallback&&(!bounded||compositor==="advanced")&&adaptive&&operating.some(l=>activeLightEffects(l).length>0);
+    const adaptRequested=enabled&&active.vision&&animate&&!fxFallback&&(!bounded||compositor==="advanced"||compositor==="particles")&&adaptive&&operating.some(l=>activeLightEffects(l).length>0);
     // Average only completed SDK reconciliation calls, not transition waits.
     const adjusted=adaptRequested&&updateSamples>0&&adaptiveBudget.observe(updateTime/updateSamples,performance.now());
-    const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision&&bounded!==null,observed.length===1,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:observed.length===1&&(!bounded||compositor==="advanced")?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{}),...(adaptRequested?{requestedQuality:quality,effectiveQuality:lightQuality,updateMs:adaptiveBudget.measurement()}:{})};
+    const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision&&bounded!==null,observed.length===1,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:observed.length===1&&(!bounded||compositor==="advanced"||compositor==="particles")?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{}),...(adaptRequested?{requestedQuality:quality,effectiveQuality:lightQuality,updateMs:adaptiveBudget.measurement()}:{})};
     publishVisual(diagnostic);
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}
     signature=next;if(!wanted||enabled)recovery.reset();if(adjusted)queue.schedule();

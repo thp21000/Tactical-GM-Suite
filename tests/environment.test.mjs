@@ -6083,3 +6083,27 @@ test("native compatible light uses an explicit origin and colored emission only"
  assert.equal(solarCompositorOf("advanced"),"advanced");
  assert.equal(solarCompositorOf("colorProbe"),"colorProbe");
 });
+
+
+import {compatibleAmbientUniforms} from "../src/features/environment/compatibleLightShader.ts";
+test("native advanced mode extends the compatible shader without the legacy dark mask",()=>{
+ const sources=resolveLights({v:1,lights:[newLight("compat-fx","Light",{kind:"fixed",x:100,y:100})]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ const particles=compatibleLightShader(sources,true,false);
+ const advanced=compatibleLightShader(sources,true,true);
+ assert.match(particles,/emitted\+0\.62\*fxRadiance/);
+ assert.doesNotMatch(particles,/ambientColor|uniform mat3|uniform shader|scene\.eval|float darkness/);
+ assert.match(advanced,/vec2 coord=localCoord\+solarOrigin/);
+ assert.match(advanced,/vec4 result=glow\+sky\*\(1\.0-glow\.a\)/);
+ assert.match(advanced,/clamp\(ambientColor\.a,0\.0,0\.28\)/);
+ assert.doesNotMatch(advanced,/uniform mat3|uniform shader|scene\.eval|float darkness|sun_bright/);
+ const plan={position:{x:0,y:0},width:200,height:200,map:{min:{x:0,y:0},max:{x:200,y:200}}};
+ const day={brightness:1,tint:[1,1,1],saturation:1,phase:"day",moon:0};
+ const night={...day,brightness:0,tint:[.7,.8,1],phase:"night"};
+ assert.equal(compatibleAmbientUniforms(plan,day)[0].value.w,0);
+ const tint=compatibleAmbientUniforms(plan,night)[0].value;
+ assert.equal(tint.w,.28);
+ assert.ok(tint.x>=.1&&tint.z>tint.x);
+ assert.equal(compatibleAmbientUniforms({...plan,map:null},night)[0].value.w,0);
+ assert.equal(compatibleAmbientUniforms(plan,null)[0].value.w,0);
+ assert.equal(solarCompositorOf("particles"),"particles");
+});

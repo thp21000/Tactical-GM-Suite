@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {join,dirname} from "node:path";
 import {lightShader,lightUniformValues} from "../src/features/environment/lightShader.ts";
-import {compatibleLightShader} from "../src/features/environment/compatibleLightShader.ts";
+import {compatibleLightShader,compatibleAmbientUniforms} from "../src/features/environment/compatibleLightShader.ts";
 import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
 import {MAX_LIGHTS,newLight,resolveLights} from "../src/features/environment/lightModel.ts";
 import {GRAPHIC_PRESETS,applyGraphicPreset} from "../src/features/environment/lightGraphicPresets.ts";
@@ -131,3 +131,44 @@ for(const key of ["searchlight","lighthouse","campfire","window","neon"]){
  const effect=ck.RuntimeEffect.Make(compatibleLightShader(withoutLightFx(resolve([applyGraphicPreset(base,key,"PF2E","fr")],walls))));
  assert.ok(effect,"compatible "+key);effect.delete();
 }
+
+
+// Compile every preset in both restored modes. Raster the same established
+// circular light fixture with the new ambient uniforms in reflected order.
+for(const key of GRAPHIC_PRESETS){
+ const lights=resolve([applyGraphicPreset(base,key,"PF2E","fr")],walls);
+ for(const ambient of [false,true]){
+  const effect=ck.RuntimeEffect.Make(compatibleLightShader(lights,true,ambient));
+  assert.ok(effect,"native restored "+key+" ambient="+ambient);effect.delete();
+ }
+}
+const upgraded=ck.RuntimeEffect.Make(compatibleLightShader(safeLights,true,true));
+assert.ok(upgraded);
+const area={position:{x:0,y:0},width:512,height:512,map:{min:{x:0,y:0},max:{x:400,y:400}}};
+const upgradedSurface=ck.MakeSurface(512,512),upgradedCanvas=upgradedSurface.getCanvas(),upgradedPaint=new ck.Paint();
+upgradedPaint.setBlendMode(ck.BlendMode.SrcOver);
+const grade={brightness:1,tint:[1,1,1],saturation:1,phase:"day",moon:0};
+function renderUpgraded(grade){
+ const entries=new Map(values);
+ for(const u of compatibleAmbientUniforms(area,grade))entries.set(u.name,u.value);
+ const flat=[];
+ for(let i=0;i<upgraded.getUniformCount();i++){
+  const name=upgraded.getUniformName(i),v=entries.get(name);assert.notEqual(v,undefined,name);
+  flat.push(...(typeof v==="number"?[v]:v.w!==undefined?[v.x,v.y,v.z,v.w]:v.z!==undefined?[v.x,v.y,v.z]:[v.x,v.y]));
+ }
+ assert.equal(flat.length,upgraded.getUniformFloatCount());
+ const shader=upgraded.makeShader(flat);assert.ok(shader);
+ upgradedCanvas.clear(ck.Color(80,80,80,1));upgradedPaint.setShader(shader);
+ upgradedCanvas.drawRect(ck.LTRBRect(0,0,512,512),upgradedPaint);upgradedSurface.flush();
+ const pixel=(x,y)=>[...upgradedCanvas.readPixels(x,y,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB})];
+ const result={center:pixel(32,32),map:pixel(350,350),outside:pixel(500,500)};
+ upgradedPaint.setShader(null);shader.delete();return result;
+}
+const restoredDay=renderUpgraded(grade),restoredNight=renderUpgraded({...grade,brightness:0,tint:[.7,.8,1],phase:"night"});
+assert.ok(restoredDay.center[0]>80);
+assert.ok(restoredDay.map.slice(0,3).every(n=>Math.abs(n-80)<=2));
+assert.ok(restoredNight.map[0]>0&&restoredNight.map[0]<80&&restoredNight.map[2]>restoredNight.map[0]);
+assert.ok(restoredNight.center[0]>restoredNight.map[0]);
+assert.ok(restoredNight.outside.slice(0,3).every(n=>Math.abs(n-80)<=2));
+upgradedPaint.delete();upgradedSurface.dispose();upgraded.delete();
+console.log("SkSL raster OK: restored native day/night tint");
