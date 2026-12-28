@@ -1,0 +1,3 @@
+# Deployment repair (0.7.98)
+
+Run 52299263525 for 0.7.97 passed all 361 environment unit tests, SkSL compilation, TypeScript checking and the Vite build. Deployment was blocked by the cache lifecycle source regression test: the new map cache reset preceded the existing renderer cache clear in the scene-ready and manual-refresh callbacks. Restore the renderer cache clear as the first operation in both callbacks, preserving the new map cache invalidation and bounded solar rendering. Existing tests and performance budget are unchanged. The new build must still complete the remaining CI checks and deploy; the live Owlbear fog behavior remains unverified.
