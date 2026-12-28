@@ -18,7 +18,7 @@ import {renderTelemetry} from "./renderTelemetry";
 import {isPaused} from "./environmentSafetyModel";
 import {movingBeamVisualKey,syncMovingBeamVisual} from "./nativeMovingLightVision";
 import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./environmentLocalSafety";
-import OBR,{isImage,type Item,type Metadata} from "@owlbear-rodeo/sdk";
+import OBR,{isEffect,isImage,type Item,type Metadata} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribeSceneLocalItems,subscribeSceneFog,subscribeSceneGrid} from "../../core/obr/sdkEvents";
@@ -205,7 +205,7 @@ export function setupEnvironmentSolarBackground(){
     // Average only completed SDK reconciliation calls, not transition waits.
     const adjusted=adaptRequested&&updateSamples>0&&adaptiveBudget.observe(updateTime/updateSamples,performance.now());
     const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision&&bounded!==null,observed.length>0,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:observed.length>0&&(!bounded||compositor==="advanced"||compositor==="particles")?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{}),...(adaptRequested?{requestedQuality:quality,effectiveQuality:lightQuality,updateMs:adaptiveBudget.measurement()}:{})};
-    publishVisual({...diagnostic,solar:solarVisualStatus(compositor,grade,enabled&&active.environment&&bounded!==null,!!bounded?.map,observed)});
+    publishVisual({...diagnostic,solar:solarVisualStatus(compositor,grade,enabled&&active.environment&&bounded!==null,!!bounded?.map,observed.filter(isEffect))});
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}
     signature=next;if(!wanted||enabled)recovery.reset();if(adjusted)queue.schedule();
    }

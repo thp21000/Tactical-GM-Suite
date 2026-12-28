@@ -1,0 +1,3 @@
+# Deployment repair (0.8.07)
+
+GitHub Actions run 52335155314 failed TypeScript checking (TS2345) because the solar diagnostics received a generic SDK Item[] instead of items exposing effect uniforms. Filter the verified local items using the SDK isEffect type guard before reading shader uniforms. This preserves the solar contrast correction, calendar update handling and diagnostics, and does not change rendering or bypass tests. All preceding test steps including the generated shader compilation succeeded in 0.8.06. The new CI and deployment and live day/night behavior still require verification.
