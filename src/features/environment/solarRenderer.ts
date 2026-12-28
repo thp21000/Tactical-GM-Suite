@@ -16,6 +16,7 @@ import {zoneColorPlan,zoneColorGeometryKey,colorZones,zoneColorUniforms} from ".
 import {solarZoneKey,lightGeometryKey} from "./environmentRenderInputs";
 const shaderMemo=boundedMemo<string>(8);
 const OWNER="fr.quentin.tactical-gm-suite/environment/localSolar";
+export function clearSolarRenderCache(){shaderMemo.clear();}
 export function zoneSolarShader(zones:ZoneScene,lights:ResolvedLight[]=[],color=false,heat?:HeatPlan|null){
  const {zones:active,code,weights}=lightMasks(zones);
  const lighting=lightShader(lights),localColor=zoneColorPlan(zones);
@@ -70,7 +71,8 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  // The protected path can never sample a displaced pixel or restore fog.
  const activeHeat=protectedMode?null:heat;
  const active=enabled&&(!!activeHeat||colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
- const shaderKey=JSON.stringify([protectedMode,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode),activeHeat?.key??null]);
+ if(!active)clearSolarRenderCache();
+ const shaderKey=active?JSON.stringify([protectedMode,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode),activeHeat?.key??null]):"";
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
  const g=grade??neutralSolarGrade(),lightUniforms=lightUniformValues(lights);
  const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniforms,...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode),...(activeHeat?.uniforms??[])];

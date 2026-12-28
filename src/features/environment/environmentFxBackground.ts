@@ -18,6 +18,7 @@ export function setupEnvironmentFxBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
   startEventScheduleBackground();
+  let clearRendererCache:(()=>void)|undefined;
   let epoch=0,seen="",hardSeen="",signature="",forceRevision=0,appliedForce=0;
   let zoneSeen:string|undefined,zoneFollows=false;
   const metadata=createRenderInputCache<Metadata>(),grid=createRenderInputCache<number>();
@@ -33,7 +34,7 @@ export function setupEnvironmentFxBackground(){
    renderTelemetry.increment("fx","runs");
    const scene=epoch,room=OBR.room.id,current=()=>scene===epoch&&room===OBR.room.id&&valid();
    try{
-    if(cacheRoom!==room){clearInputs();cacheRoom=room;signature="";}
+    if(cacheRoom!==room){clearRendererCache?.();clearInputs();cacheRoom=room;signature="";}
     if(metadata.peek()===undefined||grid.peek()===undefined){
      if(!await OBR.scene.isReady()||!current())return;
     }
@@ -50,7 +51,8 @@ export function setupEnvironmentFxBackground(){
     const next=JSON.stringify([scene,room,quality,quality==="off"?null:[zoneKey,active,eventZone?[eventZone.shape,eventZone.operations??[],eventZone.feather]:null,active?phase.alpha:0,dpi,reduced]]);
     const force=forceRevision!==appliedForce,requestedForce=forceRevision;
     if(next!==signature||force){
-     const {reconcileFx}=await import("./environmentFxRenderer");if(!current())return;
+     const {reconcileFx,clearFxRenderCache}=await import("./environmentFxRenderer");if(!current())return;
+     clearRendererCache=clearFxRenderCache;
      signature="";
      await reconcileFx(zones,active,phase.alpha,quality,dpi,reduced,current,force);
      if(!current())return;signature=next;appliedForce=requestedForce;recovery.reset();
@@ -62,17 +64,17 @@ export function setupEnvironmentFxBackground(){
     }
    }catch(error){
     renderTelemetry.increment("fx","errors");console.warn("[TGM environmental effects]",error);
-    if(!current())return;signature="";clearInputs();
+    if(!current())return;clearRendererCache?.();signature="";clearInputs();
     // Best-effort cleanup: do not leave a previously rendered temporary effect indefinitely.
     if(current())try{if(await OBR.scene.isReady()&&current()){const {reconcileFx}=await import("./environmentFxRenderer");if(current())await reconcileFx(emptyZones(),null,0,"off",150,true,current);}}catch(cleanupError){console.warn("[TGM environmental effects cleanup]",cleanupError);}
     if(current())recovery.fail();
    }
   },error=>console.warn("[TGM environmental effects queue]",error));
   const recovery=createRenderRecovery(()=>{renderTelemetry.increment("fx","retries");clearInputs();schedule();});
-  watchRenderRefresh(()=>{forceRevision++;renderTelemetry.increment("fx","refreshes");recovery.reset();signature="";clearInputs();schedule();});
+  watchRenderRefresh(()=>{clearRendererCache?.();forceRevision++;renderTelemetry.increment("fx","refreshes");recovery.reset();signature="";clearInputs();schedule();});
   const expiry=createContextExpiry(()=>schedule(false));
-  subscribeSceneReady(()=>{recovery.reset();expiry.clear();clearTick();queue.invalidate();epoch++;seen="";hardSeen="";signature="";zoneSeen=undefined;zoneFollows=false;clearInputs();cacheRoom=OBR.room.id;schedule();});
-  subscribeSceneMetadata(meta=>{if(cacheRoom!==OBR.room.id){clearInputs();cacheRoom=OBR.room.id;seen="";hardSeen="";signature="";zoneSeen=undefined;}metadata.replace(meta);const zoneKey=JSON.stringify(meta[ZONE_SCENE_KEY]??null);
+  subscribeSceneReady(()=>{clearRendererCache?.();recovery.reset();expiry.clear();clearTick();queue.invalidate();epoch++;seen="";hardSeen="";signature="";zoneSeen=undefined;zoneFollows=false;clearInputs();cacheRoom=OBR.room.id;schedule();});
+  subscribeSceneMetadata(meta=>{if(cacheRoom!==OBR.room.id){clearRendererCache?.();clearInputs();cacheRoom=OBR.room.id;seen="";hardSeen="";signature="";zoneSeen=undefined;}metadata.replace(meta);const zoneKey=JSON.stringify(meta[ZONE_SCENE_KEY]??null);
    if(zoneKey!==zoneSeen){zoneSeen=zoneKey;zoneFollows=parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.enabled&&z.fx?.weatherResponse);}
    const hardKey=JSON.stringify([zoneKey,meta[FX_EVENT_KEY]??null,isPaused(meta)]),hard=hardKey!==hardSeen;hardSeen=hardKey;
    const next=JSON.stringify([hardKey,zoneFollows?[meta[WEATHER_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]:null]);if(next!==seen){seen=next;schedule(hard);}});

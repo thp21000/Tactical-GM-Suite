@@ -16,6 +16,7 @@ let initialized=false;
 export function setupEnvironmentBackground(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
+  let clearRendererCache:(()=>void)|undefined;
   let frame:WeatherRenderFrame=[],frameScope="",seen="",signature="",epoch=0;
   let qualitySeen="",pauseSeen=false,rawSeen="";
   let sceneMeta:Metadata|null=null,gridDpi:number|null=null,gridRevision=0;
@@ -36,7 +37,8 @@ export function setupEnvironmentBackground(){
     dpi=Number.isFinite(raw)&&raw>0?raw:150;gridDpi=dpi;
    }
    const next=JSON.stringify([scene,room,q,q==="off"?null:[weatherKey,dpi]]);if(next===signature){renderTelemetry.increment("weather","skipped");return;}
-   const {reconcileWeather}=await import("./environmentWeatherRenderer");if(!current())return;
+   const {reconcileWeather,clearWeatherRenderCache}=await import("./environmentWeatherRenderer");if(!current())return;
+   clearRendererCache=clearWeatherRenderCache;
    signature="";
    const scope=JSON.stringify([scene,room,q,dpi,weatherZoneKey(zones)]),previous=frameScope===scope?frame:null;
    if(previous&&q!=="off"&&weatherNeedsTransition(previous,target)){
@@ -54,12 +56,12 @@ export function setupEnvironmentBackground(){
     if(!current())return;frame=target;frameScope=scope;
    }
    if(current()){signature=next;recovery.reset();}
-   }catch(error){if(current()){signature="";frameScope="";frame=[];sceneMeta=null;gridDpi=null;await cleanupRender("localWeather",current);if(current())recovery.fail();}throw error;}
+   }catch(error){if(current()){clearRendererCache?.();signature="";frameScope="";frame=[];sceneMeta=null;gridDpi=null;await cleanupRender("localWeather",current);if(current())recovery.fail();}throw error;}
   },error=>{renderTelemetry.increment("weather","errors");signature="";console.warn("[TGM Environment]",error);});
   const recovery=createRenderRecovery(()=>{renderTelemetry.increment("weather","retries");queue.schedule();});
-  watchRenderRefresh(()=>{renderTelemetry.increment("weather","refreshes");recovery.reset();signature="";frameScope="";frame=[];sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule(true);});
+  watchRenderRefresh(()=>{clearRendererCache?.();renderTelemetry.increment("weather","refreshes");recovery.reset();signature="";frameScope="";frame=[];sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule(true);});
   const expiry=createContextExpiry(()=>queue.schedule());
-  subscribeSceneReady(()=>{recovery.reset();queue.invalidate();expiry.clear();epoch++;signature="";frameScope="";frame=[];seen="";rawSeen="";sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule();});
+  subscribeSceneReady(()=>{clearRendererCache?.();recovery.reset();queue.invalidate();expiry.clear();epoch++;signature="";frameScope="";frame=[];seen="";rawSeen="";sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule();});
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);const paused=isPaused(meta),hard=paused!==pauseSeen;pauseSeen=paused;
    const raw=JSON.stringify([paused,meta[WEATHER_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]);

@@ -5992,3 +5992,12 @@ test("zero-density or zero-intensity FX retain their uniforms but bypass expensi
  assert.equal(lightUniformValues(sources).find(u=>u.name==="lfb0").value.z,0);
  assert.match(protectedLightingShader(emptyZones(),sources),/if\(lfb0\.z>0\.0&&lfa0\.y>0\.0\)/);
 });
+
+
+test("render memo releases all retained entries on explicit clear",()=>{
+ let builds=0;const memo=boundedMemo(2),build=()=>({id:++builds});
+ const a=memo("a",build),b=memo("b",build);
+ assert.equal(memo("a",build),a);memo.clear();memo.clear();
+ assert.notEqual(memo("a",build),a);assert.notEqual(memo("b",build),b);
+ assert.equal(builds,4);
+});

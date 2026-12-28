@@ -16,9 +16,12 @@ const shaderMemo=boundedMemo<string>(24);
 const maskMemo=boundedMemo<ReturnType<typeof createWeatherMaskPlan>>(4);
 const zoneGroupsMemo=createSnapshotMemo<ReturnType<typeof localWeatherGroups>>();
 const OWNER="fr.quentin.tactical-gm-suite/environment/localWeather";
+export function clearWeatherRenderCache(){shaderMemo.clear();maskMemo.clear();zoneGroupsMemo.clear();}
 
 
 export async function reconcileWeather(frame:WeatherRenderFrame,quality:WeatherQuality,dpi:number,zones:ZoneScene,current:()=>boolean){
+ if(!current())return;
+ if(quality==="off")clearWeatherRenderCache();
  renderTelemetry.increment("weather","reconciles");
  const localLayers:(WeatherLayer&{local:boolean;indices:number[];group:number})[]=quality==="off"?[]:zoneGroupsMemo.get([zones],()=>localWeatherGroups(zones.zones)).map((g,group)=>({...g.layer,local:true,indices:g.indices,group}));
  const inputs=quality==="off"?[]:[...frame.map(layer=>({...layer,local:false,indices:[] as number[],group:-1})),...localLayers];

@@ -316,11 +316,12 @@ half4 main(float2 coord){
 // Cache null as well; the bounded LRU never retains an unbounded history.
 export function createFxPlanCache(limit=8){
  const memo=boundedMemo<ReturnType<typeof fxPlan>>(limit);
- return (zones:ZoneScene,event:EnvironmentEvent|null,quality:WeatherQuality,reduced:boolean)=>{
-  if(quality==="off")return null;
+ const get=(zones:ZoneScene,event:EnvironmentEvent|null,quality:WeatherQuality,reduced:boolean)=>{
+  if(quality==="off"){memo.clear();return null;}
   const zone=event?.zoneId?zones.zones.find(z=>z.id===event.zoneId&&z.enabled):undefined;
   const visible=!reduced&&event&&(!event.zoneId||zone)?event:null;
   const key=JSON.stringify([quality,reduced,fxZoneKey(zones),visible?[visible.kind,zone?[zone.shape,zone.operations??[],zone.feather]:null]:null]);
   return memo(key,()=>fxPlan(zones,visible,quality,reduced));
  };
+ return Object.assign(get,{clear:()=>memo.clear()});
 }

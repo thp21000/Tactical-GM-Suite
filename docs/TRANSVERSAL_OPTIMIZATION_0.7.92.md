@@ -1,0 +1,7 @@
+# Cross-module optimization — 0.7.92
+
+Renderer cache lifecycle: weather (24 shader entries, 4 masks, one zone group snapshot), solar (8 shader entries) and FX (8 plans) were bounded but persisted across scene changes. The LRU now has an explicit clear method. Loaded renderers release these entries on scene readiness transitions, manual render refresh and current-render failure; solar also clears on role changes, FX on room change. Inactive weather/solar/FX clear their own caches during reconciliation. Background callbacks are captured only after the existing lazy import and current-scope check, so cache clearing does not itself load the renderers. Stale weather and FX reconciliation exits before constructing a new plan. Inactive solar skips geometry-key serialization.
+
+Existing SDK-owned effect deletion and render verification paths are retained. The change drops JavaScript references to cached shader strings, masks and plans, not a direct GPU memory disposal operation. Cached entries may be rebuilt on the next render. No rendering quality changes or changes to shader code, animation timings or fog rules. Tests verify LRU reset and lifecycle integration. Actual heap/GPU memory and frame times require live Owlbear measurements.
+
+Baseline 0.7.90 deployed successfully; check 0.7.91 CI before interpreting subsequent build measurements. Next: consolidate comparative build reports and perform live render measurement with the existing telemetry.

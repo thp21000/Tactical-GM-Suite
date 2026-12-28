@@ -7,8 +7,10 @@ import type {ZoneScene} from "./zoneModel";
 import type {EnvironmentEvent} from "./environmentFxModel";
 import type {WeatherQuality} from "./weatherSceneModel";
 const cachedPlan=createFxPlanCache();
+export function clearFxRenderCache(){cachedPlan.clear();}
 const OWNER="fr.quentin.tactical-gm-suite/environment/localFx";
 export async function reconcileFx(zones:ZoneScene,event:EnvironmentEvent|null,alpha:number,quality:WeatherQuality,dpi:number,reduced:boolean,current:()=>boolean,force=false){
+ if(!current())return;
  renderTelemetry.increment("fx","reconciles");
  const raw=cachedPlan(zones,event,quality,reduced);
  const plan=raw?{...raw,...fxSdkUniforms(raw.shader,raw.uniforms)}:null;
