@@ -1712,3 +1712,31 @@ test("external scene cleanup protects suite keys, detects changes and restores o
  assert.throws(()=>externalSceneRestorePatch(remaining,backup,"other",anchor));
  assert.throws(()=>externalSceneRestorePatch(remaining,backup,"room","b".repeat(64)));
 });
+
+test("shared event snapshot handles subscriptions added during dispatch",()=>{
+ let emit;const sub=createSharedSubscription(fn=>{emit=fn;return()=>{};});
+ const seen=[];let added=false,offNew;
+ const off=sub(v=>{seen.push("a"+v);if(!added){added=true;offNew=sub(n=>seen.push("b"+n));}});
+ emit(1);emit(2);offNew();emit(3);off();
+ assert.deepEqual(seen,["a1","a2","b2","a3"]);
+});
+test("route checks and module count match normalized module states",async()=>{
+ const {normalizeModuleStates,canOpenAppRoute,countEnabledModules}=await import("../src/core/modules/moduleState.ts");
+ const {moduleRegistry}=await import("../src/core/modules/moduleRegistry.ts");
+ for(const states of [{},{environment:false},{vision:false},{initiative:false,calendar:false},{core:false},{environment:true,vision:false}]){
+  const normalized=normalizeModuleStates(states);
+  assert.equal(countEnabledModules(states),Object.values(normalized).filter(Boolean).length);
+  for(const module of moduleRegistry)assert.equal(canOpenAppRoute(module.route,states),normalized[module.id]);
+ }
+});
+test("build size report measures actual emitted files and excludes other assets",async()=>{
+ const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import("node:fs");
+ const {tmpdir}=await import("node:os"),{join}=await import("node:path"),{gzipSync}=await import("node:zlib");
+ const {auditBuildSize}=await import("../scripts/audit-build-size.mjs");
+ const root=mkdtempSync(join(tmpdir(),"tgm-size-"));
+ try{mkdirSync(join(root,"assets"));const js="x".repeat(500001),css="a{color:red}";
+ writeFileSync(join(root,"assets","a.js"),js);writeFileSync(join(root,"assets","a.css"),css);writeFileSync(join(root,"asset.png"),"ignored");
+ const report=auditBuildSize(root);
+ assert.equal(report.javascript.bytes,Buffer.byteLength(js));assert.equal(report.javascript.gzipBytes,gzipSync(js).length);assert.equal(report.css.count,1);assert.equal(report.largeChunks.length,1);assert.equal(report.files.length,2);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});

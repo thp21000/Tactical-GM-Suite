@@ -3,23 +3,27 @@ export function createSharedSubscription<T>(attach:(emit:(value:T)=>void)=>()=>v
  const listeners=new Set<(value:T)=>void>();
  let stop:(()=>void)|undefined;
  let generation=0;
+ let snapshot:((value:T)=>void)[]|undefined;
  return (listener:(value:T)=>void):(()=>void)=>{
   const entry=(value:T)=>listener(value);
-  listeners.add(entry);
+  listeners.add(entry);snapshot=undefined;
   if(listeners.size===1){
    const epoch=++generation;
    try{
     stop=attach(value=>{
      if(epoch!==generation)return;
-     for(const fn of [...listeners]){
+     // Reuse the dispatch snapshot until subscriptions actually change.
+     // A listener added during dispatch still starts on the next event.
+     for(const fn of snapshot??(snapshot=[...listeners])){
       if(!listeners.has(fn))continue;
       try{fn(value);}catch(error){report(error);}
      }
     });
-   }catch(error){listeners.delete(entry);generation++;throw error;}
+   }catch(error){listeners.delete(entry);snapshot=undefined;generation++;throw error;}
   }
   return ()=>{
-   if(!listeners.delete(entry)||listeners.size)return;
+   if(!listeners.delete(entry))return;
+   snapshot=undefined;if(listeners.size)return;
    generation++;
    const unsubscribe=stop;stop=undefined;unsubscribe?.();
   };

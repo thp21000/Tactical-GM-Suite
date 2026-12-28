@@ -5,9 +5,10 @@ export const SUITE_TARGET_BYTES=4000;
 export const SUITE_PREFIX="fr.quentin.tactical-gm-suite/";
 export type StorageModule="core"|"stats"|"initiative"|"range"|"calendar"|"loot"|"other";
 export type JsonMetadata=Record<string,unknown>;
+const utf8=new TextEncoder();
 export function jsonBytes(value:unknown):number{
  const json=JSON.stringify(value);
- return json===undefined?0:new TextEncoder().encode(json).byteLength;
+ return json===undefined?0:utf8.encode(json).byteLength;
 }
 export function roomModule(key:string):StorageModule{
  if(!key.startsWith(SUITE_PREFIX))return "other";

@@ -18,7 +18,8 @@ export function writeJson<T>(key: string, value: T): boolean {
   try {
     const storage = getStorage();
     if (!storage) return false;
-    storage.setItem(key, JSON.stringify(value));
+    const serialized=JSON.stringify(value);
+    if(storage.getItem(key)!==String(serialized))storage.setItem(key,serialized);
     return true;
   } catch {
     return false;
