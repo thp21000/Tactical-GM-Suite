@@ -6109,7 +6109,7 @@ test("native ambient and advanced modes keep the exact verified light pass",()=>
   assert.equal(solarRenderVerified(items.slice(1),passes,true),false);
  }
  assert.equal(nativeAmbientColor(day).alpha,0);
- assert.equal(nativeAmbientColor(night).alpha,.28);
+ assert.equal(nativeAmbientColor(night).alpha,.72);
  assert.ok(nativeAmbientColor(night).rgb.z>nativeAmbientColor(night).rgb.x);
  assert.equal(nativeSolarPasses({...plan,map:null},sources,night,"advanced",4).length,1);
  assert.equal(nativeSolarPasses(plan,[],night,"advanced",4).length,1);
@@ -6132,4 +6132,26 @@ test("native fog particles use the lightweight emissive kernel and retain hard s
  assert.doesNotMatch(compatibleLightShader(plain,false),/nativeFxField|emitted\+0\.62\*fxRadiance/);
  assert.equal(solarCompositorOf("ambient"),"ambient");
  assert.deepEqual(boundedSolarCompositor("ambient",13),{layer:"MAP",z:13,probe:false});
+});
+
+
+import {solarVisualStatus} from "../src/features/environment/lightRenderStatus.ts";
+test("native tint follows the actual calendar brightness with a visible night contrast",()=>{
+ const scene={...emptySolar(),mode:"manual"};
+ const gradeAt=minute=>deriveSolar({...scene,minute});
+ const day=gradeAt(720),dawn=gradeAt(330),dusk=gradeAt(1110),night=gradeAt(0);
+ assert.equal(nativeAmbientColor(day).alpha,0);
+ assert.ok(nativeAmbientColor(night).alpha>.6);
+ assert.ok(nativeAmbientColor(dawn).alpha<nativeAmbientColor(night).alpha);
+ assert.ok(nativeAmbientColor(dusk).alpha<nativeAmbientColor(night).alpha);
+ const plan={position:{x:0,y:0},width:200,height:200,map:{min:{x:0,y:0},max:{x:200,y:200}}};
+ const passes=nativeSolarPasses(plan,[],night,"advanced",1);
+ const result=solarVisualStatus("advanced",night,true,true,passes);
+ assert.equal(result.phase,"night");assert.equal(result.brightness,night.brightness);
+ assert.equal(result.opacity,nativeAmbientColor(night).alpha);assert.equal(result.reason,"applied");
+ assert.equal(solarVisualStatus("advanced",day,true,true,[]).reason,"daylight");
+ assert.equal(solarVisualStatus("advanced",night,true,true,[]).reason,"missing");
+ assert.equal(solarVisualStatus("map",night,true,true,[]).reason,"diagnosticMode");
+ assert.equal(solarVisualStatus("advanced",null,true,true,[]).reason,"noGrade");
+ assert.equal(solarVisualStatus("advanced",night,true,false,[]).reason,"noMap");
 });

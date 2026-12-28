@@ -171,7 +171,7 @@ const restoredDay=renderUpgraded(grade,"advanced"),restoredNight=renderUpgraded(
 assert.deepEqual(restoredDay,renderUpgraded(grade,"particles"));
 assert.ok(restoredDay.center[0]>80);
 assert.ok(restoredDay.map.slice(0,3).every(n=>Math.abs(n-80)<=2));
-assert.ok(restoredNight.map[0]>0&&restoredNight.map[0]<80&&restoredNight.map[2]>restoredNight.map[0]);
+assert.ok(restoredNight.map[0]>0&&restoredNight.map[0]<50&&restoredNight.map[2]>restoredNight.map[0]);
 assert.ok(restoredNight.center[0]>restoredNight.map[0]);
 assert.ok(restoredNight.outside.slice(0,3).every(n=>Math.abs(n-80)<=2));
 upgradedPaint.delete();upgradedSurface.dispose();

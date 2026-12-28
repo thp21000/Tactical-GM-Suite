@@ -5,7 +5,7 @@ import {LOCAL_LIGHT_ADAPTIVE,readAdaptiveLightBudget,createAdaptiveLightBudget} 
 import {createLightSwitchTransitions,applyLightSwitchLevels} from "./lightSwitchTransitionModel";
 import {adaptLightDetail,zoomDetailBand,type ZoomDetailBand} from "./lightZoomDetailModel";
 import {LOCAL_LIGHT_FX_SAFE_MODE,readLightFxSafeMode,withoutLightFx,renderLightWithFallback,type LightFxFallback} from "./lightRenderRecovery";
-import {LIGHT_RENDER_STATUS,lightRenderStatus,type LightRenderStatus} from "./lightRenderStatus";
+import {LIGHT_RENDER_STATUS,lightRenderStatus,solarVisualStatus,type LightRenderStatus} from "./lightRenderStatus";
 import {solarRenderFingerprint} from "./solarRenderVerification";
 import {readLightPreview,subscribeLightPreview,clearRoomLightPreview} from "./lightPreview";
 import {isLightDaytime,scheduledLights,lightOperatingState} from "./lightDayPolicy";
@@ -176,7 +176,10 @@ export function setupEnvironmentSolarBackground(){
    const modeScope=JSON.stringify([scope,protectedMode,active.environment,active.vision]);
    // Switching fog mode must never interpolate using the old post-process.
    const sameScope=frameScope===modeScope;
-   const solarFade=animate&&enabled&&sameScope&&!!target&&!!frame&&gradeKey(frame)!==gradeKey(target);
+   // Native moving shafts emit frequent local item events. Apply the latest
+   // calendar grade in a single reconciliation rather than repeatedly
+   // interrupting a multi-step fade before it reaches the target.
+   const solarFade=animate&&enabled&&!bounded&&sameScope&&!!target&&!!frame&&gradeKey(frame)!==gradeKey(target);
    const colorDuration=colorTransitionMs(colorFrame,targetColor);
    const colorFade=animate&&enabled&&!protectedMode&&sameScope&&colorDuration>0&&JSON.stringify(colorFrame)!==JSON.stringify(targetColor);
    if(solarFade||colorFade){
@@ -202,7 +205,7 @@ export function setupEnvironmentSolarBackground(){
     // Average only completed SDK reconciliation calls, not transition waits.
     const adjusted=adaptRequested&&updateSamples>0&&adaptiveBudget.observe(updateTime/updateSamples,performance.now());
     const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision&&bounded!==null,observed.length>0,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:observed.length>0&&(!bounded||compositor==="advanced"||compositor==="particles")?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{}),...(adaptRequested?{requestedQuality:quality,effectiveQuality:lightQuality,updateMs:adaptiveBudget.measurement()}:{})};
-    publishVisual(diagnostic);
+    publishVisual({...diagnostic,solar:solarVisualStatus(compositor,grade,enabled&&active.environment&&bounded!==null,!!bounded?.map,observed)});
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}
     signature=next;if(!wanted||enabled)recovery.reset();if(adjusted)queue.schedule();
    }

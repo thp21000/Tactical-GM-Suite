@@ -11,14 +11,14 @@ import {withoutLightFx} from "./lightRenderRecovery.ts";
 export const NATIVE_AMBIENT_SHADER=`uniform vec3 skyRgb;
 uniform float skyAlpha;
 half4 main(float2 coord){
- float a=clamp(skyAlpha,0.0,0.28);
+ float a=clamp(skyAlpha,0.0,0.72);
  return half4(half3(clamp(skyRgb,0.10,1.0)*a),half(a));
 }`;
 export function nativeAmbientColor(grade:SolarGrade|null){
  const clamp=(n:number,min:number,max:number)=>Number.isFinite(n)?Math.max(min,Math.min(max,n)):max;
  const brightness=clamp(grade?.brightness??1,0,1),tint=grade?.tint??[1,1,1];
  const level=0.16+0.34*brightness;
- return {rgb:{x:clamp(tint[0]*level,0.10,1),y:clamp(tint[1]*level,0.10,1),z:clamp(tint[2]*level,0.10,1)},alpha:grade?Math.min(0.28,(1-brightness)*0.32):0};
+ return {rgb:{x:clamp(tint[0]*level,0.10,1),y:clamp(tint[1]*level,0.10,1),z:clamp(tint[2]*level,0.10,1)},alpha:grade?Math.min(0.72,(1-brightness)*0.95):0};
 }
 export function nativeSolarPasses(plan:BoundedSolarPlan,lights:ResolvedLight[],grade:SolarGrade|null,mode:SolarCompositor,z:number,shaderFor=compatibleLightShader){
  const ambient=mode==="ambient"||mode==="advanced",particles=mode==="particles"||mode==="advanced";
