@@ -152,7 +152,7 @@ export function setupNativePlayerVisionBackground(){
     if(delta.add.length){
      // Local GM or player sources only. Recheck role and scene epoch after async reads.
      if(!await viewerCurrent())return;
-     const created=delta.add.map(p=>{const builder=buildLight().name(gm?"TGM GM vision":p.fixed?"TGM lit area":"TGM player vision").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(0).innerAngle(p.angle).outerAngle(p.angle).lightType(p.lightType).zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PLAYER_OWNER]:p.signature});if(!p.fixed)builder.attachedTo(p.tokenId).disableAttachmentBehavior(p.gmAttached?["SCALE","COPY","VISIBLE"]:["SCALE","COPY"]);return builder.build();});
+     const created=delta.add.map(p=>{const builder=buildLight().name(gm?"TGM GM vision":p.fixed?"TGM lit area":"TGM player vision").position(p.position).rotation(p.rotation).sourceRadius(0).attenuationRadius(p.radius).falloff(p.falloff??0).innerAngle(p.innerAngle??p.angle).outerAngle(p.angle).lightType(p.lightType).zIndex(p.zIndex).disableAutoZIndex(true).locked(true).disableHit(true).metadata({[NATIVE_PLAYER_OWNER]:p.signature});if(!p.fixed)builder.attachedTo(p.tokenId).disableAttachmentBehavior(p.gmAttached?["SCALE","COPY","VISIBLE"]:["SCALE","COPY"]);return builder.build();});
      if(!current())return;await count("adds",()=>OBR.scene.local.addItems(created));
      if(!current()||!enabled()){if(same())await clean(same);return;}
     }

@@ -1,0 +1,9 @@
+# Native beam vision — 0.8.11
+
+0.8.10 build and deployment succeeded (52350454038). User requests softer sides of projectors, lighthouses and searchlights, including the moving searchlight's circular ground spot.
+
+The native SDK supports distinct inner and outer cone angles and radial falloff. Direct cone vision uses the configured outer angle and an inner angle at 72% of it (except wall apertures). Moving shafts now use the same feather instead of a hard 80% cone; the circle at the searchlight target has radial falloff .18. Native sourceRadius remains zero. Build, matching and reuse preserve the new parameters. Token vision, secondary emitters, wall and fog authorization are unchanged.
+
+The old 12-grid-cell cap prevented distant moving spot plans from being generated, even in otherwise clear scenes. Explicitly authorized moving direct vision now uses a 6000-world-pixel ceiling and weather range cap (still within configured light range). Ordinary emitter and static projector limits are unchanged. The spot is limited by remaining range and clearance along a conservative capsule from original source to target. A wall intersecting that path suppresses the remote disk; nearby walls can shrink it. This does not implement a general visibility polygon; it deliberately under-reveals when safe coverage is uncertain. Nonsteady animated radii retain shaft-only native vision unless frozen. Existing two-moving-source and global native observer budgets remain. No saved light configuration changes.
+
+Tests exercise soft angles, native reuse, distant spots, walls, weather caps and permissions. Live Owlbear GPU fog edges and synchronization remain to be checked. SDK reference: https://docs.owlbear.rodeo/extensions/reference/items/light/ .

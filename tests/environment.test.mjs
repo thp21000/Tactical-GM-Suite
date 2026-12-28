@@ -5074,7 +5074,7 @@ test("moving source vision is fixed-anchor opt-in and follows only the current s
  assert.ok(lighthouse&&search);
  const a=planMovingLightVision(lighthouse,grid,[],2,0,false),b=planMovingLightVision(lighthouse,grid,[],2,1,false);
  assert.equal(a.length,1);assert.equal(b.length,1);assert.equal(a[0].rotation,0);assert.equal(b[0].rotation,24);
- assert.ok(b[0].angle<lighthouse.coneAngle&&b[0].radius<800);
+ assert.equal(b[0].angle,lighthouse.coneAngle);assert.ok(b[0].innerAngle<b[0].angle&&b[0].radius<800);
  assert.equal(planMovingLightVision(lighthouse,grid,[],2,1,true)[0].rotation,0);
  assert.equal(planMovingLightVision(lighthouse,grid,null,2,1,false).length,0);
  assert.equal(planMovingLightVision({...lighthouse,enabled:false},grid,[],2,1,false).length,0);
@@ -5083,7 +5083,7 @@ test("moving source vision is fixed-anchor opt-in and follows only the current s
  assert.equal(parseLight({...lighthouse,vision:"owner"}),null);
  const spot=planMovingLightVision(search,grid,[],2,0,false);
  assert.equal(spot.length,2);assert.equal(movingVisionTag(spot[1].signature).part,"spot");
- assert.equal(spot[1].angle,360);assert.ok(Math.hypot(spot[1].position.x,spot[1].position.y)+spot[1].radius<800);
+ assert.equal(spot[1].angle,360);assert.equal(spot[1].falloff,.18);assert.ok(Math.hypot(spot[1].position.x,spot[1].position.y)+spot[1].radius<800);
  const wall={a:{x:-100,y:-100},b:{x:100,y:-100},oneSided:false};
  assert.equal(planMovingLightVision(search,grid,[wall],2,0,false).length,1);
  assert.equal(planMovingLightVision({...search,animation:"breathe",animationStrength:100},grid,[],2,0,false).length,1);
@@ -5103,7 +5103,7 @@ test("moving native beams reuse only matching owned sources; visual orientation 
  const grid={dpi:100,rawScale:"5 ft"},base=newLight("beam-reuse","Beam",{kind:"fixed",x:0,y:0});
  const source=parseLight({...setLightProjection(base,"rotatingBeam"),unit:"grid",bright:4,outer:8,vision:"all",direction:0});
  const a=planMovingLightVision(source,grid,[],1,0,false)[0],b=planMovingLightVision(source,grid,[],1,1,false)[0];
- const item={id:"owned-beam",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:a.signature},position:a.position,rotation:a.rotation,visible:true,lightType:"PRIMARY",zIndex:0,attenuationRadius:a.radius,sourceRadius:0,falloff:0,innerAngle:a.angle,outerAngle:a.angle,disableAutoZIndex:true};
+ const item={id:"owned-beam",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:a.signature},position:a.position,rotation:a.rotation,visible:true,lightType:"PRIMARY",zIndex:0,attenuationRadius:a.radius,sourceRadius:0,falloff:a.falloff??0,innerAngle:a.innerAngle??a.angle,outerAngle:a.angle,disableAutoZIndex:true};
  assert.deepEqual(reconcileMovingPlayerLights([item],[b]),{add:[],update:[{id:item.id,previousSignature:a.signature,plan:b}],remove:[]});
  assert.deepEqual(reconcileMovingPlayerLights([item],[]),{add:[],update:[],remove:[item.id]});
  const changed=planMovingLightVision({...source,vision:"gm"},grid,[],1,1,false)[0];
@@ -6221,4 +6221,35 @@ test("custom saved solar looks remain authoritative, including tinted full brigh
  assert.equal(g.brightness,1);
  assert.ok(nativeAmbientColor(g).alpha>0);
  assert.equal(solarVisualStatus("advanced",g,true,true,[]).reason,"missing");
+});
+
+
+import {beamInnerAngle,safeSearchSpotRadius} from "../src/features/environment/nativeBeamEdges.ts";
+test("native searchlight reveals its distant circular spot without crossing walls or weather limits",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("far","Search",{kind:"fixed",x:0,y:0});
+ const source={...setLightProjection(base,"searchBeam"),unit:"grid",bright:15,outer:30,vision:"all",direction:0,animation:"steady"};
+ const plan=planMovingLightVision(source,grid,[],2,0,true);
+ assert.equal(plan.length,2);
+ assert.equal(plan[0].angle,source.coneAngle);
+ assert.equal(plan[0].innerAngle,beamInnerAngle(source.coneAngle));
+ assert.ok(plan[1].position.y< -1200);
+ assert.equal(plan[1].angle,360);
+ assert.ok(Math.hypot(plan[1].position.x,plan[1].position.y)+plan[1].radius<=3000);
+ const behind={a:{x:-100,y:500},b:{x:100,y:500},oneSided:false};
+ assert.deepEqual(planMovingLightVision(source,grid,[behind],2,0,true),plan);
+ const across={a:{x:-100,y:-500},b:{x:100,y:-500},oneSided:false};
+ assert.equal(planMovingLightVision(source,grid,[across],2,0,true).length,1);
+ assert.equal(planMovingLightVision(source,grid,[],2,0,true,1200).length,1);
+ const cap=2500,limited=planMovingLightVision(source,grid,[],2,0,true,cap);
+ assert.ok(limited.every(p=>Math.hypot(p.position.x,p.position.y)+p.radius<=cap));
+ assert.equal(safeSearchSpotRadius({x:0,y:0},{x:0,y:100},20,[{a:{x:-10,y:50},b:{x:10,y:50},oneSided:true}]),0);
+ assert.ok(safeSearchSpotRadius({x:0,y:0},{x:0,y:100},20,[{a:{x:10,y:80},b:{x:10,y:120},oneSided:false}])<10);
+});
+test("fixed projector direct vision feathers its cone, ordinary circular vision stays hard",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("projector","Projector",{kind:"fixed",x:0,y:0});
+ const cone={...base,shape:"cone",coneAngle:30,vision:"all"};
+ const p=planLightVision({v:1,lights:[cone]},grid,true,true,8)[0];
+ assert.equal(p.angle,30);assert.equal(p.innerAngle,21.6);
+ const circle=planLightVision({v:1,lights:[{...base,vision:"all"}]},grid,true,true,8)[0];
+ assert.equal(circle.innerAngle,360);
 });

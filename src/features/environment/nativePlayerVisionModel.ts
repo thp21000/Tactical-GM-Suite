@@ -15,7 +15,7 @@ export const NATIVE_MAX_OBSERVERS=32,NATIVE_COMPLEX_MAX_OBSERVERS=16;
 export const NATIVE_MAX_CELLS=12;
 export function nativeObserverBudget(zoned:boolean,usesFixedPatches:boolean){return zoned||usesFixedPatches?NATIVE_COMPLEX_MAX_OBSERVERS:NATIVE_MAX_OBSERVERS;}
 export type NativePlayerState="off"|"gm"|"fog"|"provider"|"walls"|"ambient"|"mixed"|"noSources"|"active"|"error";
-export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true;gmAttached?:true;band?:"bright"|"dim"};
+export type NativePlayerPlan=Omit<NativeSourcePlan,"lightType">&{lightType:"PRIMARY"|"AUXILIARY";signature:string;fixed?:true;gmAttached?:true;band?:"bright"|"dim";innerAngle?:number;falloff?:number};
 export type NativePlayerItem=NativeWallObserved&{attachedTo?:string;attenuationRadius?:number;sourceRadius?:number;innerAngle?:number;outerAngle?:number;falloff?:number;lightType?:string;disableAutoZIndex?:boolean;disableAttachmentBehavior?:string[]};
 export function nativeVisionProviderConflict(_meta:Record<string,unknown>,shared:readonly NativePlayerItem[],local:readonly NativePlayerItem[]){
  return hasRenderedVisionProvider(SPECTRE_PREFIX,shared,local)||[...shared,...local].some(i=>i.type==="LIGHT"&&!nativePlayerLightOwned(i)||i.layer==="FOG"&&i.type!=="WALL"&&!nativePlayerLightOwned(i));
@@ -58,7 +58,7 @@ export function planPlayerSources(observers:readonly NativeObserver[],viewerId:s
 }
 const close=(a:number|undefined,b:number)=>typeof a==="number"&&Math.abs(a-b)<.1;
 export function playerLightMatches(i:NativePlayerItem,p:NativePlayerPlan){
- return nativePlayerOwned(i)&&i.layer==="FOG"&&i.metadata[NATIVE_PLAYER_OWNER]===p.signature&&(p.fixed?i.attachedTo===undefined&&i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation:i.attachedTo===p.tokenId)&&i.visible===true&&i.lightType===p.lightType&&i.zIndex===p.zIndex&&close(i.attenuationRadius,p.radius)&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===p.angle&&i.outerAngle===p.angle&&i.disableAutoZIndex===true&&(p.fixed||i.disableAttachmentBehavior?.includes("COPY")===true&&i.disableAttachmentBehavior?.includes("SCALE")===true&&(i.disableAttachmentBehavior?.includes("VISIBLE")===true)===(p.gmAttached===true));
+ return nativePlayerOwned(i)&&i.layer==="FOG"&&i.metadata[NATIVE_PLAYER_OWNER]===p.signature&&(p.fixed?i.attachedTo===undefined&&i.position?.x===p.position.x&&i.position?.y===p.position.y&&i.rotation===p.rotation:i.attachedTo===p.tokenId)&&i.visible===true&&i.lightType===p.lightType&&i.zIndex===p.zIndex&&close(i.attenuationRadius,p.radius)&&i.sourceRadius===0&&i.falloff===(p.falloff??0)&&i.innerAngle===(p.innerAngle??p.angle)&&i.outerAngle===p.angle&&i.disableAutoZIndex===true&&(p.fixed||i.disableAttachmentBehavior?.includes("COPY")===true&&i.disableAttachmentBehavior?.includes("SCALE")===true&&(i.disableAttachmentBehavior?.includes("VISIBLE")===true)===(p.gmAttached===true));
 }
 export function reconcilePlayerLights(items:readonly NativePlayerItem[],plans:readonly NativePlayerPlan[]){
  return reconcileIndexed(items,plans,NATIVE_PLAYER_OWNER,nativePlayerOwned,playerLightMatches);

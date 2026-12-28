@@ -1,3 +1,4 @@
+import {beamInnerAngle} from "./nativeBeamEdges.ts";
 import {movingProjection} from "./lightBeamMotion.ts";
 import {planMovingLightVision,MAX_MOVING_VISION_LIGHTS} from "./nativeMovingLightVision.ts";
 import {planExtendedLightVision} from "./nativeExtendedLightVision.ts";
@@ -27,8 +28,10 @@ export function planLightVision(scene:LightScene,grid:RangeGridInfo,gm:boolean,a
   if(!Number.isFinite(radius)||radius<=0)return [];
   // Attached native sources follow the carrier through the SDK; no repeated
   // shared writes and no independent interpolation across walls.
-  const signature=JSON.stringify(["light-vision",p.signature,radius]);
-  return [{tokenId:p.tokenId??"light:"+p.id,position:p.position,rotation:p.rotation,radius,angle:p.angle,zIndex:p.zIndex,lightType:"PRIMARY" as const,render:"color" as const,...(p.tokenId?{}:{fixed:true as const}),signature}];
+  const original=selected.find(l=>l.id===p.id);
+  const innerAngle=original?.shape==="cone"&&original.projection!=="wall"?beamInnerAngle(p.angle):p.angle;
+  const signature=JSON.stringify(["light-vision",p.signature,radius,innerAngle]);
+  return [{tokenId:p.tokenId??"light:"+p.id,position:p.position,rotation:p.rotation,radius,angle:p.angle,innerAngle,zIndex:p.zIndex,lightType:"PRIMARY" as const,render:"color" as const,...(p.tokenId?{}:{fixed:true as const}),signature}];
  });
  const result=[...standard];
  for(const source of selected.filter(extendedLightVision)){
