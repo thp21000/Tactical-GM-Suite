@@ -6063,7 +6063,23 @@ test("bounded solar compositor uses map depth and transparent probes never sampl
  assert.equal(mapOverlayDepth([4,12,NaN]),13);
  assert.equal(mapOverlayDepth([]),1);
  assert.deepEqual(boundedSolarCompositor("map",13),{layer:"MAP",z:13,probe:false});
+ assert.deepEqual(boundedSolarCompositor("advanced",13),{layer:"MAP",z:13,probe:false});
+ assert.deepEqual(boundedSolarCompositor("colorProbe",13),{layer:"MAP",z:13,probe:true});
  assert.deepEqual(boundedSolarCompositor("mapProbe",13),{layer:"MAP",z:13,probe:true});
  assert.deepEqual(boundedSolarCompositor("drawingProbe",13),{layer:"DRAWING",z:0,probe:true});
  assert.equal(TRANSPARENT_SOLAR_PROBE,"half4 main(float2 coord){return half4(0.0);}");
+});
+
+
+import {compatibleLightShader} from "../src/features/environment/compatibleLightShader.ts";
+test("native compatible light uses an explicit origin and colored emission only",()=>{
+ const sources=resolveLights({v:1,lights:[newLight("compat","Light",{kind:"fixed",x:100,y:100})]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ const shader=compatibleLightShader(withoutLightFx(sources));
+ assert.match(shader,/vec2 coord=localCoord\+solarOrigin/);
+ assert.match(shader,/if\(!\(peak>0\.0001 && peak<=1\.0\)\)return half4\(0\.0\)/);
+ assert.match(shader,/float alpha=min\(0\.42,maximum\*0\.42\)/);
+ assert.match(shader,/return half4\(half3\(color\*alpha\),half\(alpha\)\)/);
+ assert.doesNotMatch(shader,/uniform mat3|uniform shader|scene\.eval|sun_bright|mapPresent|float darkness|fxParticles/);
+ assert.equal(solarCompositorOf("advanced"),"advanced");
+ assert.equal(solarCompositorOf("colorProbe"),"colorProbe");
 });

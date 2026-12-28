@@ -1,0 +1,7 @@
+# Compatible emissive lighting (0.8.00)
+
+User verified both transparent MAP and DRAWING probes work while full MAP lighting still produces black revealed geometry. 0.7.99 deployed successfully (52302383040). The transparent tests narrow the issue to the nontransparent shader/render path; they do not prove which GPU operation causes it.
+
+Default native fog mode (existing local "map" preference) now uses a separate emissive shader on the bounded MAP effect. Explicit world origin instead of automatic model matrix; no ambient darkness, no scene sampling, no extinction/particle kernels, no negative chromatic terms. The existing radial/cone, wall, motion and optical halo field stays, but output is only bounded positive colored premultiplied alpha, with invalid/zero fields transparent. The old full shader is retained as explicit advanced mode; no saved recipes, native fog lights, walls or rules are changed. Other render paths are unchanged. Compatible mode temporarily lacks particle FX and solar tint in native fog scenes; native ambient scheduling/rules remain. A constant colored probe (no uniforms) tests whether nonzero alpha alone triggers the issue. Both transparent probes remain.
+
+CI adds actual CanvasKit pixel readback with real emitter uniforms, plus representative shader compilation. This is not a reproduction of Owlbear's actual GPU compositor. Test compatible lighting first. If still broken, select the constant color probe and compare on a textured map as well as an empty scene.

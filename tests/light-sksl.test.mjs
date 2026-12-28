@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {join,dirname} from "node:path";
-import {lightShader} from "../src/features/environment/lightShader.ts";
+import {lightShader,lightUniformValues} from "../src/features/environment/lightShader.ts";
+import {compatibleLightShader} from "../src/features/environment/compatibleLightShader.ts";
 import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
 import {MAX_LIGHTS,newLight,resolveLights} from "../src/features/environment/lightModel.ts";
 import {GRAPHIC_PRESETS,applyGraphicPreset} from "../src/features/environment/lightGraphicPresets.ts";
@@ -96,4 +97,37 @@ console.log("SkSL raster OK: protected source-over ambient");
 for(const key of ["torch","campfire","searchlight","lighthouse","window"]){
  const effect=ck.RuntimeEffect.Make(protectedLightingShader(emptyZones(),resolve([applyGraphicPreset(base,key,"PF2E","fr")],walls),true));
  assert.ok(effect,"bounded native fog "+key);effect.delete();
+}
+
+
+// Actual pixels with real emitter uniforms (not just ambient-only rendering).
+// Use the runtime effect's reflected uniform order, not declaration guesses.
+const safeLights=withoutLightFx(resolve([{...base,anchor:{kind:"fixed",x:32,y:32},color:"#ffcc66",intensity:100,animation:"steady",bright:1,outer:2}]));
+const safeEffect=ck.RuntimeEffect.Make(compatibleLightShader(safeLights));
+assert.ok(safeEffect,"compatible light shader");
+const values=new Map(lightUniformValues(safeLights).map(u=>[u.name,u.value]));
+values.set("solarOrigin",{x:0,y:0});values.set("time",0);
+const packed=[];
+for(let i=0;i<safeEffect.getUniformCount();i++){
+ const name=safeEffect.getUniformName(i),v=values.get(name);
+ assert.notEqual(v,undefined,"missing shader uniform "+name);
+ packed.push(...(typeof v==="number"?[v]:v.z===undefined?[v.x,v.y]:[v.x,v.y,v.z]));
+}
+assert.equal(packed.length,safeEffect.getUniformFloatCount());
+const safeShader=safeEffect.makeShader(packed),safeSurface=ck.MakeSurface(128,128);
+assert.ok(safeShader&&safeSurface);
+const safeCanvas=safeSurface.getCanvas(),safePaint=new ck.Paint();
+safePaint.setShader(safeShader);safePaint.setBlendMode(ck.BlendMode.SrcOver);
+safeCanvas.clear(ck.Color(80,80,80,1));
+safeCanvas.drawRect(ck.LTRBRect(0,0,128,128),safePaint);safeSurface.flush();
+const readSafe=(x,y)=>[...safeCanvas.readPixels(x,y,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB})];
+const center=readSafe(32,32),outside=readSafe(120,120);
+assert.ok(center[0]>80&&center[0]>center[2],"actual light center is colored, not black");
+assert.ok(outside.slice(0,3).every(n=>Math.abs(n-80)<=2),"outside the light the map is untouched");
+assert.equal(center[3],255);assert.equal(outside[3],255);
+safePaint.delete();safeShader.delete();safeSurface.dispose();safeEffect.delete();
+console.log("SkSL raster OK: compatible light on actual map pixels");
+for(const key of ["searchlight","lighthouse","campfire","window","neon"]){
+ const effect=ck.RuntimeEffect.Make(compatibleLightShader(withoutLightFx(resolve([applyGraphicPreset(base,key,"PF2E","fr")],walls))));
+ assert.ok(effect,"compatible "+key);effect.delete();
 }
