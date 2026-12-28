@@ -5,7 +5,6 @@ import {readPreferences} from "../../core/storage/preferences";
 import {SOLAR_SCENE_KEY,parseSolar} from "../environment/solarModel";
 import {isPaused} from "../environment/environmentSafetyModel";
 import {clockStep,type ClockRate} from "./vendor/calendar/autoClockModel";
-import {advanceStoredCalendar} from "./calendarTimeService";
 type Run={room:string;owner:string;rate:ClockRate;epoch:number;retry?:ReturnType<typeof setTimeout>};
 let initialized=false;
 export function startCalendarAutoClock(){
@@ -22,6 +21,9 @@ export function startCalendarAutoClock(){
   if(!current(run)||await OBR.player.getRole()!=="GM"||!current(run)||await OBR.player.getId()!==run.owner||!current(run)||!await OBR.scene.isReady()||!current(run))return false;
   const meta=await OBR.scene.getMetadata();if(!current(run))return false;
   const solar=parseSolar(meta[SOLAR_SCENE_KEY]);if(isPaused(meta)||solar.mode!=="auto"||solar.owner!==run.owner||solar.clockRate!==run.rate)return false;
+  // Load the advancement engine only for a valid running clock.
+  const {advanceStoredCalendar}=await import("./calendarTimeService");
+  if(!current(run))return false;
   return advanceStoredCalendar(run.room,()=>current(run),()=>minutes,true);
  };
  const runClock=async(run:Run)=>{

@@ -1,14 +1,12 @@
 import OBR,{buildPath,buildImage,Command,type Item} from "@owlbear-rodeo/sdk";
-import {subscribeSceneReady,subscribeSceneItems,subscribeSceneMetadata,subscribePlayerChange,subscribeRoomMetadata} from "../../core/obr/sdkEvents";
-import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
+import {MODULE_IDS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {readTokenPlayerAssignment} from "../../core/tokens/tokenPlayerAssignment";
 import {readEmbeddedStatToken} from "../stats/services/statTokenSceneLinks";
 import {hasActiveVision} from "./visionProfileModel";
-import {validateResponse} from "./detectionTransportService";
 import {DETECTION_TTL_MS,type DetectionContext} from "./detectionTransportModel";
-import {DETECTION_MAP_OWNER,detectionMapOwned,planDetectionMapMarkers,planIdentifiedDetectionMarkers,planDetectionArtMarkers,MAX_DETECTION_MAP_MARKERS,detectionMapHeartbeatKey,detectionMapHeartbeatValid,detectionMapCleanupIds,DETECTION_MAP_HEARTBEAT_MS,DETECTION_MAP_HEARTBEAT_PREFIX} from "./detectionMarkerModel";
+import {DETECTION_MAP_OWNER,detectionMapOwned,planDetectionMapMarkers,planIdentifiedDetectionMarkers,planDetectionArtMarkers,MAX_DETECTION_MAP_MARKERS,detectionMapHeartbeatKey,detectionMapHeartbeatValid,DETECTION_MAP_HEARTBEAT_MS} from "./detectionMarkerModel";
 import type {DetectionBrief} from "./creatureDetectionModel";
 type Commands=Parameters<ReturnType<typeof buildPath>["commands"]>[0];
 const moduleEnabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
@@ -27,6 +25,8 @@ export async function removeDetectionMapSession(room:string,session:string){
  }catch{/* background expiry sweep is the fallback */}
 }
 async function anchor(c:DetectionContext,current:()=>boolean){
+ const {validateResponse}=await import("./detectionTransportService");
+ if(!current())throw Error("markerScope");
  await validateResponse(c,c.gmConnection,current);
  const [items,dpi,self]=await Promise.all([OBR.scene.items.getItems([c.observer]),OBR.scene.grid.getDpi(),OBR.player.getId()]);
  const item=items.find(i=>i.id===c.observer);
@@ -56,42 +56,5 @@ export async function showDetectionMapMarkers(c:DetectionContext,brief:Detection
   return created.length;
  }catch(error){await removeDetectionMapSession(c.room,session);throw error;}
 }
-// Independent background sweeper: local objects are not persisted by the
-// extension. Never touch shared items or any other extension's objects.
-let initialized=false;
-export function setupDetectionMapCleanup(){
- if(initialized||!OBR.isAvailable)return;initialized=true;
- OBR.onReady(()=>{
-  let epoch=0,running=false,dirty=false,force=false,timer:ReturnType<typeof setTimeout>|undefined;
-  const schedule=(all=false)=>{force=force||all;dirty=true;if(!running)void sweep();};
-  const sweep=async()=>{
-   if(running||!dirty)return;running=true;dirty=false;const all=force;force=false;
-   const ticket=epoch,room=OBR.room.id,current=()=>ticket===epoch&&room===OBR.room.id;
-   try{
-    if(!await OBR.scene.isReady()||!current())return;
-    const items=await OBR.scene.local.getItems(detectionMapOwned);
-    if(!current())return;
-    if(timer!==undefined)clearTimeout(timer);timer=undefined;
-    if(!items.length)return;
-    const [role,connection]=await Promise.all([OBR.player.getRole(),OBR.player.getConnectionId()]);
-    if(!current())return;
-    const remove=detectionMapCleanupIds(items,{room,connection,role,enabled:moduleEnabled(),force:all},readHeartbeat(room,connection));
-    if(current()&&remove.length)await OBR.scene.local.deleteItems(remove);
-    if(current()&&items.length>remove.length)timer=setTimeout(()=>schedule(),1000);
-   }catch{if(current())timer=setTimeout(()=>schedule(),1000);}
-   finally{running=false;if(dirty)void sweep();}
-  };
-  const invalidate=()=>{epoch++;schedule(true);};
-  subscribeSceneReady(invalidate);
-  subscribeSceneItems(invalidate);
-  subscribeSceneMetadata(invalidate);
-  subscribeRoomMetadata(invalidate);
-  OBR.scene.grid.onChange(invalidate);
-  let player="",party="";
-  subscribePlayerChange(p=>{const next=JSON.stringify([p.id,p.connectionId,p.role]);if(player&&player!==next)invalidate();player=next;});
-  OBR.party.onChange(players=>{const next=JSON.stringify(players.map(p=>[p.id,p.connectionId,p.role]).sort());if(party&&party!==next)invalidate();party=next;});
-  OBR.scene.local.onChange(items=>{if(items.some(detectionMapOwned))schedule();});
-  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key.startsWith(DETECTION_MAP_HEARTBEAT_PREFIX)&&e.newValue===null)schedule();});
-  schedule(true);
- });
-}
+
+export {setupDetectionMapCleanup} from "./detectionMapCleanup";

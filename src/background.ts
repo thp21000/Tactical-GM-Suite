@@ -1,5 +1,5 @@
 import {setupVisionRosterContextMenu} from "./features/environment/visionRosterContextMenu";
-import {setupDetectionMapCleanup} from "./features/environment/detectionMapService";
+import {setupDetectionMapCleanup} from "./features/environment/detectionMapCleanup";
 import {setupRenderTelemetry} from "./features/environment/renderTelemetry";
 import {setupNativeVisionPilotBackground} from "./features/environment/nativeVisionPilotBackground";
 import {setupVisionPreviewBackground} from "./features/environment/visionPreviewBackground";
