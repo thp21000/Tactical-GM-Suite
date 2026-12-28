@@ -587,12 +587,12 @@ import {lightHandles,editLightHandle} from "../src/features/environment/lightHan
 test("light handles edit physical units, preserve attached anchors and cone relative angle",()=>{
  const source={...newLight("l","L",{kind:"fixed",x:0,y:0}),unit:"feet",bright:20,outer:40,shape:"cone"};
  const s={source,position:{x:0,y:0},rotation:0,grid:{dpi:100,rawScale:"5 ft"}};
- assert.equal(lightHandles(s).length,4);
+ assert.equal(lightHandles(s).length,5);
  assert.equal(editLightHandle(s,"bright",{x:1000,y:0}).bright,40);
  assert.equal(editLightHandle(s,"outer",{x:5,y:0}).outer,20);
  assert.deepEqual(editLightHandle(s,"move",{x:12,y:14}).anchor,{kind:"fixed",x:12,y:14});
  const attached={...s,source:{...source,anchor:{kind:"token",itemId:"t"}},rotation:90};
- assert.equal(lightHandles(attached).length,3);assert.equal(editLightHandle(attached,"move",{x:2,y:4}),null);
+ assert.equal(lightHandles(attached).length,4);assert.equal(editLightHandle(attached,"move",{x:2,y:4}),null);
  assert.equal(editLightHandle(attached,"direction",{x:0,y:100}).direction,90);
  assert.equal(editLightHandle({...s,grid:{dpi:100,rawScale:"unknown"}},"outer",{x:10,y:0}),null);
 });
@@ -5048,7 +5048,7 @@ test("fixed extended vision is opt-in, bounded by nominal geometry and conservat
  }
  const obstacle={a:{x:80,y:-500},b:{x:80,y:500},oneSided:false};
  const restricted=planExtendedLightVision(line,grid,[obstacle],12);
- assert.equal(restricted.length,1);assert.ok(restricted[0].radius<80);
+ assert.equal(restricted.length,2);assert.ok(restricted.every(p=>p.radius===200&&p.position.x<=0));
  assert.deepEqual(planExtendedLightVision(line,grid,null,12),[]);
  assert.deepEqual(planExtendedLightVision({...line,enabled:false},grid,[],12),[]);
  assert.deepEqual(planExtendedLightVision(line,grid,[{a:{x:0,y:-10},b:{x:0,y:10},oneSided:false}],12),[]);
@@ -6292,4 +6292,49 @@ test("soft moving beams keep the same readback fingerprint across validated moti
  const item=p=>({id:"beam",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},position:p.position,rotation:p.rotation,visible:true,lightType:"PRIMARY",zIndex:0,attenuationRadius:p.radius,sourceRadius:0,falloff:p.falloff,innerAngle:p.innerAngle,outerAngle:p.angle,disableAutoZIndex:true});
  assert.deepEqual(nativeVisualFingerprint([item(a)]),nativeVisualFingerprint([item(b)]));
  assert.notDeepEqual(nativeVisualFingerprint([item(a)]),nativeVisualFingerprint([{...item(a),innerAngle:a.angle}]));
+});
+
+
+import {nativeLightGuidePoints,searchSpotGuide,lightDragPoint} from "../src/features/environment/lightHandleModel.ts";
+test("extended light keeps its configured radius near walls and rejects remote origins across them",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("aperture-range","Wall",{kind:"fixed",x:0,y:0});
+ const source={...setLightProjection(base,"wall"),unit:"grid",bright:4,outer:8,length:1,decorative:true,vision:"all"};
+ const wall={a:{x:120,y:-1000},b:{x:120,y:1000},oneSided:false};
+ const plans=planExtendedLightVision(source,grid,[wall],8);
+ assert.equal(plans.length,3);
+ assert.ok(plans.every(p=>p.radius===800&&p.angle===180));
+ const crossing={a:{x:20,y:-1000},b:{x:20,y:1000},oneSided:false};
+ const blocked=planExtendedLightVision(source,grid,[crossing],8);
+ assert.equal(blocked.length,2);
+ assert.ok(blocked.every(p=>p.position.x<=0&&p.radius===800));
+ assert.deepEqual(planExtendedLightVision(source,grid,null,8),[]);
+});
+test("map light handles match real geometry and never jump on grab",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("guides","Light",{kind:"fixed",x:0,y:0});
+ for(const shape of ["circle","cone","line","wall","hearth","windowBeam","searchBeam"]){
+  const source={...setLightProjection(base,shape),unit:"grid",bright:3,outer:6,...(shape==="wall"?{length:2,decorative:true}:{})};
+  const snap={source,position:{x:0,y:0},rotation:0,grid};
+  for(const handle of lightHandles(snap)){
+   const result=editLightHandle(snap,handle.kind,handle.point);
+   assert.ok(result,shape+" "+handle.kind);
+   if(handle.kind==="bright"||handle.kind==="outer")assert.equal(result[handle.kind],source[handle.kind],shape+" "+handle.kind);
+   if(handle.kind==="length"||handle.kind==="lengthStart")assert.ok(Math.abs(result.length-source.length)<=.1);
+  }
+  if(shape==="cone"){
+   const coneHandles=lightHandles(snap),angle=coneHandles.find(h=>h.kind==="angle");
+   assert.equal(editLightHandle(snap,"angle",angle.point).coneAngle,source.coneAngle);
+   const p=coneHandles.find(h=>h.kind==="outer").point;
+   assert.ok(Math.abs(Math.atan2(p.x,-p.y)*180/Math.PI)<=source.coneAngle/2);
+  }
+ }
+ const search={...setLightProjection(base,"searchBeam"),unit:"grid",bright:3,outer:6};
+ const snap={source:search,position:{x:0,y:0},rotation:0,grid};
+ const points=searchSpotGuide(snap);assert.equal(points.length,64);
+ const reach=lightHandles(snap).find(h=>h.kind==="spotReach");
+ const spotRadius=lightHandles(snap).find(h=>h.kind==="spotRadius");
+ assert.equal(editLightHandle(snap,"spotReach",reach.point).beamMotion.reach,search.beamMotion.reach);
+ assert.equal(editLightHandle(snap,"spotRadius",spotRadius.point).beamMotion.spot,search.beamMotion.spot);
+ assert.deepEqual(lightDragPoint({x:30,y:20},{x:32,y:23},{x:32,y:23}),{x:30,y:20});
+ assert.deepEqual(lightDragPoint({x:30,y:20},{x:32,y:23},{x:42,y:13}),{x:40,y:10});
+ assert.ok(nativeLightGuidePoints({x:0,y:0},0,180,800).every(p=>p.y<=1e-8));
 });

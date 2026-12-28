@@ -46,7 +46,7 @@ export function planLightVision(scene:LightScene,grid:RangeGridInfo,gm:boolean,a
 
 // Local diagnostic only: a configured scope is not proof of actual fog coverage.
 export function directVisionSourceId(signature:string):string|null{
- try{const a=JSON.parse(signature);if(!Array.isArray(a))return null;
+ try{let a=JSON.parse(signature);if(Array.isArray(a)&&a[0]==="gm-attached"&&typeof a[1]==="string")a=JSON.parse(a[1]);if(!Array.isArray(a))return null;
   if((a[0]==="extended-light-vision"||a[0]==="moving-light-vision")&&typeof a[1]==="string")return a[1];
   if(a[0]==="light-vision"&&typeof a[1]==="string"){const p=JSON.parse(a[1]);return Array.isArray(p)&&typeof p[0]==="string"?p[0]:null;}
  }catch{/* malformed local signature */}
