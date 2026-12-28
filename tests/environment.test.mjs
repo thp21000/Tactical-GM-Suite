@@ -6047,10 +6047,23 @@ test("native fog solar effect is finite and blank canvas receives no ambient dar
 });
 test("bounded solar readback rejects legacy viewport and moved standalone effects",()=>{
  const bounded={position:{x:-100,y:50},width:200,height:300,map:null};
- const pass={shader:"shader",blend:"SRC_OVER",uniforms:[],z:0,bounded};
- const item={id:"solar",type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true},layer:"DRAWING",visible:true,effectType:"STANDALONE",blendMode:"SRC_OVER",sksl:"shader",uniforms:[],position:bounded.position,width:200,height:300,rotation:0,scale:{x:1,y:1}};
+ const pass={shader:"shader",blend:"SRC_OVER",uniforms:[],z:4,layer:"MAP",bounded};
+ const item={id:"solar",type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true},layer:"MAP",visible:true,effectType:"STANDALONE",blendMode:"SRC_OVER",sksl:"shader",uniforms:[],position:bounded.position,width:200,height:300,rotation:0,scale:{x:1,y:1},zIndex:4,disableAutoZIndex:true};
  assert.ok(solarRenderVerified([item],[pass],true));
- for(const patch of [{effectType:"VIEWPORT"},{width:201},{position:{x:0,y:50}},{rotation:90},{scale:{x:2,y:1}}]){
+ for(const patch of [{effectType:"VIEWPORT"},{width:201},{position:{x:0,y:50}},{rotation:90},{scale:{x:2,y:1}},{layer:"DRAWING"},{zIndex:0},{disableAutoZIndex:false}]){
   assert.equal(solarRenderVerified([{...item,...patch}],[pass],true),false);
  }
+});
+
+
+import {solarCompositorOf,boundedSolarCompositor,mapOverlayDepth,TRANSPARENT_SOLAR_PROBE} from "../src/features/environment/solarCompositorModel.ts";
+test("bounded solar compositor uses map depth and transparent probes never sample or illuminate",()=>{
+ assert.equal(solarCompositorOf(null),"map");
+ assert.equal(solarCompositorOf("invalid"),"map");
+ assert.equal(mapOverlayDepth([4,12,NaN]),13);
+ assert.equal(mapOverlayDepth([]),1);
+ assert.deepEqual(boundedSolarCompositor("map",13),{layer:"MAP",z:13,probe:false});
+ assert.deepEqual(boundedSolarCompositor("mapProbe",13),{layer:"MAP",z:13,probe:true});
+ assert.deepEqual(boundedSolarCompositor("drawingProbe",13),{layer:"DRAWING",z:0,probe:true});
+ assert.equal(TRANSPARENT_SOLAR_PROBE,"half4 main(float2 coord){return half4(0.0);}");
 });

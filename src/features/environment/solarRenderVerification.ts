@@ -1,7 +1,7 @@
 import {ownsRenderItem,type LocalRenderItem} from "./environmentRenderOwnership.ts";
 import type {BoundedSolarPlan} from "./boundedSolarModel.ts";
 export type SolarObserved=LocalRenderItem&{id:string;position?:{x:number;y:number};width?:number;height?:number;rotation?:number;scale?:{x:number;y:number};attachedTo?:string;layer?:string;visible?:boolean;effectType?:string;blendMode?:string;sksl?:string;uniforms?:unknown;zIndex?:number;disableAutoZIndex?:boolean};
-export type SolarExpected={shader:string;blend:string;uniforms:unknown;z:number;bounded?:BoundedSolarPlan};
+export type SolarExpected={shader:string;blend:string;uniforms:unknown;z:number;layer?:string;bounded?:BoundedSolarPlan};
 // Host serialization can reorder uniforms or round floating-point values.
 // Compare semantically, but reject missing, duplicate or nonfinite values.
 function sameValue(a:unknown,b:unknown):boolean{
@@ -22,8 +22,8 @@ export function solarUniformsEqual(a:unknown,b:unknown){
 }
 export function solarRenderMatches(item:SolarObserved,pass:SolarExpected,protectedMode:boolean,checkUniforms=true){
  const b=pass.bounded;
- const geometry=b?item.effectType==="STANDALONE"&&item.position?.x===b.position.x&&item.position?.y===b.position.y&&item.width===b.width&&item.height===b.height&&item.rotation===0&&item.scale?.x===1&&item.scale?.y===1&&item.attachedTo===undefined:item.effectType==="VIEWPORT"&&(!protectedMode||item.zIndex===pass.z&&item.disableAutoZIndex===true);
- return ownsRenderItem(item,"localSolar")&&item.sksl===pass.shader&&item.layer===(protectedMode?"DRAWING":"POST_PROCESS")&&item.visible===true&&geometry&&item.blendMode===pass.blend&&(!checkUniforms||solarUniformsEqual(item.uniforms,pass.uniforms));
+ const geometry=b?item.effectType==="STANDALONE"&&item.position?.x===b.position.x&&item.position?.y===b.position.y&&item.width===b.width&&item.height===b.height&&item.rotation===0&&item.scale?.x===1&&item.scale?.y===1&&item.attachedTo===undefined&&item.zIndex===pass.z&&item.disableAutoZIndex===true:item.effectType==="VIEWPORT"&&(!protectedMode||item.zIndex===pass.z&&item.disableAutoZIndex===true);
+ return ownsRenderItem(item,"localSolar")&&item.sksl===pass.shader&&item.layer===(pass.layer??(protectedMode?"DRAWING":"POST_PROCESS"))&&item.visible===true&&geometry&&item.blendMode===pass.blend&&(!checkUniforms||solarUniformsEqual(item.uniforms,pass.uniforms));
 }
 export function solarRenderVerified(items:readonly SolarObserved[],passes:readonly SolarExpected[],protectedMode:boolean){
  const owned=items.filter(i=>ownsRenderItem(i,"localSolar"));

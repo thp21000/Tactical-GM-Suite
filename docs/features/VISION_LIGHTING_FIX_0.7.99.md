@@ -1,0 +1,9 @@
+# Native fog compositor isolation (0.7.99)
+
+0.7.98 build and deploy passed (52300153887). User reports black revealed geometry persists. Prior changes to cone math, blend mode and bounded geometry did not solve it. The user had isolated the solar channel. We cannot reproduce the actual Owlbear compositor locally.
+
+Change the bounded native-vision solar effect to MAP, with explicit depth immediately above the highest visible map, instead of DRAWING. Keep the existing source-over shader, world bounds and scene fog rules. The lower layer avoids the original drawing-layer combination and keeps grid and tokens above the effect. Do not edit maps or fog. Track map z-index changes and verify layer/depth in readback. Other scenes retain their previous rendering.
+
+Two local diagnostics replace the same bounded effect with a constant transparent shader, no uniforms: MAP probe and DRAWING probe. They preserve native light geometry, the same effect extent and blend. If the black cutout persists even in a transparent probe, this isolates a host interaction with the effect object/layer; if only full lighting fails, focus on shader/opacity. No assumption that the MAP layer fixes the host. The per-device solar channel can still be disabled independently, retaining real vision and other channels. For a useful live test, use a map with visible detail and compare the same source with all modes. The full MAP mode may render differently (e.g. grid stays unshaded). Tests verify policy and expected readback; actual host rendering needs the user's confirmation.
+
+SDK: https://docs.owlbear.rodeo/extensions/reference/items/item/ and https://docs.owlbear.rodeo/extensions/reference/effects/ .
