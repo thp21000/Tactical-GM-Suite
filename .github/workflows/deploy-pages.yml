@@ -76,8 +76,8 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Build report unit tests
-        run: node --test tests/build-size.test.mjs
+      - name: Build report and locale unit tests
+        run: node --experimental-strip-types --test tests/build-size.test.mjs tests/locale-pack.test.mjs
 
       - name: Measure generated JavaScript and CSS
         run: node scripts/audit-build-size.mjs dist "$RUNNER_TEMP/tgm-build-size.json"

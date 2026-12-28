@@ -1736,6 +1736,8 @@ test("build size report measures actual emitted files and excludes other assets"
  const root=mkdtempSync(join(tmpdir(),"tgm-size-"));
  try{mkdirSync(join(root,"assets"));const js="x".repeat(500001),css="a{color:red}";
  writeFileSync(join(root,"assets","a.js"),js);writeFileSync(join(root,"assets","a.css"),css);writeFileSync(join(root,"asset.png"),"ignored");
+ mkdirSync(join(root,".vite"));
+ writeFileSync(join(root,".vite","manifest.json"),JSON.stringify({"index.html":{file:"assets/a.js",isEntry:true,css:["assets/a.css"]}}));
  const report=auditBuildSize(root);
  assert.equal(report.javascript.bytes,Buffer.byteLength(js));assert.equal(report.javascript.gzipBytes,gzipSync(js).length);assert.equal(report.css.count,1);assert.equal(report.largeChunks.length,1);assert.equal(report.files.length,2);
  }finally{rmSync(root,{recursive:true,force:true});}
