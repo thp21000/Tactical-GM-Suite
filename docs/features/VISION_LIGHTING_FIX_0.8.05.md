@@ -1,0 +1,3 @@
+# Deployment repair (0.8.05)
+
+GitHub Actions run 52330579554 failed TypeScript checking in solarRenderer.ts with TS2345: string is not assignable to Layer. The new mixed pass array widened its fallback layer property to string. Explicitly type the render plan array, retaining the exact supported layer literals, SDK Uniform array and optional bounded geometry. This is a type-only repair; no change to rendering, visibility, tests, or the performance budget. All steps preceding typecheck in the failed run succeeded. New CI and deployment must still be verified, and the independent ambient/light passes still need live Owlbear validation.
