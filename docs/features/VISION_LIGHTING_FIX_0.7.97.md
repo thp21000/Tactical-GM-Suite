@@ -1,0 +1,9 @@
+# Native fog: bounded solar rendering (0.7.97)
+
+0.7.96 compiled and deployed successfully (52297072019). User isolated the bug to the solar/lighting channel, not the native vision engine. The previous changes to blending were insufficient. The exact host GPU interaction is still unknown.
+
+For scenes with native player vision configured, replace the solar VIEWPORT effect with a single bounded STANDALONE effect on DRAWING. Use SDK getItemBounds for visible MAP images (cached by map identity and pose), expand to include all resolved light envelopes, and transform local coordinates to world space with the documented model uniform. Ambient darkness applies only inside the combined visible map bounds; on an empty scene the pass draws light glows only. The finite area is limited to 32768 world pixels per dimension; an oversized or empty surface is skipped, never replaced by a fullscreen shader. Other fog-compatible and non-fog rendering retain their previous path. No fog modification, no scene sampling, no permissions/range/collision change. The existing per-device isolation checkboxes remain unchanged; enable solar to test the new path.
+
+Readback verifies the standalone position, dimensions, unit transform, shader and uniforms, and removes obsolete viewport effects. Tests cover empty map, finite geometry, oversized regions, obsolete items and shader compilation with representative presets. Real Owlbear coordinate and compositor behavior still needs validation. Combined map bounds are axis-aligned and can include gaps between maps. This is a new bounded rendering approach, not a confirmed live fix.
+
+SDK references: https://docs.owlbear.rodeo/extensions/reference/effects/ and https://docs.owlbear.rodeo/extensions/apis/scene/items/ .

@@ -92,3 +92,8 @@ assert.ok(night[0]>0&&night[0]<dim[0]&&dim[0]<day[0],"dark overlay cannot turn t
 assert.ok([day,dim,night].every(p=>p[3]===255),"opaque map remains opaque");
 paint.delete();surface.dispose();ambientEffect.delete();
 console.log("SkSL raster OK: protected source-over ambient");
+
+for(const key of ["torch","campfire","searchlight","lighthouse","window"]){
+ const effect=ck.RuntimeEffect.Make(protectedLightingShader(emptyZones(),resolve([applyGraphicPreset(base,key,"PF2E","fr")],walls),true));
+ assert.ok(effect,"bounded native fog "+key);effect.delete();
+}

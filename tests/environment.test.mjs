@@ -6023,3 +6023,34 @@ test("fog-protected lighting cannot subtract ordinary chromatic illumination",()
  assert.doesNotMatch(shader,/modulation\*alpha|change\/max\(alpha/);
  assert.doesNotMatch(shader,/uniform shader|scene\.eval/);
 });
+
+
+import {planBoundedSolar,boundedSolarUniforms} from "../src/features/environment/boundedSolarModel.ts";
+test("native fog solar effect is finite and blank canvas receives no ambient darkening",()=>{
+ const grid={dpi:100,rawScale:"5 ft"};
+ const lights=resolveLights({v:1,lights:[newLight("bounded","Light",{kind:"fixed",x:1000,y:-100})]},[],grid,[]).sources;
+ assert.equal(planBoundedSolar(null,[]),null);
+ const blank=planBoundedSolar(null,lights);
+ assert.ok(blank.width>0&&blank.height>0);
+ assert.equal(blank.map,null);
+ assert.equal(boundedSolarUniforms(blank)[0].value,0);
+ const map={min:{x:-200,y:-300},max:{x:2000,y:1000}};
+ const plan=planBoundedSolar(map,lights);
+ assert.deepEqual(plan.map,map);
+ assert.ok(plan.position.x<=map.min.x&&plan.position.y<=map.min.y);
+ assert.ok(plan.position.x+plan.width>=map.max.x&&plan.position.y+plan.height>=map.max.y);
+ assert.equal(planBoundedSolar({min:{x:0,y:0},max:{x:40000,y:40000}},[]),null);
+ const shader=protectedLightingShader(emptyZones(),lights,true);
+ assert.match(shader,/vec2 coord=\(vec3\(localCoord,1\.0\)\*model\)\.xy/);
+ assert.match(shader,/darkness\*=onMap/);
+ assert.doesNotMatch(shader,/uniform shader|scene\.eval/);
+});
+test("bounded solar readback rejects legacy viewport and moved standalone effects",()=>{
+ const bounded={position:{x:-100,y:50},width:200,height:300,map:null};
+ const pass={shader:"shader",blend:"SRC_OVER",uniforms:[],z:0,bounded};
+ const item={id:"solar",type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true},layer:"DRAWING",visible:true,effectType:"STANDALONE",blendMode:"SRC_OVER",sksl:"shader",uniforms:[],position:bounded.position,width:200,height:300,rotation:0,scale:{x:1,y:1}};
+ assert.ok(solarRenderVerified([item],[pass],true));
+ for(const patch of [{effectType:"VIEWPORT"},{width:201},{position:{x:0,y:50}},{rotation:90},{scale:{x:2,y:1}}]){
+  assert.equal(solarRenderVerified([{...item,...patch}],[pass],true),false);
+ }
+});

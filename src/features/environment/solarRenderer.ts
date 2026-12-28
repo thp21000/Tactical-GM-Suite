@@ -1,3 +1,4 @@
+import {boundedSolarUniforms,type BoundedSolarPlan} from "./boundedSolarModel";
 import type {HeatPlan} from "./heatWeatherModel";
 import {renderTelemetry} from "./renderTelemetry";
 import {solarRenderMatches,solarRenderVerified,solarUniformsEqual} from "./solarRenderVerification";
@@ -64,19 +65,19 @@ ${overrides}
  return half4(half3(clamp(graded,0.0,1.0))*base.a,base.a);
 }`;
 }
-export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,lights:ResolvedLight[],enabled:boolean,current:()=>boolean,protectedMode=false,colorGrade?:ColorGrade,heat?:HeatPlan|null){
+export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,lights:ResolvedLight[],enabled:boolean,current:()=>boolean,protectedMode=false,colorGrade?:ColorGrade,heat?:HeatPlan|null,bounded?:BoundedSolarPlan|null){
  renderTelemetry.increment("solar","reconciles");
  if(!current())return;
  const color=activeColorGrade(colorGrade,protectedMode);
  // The protected path can never sample a displaced pixel or restore fog.
  const activeHeat=protectedMode?null:heat;
- const active=enabled&&(!!activeHeat||colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
+ const active=enabled&&bounded!==null&&(!!activeHeat||colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
  if(!active)clearSolarRenderCache();
- const shaderKey=active?JSON.stringify([protectedMode,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode),activeHeat?.key??null]):"";
+ const shaderKey=active?JSON.stringify([protectedMode,!!bounded,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode),activeHeat?.key??null]):"";
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
  const g=grade??neutralSolarGrade(),lightUniforms=lightUniformValues(lights);
- const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniforms,...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode),...(activeHeat?.uniforms??[])];
- const passes=active?[{shader:shaderMemo("base:"+shaderKey,()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color,activeHeat)),blend:"SRC_OVER" as const,uniforms,z:0}]:[];
+ const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniforms,...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode),...(activeHeat?.uniforms??[]),...(bounded?boundedSolarUniforms(bounded):[])];
+ const passes=active?[{shader:shaderMemo("base:"+shaderKey,()=>protectedMode?protectedLightingShader(zones,lights,!!bounded):zoneSolarShader(zones,lights,!!color,activeHeat)),blend:"SRC_OVER" as const,uniforms,z:0,bounded:bounded??undefined}]:[];
  renderTelemetry.increment("solar","reads");
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
  const kept=new Set<string>(),updates=new Map<string,Uniform[]>(),add=[];
@@ -85,8 +86,9 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
   if(existing&&isEffect(existing)){
    kept.add(existing.id);if(!solarUniformsEqual(existing.uniforms,pass.uniforms))updates.set(existing.id,pass.uniforms);
   }else{
-   const builder=buildEffect().effectType("VIEWPORT").sksl(pass.shader).position({x:0,y:0}).uniforms(pass.uniforms).layer(layer).blendMode(pass.blend).locked(true).disableHit(true).metadata({[OWNER]:true});
-   if(protectedMode)builder.disableAutoZIndex(true).zIndex(pass.z);
+   const builder=buildEffect().effectType(pass.bounded?"STANDALONE":"VIEWPORT").sksl(pass.shader).position(pass.bounded?.position??{x:0,y:0}).uniforms(pass.uniforms).layer(layer).blendMode(pass.blend).locked(true).disableHit(true).metadata({[OWNER]:true});
+   if(pass.bounded)builder.width(pass.bounded.width).height(pass.bounded.height);
+   else if(protectedMode)builder.disableAutoZIndex(true).zIndex(pass.z);
    add.push(builder.build());
   }
  }
