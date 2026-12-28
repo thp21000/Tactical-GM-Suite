@@ -6001,3 +6001,22 @@ test("render memo releases all retained entries on explicit clear",()=>{
  assert.notEqual(memo("a",build),a);assert.notEqual(memo("b",build),b);
  assert.equal(builds,4);
 });
+
+
+test("narrow visual beam retains its lit core inside the native conservative cone",()=>{
+ for(const angle of [5,10,18,25,30,60,90,180]){
+  const half=angle*Math.PI/360,cutoff=Math.cos(half);
+  assert.equal(coneFalloff(cutoff,cutoff),0);
+  assert.equal(coneFalloff(Math.cos(half*1.01),cutoff),0);
+  assert.ok(coneFalloff(Math.cos(half*.8),cutoff)>.999, String(angle));
+  assert.equal(coneFalloff(1,cutoff),1);
+ }
+ assert.equal(coneFalloff(0,-2),1);
+});
+test("fog-protected lighting cannot subtract ordinary chromatic illumination",()=>{
+ const shader=protectedLightingShader(emptyZones(),[]);
+ assert.match(shader,/float illuminated=clamp\(brightness\+\(1\.0-brightness\)\*peak,0\.0,1\.0\)/);
+ assert.match(shader,/float absorption=clamp\(fxExtinction,0\.0,1\.0\)\*0\.42/);
+ assert.match(shader,/vec3\(illuminated\)\+max\(delta,vec3\(-absorption\)\)/);
+ assert.doesNotMatch(shader,/uniform shader|scene\.eval/);
+});

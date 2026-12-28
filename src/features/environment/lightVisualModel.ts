@@ -13,7 +13,9 @@ export function lightFalloff(distance:number,bright:number,outer:number,diffusio
 }
 export function coneFalloff(cosine:number,cutoff:number){
  if(cutoff<=-1.5)return 1;
- return smooth(cutoff,Math.min(1,cutoff+.12),cosine);
+ // Feather only the outer quarter of the cosine interval for narrow beams.
+ // A fixed .12 ramp swallowed almost the entire searchlight cone.
+ return smooth(cutoff,cutoff+Math.min(.12,(1-cutoff)*.25),cosine);
 }
 export const LIGHT_FALLOFF_SHADER=`
 float lightFalloff(float d,float bright,float outer,float diffusion){
@@ -25,7 +27,7 @@ float lightFalloff(float d,float bright,float outer,float diffusion){
 }
 float coneFalloff(float cosine,float cutoff){
  if(cutoff<=-1.5)return 1.0;
- return smoothstep(cutoff,min(1.0,cutoff+0.12),cosine);
+ return smoothstep(cutoff,cutoff+min(0.12,(1.0-cutoff)*0.25),cosine);
 }
 `;
 

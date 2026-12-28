@@ -23,9 +23,11 @@ ${overrides}
  brightness+=sun_bright*max(0.0,1.0-total);
  ${lightEnergy(lights)}
  ${LIGHT_RESPONSE_SHADER}
- vec3 response=clamp(vec3(brightness+(1.0-brightness)*peak)+delta,0.0,1.30);
- // No particle may erase the ambient illumination. In daylight the
- // underlying map remains legible even with multiple absorptive effects.
+ // Ordinary chromatic light must not subtract its own illumination.
+ // Only intentional particle extinction may darken the illuminated baseline.
+ float illuminated=clamp(brightness+(1.0-brightness)*peak,0.0,1.0);
+ float absorption=clamp(fxExtinction,0.0,1.0)*0.42;
+ vec3 response=clamp(vec3(illuminated)+max(delta,vec3(-absorption)),0.0,1.30);
  response=max(response,vec3(clamp(brightness,0.0,1.0)*0.65));
  // HARD_LIGHT with a neutral 0.5 source is identity. Encode only the
  // departure from identity, so unlit daylight is fully transparent.
