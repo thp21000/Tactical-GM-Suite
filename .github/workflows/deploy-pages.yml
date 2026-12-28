@@ -77,7 +77,7 @@ jobs:
         run: npm run build
 
       - name: Build report and locale unit tests
-        run: node --experimental-strip-types --test tests/build-size.test.mjs tests/locale-pack.test.mjs tests/bundle-attribution.test.mjs tests/preferences-cache.test.mjs tests/background-deferred.test.mjs tests/sdk-fanout.test.mjs
+        run: node --experimental-strip-types --test tests/build-size.test.mjs tests/locale-pack.test.mjs tests/bundle-attribution.test.mjs tests/preferences-cache.test.mjs tests/background-deferred.test.mjs tests/sdk-fanout.test.mjs tests/memory-optimization.test.mjs
 
       - name: Measure generated JavaScript and CSS
         run: node scripts/audit-build-size.mjs dist "$RUNNER_TEMP/tgm-build-size.json"
