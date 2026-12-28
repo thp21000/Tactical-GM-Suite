@@ -1,0 +1,9 @@
+# Protected lighting compositing (0.7.95)
+
+User confirmed the apparent inverted fog persists after 0.7.94 but disappears when local graphical quality is Off, with native Vision still enabled. 0.7.94 CI and deployment passed (52293625819). This isolates the problem to the optional visual rendering path; it does not identify a particular GPU/host operation conclusively.
+
+Replace the protected DRAWING viewport pass's destination-dependent HARD_LIGHT mode with SRC_OVER (supported by the Owlbear SDK effect API). The shader now emits explicit premultiplied alpha: the darkness is one minus bounded transmission, and positive radiance contributes a bounded colored glow. Ordinary illumination reduces the darkness term; extinction is restricted to the existing particle term. Maximum darkness opacity is 82%, glow opacity at most 30%, and every channel is at most alpha. Neutral daylight has zero output. No scene sampling, no mask inversion, no changes to native fog, roles, walls, range or light geometry. Unprotected POST_PROCESS rendering is unchanged. Existing effect reconciliation replaces a stale HARD_LIGHT effect rather than leaving a second layer.
+
+The new protected blend deliberately prioritizes predictable compositing and retains some background texture even at full darkness. It will look somewhat different from the former HARD_LIGHT mode, particularly colored glows in fog-protected scenes. The graphical quality setting and saved effects remain enabled. Unit tests check shader invariants and reject old blend modes during readback. The CanvasKit raster test exercises ambient day/dim/night on an opaque test surface, separately from the Owlbear GPU fog compositor. Live verification is still required: reload, restore prior local graphical quality, check the same searchlight plus ordinary circular and directional sources and a populated map in both GM/player views.
+
+SDK reference: https://docs.owlbear.rodeo/extensions/reference/items/effect/ .

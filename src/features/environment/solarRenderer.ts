@@ -76,7 +76,7 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  const layer=protectedMode?"DRAWING":"POST_PROCESS";
  const g=grade??neutralSolarGrade(),lightUniforms=lightUniformValues(lights);
  const uniforms:Uniform[]=[{name:"sun_bright",value:g.brightness},...(protectedMode?[]:[{name:"sun_tint",value:{x:g.tint[0],y:g.tint[1],z:g.tint[2]}},{name:"sun_sat",value:g.saturation}]),...lightUniforms,...(color?colorGradeUniforms(color):[]),...zoneColorUniforms(zones,protectedMode),...(activeHeat?.uniforms??[])];
- const passes=active?[{shader:shaderMemo("base:"+shaderKey,()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color,activeHeat)),blend:protectedMode?"HARD_LIGHT" as const:"SRC_OVER" as const,uniforms,z:0}]:[];
+ const passes=active?[{shader:shaderMemo("base:"+shaderKey,()=>protectedMode?protectedLightingShader(zones,lights):zoneSolarShader(zones,lights,!!color,activeHeat)),blend:"SRC_OVER" as const,uniforms,z:0}]:[];
  renderTelemetry.increment("solar","reads");
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
  const kept=new Set<string>(),updates=new Map<string,Uniform[]>(),add=[];

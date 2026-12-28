@@ -64,3 +64,31 @@ compile("sixteen separated lights",Array.from({length:MAX_LIGHTS},(_,i)=>applyGr
 const denseFxWalls=Array.from({length:24},(_,i)=>({a:{x:140+i*2,y:70},b:{x:140+i*2,y:110},oneSided:i%2===0}));
 compile("particle wall collision dense budget",[{...applyGraphicPreset(base,"campfire","PF2E","fr"),walls:true}],denseFxWalls);
 compile("particle wall collision mixed sources",["torch","campfire","window","neon","alienSpore","lighthouse"].map((key,i)=>({...applyGraphicPreset({...base,id:"collision"+i},key,"PF2E","fr"),walls:true})),walls);
+
+
+// Evaluate the actual protected shader on a known map pixel, not just
+// compile it. No light sources means only the ambient scalar is required.
+const ambientEffect=ck.RuntimeEffect.Make(protectedLightingShader(emptyZones(),[]));
+assert.ok(ambientEffect,"ambient protected shader");
+const surface=ck.MakeSurface(4,4);
+assert.ok(surface,"raster surface");
+const canvas=surface.getCanvas(),paint=new ck.Paint();
+paint.setBlendMode(ck.BlendMode.SrcOver);
+const renderAmbient=brightness=>{
+ const ambientShader=ambientEffect.makeShader([brightness]);
+ assert.ok(ambientShader,"ambient shader");
+ canvas.clear(ck.Color(200,150,100,1));
+ paint.setShader(ambientShader);
+ canvas.drawRect(ck.LTRBRect(0,0,4,4),paint);
+ surface.flush();
+ const pixel=canvas.readPixels(1,1,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB});
+ paint.setShader(null);ambientShader.delete();
+ assert.ok(pixel,"raster readback");
+ return [...pixel.slice(0,4)];
+};
+const day=renderAmbient(1),dim=renderAmbient(.5),night=renderAmbient(0);
+assert.ok(Math.abs(day[0]-200)<=2&&Math.abs(day[1]-150)<=2&&Math.abs(day[2]-100)<=2,"neutral daylight preserves the map");
+assert.ok(night[0]>0&&night[0]<dim[0]&&dim[0]<day[0],"dark overlay cannot turn the revealed map into an opaque black cutout");
+assert.ok([day,dim,night].every(p=>p[3]===255),"opaque map remains opaque");
+paint.delete();surface.dispose();ambientEffect.delete();
+console.log("SkSL raster OK: protected source-over ambient");

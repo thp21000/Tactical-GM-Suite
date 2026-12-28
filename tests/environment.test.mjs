@@ -247,7 +247,7 @@ test("protected lighting draws a bounded colored overlay, never samples scene pi
  const lights=resolveLights(appendLight(emptyLights(),newLight("a","Torch",{kind:"fixed",x:0,y:0})),[],{dpi:100,rawScale:"5 ft"},[]).sources;
  const shader=protectedLightingShader(zones,lights);
  assert.doesNotMatch(shader,/uniform shader|scene\.eval/);
- assert.match(shader,/return half4\(half3\(modulation\*alpha\),half\(alpha\)\)/);
+ assert.match(shader,/return half4\(half3\(glow\),half\(alpha\)\)/);
  assert.match(shader,/peak=max\(peak,e0\)/);
  assert.match(shader,/brightness \+= 0\.32/);
 });
@@ -4650,7 +4650,7 @@ test("protected glow is colored, premultiplied and never samples scene pixels",(
  const shader=protectedLightingShader(emptyZones(),frame.sources);
  assert.match(shader,/emission0=clamp\(lc0\.rgb\*e0/);
  assert.match(shader,/brightness\+\(1\.0-brightness\)\*peak/);
- assert.match(shader,/half3\(modulation\*alpha\)/);
+ assert.match(shader,/half3\(glow\)/);
  assert.doesNotMatch(shader,/scene\.eval|uniform shader/);
 });
 
@@ -5439,7 +5439,7 @@ test("stacked FX specialize actual kernels and keep daylight brightness bounded"
  assert.match(shader.functions,/j<4;j\+\+/);
  assert.doesNotMatch(shader.functions,/if\(kind==0\.0\|\|kind==1\.0\|\|kind==4\.0/);
  assert.notEqual(lightGeometryKey(lights),lightGeometryKey(lights.map(l=>({...l,fx:{...l.fx,kind:"sparks"}}))));
- assert.match(protectedLightingShader(emptyZones(),lights),/response=max\(response,vec3\(clamp\(brightness,0\.0,1\.0\)\*0\.65\)\)/);
+ assert.match(protectedLightingShader(emptyZones(),lights),/max\(illuminated-absorption,brightness\*0\.65\)/);
  assert.doesNotMatch(protectedLightingShader(emptyZones(),lights),/scene\.eval|uniform shader/);
 });
 
@@ -5664,8 +5664,8 @@ test("native verification rejects lights on the wrong layer and notices changed 
  assert.deepEqual(nativeVisualFingerprint([source,wall]),nativeVisualFingerprint([wall,source]));
 });
 test("solar readback validates complete effect and ignores foreign effects",()=>{
- const uniforms=[{name:"sun_bright",value:.6},{name:"lp0",value:{x:100,y:50,z:30}}],pass={shader:"half4 main(float2 p){return half4(1);}",blend:"HARD_LIGHT",uniforms,z:0};
- const item={id:"solar-audit",type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true},layer:"DRAWING",visible:true,effectType:"VIEWPORT",blendMode:"HARD_LIGHT",sksl:pass.shader,uniforms,zIndex:0,disableAutoZIndex:true};
+ const uniforms=[{name:"sun_bright",value:.6},{name:"lp0",value:{x:100,y:50,z:30}}],pass={shader:"half4 main(float2 p){return half4(1);}",blend:"SRC_OVER",uniforms,z:0};
+ const item={id:"solar-audit",type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true},layer:"DRAWING",visible:true,effectType:"VIEWPORT",blendMode:"SRC_OVER",sksl:pass.shader,uniforms,zIndex:0,disableAutoZIndex:true};
  const foreign={...item,id:"foreign-audit",metadata:{}};
  assert.ok(solarRenderMatches(item,pass,true));
  assert.ok(solarRenderVerified([item,foreign],[pass],true));
@@ -5678,7 +5678,7 @@ test("solar readback validates complete effect and ignores foreign effects",()=>
  assert.equal(solarUniformsEqual([{name:"a",value:NaN}],[{name:"a",value:NaN}]),false);
  assert.equal(solarUniformsEqual([{name:"a",value:1},{name:"a",value:1}],[{name:"a",value:1},{name:"b",value:1}]),false);
  const key=solarRenderFingerprint([item]);
- for(const patch of [{layer:"POST_PROCESS"},{blendMode:"SRC_OVER"},{visible:false},{sksl:"invalid"},{uniforms:[]},{effectType:"ATTACHMENT"},{disableAutoZIndex:false}]){
+ for(const patch of [{layer:"POST_PROCESS"},{blendMode:"HARD_LIGHT"},{visible:false},{sksl:"invalid"},{uniforms:[]},{effectType:"ATTACHMENT"},{disableAutoZIndex:false}]){
   const altered={...item,...patch};
   assert.equal(solarRenderVerified([altered],[pass],true),false);
   assert.notEqual(solarRenderFingerprint([altered]),key);
@@ -6017,6 +6017,9 @@ test("fog-protected lighting cannot subtract ordinary chromatic illumination",()
  const shader=protectedLightingShader(emptyZones(),[]);
  assert.match(shader,/float illuminated=clamp\(brightness\+\(1\.0-brightness\)\*peak,0\.0,1\.0\)/);
  assert.match(shader,/float absorption=clamp\(fxExtinction,0\.0,1\.0\)\*0\.42/);
- assert.match(shader,/vec3\(illuminated\)\+max\(delta,vec3\(-absorption\)\)/);
+ assert.match(shader,/float transmission=clamp\(max\(illuminated-absorption,brightness\*0\.65\),0\.18,1\.0\)/);
+ assert.match(shader,/vec3 glow=clamp\(max\(delta,vec3\(0\.0\)\),0\.0,0\.30\)/);
+ assert.match(shader,/float alpha=max\(darkness,glowAlpha\)/);
+ assert.doesNotMatch(shader,/modulation\*alpha|change\/max\(alpha/);
  assert.doesNotMatch(shader,/uniform shader|scene\.eval/);
 });
