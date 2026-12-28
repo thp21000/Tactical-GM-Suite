@@ -6085,35 +6085,43 @@ test("native compatible light uses an explicit origin and colored emission only"
 });
 
 
-import {compatibleAmbientUniforms} from "../src/features/environment/compatibleLightShader.ts";
-test("native advanced mode extends the compatible shader without the legacy dark mask",()=>{
- const sources=resolveLights({v:1,lights:[newLight("compat-fx","Light",{kind:"fixed",x:100,y:100})]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
- const particles=compatibleLightShader(sources,true,false);
- const advanced=compatibleLightShader(sources,true,true);
- assert.match(particles,/emitted\+0\.62\*fxRadiance/);
- assert.doesNotMatch(particles,/ambientColor|uniform mat3|uniform shader|scene\.eval|float darkness/);
- assert.match(advanced,/vec2 coord=localCoord\+solarOrigin/);
- assert.match(advanced,/vec4 result=glow\+sky\*\(1\.0-glow\.a\)/);
- assert.match(advanced,/clamp\(ambientColor\.a,0\.0,0\.28\)/);
- assert.doesNotMatch(advanced,/uniform mat3|uniform shader|scene\.eval|float darkness|sun_bright/);
- const plan={position:{x:0,y:0},width:200,height:200,map:{min:{x:0,y:0},max:{x:200,y:200}}};
+import {nativeSolarPasses,nativeAmbientColor,NATIVE_AMBIENT_SHADER} from "../src/features/environment/nativeSolarPasses.ts";
+test("native ambient and advanced modes keep the exact verified light pass",()=>{
+ const source={...newLight("compat-fx","Light",{kind:"fixed",x:100,y:100}),fx:{kind:"embers",enabled:true}};
+ const sources=resolveLights({v:1,lights:[source]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ const plan={position:{x:-100,y:-100},width:1000,height:1000,map:{min:{x:0,y:0},max:{x:200,y:200}}};
  const day={brightness:1,tint:[1,1,1],saturation:1,phase:"day",moon:0};
  const night={...day,brightness:0,tint:[.7,.8,1],phase:"night"};
- assert.equal(compatibleAmbientUniforms(plan,day)[0].value.w,0);
- const tint=compatibleAmbientUniforms(plan,night)[0].value;
- assert.equal(tint.w,.28);
- assert.ok(tint.x>=.1&&tint.z>tint.x);
- assert.equal(compatibleAmbientUniforms({...plan,map:null},night)[0].value.w,0);
- assert.equal(compatibleAmbientUniforms(plan,null)[0].value.w,0);
- assert.equal(solarCompositorOf("particles"),"particles");
+ const plain=nativeSolarPasses(plan,sources,day,"map",4);
+ const particles=nativeSolarPasses(plan,sources,day,"particles",4);
+ assert.deepEqual(nativeSolarPasses(plan,sources,day,"ambient",4),plain);
+ assert.deepEqual(nativeSolarPasses(plan,sources,day,"advanced",4),particles);
+ for(const [mode,expected] of [["ambient",plain[0]],["advanced",particles[0]]]){
+  const passes=nativeSolarPasses(plan,sources,night,mode,4);
+  assert.equal(passes.length,2);
+  assert.equal(passes[0].shader,NATIVE_AMBIENT_SHADER);
+  assert.deepEqual(passes[0].bounded.position,{x:0,y:0});
+  assert.equal(passes[0].bounded.width,200);
+  assert.equal(passes[0].z,4);
+  assert.deepEqual(passes[1],{...expected,z:5});
+  const items=passes.map((pass,i)=>({id:String(i),type:"EFFECT",metadata:{[ENVIRONMENT_PREFIX+"localSolar"]:true},layer:pass.layer,visible:true,effectType:"STANDALONE",blendMode:pass.blend,sksl:pass.shader,uniforms:pass.uniforms,position:pass.bounded.position,width:pass.bounded.width,height:pass.bounded.height,rotation:0,scale:{x:1,y:1},zIndex:pass.z,disableAutoZIndex:true}));
+  assert.ok(solarRenderVerified(items,passes,true));
+  assert.equal(solarRenderVerified(items.slice(1),passes,true),false);
+ }
+ assert.equal(nativeAmbientColor(day).alpha,0);
+ assert.equal(nativeAmbientColor(night).alpha,.28);
+ assert.ok(nativeAmbientColor(night).rgb.z>nativeAmbientColor(night).rgb.x);
+ assert.equal(nativeSolarPasses({...plan,map:null},sources,night,"advanced",4).length,1);
+ assert.equal(nativeSolarPasses(plan,[],night,"advanced",4).length,1);
+ assert.deepEqual(nativeSolarPasses(plan,[],day,"advanced",4),[]);
+ assert.doesNotMatch(NATIVE_AMBIENT_SHADER,/uniform vec4|uniform mat3|uniform shader|scene\.eval|lightEnergy/);
 });
-
 
 test("native fog particles use the lightweight emissive kernel and retain hard source masks",()=>{
  const source={...newLight("native-fx","Light",{kind:"fixed",x:100,y:100}),fx:{kind:"embers",enabled:true},fxExtra:[{kind:"smoke",enabled:true}]};
  const sources=resolveLights({v:1,lights:[source]},[],{dpi:100,rawScale:"5 ft"},[{a:{x:140,y:0},b:{x:140,y:200},oneSided:false}]).sources;
  assert.equal(sources.length,1);
- const compatible=compatibleLightShader(sources,true,false);
+ const compatible=compatibleLightShader(sources,true);
  assert.match(compatible,/float nativeFxField/);
  assert.match(compatible,/if\(e0>0\.0\)/);
  assert.match(compatible,/rayWall\(origin, p/);
@@ -6121,7 +6129,7 @@ test("native fog particles use the lightweight emissive kernel and retain hard s
  assert.doesNotMatch(compatible,/vec4 fxParticles|vec4 fxSmoke|fxTrajectoryBlocked|lightFxPattern|for\(int j/);
  assert.match(lightShader(sources).functions,/vec4 lightFxPattern/);
  const plain=withoutLightFx(sources);
- assert.doesNotMatch(compatibleLightShader(plain,false,true),/nativeFxField|emitted\+0\.62\*fxRadiance/);
+ assert.doesNotMatch(compatibleLightShader(plain,false),/nativeFxField|emitted\+0\.62\*fxRadiance/);
  assert.equal(solarCompositorOf("ambient"),"ambient");
  assert.deepEqual(boundedSolarCompositor("ambient",13),{layer:"MAP",z:13,probe:false});
 });
