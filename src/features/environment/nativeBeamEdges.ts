@@ -1,6 +1,12 @@
 import type {LightPoint,LightWall} from "./lightModel.ts";
 // Feather within the authorized cone: no vision outside the configured angle.
 export function beamInnerAngle(angle:number){return angle>=360?360:Math.min(angle,Math.max(0,Math.round(angle*.72*100)/100));}
+// Radial and angular feathering use the native fog renderer, not a second
+// graphical mask. Never enlarge a range or soften wall collision geometry.
+export const NATIVE_VISION_RANGE_MAX=6000;
+export function nativeVisionEdges(angle:number,kind:"observer"|"light"|"patch"="light"){
+ return {innerAngle:beamInnerAngle(angle),falloff:kind==="observer"?.14:kind==="patch"?.08:.18};
+}
 const distance=(p:LightPoint,a:LightPoint,b:LightPoint)=>{
  const dx=b.x-a.x,dy=b.y-a.y,n=dx*dx+dy*dy;
  const t=n?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/n)):0;

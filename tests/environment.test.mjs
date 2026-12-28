@@ -3776,7 +3776,7 @@ test("experimental player engine requires filled fog, uniform bright scene, veri
  const grid={dpi:100,rawScale:"5 ft"};
  const plans=planPlayerSources([observer,{...observer,id:"b",assignment:{playerId:"p2"}},{...observer,id:"c",hidden:true},{...observer,id:"d",conditions:[{id:"1",conditionId:"blinded"}]}],"p1","PF2E",grid);
  assert.equal(plans.length,1);const plan=plans[0];assert.equal(plan.radius,2000);assert.equal(plan.angle,90);assert.equal(plan.rotation,10);assert.equal(plan.zIndex,2);
- const light={id:"own",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:plan.signature},attachedTo:"a",visible:true,lightType:"PRIMARY",zIndex:2,attenuationRadius:2000,sourceRadius:0,falloff:0,innerAngle:90,outerAngle:90,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
+ const light={id:"own",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:plan.signature},attachedTo:"a",visible:true,lightType:"PRIMARY",zIndex:2,attenuationRadius:2000,sourceRadius:0,falloff:plan.falloff,innerAngle:plan.innerAngle,outerAngle:90,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
  const foreign={...light,id:"foreign",metadata:{}};
  assert.deepEqual(reconcilePlayerLights([light,foreign],plans),{add:[],remove:[]});
  assert.deepEqual(reconcilePlayerLights([light,foreign],[]),{add:[],remove:["own"]});
@@ -3845,7 +3845,7 @@ test("native emitters use bounded compatible light geometry and carried light gr
  assert.deepEqual(planPlayerSources([observer],"p1","PF2E",grid,"individual","dark",true,emitters),[]);
  assert.deepEqual(planPlayerSources([{...observer,id:"b"}],"p1","PF2E",grid,"individual","dark",false,emitters),[]);
  assert.deepEqual(planPlayerSources([{...observer,hidden:true}],"p1","PF2E",grid,"individual","dark",false,emitters),[]);
- const p=emitters[0],local={id:"local",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_EMITTER_OWNER]:p.signature},attachedTo:"a",visible:true,lightType:"SECONDARY",attenuationRadius:400,sourceRadius:0,falloff:0,innerAngle:360,outerAngle:360,zIndex:2,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
+ const p=emitters[0],local={id:"local",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_EMITTER_OWNER]:p.signature},attachedTo:"a",visible:true,lightType:"SECONDARY",attenuationRadius:400,sourceRadius:0,falloff:p.falloff,innerAngle:p.innerAngle,outerAngle:360,zIndex:2,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
  assert.deepEqual(reconcileNativeEmitters([local],emitters),{add:[emitters[1]],remove:[]});
  assert.deepEqual(reconcileNativeEmitters([local,{...local,id:"foreign",metadata:{}}],[]),{add:[],remove:["local"]});
  assert.equal(nativeArchitectureGate({enabled:true,external:false,meta:{},shared:[],local:[local]}),"active");
@@ -3870,7 +3870,7 @@ test("fixed light patches stay within both radii, respect walls, field and eleva
  assert.deepEqual(planFixedLitPatches([observer],[{...lamp,angle:90,rotation:90}],scene),[]);
  assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,magicalDarkness:true}),[]);
  assert.deepEqual(planFixedLitPatches([observer],[lamp],{...scene,nativeLighting:undefined}),[]);
- const item={id:"patch",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:patch.signature},position:patch.position,rotation:0,visible:true,lightType:"AUXILIARY",zIndex:0,attenuationRadius:patch.radius,sourceRadius:0,falloff:0,innerAngle:360,outerAngle:360,disableAutoZIndex:true};
+ const item={id:"patch",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:patch.signature},position:patch.position,rotation:0,visible:true,lightType:"AUXILIARY",zIndex:0,attenuationRadius:patch.radius,sourceRadius:0,falloff:patch.falloff,innerAngle:patch.innerAngle,outerAngle:360,disableAutoZIndex:true};
  assert.deepEqual(reconcilePlayerLights([item],patches),{add:[],remove:[]});
  assert.deepEqual(reconcilePlayerLights([item],[]),{add:[],remove:["patch"]});
  const moved=planFixedLitPatches([{...observer,position:{x:-500,y:0}}],[lamp],scene);assert.deepEqual(moved,[]);
@@ -4422,7 +4422,7 @@ test("attached GM vision keeps its identity on token motion and isolates inherit
  const make=o=>gmVisionPlans(planPlayerSources(gmVisionObservers([o],"gm"),"gm","PF2E",grid))[0];
  const p=make(observer),moved=make({...observer,position:{x:150,y:60},rotation:90});
  assert.equal(p.signature,moved.signature);assert.equal(p.gmAttached,true);
- const light={id:"existing",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},attachedTo:"npc",visible:true,lightType:p.lightType,zIndex:p.zIndex,attenuationRadius:p.radius,sourceRadius:0,falloff:0,innerAngle:p.angle,outerAngle:p.angle,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY","VISIBLE"]};
+ const light={id:"existing",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},attachedTo:"npc",visible:true,lightType:p.lightType,zIndex:p.zIndex,attenuationRadius:p.radius,sourceRadius:0,falloff:p.falloff??0,innerAngle:p.innerAngle??p.angle,outerAngle:p.angle,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY","VISIBLE"]};
  assert.deepEqual(reconcilePlayerLights([light],[moved]),{add:[],remove:[]});
  assert.deepEqual(reconcilePlayerLights([{...light,disableAttachmentBehavior:["SCALE","COPY"]}],[moved]),{add:[moved],remove:["existing"]});
  assert.equal(nativeVisionMotionNeedsReplan(false,false),false);
@@ -4616,11 +4616,11 @@ test("render readback checks every owned vision component, including wall, secon
  const scene={v:1,native:true,playerVision:true,paths:[]};
  const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:0,y:0},rotation:0,profile:newRegisteredVision(),conditions:[]};
  const plans=planPlayerSources([observer],"p1","PF2E",{dpi:100,rawScale:"5 ft"});
- const p=plans[0],source={id:"source",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},attachedTo:"a",visible:true,lightType:p.lightType,zIndex:p.zIndex,attenuationRadius:p.radius,sourceRadius:0,falloff:0,innerAngle:p.angle,outerAngle:p.angle,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
+ const p=plans[0],source={id:"source",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},attachedTo:"a",visible:true,lightType:p.lightType,zIndex:p.zIndex,attenuationRadius:p.radius,sourceRadius:0,falloff:p.falloff??0,innerAngle:p.innerAngle??p.angle,outerAngle:p.angle,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
  assert.deepEqual(verifyNativeRender([source],plans,[],null,scene),{ok:true,sources:1});
  assert.equal(verifyNativeRender([],plans,[],null,scene).ok,false);
  const emitter={id:"torch",position:{x:0,y:0},rotation:0,angle:360,radius:100,bright:50,zIndex:0,signature:"torch"};
- const secondary={...source,id:"secondary",attachedTo:undefined,position:emitter.position,rotation:0,lightType:"SECONDARY",attenuationRadius:100,innerAngle:360,outerAngle:360,metadata:{[NATIVE_EMITTER_OWNER]:emitter.signature}};
+ const secondary={...source,id:"secondary",attachedTo:undefined,position:emitter.position,rotation:0,lightType:"SECONDARY",attenuationRadius:100,falloff:emitter.falloff??0,innerAngle:emitter.innerAngle??360,outerAngle:360,metadata:{[NATIVE_EMITTER_OWNER]:emitter.signature}};
  assert.equal(verifyNativeRender([source],plans,[emitter],null,scene).ok,false);
  assert.equal(verifyNativeRender([source,secondary],plans,[emitter],null,scene).ok,true);
  const appearance=planNativeAppearance([{...p,render:"grey"}]);
@@ -5038,7 +5038,7 @@ test("fixed extended vision is opt-in, bounded by nominal geometry and conservat
  const plans=planExtendedLightVision(line,grid,[],12);
  assert.equal(plans.length,3);assert.ok(plans.every(p=>p.fixed&&p.lightType==="PRIMARY"&&p.radius===200&&p.angle===360));
  assert.ok(Math.abs(plans[1].position.x-200)<1e-8);
- assert.equal(planExtendedLightVision(hearth,grid,[],12).length,5);
+ assert.equal(planExtendedLightVision(hearth,grid,[],12).length,9);
  assert.equal(planExtendedLightVision(line,grid,[],1).length,1);
  assert.ok(planExtendedLightVision(line,grid,[],12,90).every(p=>p.radius===90));
  for(const source of [wall,window]){
@@ -5074,7 +5074,7 @@ test("moving source vision is fixed-anchor opt-in and follows only the current s
  assert.ok(lighthouse&&search);
  const a=planMovingLightVision(lighthouse,grid,[],2,0,false),b=planMovingLightVision(lighthouse,grid,[],2,1,false);
  assert.equal(a.length,1);assert.equal(b.length,1);assert.equal(a[0].rotation,0);assert.equal(b[0].rotation,24);
- assert.equal(b[0].angle,lighthouse.coneAngle);assert.ok(b[0].innerAngle<b[0].angle&&b[0].radius<800);
+ assert.equal(b[0].angle,lighthouse.coneAngle);assert.ok(b[0].innerAngle<b[0].angle);assert.equal(b[0].radius,800);
  assert.equal(planMovingLightVision(lighthouse,grid,[],2,1,true)[0].rotation,0);
  assert.equal(planMovingLightVision(lighthouse,grid,null,2,1,false).length,0);
  assert.equal(planMovingLightVision({...lighthouse,enabled:false},grid,[],2,1,false).length,0);
@@ -5645,7 +5645,7 @@ test("native verification rejects lights on the wrong layer and notices changed 
  const state={v:1,native:true,playerVision:true,paths:[]},grid={dpi:100,rawScale:"5 ft"};
  const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:0,y:0},rotation:0,profile:newRegisteredVision(),conditions:[]};
  const plans=planPlayerSources([observer],"p1","PF2E",grid),p=plans[0];
- const source={id:"source-audit",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},attachedTo:"a",position:p.position,rotation:p.rotation,visible:true,lightType:p.lightType,zIndex:p.zIndex,attenuationRadius:p.radius,sourceRadius:0,falloff:0,innerAngle:p.angle,outerAngle:p.angle,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
+ const source={id:"source-audit",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},attachedTo:"a",position:p.position,rotation:p.rotation,visible:true,lightType:p.lightType,zIndex:p.zIndex,attenuationRadius:p.radius,sourceRadius:0,falloff:p.falloff??0,innerAngle:p.innerAngle??p.angle,outerAngle:p.angle,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
  assert.equal(verifyNativeRender([source],plans,[],null,state).ok,true);
  const fingerprint=JSON.stringify(nativeVisualFingerprint([source]));
  assert.equal(JSON.stringify(nativeVisualFingerprint([{...source,position:{x:55,y:80},rotation:45}])),fingerprint);
@@ -5655,7 +5655,7 @@ test("native verification rejects lights on the wrong layer and notices changed 
   assert.equal(verifyNativeRender([altered],plans,[],null,state).ok,false);
  }
  const emitter={id:"lamp",position:{x:0,y:0},rotation:0,angle:360,radius:100,bright:50,zIndex:0,signature:"lamp-audit"};
- const secondary={...source,id:"secondary-audit",attachedTo:undefined,position:emitter.position,rotation:0,lightType:"SECONDARY",attenuationRadius:100,innerAngle:360,outerAngle:360,zIndex:0,metadata:{[NATIVE_EMITTER_OWNER]:emitter.signature}};
+ const secondary={...source,id:"secondary-audit",attachedTo:undefined,position:emitter.position,rotation:0,lightType:"SECONDARY",attenuationRadius:100,falloff:emitter.falloff??0,innerAngle:emitter.innerAngle??360,outerAngle:360,zIndex:0,metadata:{[NATIVE_EMITTER_OWNER]:emitter.signature}};
  assert.equal(verifyNativeRender([source,secondary],plans,[emitter],null,state).ok,true);
  assert.equal(verifyNativeRender([source,{...secondary,layer:"DRAWING"}],plans,[emitter],null,state).ok,false);
  const wall={id:"w-audit",type:"WALL",layer:"FOG",metadata:{},visible:true,position:{x:0,y:0},rotation:0,scale:{x:1,y:1},points:[{x:0,y:0},{x:0,y:100}],blocking:true,doubleSided:true};
@@ -6252,4 +6252,44 @@ test("fixed projector direct vision feathers its cone, ordinary circular vision 
  assert.equal(p.angle,30);assert.equal(p.innerAngle,21.6);
  const circle=planLightVision({v:1,lights:[{...base,vision:"all"}]},grid,true,true,8)[0];
  assert.equal(circle.innerAngle,360);
+});
+
+
+import {nativeVisionEdges,NATIVE_VISION_RANGE_MAX} from "../src/features/environment/nativeBeamEdges.ts";
+test("native vision edge policy preserves all authorized outer angles and ranges",()=>{
+ const grid={dpi:100,rawScale:"5 ft"};
+ const base=newLight("wide","Wide light",{kind:"fixed",x:0,y:0});
+ for(const angle of [5,30,90,180,270,360]){
+  const source={...base,unit:"grid",bright:15,outer:30,shape:angle===360?"circle":"cone",coneAngle:angle,vision:"all"};
+  const emitter=planNativeEmitters({v:1,lights:[source]},[],grid)[0];
+  const direct=planLightVision({v:1,lights:[source]},grid,true,true,8)[0];
+  for(const plan of [emitter,direct]){
+   assert.equal(plan.radius,3000);assert.equal(plan.angle,angle);
+   assert.equal(plan.falloff,.18);assert.equal(plan.innerAngle,nativeVisionEdges(angle).innerAngle);
+   assert.ok(plan.innerAngle<=angle);
+  }
+  const obs={id:"token",visible:true,configured:true,assignment:{playerId:"p"},position:{x:0,y:0},rotation:0,profile:{...newRegisteredVision(),sense:"normal",field:{angle,offset:0,limit:{value:30,unit:"grid"}}},conditions:[]};
+  const vision=planPlayerSources([obs],"p","PF2E",grid)[0];
+  assert.equal(vision.radius,3000);assert.equal(vision.angle,angle);assert.equal(vision.falloff,.14);
+  assert.equal(vision.innerAngle,nativeVisionEdges(angle,"observer").innerAngle);
+ }
+ assert.equal(planNativeEmitters({v:1,lights:[{...base,unit:"grid",outer:100,bright:30}]},[],grid)[0].radius,NATIVE_VISION_RANGE_MAX);
+});
+test("extended direct vision fills long emitters with safe additional samples and soft edges",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("long","Long light",{kind:"fixed",x:0,y:0});
+ const line={...setLightProjection(base,"line"),unit:"grid",length:12,outer:2,bright:1,direction:90,vision:"all"};
+ const plans=planExtendedLightVision(line,grid,[],9);
+ assert.ok(plans.length>3&&plans.length<=9);
+ assert.ok(plans.every(p=>p.radius===200&&p.innerAngle===360&&p.falloff===.18&&Math.hypot(p.position.x,p.position.y)<=600.001));
+ assert.ok(planExtendedLightVision(line,grid,[],2).length<=2);
+ const wall={a:{x:0,y:-100},b:{x:0,y:100},oneSided:false};
+ assert.deepEqual(planExtendedLightVision(line,grid,[wall],9),[]);
+});
+test("soft moving beams keep the same readback fingerprint across validated motion",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("soft-motion","Beam",{kind:"fixed",x:0,y:0});
+ const beam={...setLightProjection(base,"rotatingBeam"),unit:"grid",bright:4,outer:8,vision:"all"};
+ const a=planMovingLightVision(beam,grid,[],1,0,false)[0],b=planMovingLightVision(beam,grid,[],1,1,false)[0];
+ const item=p=>({id:"beam",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_PLAYER_OWNER]:p.signature},position:p.position,rotation:p.rotation,visible:true,lightType:"PRIMARY",zIndex:0,attenuationRadius:p.radius,sourceRadius:0,falloff:p.falloff,innerAngle:p.innerAngle,outerAngle:p.angle,disableAutoZIndex:true});
+ assert.deepEqual(nativeVisualFingerprint([item(a)]),nativeVisualFingerprint([item(b)]));
+ assert.notDeepEqual(nativeVisualFingerprint([item(a)]),nativeVisualFingerprint([{...item(a),innerAngle:a.angle}]));
 });

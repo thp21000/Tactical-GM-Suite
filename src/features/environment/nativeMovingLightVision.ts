@@ -1,7 +1,7 @@
 import {movingProjection,beamOffset,beamSpot} from "./lightBeamMotion.ts";
 import {resolveLights,type LightSource,type LightWall,type ResolvedLight} from "./lightModel.ts";
 import {validDpi} from "../range/services/rangeUnits.ts";
-import {beamInnerAngle,safeSearchSpotRadius} from "./nativeBeamEdges.ts";
+import {nativeVisionEdges,safeSearchSpotRadius,NATIVE_VISION_RANGE_MAX} from "./nativeBeamEdges.ts";
 import {nativePlayerOwned,NATIVE_PLAYER_OWNER} from "./nativePlayerOwnership.ts";
 import type {NativePlayerItem,NativePlayerPlan} from "./nativePlayerVisionModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes.ts";
@@ -9,7 +9,7 @@ export const MOVING_VISION_INTERVAL=200,MAX_MOVING_VISION_LIGHTS=2;
 const wrap=(n:number)=>((n%360)+360)%360;
 export function movingVisionClock(now:number){return Math.floor((now-1767225600000)/MOVING_VISION_INTERVAL)*MOVING_VISION_INTERVAL/1000;}
 export function movingVisionKey(l:LightSource){
- return JSON.stringify([l.id,l.anchor,l.projection,l.direction,l.coneAngle,l.beamMotion,l.vision,l.unit,l.outer,l.animation,l.animationStrength,l.intensity,l.walls,l.zoneId??null,"soft-v2"]);
+ return JSON.stringify([l.id,l.anchor,l.projection,l.direction,l.coneAngle,l.beamMotion,l.vision,l.unit,l.outer,l.animation,l.animationStrength,l.intensity,l.walls,l.zoneId??null,"soft-v3"]);
 }
 type BeamTag={id:string;key:string;part:"shaft"|"spot";direction:number};
 export function movingVisionTag(raw:unknown):BeamTag|null{
@@ -26,12 +26,12 @@ export function planMovingLightVision(l:LightSource,grid:RangeGridInfo,walls:rea
  // visual fluctuation cannot make the conservative shaft exceed that range.
  const outer=source.outer*(steady?1:1-.5*(l.animationStrength??100)/100);
  // Direct moving vision is explicitly authorized, unlike ordinary emitters.
- const cap=Math.min(6000,weatherCap),key=movingVisionKey(l);
+ const cap=Math.min(NATIVE_VISION_RANGE_MAX,weatherCap),key=movingVisionKey(l);
  const spot=beamSpot(outer,l.beamMotion);
- const radius=Math.min(cap,(l.projection==="searchBeam"?spot.distance:outer)*.98);
+ const radius=Math.min(cap,l.projection==="searchBeam"?spot.distance+spot.radius:outer);
  const angle=l.coneAngle;
  if(radius<.1||angle<1)return [];
- const make=(part:"shaft"|"spot",position:{x:number;y:number},r:number,a:number,rotation:number):NativePlayerPlan=>({tokenId:"light:"+l.id+":"+part,position,rotation,radius:r,angle:a,innerAngle:beamInnerAngle(a),falloff:part==="spot"?.18:0,zIndex:0,lightType:"PRIMARY",render:"color",fixed:true,signature:JSON.stringify(["moving-light-vision",l.id,key,part,direction,position,r,a])});
+ const make=(part:"shaft"|"spot",position:{x:number;y:number},r:number,a:number,rotation:number):NativePlayerPlan=>({tokenId:"light:"+l.id+":"+part,position,rotation,radius:r,angle:a,...nativeVisionEdges(a),zIndex:0,lightType:"PRIMARY",render:"color",fixed:true,signature:JSON.stringify(["moving-light-vision",l.id,key,part,direction,position,r,a])});
  const out=[make("shaft",source.position,radius,angle,direction)];
  // The spot must be reachable from the original source. Limit its disk
  // to the same range/weather cap and a wall-free path, not a whole

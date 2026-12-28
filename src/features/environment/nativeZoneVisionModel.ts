@@ -1,3 +1,4 @@
+import {nativeVisionEdges} from "./nativeBeamEdges.ts";
 import type {ArchitectureScene,WallPoint} from "./architectureModel.ts";
 import type {LightLevel} from "./environmentModel.ts";
 import type {NativePlayerPlan} from "./nativePlayerVisionModel.ts";
@@ -106,7 +107,7 @@ export function planZoneVision(plans:ZoneObserverPlans,zones:ZoneScene,ambient:L
  for(let round=0;round<MAX_ZONE_VISION_PATCHES;round++)for(const row of candidates){
   const c=row[round];if(!c)continue;
   const {plan,position,radius,band}=c;
-  out.push({...plan,position,radius,rotation:0,angle:360,lightType:"AUXILIARY",fixed:true,...(band==="dark"?{}:{band}),signature:JSON.stringify(["zone-lit",plan.tokenId,position,radius,band,plan.zIndex])});
+  out.push({...plan,position,radius,rotation:0,angle:360,...nativeVisionEdges(360,"patch"),lightType:"AUXILIARY",fixed:true,...(band==="dark"?{}:{band}),signature:JSON.stringify(["zone-lit",plan.tokenId,position,radius,band,plan.zIndex])});
   if(out.length>=MAX_ZONE_VISION_PATCHES)return out;
  }
  return out;

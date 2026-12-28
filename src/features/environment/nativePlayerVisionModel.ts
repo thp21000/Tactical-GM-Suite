@@ -1,3 +1,4 @@
+import {nativeVisionEdges} from "./nativeBeamEdges.ts";
 import {bucketBy,reconcileIndexed} from "./nativeReconcileIndex.ts";
 import {reusableMovingBeam,movingVisionTag} from "./nativeMovingLightVision.ts";
 import {sightDistance,type SightLimit} from "./perceptionWeatherModel.ts";
@@ -50,8 +51,9 @@ export function planPlayerSources(observers:readonly NativeObserver[],viewerId:s
   // In darkness no secondary light is allowed to widen an observer radius.
   const source={...result.source,radius:Math.min(result.source.radius,sightDistance(sightLimit,grid.dpi)??Infinity),lightType:ambient==="dark"&&emitters.length>0?"AUXILIARY" as const:"PRIMARY" as const};
   // Attachment handles position/rotation. Signature covers non-transform parameters.
-  const signature=JSON.stringify([source.tokenId,source.radius,source.angle,source.zIndex,o.profile.field?.offset??0,source.render,source.lightType]);
-  plans.push({...source,signature});
+  const edges=nativeVisionEdges(source.angle,"observer");
+  const signature=JSON.stringify([source.tokenId,source.radius,source.angle,source.zIndex,o.profile.field?.offset??0,source.render,source.lightType,edges.innerAngle,edges.falloff]);
+  plans.push({...source,...edges,signature});
   if(plans.length>=observerBudget)break;
  }
  return plans;
@@ -104,7 +106,7 @@ export function fixedPatchClass(signature:unknown):string|null{
 export function reusableFixedPatch(i:NativePlayerItem,p:NativePlayerPlan){
  if(reusableMovingBeam(i,p))return true;
  const key=fixedPatchClass(p.signature);
- return !!key&&p.fixed===true&&p.lightType==="AUXILIARY"&&p.angle===360&&p.rotation===0&&Number.isFinite(p.radius)&&p.radius>0&&[p.position.x,p.position.y].every(Number.isFinite)&&nativePlayerOwned(i)&&i.layer==="FOG"&&i.attachedTo===undefined&&i.visible===true&&i.lightType==="AUXILIARY"&&i.zIndex===p.zIndex&&i.disableAutoZIndex===true&&i.sourceRadius===0&&i.falloff===0&&i.innerAngle===360&&i.outerAngle===360&&i.rotation===0&&!!i.position&&[i.position.x,i.position.y,i.attenuationRadius].every(Number.isFinite)&&fixedPatchClass(i.metadata[NATIVE_PLAYER_OWNER])===key;
+ return !!key&&p.fixed===true&&p.lightType==="AUXILIARY"&&p.angle===360&&p.rotation===0&&Number.isFinite(p.radius)&&p.radius>0&&[p.position.x,p.position.y].every(Number.isFinite)&&nativePlayerOwned(i)&&i.layer==="FOG"&&i.attachedTo===undefined&&i.visible===true&&i.lightType==="AUXILIARY"&&i.zIndex===p.zIndex&&i.disableAutoZIndex===true&&i.sourceRadius===0&&i.falloff===(p.falloff??0)&&i.innerAngle===(p.innerAngle??p.angle)&&i.outerAngle===360&&i.rotation===0&&!!i.position&&[i.position.x,i.position.y,i.attenuationRadius].every(Number.isFinite)&&fixedPatchClass(i.metadata[NATIVE_PLAYER_OWNER])===key;
 }
 export type FixedPatchUpdate={id:string;previousSignature:string;plan:NativePlayerPlan};
 function reuseClass(signature:unknown){

@@ -1,3 +1,4 @@
+import {nativeVisionEdges} from "./nativeBeamEdges.ts";
 import {rayBounds,mayConstrain} from "./nativeVisionBounds.ts";
 import type {ArchitectureScene,WallPoint} from "./architectureModel.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
@@ -121,7 +122,7 @@ export function planFixedLitPatches(observers:readonly NativePlayerPlan[],emitte
   const candidate=row[round];if(!candidate)continue;
   const {observer:o,lamp,disk}=candidate;
   const signature=JSON.stringify(["fixed-lit",o.tokenId,lamp.id,disk.band,disk.position,disk.radius,o.zIndex]);
-  patches.push({...o,position:disk.position,radius:disk.radius,band:disk.band,fixed:true,angle:360,rotation:0,lightType:"AUXILIARY",render:"color",signature});
+  patches.push({...o,position:disk.position,radius:disk.radius,band:disk.band,fixed:true,angle:360,...nativeVisionEdges(360,"patch"),rotation:0,lightType:"AUXILIARY",render:"color",signature});
   if(patches.length>=MAX_LIT_PATCHES)return patches;
  }
  return patches;
