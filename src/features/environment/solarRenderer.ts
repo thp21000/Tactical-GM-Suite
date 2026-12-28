@@ -73,8 +73,8 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  const color=activeColorGrade(colorGrade,protectedMode);
  // The protected path can never sample a displaced pixel or restore fog.
  const activeHeat=protectedMode?null:heat;
- const compatible=!!bounded&&(compositor==="map"||compositor==="particles"||compositor==="advanced");
- const particles=compatible&&compositor!=="map",ambient=compatible&&compositor==="advanced";
+ const compatible=!!bounded&&(compositor==="map"||compositor==="ambient"||compositor==="particles"||compositor==="advanced");
+ const particles=compatible&&(compositor==="particles"||compositor==="advanced"),ambient=compatible&&(compositor==="ambient"||compositor==="advanced");
  const active=enabled&&bounded!==null&&(!compatible||lights.length>0||ambient&&!!grade&&!!bounded?.map)&&(!!activeHeat||colorZones(zones,protectedMode).length>0||color!==null||grade!==null||lights.length>0||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
  if(!active)clearSolarRenderCache();
  const shaderKey=active?JSON.stringify([protectedMode,!!bounded,compatible,particles,ambient,!!color,solarZoneKey(zones),lightGeometryKey(lights),zoneColorGeometryKey(zones,protectedMode),activeHeat?.key??null]):"";

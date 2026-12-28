@@ -157,7 +157,7 @@ export function setupEnvironmentSolarBackground(){
    const targetColor=enabled?activeColorGrade(colorGrade,protectedMode):null;
    const compositor=readSolarCompositor(),mapDepth=bounded?mapOverlayDepth(mapsOf(shared??[]).map(i=>i.zIndex)):1;
    // The safe shader has no particle/extinction kernels. Keep saved recipes intact.
-   if(bounded&&compositor==="map")lights=withoutLightFx(lights);
+   if(bounded&&(compositor==="map"||compositor==="ambient"))lights=withoutLightFx(lights);
    const next=JSON.stringify([scope,enabled,protectedMode,bounded??null,compositor,mapDepth,lightCount,standby,fxFallback??null,zoomBand,adaptive,lightQuality,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights,heat?.key??null,heat?.uniforms??null]:null]);
    if(wanted&&!enabled)recovery.fail();
    if(next===signature){renderTelemetry.increment("solar","skipped");if(!wanted||enabled)recovery.reset();return;}

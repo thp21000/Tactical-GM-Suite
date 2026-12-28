@@ -8,19 +8,19 @@ import type {BoundedSolarPlan} from "./boundedSolarModel.ts";
 // The standalone rectangle has unit scale and zero rotation; an explicit
 // origin avoids relying on the host's automatic model-matrix uniform.
 export function compatibleLightShader(lights:ResolvedLight[],particles=false,ambient=false){
- const lighting=lightShader(lights);
+ const lighting=lightShader(lights,particles);
  return `uniform vec2 solarOrigin;
 ${ambient?"uniform vec4 ambientColor;\nuniform vec2 ambientMin;\nuniform vec2 ambientMax;":""}
 ${lighting.declarations}
 ${lighting.functions}
 half4 main(float2 localCoord){
  vec2 coord=localCoord+solarOrigin;
- ${lightEnergy(lights)}
- ${particles||ambient?`// Keep the verified positive light field. Particles add emission only.
+ ${lightEnergy(lights,particles)}
+ ${ambient?`// Keep the verified positive light field. Particles add emission only.
  vec3 emitted=vec3(0.0);
  if(peak>0.0001 && peak<=1.0){
   emitted=clamp(energy+0.18*haloEnergy,0.0,1.0);
-  ${particles?"if(all(greaterThanEqual(fxRadiance,vec3(0.0))) && all(lessThanEqual(fxRadiance,vec3(1.0))))emitted=clamp(emitted+0.62*fxRadiance,0.0,1.0);":""}
+  ${particles?"if(fxRadiance.r>=0.0&&fxRadiance.r<=1.0&&fxRadiance.g>=0.0&&fxRadiance.g<=1.0&&fxRadiance.b>=0.0&&fxRadiance.b<=1.0)emitted=clamp(emitted+0.62*fxRadiance,0.0,1.0);":""}
  }
  float maximum=max(emitted.r,max(emitted.g,emitted.b));
  vec4 glow=vec4(0.0);
@@ -33,6 +33,7 @@ half4 main(float2 localCoord){
  `:`// Reject zero and invalid fields instead of returning a dark veil.
  if(!(peak>0.0001 && peak<=1.0))return half4(0.0);
  vec3 emitted=clamp(energy+0.18*haloEnergy,0.0,1.0);
+ ${particles?"if(fxRadiance.r>=0.0&&fxRadiance.r<=1.0&&fxRadiance.g>=0.0&&fxRadiance.g<=1.0&&fxRadiance.b>=0.0&&fxRadiance.b<=1.0)emitted=clamp(emitted+0.62*fxRadiance,0.0,1.0);":""}
  float maximum=max(emitted.r,max(emitted.g,emitted.b));
  if(!(maximum>0.0001 && maximum<=1.0))return half4(0.0);
  // A bounded colored source-over glow, always premultiplied and never black.

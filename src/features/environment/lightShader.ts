@@ -1,3 +1,4 @@
+import {NATIVE_LIGHT_FX_SHADER} from "./nativeLightFxShader.ts";
 import {fxCollisionSlots,FX_COLLISION_SHADER} from "./lightFxCollisionModel.ts";
 import {polygonCullExtent,LIGHT_SPATIAL_CULL_SHADER} from "./lightSpatialCulling.ts";
 import {lightOptics} from "./lightOpticsModel.ts";
@@ -13,7 +14,7 @@ import type {ResolvedLight,LightWall} from "./lightModel.ts";
 const f=(n:number)=>{const s=(Math.round(n*10)/10).toString();return s.includes(".")?s:s+".0";};
 const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
 const wallTest=(w:LightWall)=>{const args=vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0");return "  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0)shadow=min(shadow,wallPenumbra(origin,p,"+args+",outer,soft));";};
-export function lightShader(sources:ResolvedLight[]){
+export function lightShader(sources:ResolvedLight[],nativeFx=false){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
  const kinds=sources.flatMap(l=>activeLightEffects(l).map(f=>LIGHT_FX_KINDS.indexOf(f.kind)));
  const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+"; uniform vec2 lo"+i+";"+(l.emitter?" uniform vec2 ls"+i+"; uniform float le"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(l.areaRadius!==undefined?" uniform float lar"+i+";":"")+(l.projection==="windowBeam"?" uniform vec3 lgA"+i+"; uniform vec3 lgB"+i+"; uniform vec3 lgC"+i+";":"")+(movingProjection(l.projection)?" uniform vec3 lbm"+i+";":"")+(l.projection==="searchBeam"?" uniform vec2 lbs"+i+";":"")+activeLightEffects(l).map((_,j)=>fxDeclarations(fxIndex(i,j))).join("")).join("\n");
@@ -27,7 +28,7 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  return t>0.00001 && t<=1.0 && u>=0.0 && u<=1.0;
 }
 ${sources.some(l=>l.segments.length>0)?WALL_PENUMBRA_SHADER:""}
-${kinds.length?fxWallShader(sources)+FX_COLLISION_SHADER+lightFxShaderForKinds(kinds):""}
+${kinds.length?(nativeFx?NATIVE_LIGHT_FX_SHADER:fxWallShader(sources)+FX_COLLISION_SHADER+lightFxShaderForKinds(kinds)):""}
 `+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+`float light${i}(vec2 p){
  vec2 origin=${lightOrigin(l,i,"p")}; vec2 delta=p-origin; float centerDistance=length(delta);
  float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};
@@ -53,7 +54,7 @@ ${l.segments.map(wallTest).join("\n")}
  float motion=animated.x;
  return clamp(strength*li${i}*motion${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
 }`).join("\n");
- const apply=lightEnergy(sources)+`
+ const apply=lightEnergy(sources,nativeFx)+`
  // Restore illumination on the original texture and modulate its channels
  // with the same animated light field.
  vec3 original=clamp(rgb,0.0,1.0);
@@ -83,10 +84,10 @@ export function lightUniformValues(sources:ResolvedLight[]){
 // Screen accumulation preserves texture contrast and combines overlapping
 // sources without replacing their colors with an averaged translucent paint.
 export const LIGHT_RESPONSE_SHADER="vec3 diffuseColor=mix(energy,vec3(peak),0.20*textureResponse); vec3 delta=0.30*diffuseColor-0.18*max(vec3(peak)-diffuseColor,vec3(0.0))+0.62*fxRadiance-vec3(0.42*fxExtinction)+0.18*haloEnergy;";
-export function lightEnergy(sources:readonly ResolvedLight[]){
- const slots=fxCollisionSlots(sources);
+export function lightEnergy(sources:readonly ResolvedLight[],nativeFx=false){
+ const slots=nativeFx?[]:fxCollisionSlots(sources);
  const kinds=sources.flatMap(l=>activeLightEffects(l).map(f=>LIGHT_FX_KINDS.indexOf(f.kind)));
- return " float peak=0.0; vec3 energy=vec3(0.0); vec3 fxRadiance=vec3(0.0); float fxExtinction=0.0; vec3 haloEnergy=vec3(0.0); float textureResponse=0.0;\n"+sources.map((l,i)=>` if(lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})){float e${i}=light${i}(coord); if(e${i}>0.0){peak=max(peak,e${i}); vec3 emission${i}=clamp(${l.projection==="windowBeam"?`lc${i}.rgb*glassColor(dot(coord-lp${i}.xy,vec2(-la${i}.y,la${i}.x))/max(ll${i},0.00001),lgA${i},lgB${i},lgC${i})`:`lc${i}.rgb`}*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i}); vec3 opticalCore${i}=mix(emission${i},vec3(e${i}),0.60)*e${i}*e${i}*lo${i}.x; haloEnergy=vec3(1.0)-(vec3(1.0)-haloEnergy)*(vec3(1.0)-opticalCore${i}); textureResponse=max(textureResponse,e${i}*lo${i}.y);${activeLightEffects(l).map((fx,j)=>fxApply(l,i,fxIndex(i,j),j,lightFxKernelName(kinds,LIGHT_FX_KINDS.indexOf(fx.kind)),slots[i])).join("")}}}`).join("\n");
+ return " float peak=0.0; vec3 energy=vec3(0.0); vec3 fxRadiance=vec3(0.0); float fxExtinction=0.0; vec3 haloEnergy=vec3(0.0); float textureResponse=0.0;\n"+sources.map((l,i)=>` if(lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})){float e${i}=light${i}(coord); if(e${i}>0.0){peak=max(peak,e${i}); vec3 emission${i}=clamp(${l.projection==="windowBeam"?`lc${i}.rgb*glassColor(dot(coord-lp${i}.xy,vec2(-la${i}.y,la${i}.x))/max(ll${i},0.00001),lgA${i},lgB${i},lgC${i})`:`lc${i}.rgb`}*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i}); vec3 opticalCore${i}=mix(emission${i},vec3(e${i}),0.60)*e${i}*e${i}*lo${i}.x; haloEnergy=vec3(1.0)-(vec3(1.0)-haloEnergy)*(vec3(1.0)-opticalCore${i}); textureResponse=max(textureResponse,e${i}*lo${i}.y);${activeLightEffects(l).map((fx,j)=>nativeFx?nativeFxApply(l,i,fxIndex(i,j),j):fxApply(l,i,fxIndex(i,j),j,lightFxKernelName(kinds,LIGHT_FX_KINDS.indexOf(fx.kind)),slots[i])).join("")}}}`).join("\n");
 }
 
 function fxWallShader(sources:readonly ResolvedLight[]){
@@ -101,6 +102,9 @@ function cullRadiusExpression(l:ResolvedLight,i:number){return `lr${i}${l.lineHa
 // Keep the first slot's existing shader names; subsequent slots are unique.
 const fxIndex=(i:number,j:number)=>j===0?String(i):i+"_"+j;
 function fxDeclarations(k:string){return " uniform vec3 lfa"+k+"; uniform vec3 lfb"+k+"; uniform vec3 lfc"+k+"; uniform vec3 lfd"+k+"; uniform vec2 lfe"+k+";";}
+function nativeFxApply(l:ResolvedLight,i:number,k:string,j:number){
+ return ` if(lfb${k}.z>0.0&&lfa${k}.y>0.0){float nr${k}=max(1.0,lr${i}*lfb${k}.x); vec2 na${k}=${movingProjection(l.projection)?`movingBeamAxis(la${i}.xy,lbm${i},time)`:`la${i}.xy`}; vec2 np${k}=nativeFxFrame((coord-${lightOrigin(l,i,"coord")})/nr${k},na${k}); float ne${k}=nativeFxField(np${k},lfa${k}.x,mod(time,1000.0)*lfb${k}.y,lfa${k}.y,lfa${k}.z,lv${i}.z+${(j*31.7).toFixed(1)},vec3(lfd${k}.xy+nativeFxFrame(lfe${k},na${k}),lfd${k}.z))*lfb${k}.z*sqrt(e${i}); if(ne${k}>0.0&&ne${k}<=1.0)fxRadiance=vec3(1.0)-(vec3(1.0)-fxRadiance)*(vec3(1.0)-clamp(lfc${k}*ne${k},0.0,1.0));}`;
+}
 function fxApply(l:ResolvedLight,i:number,k:string,j:number,kernel:string,slot:number){
  return ` if(lfb${k}.z>0.0&&lfa${k}.y>0.0){float fr${k}=max(1.0,lr${i}*lfb${k}.x); vec2 fa${k}=${movingProjection(l.projection)?`movingBeamAxis(la${i}.xy,lbm${i},time)`:`la${i}.xy`}; vec2 fp${k}=fxFrame((coord-lp${i}.xy)/fr${k},fa${k}); vec2 fq${k}=fxFrame((coord-${lightOrigin(l,i,"coord")})/fr${k},fa${k}); vec4 fx${k}=${kernel}(fp${k},fq${k},${l.areaRadius!==undefined?"2.0":l.lineHalfLength!==undefined?(l.projection==="windowBeam"||l.projection==="wall"?"3.0":"1.0"):"0.0"},${l.areaRadius!==undefined?`lar${i}/fr${k}`:l.lineHalfLength!==undefined?`ll${i}/fr${k}`:"0.0"},la${i}.z,mod(time,1000.0)*2.0,lfa${k}.x,lfa${k}.y,lfa${k}.z,lfb${k}.y,lv${i}.z${j?"+ "+(j*31.7).toFixed(1):""},lfc${k},vec3(lfd${k}.xy+fxFrame(lfe${k},fa${k}),lfd${k}.z),${slot}.0,lp${i}.xy,fa${k},fr${k})*lfb${k}.z*sqrt(e${i}); fxRadiance=vec3(1.0)-(vec3(1.0)-fxRadiance)*(vec3(1.0)-clamp(fx${k}.rgb,0.0,1.0)); fxExtinction=1.0-(1.0-fxExtinction)*(1.0-clamp(fx${k}.a,0.0,1.0));}`;
 }

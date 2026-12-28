@@ -6107,3 +6107,21 @@ test("native advanced mode extends the compatible shader without the legacy dark
  assert.equal(compatibleAmbientUniforms(plan,null)[0].value.w,0);
  assert.equal(solarCompositorOf("particles"),"particles");
 });
+
+
+test("native fog particles use the lightweight emissive kernel and retain hard source masks",()=>{
+ const source={...newLight("native-fx","Light",{kind:"fixed",x:100,y:100}),fx:{kind:"embers",enabled:true},fxExtra:[{kind:"smoke",enabled:true}]};
+ const sources=resolveLights({v:1,lights:[source]},[],{dpi:100,rawScale:"5 ft"},[{a:{x:140,y:0},b:{x:140,y:200},oneSided:false}]).sources;
+ assert.equal(sources.length,1);
+ const compatible=compatibleLightShader(sources,true,false);
+ assert.match(compatible,/float nativeFxField/);
+ assert.match(compatible,/if\(e0>0\.0\)/);
+ assert.match(compatible,/rayWall\(origin, p/);
+ assert.match(compatible,/return half4\(half3\(color\*alpha\),half\(alpha\)\)/);
+ assert.doesNotMatch(compatible,/vec4 fxParticles|vec4 fxSmoke|fxTrajectoryBlocked|lightFxPattern|for\(int j/);
+ assert.match(lightShader(sources).functions,/vec4 lightFxPattern/);
+ const plain=withoutLightFx(sources);
+ assert.doesNotMatch(compatibleLightShader(plain,false,true),/nativeFxField|emitted\+0\.62\*fxRadiance/);
+ assert.equal(solarCompositorOf("ambient"),"ambient");
+ assert.deepEqual(boundedSolarCompositor("ambient",13),{layer:"MAP",z:13,probe:false});
+});

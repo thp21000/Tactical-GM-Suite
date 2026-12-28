@@ -172,3 +172,41 @@ assert.ok(restoredNight.center[0]>restoredNight.map[0]);
 assert.ok(restoredNight.outside.slice(0,3).every(n=>Math.abs(n-80)<=2));
 upgradedPaint.delete();upgradedSurface.dispose();upgraded.delete();
 console.log("SkSL raster OK: restored native day/night tint");
+
+
+// Actual active FX, not just a particle-capable shader with empty FX slots.
+const fxFixture=resolve([{...base,anchor:{kind:"fixed",x:32,y:32},color:"#ffcc66",intensity:100,animation:"steady",bright:1,outer:2,fx:{kind:"embers",enabled:true,density:100,size:100,radius:100,intensity:100}}]);
+const sampleSurface=ck.MakeSurface(256,256);
+assert.ok(sampleSurface);
+const sampleCanvas=sampleSurface.getCanvas(),samplePaint=new ck.Paint();
+samplePaint.setBlendMode(ck.BlendMode.SrcOver);
+function sampleNativeFx(lights,clock){
+ const effect=ck.RuntimeEffect.Make(compatibleLightShader(lights,true,false));assert.ok(effect);
+ const map=new Map(lightUniformValues(lights).map(u=>[u.name,u.value]));
+ map.set("solarOrigin",{x:0,y:0});map.set("time",clock);
+ const packed=[];
+ for(let i=0;i<effect.getUniformCount();i++){
+  const name=effect.getUniformName(i),v=map.get(name);assert.notEqual(v,undefined,name);
+  packed.push(...(typeof v==="number"?[v]:v.z!==undefined?[v.x,v.y,v.z]:[v.x,v.y]));
+ }
+ assert.equal(packed.length,effect.getUniformFloatCount());
+ const shader=effect.makeShader(packed);assert.ok(shader);
+ sampleCanvas.clear(ck.Color(80,80,80,1));samplePaint.setShader(shader);
+ sampleCanvas.drawRect(ck.LTRBRect(0,0,256,256),samplePaint);sampleSurface.flush();
+ const pixels=sampleCanvas.readPixels(0,0,{width:256,height:256,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB});
+ assert.ok(pixels);
+ const result=new Uint8Array(pixels);
+ samplePaint.setShader(null);shader.delete();effect.delete();return result;
+}
+const noParticles=sampleNativeFx(withoutLightFx(fxFixture),2);
+const withParticles=sampleNativeFx(fxFixture,2);
+let changesInLight=0;
+for(let i=0;i<withParticles.length;i+=4){
+ assert.equal(withParticles[i+3],255);
+ if(withParticles[i]>noParticles[i]+1)changesInLight++;
+}
+assert.ok(changesInLight>0,"active native particle changes actual light pixels");
+const outsideOffset=(255*256+255)*4;
+assert.deepEqual([...withParticles.slice(outsideOffset,outsideOffset+4)],[80,80,80,255]);
+samplePaint.delete();sampleSurface.dispose();
+console.log("SkSL raster OK: actual active native particles");
