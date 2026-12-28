@@ -6100,7 +6100,7 @@ test("native ambient and advanced modes keep the exact verified light pass",()=>
   const passes=nativeSolarPasses(plan,sources,night,mode,4);
   assert.equal(passes.length,2);
   assert.equal(passes[0].shader,nativeAmbientShader(withoutLightFx(sources)));
-  assert.match(passes[0].shader,/float relief=smoothstep\(0\.0,0\.85,coverage\)/);
+  assert.match(passes[0].shader,/float relief=smoothstep\(0\.0,0\.75,coverage\)/);
   assert.deepEqual(passes[0].uniforms.find(u=>u.name==="solarOrigin").value,passes[0].bounded.position);
   assert.doesNotMatch(passes[0].shader,/nativeFxField|fxTrajectoryBlocked|uniform shader|scene\.eval|uniform mat3/);
   assert.deepEqual(passes[0].bounded.position,{x:0,y:0});
@@ -6172,4 +6172,17 @@ test("ambient relief reuses masked moving light fields but not particle kernels"
  assert.match(shader,/coverage=max\(coverage,v0\)/);
  assert.doesNotMatch(shader,/nativeFxField|fxRadiance|fxExtinction|uniform shader|scene\.eval/);
  assert.equal(nativeAmbientShader([]),NATIVE_AMBIENT_SHADER);
+});
+
+
+test("ambient relief has its own bright-radius response without changing the colored halo",()=>{
+ const source={...newLight("relief","Relief",{kind:"fixed",x:100,y:100}),bright:3,outer:6,intensity:70,animation:"steady"};
+ const lights=resolveLights({v:1,lights:[source]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ assert.equal(lights.length,1);
+ const mask=nativeAmbientShader(lights),halo=compatibleLightShader(lights);
+ assert.match(mask,/bright>0\.0\?1\.0:0\.40/);
+ assert.match(mask,/smoothstep\(bright,max\(outer,bright\+0\.00001\),d\)/);
+ assert.match(mask,/min\(1\.0,li0\*motion\*1\.65\)/);
+ assert.match(halo,/float strength=lightFalloff\(d,bright,outer,lv0\.y\)/);
+ assert.doesNotMatch(halo,/li0\*motion\*1\.65/);
 });

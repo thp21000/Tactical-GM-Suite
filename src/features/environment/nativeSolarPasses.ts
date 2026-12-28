@@ -19,7 +19,7 @@ half4 main(float2 coord){
 // colored approximation of the texture. No fog or scene sampling.
 export function nativeAmbientShader(lights:ResolvedLight[]){
  if(!lights.length)return NATIVE_AMBIENT_SHADER;
- const sources=withoutLightFx(lights),lighting=lightShader(sources);
+ const sources=withoutLightFx(lights),lighting=lightShader(sources,false,true);
  return `uniform vec3 skyRgb;
 uniform float skyAlpha;
 uniform vec2 solarOrigin;
@@ -28,7 +28,7 @@ ${lighting.functions}
 half4 main(float2 localCoord){
  vec2 coord=localCoord+solarOrigin;
  ${lightCoverage(sources)}
- float relief=smoothstep(0.0,0.85,coverage);
+ float relief=smoothstep(0.0,0.75,coverage);
  float a=clamp(skyAlpha,0.0,0.72)*(1.0-relief);
  return half4(half3(clamp(skyRgb,0.10,1.0)*a),half(a));
 }`;

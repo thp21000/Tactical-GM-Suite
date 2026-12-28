@@ -14,7 +14,7 @@ import type {ResolvedLight,LightWall} from "./lightModel.ts";
 const f=(n:number)=>{const s=(Math.round(n*10)/10).toString();return s.includes(".")?s:s+".0";};
 const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
 const wallTest=(w:LightWall)=>{const args=vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0");return "  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0)shadow=min(shadow,wallPenumbra(origin,p,"+args+",outer,soft));";};
-export function lightShader(sources:ResolvedLight[],nativeFx=false){
+export function lightShader(sources:ResolvedLight[],nativeFx=false,ambientRelief=false){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
  const kinds=sources.flatMap(l=>activeLightEffects(l).map(f=>LIGHT_FX_KINDS.indexOf(f.kind)));
  const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+"; uniform vec2 lo"+i+";"+(l.emitter?" uniform vec2 ls"+i+"; uniform float le"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(l.areaRadius!==undefined?" uniform float lar"+i+";":"")+(l.projection==="windowBeam"?" uniform vec3 lgA"+i+"; uniform vec3 lgB"+i+"; uniform vec3 lgC"+i+";":"")+(movingProjection(l.projection)?" uniform vec3 lbm"+i+";":"")+(l.projection==="searchBeam"?" uniform vec2 lbs"+i+";":"")+activeLightEffects(l).map((_,j)=>fxDeclarations(fxIndex(i,j))).join("")).join("\n");
@@ -49,10 +49,12 @@ ${kinds.length?(nativeFx?NATIVE_LIGHT_FX_SHADER:fxWallShader(sources)+FX_COLLISI
  float shadow=1.0;
 ${l.areaRadius!==undefined||l.projection==="windowBeam"||l.projection==="wall"&&l.lineHalfLength!==undefined?l.segments.map(w=>`if(rayWall(lp${i}.xy,p,${vec(w.a)},${vec(w.b)},${w.oneSided?"1.0":"0.0"}))return 0.0;`).join("\n"):""}
 ${l.segments.map(wallTest).join("\n")}
- float strength=lightFalloff(d,bright,outer,lv${i}.y)*cone*shadow;
- ${l.projection==="searchBeam"?`// A single field: the ground spot and beam are unioned, not added.\n float shaftEnd=1.0-smoothstep(spotDistance,spotDistance+spotRadius,d);\n strength=max(strength*0.42*shaftEnd,spot*shadow);`:""}
+ // Ambient relief uses the configured bright range, not the inverse-square
+ // colored halo. Keep the same cone, wall mask, animated radii and zone clip.
+ float strength=${ambientRelief?"(bright>0.0?1.0:0.40)*pow(max(0.0,1.0-smoothstep(bright,max(outer,bright+0.00001),d)),0.85)*(1.0-smoothstep(max(bright,outer*0.90),max(outer,bright+0.00001),d))":"lightFalloff(d,bright,outer,lv"+i+".y)"}*cone*shadow;
+ ${l.projection==="searchBeam"?`// A single field: the ground spot and beam are unioned, not added.\n float shaftEnd=1.0-smoothstep(spotDistance,spotDistance+spotRadius,d);\n strength=max(strength*${ambientRelief?"0.85":"0.42"}*shaftEnd,spot*shadow);`:""}
  float motion=animated.x;
- return clamp(strength*li${i}*motion${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
+ return clamp(strength*${ambientRelief?`min(1.0,li${i}*motion*1.65)`:`li${i}*motion`}${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
 }`).join("\n");
  const apply=lightEnergy(sources,nativeFx)+`
  // Restore illumination on the original texture and modulate its channels
