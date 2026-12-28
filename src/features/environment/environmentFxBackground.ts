@@ -1,3 +1,4 @@
+import {LOCAL_FOG_RENDER_ISOLATION,localFogViewportAllowed,nativeFogConfigured} from "./nativeFogRenderIsolation";
 import {renderTelemetry} from "./renderTelemetry";
 import {watchRenderRefresh,reducedMotion,watchMotion} from "./environmentLocalSafety";
 import {createRenderRecovery,createRenderInputCache,createRenderQueue} from "./environmentRenderQueue";
@@ -40,7 +41,7 @@ export function setupEnvironmentFxBackground(){
     }
     const [meta,rawDpi]=await Promise.all([metadata.read(()=>OBR.scene.getMetadata(),current),grid.read(()=>OBR.scene.grid.getDpi(),current)]);
     if(!current()||meta===undefined||rawDpi===undefined)return;
-    const quality=renderPolicy(readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off",isPaused(meta),false).fx;
+    const quality=renderPolicy(readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off",isPaused(meta)||!localFogViewportAllowed(meta,"fx"),false).fx;
     const reduced=reducedMotion();
     const now=Date.now();
     const {zones,event,follows,key:zoneKey}=projection.read(meta,now);
@@ -76,11 +77,11 @@ export function setupEnvironmentFxBackground(){
   subscribeSceneReady(()=>{clearRendererCache?.();recovery.reset();expiry.clear();clearTick();queue.invalidate();epoch++;seen="";hardSeen="";signature="";zoneSeen=undefined;zoneFollows=false;clearInputs();cacheRoom=OBR.room.id;schedule();});
   subscribeSceneMetadata(meta=>{if(cacheRoom!==OBR.room.id){clearRendererCache?.();clearInputs();cacheRoom=OBR.room.id;seen="";hardSeen="";signature="";zoneSeen=undefined;}metadata.replace(meta);const zoneKey=JSON.stringify(meta[ZONE_SCENE_KEY]??null);
    if(zoneKey!==zoneSeen){zoneSeen=zoneKey;zoneFollows=parseZones(meta[ZONE_SCENE_KEY]).zones.some(z=>z.enabled&&z.fx?.weatherResponse);}
-   const hardKey=JSON.stringify([zoneKey,meta[FX_EVENT_KEY]??null,isPaused(meta)]),hard=hardKey!==hardSeen;hardSeen=hardKey;
+   const hardKey=JSON.stringify([zoneKey,meta[FX_EVENT_KEY]??null,isPaused(meta),nativeFogConfigured(meta)]),hard=hardKey!==hardSeen;hardSeen=hardKey;
    const next=JSON.stringify([hardKey,zoneFollows?[meta[WEATHER_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]:null]);if(next!==seen){seen=next;schedule(hard);}});
   subscribeSceneGrid(()=>{grid.clear();schedule();});
   const preferencesChanged=()=>{const next=preferenceKey();if(next!==preferencesSeen){preferencesSeen=next;recovery.reset();schedule();}};
-  window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY)preferencesChanged();});
+  window.addEventListener("storage",e=>{if(e.key===LOCAL_FOG_RENDER_ISOLATION||e.key===null){signature="";recovery.reset();schedule();}if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES||e.key===LOCAL_WEATHER_KEY)preferencesChanged();});
   watchMotion(preferencesChanged);schedule();
  });
 }

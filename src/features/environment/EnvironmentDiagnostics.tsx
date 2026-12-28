@@ -1,3 +1,4 @@
+import {readFogRenderSelection} from "./nativeFogRenderIsolation";
 import {Activity,RefreshCw,Trash2} from "lucide-react";
 import {pruneNeutralEnvironmentMetadata} from "./environmentSceneWrite";
 import {useEffect,useRef,useState} from "react";
@@ -38,7 +39,7 @@ export function EnvironmentDiagnostics({obr}:{obr:ObrReadyState}){
    const [metadata,observed]=await Promise.all([metadataRead,localRead]),meta=metadata.meta,local=observed.local;
    if(!current()||await OBR.player.getRole()!=="GM"||!current())return;
    const now=Date.now(),enabled=readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true;
-   setData(environmentDiagnostics(meta,local,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion(),enabled,now,readPreferences().moduleStates[MODULE_IDS.VISION]===true));setStamp(now);setTiming({metadata:metadata.ms,local:observed.ms});
+   setData(environmentDiagnostics(meta,local,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),reducedMotion(),enabled,now,readPreferences().moduleStates[MODULE_IDS.VISION]===true,readFogRenderSelection()));setStamp(now);setTiming({metadata:metadata.ms,local:observed.ms});
   }catch{if(current())setStatus("error");}
   finally{if(ticket===epoch.current){lock.current=false;setBusy(false);}}
  };

@@ -1,3 +1,4 @@
+import {fogViewportAllowed,type FogRenderSelection} from "./nativeFogRenderIsolation.ts";
 import {isLightDaytime,lightOperatingState} from "./lightDayPolicy.ts";
 import {visionLightingPolicy} from "./visionLightingPolicy.ts";
 import {jsonBytes} from "../../core/storage/roomBudget.ts";
@@ -36,10 +37,11 @@ export function renderAnomalies(items:readonly LocalRenderItem[]|null,policy:Ret
  const expected=policy.weather==="off"?0:weatherExpected;
  return {duplicates,residual,weatherExpected:expected,weatherObserved:counts.localWeather,weatherMismatch:counts.localWeather!==expected};
 }
-export function environmentDiagnostics(meta:Record<string,unknown>,items:readonly LocalRenderItem[]|null,quality:WeatherQuality,reduced:boolean,enabled:boolean,now:number,visionEnabled=enabled){
+export function environmentDiagnostics(meta:Record<string,unknown>,items:readonly LocalRenderItem[]|null,quality:WeatherQuality,reduced:boolean,enabled:boolean,now:number,visionEnabled=enabled,selection?:FogRenderSelection){
  const own=Object.fromEntries(Object.entries(meta).filter(([k,v])=>k.startsWith(ENVIRONMENT_PREFIX)&&v!==undefined));
  const zones=parseZones(meta[ZONE_SCENE_KEY]),lights=parseLights(meta[LIGHT_SCENE_KEY]);
  const effective=effectiveEnvironment(meta,now),paused=isPaused(meta),policy={...renderPolicy(enabled?quality:"off",paused,reduced),solar:visionLightingPolicy(enabled,visionEnabled,quality,paused).requested};
+ if(selection){if(!fogViewportAllowed(meta,"weather",selection))policy.weather="off";if(!fogViewportAllowed(meta,"fx",selection))policy.fx="off";if(!fogViewportAllowed(meta,"solar",selection))policy.solar=false;}
  const total=jsonBytes(meta),environment=Object.keys(own).length?jsonBytes(own):0,entries=sceneMetadataEntries(meta);
  const schedule=parseEventSchedule(meta[EVENT_SCHEDULE_KEY]);
  const event=parseEvent(meta[FX_EVENT_KEY]);

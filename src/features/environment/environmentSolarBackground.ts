@@ -1,3 +1,4 @@
+import {LOCAL_FOG_RENDER_ISOLATION,localFogViewportAllowed,nativeFogConfigured} from "./nativeFogRenderIsolation";
 import {LOCAL_LIGHT_ADAPTIVE,readAdaptiveLightBudget,createAdaptiveLightBudget} from "./lightAdaptiveBudget";
 import {createLightSwitchTransitions,applyLightSwitchLevels} from "./lightSwitchTransitionModel";
 import {adaptLightDetail,zoomDetailBand,type ZoomDetailBand} from "./lightZoomDetailModel";
@@ -82,7 +83,7 @@ export function setupEnvironmentSolarBackground(){
    const metadata=sceneMeta??await OBR.scene.getMetadata();if(!current())return;
    if(sceneMeta===null)sceneMeta=metadata;
    expiry.update(sceneMeta);
-   const inputs=renderEnvironment(sceneMeta),active=policy(isPaused(sceneMeta));
+   const inputs=renderEnvironment(sceneMeta),active=policy(isPaused(sceneMeta)||!localFogViewportAllowed(sceneMeta,"solar"));
    const grade=active.environment?inputs.grade:null,zones=active.environment?inputs.zones:emptyZones(),colorGrade=active.environment?inputs.colorGrade:undefined,weatherFrame=active.environment?inputs.frame:[];
    const savedLights=parseLights(sceneMeta[LIGHT_SCENE_KEY]),candidate=readLightPreview(room);
    const preview=candidate&&await OBR.player.getRole()==="GM"?candidate:null;if(!current())return;
@@ -220,7 +221,7 @@ export function setupEnvironmentSolarBackground(){
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
    const solar=parseSolar(meta[SOLAR_SCENE_KEY]),raw=solarSyncKey(solar);if(raw!==seen){seen=raw;sync();}
-   const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta)]),hard=mode!==fogMode;fogMode=mode;if(hard)resetSwitches();
+   const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta),nativeFogConfigured(meta)]),hard=mode!==fogMode;fogMode=mode;if(hard)resetSwitches();
    const rawRender=JSON.stringify([mode,meta[SOLAR_SCENE_KEY]??null,meta[LIGHT_SCENE_KEY]??null,meta[WEATHER_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null,isLightDaytime(meta)]);
    if(rawRender===rawRenderSeen)return;rawRenderSeen=rawRender;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
@@ -243,7 +244,7 @@ export function setupEnvironmentSolarBackground(){
   let role:string|undefined;
   subscribePlayerChange(player=>{if(player.role!==role){clearRendererCache?.();resetAdaptive();clearSolarWatch();stopZoom();resetSwitches();lightMemo.clear();role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;beamSeen="";beamItems=[];filled=null;grid=null;queue.schedule(true);sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});
-  window.addEventListener("storage",event=>{if(event.key===LOCAL_LIGHT_ADAPTIVE||event.key===null){resetAdaptive();signature="";queue.schedule();}if(event.key===LOCAL_LIGHT_FX_SAFE_MODE||event.key===null){resetSwitches();automaticFxFallback=false;signature="";recovery.reset();queue.schedule(true);}if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=JSON.stringify(policy()),q=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));if(next!==wasRequested||q!==qualitySeen){resetAdaptive();stopZoom();resetSwitches();wasRequested=next;qualitySeen=q;recovery.reset();queue.schedule(true);}sync();}});
+  window.addEventListener("storage",event=>{if(event.key===LOCAL_FOG_RENDER_ISOLATION||event.key===null){resetAdaptive();stopZoom();resetSwitches();signature="";frameScope="";recovery.reset();queue.schedule(true);}if(event.key===LOCAL_LIGHT_ADAPTIVE||event.key===null){resetAdaptive();signature="";queue.schedule();}if(event.key===LOCAL_LIGHT_FX_SAFE_MODE||event.key===null){resetSwitches();automaticFxFallback=false;signature="";recovery.reset();queue.schedule(true);}if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=JSON.stringify(policy()),q=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));if(next!==wasRequested||q!==qualitySeen){resetAdaptive();stopZoom();resetSwitches();wasRequested=next;qualitySeen=q;recovery.reset();queue.schedule(true);}sync();}});
   watchMotion(()=>{resetAdaptive();stopZoom();resetSwitches();queue.schedule(true);});render();sync();
  });
 }

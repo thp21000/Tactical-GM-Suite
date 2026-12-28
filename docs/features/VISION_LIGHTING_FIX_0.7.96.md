@@ -1,0 +1,9 @@
+# Native fog viewport isolation — 0.7.96
+
+0.7.95 built and deployed successfully (52295220658). User reproduced the black revealed silhouette on 0.7.95. Earlier local quality Off restored correct rendering. Neither cone attenuation nor the protected blend change resolved the symptom. The exact host compositing operation remains unverified.
+
+Use a conservative, reversible local compatibility mode rather than another speculative shader change. When saved architecture enables native player vision (and automatic vision has not been explicitly stopped), all three optional viewport channels are off by default. Their existing reconciliation removes only their own local EFFECT items. Native light/wall objects, observers, scene metadata, clock, event schedule and mechanical illumination remain untouched. Scenes without native player vision retain normal graphics. Explicit per-device checkboxes in the Lights panel enable each channel independently; choose all three to reproduce previous graphics. The reset button restores the safe configuration. FR/EN labels explain the tradeoff. This is a temporary workaround and isolation test, not a verified simultaneous graphics/fog fix.
+
+Test after F5 with normal graphical quality: confirm all three isolation checkboxes are off and visibility works. Then enable only visual lighting, only weather (with a weather effect active), and only FX (with an active effect), returning to safe between tests. Use the same scene and inspect player view separately. Record which channel introduces the black shape. If all channels individually work, test combinations. No access to live Owlbear scene; unit tests verify policy and wiring, not GPU pixels.
+
+SDK effects reference: https://docs.owlbear.rodeo/extensions/reference/effects/ .

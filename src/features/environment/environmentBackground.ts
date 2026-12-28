@@ -1,3 +1,4 @@
+import {LOCAL_FOG_RENDER_ISOLATION,localFogViewportAllowed,nativeFogConfigured} from "./nativeFogRenderIsolation";
 import {renderTelemetry} from "./renderTelemetry";
 import {isPaused,renderPolicy} from "./environmentSafetyModel";
 import {reducedMotion,watchMotion,cleanupRender,watchRenderRefresh} from "./environmentLocalSafety";
@@ -18,7 +19,7 @@ export function setupEnvironmentBackground(){
  OBR.onReady(()=>{
   let clearRendererCache:(()=>void)|undefined;
   let frame:WeatherRenderFrame=[],frameScope="",seen="",signature="",epoch=0;
-  let qualitySeen="",pauseSeen=false,rawSeen="";
+  let qualitySeen="",pauseSeen=false,rawSeen="",nativeSeen=false;
   let sceneMeta:Metadata|null=null,gridDpi:number|null=null,gridRevision=0;
   const quality=()=>readPreferences().moduleStates[MODULE_IDS.ENVIRONMENT]===true?qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)):"off";
   const queue=createRenderQueue(async(valid,pending,wait)=>{
@@ -29,7 +30,7 @@ export function setupEnvironmentBackground(){
    const read=sceneMeta??await OBR.scene.getMetadata();if(!current())return;
    sceneMeta??=read;const metadata=sceneMeta;
    expiry.update(metadata);
-   const {frame:target,zones,weatherKey}=renderEnvironment(metadata),q=renderPolicy(quality(),isPaused(metadata),reducedMotion()).weather;
+   const {frame:target,zones,weatherKey}=renderEnvironment(metadata),q=renderPolicy(quality(),isPaused(metadata)||!localFogViewportAllowed(metadata,"weather"),reducedMotion()).weather;
    let dpi=150;
    if(q!=="off"){
     const version=gridRevision,raw=gridDpi??await OBR.scene.grid.getDpi();
@@ -63,14 +64,14 @@ export function setupEnvironmentBackground(){
   const expiry=createContextExpiry(()=>queue.schedule());
   subscribeSceneReady(()=>{clearRendererCache?.();recovery.reset();queue.invalidate();expiry.clear();epoch++;signature="";frameScope="";frame=[];seen="";rawSeen="";sceneMeta=null;gridDpi=null;gridRevision++;queue.schedule();});
   subscribeSceneMetadata(meta=>{
-   sceneMeta=meta;expiry.update(meta);const paused=isPaused(meta),hard=paused!==pauseSeen;pauseSeen=paused;
-   const raw=JSON.stringify([paused,meta[WEATHER_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]);
+   sceneMeta=meta;expiry.update(meta);const paused=isPaused(meta),native=nativeFogConfigured(meta),hard=paused!==pauseSeen||native!==nativeSeen;pauseSeen=paused;nativeSeen=native;
+   const raw=JSON.stringify([paused,native,meta[WEATHER_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null]);
    if(raw===rawSeen)return;rawSeen=raw;
-   const next=JSON.stringify([paused,renderEnvironment(meta).weatherKey]);
+   const next=JSON.stringify([paused,native,renderEnvironment(meta).weatherKey]);
    if(next!==seen){seen=next;if(quality()!=="off")queue.schedule(hard);}
   });
   subscribeSceneGrid(()=>{gridDpi=null;gridRevision++;if(quality()!=="off")queue.schedule(true);});
-  window.addEventListener("storage",e=>{if(e.key===null||e.key===LOCAL_WEATHER_KEY||e.key===STORAGE_KEYS.PREFERENCES){const q=quality();if(q!==qualitySeen){qualitySeen=q;recovery.reset();queue.schedule(true);}}});
+  window.addEventListener("storage",e=>{if(e.key===LOCAL_FOG_RENDER_ISOLATION||e.key===null){recovery.reset();signature="";queue.schedule(true);}if(e.key===null||e.key===LOCAL_WEATHER_KEY||e.key===STORAGE_KEYS.PREFERENCES){const q=quality();if(q!==qualitySeen){qualitySeen=q;recovery.reset();queue.schedule(true);}}});
   watchMotion(()=>queue.schedule(true));qualitySeen=quality();queue.schedule();
  });
 }
