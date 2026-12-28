@@ -114,14 +114,14 @@ for(let i=0;i<safeEffect.getUniformCount();i++){
  packed.push(...(typeof v==="number"?[v]:v.z===undefined?[v.x,v.y]:[v.x,v.y,v.z]));
 }
 assert.equal(packed.length,safeEffect.getUniformFloatCount());
-const safeShader=safeEffect.makeShader(packed),safeSurface=ck.MakeSurface(128,128);
+const safeShader=safeEffect.makeShader(packed),safeSurface=ck.MakeSurface(512,512);
 assert.ok(safeShader&&safeSurface);
 const safeCanvas=safeSurface.getCanvas(),safePaint=new ck.Paint();
 safePaint.setShader(safeShader);safePaint.setBlendMode(ck.BlendMode.SrcOver);
 safeCanvas.clear(ck.Color(80,80,80,1));
-safeCanvas.drawRect(ck.LTRBRect(0,0,128,128),safePaint);safeSurface.flush();
+safeCanvas.drawRect(ck.LTRBRect(0,0,512,512),safePaint);safeSurface.flush();
 const readSafe=(x,y)=>[...safeCanvas.readPixels(x,y,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB})];
-const center=readSafe(32,32),outside=readSafe(120,120);
+const center=readSafe(32,32),outside=readSafe(500,500);
 assert.ok(center[0]>80&&center[0]>center[2],"actual light center is colored, not black");
 assert.ok(outside.slice(0,3).every(n=>Math.abs(n-80)<=2),"outside the light the map is untouched");
 assert.equal(center[3],255);assert.equal(outside[3],255);
