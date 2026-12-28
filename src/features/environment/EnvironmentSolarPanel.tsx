@@ -1,7 +1,9 @@
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {Sun,Check,Moon,Sunrise,Sunset} from "lucide-react";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {solarDailyPreview} from "./solarPreviewModel";
+import {solarAtmosphereSwatch} from "./solarAtmosphereModel";
 import OBR from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
@@ -90,6 +92,11 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
  const grade=preview?deriveSolar({...state,mode:"auto"},preview.climate):null;
  const calendarMinute=preview?preview.climate.hour*60+preview.climate.minute:null;
  const shownMinute=calendarMinute;
+ const atmosphereTrack=useMemo(()=>{
+  if(!preview?.climate)return undefined;
+  const samples=solarDailyPreview({...state,mode:"auto"},preview.climate);
+  return samples?"linear-gradient(90deg, "+samples.filter((_,i)=>i%2===0).map(s=>solarAtmosphereSwatch(s)+" "+(s.minute/1440*100).toFixed(2)+"%").join(",")+")":undefined;
+ },[state,preview?.climate]);
  const canSet=gm&&ready&&!busy&&calendarEnabled&&preview!==null;
  return <section className="core-ws-surface core-ws-section">
   <h2><Sun size={16} aria-hidden="true"/>{t("environment.solar.title")}</h2>
@@ -99,7 +106,8 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
    {gm&&<>
     <div className="env-day-control">
      <div className="env-day-clock"><strong>{shownMinute===null?"—":clock(shownMinute)}</strong><small>{t("environment.ui.calendarTimeLive")}</small></div>
-     <div className="env-day-track">{shownMinute!==null&&<i className="env-calendar-marker" style={{left:(shownMinute/1439*100)+"%"}}/>}</div>
+     <div className="env-day-track" style={atmosphereTrack?{background:atmosphereTrack}:undefined} title={t("environment.solar.atmospherePreview")}>{shownMinute!==null&&<i className="env-calendar-marker" style={{left:(shownMinute/1439*100)+"%"}}/>}</div>
+     {grade&&<small style={{display:"flex",alignItems:"center",gap:6}}><i aria-hidden="true" style={{width:22,height:12,borderRadius:3,background:solarAtmosphereSwatch(grade),border:"1px solid currentColor"}}/>{t("environment.solar.atmospherePreview")}</small>}
      <div className="env-day-presets">{([["dawn",Sunrise],["day",Sun],["dusk",Sunset],["night",Moon]] as const).map(([phase,Icon])=><button type="button" key={phase} disabled={!canSet||!preview||calendarPhaseMinute(state,preview.climate,phase)===null} aria-pressed={grade?.phase===phase} onClick={()=>void useCalendar(undefined,phase)}><Icon size={18}/><span>{t("environment.phase."+phase)}</span></button>)}</div>
      <small>{t("environment.solar.phaseForward")}</small>
     </div>

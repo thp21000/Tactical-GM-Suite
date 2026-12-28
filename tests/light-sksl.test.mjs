@@ -4,6 +4,7 @@ import {join,dirname} from "node:path";
 import {lightShader,lightUniformValues} from "../src/features/environment/lightShader.ts";
 import {compatibleLightShader} from "../src/features/environment/compatibleLightShader.ts";
 import {nativeSolarPasses,nativeAmbientShader} from "../src/features/environment/nativeSolarPasses.ts";
+import {deriveSolar,emptySolar} from "../src/features/environment/solarModel.ts";
 import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
 import {MAX_LIGHTS,newLight,resolveLights} from "../src/features/environment/lightModel.ts";
 import {GRAPHIC_PRESETS,applyGraphicPreset} from "../src/features/environment/lightGraphicPresets.ts";
@@ -191,6 +192,12 @@ const blockedLights=resolve([{...base,anchor:{kind:"fixed",x:32,y:32},color:"#ff
 const blocked=renderUpgraded(nightGrade,"advanced",blockedLights,true);
 assert.ok(blocked.near.slice(0,3).every((n,i)=>Math.abs(n-blocked.map[i])<=2),"wall blocks ambient relief");
 assert.ok(blocked.center.slice(0,3).every(n=>Math.abs(n-80)<=2),"unblocked light core remains visible");
+const naturalAt=minute=>deriveSolar({...emptySolar(),mode:"manual",minute});
+const golden=renderUpgraded(naturalAt(1080),"advanced"),blueHour=renderUpgraded(naturalAt(1120),"advanced"),deepNight=renderUpgraded(naturalAt(1320),"advanced");
+assert.ok(golden.map[0]>golden.map[1]&&golden.map[1]>golden.map[2],"sunset warms actual map pixels");
+assert.ok(blueHour.map[2]>blueHour.map[0],"blue hour cools actual map pixels");
+assert.ok(deepNight.map[2]>deepNight.map[0]&&deepNight.map[0]<golden.map[0],"night is dark blue rather than gray");
+for(const sample of [golden,blueHour,deepNight])assert.ok(sample.center.every((v,i)=>Math.abs(v-restoredDay.center[i])<=2),"lit core stays independent of the ambient palette");
 upgradedPaint.delete();upgradedSurface.dispose();
 console.log("SkSL raster OK: independent native day/night and light passes");
 

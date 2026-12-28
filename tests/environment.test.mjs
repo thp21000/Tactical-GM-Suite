@@ -6186,3 +6186,39 @@ test("ambient relief has its own bright-radius response without changing the col
  assert.match(halo,/float strength=lightFalloff\(d,bright,outer,lv0\.y\)/);
  assert.doesNotMatch(halo,/li0\*motion\*1\.65/);
 });
+
+
+import {naturalSolarTint,solarAtmosphereSwatch} from "../src/features/environment/solarAtmosphereModel.ts";
+test("default solar palette naturally passes through golden hour and blue hour",()=>{
+ const scene={...emptySolar(),mode:"manual"};
+ const at=m=>deriveSolar({...scene,minute:m});
+ const dawn=at(360),day=at(720),gold=at(1050),sunset=at(1080),blue=at(1120),night=at(1320);
+ assert.deepEqual(day.tint,[1,1,1]);
+ assert.equal(nativeAmbientColor(day).alpha,0);
+ assert.ok(dawn.tint[0]>dawn.tint[2]);
+ assert.ok(gold.tint[0]>gold.tint[2]);
+ assert.ok(sunset.tint[0]>sunset.tint[1]&&sunset.tint[1]>sunset.tint[2]);
+ assert.ok(blue.tint[2]>blue.tint[0]);
+ assert.ok(night.tint[2]>night.tint[1]&&night.tint[1]>night.tint[0]);
+ assert.ok(nativeAmbientColor(gold).alpha>0);
+ const warm=nativeAmbientColor(sunset),cold=nativeAmbientColor(night);
+ assert.ok(warm.rgb.x>warm.rgb.y&&warm.rgb.y>warm.rgb.z);
+ assert.ok(cold.rgb.z>cold.rgb.y&&cold.rgb.y>cold.rgb.x);
+ assert.ok(cold.alpha>warm.alpha);
+ assert.notEqual(solarAtmosphereSwatch(sunset),solarAtmosphereSwatch(night));
+ for(const hours of [{sunrise:6,sunset:18},{sunrise:5,sunset:21},{sunrise:1,sunset:23},{sunrise:11,sunset:13}]){
+  for(let m=0;m<1440;m++){
+   const a=naturalSolarTint(m/60,hours),b=naturalSolarTint((m+1)/60,hours);
+   assert.ok(a.every((v,i)=>v>=0&&v<=1&&Math.abs(v-b[i])<.12),"continuous palette "+m);
+  }
+  assert.deepEqual(naturalSolarTint(0,hours),naturalSolarTint(24,hours));
+ }
+});
+test("custom saved solar looks remain authoritative, including tinted full brightness",()=>{
+ const custom={...defaultSolarCycle(),looks:{...defaultSolarCycle().looks,day:{brightness:100,tint:"#ff8040",saturation:100}}};
+ const g=deriveSolar({...emptySolar(),mode:"manual",cycles:[{cycle:custom}]});
+ assert.deepEqual(g.tint,[1,.5,.25]);
+ assert.equal(g.brightness,1);
+ assert.ok(nativeAmbientColor(g).alpha>0);
+ assert.equal(solarVisualStatus("advanced",g,true,true,[]).reason,"missing");
+});

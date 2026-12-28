@@ -1,3 +1,4 @@
+import {naturalSolarTint} from "./solarAtmosphereModel.ts";
 import {phaseLight,type CalendarClimate,type DayPhase,type LightLevel} from "./environmentModel.ts";
 import {parseColorGrade,type ColorGrade} from "./colorGradeModel.ts";
 import {parseSolarCycles,selectSolarCycle,advancedSolarGrade,type SolarCycleProfile} from "./solarCycleModel.ts";
@@ -88,9 +89,8 @@ export const neutralSolarGrade=()=>({...neutral,tint:[...neutral.tint] as SolarG
  const sun=h<sunrise?sunlight*.55:sunlight;
  const night=.32+.27*moon/100;
  const brightness=round(clamp(mix(night*mix(.65,1,cloud),cloud,sun)));
- const twilight=clamp(1-Math.abs(h-sunrise))*.65+clamp(1-Math.abs(h-sunset))*.65;
- const cold=1-sun;
- const tint:[number,number,number]=[round(clamp(1-.24*cold+.12*twilight)),round(clamp(1-.14*cold-.12*twilight)),round(clamp(1-.28*twilight))];
+ // Color evolves independently of mechanical phase boundaries and brightness.
+ const tint=naturalSolarTint(h,{sunrise,sunset}).map(round) as SolarGrade["tint"];
  return withRules({brightness,tint:tintMoonlight(tint,moonLight,1-sun),saturation:round(mix(.52,1,sun)),phase,moon});
 }
 // Configuration-only signature: publishing the derived grade must not trigger another Calendar read.

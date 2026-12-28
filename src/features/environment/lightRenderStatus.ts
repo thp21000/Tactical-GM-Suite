@@ -1,3 +1,4 @@
+import {nativeAmbientColor} from "./solarAtmosphereModel.ts";
 import {MAX_LIGHTS} from "./lightLimits.ts";
 import type {WeatherQuality} from "./weatherSceneModel.ts";
 import type {LightFxFallback} from "./lightRenderRecovery.ts";
@@ -19,5 +20,5 @@ export function solarVisualStatus(mode:SolarCompositor,grade:SolarGrade|null,ena
  const tint=observed.find(item=>Array.isArray(item.uniforms)&&item.uniforms.some(u=>u?.name==="skyAlpha"));
  const raw=Array.isArray(tint?.uniforms)?tint.uniforms.find(u=>u?.name==="skyAlpha")?.value:undefined;
  const opacity=typeof raw==="number"&&Number.isFinite(raw)&&raw>=0&&raw<=1?raw:null;
- return {mode,phase:grade?.phase??null,brightness:grade?.brightness??null,opacity,reason:!enabled?"disabled":mode!=="ambient"&&mode!=="advanced"?"diagnosticMode":!grade?"noGrade":!hasMap?"noMap":opacity!==null?"applied":grade.brightness>=1?"daylight":"missing"};
+ return {mode,phase:grade?.phase??null,brightness:grade?.brightness??null,opacity,reason:!enabled?"disabled":mode!=="ambient"&&mode!=="advanced"?"diagnosticMode":!grade?"noGrade":!hasMap?"noMap":opacity!==null?"applied":nativeAmbientColor(grade).alpha===0?"daylight":"missing"};
 }

@@ -12,7 +12,7 @@ const int=(x:unknown,min:number,max:number):x is number=>number(x,min,max)&&Numb
 const id=(x:unknown):x is string=>typeof x==="string"&&x.trim().length>0&&x.length<=128;
 export function defaultSolarCycle(hours:{sunrise:number;sunset:number}={sunrise:6,sunset:18}):SolarCycle{
  const look=(brightness:number,tint:string,saturation:number)=>({brightness,tint,saturation});
- return {...hours,dawnMinutes:60,duskMinutes:60,looks:{dawn:look(69,"#ffe1cf",76),day:look(100,"#ffffff",100),dusk:look(69,"#ffd1b8",76),night:look(32,"#c2dbff",52),indoor:look(36,"#d4e0ff",65)}};
+ return {...hours,dawnMinutes:60,duskMinutes:60,looks:{dawn:look(69,"#ffb86b",76),day:look(100,"#ffffff",100),dusk:look(69,"#ff8733",76),night:look(32,"#3d63ff",52),indoor:look(36,"#d4e0ff",65)}};
 }
 export function parseSolarCycle(x:unknown):SolarCycle|null{
  if(!record(x)||!number(x.sunrise,1,11)||!number(x.sunset,13,23)||!int(x.dawnMinutes,15,180)||!int(x.duskMinutes,15,180)||!record(x.looks))return null;
