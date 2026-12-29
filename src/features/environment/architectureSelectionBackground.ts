@@ -1,4 +1,4 @@
-import OBR,{buildCurve,buildShape,isCurve,isShape,type Item} from "@owlbear-rodeo/sdk";
+import OBR,{buildCurve,isCurve,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribeSceneItems,subscribeSceneMetadata,subscribeSceneReady,subscribePlayerChange} from "../../core/obr/sdkEvents";
@@ -6,21 +6,22 @@ import {translate} from "../../i18n/translate";
 import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel";
 import {writeArchitecture} from "./architectureService";
 import {createRenderQueue} from "./environmentRenderQueue";
-import {ARCHITECTURE_SELECT,ARCHITECTURE_SELECT_KIND,ARCHITECTURE_SELECT_STATE,architectureSelectionOwned,architectureSelectionPlans,architectureLineStyle,applyArchitectureCommand,selectedArchitecturePath,selectionPlanKey,selectionItemKey,selectionElevation,type ArchitectureSelectionPlan,type ArchitectureCommand} from "./architectureSelectionModel";
-const commands:ArchitectureCommand[]=["toggleOpen","toggleLock","toggleCollision","both","forward","reverse","none","toggleEnabled","door","window","wall","delete"];
+import {ARCHITECTURE_SELECT,ARCHITECTURE_SELECT_KIND,ARCHITECTURE_SELECT_STATE,ARCHITECTURE_SELECT_SIGHT,ARCHITECTURE_SELECT_COLLISION,ARCHITECTURE_SELECT_CONVERTIBLE,architectureSelectionOwned,architectureSelectionPlans,architectureLineStyle,applyArchitectureCommand,selectedArchitecturePath,selectionPlanKey,selectionItemKey,selectionElevation,type ArchitectureSelectionPlan,type ArchitectureCommand} from "./architectureSelectionModel";
+const commands:ArchitectureCommand[]=["toggleSight","toggleSide","reverseSide","toggleCollision","toggleWindow","toggleDoor","toggleOpen","toggleLock","delete"];
+const retired:ArchitectureCommand[]=["both","forward","reverse","none","toggleEnabled","door","window","wall"];
 const menuId=(command:ArchitectureCommand)=>ARCHITECTURE_SELECT+"/menu/"+command;
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 function buildProxy(p:ArchitectureSelectionPlan){
  const color=architectureLineStyle(p.path,false).color;
  // Hidden shared authoring handles, like native hidden GM objects. They are
  // never fog walls or light sources. Canonical geometry stays in scene metadata.
- const item=p.part==="line"?buildCurve().points(p.points).closed(p.path.closed).tension(0).fillOpacity(0).strokeColor(color).strokeOpacity(.25).strokeWidth(5):buildShape().shapeType("CIRCLE").width(p.radius*2).height(p.radius*2).fillColor(color).fillOpacity(.22).strokeColor("#ffffff").strokeOpacity(.2).strokeWidth(1);
+ const item=buildCurve().points(p.points).closed(p.path.closed).tension(0).fillOpacity(0).strokeColor(color).strokeOpacity(.25).strokeWidth(5).strokeDash(architectureLineStyle(p.path,false).dash);
  return item.position(p.position).name(p.path.name).layer("POINTER").visible(false).locked(true).disableHit(false).zIndex(selectionElevation(p)).disableAutoZIndex(true).metadata(p.metadata).build();
 }
 function matches(i:Item,p:ArchitectureSelectionPlan){
  if(i.layer!=="POINTER"||i.visible!==false||!i.locked||i.disableHit||i.name!==p.path.name||i.rotation!==0||i.scale.x!==1||i.scale.y!==1||!same(i.position,p.position)||i.zIndex!==selectionElevation(p)||!Object.entries(p.metadata).every(([k,v])=>i.metadata[k]===v))return false;
  const color=architectureLineStyle(p.path,false).color;
- return p.part==="line"?isCurve(i)&&same(i.points,p.points)&&(i.style.closed??false)===p.path.closed&&i.style.strokeColor===color&&i.style.strokeWidth===5&&i.style.strokeOpacity===.25&&i.style.fillOpacity===0:isShape(i)&&i.shapeType==="CIRCLE"&&i.width===p.radius*2&&i.height===p.radius*2&&i.style.fillColor===color&&i.style.fillOpacity===.22;
+ return isCurve(i)&&same(i.points,p.points)&&(i.style.closed??false)===p.path.closed&&i.style.strokeColor===color&&i.style.strokeWidth===5&&i.style.strokeOpacity===.25&&i.style.fillOpacity===0&&same(i.style.strokeDash??[],architectureLineStyle(p.path,false).dash);
 }
 export function setupArchitectureSelection(){
  let role="",epoch=0,registered="",menus=Promise.resolve(),seen="",itemSeen="";
@@ -47,16 +48,25 @@ export function setupArchitectureSelection(){
  const refreshMenus=()=>{
   menus=menus.catch(()=>undefined).then(async()=>{
    const wanted=enabled()?readPreferences().language:"off";if(wanted===registered)return;
-   for(const command of commands)await OBR.contextMenu.remove(menuId(command)).catch(()=>undefined);
+   for(const command of [...commands,...retired])await OBR.contextMenu.remove(menuId(command)).catch(()=>undefined);
    registered="";
    if(wanted==="off"){registered=wanted;return;}
    for(const command of commands){
     type MenuKeyFilter={key:string|string[];value:string|boolean;operator?:"=="|"!="};
     const base:MenuKeyFilter[]=[{key:["metadata",ARCHITECTURE_SELECT],value:true},{key:"visible",value:false}];
-    const opening=[...base,{key:["metadata",ARCHITECTURE_SELECT_KIND],operator:"!=" as const,value:"wall"}];
+    const eq=(key:string,value:string|boolean):MenuKeyFilter=>({key:["metadata",key],value});
+    const kind=(value:string)=>eq(ARCHITECTURE_SELECT_KIND,value),sight=(value:string)=>eq(ARCHITECTURE_SELECT_SIGHT,value),state=(value:string)=>eq(ARCHITECTURE_SELECT_STATE,value);
+    const opening:MenuKeyFilter[]=[...base,{key:["metadata",ARCHITECTURE_SELECT_KIND],operator:"!=",value:"wall"}];
     const icon=(label:string,filters:MenuKeyFilter[],file="environment-wall.svg")=>({icon:new URL(file,window.location.href).href,label:tr(label),filter:{min:1,max:1,roles:["GM" as const],every:filters}});
-    const stateFilter=(state:string)=>({key:["metadata",ARCHITECTURE_SELECT_STATE],value:state});
-    const icons=command==="toggleOpen"?[icon("closeOpening",[...opening,stateFilter("open")],"environment-wall-door.svg"),icon("openOpening",[...opening,stateFilter("closed")],"environment-wall-door.svg")]:command==="toggleLock"?[icon("unlockOpening",[...opening,stateFilter("locked")],"environment-wall-door.svg"),icon("lockOpening",[...opening,stateFilter("closed")],"environment-wall-door.svg")]:command==="door"||command==="window"||command==="wall"?[icon("context."+command,[...base,{key:["metadata",ARCHITECTURE_SELECT_KIND],operator:"!=" as const,value:command}],"environment-wall-"+(command==="wall"?"line":command)+".svg")]:[icon(command==="both"||command==="forward"||command==="reverse"||command==="none"?"sight."+command:"context."+command,base)];
+    const oneSide=["forward","reverse"].map(s=>[...base,sight(s)]);
+    const icons=command==="toggleSight"?[icon("context.enableSight",[...base,sight("none")]),...["both","forward","reverse"].map(s=>icon("context.disableSight",[...base,sight(s)]))]
+     :command==="toggleSide"?[icon("context.oneSided",[...base,sight("both")]),...oneSide.map(f=>icon("context.twoSided",f))]
+     :command==="reverseSide"?oneSide.map(f=>icon("context.reverseSide",f))
+     :command==="toggleCollision"?[icon("context.passable",[...base,eq(ARCHITECTURE_SELECT_COLLISION,true)]),icon("context.blockPassage",[...base,eq(ARCHITECTURE_SELECT_COLLISION,false)])]
+     :command==="toggleWindow"||command==="toggleDoor"?(()=>{const k=command==="toggleWindow"?"window":"door",file="environment-wall-"+k+".svg";return [icon("context.enable."+k,[...base,kind("wall"),eq(ARCHITECTURE_SELECT_CONVERTIBLE,true)],file),icon("context.disable."+k,[...base,kind(k)],file)];})()
+     :command==="toggleOpen"?[icon("closeOpening",[...opening,state("open")],"environment-wall-door.svg"),icon("openOpening",[...opening,state("closed")],"environment-wall-door.svg")]
+     :command==="toggleLock"?[icon("unlockOpening",[...opening,state("locked")],"environment-wall-door.svg"),icon("lockOpening",[...opening,state("closed")],"environment-wall-door.svg")]
+     :[icon("context.delete",base)];
     await OBR.contextMenu.create({id:menuId(command),icons,onClick:async context=>{
      const scene=epoch,room=OBR.room.id,current=()=>enabled()&&scene===epoch&&room===OBR.room.id;
      try{

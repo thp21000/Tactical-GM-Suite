@@ -91,3 +91,17 @@ export function hitOpeningControl(scene:ArchitectureScene,point:WallPoint,radius
  }
  return best;
 }
+
+// Existing junctions take priority over grid snapping. Tolerance is expressed
+// in world units by the tool (constant screen-space capture distance).
+export function architectureSnapTarget(scene:ArchitectureScene|null,p:WallPoint,tolerance:number,draft:readonly WallPoint[]=[],moving?:{id:string;index:number}):WallPoint|null{
+ if(!Number.isFinite(tolerance)||tolerance<=0)return null;
+ let best:WallPoint|null=null,bestDistance=tolerance;
+ const consider=(v:WallPoint)=>{const d=distance(v,p);if(d<=bestDistance){best=v;bestDistance=d;}};
+ for(const path of scene?.paths??[])for(let i=0;i<path.points.length;i++)if(path.id!==moving?.id||i!==moving.index)consider(path.points[i]);
+ for(const v of draft)consider(v);
+ if(best)return best;
+ if(!scene)return null;
+ const hit=closestSegment({...scene,paths:scene.paths.filter(path=>path.id!==moving?.id)},p,tolerance);
+ return hit?rounded(hit.point):null;
+}

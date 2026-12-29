@@ -6405,19 +6405,20 @@ test("windows and doors have independent passage, sight and lock controls",()=>{
 
 
 import {architectureSelectionPlans,selectedArchitecturePath,applyArchitectureCommand,architectureLineStyle,ARCHITECTURE_SELECT_STATE} from "../src/features/environment/architectureSelectionModel.ts";
-test("selectable architecture has a single centered opening proxy and independent context actions",()=>{
+test("selectable architecture has only line proxies and independent context actions",()=>{
  const a={x:10,y:20},b={x:90,y:60},wall=newWallPath("w","Wall","wall",[a,b]),door=newWallPath("d","Door","door",[a,b]),scene={v:1,native:true,paths:[wall,door]};
  const plans=architectureSelectionPlans(scene);
- assert.equal(plans.length,3);
- const icon=plans.find(p=>p.part==="icon");
- assert.deepEqual(icon.position,{x:50,y:40});
- const item={type:"SHAPE",visible:false,metadata:icon.metadata};
+ assert.equal(plans.length,2);
+ const line=plans.find(p=>p.path.id==="d");
+ assert.deepEqual(openingControls(door,12)[0].position,{x:50,y:40});
+ const item={type:"CURVE",visible:false,metadata:line.metadata};
+ assert.equal(selectedArchitecturePath(scene,{...item,type:"SHAPE"}),null);
  assert.deepEqual(selectedArchitecturePath(scene,item),door);
  assert.equal(selectedArchitecturePath(scene,{...item,visible:true}),null);
  const locked=applyArchitectureCommand(scene,door,"toggleLock");
  assert.equal(locked.paths[1].locked,true);
  assert.equal(selectedArchitecturePath(locked,item),null);
- assert.equal(architectureSelectionPlans(locked).find(p=>p.part==="icon").metadata[ARCHITECTURE_SELECT_STATE],"locked");
+ assert.equal(architectureSelectionPlans(locked).find(p=>p.path.id==="d").metadata[ARCHITECTURE_SELECT_STATE],"locked");
  assert.equal(applyArchitectureCommand(locked,locked.paths[1],"toggleOpen"),null);
  const transparent=applyArchitectureCommand(scene,wall,"none");
  assert.equal(planNativeWalls(transparent).length,1);
@@ -6428,4 +6429,32 @@ test("selectable architecture has a single centered opening proxy and independen
  assert.equal(window.paths[0].collision,true);
  assert.equal(architectureLineStyle(wall,false).color,"#000000");
  assert.ok(architectureLineStyle(wall,false).opacity<architectureLineStyle(wall,true).opacity);
+});
+
+
+import {architectureSnapTarget} from "../src/features/environment/architectureEditModel.ts";
+test("architecture junction snapping prioritizes exact vertices and avoids the moving vertex",()=>{
+ const wall=newWallPath("w","Wall","wall",[{x:0,y:0},{x:100,y:0}]),scene={v:1,native:true,paths:[wall]};
+ assert.deepEqual(architectureSnapTarget(scene,{x:96,y:3},10),{x:100,y:0});
+ assert.deepEqual(architectureSnapTarget(scene,{x:40,y:3},10),{x:40,y:0});
+ assert.deepEqual(architectureSnapTarget(scene,{x:22,y:30},10,[{x:20,y:30}]),{x:20,y:30});
+ assert.equal(architectureSnapTarget(scene,{x:102,y:3},10,[],{id:"w",index:1}),null);
+ assert.equal(architectureSnapTarget(scene,{x:50,y:50},10),null);
+});
+test("compact architecture commands toggle sight, direction, passage and opening type independently",()=>{
+ const wall=newWallPath("w","Wall","wall",[{x:0,y:0},{x:100,y:0}]);let scene={v:1,native:true,paths:[wall]};
+ const run=c=>{scene=applyArchitectureCommand(scene,scene.paths[0],c);assert.ok(scene);return scene.paths[0];};
+ assert.equal(obstacleSight(run("toggleSight")),"none");assert.equal(scene.paths[0].collision,true);
+ assert.equal(obstacleSight(run("toggleSight")),"both");
+ assert.equal(obstacleSight(run("toggleSide")),"forward");
+ assert.equal(obstacleSight(run("reverseSide")),"reverse");
+ assert.equal(obstacleSight(run("toggleSide")),"both");
+ assert.equal(run("toggleCollision").collision,false);
+ const window=run("toggleWindow");assert.equal(window.kind,"window");assert.equal(obstacleSight(window),"none");assert.equal(window.collision,false);
+ assert.ok(architectureLineStyle(window,false).dash.length);
+ assert.equal(run("toggleWindow").kind,"wall");
+ assert.equal(run("toggleDoor").kind,"door");
+ assert.equal(run("toggleLock").locked,true);
+ assert.equal(applyArchitectureCommand(scene,scene.paths[0],"toggleOpen"),null);
+ assert.equal(run("toggleLock").locked,false);assert.equal(run("toggleOpen").open,true);
 });
