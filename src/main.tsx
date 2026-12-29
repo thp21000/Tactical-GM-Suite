@@ -13,6 +13,7 @@ const ReachLibraryApp=lazy(()=>import("./features/range/components/ReachLibraryA
 import { AppPreferencesProvider } from "./core/preferences/AppPreferencesProvider";
 const StatConditionContextAccessGate=lazy(()=>import("./features/stats/context/StatConditionContextAccessGate").then(m=>({default:m.StatConditionContextAccessGate})));
 const StatTrackerContextMenuApp=lazy(()=>import("./features/stats/context/StatTrackerContextMenuApp").then(m=>({default:m.StatTrackerContextMenuApp})));
+const LightPlacementApp=lazy(()=>import("./features/environment/LightPlacementApp"));
 const TokenToolsPopoverApp=lazy(()=>import("./features/token-tools/TokenToolsPopoverApp").then(m=>({default:m.TokenToolsPopoverApp})));
 import { I18nProvider } from "./i18n";
 import {ThemeProvider} from "./shared/components/ThemeProvider";
@@ -37,7 +38,7 @@ function ViewLoading(){const {t}=useI18n();return <p role="status" style={{paddi
 const view = new URLSearchParams(window.location.search).get("view");
 // Only the action has a permanently constrained, internally scrolling shell.
 const transparent=view==="boss-presentation"||view==="tavern-presentation";
-const standalone=transparent||view==="tavern-dialogue"||view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools";
+const standalone=transparent||view==="tavern-dialogue"||view==="loot-gain"||view?.startsWith("calendar-")||view==="reach-library"||view==="stats-conditions"||view==="stats-trackers"||view==="token-tools"||view==="light-placement";
 if(view!=="background"&&!standalone)document.body.classList.add("tgm-action-host");
 if(view==="tavern-dialogue"){
   // Interactive overlay: keep Owlbear visible, but unlike cinematics allow clicks.
@@ -77,6 +78,8 @@ if (view === "background") {
       <LocalModuleView id={MODULE_IDS.STATS}><StatConditionContextAccessGate /></LocalModuleView>
     ) : view === "stats-trackers" ? (
       <LocalModuleView id={MODULE_IDS.STATS}><StatTrackerContextMenuApp /></LocalModuleView>
+    ) : view === "light-placement" ? (
+      <LocalModuleView id={MODULE_IDS.VISION}><LightPlacementApp/></LocalModuleView>
     ) : view === "token-tools" ? (
       <TokenToolsPopoverApp />
     ) : (

@@ -1,0 +1,19 @@
+/* Small, self-contained gallery; no continuous animation on the cards. */
+.tgm-light-picker{box-sizing:border-box;min-width:0;padding:14px;display:grid;gap:12px;color:var(--tgm-obr-text,inherit)}
+.tgm-light-picker header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.tgm-light-picker h2{margin:0 0 4px;font-size:18px}
+.tgm-light-picker p{margin:0;font-size:12px;line-height:1.45}
+.tgm-light-picker button,.tgm-light-picker input,.tgm-light-picker select{font:inherit;color:inherit;background:var(--tgm-ui-glass-soft,rgba(130,130,150,.12));border:1px solid var(--tgm-obr-border,rgba(130,130,150,.4));border-radius:8px;padding:8px;min-width:0}
+.tgm-light-catalog{display:grid;gap:9px;min-width:0}
+.tgm-light-catalog-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tgm-light-catalog-filters label{display:grid;gap:4px;min-width:0;font-size:11px}
+.tgm-light-catalog-filters input,.tgm-light-catalog-filters select{box-sizing:border-box;width:100%;min-width:0}
+.tgm-light-catalog-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.tgm-light-catalog-grid button,.app-shell .environment-ws .tgm-light-catalog-grid button{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;min-width:0;gap:5px;padding:5px 5px 8px;white-space:normal;text-align:center;border:1px solid var(--tgm-obr-border,rgba(130,130,150,.4));border-radius:8px;background:var(--tgm-ui-glass-soft,rgba(130,130,150,.12));overflow:hidden;cursor:pointer}
+.tgm-light-catalog-grid button:hover:not(:disabled),.tgm-light-catalog-grid button[aria-pressed=true]{border-color:var(--tgm-obr-accent,#9b8de1);box-shadow:inset 0 0 0 1px var(--tgm-obr-accent,#9b8de1)}
+.tgm-light-catalog-grid button:focus-visible{outline:2px solid var(--tgm-obr-accent,#9b8de1);outline-offset:2px}
+.tgm-light-catalog-grid button:disabled{opacity:.45;cursor:default}
+.tgm-light-catalog-grid canvas{display:block;width:100%;aspect-ratio:8/5;height:auto;background:#111720;border-radius:5px}
+.tgm-light-catalog-grid strong{font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+.tgm-light-catalog-grid small,.tgm-light-catalog>small{font-size:10px;line-height:1.35;overflow-wrap:anywhere;opacity:.85}
+@media(max-width:340px){.tgm-light-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

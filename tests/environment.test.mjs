@@ -6338,3 +6338,22 @@ test("map light handles match real geometry and never jump on grab",()=>{
  assert.deepEqual(lightDragPoint({x:30,y:20},{x:32,y:23},{x:42,y:13}),{x:40,y:10});
  assert.ok(nativeLightGuidePoints({x:0,y:0},0,180,800).every(p=>p.y<=1e-8));
 });
+
+
+import {parsePlacementPreset,placedLight,lightPlacementKey} from "../src/features/environment/lightPlacementModel.ts";
+test("light placement requires a real catalog preset and preserves its full recipe",()=>{
+ assert.equal(parsePlacementPreset(null),null);
+ assert.equal(parsePlacementPreset("invalid"),null);
+ assert.equal(parsePlacementPreset("__proto__"),null);
+ assert.notEqual(lightPlacementKey("a"),lightPlacementKey("b"));
+ for(const key of GRAPHIC_PRESETS){
+  assert.equal(parsePlacementPreset(key),key);
+  const p=placedLight(key,"placed","Placed",{x:123,y:456},"PF2E","fr");
+  assert.ok(parseLight(p),key);
+  assert.deepEqual(p.anchor,{kind:"fixed",x:123,y:456});
+  assert.equal(p.graphicPreset,key);
+  assert.equal(p.vision,undefined);
+  assert.deepEqual(p,compactNewLight(applyGraphicPreset(newLight("placed","Placed",{kind:"fixed",x:123,y:456}),key,"PF2E","fr")));
+ }
+ assert.equal(placedLight("searchlight","p","Search",{x:0,y:0},"PF2E","fr").projection,"searchBeam");
+});

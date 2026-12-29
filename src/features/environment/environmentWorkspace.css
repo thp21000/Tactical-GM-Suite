@@ -354,3 +354,12 @@
 
 .environment-ws .env-light-preset-preview canvas{display:block;width:100%;height:auto;max-height:180px;object-fit:contain;background:#111720;border-radius:6px;border:1px solid var(--tgm-obr-border)}
 .environment-ws .env-light-preset-preview .core-ws-actions{flex-wrap:wrap}
+
+/* Light list keeps creation and actual sources above technical controls. */
+.environment-ws .env-light-capacity-mini{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--tgm-obr-text);font-size:11px}
+.app-shell .environment-ws .env-light-capacity-mini button{display:flex;align-items:center;gap:6px;min-height:24px;padding:2px 6px;background:transparent;border-color:transparent}
+.environment-ws .env-light-capacity-mini progress{width:64px;height:5px}
+.environment-ws .env-light-main-actions{display:grid;grid-template-columns:1.2fr 1fr;gap:6px}
+.app-shell .environment-ws .env-light-main-actions button{white-space:normal;min-width:0;min-height:38px;justify-content:center;text-align:center}
+.environment-ws .env-light-current-preset{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0}
+.environment-ws .env-light-map-command{display:grid;gap:5px}

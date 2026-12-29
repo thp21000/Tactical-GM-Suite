@@ -8,7 +8,7 @@ import {reducedMotion} from "./environmentLocalSafety";
 import {GLASS_COLORS} from "./lightAreaModel";
 type Props={keys:GraphicPreset[];draft:LightSource;system:string;language:string;busy:boolean;tr:(key:string)=>string;onApply:(key:GraphicPreset)=>void};
 function rgb(hex:string){const n=Number.parseInt(hex.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255];}
-function draw(ctx:CanvasRenderingContext2D,image:ImageData,l:LightSource,time:number,frozen:boolean){
+export function drawLightCatalogPreview(ctx:CanvasRenderingContext2D,image:ImageData,l:LightSource,time:number,frozen:boolean){
  const f=catalogPreviewFrame(l,time,frozen),color=rgb(l.color),palette=l.glass?GLASS_COLORS[l.glass].map(rgb):null;
  for(let y=0;y<PREVIEW_HEIGHT;y++)for(let x=0;x<PREVIEW_WIDTH;x++){
   const i=(y*PREVIEW_WIDTH+x)*4,e=catalogPreviewField(l,f,{x,y}),tile=((Math.floor(x/16)+Math.floor(y/16))%2)*5+((x%16===0||y%16===0)?-6:0);
@@ -45,8 +45,8 @@ export function LightCatalogPreview({keys,draft,system,language,busy,tr,onApply}
   const image=ctx.createImageData(PREVIEW_WIDTH,PREVIEW_HEIGHT);let frame=0,last=-Infinity,visible=true,start=performance.now();
   const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
   const stop=()=>{if(frame)cancelAnimationFrame(frame);frame=0;};
-  const tick=(now:number)=>{frame=0;if(!visible||document.hidden||!playing||reducedMotion())return;if(now-last>=66){draw(ctx,image,sample,(now-start)/1000,false);last=now;}frame=requestAnimationFrame(tick);};
-  const refresh=()=>{stop();draw(ctx,image,sample,0,true);if(visible&&!document.hidden&&playing&&!reducedMotion())frame=requestAnimationFrame(tick);};
+  const tick=(now:number)=>{frame=0;if(!visible||document.hidden||!playing||reducedMotion())return;if(now-last>=66){drawLightCatalogPreview(ctx,image,sample,(now-start)/1000,false);last=now;}frame=requestAnimationFrame(tick);};
+  const refresh=()=>{stop();drawLightCatalogPreview(ctx,image,sample,0,true);if(visible&&!document.hidden&&playing&&!reducedMotion())frame=requestAnimationFrame(tick);};
   const storage=(e:StorageEvent)=>{if(e.key===null||e.key===LOCAL_FX_REDUCE)refresh();};
   const observer=typeof IntersectionObserver!=="undefined"?new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??false;refresh();}):null;
   observer?.observe(el);document.addEventListener("visibilitychange",refresh);motion.addEventListener("change",refresh);window.addEventListener("storage",storage);refresh();
