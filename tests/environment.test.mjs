@@ -6458,3 +6458,38 @@ test("compact architecture commands toggle sight, direction, passage and opening
  assert.equal(applyArchitectureCommand(scene,scene.paths[0],"toggleOpen"),null);
  assert.equal(run("toggleLock").locked,false);assert.equal(run("toggleOpen").open,true);
 });
+
+
+import {smokeGeneratedLocal} from "../src/features/environment/visionProviderModel.ts";
+import {smokeObstaclePaths,planSmokeMigration,verifiedSmokeSources} from "../src/features/environment/smokeArchitectureMigrationModel.ts";
+test("Smoke diagnostic matches the blocking gate even when all native object counts are zero",()=>{
+ const token={id:"t",type:"IMAGE",layer:"CHARACTER",metadata:{[SMOKE_PREFIX+"visionRange"]:60}};
+ const hidden={id:"line",type:"CURVE",layer:"POINTER",metadata:{[SMOKE_PREFIX+"isVisionLine"]:true}};
+ const door={id:"icon",type:"IMAGE",layer:"POINTER",metadata:{[SMOKE_PREFIX+"localDoor"]:true}};
+ assert.equal(hasRenderedVisionProvider(SMOKE_PREFIX,[],[token]),false);
+ assert.equal(smokeGeneratedLocal(token),false);
+ assert.equal(smokeGeneratedLocal(door),true);
+ assert.equal(smokeGeneratedLocal(hidden),false);
+ const d=inspectVisionProviders({},[hidden],[door,token]);
+ assert.equal(d.status,"smokeRendered");assert.equal(d.smokeWalls+d.smokeLights+d.smokeEffects,0);
+ assert.equal(d.smokeObstacles,1);assert.equal(d.smokeOther,2);assert.equal(d.smokeBlockers.length,2);
+ assert.notEqual(providerItemFingerprint([hidden]),providerItemFingerprint([{...hidden,metadata:{[SMOKE_PREFIX+"isVisionLine"]:false}}]));
+});
+test("Smoke migration preserves transforms, door states, window passage, winding and disabled walls",()=>{
+ const item={id:"source",name:"Door",type:"CURVE",layer:"POINTER",visible:false,position:{x:100,y:200},rotation:90,scale:{x:2,y:1},points:[{x:0,y:0},{x:50,y:0}],style:{closed:false,tension:0},metadata:{[SMOKE_PREFIX+"isVisionLine"]:true,[SMOKE_PREFIX+"blocking"]:true,[SMOKE_PREFIX+"isDoor"]:true,[SMOKE_PREFIX+"doorOpen"]:true,[SMOKE_PREFIX+"disabled"]:true}};
+ const door=smokeObstaclePaths(item,{})[0];
+ assert.equal(door.kind,"door");assert.equal(door.enabled,true);assert.equal(door.open,true);assert.equal(door.collision,true);assert.equal(obstacleSight(door),"forward");
+ assert.ok(Math.abs(door.points[1].x-100)<1e-8);assert.equal(door.points[1].y,300);
+ const win={...item,id:"win",metadata:{[SMOKE_PREFIX+"isVisionLine"]:true,[SMOKE_PREFIX+"isWindow"]:true,[SMOKE_PREFIX+"blocking"]:true}};
+ const p=smokeObstaclePaths(win,{})[0];assert.equal(p.kind,"window");assert.equal(obstacleSight(p),"none");assert.equal(p.collision,true);
+ const disabled={...win,id:"disabled",metadata:{[SMOKE_PREFIX+"isVisionLine"]:true,[SMOKE_PREFIX+"disabled"]:true,[SMOKE_PREFIX+"doubleSided"]:true}};
+ assert.equal(smokeObstaclePaths(disabled,{})[0].enabled,false);
+ assert.equal(smokeObstaclePaths({...win,metadata:{...win.metadata,[SMOKE_PREFIX+"wallViewers"]:["p"]}},{}),null);
+ assert.equal(smokeObstaclePaths(win,{[SMOKE_PREFIX+"elevationMapping"]:[{}]}),null);
+ const scene={v:1,paths:[]},plan=planSmokeMigration(scene,[item,win,disabled],{});
+ assert.equal(plan.added,3);assert.equal(plan.skipped.length,0);
+ assert.deepEqual(verifiedSmokeSources(plan,plan.next,[item,win,disabled],{}),["source","win","disabled"]);
+ assert.deepEqual(verifiedSmokeSources(plan,scene,[item,win,disabled],{}),[]);
+ assert.deepEqual(verifiedSmokeSources(plan,plan.next,[{...item,rotation:0},win,disabled],{}),["win","disabled"]);
+ assert.equal(planSmokeMigration(plan.next,[item,win,disabled],{}).added,0);
+});

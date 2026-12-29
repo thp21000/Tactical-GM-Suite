@@ -1,3 +1,4 @@
+import {EnvironmentSmokeMigration} from "./EnvironmentSmokeMigration";
 import {Settings,Eye,EyeOff} from "lucide-react";
 import {visionSceneAction} from "./visionInterfaceModel";
 import {SIGHT_LIMITS,validSightLimit} from "./perceptionWeatherModel";
@@ -49,7 +50,7 @@ export function NativePlayerVisionPanel({obr,gm,compact=false,onOpenScene}:{obr:
  const stateLabel=status?tr("state."+status.state):t("environment.loading");
  const ambientLabel=resolved===null?t("vision.ui.awaitSolar"):t("environment.light."+resolved);
  const realStatus=<p role="status" className="env-vision-state"><span className={"env-vision-indicator "+(status?.state==="active"?"is-active":"")}/><strong>{stateLabel}</strong>{status?.state==="active"&&<small> · {status.count} {t("vision.ui.realSources")}</small>}</p>;
- const alerts=<>{status?.block&&<p role="status">{t("vision.ui.quickBlock."+status.block)}</p>}{status?.atBudget&&<small role="status">{t("vision.ui.observerBudgetReached")}</small>}{message&&<p role="status">{message}</p>}{error&&<p role="alert">{tr("state.error")}</p>}</>;
+ const alerts=<>{status?.block&&<p role="status">{t("vision.ui.quickBlock."+status.block)}</p>}{status?.atBudget&&<small role="status">{t("vision.ui.observerBudgetReached")}</small>}{message&&<p role="status">{message}</p>}{gm&&(status?.block==="smoke"||message===t("vision.ui.quickBlock.smoke"))&&<EnvironmentSmokeMigration recoveryOnly/>}{error&&<p role="alert">{tr("state.error")}</p>}</>;
  const ambientControl=<label>{t("vision.ui.ambient")} <select disabled={busy||!scene} value={ambient} onChange={e=>changeAmbient(e.target.value as RulesAmbient)}>{(["auto","bright","dim","dark"] as const).map(x=><option key={x} value={x}>{x==="auto"?t("vision.ui.followSolar"):t("environment.light."+x)}</option>)}</select></label>;
  const mainAction=action==="resume"||action==="repair"?<button type="button" className="env-primary" disabled={busy||!scene} onClick={startScene}><Eye size={15}/>{t(action==="resume"?"vision.ui.resumeVision":"vision.ui.quickStart")}</button>:null;
  if(gm&&compact)return <div className="env-item env-vision-quick"><div className="env-vision-quick-heading">{realStatus}<button type="button" onClick={onOpenScene} disabled={!onOpenScene}><Settings size={15}/>{t("vision.ui.sceneShort")}</button></div>{ambientControl}{resolved===null&&<small>{t("vision.ui.quickChooseLight")}</small>}{mainAction}{alerts}</div>;

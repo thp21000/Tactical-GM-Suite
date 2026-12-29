@@ -1,3 +1,4 @@
+import {EnvironmentSmokeMigration} from "./EnvironmentSmokeMigration";
 import {useEnvironmentDraft} from "./EnvironmentDraftGuard";
 import {spatialSceneStatus} from "./spatialFilterPreviewModel";
 import {Shield,Check} from "lucide-react";
@@ -51,7 +52,8 @@ export function EnvironmentFogCompatibility({obr,gm}:{obr:ObrReadyState;gm:boole
    <p role="status">{tr(!signals.known?"unknown":protectFog(mode,signals)?"protected":"normal")}</p>
    <p>{t("environment.spatial."+spatialSceneStatus(mode,signals))}</p>
    {gm&&<>
-    {provider&&<div className="env-item"><strong>{t("environment.provider.title")}</strong><p role="status">{t("environment.provider."+provider.status)}</p><dl><dt>{t("environment.provider.smokeLights")}</dt><dd>{provider.smokeLights}</dd><dt>{t("environment.provider.smokeWalls")}</dt><dd>{provider.smokeWalls}</dd><dt>{t("environment.provider.smokeEffects")}</dt><dd>{provider.smokeEffects}</dd><dt>{t("environment.provider.otherLights")}</dt><dd>{provider.otherLights}</dd><dt>{t("environment.provider.spectre")}</dt><dd>{provider.spectreConfigured||provider.spectreItems>0?t("environment.provider.signals"):t("environment.provider.noEvidence")}</dd></dl><small>{t("environment.provider.note")}</small></div>}
+    {provider&&<div className="env-item"><strong>{t("environment.provider.title")}</strong><p role="status">{t("environment.provider."+provider.status)}</p><dl><dt>{t("environment.provider.smokeLights")}</dt><dd>{provider.smokeLights}</dd><dt>{t("environment.provider.smokeWalls")}</dt><dd>{provider.smokeWalls}</dd><dt>{t("environment.provider.smokeEffects")}</dt><dd>{provider.smokeEffects}</dd><dt>{t("environment.provider.smokeObstacles")}</dt><dd>{provider.smokeObstacles}</dd><dt>{t("environment.provider.smokeOther")}</dt><dd>{provider.smokeOther}</dd><dt>{t("environment.provider.otherLights")}</dt><dd>{provider.otherLights}</dd><dt>{t("environment.provider.spectre")}</dt><dd>{provider.spectreConfigured||provider.spectreItems>0?t("environment.provider.signals"):t("environment.provider.noEvidence")}</dd></dl>{provider.smokeBlockers.length>0&&<EnvironmentDisclosure label={t("environment.provider.blockers")}>{provider.smokeBlockers.slice(0,30).map((b,i)=><small key={b.scope+b.id+i}>{t("environment.provider."+b.scope)} · {b.type} · {b.layer} · {b.id} · {b.keys.join(", ")}</small>)}</EnvironmentDisclosure>}<small>{t("environment.provider.note")}</small></div>}
+    <EnvironmentSmokeMigration recoveryOnly/>
     <label>{tr("mode")} <select value={draft} onChange={e=>setDraft(e.target.value as FogCompatibility)}><option value="auto">{tr("auto")}</option><option value="external">{tr("external")}</option></select></label>
     <button type="button" disabled={busy} className="env-primary" onClick={()=>void save()}><Check size={14}/>{tr("apply")}</button>
     <EnvironmentDisclosure label={t("environment.ui.details")}>

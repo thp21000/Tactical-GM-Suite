@@ -1,3 +1,4 @@
+import {EnvironmentSmokeMigration} from "./EnvironmentSmokeMigration";
 import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {architectureElevationKey,parseEditElevation,elevationOf,VISION_ELEVATIONS} from "./architectureElevationModel";
 import {useEffect,useRef,useState} from "react";
@@ -60,6 +61,7 @@ export function EnvironmentArchitecturePanel({obr}:{obr:ObrReadyState}){
    <div className="env-item"><label>{tr("editElevation")} <select value={floor} disabled={busy} onChange={e=>chooseFloor(Number(e.target.value))}>{VISION_ELEVATIONS.map(n=><option key={n} value={n}>{n===0?tr("ground"):n}</option>)}</select></label><small>{tr("elevationHelp")}</small></div>
    {toolGroups.map(group=><div key={group.key} className="env-item"><strong>{t("vision.ui.tools."+group.key)}</strong><div className="env-preset-grid">{group.tools.map(([mode,Icon])=><button type="button" key={mode} disabled={busy} onClick={()=>activate(mode)}><Icon size={20}/>{tr(mode)}</button>)}</div></div>)}
    <EnvironmentDisclosure label={t("vision.ui.drawingHelp")}><small>{tr("twoClicks")} {tr("pathHelp")} {tr("curveHelp")} {tr("editHelp")} {tr("cutHelp")} {tr("cutWindowHelp")}</small></EnvironmentDisclosure>
+   <EnvironmentSmokeMigration/>
    <p>{visiblePaths.length} {tr("floorObstacles")} · {state.paths.length}/{MAX_WALL_PATHS} · {architectureSegments({...state,paths:visiblePaths}).length} {tr("segments")}</p>
    <label>{tr("choose")}<select value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)}><option value="">{tr("choose")}</option>{visiblePaths.map(p=><option key={p.id} value={p.id}>{p.name} · {tr(p.kind)}</option>)}</select></label>
    {chosen&&<div className="env-item"><strong>{chosen.name}</strong><small>{chosen.points.length} {tr("points")}</small>
