@@ -20,7 +20,7 @@ function buildProxy(p:ArchitectureSelectionPlan){
 function matches(i:Item,p:ArchitectureSelectionPlan){
  if(i.layer!=="POINTER"||i.visible!==false||!i.locked||i.disableHit||i.name!==p.path.name||i.rotation!==0||i.scale.x!==1||i.scale.y!==1||!same(i.position,p.position)||i.zIndex!==selectionElevation(p)||!Object.entries(p.metadata).every(([k,v])=>i.metadata[k]===v))return false;
  const color=architectureLineStyle(p.path,false).color;
- return p.part==="line"?isCurve(i)&&same(i.points,p.points)&&i.closed===p.path.closed&&i.style.strokeColor===color&&i.style.strokeWidth===5&&i.style.strokeOpacity===.25&&i.style.fillOpacity===0:isShape(i)&&i.shapeType==="CIRCLE"&&i.width===p.radius*2&&i.height===p.radius*2&&i.style.fillColor===color&&i.style.fillOpacity===.22;
+ return p.part==="line"?isCurve(i)&&same(i.points,p.points)&&(i.style.closed??false)===p.path.closed&&i.style.strokeColor===color&&i.style.strokeWidth===5&&i.style.strokeOpacity===.25&&i.style.fillOpacity===0:isShape(i)&&i.shapeType==="CIRCLE"&&i.width===p.radius*2&&i.height===p.radius*2&&i.style.fillColor===color&&i.style.fillOpacity===.22;
 }
 export function setupArchitectureSelection(){
  let role="",epoch=0,registered="",menus=Promise.resolve(),seen="",itemSeen="";
@@ -51,9 +51,10 @@ export function setupArchitectureSelection(){
    registered="";
    if(wanted==="off"){registered=wanted;return;}
    for(const command of commands){
-    const base=[{key:["metadata",ARCHITECTURE_SELECT],value:true},{key:"visible",value:false}];
+    type MenuKeyFilter={key:string|string[];value:string|boolean;operator?:"=="|"!="};
+    const base:MenuKeyFilter[]=[{key:["metadata",ARCHITECTURE_SELECT],value:true},{key:"visible",value:false}];
     const opening=[...base,{key:["metadata",ARCHITECTURE_SELECT_KIND],operator:"!=" as const,value:"wall"}];
-    const icon=(label:string,filters:typeof base|typeof opening,file="environment-wall.svg")=>({icon:new URL(file,window.location.href).href,label:tr(label),filter:{min:1,max:1,roles:["GM" as const],every:filters}});
+    const icon=(label:string,filters:MenuKeyFilter[],file="environment-wall.svg")=>({icon:new URL(file,window.location.href).href,label:tr(label),filter:{min:1,max:1,roles:["GM" as const],every:filters}});
     const stateFilter=(state:string)=>({key:["metadata",ARCHITECTURE_SELECT_STATE],value:state});
     const icons=command==="toggleOpen"?[icon("closeOpening",[...opening,stateFilter("open")],"environment-wall-door.svg"),icon("openOpening",[...opening,stateFilter("closed")],"environment-wall-door.svg")]:command==="toggleLock"?[icon("unlockOpening",[...opening,stateFilter("locked")],"environment-wall-door.svg"),icon("lockOpening",[...opening,stateFilter("closed")],"environment-wall-door.svg")]:command==="door"||command==="window"||command==="wall"?[icon("context."+command,[...base,{key:["metadata",ARCHITECTURE_SELECT_KIND],operator:"!=" as const,value:command}],"environment-wall-"+(command==="wall"?"line":command)+".svg")]:[icon(command==="both"||command==="forward"||command==="reverse"||command==="none"?"sight."+command:"context."+command,base)];
     await OBR.contextMenu.create({id:menuId(command),icons,onClick:async context=>{
