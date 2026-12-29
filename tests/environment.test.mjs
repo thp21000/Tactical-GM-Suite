@@ -3746,7 +3746,7 @@ import {parseDoorRequest,nearbyRequestDoors} from "../src/features/environment/a
 test("window cutouts preserve geometry and elevation without claiming native collision",()=>{
  const a={x:0,y:0},b={x:100,y:0},wall=newWallPath("w","Wall","wall",[a,b],false,2),state={v:1,native:true,paths:[wall]};
  const cut=cutObstacleDoor(state,wall,0,.2,.8,"f","tail","Window","window");
- assert.equal(cut.paths[1].kind,"window");assert.equal(cut.paths[1].collision,false);assert.equal(cut.paths[1].elevation,2);
+ assert.equal(cut.paths[1].kind,"window");assert.equal(cut.paths[1].collision,true);assert.equal(cut.paths[1].elevation,2);
  assert.equal(planNativeWalls(cut).length,2);assert.equal(planNativeWalls(cut).some(p=>p.id==="f"),false);
  assert.equal(patchWallPath(cut,"f",{playerRequest:true}),null);
 });
@@ -6356,4 +6356,49 @@ test("light placement requires a real catalog preset and preserves its full reci
   assert.deepEqual(p,compactNewLight(applyGraphicPreset(newLight("placed","Placed",{kind:"fixed",x:123,y:456}),key,"PF2E","fr")));
  }
  assert.equal(placedLight("searchlight","p","Search",{x:0,y:0},"PF2E","fr").projection,"searchBeam");
+});
+
+
+import {visionDistancePreset,visionFieldFalloff} from "../src/features/environment/visionFieldPresets.ts";
+import {obstacleSight} from "../src/features/environment/architectureModel.ts";
+import {cycleObstacleSight,toggleObstacleLock,openingControls,hitOpeningControl} from "../src/features/environment/architectureEditModel.ts";
+test("vision field presets preserve the total range and encode an independent soft edge",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},limit=visionDistancePreset("standard"),profile={...newRegisteredVision(),field:{angle:180,offset:0,limit}};
+ assert.deepEqual(limit,{value:12,bright:9,unit:"grid"});
+ assert.deepEqual(parseVision(profile,"PF2E"),profile);
+ assert.equal(visionFieldFalloff(profile.field,1200,grid),.25);
+ assert.equal(visionFieldFalloff(profile.field,800,grid),0);
+ assert.equal(visionFieldFalloff({angle:360,offset:0,limit:{value:12,unit:"grid"}},1200,grid),.14);
+ assert.equal(parseVision({...profile,field:{...profile.field,limit:{...limit,bright:13}}},"PF2E"),null);
+ const o={id:"p",configured:true,visible:true,assignment:{playerId:"owner"},position:{x:0,y:0},rotation:0,profile,conditions:[]};
+ const p=planPlayerSources([o],"owner","PF2E",grid)[0];
+ assert.equal(p.radius,1200);assert.equal(p.angle,180);assert.equal(p.falloff,.25);
+});
+test("windows and doors have independent passage, sight and lock controls",()=>{
+ const a={x:0,y:0},b={x:100,y:0};
+ for(const kind of ["door","window"]){
+  const path=newWallPath(kind,kind,kind,[a,b]),state={v:1,native:true,paths:[path]};
+  assert.equal(collisionSegments(state).length,1);
+  assert.equal(planNativeWalls(state).length,kind==="window"?0:1);
+  const locked=toggleObstacleLock(state,path);
+  assert.equal(locked.paths[0].locked,true);
+  assert.equal(toggleObstacleDoor(locked,locked.paths[0]),null);
+  const open=toggleObstacleDoor(state,path);
+  assert.equal(open.paths[0].open,true);
+  assert.equal(collisionSegments(open).length,0);
+  assert.equal(planNativeWalls(open).length,0);
+  assert.equal(toggleObstacleLock(open,open.paths[0]),null);
+  const controls=openingControls(path,10);
+  assert.equal(controls.length,2);
+  assert.equal(hitOpeningControl(state,controls[0].position,10).kind,"open");
+  assert.equal(hitOpeningControl(state,controls[1].position,10).kind,"lock");
+  const opaque={...state,paths:[{...path,sight:"both"}]};
+  const one=cycleObstacleSight(opaque,opaque.paths[0]);
+  assert.equal(obstacleSight(one.paths[0]),"forward");assert.equal(planNativeWalls(one)[0].doubleSided,false);
+  const reverse=cycleObstacleSight(one,one.paths[0]);
+  assert.deepEqual(planNativeWalls(reverse)[0].position,b);
+  const transparent=cycleObstacleSight(reverse,reverse.paths[0]);
+  assert.equal(planNativeWalls(transparent).length,0);
+  assert.equal(collisionSegments(transparent).length,1);
+ }
 });

@@ -1,4 +1,4 @@
-import {parseArchitecture,parseWallPath,appendWallPoint,newWallPath,type ArchitectureScene,type WallPath,type WallPoint} from "./architectureModel.ts";
+import {parseArchitecture,parseWallPath,appendWallPoint,newWallPath,obstacleSight,SIGHT_DIRECTIONS,type ArchitectureScene,type WallPath,type WallPoint} from "./architectureModel.ts";
 const distance=(a:WallPoint,b:WallPoint)=>Math.hypot(a.x-b.x,a.y-b.y);
 const rounded=(p:WallPoint)=>({x:Math.round(p.x*10)/10,y:Math.round(p.y*10)/10});
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
@@ -36,7 +36,7 @@ export function moveObstacleVertex(path:WallPath,index:number,p:WallPoint){
 }
 export function reverseObstacle(path:WallPath){return parseWallPath({...path,points:[...path.points].reverse()});}
 export function toggleObstacleDoor(scene:ArchitectureScene,expected:WallPath){
- return expected.kind==="door"&&expected.enabled&&!expected.locked?replaceObstacle(scene,expected,[{...expected,open:!expected.open}]):null;
+ return expected.kind!=="wall"&&expected.enabled&&!expected.locked?replaceObstacle(scene,expected,[{...expected,open:!expected.open}]):null;
 }
 // Two interior cut points on ONE segment. Keep the remaining geometry and
 // orientation, including the wraparound segment of a closed enclosure.
@@ -46,7 +46,7 @@ export function cutObstacleDoor(scene:ArchitectureScene,expected:WallPath,index:
  const a=expected.points[index],b=expected.points[(index+1)%n],at=(t:number)=>rounded({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
  const lo=at(Math.min(t1,t2)),hi=at(Math.max(t1,t2));if(distance(a,lo)<1||distance(lo,hi)<1||distance(hi,b)<1)return null;
  const door=newWallPath(doorId,doorName,kind,[lo,hi]);if(!door)return null;
- const inherited={...door,oneSided:expected.oneSided,collision:kind==="window"?false:expected.collision,...(expected.elevation?{elevation:expected.elevation}:{})};
+ const inherited={...door,oneSided:expected.oneSided,collision:expected.collision,...(kind==="door"&&expected.sight?{sight:expected.sight}:{}),...(expected.elevation?{elevation:expected.elevation}:{})};
  if(expected.closed){
   const remainder=[hi,...Array.from({length:n},(_,i)=>expected.points[(index+1+i)%n]),lo];
   return replaceObstacle(scene,expected,[{...expected,closed:false,points:remainder},inherited]);
@@ -67,4 +67,29 @@ export function curvedWallPoints(points:readonly WallPoint[]):WallPoint[]|null{
  }
  if(out.length<2||distance(out[out.length-1],b)>.15)return null;
  return out;
+}
+
+export function toggleObstacleLock(scene:ArchitectureScene,expected:WallPath){
+ return expected.kind!=="wall"&&expected.enabled&&!expected.open?replaceObstacle(scene,expected,[{...expected,locked:!expected.locked}]):null;
+}
+export function cycleObstacleSight(scene:ArchitectureScene,expected:WallPath){
+ const sight=SIGHT_DIRECTIONS[(SIGHT_DIRECTIONS.indexOf(obstacleSight(expected))+1)%SIGHT_DIRECTIONS.length];
+ return replaceObstacle(scene,expected,[{...expected,sight,oneSided:sight==="forward"||sight==="reverse"}]);
+}
+// Two independent click targets on opposite sides of the actual opening.
+export function openingControls(path:WallPath,radius:number){
+ if(path.kind==="wall"||!path.enabled||!Number.isFinite(radius)||radius<=0)return [];
+ const [a,b]=path.points,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+ if(len<1)return [];
+ const center={x:(a.x+b.x)/2,y:(a.y+b.y)/2},offset=radius*1.35;
+ const at=(s:number)=>({x:center.x+dy/len*offset*s,y:center.y-dx/len*offset*s});
+ return [{kind:"open" as const,position:at(1),radius},{kind:"lock" as const,position:at(-1),radius}];
+}
+export function hitOpeningControl(scene:ArchitectureScene,point:WallPoint,radius:number){
+ let best:{path:WallPath;kind:"open"|"lock";distance:number}|null=null;
+ for(const path of scene.paths)for(const c of openingControls(path,radius)){
+  const d=distance(c.position,point);
+  if(d<=radius&&(!best||d<best.distance))best={path,kind:c.kind,distance:d};
+ }
+ return best;
 }

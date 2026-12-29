@@ -1,3 +1,4 @@
+import {visionFieldFalloff} from "./visionFieldPresets.ts";
 import {nativeVisionEdges} from "./nativeBeamEdges.ts";
 import {bucketBy,reconcileIndexed} from "./nativeReconcileIndex.ts";
 import {reusableMovingBeam,movingVisionTag} from "./nativeMovingLightVision.ts";
@@ -51,7 +52,7 @@ export function planPlayerSources(observers:readonly NativeObserver[],viewerId:s
   // In darkness no secondary light is allowed to widen an observer radius.
   const source={...result.source,radius:Math.min(result.source.radius,sightDistance(sightLimit,grid.dpi)??Infinity),lightType:ambient==="dark"&&emitters.length>0?"AUXILIARY" as const:"PRIMARY" as const};
   // Attachment handles position/rotation. Signature covers non-transform parameters.
-  const edges=nativeVisionEdges(source.angle,"observer");
+  const edges={...nativeVisionEdges(source.angle,"observer"),falloff:visionFieldFalloff(o.profile.field,source.radius,grid)};
   const signature=JSON.stringify([source.tokenId,source.radius,source.angle,source.zIndex,o.profile.field?.offset??0,source.render,source.lightType,edges.innerAngle,edges.falloff]);
   plans.push({...source,...edges,signature});
   if(plans.length>=observerBudget)break;

@@ -6,7 +6,7 @@ import {BrickWall,Minus,Route,Square,DoorClosed,AppWindow,EyeOff,Trash2,Pencil,S
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneReady,subscribeSceneMetadata,subscribePlayerChange} from "../../core/obr/sdkEvents";
-import {ARCHITECTURE_KEY,ARCHITECTURE_TOOL,parseArchitecture,patchWallPath,architectureSegments,MAX_WALL_PATHS,type ArchitectureScene,type WallPath} from "./architectureModel";
+import {ARCHITECTURE_KEY,ARCHITECTURE_TOOL,parseArchitecture,patchWallPath,architectureSegments,obstacleSight,SIGHT_DIRECTIONS,MAX_WALL_PATHS,type SightDirection,type ArchitectureScene,type WallPath} from "./architectureModel";
 import {NATIVE_WALL_STATUS,type NativeArchitectureStatus} from "./nativeArchitectureModel";
 import {reverseObstacle,replaceObstacle} from "./architectureEditModel";
 import {writeArchitecture} from "./architectureService";
@@ -67,10 +67,11 @@ export function EnvironmentArchitecturePanel({obr}:{obr:ObrReadyState}){
     <button type="button" disabled={busy} onClick={()=>{const name=window.prompt(tr("name"),chosen.name)?.trim();if(name&&name.length<=80)edit(chosen,{name});}}>{tr("rename")}</button>
     <label><input type="checkbox" checked={chosen.enabled} disabled={busy} onChange={e=>edit(chosen,{enabled:e.target.checked})}/>{tr("enabled")}</label>
     <label><input type="checkbox" checked={chosen.collision} disabled={busy} onChange={e=>edit(chosen,{collision:e.target.checked})}/>{tr("collision")}</label>
-    <label><input type="checkbox" checked={chosen.oneSided} disabled={busy} onChange={e=>edit(chosen,{oneSided:e.target.checked})}/>{tr("oneSided")}</label>
-    {chosen.oneSided&&<button type="button" disabled={busy} onClick={()=>{const next=reverseObstacle(chosen);if(next)mutate(old=>replaceObstacle(old,chosen,[next]));}}><ArrowLeftRight size={14}/>{tr("reverse")}</button>}
-    {chosen.kind==="window"&&<p role="status">{tr("windowGapWarning")}</p>}
-    {chosen.kind==="door"&&<><label><input type="checkbox" checked={chosen.playerRequest===true} disabled={busy} onChange={e=>edit(chosen,{playerRequest:e.target.checked?true:undefined})}/>{tr("allowPlayerRequest")}</label><label><input type="checkbox" checked={chosen.open} disabled={busy||chosen.locked} onChange={e=>edit(chosen,{open:e.target.checked})}/>{tr("open")}</label><label><input type="checkbox" checked={chosen.locked} disabled={busy||chosen.open} onChange={e=>edit(chosen,{locked:e.target.checked})}/>{tr("locked")}</label></>}
+    <label>{tr("sightDirection")}<select disabled={busy||chosen.open} value={obstacleSight(chosen)} onChange={e=>{const sight=e.target.value as SightDirection;edit(chosen,{sight,oneSided:sight==="forward"||sight==="reverse"});}}>{SIGHT_DIRECTIONS.map(sight=><option key={sight} value={sight}>{tr("sight."+sight)}</option>)}</select></label>
+    <small>{tr("sightDirectionHelp")}</small>
+    {(obstacleSight(chosen)==="forward"||obstacleSight(chosen)==="reverse")&&<button type="button" disabled={busy} onClick={()=>{const next=reverseObstacle(chosen);if(next)mutate(old=>replaceObstacle(old,chosen,[next]));}}><ArrowLeftRight size={14}/>{tr("reverse")}</button>}
+    {chosen.kind==="window"&&<small>{tr("windowPassageHelp")}</small>}
+    {chosen.kind!=="wall"&&<>{chosen.kind==="door"&&<label><input type="checkbox" checked={chosen.playerRequest===true} disabled={busy} onChange={e=>edit(chosen,{playerRequest:e.target.checked?true:undefined})}/>{tr("allowPlayerRequest")}</label>}<div className="core-ws-actions"><button type="button" disabled={busy||chosen.locked} onClick={()=>edit(chosen,{open:!chosen.open})}>{tr(chosen.open?"closeOpening":"openOpening")}</button><button type="button" disabled={busy||chosen.open} onClick={()=>edit(chosen,{locked:!chosen.locked})}>{tr(chosen.locked?"unlockOpening":"lockOpening")}</button></div></>}
     <button type="button" className="core-ws-danger" disabled={busy} onClick={()=>{if(window.confirm(tr("confirmDelete")))mutate(old=>JSON.stringify(old.paths.find(p=>p.id===chosen.id))===JSON.stringify(chosen)?{...old,paths:old.paths.filter(p=>p.id!==chosen.id)}:null);}}><Trash2 size={14}/>{tr("delete")}</button>
    </div>}
    {status&&<p role="status">{tr(status)}</p>}

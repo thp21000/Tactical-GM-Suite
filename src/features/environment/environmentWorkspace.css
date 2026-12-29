@@ -363,3 +363,7 @@
 .app-shell .environment-ws .env-light-main-actions button{white-space:normal;min-width:0;min-height:38px;justify-content:center;text-align:center}
 .environment-ws .env-light-current-preset{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0}
 .environment-ws .env-light-map-command{display:grid;gap:5px}
+
+.environment-ws .env-vision-angle-presets button{min-width:0;display:grid;justify-items:center;gap:3px;padding:4px}
+.environment-ws .env-vision-angle-presets .env-angle-diagram{width:42px;height:42px;max-width:100%}
+.environment-ws .env-vision-distance-presets button{min-width:0;white-space:normal;display:grid;gap:3px;text-align:center;padding:6px}

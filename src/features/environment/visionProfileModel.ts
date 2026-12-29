@@ -12,7 +12,7 @@ import type {RangeGridInfo} from "../range/rangeTypes";
 export const VISION_AMBIENT_KEY="fr.quentin.tactical-gm-suite/environment/rulesAmbient";
 export const visionProfileKey=(system:VisionSystem)=>"fr.quentin.tactical-gm-suite/environment/vision/"+system;
 export type TemporaryVision={sense:VisionSense;range:number;unit:LightUnit;conditionInstanceId?:string};
-export type VisionField={angle:number;offset:number;limit?:{value:number;unit:LightUnit}};
+export type VisionField={angle:number;offset:number;limit?:{value:number;unit:LightUnit;bright?:number}};
 export type VisionProfile={v:1;sense:VisionSense;range:number;unit:LightUnit;blinded:boolean;enabled?:boolean;elevation?:number;shareGroup?:number;field?:VisionField;temporary?:TemporaryVision;specialSenses?:SpecialSense[]};
 export type RulesAmbient="auto"|LightLevel;
 export const sensesFor=(system:VisionSystem):VisionSense[]=>system==="PF2E"?["normal","lowLight","darkvision","greaterDarkvision"]:system==="DND5E"?["normal","darkvision"]:["normal"];
@@ -39,7 +39,8 @@ export function parseVision(value:unknown,system:VisionSystem):VisionProfile|nul
    if(!f.limit||typeof f.limit!=="object"||Array.isArray(f.limit))return null;
    const l=f.limit as Record<string,unknown>;
    if(typeof l.value!=="number"||!Number.isFinite(l.value)||l.value<0||l.value>5000||typeof l.unit!=="string"||!["grid","feet","meters"].includes(l.unit))return null;
-   field.limit={value:Math.round(l.value*100)/100,unit:l.unit as LightUnit};
+   if(l.bright!==undefined&&(typeof l.bright!=="number"||!Number.isFinite(l.bright)||l.bright<0||l.bright>l.value))return null;
+   field.limit={value:Math.round(l.value*100)/100,unit:l.unit as LightUnit,...(typeof l.bright==="number"?{bright:Math.round(l.bright*100)/100}:{})};
   }
   profile.field=field;
  }

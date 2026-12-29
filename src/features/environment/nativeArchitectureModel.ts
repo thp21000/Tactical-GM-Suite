@@ -1,7 +1,7 @@
 import {reconcileIndexed} from "./nativeReconcileIndex.ts";
 import {nativePlayerLightOwned} from "./nativePlayerOwnership.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
-import {type ArchitectureScene,type WallPoint} from "./architectureModel.ts";
+import {obstacleSight,sightPoints,type ArchitectureScene,type WallPoint} from "./architectureModel.ts";
 import {hasRenderedVisionProvider,SMOKE_PREFIX,type ProviderItem} from "./visionProviderModel.ts";
 import {nativePilotOwned} from "./nativeVisionPilotModel.ts";
 export const NATIVE_WALL_OWNER="fr.quentin.tactical-gm-suite/environment/nativeWall";
@@ -19,14 +19,14 @@ export function nativeArchitectureGate(input:{enabled:boolean;external:boolean;m
  if([...input.shared,...input.local].some(i=>i.type==="WALL"&&!nativeWallOwned(i)||i.type==="LIGHT"&&!nativePilotOwned(i)&&!nativePlayerLightOwned(i)))return "foreign";
  return "active";
 }
-// The SDK has no transparent collision-only WALL. Do not silently turn a
-// window into an opaque wall. Keep it as authoring data for a future backend.
+// Transparent obstacles use the independent GM movement collision service.
+// A native WALL would also cast a shadow, so omit it when sight is unrestricted.
 export function planNativeWalls(state:ArchitectureScene):NativeWallPlan[]{
  if(!state.native)return [];
- return state.paths.filter(p=>p.enabled&&!p.open&&p.kind!=="window").map(p=>{
-  const position=p.points[0],points=p.points.map(v=>({x:v.x-position.x,y:v.y-position.y}));
+ return state.paths.filter(p=>p.enabled&&!p.open&&obstacleSight(p)!=="none").map(p=>{
+  const source=sightPoints(p),position=source[0],points=source.map(v=>({x:v.x-position.x,y:v.y-position.y}));
   if(p.closed)points.push({x:0,y:0});
-  const data={id:p.id,position,points,doubleSided:!p.oneSided,blocking:state.collisions!==false&&p.collision,zIndex:elevationOf(p)};
+  const data={id:p.id,position,points,doubleSided:obstacleSight(p)==="both",blocking:state.collisions!==false&&p.collision,zIndex:elevationOf(p)};
   return {...data,signature:JSON.stringify(data)};
  });
 }

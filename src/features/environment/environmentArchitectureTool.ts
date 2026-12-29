@@ -4,8 +4,8 @@ import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneReady,subscribeSceneMetadata} from "../../core/obr/sdkEvents";
 import {translate} from "../../i18n/translate";
-import {ARCHITECTURE_TOOL as TOOL,ARCHITECTURE_KEY,ARCHITECTURE_GUIDE,architectureGuideOwned,appendWallPoint,newWallPath,addWallPath,parseArchitecture,type WallPoint,type WallKind,type WallPath} from "./architectureModel";
-import {closestVertex,closestSegment,moveObstacleVertex,replaceObstacle,toggleObstacleDoor,cutObstacleDoor,curvedWallPoints} from "./architectureEditModel";
+import {ARCHITECTURE_TOOL as TOOL,ARCHITECTURE_KEY,ARCHITECTURE_GUIDE,architectureGuideOwned,appendWallPoint,newWallPath,addWallPath,parseArchitecture,obstacleSight,type WallPoint,type WallKind,type WallPath} from "./architectureModel";
+import {closestVertex,closestSegment,moveObstacleVertex,replaceObstacle,toggleObstacleDoor,toggleObstacleLock,cycleObstacleSight,openingControls,hitOpeningControl,cutObstacleDoor,curvedWallPoints} from "./architectureEditModel";
 import type {ArchitectureScene} from "./architectureModel";
 import {writeArchitecture} from "./architectureService";
 import {createRenderQueue} from "./environmentRenderQueue";
@@ -44,14 +44,29 @@ export function setupEnvironmentArchitectureTool(){
    snapshot=null;
    const items=await OBR.scene.local.getItems(architectureGuideOwned);if(!scope())return;
    if(items.length)await OBR.scene.local.deleteItems(items.map(i=>i.id));if(!scope())return;
-   if(!enabled()||!mode||mode==="play"||await OBR.player.getRole()!=="GM"||!scope())return;
+   if(!enabled()||await OBR.player.getRole()!=="GM"||!scope())return;
    const meta=await OBR.scene.getMetadata();if(!scope())return;
    const state=parseArchitecture(meta[ARCHITECTURE_KEY]);if(!state)return;
    const zoom=await OBR.viewport.getScale();if(!scope()||drag)return;
    scale=Number.isFinite(zoom)&&zoom>0?Math.max(.01,zoom):1;
    const paths=state.paths.filter(p=>elevationOf(p)===editElevation());snapshot={...state,paths};
-   const visible=mode==="operate"?paths.filter(p=>p.kind==="door"):paths;
+   const visible=paths;
    const next:Item[]=visible.map(p=>guide(p.points,p.closed,color(p),true));
+   // Persistent GM-local markers, never shared scene items. Icons are hit
+   // tested only in Operate mode so ordinary token selection is unaffected.
+   for(const p of visible){
+    for(const c of openingControls(p,12/scale)){
+     const fill=c.kind==="lock"?(p.locked?"#e9a45b":"#64748b"):p.open?"#65d6a5":p.kind==="window"?"#78d8ef":"#f3b35f";
+     next.push(buildShape().shapeType("CIRCLE").width(c.radius*2).height(c.radius*2).position(c.position).fillColor(fill).fillOpacity(.95).strokeColor("#fff").strokeOpacity(.9).strokeWidth(1/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[ARCHITECTURE_GUIDE]:true}).build());
+     const glyph=c.kind==="lock"?(p.locked?[[-.5,.1],[-.5,.65],[.5,.65],[.5,.1],[-.5,.1],[-.3,.1],[-.3,-.55],[.3,-.55],[.3,.1]]:[[-.5,.1],[-.5,.65],[.5,.65],[.5,.1],[-.5,.1],[-.3,.1],[-.3,-.55],[.3,-.55],[.3,-.2]]):p.open?[[-.5,.6],[-.5,-.6],[.5,-.35],[.5,.35],[-.5,.6]]:[[-.5,.6],[-.5,-.6],[.5,-.6],[.5,.6],[-.5,.6]];
+     next.push(guide(glyph.map(([x,y])=>({x:c.position.x+x*c.radius,y:c.position.y+y*c.radius})),false,"#20242c",true));
+    }
+    const sight=obstacleSight(p);
+    if(p.enabled&&!p.open&&(sight==="forward"||sight==="reverse")){
+     const [a,b]=p.points,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),sign=sight==="forward"?1:-1;
+     if(len>0){const m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},n={x:-dy/len*sign,y:dx/len*sign},d=12/scale;next.push(guide([m,{x:m.x+n.x*d,y:m.y+n.y*d},{x:m.x+n.x*d*.55+dx/len*d*.4,y:m.y+n.y*d*.55+dy/len*d*.4}],false,"#ffffff",true));}
+    }
+   }
    if(mode==="edit")for(const p of visible)for(const v of p.points)next.push(vertex(v,color(p)));
    if((mode==="cut"||mode==="cutWindow")&&cut)next.push(vertex(cut.point,"#f3b35f"));
    if(next.length&&scope()&&enabled()&&await OBR.player.getRole()==="GM"&&scope())await OBR.scene.local.addItems(next);
@@ -86,9 +101,15 @@ export function setupEnvironmentArchitectureTool(){
    const d:Drag={path:hit.path,index:hit.index,scene:epoch,room:OBR.room.id};drag=d;
    void OBR.interaction.startItemInteraction(vertex(hit.path.points[hit.index],"#ffffff")).then(([update,stop])=>{if(drag!==d||!dragCurrent(d)){stop();return;}d.update=update as Drag["update"];d.stop=stop;}).catch(console.warn);
   };
-  const click=(m:Mode,p:WallPoint)=>{
+  const click=(m:Mode,p:WallPoint,alt=false)=>{
    if(!enabled()||mode!==m||saving||m==="play"||m==="edit")return false;
-   if(m==="operate"){const hit=snapshot&&closestSegment(snapshot,p,18/scale,"door");if(!hit)return false;if(hit.path.locked){notify("doorLocked","INFO");return false;}mapChange(old=>toggleObstacleDoor(old,hit.path));return false;}
+   if(m==="operate"){
+    if(!snapshot)return false;
+    if(alt){const hit=closestSegment(snapshot,p,18/scale);if(hit)mapChange(old=>cycleObstacleSight(old,hit.path));return false;}
+    const control=hitOpeningControl(snapshot,p,12/scale);
+    if(control){if(control.kind==="lock"){if(control.path.open){notify("closeBeforeLock");return false;}mapChange(old=>toggleObstacleLock(old,control.path));}else if(control.path.locked)notify("doorLocked");else mapChange(old=>toggleObstacleDoor(old,control.path));return false;}
+    return true;
+   }
    if(m==="cut"||m==="cutWindow"){
     const hit=snapshot&&closestSegment(snapshot,p,18/scale,"wall");if(!hit||!hit.path.enabled||hit.t<=0||hit.t>=1){notify("cutInvalid","ERROR");return false;}
     if(!cut){cut=hit;guides.schedule();return false;}
@@ -122,7 +143,7 @@ export function setupEnvironmentArchitectureTool(){
     for(const m of modes)await OBR.tool.createMode({id:TOOL+"/"+m,icons:[{icon:new URL("environment-wall-"+m+".svg",window.location.href).href,label:tr(m),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:m==="play"?"default":"crosshair"}],
      onActivate(){cancel();snapshot=null;mode=m;guides.schedule(true);if(enabled()&&m!=="play")notify(m==="line"||m==="door"||m==="window"?"twoClicks":m==="curve"?"curveHelp":m==="edit"?"editHelp":m==="cut"?"cutHelp":m==="cutWindow"?"cutWindowHelp":m==="operate"?"operateHelp":"pathHelp");},
      onDeactivate(){cancel();mode=undefined;guides.schedule(true);},
-     onToolClick(_,event){return click(m,event.pointerPosition);},
+     onToolClick(_,event){return click(m,event.pointerPosition,event.altKey);},
      onToolMove(_,event){if(draft&&valid(draft)){draft.hover=event.pointerPosition;show(draft);}else if(!drag&&Date.now()-lastZoom>500){lastZoom=Date.now();void OBR.viewport.getScale().then(v=>{if(mode===m&&Math.abs(v-scale)/scale>.15)guides.schedule();}).catch(()=>undefined);}},
      onToolDragStart(_,event){if(m==="edit")startDrag(event.pointerPosition);},
      onToolDragMove(_,event){if(drag&&dragCurrent(drag))drag.update?.(item=>{item.position=event.pointerPosition;});},
