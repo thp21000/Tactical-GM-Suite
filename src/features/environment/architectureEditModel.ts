@@ -76,17 +76,15 @@ export function cycleObstacleSight(scene:ArchitectureScene,expected:WallPath){
  const sight=SIGHT_DIRECTIONS[(SIGHT_DIRECTIONS.indexOf(obstacleSight(expected))+1)%SIGHT_DIRECTIONS.length];
  return replaceObstacle(scene,expected,[{...expected,sight,oneSided:sight==="forward"||sight==="reverse"}]);
 }
-// Two independent click targets on opposite sides of the actual opening.
+// One centered marker represents the current opening state.
 export function openingControls(path:WallPath,radius:number){
  if(path.kind==="wall"||!path.enabled||!Number.isFinite(radius)||radius<=0)return [];
- const [a,b]=path.points,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
- if(len<1)return [];
- const center={x:(a.x+b.x)/2,y:(a.y+b.y)/2},offset=radius*1.35;
- const at=(s:number)=>({x:center.x+dy/len*offset*s,y:center.y-dx/len*offset*s});
- return [{kind:"open" as const,position:at(1),radius},{kind:"lock" as const,position:at(-1),radius}];
+ const [a,b]=path.points;
+ if(distance(a,b)<1)return [];
+ return [{kind:"open" as const,position:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},radius}];
 }
 export function hitOpeningControl(scene:ArchitectureScene,point:WallPoint,radius:number){
- let best:{path:WallPath;kind:"open"|"lock";distance:number}|null=null;
+ let best:{path:WallPath;kind:"open";distance:number}|null=null;
  for(const path of scene.paths)for(const c of openingControls(path,radius)){
   const d=distance(c.position,point);
   if(d<=radius&&(!best||d<best.distance))best={path,kind:c.kind,distance:d};

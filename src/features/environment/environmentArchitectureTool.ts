@@ -5,21 +5,24 @@ import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneReady,subscribeSceneMetadata} from "../../core/obr/sdkEvents";
 import {translate} from "../../i18n/translate";
 import {ARCHITECTURE_TOOL as TOOL,ARCHITECTURE_KEY,ARCHITECTURE_GUIDE,architectureGuideOwned,appendWallPoint,newWallPath,addWallPath,parseArchitecture,obstacleSight,type WallPoint,type WallKind,type WallPath} from "./architectureModel";
-import {closestVertex,closestSegment,moveObstacleVertex,replaceObstacle,toggleObstacleDoor,toggleObstacleLock,cycleObstacleSight,openingControls,hitOpeningControl,cutObstacleDoor,curvedWallPoints} from "./architectureEditModel";
+import {closestVertex,closestSegment,moveObstacleVertex,replaceObstacle,toggleObstacleDoor,cycleObstacleSight,openingControls,hitOpeningControl,cutObstacleDoor,curvedWallPoints} from "./architectureEditModel";
 import type {ArchitectureScene} from "./architectureModel";
 import {writeArchitecture} from "./architectureService";
 import {createRenderQueue} from "./environmentRenderQueue";
+import {setupArchitectureSelection} from "./architectureSelectionBackground";
+import {architectureLineStyle} from "./architectureSelectionModel";
 const modes=["line","path","polygon","curve","door","window","edit","cut","cutWindow","operate","play"] as const;
 type Mode=typeof modes[number];
 let initialized=false;
-const color=(p:Pick<WallPath,"kind"|"enabled"|"open">)=>!p.enabled?"#85858a":p.open?"#65d6a5":p.kind==="door"?"#f3b35f":p.kind==="window"?"#78d8ef":"#b9a2ff";
-function guide(points:WallPoint[],closed:boolean,stroke:string,owned=false){
+const color=(p:Pick<WallPath,"kind"|"enabled"|"open">)=>!p.enabled?"#85858a":p.open?"#65d6a5":p.kind==="door"?"#f3b35f":p.kind==="window"?"#78d8ef":"#000000";
+function guide(points:WallPoint[],closed:boolean,stroke:string,owned=false,opacity=.95,width=4){
  const a=points[0];
- return buildCurve().position(a).points(points.map(p=>({x:p.x-a.x,y:p.y-a.y}))).closed(closed).tension(0).fillOpacity(0).strokeColor(stroke).strokeOpacity(.95).strokeWidth(4).layer("CONTROL").locked(true).disableHit(true).metadata(owned?{[ARCHITECTURE_GUIDE]:true}:{}).build();
+ return buildCurve().position(a).points(points.map(p=>({x:p.x-a.x,y:p.y-a.y}))).closed(closed).tension(0).fillOpacity(0).strokeColor(stroke).strokeOpacity(opacity).strokeWidth(width).layer("CONTROL").locked(true).disableHit(true).metadata(owned?{[ARCHITECTURE_GUIDE]:true}:{}).build();
 }
 export function setupEnvironmentArchitectureTool(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
+  setupArchitectureSelection();
   let epoch=0,role:string|undefined,mode:Mode|undefined,registered="",serial=Promise.resolve(),seen="";
   type Draft={points:WallPoint[];hover:WallPoint;mode:Mode;scene:number;room:string;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
   let draft:Draft|null=null,saving=false;
@@ -51,15 +54,16 @@ export function setupEnvironmentArchitectureTool(){
    scale=Number.isFinite(zoom)&&zoom>0?Math.max(.01,zoom):1;
    const paths=state.paths.filter(p=>elevationOf(p)===editElevation());snapshot={...state,paths};
    const visible=paths;
-   const next:Item[]=visible.map(p=>guide(p.points,p.closed,color(p),true));
-   // Persistent GM-local markers, never shared scene items. Icons are hit
-   // tested only in Operate mode so ordinary token selection is unaffected.
+   const editing=!!mode&&mode!=="play"&&mode!=="operate";
+   const next:Item[]=visible.map(p=>{const style=architectureLineStyle(p,editing);return guide(p.points,p.closed,style.color,true,style.opacity,editing?4:3);});
+   // A single centered local icon; the hidden shared selection handle
+   // underneath supplies the host context menu without exposing it to players.
    for(const p of visible){
-    for(const c of openingControls(p,12/scale)){
-     const fill=c.kind==="lock"?(p.locked?"#e9a45b":"#64748b"):p.open?"#65d6a5":p.kind==="window"?"#78d8ef":"#f3b35f";
-     next.push(buildShape().shapeType("CIRCLE").width(c.radius*2).height(c.radius*2).position(c.position).fillColor(fill).fillOpacity(.95).strokeColor("#fff").strokeOpacity(.9).strokeWidth(1/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[ARCHITECTURE_GUIDE]:true}).build());
-     const glyph=c.kind==="lock"?(p.locked?[[-.5,.1],[-.5,.65],[.5,.65],[.5,.1],[-.5,.1],[-.3,.1],[-.3,-.55],[.3,-.55],[.3,.1]]:[[-.5,.1],[-.5,.65],[.5,.65],[.5,.1],[-.5,.1],[-.3,.1],[-.3,-.55],[.3,-.55],[.3,-.2]]):p.open?[[-.5,.6],[-.5,-.6],[.5,-.35],[.5,.35],[-.5,.6]]:[[-.5,.6],[-.5,-.6],[.5,-.6],[.5,.6],[-.5,.6]];
-     next.push(guide(glyph.map(([x,y])=>({x:c.position.x+x*c.radius,y:c.position.y+y*c.radius})),false,"#20242c",true));
+    for(const c of openingControls(p,12)){
+     const fill=p.locked?"#e9a45b":p.open?"#65d6a5":p.kind==="window"?"#78d8ef":"#f3b35f";
+     next.push(buildShape().shapeType("CIRCLE").width(c.radius*2).height(c.radius*2).position(c.position).fillColor("#111318").fillOpacity(.95).strokeColor(fill).strokeOpacity(1).strokeWidth(1.5).layer("CONTROL").locked(true).disableHit(true).metadata({[ARCHITECTURE_GUIDE]:true}).build());
+     const glyph=p.locked?[[-.5,.1],[-.5,.65],[.5,.65],[.5,.1],[-.5,.1],[-.3,.1],[-.3,-.55],[.3,-.55],[.3,.1]]:p.kind==="window"?(p.open?[[-.6,.6],[-.6,-.6],[.6,-.35],[.6,.35],[-.6,.6],[-.6,0],[.6,0]]:[[-.6,.6],[-.6,-.6],[.6,-.6],[.6,.6],[-.6,.6],[-.6,0],[.6,0],[0,0],[0,-.6],[0,.6]]):p.open?[[-.5,.6],[-.5,-.6],[.5,-.35],[.5,.35],[-.5,.6]]:[[-.5,.6],[-.5,-.6],[.5,-.6],[.5,.6],[-.5,.6],[.18,.05],[.3,.05]];
+     next.push(guide(glyph.map(([x,y])=>({x:c.position.x+x*c.radius,y:c.position.y+y*c.radius})),false,"#ffffff",true,1,1.8));
     }
     const sight=obstacleSight(p);
     if(p.enabled&&!p.open&&(sight==="forward"||sight==="reverse")){
@@ -106,8 +110,8 @@ export function setupEnvironmentArchitectureTool(){
    if(m==="operate"){
     if(!snapshot)return false;
     if(alt){const hit=closestSegment(snapshot,p,18/scale);if(hit)mapChange(old=>cycleObstacleSight(old,hit.path));return false;}
-    const control=hitOpeningControl(snapshot,p,12/scale);
-    if(control){if(control.kind==="lock"){if(control.path.open){notify("closeBeforeLock");return false;}mapChange(old=>toggleObstacleLock(old,control.path));}else if(control.path.locked)notify("doorLocked");else mapChange(old=>toggleObstacleDoor(old,control.path));return false;}
+    const control=hitOpeningControl(snapshot,p,12);
+    if(control){if(control.path.locked)notify("doorLocked");else mapChange(old=>toggleObstacleDoor(old,control.path));return false;}
     return true;
    }
    if(m==="cut"||m==="cutWindow"){

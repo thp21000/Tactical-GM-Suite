@@ -6389,9 +6389,9 @@ test("windows and doors have independent passage, sight and lock controls",()=>{
   assert.equal(planNativeWalls(open).length,0);
   assert.equal(toggleObstacleLock(open,open.paths[0]),null);
   const controls=openingControls(path,10);
-  assert.equal(controls.length,2);
+  assert.equal(controls.length,1);
+  assert.deepEqual(controls[0].position,{x:50,y:0});
   assert.equal(hitOpeningControl(state,controls[0].position,10).kind,"open");
-  assert.equal(hitOpeningControl(state,controls[1].position,10).kind,"lock");
   const opaque={...state,paths:[{...path,sight:"both"}]};
   const one=cycleObstacleSight(opaque,opaque.paths[0]);
   assert.equal(obstacleSight(one.paths[0]),"forward");assert.equal(planNativeWalls(one)[0].doubleSided,false);
@@ -6401,4 +6401,31 @@ test("windows and doors have independent passage, sight and lock controls",()=>{
   assert.equal(planNativeWalls(transparent).length,0);
   assert.equal(collisionSegments(transparent).length,1);
  }
+});
+
+
+import {architectureSelectionPlans,selectedArchitecturePath,applyArchitectureCommand,architectureLineStyle,ARCHITECTURE_SELECT_STATE} from "../src/features/environment/architectureSelectionModel.ts";
+test("selectable architecture has a single centered opening proxy and independent context actions",()=>{
+ const a={x:10,y:20},b={x:90,y:60},wall=newWallPath("w","Wall","wall",[a,b]),door=newWallPath("d","Door","door",[a,b]),scene={v:1,native:true,paths:[wall,door]};
+ const plans=architectureSelectionPlans(scene);
+ assert.equal(plans.length,3);
+ const icon=plans.find(p=>p.part==="icon");
+ assert.deepEqual(icon.position,{x:50,y:40});
+ const item={type:"SHAPE",visible:false,metadata:icon.metadata};
+ assert.deepEqual(selectedArchitecturePath(scene,item),door);
+ assert.equal(selectedArchitecturePath(scene,{...item,visible:true}),null);
+ const locked=applyArchitectureCommand(scene,door,"toggleLock");
+ assert.equal(locked.paths[1].locked,true);
+ assert.equal(selectedArchitecturePath(locked,item),null);
+ assert.equal(architectureSelectionPlans(locked).find(p=>p.part==="icon").metadata[ARCHITECTURE_SELECT_STATE],"locked");
+ assert.equal(applyArchitectureCommand(locked,locked.paths[1],"toggleOpen"),null);
+ const transparent=applyArchitectureCommand(scene,wall,"none");
+ assert.equal(planNativeWalls(transparent).length,1);
+ assert.equal(collisionSegments(transparent).length,2);
+ const window=applyArchitectureCommand(scene,wall,"window");
+ assert.equal(window.paths[0].kind,"window");
+ assert.equal(obstacleSight(window.paths[0]),"none");
+ assert.equal(window.paths[0].collision,true);
+ assert.equal(architectureLineStyle(wall,false).color,"#000000");
+ assert.ok(architectureLineStyle(wall,false).opacity<architectureLineStyle(wall,true).opacity);
 });
