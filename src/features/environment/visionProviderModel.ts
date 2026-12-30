@@ -31,12 +31,12 @@ export function inspectVisionProviders(meta:Record<string,unknown>,shared:readon
 // and actual shared geometry/effects are evidence and remain blocking.
 // These are profile settings, not local rendering ownership. A copied
 // ordinary token carrying only these keys must not block native vision.
-const smokeProfileKeys=new Set(["visionRange","visionFallOff","visionInAngle","visionOutAngle","visionDark","visionSourceRange","visionBlind","visionFacing","unitDepth","isTorch","isAutoHidden","hiddenToken"]);
+const smokeProfileKeys=new Set(["hasVision","hasAutohide","visionRange","visionFallOff","visionInAngle","visionOutAngle","visionDark","visionSourceRange","visionBlind","visionFacing","unitDepth","isTorch","isAutoHidden","hiddenToken","linkedTo"]);
 function smokeProfileOnly(i:ProviderItem,prefix:string){
- return prefix===SMOKE_PREFIX&&i.type==="IMAGE"&&["CHARACTER","MOUNT","MAP"].includes(i.layer)&&Object.keys(i.metadata).filter(k=>k.startsWith(prefix)).every(k=>smokeProfileKeys.has(k.slice(prefix.length)));
+ return prefix===SMOKE_PREFIX&&i.layer!=="FOG"&&!["LIGHT","WALL","EFFECT"].includes(i.type)&&Object.keys(i.metadata).filter(k=>k.startsWith(prefix)).every(k=>smokeProfileKeys.has(k.slice(prefix.length)));
 }
 export function renderedVisionProviderItems(prefix:string,shared:readonly ProviderItem[],local:readonly ProviderItem[]){
- return [...shared.filter(i=>hasNamespace(i.metadata,prefix)&&(i.layer==="FOG"||i.metadata[prefix+"isVisionLine"]===true||["WALL","LIGHT","EFFECT","CURVE","PATH","SHAPE"].includes(i.type))).map(item=>({scope:"shared" as const,item})),
+ return [...shared.filter(i=>hasNamespace(i.metadata,prefix)&&!smokeProfileOnly(i,prefix)&&(i.layer==="FOG"||i.metadata[prefix+"isVisionLine"]===true||["WALL","LIGHT","EFFECT","CURVE","PATH","SHAPE"].includes(i.type)||prefix===SMOKE_PREFIX&&smokeGeneratedLocal(i))).map(item=>({scope:"shared" as const,item})),
  ...local.filter(i=>hasNamespace(i.metadata,prefix)&&!smokeProfileOnly(i,prefix)).map(item=>({scope:"local" as const,item}))];
 }
 export function hasRenderedVisionProvider(prefix:string,shared:readonly ProviderItem[],local:readonly ProviderItem[]){
@@ -46,7 +46,19 @@ export function hasRenderedVisionProvider(prefix:string,shared:readonly Provider
 // recovery action. Never delete ordinary tokens or shared source objects.
 export function smokeGeneratedLocal(i:ProviderItem){
  const m=i.metadata,k=(s:string)=>m[SMOKE_PREFIX+s]===true;
- return i.type==="WALL"&&k("isVisionWall")||i.type==="LIGHT"&&(k("isVisionLight")||k("isPersistentLight"))||
- i.type==="IMAGE"&&k("localDoor")||
+ return i.type==="WALL"&&k("isVisionWall")||i.type==="LIGHT"&&(k("isVisionLight")||k("isPersistentLight")||typeof m[SMOKE_PREFIX+"isPersistentLight"]==="string")||
+ i.type==="IMAGE"&&(k("localDoor")||typeof m[SMOKE_PREFIX+"isLocalDecal"]==="string")||i.type==="SHAPE"&&k("isIndicatorRing")||
  i.type==="EFFECT"&&(k("isFogEffect")||k("isDarkVision")||typeof m[SMOKE_PREFIX+"isTrailingFogLight"]==="string"||typeof m[SMOKE_PREFIX+"isTrailingFogger"]==="string");
+}
+
+// Explicit recovery only. Real obstruction lines are never silently ignored.
+// Unknown native fog items remain protected. Non-fog authoring objects can
+// be detached from Smoke without deleting their geometry or other metadata.
+export type SmokeSharedRecoveryAction="removeLine"|"removeTechnical"|"detach"|"review";
+export function smokeSharedRecoveryAction(i:ProviderItem&{visible?:boolean}):SmokeSharedRecoveryAction{
+ if(!renderedVisionProviderItems(SMOKE_PREFIX,[i],[]).length)return "review";
+ if(i.metadata[SMOKE_PREFIX+"isVisionLine"]===true)return i.visible===false&&i.layer==="POINTER"&&["CURVE","PATH","SHAPE"].includes(i.type)?"removeLine":"review";
+ if(smokeGeneratedLocal(i))return ["LIGHT","WALL","EFFECT"].includes(i.type)||i.visible===false&&i.layer==="POINTER"?"removeTechnical":"review";
+ if(i.layer==="FOG"||["LIGHT","WALL","EFFECT"].includes(i.type))return "review";
+ return "detach";
 }

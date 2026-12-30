@@ -6493,3 +6493,26 @@ test("Smoke migration preserves transforms, door states, window passage, winding
  assert.deepEqual(verifiedSmokeSources(plan,plan.next,[{...item,rotation:0},win,disabled],{}),["win","disabled"]);
  assert.equal(planSmokeMigration(plan.next,[item,win,disabled],{}).added,0);
 });
+
+
+import {smokeSharedRecoveryAction} from "../src/features/environment/visionProviderModel.ts";
+test("Smoke recovery distinguishes passive token settings, real hidden obstructions and shared residue",()=>{
+ const tagged=(type,layer,flags,visible=false)=>({id:"x",type,layer,visible,metadata:Object.fromEntries(Object.entries(flags).map(([k,v])=>[SMOKE_PREFIX+k,v]))});
+ const token=tagged("SHAPE","PROP",{hasVision:true,visionRange:"60",linkedTo:"token"});
+ assert.equal(hasRenderedVisionProvider(SMOKE_PREFIX,[token],[token]),false);
+ assert.equal(smokeSharedRecoveryAction(token),"review");
+ const line=tagged("CURVE","POINTER",{isVisionLine:true,blocking:true});
+ assert.equal(hasRenderedVisionProvider(SMOKE_PREFIX,[line],[]),true);
+ assert.equal(smokeSharedRecoveryAction(line),"removeLine");
+ assert.equal(smokeSharedRecoveryAction({...line,visible:true}),"review");
+ const drawing=tagged("CURVE","DRAWING",{disabled:true});
+ assert.equal(smokeSharedRecoveryAction(drawing),"detach");
+ assert.equal(smokeSharedRecoveryAction({...drawing,layer:"FOG"}),"review");
+ const persisted=tagged("LIGHT","FOG",{isPersistentLight:"token"});
+ assert.equal(smokeGeneratedLocal(persisted),true);
+ assert.equal(smokeSharedRecoveryAction(persisted),"removeTechnical");
+ assert.equal(smokeGeneratedLocal(tagged("IMAGE","POINTER",{isLocalDecal:"token"})),true);
+ assert.equal(smokeGeneratedLocal(tagged("SHAPE","POINTER",{isIndicatorRing:true})),true);
+ assert.equal(smokeSharedRecoveryAction(tagged("WALL","FOG",{unknown:true})),"review");
+ assert.equal(smokeSharedRecoveryAction(tagged("IMAGE","CHARACTER",{hasVision:true})),"review");
+});
