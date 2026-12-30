@@ -1,3 +1,4 @@
+import {reconcileDoorWalls} from "./nativeArchitectureBackground";
 import {renderTelemetry} from "./renderTelemetry";
 import type {RenderCounter} from "./renderTelemetryModel";
 import {movingProjection} from "./lightBeamMotion";
@@ -91,7 +92,9 @@ export function setupNativePlayerVisionBackground(){
      if(result.status==="error")recovery.fail();else recovery.reset();
      return;
     }
-    const status=nativePlayerGate({enabled:enabled(),role,allowGM:true,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone});
+    const gate=()=>nativePlayerGate({enabled:enabled(),role,allowGM:true,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone});
+    let status=gate();
+    if(status==="walls"&&state){const updated=await reconcileDoorWalls(state,local,current);if(!current())return;if(updated){local=updated;status=gate();}}
     if(status!=="active"){await clean(current);if(current())publish(status);recovery.reset();return;}
     renderTelemetry.increment("vision","reconciles");
     const rawObservers=shared.filter(isSupportedTacticalTokenItem).flatMap(i=>{

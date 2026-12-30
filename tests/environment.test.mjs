@@ -6918,3 +6918,26 @@ test("native map lighting draws emission only around sources, not across the who
  assert.ok(passes[1].bounded.width<10000);
  assert.deepEqual(passes[1].uniforms.find(u=>u.name==="solarOrigin").value,passes[1].bounded.position);
 });
+
+
+import {doorStateChange,verifiedDoorDelta,doorDependentVisual} from "../src/features/environment/nativeArchitectureModel.ts";
+test("verified door and window changes touch only their native obstacle and retain ordinary vision",()=>{
+ const a={x:0,y:0},b={x:100,y:0},c={x:100,y:100};
+ const door=newWallPath("d","Door","door",[a,b]),wall=newWallPath("w","Wall","wall",[b,c]),window=newWallPath("f","Window","window",[a,c]);
+ const state={v:1,native:true,playerVision:true,paths:[door,wall,window]};
+ const items=planNativeWalls(state).map(p=>({...p,id:"local-"+p.id,type:"WALL",layer:"FOG",rotation:0,scale:{x:1,y:1},metadata:{[NATIVE_WALL_OWNER]:p.signature}}));
+ const open=patchWallPath(state,"d",{open:true});
+ assert.equal(doorStateChange(state,open),true);
+ assert.deepEqual(verifiedDoorDelta(state,open,items),{add:[],remove:["local-d"]});
+ assert.deepEqual(verifiedDoorDelta(open,state,items.filter(i=>i.id!=="local-d")),{add:[planNativeWalls(state)[0]],remove:[]});
+ assert.deepEqual(verifiedDoorDelta(state,patchWallPath(state,"f",{open:true}),items),{add:[],remove:["local-f"]});
+ assert.equal(verifiedDoorDelta(state,open,items.slice(1)),null,"unverified prior wall snapshot");
+ assert.equal(verifiedDoorDelta(undefined,open,items),null);
+ assert.equal(doorStateChange(state,{...open,collisions:false}),false);
+ assert.equal(doorStateChange(state,patchWallPath(open,"w",{collision:false})),false);
+ const light=(tag,attachedTo)=>({id:"light",type:"LIGHT",attachedTo,metadata:{[NATIVE_PLAYER_OWNER]:JSON.stringify([tag])}});
+ assert.equal(doorDependentVisual(light("gm-attached","token")),false);
+ assert.equal(doorDependentVisual(light("light-vision")),false);
+ for(const tag of ["extended-light-vision","moving-light-vision","fixed-lit","zone-lit"])assert.equal(doorDependentVisual(light(tag)),true);
+ assert.equal(doorDependentVisual({id:"other",type:"LIGHT",metadata:{}}),false);
+});
