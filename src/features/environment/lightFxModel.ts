@@ -87,7 +87,7 @@ export function budgetLightFx<T extends LightFxStack>(sources:readonly T[],quali
 // presets or the central hard ray through walls.
 export function budgetLightFrame<T extends LightFxStack & {shadowSoftness?:number;segments:readonly unknown[]}>(sources:readonly T[],quality:string,animate:boolean):T[]{
  return budgetLightFx(sources,quality,animate).map(l=>{
-  if(quality==="low"||quality==="medium"&&l.segments.length>12)return {...l,shadowSoftness:0};
+  if(l.segments.length>24||quality==="low"||quality==="medium"&&l.segments.length>12)return {...l,shadowSoftness:0};
   return l;
  });
 }

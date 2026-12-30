@@ -27,9 +27,14 @@ half4 main(float2 coord){
 }`;
 export const NATIVE_MIXED_GREY_SHADER=mixedGreyShader(8);
 const SHADERS=new Map([[8,NATIVE_MIXED_GREY_SHADER],[16,mixedGreyShader(16)],[MAX_APPEARANCE_PATCHES,mixedGreyShader(MAX_APPEARANCE_PATCHES)]]);
-export function planNativeAppearance(plans:readonly NativePlayerPlan[]):AppearancePlan|null{
- if(!plans.length)return null;
+export function planNativeAppearance(plans:readonly NativePlayerPlan[],gm=false):AppearancePlan|null{
+ // A GM is inspecting the scene, not looking through one character\'s eyes.
+ // Do not desaturate the entire map, tokens and colored lighting for the GM.
+ if(gm||!plans.length)return null;
  const grey=plans.some(p=>p.render==="grey");
+ // A colored direct source or carried-light observer is not represented by
+ // the disk mask. Prefer preserving color over globally tinting its coverage.
+ if(grey&&plans.some(p=>p.render==="color"&&!(p.fixed&&(p.band==="bright"||p.band==="dim"))))return null;
  const disks=plans.filter(p=>p.fixed&&p.render==="color"&&(p.band==="bright"||p.band==="dim")&&[p.position.x,p.position.y,p.radius].every(Number.isFinite)&&p.radius>0).slice(0,MAX_APPEARANCE_PATCHES);
  if(!disks.length)return grey&&plans.every(p=>p.render==="grey")?{shader:NATIVE_GREY_SHADER,uniforms:[]}:null;
  if(!grey&&!disks.some(p=>p.band==="dim"))return null;

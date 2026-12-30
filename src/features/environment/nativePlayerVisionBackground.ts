@@ -115,12 +115,15 @@ export function setupNativePlayerVisionBackground(){
     const zonePlans=zoned&&state?planZoneVision({bright:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit,budget)),dim:dimPlans(),dark:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit,budget)),magic:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit,budget))},zones,ambient??"dark",state,magicalDarkness):[];
     const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,tokenBudget));
     trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
-    const patches=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
+    const patchCandidates=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
+    const reserved=zoned?0:Math.min(directCandidates.length,Math.max(0,budget-tokenBudget));
+    const patches=zoned?patchCandidates:patchCandidates.slice(0,Math.max(0,budget-basePlans.length-reserved));
+    if(patches.length<patchCandidates.length)atBudget=true;
     const directLights=directCandidates.slice(0,Math.max(0,budget-basePlans.length-patches.length));
     if(directLights.length<directCandidates.length)atBudget=true;
     const combined=[...basePlans,...patches,...directLights];
     const plans=gm?gmVisionPlans(combined):combined,delta=reconcileMovingPlayerLights(local,plans);
-    const appearance=ambient==="dark"||zoned?planNativeAppearance(plans):null,grey=reconcileNativeAppearance(local,appearance);
+    const appearance=ambient==="dark"||zoned?planNativeAppearance(plans,gm):null,grey=reconcileNativeAppearance(local,appearance);
     // Secondary lighting is only useful in uniform dim ambient light.
     const expectedEmitters=daylightSecondaryEmitters(emitters,directLights,ambient,zoned,!!sightLimit,plans.length>0);
     const secondary=reconcileNativeEmitters(local,expectedEmitters);

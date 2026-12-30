@@ -34,7 +34,8 @@ export function setupArchitectureCollisionBackground(){
   const active=()=>{
    if(!sceneAvailable||!loaded||role!=="GM"||!enabled()||!meta||!shared||!local||!system||isPaused(meta))return null;
    const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
-   if(!state?.native||!state.playerVision||state.autoVision===false||state.collisions===false)return null;
+   // Collision belongs to architecture, not the current observer or solar phase.
+   if(!state?.native||state.collisions===false)return null;
    if(nativeArchitectureGate({enabled:true,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local})!=="active"||nativeVisionProviderConflict(meta,shared,local))return null;
    return state;
   };

@@ -3667,18 +3667,18 @@ test("vision is a separately switchable module, retaining prior environment pref
 });
 
 import {nativeArchitectureGate,planNativeWalls,reconcileNativeWalls,NATIVE_WALL_OWNER} from "../src/features/environment/nativeArchitectureModel.ts";
-test("native architecture opt-in projects walls and closed doors, not windows or disabled obstacles",()=>{
+test("native architecture projects opaque walls and collision-only transparent windows",()=>{
  const a={x:10,y:20},b={x:110,y:20},c={x:110,y:120};
  const wall=newWallPath("w","Wall","wall",[a,b,c],true),door=newWallPath("d","Door","door",[a,b]),window=newWallPath("f","Window","window",[b,c]);
  const scene={v:1,paths:[{...wall,oneSided:true,collision:false},door,window]};
  assert.deepEqual(planNativeWalls(scene),[]);
  const native={...scene,native:true};assert.deepEqual(parseArchitecture(native),native);
- const plans=planNativeWalls(native);assert.equal(plans.length,2);assert.deepEqual(plans[0].points,[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:0}]);assert.equal(plans[0].doubleSided,false);assert.equal(plans[0].blocking,false);
- assert.equal(planNativeWalls(patchWallPath(native,"d",{open:true})).length,1);
- assert.equal(planNativeWalls(patchWallPath(native,"w",{enabled:false})).length,1);
+ const plans=planNativeWalls(native);assert.equal(plans.length,3);assert.equal(plans[2].visible,false);assert.equal(plans[2].blocking,true);assert.deepEqual(plans[0].points,[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:0}]);assert.equal(plans[0].doubleSided,false);assert.equal(plans[0].blocking,false);
+ assert.equal(planNativeWalls(patchWallPath(native,"d",{open:true})).length,2);
+ assert.equal(planNativeWalls(patchWallPath(native,"w",{enabled:false})).length,2);
  const item={id:"local",type:"WALL",layer:"FOG",metadata:{[NATIVE_WALL_OWNER]:plans[0].signature},position:a,points:plans[0].points,doubleSided:false,blocking:false,visible:true,rotation:0,scale:{x:1,y:1},zIndex:0};
  const foreign={...item,id:"foreign",metadata:{}};
- assert.deepEqual(reconcileNativeWalls([item,foreign],plans),{add:[plans[1]],remove:[]});
+ assert.deepEqual(reconcileNativeWalls([item,foreign],plans),{add:[plans[1],plans[2]],remove:[]});
  assert.deepEqual(reconcileNativeWalls([item,foreign],[]),{add:[],remove:["local"]});
  const gate={enabled:true,external:false,meta:{},shared:[],local:[item]};
  assert.equal(nativeArchitectureGate(gate),"active");
@@ -3743,11 +3743,11 @@ test("native elevation is bounded and backward compatible; editing and door cuts
 });
 
 import {parseDoorRequest,nearbyRequestDoors} from "../src/features/environment/architectureRequestModel.ts";
-test("window cutouts preserve geometry and elevation without claiming native collision",()=>{
+test("window cutouts preserve geometry, elevation and transparent collision",()=>{
  const a={x:0,y:0},b={x:100,y:0},wall=newWallPath("w","Wall","wall",[a,b],false,2),state={v:1,native:true,paths:[wall]};
  const cut=cutObstacleDoor(state,wall,0,.2,.8,"f","tail","Window","window");
  assert.equal(cut.paths[1].kind,"window");assert.equal(cut.paths[1].collision,true);assert.equal(cut.paths[1].elevation,2);
- assert.equal(planNativeWalls(cut).length,2);assert.equal(planNativeWalls(cut).some(p=>p.id==="f"),false);
+ assert.equal(planNativeWalls(cut).length,3);assert.equal(planNativeWalls(cut).find(p=>p.id==="f").visible,false);
  assert.equal(patchWallPath(cut,"f",{playerRequest:true}),null);
 });
 test("door requests only identify authorized nearby unlocked doors on the same floor",()=>{
@@ -5398,8 +5398,8 @@ test("day-enabled lights do not disable ordinary vision in bright ambient and ex
  const scene={v:1,lights:[lamp,nightOnly]};
  const noon=scheduledLights(scene,true),night=scheduledLights(scene,false);
  assert.equal(nativeMechanicalLightConflict(noon,"bright",false,false),false);
- assert.equal(nativeMechanicalLightConflict(night,"dark",false,false),true);
- assert.equal(nativeMechanicalLightConflict(noon,"dim",false,false),true);
+ assert.equal(nativeMechanicalLightConflict(night,"dark",false,false),false);
+ assert.equal(nativeMechanicalLightConflict(noon,"dim",false,false),false);
  assert.equal(nativeMechanicalLightConflict(noon,"bright",false,true),true);
  assert.equal(nativeMechanicalLightConflict(night,"dark",true,false),false);
  const gate={enabled:true,role:"GM",allowGM:true,state:{v:1,paths:[],native:true,playerVision:true},paused:false,filled:true,external:false,meta:{},shared:[],local:[],ambient:"bright",mixed:nativeMechanicalLightConflict(noon,"bright",false,false)};
@@ -5423,7 +5423,7 @@ test("day-enabled lights do not disable ordinary vision in bright ambient and ex
  assert.equal(daylightTokenBudget(32,1,"bright",false),31);
  assert.equal(daylightTokenBudget(32,20,"bright",false),24);
  assert.equal(daylightTokenBudget(32,0,"bright",false),32);
- assert.equal(daylightTokenBudget(16,6,"dark",false),16);
+ assert.equal(daylightTokenBudget(16,6,"dark",false),10);
  assert.equal(daylightTokenBudget(16,6,"bright",true),16);
  assert.equal(daylightTokenBudget(1,8,"bright",false),1);
 });
@@ -6379,7 +6379,7 @@ test("windows and doors have independent passage, sight and lock controls",()=>{
  for(const kind of ["door","window"]){
   const path=newWallPath(kind,kind,kind,[a,b]),state={v:1,native:true,paths:[path]};
   assert.equal(collisionSegments(state).length,1);
-  assert.equal(planNativeWalls(state).length,kind==="window"?0:1);
+  assert.equal(planNativeWalls(state).length,1);assert.equal(planNativeWalls(state)[0].visible,kind!=="window");
   const locked=toggleObstacleLock(state,path);
   assert.equal(locked.paths[0].locked,true);
   assert.equal(toggleObstacleDoor(locked,locked.paths[0]),null);
@@ -6398,7 +6398,7 @@ test("windows and doors have independent passage, sight and lock controls",()=>{
   const reverse=cycleObstacleSight(one,one.paths[0]);
   assert.deepEqual(planNativeWalls(reverse)[0].position,b);
   const transparent=cycleObstacleSight(reverse,reverse.paths[0]);
-  assert.equal(planNativeWalls(transparent).length,0);
+  assert.equal(planNativeWalls(transparent).length,1);assert.equal(planNativeWalls(transparent)[0].visible,false);
   assert.equal(collisionSegments(transparent).length,1);
  }
 });
@@ -6421,7 +6421,7 @@ test("selectable architecture has only line proxies and independent context acti
  assert.equal(architectureSelectionPlans(locked).find(p=>p.path.id==="d").metadata[ARCHITECTURE_SELECT_STATE],"locked");
  assert.equal(applyArchitectureCommand(locked,locked.paths[1],"toggleOpen"),null);
  const transparent=applyArchitectureCommand(scene,wall,"none");
- assert.equal(planNativeWalls(transparent).length,1);
+ assert.equal(planNativeWalls(transparent).length,2);
  assert.equal(collisionSegments(transparent).length,2);
  const window=applyArchitectureCommand(scene,wall,"window");
  assert.equal(window.paths[0].kind,"window");
@@ -6450,7 +6450,7 @@ test("compact architecture commands toggle sight, direction, passage and opening
  assert.equal(obstacleSight(run("reverseSide")),"reverse");
  assert.equal(obstacleSight(run("toggleSide")),"both");
  assert.equal(run("toggleCollision").collision,false);
- const window=run("toggleWindow");assert.equal(window.kind,"window");assert.equal(obstacleSight(window),"none");assert.equal(window.collision,false);
+ const window=run("toggleWindow");assert.equal(window.kind,"window");assert.equal(obstacleSight(window),"none");assert.equal(window.collision,true);
  assert.ok(architectureLineStyle(window,false).dash.length);
  assert.equal(run("toggleWindow").kind,"wall");
  assert.equal(run("toggleDoor").kind,"door");
@@ -6541,4 +6541,39 @@ test("Smoke glass doors and multisegment windows preserve transparency and passa
  assert.equal(plan.ready.length,2);assert.equal(plan.added,4);assert.ok(plan.next);
  assert.equal(plan.next.paths.filter(p=>p.kind==="window").length,3);
  assert.deepEqual(verifiedSmokeSources(plan,plan.next,[base,window],{}),["glass","window"]);
+});
+
+
+test("closed windows block by default on conversion and cut, but remain opt-out and do not cast shadows",()=>{
+ const wall={...newWallPath("w","Wall","wall",[{x:0,y:0},{x:100,y:0}]),collision:false};
+ const scene={v:1,native:true,paths:[wall]};
+ const converted=applyArchitectureCommand(scene,wall,"window");
+ const window=converted.paths[0];assert.equal(window.collision,true);assert.equal(obstacleSight(window),"none");
+ const native=planNativeWalls(converted)[0];assert.equal(native.visible,false);assert.equal(native.blocking,true);
+ assert.equal(segmentsAt(converted,0).length,0);
+ assert.equal(collisionSegments(converted).length,1);
+ assert.equal(planNativeWalls(patchWallPath(converted,"w",{collision:false})).length,0);
+ assert.equal(planNativeWalls({...converted,collisions:false}).length,0);
+ assert.equal(planNativeWalls(patchWallPath(converted,"w",{open:true})).length,0);
+ const cut=cutObstacleDoor(scene,wall,0,.2,.8,"f","tail","Window","window");
+ assert.equal(cut.paths[1].collision,true);
+ assert.equal(collisionSegments(cut).length,1);
+ const opaque=patchWallPath(converted,"w",{sight:"both"});assert.equal(segmentsAt(opaque,0).length,1);
+});
+test("night appearance preserves GM colors and unmasked authorized colored light sources",()=>{
+ const observer={id:"a",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:0,y:0},rotation:0,profile:newRegisteredVision(),conditions:[]};
+ const [p]=planPlayerSources([observer],"p1","PF2E",{dpi:100,rawScale:"5 ft"});
+ const grey={...p,render:"grey"},colored={...p,tokenId:"light:torch",fixed:true,render:"color",signature:"direct"};
+ assert.equal(planNativeAppearance([grey],true),null);
+ assert.equal(planNativeAppearance([grey]).shader,NATIVE_GREY_SHADER);
+ assert.equal(planNativeAppearance([grey,colored]),null);
+ assert.equal(daylightTokenBudget(16,4,"dim",false),12);
+ assert.equal(daylightTokenBudget(16,4,"dark",false),12);
+});
+test("dense architecture retains graphical lights without discarding wall segments",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},state={v:1,lights:[newLight("dense","Torch",{kind:"fixed",x:0,y:0})]};
+ const walls=Array.from({length:60},(_,i)=>({a:{x:10+i*.5,y:-40},b:{x:10+i*.5,y:40},oneSided:false}));
+ const frame=resolveLights(state,[],grid,walls);
+ assert.equal(frame.skipped,0);assert.equal(frame.sources[0].segments.length,60);
+ assert.match(lightShader(frame.sources).functions,/rayWall\(origin, p/);
 });

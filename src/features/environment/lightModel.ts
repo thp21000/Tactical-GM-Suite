@@ -12,7 +12,7 @@ import type {RangeGridInfo} from "../range/rangeTypes";
 export const LIGHT_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/lights";
 import {MAX_LIGHTS,LIGHT_BYTES} from "./lightLimits.ts";
 export {MAX_LIGHTS,LIGHT_BYTES};
-export const MAX_WALLS=2048,MAX_NEAR_WALLS=24,MAX_WALL_VERTICES=8192;
+export const MAX_WALLS=2048,MAX_NEAR_WALLS=96,MAX_WALL_VERTICES=8192;
 export type LightPoint={x:number;y:number};
 export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:string}|{kind:"shape";itemId:string};
 export type LightUnit="grid"|"feet"|"meters";

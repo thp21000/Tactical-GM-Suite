@@ -1,6 +1,6 @@
 import {nativeVisionEdges} from "./nativeBeamEdges.ts";
 import {rayBounds,mayConstrain} from "./nativeVisionBounds.ts";
-import type {ArchitectureScene,WallPoint} from "./architectureModel.ts";
+import {obstacleSight,type ArchitectureScene,type WallPoint} from "./architectureModel.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
 import type {NativeEmitterPlan} from "./nativeEmitterModel.ts";
 import type {NativePlayerPlan} from "./nativePlayerVisionModel.ts";
@@ -26,7 +26,7 @@ export function coneClearance(p:WallPoint,observer:{position:WallPoint;angle:num
  return remaining<=0?0:d*Math.sin(Math.min(Math.PI/2,remaining));
 }
 export function segmentsAt(state:ArchitectureScene,elevation:number){
- return state.paths.filter(p=>p.enabled&&!p.open&&p.kind!=="window"&&elevationOf(p)>=elevation).flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b})).concat(p.closed?[{a:p.points[p.points.length-1],b:p.points[0]}]:[]));
+ return state.paths.filter(p=>p.enabled&&!p.open&&obstacleSight(p)!=="none"&&elevationOf(p)>=elevation).flatMap(p=>p.points.slice(1).map((b,i)=>({a:p.points[i],b})).concat(p.closed?[{a:p.points[p.points.length-1],b:p.points[0]}]:[]));
 }
 // A per-planning-pass elevation cache. Exact distance remains the final
 // authority; far wall bounds are only used to skip irrelevant computations.

@@ -39,7 +39,7 @@ export function applyArchitectureCommand(scene:ArchitectureScene,expected:WallPa
  if(command==="door"||command==="window"||command==="wall"){
   if(expected.kind===command||command!=="wall"&&(expected.closed||expected.points.length!==2))return null;
   const {sight:_,playerRequest:__,...rest}=expected;
-  const next=parseWallPath({...rest,kind:command,oneSided:false,open:false,locked:false,sight:command==="window"?"none":"both"});
+  const next=parseWallPath({...rest,kind:command,collision:command==="window"?true:expected.collision,oneSided:false,open:false,locked:false,sight:command==="window"?"none":"both"});
   return next?replaceObstacle(scene,expected,[next]):null;
  }
  return replaceObstacle(scene,expected,[{...expected,sight:command,oneSided:command==="forward"||command==="reverse"}]);

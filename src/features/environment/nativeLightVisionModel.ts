@@ -59,11 +59,11 @@ export function directVisionCounts(plans:readonly NativePlayerPlan[]){
 }
 
 // Explicit fog vision is not mechanical illumination. In uniformly bright
-// ambient light, an ordinary lamp cannot make the rule visibility darker
-// or introduce a mixed dark/light region. Keep the existing safety gate
-// for dim/dark or rule zones, where this is not guaranteed.
+// ambient light, the opt-out means no mechanical emitter contribution,
+// not that every authorized observer or direct source must disappear at night.
+// Retain the conservative mixed-zone gate when local illumination is disabled.
 export function nativeMechanicalLightConflict(scene:LightScene,ambient:LightLevel|null,nativeLighting:boolean,zoned:boolean){
- return !nativeLighting&&(ambient!=="bright"||zoned)&&scene.lights.some(l=>l.enabled&&l.intensity>0&&!l.decorative);
+ return !nativeLighting&&(ambient===null||zoned)&&scene.lights.some(l=>l.enabled&&l.intensity>0&&!l.decorative);
 }
 export function directLightVisionAllowed(ambient:LightLevel|null,zoned:boolean,magicalDarkness:boolean){
  return ambient!==null&&!zoned&&!magicalDarkness;
@@ -76,10 +76,8 @@ export function daylightSecondaryEmitters(emitters:readonly NativeEmitterPlan[],
  const ids=new Set(direct.map(p=>directVisionSourceId(p.signature)).filter(Boolean));
  return emitters.filter(p=>!ids.has(p.id));
 }
-// When daylight enables more token observers than at night, do not let
-// them consume every slot needed for explicitly authorized light vision.
-// Reserve at most eight actual, validated light plans, leaving at least
-// one token slot, and only in uniform bright light.
+// Reserve slots for explicitly authorized direct light vision in every
+// uniform phase, leaving at least one token slot. Zoned visibility is separate.
 export function daylightTokenBudget(budget:number,directCount:number,ambient:LightLevel|null,zoned:boolean){
- return ambient==="bright"&&!zoned?Math.max(1,budget-Math.min(8,Math.max(0,directCount),Math.max(0,budget-1))):budget;
+ return ambient!==null&&!zoned?Math.max(1,budget-Math.min(8,Math.max(0,directCount),Math.max(0,budget-1))):budget;
 }
