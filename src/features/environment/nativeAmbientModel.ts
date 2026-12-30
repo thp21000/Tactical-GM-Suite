@@ -15,3 +15,15 @@ export function nativeSceneMagic(meta:Record<string,unknown>,ambient:LightLevel|
  // selection must never silently turn a normal Calendar night magical.
  return ambient==="dark"&&parseAmbient(meta[VISION_AMBIENT_KEY])==="dark"&&parseArchitecture(meta[ARCHITECTURE_KEY])?.magicalDarkness===true;
 }
+
+// The solar grade is an artistic lighting layer, independent of the fog
+// geometry. In automatic mode keep the configured observer field continuous
+// across time-of-day transitions. The GM can opt into strict solar rules;
+// explicit manual light levels, magical darkness and local rule zones still
+// constrain vision. Do not invent a light level when the solar data is absent.
+export function nativeFogAmbient(meta:Record<string,unknown>,now=Date.now()):LightLevel|null{
+ const actual=nativeSceneAmbient(meta,now);
+ if(actual===null)return null;
+ const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
+ return parseAmbient(meta[VISION_AMBIENT_KEY])==="auto"&&state?.solarFogRules!==true?"bright":actual;
+}

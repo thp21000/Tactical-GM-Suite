@@ -3924,7 +3924,7 @@ test("carried beams use bounded patches and mixed saturation never samples scene
 });
 
 import {naturalRulesLight,solarRulesLight} from "../src/features/environment/solarModel.ts";
-import {nativeSceneAmbient,nativeSceneMagic} from "../src/features/environment/nativeAmbientModel.ts";
+import {nativeSceneAmbient,nativeSceneMagic,nativeFogAmbient} from "../src/features/environment/nativeAmbientModel.ts";
 test("automatic native vision follows published solar rules, not artistic brightness or the real clock",()=>{
  const base={...emptySolar(),mode:"auto",owner:"gm"};
  const day={absoluteDay:1,hour:12,minute:0,biomeId:"plains",seasonId:"summer",weatherState:"clear",moonIllumination:0};
@@ -6703,4 +6703,33 @@ test("night shadow clearance uses the actual angular wall shadow and never revea
  const blocked=newWallPath("block","Block","wall",[{x:25,y:-1000},{x:25,y:1000}]);
  assert.deepEqual(planContinuousLitPatches([o],[lamp],{...scene,paths:[blocked]}),[]);
  assert.deepEqual(planContinuousLitPatches([{...o,zIndex:1}],[lamp],scene),[]);
+});
+
+
+test("automatic solar appearance no longer changes native observer geometry unless explicitly requested",()=>{
+ const solarKey="fr.quentin.tactical-gm-suite/environment/solar",ambientKey="fr.quentin.tactical-gm-suite/environment/rulesAmbient";
+ const base={...emptySolar(),mode:"auto",owner:"gm"};
+ const day={absoluteDay:1,hour:12,minute:0,biomeId:"plains",seasonId:"summer",weatherState:"clear",moonIllumination:0};
+ const architecture={v:1,native:true,playerVision:true,paths:[]};
+ const phases=[day,{...day,hour:18,minute:30},{...day,hour:22}].map(d=>({[solarKey]:{...base,grade:deriveSolar(base,d)},[ambientKey]:"auto",[ARCHITECTURE_KEY]:architecture}));
+ const night=phases[2];
+ assert.equal(nativeSceneAmbient(phases[0]),"bright");
+ assert.equal(nativeSceneAmbient(night),"dark");
+ assert.deepEqual(phases.map(m=>nativeFogAmbient(m)),["bright","bright","bright"]);
+ const grid={dpi:100,rawScale:"5 ft"};
+ const o={id:"a",configured:true,visible:true,assignment:{playerId:"p1"},profile:newRegisteredVision(),conditions:[],position:{x:15,y:25},rotation:30};
+ const observers=[o],plans=phases.map(m=>planPlayerSources(observers,"p1","PF2E",grid,"individual",nativeFogAmbient(m)));
+ assert.ok(plans[0].length);
+ assert.deepEqual(plans[1],plans[0]);assert.deepEqual(plans[2],plans[0]);
+ assert.deepEqual(planPlayerSources(observers,"p2","PF2E",grid,"individual",nativeFogAmbient(night)),[]);
+ const strict={...night,[ARCHITECTURE_KEY]:{...architecture,solarFogRules:true}};
+ assert.equal(nativeFogAmbient(strict),"dark");
+ assert.deepEqual(planPlayerSources(observers,"p1","PF2E",grid,"individual",nativeFogAmbient(strict)),[]);
+ assert.equal(nativeFogAmbient({...night,[ambientKey]:"dark"}),"dark");
+ assert.equal(nativeFogAmbient({...night,[ambientKey]:"dim"}),"dim");
+ assert.equal(nativeSceneMagic({...night,[ambientKey]:"dark",[ARCHITECTURE_KEY]:{...architecture,magicalDarkness:true}},"dark"),true);
+ assert.equal(nativeFogAmbient({[ambientKey]:"auto"}),null);
+ assert.deepEqual(parseArchitecture(encodeArchitecture(strict[ARCHITECTURE_KEY])),strict[ARCHITECTURE_KEY]);
+ assert.equal(parseArchitecture({...architecture,solarFogRules:false}),null);
+ assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:strict[ARCHITECTURE_KEY]},[]));
 });

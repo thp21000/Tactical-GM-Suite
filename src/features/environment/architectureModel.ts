@@ -12,7 +12,7 @@ export type WallKind="wall"|"door"|"window";
 export type SightDirection="both"|"forward"|"reverse"|"none";
 export const SIGHT_DIRECTIONS=["both","forward","reverse","none"] as const;
 export type WallPath={id:string;name:string;kind:WallKind;points:WallPoint[];closed:boolean;enabled:boolean;oneSided:boolean;sight?:SightDirection;collision:boolean;open:boolean;locked:boolean;elevation?:number;playerRequest?:true};
-export type ArchitectureScene={v:1;paths:WallPath[];native?:true;playerVision?:true;autoVision?:false;collisions?:false;sharing?:"party"|"group";magicalDarkness?:true;nativeLighting?:true;sightLimit?:SightLimit;sceneConcealment?:true};
+export type ArchitectureScene={v:1;paths:WallPath[];native?:true;playerVision?:true;autoVision?:false;collisions?:false;sharing?:"party"|"group";magicalDarkness?:true;nativeLighting?:true;solarFogRules?:true;sightLimit?:SightLimit;sceneConcealment?:true};
 export const emptyArchitecture=():ArchitectureScene=>({v:1,paths:[]});
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const text=(x:unknown,max:number):x is string=>typeof x==="string"&&x.trim().length>0&&x.length<=max;
@@ -35,10 +35,10 @@ export function parseWallPath(raw:unknown):WallPath|null{
 }
 function parseArchitectureV1(raw:unknown):ArchitectureScene|null{
  if(raw==null)return emptyArchitecture();
- if(!record(raw)||raw.v!==1||raw.native!==undefined&&raw.native!==true||raw.playerVision!==undefined&&(raw.playerVision!==true||raw.native!==true)||raw.autoVision!==undefined&&raw.autoVision!==false||raw.collisions!==undefined&&raw.collisions!==false||raw.sharing!==undefined&&raw.sharing!=="party"&&raw.sharing!=="group"||raw.magicalDarkness!==undefined&&raw.magicalDarkness!==true||raw.nativeLighting!==undefined&&raw.nativeLighting!==true||raw.sightLimit!==undefined&&!validSightLimit(raw.sightLimit)||raw.sceneConcealment!==undefined&&raw.sceneConcealment!==true||!Array.isArray(raw.paths)||raw.paths.length>MAX_WALL_PATHS)return null;
+ if(!record(raw)||raw.v!==1||raw.native!==undefined&&raw.native!==true||raw.playerVision!==undefined&&(raw.playerVision!==true||raw.native!==true)||raw.autoVision!==undefined&&raw.autoVision!==false||raw.collisions!==undefined&&raw.collisions!==false||raw.sharing!==undefined&&raw.sharing!=="party"&&raw.sharing!=="group"||raw.magicalDarkness!==undefined&&raw.magicalDarkness!==true||raw.nativeLighting!==undefined&&raw.nativeLighting!==true||raw.solarFogRules!==undefined&&raw.solarFogRules!==true||raw.sightLimit!==undefined&&!validSightLimit(raw.sightLimit)||raw.sceneConcealment!==undefined&&raw.sceneConcealment!==true||!Array.isArray(raw.paths)||raw.paths.length>MAX_WALL_PATHS)return null;
  const paths=raw.paths.map(parseWallPath);
  if(paths.some(p=>!p)||new Set(paths.map(p=>p?.id)).size!==paths.length)return null;
- const value:ArchitectureScene={v:1,paths:paths as WallPath[],...(raw.native===true?{native:true as const}:{}),...(raw.playerVision===true?{playerVision:true as const}:{}),...(raw.autoVision===false?{autoVision:false as const}:{}),...(raw.collisions===false?{collisions:false as const}:{}),...(raw.sharing==="party"||raw.sharing==="group"?{sharing:raw.sharing}:{}),...(raw.magicalDarkness===true?{magicalDarkness:true as const}:{}),...(raw.nativeLighting===true?{nativeLighting:true as const}:{}),...(validSightLimit(raw.sightLimit)?{sightLimit:raw.sightLimit}:{}),...(raw.sceneConcealment===true?{sceneConcealment:true as const}:{})};
+ const value:ArchitectureScene={v:1,paths:paths as WallPath[],...(raw.native===true?{native:true as const}:{}),...(raw.playerVision===true?{playerVision:true as const}:{}),...(raw.autoVision===false?{autoVision:false as const}:{}),...(raw.collisions===false?{collisions:false as const}:{}),...(raw.sharing==="party"||raw.sharing==="group"?{sharing:raw.sharing}:{}),...(raw.magicalDarkness===true?{magicalDarkness:true as const}:{}),...(raw.nativeLighting===true?{nativeLighting:true as const}:{}),...(raw.solarFogRules===true?{solarFogRules:true as const}:{}),...(validSightLimit(raw.sightLimit)?{sightLimit:raw.sightLimit}:{}),...(raw.sceneConcealment===true?{sceneConcealment:true as const}:{})};
  return value;
 }
 // Compact wire v2 keeps scene settings and stores each path as a tuple.
@@ -58,7 +58,7 @@ export function architectureCapacity(scene:ArchitectureScene){
 export function parseArchitecture(raw:unknown):ArchitectureScene|null{
  if(record(raw)&&raw.v===2){
   if(!Array.isArray(raw.paths)||raw.paths.length>MAX_WALL_PATHS||bytes(raw)>MAX_ARCHITECTURE_BYTES)return null;
-  if(Object.keys(raw).some(k=>!["v","paths","native","playerVision","autoVision","collisions","sharing","magicalDarkness","nativeLighting","sightLimit","sceneConcealment"].includes(k)))return null;
+  if(Object.keys(raw).some(k=>!["v","paths","native","playerVision","autoVision","collisions","sharing","magicalDarkness","nativeLighting","solarFogRules","sightLimit","sceneConcealment"].includes(k)))return null;
   const paths:unknown[]=[];
   for(const row of raw.paths){
    if(!Array.isArray(row)||row.length!==7)return null;

@@ -5,7 +5,7 @@ import {movingVisionTag,movingVisionClock,MOVING_VISION_INTERVAL} from "./native
 import {reducedMotion,watchMotion} from "./environmentLocalSafety";
 import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget} from "./nativeLightVisionModel";
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
-import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
+import {nativeFogAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
 import {planFixedLitPatches,planContinuousLitPatches,MAX_CONTINUOUS_LIT_PATCHES,MAX_LIT_PATCHES} from "./nativeMixedLightModel";
 import {planNativeEmitters,reconcileNativeEmitters} from "./nativeEmitterModel";
@@ -68,7 +68,9 @@ export function setupNativePlayerVisionBackground(){
     const env=effectiveEnvironment(meta);
     deadline.update(env.context?.expiresAt??null);
     const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
-    const ambient=nativeSceneAmbient(meta),magicalDarkness=nativeSceneMagic(meta,ambient);
+    // The same observer geometry at noon, dusk and night in default automatic mode.
+    // Solar rendering and artificial light relief are handled independently.
+    const ambient=nativeFogAmbient(meta),magicalDarkness=nativeSceneMagic(meta,ambient);
     const lightState=scheduledLights(parseLights(meta[LIGHT_SCENE_KEY]),isLightDaytime(meta));trackedLights=lightState;
     const zones=ruleZones(parseZones(meta[ZONE_SCENE_KEY])),zoned=zones.zones.length>0;
     // Auto-following map geometry can lag the actual map transform. Do not
@@ -187,7 +189,7 @@ export function setupNativePlayerVisionBackground(){
   const reset=()=>{trackedLights=emptyLights();stopBeamTimer();epoch++;resetVisuals=true;trackPositions=false;metaSeen=sharedSeen=motionSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.invalidate();if(sceneAvailable)queue.schedule(true);};
   subscribeSceneReady(ready=>{sceneAvailable=ready;reset();});
   subscribePlayerChange(player=>{const next=player.id+"/"+player.role;if(next!==identity){identity=next;reset();}});
-  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[PAUSE_KEY],meta[FOG_COMPAT_KEY],meta[VISION_AMBIENT_KEY],nativeSceneAmbient(meta),isLightDaytime(meta),meta[ZONE_SCENE_KEY],meta[LIGHT_SCENE_KEY],meta[CONTEXT_ACTIVE_KEY],meta[CONTEXT_CONFIG_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;queue.schedule(true);}});
+  subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[PAUSE_KEY],meta[FOG_COMPAT_KEY],meta[VISION_AMBIENT_KEY],nativeFogAmbient(meta),isLightDaytime(meta),meta[ZONE_SCENE_KEY],meta[LIGHT_SCENE_KEY],meta[CONTEXT_ACTIVE_KEY],meta[CONTEXT_CONFIG_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;queue.schedule(true);}});
   subscribeSceneItems(items=>{
    const tokens=items.filter(isSupportedTacticalTokenItem);
    const next=JSON.stringify([providerItemFingerprint(items),tokens.map(i=>{const stat=readEmbeddedStatToken(i);return [i.id,i.visible,readTokenPlayerAssignment(i)?.playerId,i.metadata[visionProfileKey("PF2E")],i.metadata[visionProfileKey("DND5E")],i.metadata[visionProfileKey("GENERIC")],stat?.isHiddenFromPlayers,(stat?.conditions??[]).map(c=>[c.id,c.conditionId])];})]);
