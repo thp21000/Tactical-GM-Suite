@@ -6661,3 +6661,46 @@ test("all graphical presets and legacy saved decorative records provide real rul
  const shape={...base,anchor:{kind:"shape",itemId:"shape"}};
  assert.ok(planNativeEmitters({v:1,lights:[shape]},[{id:"shape",position:{x:0,y:0},rotation:0,visible:true,emitter:{points:[-10,-10,10,-10,10,10,-10,10],radius:15}}],grid).length);
 });
+
+
+import {planContinuousLitPatches,shadowDiskClearance,MAX_CONTINUOUS_LIT_PATCHES} from "../src/features/environment/nativeMixedLightModel.ts";
+test("uniform night reveals a continuous full lamp field instead of two separated bright and dim disks",()=>{
+ const scene={v:1,native:true,playerVision:true,paths:[]};
+ const o={tokenId:"a",position:{x:-100,y:0},rotation:0,radius:600,angle:360,zIndex:0,lightType:"PRIMARY",render:"color",signature:"a"};
+ const lamp={id:"fire",position:{x:0,y:0},rotation:0,angle:360,radius:200,bright:100,zIndex:0,signature:"fire"};
+ const patches=planContinuousLitPatches([o],[lamp],scene);
+ assert.ok(patches.some(p=>Math.hypot(p.position.x,p.position.y)<.01&&p.radius>=199));
+ // The old method's dim annulus was sampled independently, leaving a gap
+ // at the bright boundary. The full disk now covers every radial band.
+ for(let a=0;a<360;a+=15)for(let r=0;r<=195;r+=5){
+  const pos={x:r*Math.cos(a*Math.PI/180),y:r*Math.sin(a*Math.PI/180)};
+  assert.ok(patches.some(p=>Math.hypot(pos.x-p.position.x,pos.y-p.position.y)<=p.radius),JSON.stringify(pos));
+ }
+ const duplicates=planContinuousLitPatches([o,{...o,tokenId:"b"},{...o,tokenId:"c"}],[lamp],scene);
+ assert.deepEqual(duplicates.map(p=>[p.position,p.radius,p.band]),patches.map(p=>[p.position,p.radius,p.band]));
+ assert.deepEqual(planContinuousLitPatches([], [lamp],scene),[]);
+ assert.deepEqual(planContinuousLitPatches([o],[lamp],{...scene,magicalDarkness:true}),[]);
+ assert.equal(planContinuousLitPatches([o],[lamp],scene,0).length,0);
+ assert.ok(planContinuousLitPatches([o],[lamp],scene,1).length<=1);
+ assert.ok(patches.length<=MAX_CONTINUOUS_LIT_PATCHES);
+});
+test("night shadow clearance uses the actual angular wall shadow and never reveals across either ray",()=>{
+ const origin={x:0,y:0},a={x:-10,y:-100},b={x:-10,y:100};
+ assert.equal(shadowDiskClearance(origin,{x:200,y:0},a,b,100),100);
+ assert.equal(shadowDiskClearance(origin,{x:-200,y:0},a,b,100),0);
+ const scene={v:1,native:true,playerVision:true,paths:[newWallPath("w","Wall","wall",[a,b])]};
+ const o={tokenId:"a",position:{x:50,y:0},rotation:0,radius:500,angle:360,zIndex:0,lightType:"PRIMARY",render:"color",signature:"a"};
+ const lamp={id:"fire",position:origin,rotation:0,angle:360,radius:240,bright:120,zIndex:0,signature:"fire"};
+ const patches=planContinuousLitPatches([o],[lamp],scene);
+ assert.ok(patches.some(p=>p.radius>60),"wall beside lamp must not reduce every circle to 10px");
+ for(const p of patches)for(let a0=0;a0<360;a0+=5){
+  const q={x:p.position.x+p.radius*Math.cos(a0*Math.PI/180),y:p.position.y+p.radius*Math.sin(a0*Math.PI/180)};
+  assert.ok(Math.hypot(q.x-origin.x,q.y-origin.y)<=lamp.radius+1e-6);
+  assert.ok(Math.hypot(q.x-o.position.x,q.y-o.position.y)<=o.radius+1e-6);
+  assert.ok(segmentDistance(origin,q,a,b)>0);
+  assert.ok(segmentDistance(o.position,q,a,b)>0);
+ }
+ const blocked=newWallPath("block","Block","wall",[{x:25,y:-1000},{x:25,y:1000}]);
+ assert.deepEqual(planContinuousLitPatches([o],[lamp],{...scene,paths:[blocked]}),[]);
+ assert.deepEqual(planContinuousLitPatches([{...o,zIndex:1}],[lamp],scene),[]);
+});

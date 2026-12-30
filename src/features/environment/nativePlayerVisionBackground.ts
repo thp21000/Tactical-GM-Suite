@@ -7,7 +7,7 @@ import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,directLight
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
-import {planFixedLitPatches,MAX_LIT_PATCHES} from "./nativeMixedLightModel";
+import {planFixedLitPatches,planContinuousLitPatches,MAX_CONTINUOUS_LIT_PATCHES,MAX_LIT_PATCHES} from "./nativeMixedLightModel";
 import {planNativeEmitters,reconcileNativeEmitters} from "./nativeEmitterModel";
 import OBR,{buildLight,buildEffect,isEffect,isLight} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
@@ -44,7 +44,7 @@ export function setupNativePlayerVisionBackground(){
   let trackedLights=emptyLights();
   let epoch=0,identity="",metaSeen="",sharedSeen="",motionSeen="",localSeen="",statusSeen="",trackPositions=false,sceneAvailable=true,resetVisuals=true;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
-  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string,observerBudget?:number,atBudget=false,zonePatches?:number,litPatches?:number,directSources?:Record<string,number>,sourceSummary?:{observers:number;eligibleInDim:number;emitters:number})=>{if(state==="error")renderTelemetry.increment("vision","errors");const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{}),...(observerBudget===undefined?{}:{observerBudget,atBudget}),...(zonePatches===undefined?{}:{zonePatches,litPatches,zoneBudget:MAX_ZONE_VISION_PATCHES,litBudget:MAX_LIT_PATCHES}),...(directSources?{directSources}:{}),...(sourceSummary?{sourceSummary}:{})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
+  const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string,observerBudget?:number,atBudget=false,zonePatches?:number,litPatches?:number,directSources?:Record<string,number>,sourceSummary?:{observers:number;eligibleInDim:number;emitters:number},litBudget=MAX_LIT_PATCHES)=>{if(state==="error")renderTelemetry.increment("vision","errors");const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{}),...(observerBudget===undefined?{}:{observerBudget,atBudget}),...(zonePatches===undefined?{}:{zonePatches,litPatches,zoneBudget:MAX_ZONE_VISION_PATCHES,litBudget}),...(directSources?{directSources}:{}),...(sourceSummary?{sourceSummary}:{})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
   const count=<T,>(key:RenderCounter,call:()=>Promise<T>)=>{renderTelemetry.increment("vision",key);return call();};
   const clean=async(current:()=>boolean)=>{if(!current())return;const local=await count("reads",()=>OBR.scene.local.getItems(nativePlayerVisualOwned));const lights=local.filter(nativePlayerLightOwned),effects=local.filter(nativeGreyOwned);if(lights.length&&current())await count("deletes",()=>OBR.scene.local.deleteItems(lights.map(i=>i.id)));if(effects.length&&current())await count("deletes",()=>OBR.scene.local.deleteItems(effects.map(i=>i.id)));};
   const queue=createRenderQueue(async valid=>withNativeGeometry(async()=>{
@@ -110,7 +110,8 @@ export function setupNativePlayerVisionBackground(){
     const sharing=state?.sharing??"individual";
     const sightLimit=state?.sightLimit;
     const usePatches=(zoned||ambient==="dark")&&emitters.length>0&&!magicalDarkness;
-    const budget=nativeObserverBudget(zoned,usePatches);
+    // Uniform night can use the full local light budget; the zoned fallback remains bounded.
+    const budget=nativeObserverBudget(zoned,false);
     const directCandidates=planLightVision(lightState,grid,gm,directLightVisionAllowed(ambient,zoned,magicalDarkness),budget,sightLimit,lightCarriers,self,wallSegments,motion);
     const tokenBudget=daylightTokenBudget(budget,directCandidates.length,ambient,zoned);
     let atBudget=false;
@@ -120,10 +121,11 @@ export function setupNativePlayerVisionBackground(){
     const zonePlans=zoned&&state?planZoneVision({bright:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit,budget)),dim:dimPlans(),dark:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit,budget)),magic:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit,budget))},zones,ambient??"dark",state,magicalDarkness):[];
     const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,tokenBudget));
     trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
-    const patchCandidates=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,{...state,nativeLighting:true,magicalDarkness:undefined},zoned?createZoneEmitterLimit(zones):undefined):[];
     const reserved=zoned?0:Math.min(directCandidates.length,Math.max(0,budget-tokenBudget));
-    const patches=zoned?patchCandidates:patchCandidates.slice(0,Math.max(0,budget-basePlans.length-reserved));
-    if(patches.length<patchCandidates.length)atBudget=true;
+    const remaining=Math.max(0,budget-basePlans.length-reserved);
+    const patchCandidates=usePatches&&state?(zoned?planFixedLitPatches(dimPlans(),emitters,{...state,nativeLighting:true,magicalDarkness:undefined},createZoneEmitterLimit(zones)):planContinuousLitPatches(dimPlans(),emitters,state,remaining)):[];
+    const patches=patchCandidates;
+    if(usePatches&&!zoned&&(remaining===0||patches.length>=remaining))atBudget=true;
     const directLights=directCandidates.slice(0,Math.max(0,budget-basePlans.length-patches.length));
     if(directLights.length<directCandidates.length)atBudget=true;
     const combined=[...basePlans,...patches,...directLights];
@@ -175,7 +177,7 @@ export function setupNativePlayerVisionBackground(){
      if(!await viewerCurrent())return;
      const check=verifyNativeRender(actual,plans,expectedEmitters,appearance,state!);
      if(!check.ok){await clean(current);if(current()){publish("error");recovery.fail();}return;}
-     publish(plans.length?"active":"noSources",check.sources,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length,undefined,budget,atBudget,zonePlans.length,patches.length,directVisionCounts(directLights),{observers:observers.length,eligibleInDim:plans.length?dimCache?.length??0:dimPlans().length,emitters:emitters.length});recovery.reset();
+     publish(plans.length?"active":"noSources",check.sources,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length,undefined,budget,atBudget,zonePlans.length,patches.length,directVisionCounts(directLights),{observers:observers.length,eligibleInDim:plans.length?dimCache?.length??0:dimPlans().length,emitters:emitters.length},zoned?MAX_LIT_PATCHES:MAX_CONTINUOUS_LIT_PATCHES);recovery.reset();
      if(!frozen&&(directLights.some(p=>movingVisionTag(p.signature))||lightState.lights.some(l=>l.enabled&&l.intensity>0&&movingProjection(l.projection))&&ambient!=="bright"))beamTimer=setTimeout(()=>{beamTimer=undefined;queue.schedule();},MOVING_VISION_INTERVAL);
     }
    }catch(error){if(same()){try{await clean(same);}catch{/* bounded recovery */}if(current()){publish("error");recovery.fail();}}throw error;}
