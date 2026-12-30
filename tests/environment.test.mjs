@@ -4906,7 +4906,8 @@ test("extended hearth and stained glass sources use one bounded field and stay d
  assert.equal(window.coneAngle,180);assert.equal(window.color,"#ffffff");
  assert.equal(parseLight({...window,coneAngle:90}),null);
  assert.equal(parseLight({...window,glass:"invalid"}),null);
- assert.equal(parseLight({...hearth,decorative:undefined}),null);
+ assert.equal(parseLight({...hearth,decorative:undefined}).decorative,undefined);
+ assert.equal(parseLight({...window,decorative:undefined}),null);
  assert.equal(parseLight({...hearth,length:0}),null);
  assert.equal(parseLight({...base,glass:"ice"}),null);
  assert.deepEqual(diskLightOrigin({x:0,y:0},200,{x:300,y:0}),{x:200,y:0});
@@ -6607,4 +6608,32 @@ test("light status distinguishes actual emission from the ambient relief mask",(
  assert.equal(hasLightEmissionPass([ambient,emission]),true);
  assert.equal(hasLightEmissionPass([{uniforms:[]}]),false);
  assert.equal(hasLightEmissionPass([{uniforms:null}]),false);
+});
+
+
+test("campfire illuminates actual observers in ordinary night without revealing arbitrary fog",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("fire","Fire",{kind:"fixed",x:100,y:100});
+ const fire=parseLight({...applyGraphicPreset(base,"campfire","PF2E","fr"),unit:"grid",bright:2,outer:4,length:2,walls:true});
+ assert.equal(fire.decorative,undefined);
+ assert.equal(fire.vision,undefined);
+ const scene={v:1,lights:[fire]},emitters=planNativeEmitters(scene,[],grid);
+ assert.equal(emitters.length,1);assert.equal(emitters[0].bright,200);assert.equal(emitters[0].radius,400);
+ assert.equal(artificialLightAt(resolveLights(scene,[],grid,[]).sources,{x:150,y:100}),"bright");
+ assert.equal(artificialLightAt(resolveLights(scene,[],grid,[]).sources,{x:550,y:100}),"dark");
+ assert.equal(planNativeEmitters({v:1,lights:[{...fire,decorative:true}]},[],grid).length,0);
+ assert.equal(planNativeEmitters({v:1,lights:[{...fire,walls:false}]},[],grid).length,0);
+ assert.equal(applyGraphicPreset(base,"portal","PF2E","fr").decorative,true);
+ assert.equal(planLightVision(scene,grid,false,true,16,undefined,[],"p1",[]).length,0);
+ const observer={id:"p",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:150,y:100},rotation:0,profile:newRegisteredVision(),conditions:[]};
+ const dim=planPlayerSources([observer],"p1","PF2E",grid,"individual","dim"),state={v:1,native:true,playerVision:true,nativeLighting:true,paths:[]};
+ assert.ok(dim.length);
+ const patches=planFixedLitPatches(dim,emitters,state);
+ assert.ok(patches.some(p=>p.band==="bright"));
+ assert.deepEqual(planFixedLitPatches([],emitters,state),[]);
+ assert.deepEqual(planFixedLitPatches(dim,emitters,{...state,magicalDarkness:true}),[]);
+ const w=newWallPath("w","Wall","wall",[{x:125,y:-1000},{x:125,y:1000}]);
+ assert.deepEqual(planFixedLitPatches(dim,emitters,{...state,paths:[w]}),[]);
+ const explicit=parseLight({...fire,vision:"gm"});
+ assert.ok(planExtendedLightVision(explicit,grid,[],16).length);
+ assert.equal(planLightVision({v:1,lights:[explicit]},grid,false,true,16,undefined,[],"p1",[]).length,0);
 });

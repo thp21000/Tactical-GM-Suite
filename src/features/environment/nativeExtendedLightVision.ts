@@ -8,7 +8,7 @@ import type {RangeGridInfo} from "../range/rangeTypes.ts";
 // nearest obstacle. A remote sample may not jump across a blocking wall.
 // This remains a sampled union of real emitter geometry, not an exact mask.
 export function planExtendedLightVision(source:LightSource,grid:RangeGridInfo,walls:readonly LightWall[]|null,budget:number,weatherCap=Infinity):NativePlayerPlan[]{
- if(!extendedLightVision(source)||source.anchor.kind!=="fixed"||source.decorative!==true||!source.walls||source.zoneId||!source.enabled||source.intensity<=0||!validDpi(grid.dpi)||!Number.isInteger(budget)||budget<=0||!walls||!(weatherCap>0))return [];
+ if(!extendedLightVision(source)||source.anchor.kind!=="fixed"||source.projection!=="hearth"&&source.decorative!==true||!source.walls||source.zoneId||!source.enabled||source.intensity<=0||!validDpi(grid.dpi)||!Number.isInteger(budget)||budget<=0||!walls||!(weatherCap>0))return [];
  if(walls.some(w=>![w.a.x,w.a.y,w.b.x,w.b.y].every(Number.isFinite)))return [];
  // Use the visual renderer's own source validation and wall-complexity cap.
  const l=resolveLights({v:1,lights:[source]},[],grid,[...walls]).sources[0];

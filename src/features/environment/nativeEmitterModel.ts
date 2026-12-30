@@ -1,6 +1,6 @@
 import {nativeVisionEdges,NATIVE_VISION_RANGE_MAX} from "./nativeBeamEdges.ts";
 import {reconcileIndexed} from "./nativeReconcileIndex.ts";
-import type {LightScene,LightPoint} from "./lightModel.ts";
+import {requiresDecorativeLight,type LightScene,type LightPoint} from "./lightModel.ts";
 import type {RangeGridInfo} from "../range/rangeTypes";
 import {unitToPixels,validDpi} from "../range/services/rangeUnits.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
@@ -15,7 +15,7 @@ export function planNativeEmitters(state:LightScene,carriers:readonly EmitterCar
  if(!validDpi(grid.dpi))return [];
  const byId=new Map(carriers.map(c=>[c.id,c])),out:NativeEmitterPlan[]=[];
  for(const light of state.lights){
-  if(!light.enabled||light.intensity<=0||light.decorative||(light.projection==="line"||light.projection==="rotatingBeam"||light.projection==="searchBeam"||light.projection==="hearth"||light.projection==="windowBeam"||light.projection==="wall"&&light.length!==undefined)||!light.walls||light.zoneId||light.anchor.kind==="shape")continue;
+  if(!light.enabled||light.intensity<=0||light.decorative||requiresDecorativeLight(light)||!light.walls||light.zoneId||light.anchor.kind==="shape")continue;
   const carrier=light.anchor.kind==="token"?byId.get(light.anchor.itemId):undefined;
   if(light.anchor.kind==="token"&&(!carrier||!carrier.visible))continue;
   const position=light.anchor.kind==="fixed"?{x:light.anchor.x,y:light.anchor.y}:carrier?.position;
