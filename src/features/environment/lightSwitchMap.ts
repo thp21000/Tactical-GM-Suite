@@ -9,7 +9,7 @@ import {planLightSwitches,hitLightSwitch,toggleLightSwitch,type LightSwitch} fro
 import {controlCarrierKey} from "./lightNativeControlModel";
 import {createRenderQueue} from "./environmentRenderQueue";
 const OWNER="fr.quentin.tactical-gm-suite/environment/localLightSwitch",KEY=OWNER+"/id";
-const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+const equalMarker=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const owned=(i:Item)=>i.metadata[OWNER]===true&&(i.type==="SHAPE"||i.type==="CURVE");
 export function createLightSwitchMap(enabled:()=>boolean,notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void){
  let epoch=0,ready=true,sceneSeen="",carrierSeen="",switches:LightSwitch[]=[],signature="",tracked=emptyLights();
@@ -42,7 +42,7 @@ export function createLightSwitchMap(enabled:()=>boolean,notify:(key:string,vari
    const item=local.find(i=>!kept.has(i.id)&&i.type===marker.type&&i.metadata[KEY]===marker.metadata[KEY]);
    if(!item){add.push(marker);continue;}
    kept.add(item.id);
-   if(!same(item.position,marker.position)||isShape(item)&&isShape(marker)&&(!same(item.style,marker.style)||item.width!==marker.width||item.height!==marker.height)||isCurve(item)&&isCurve(marker)&&(!same(item.style,marker.style)||!same(item.points,marker.points)))updates.set(item.id,marker);
+   if(!equalMarker(item.position,marker.position)||isShape(item)&&isShape(marker)&&(!equalMarker(item.style,marker.style)||item.width!==marker.width||item.height!==marker.height)||isCurve(item)&&isCurve(marker)&&(!equalMarker(item.style,marker.style)||!equalMarker(item.points,marker.points)))updates.set(item.id,marker);
   }
   if(add.length&&enabled()&&current())await OBR.scene.local.addItems(add);
   if(!current())return;

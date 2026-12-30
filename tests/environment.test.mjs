@@ -6805,6 +6805,7 @@ test("visual wall halo is stable within its tile and never omits exact occluders
  const walls=[-180,-50,20,110,210,400].map(x=>({a:{x,y:-300},b:{x,y:300},oneSided:false}));
  const a={x:40,y:40},b={x:50,y:50};
  assert.deepEqual(stableVisualWalls(a,170,walls,100),stableVisualWalls(b,170,walls,100));
+ assert.deepEqual(stableVisualWalls(a,170,walls,undefined),nearbyLightWalls(a,170,walls));
  for(const p of [a,b,{x:-100,y:400}]){
   const exact=nearbyLightWalls(p,170,walls),stable=stableVisualWalls(p,170,walls,100);
   assert.ok(exact.every(w=>stable.includes(w)));

@@ -36,12 +36,12 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
      for(const proxy of proxies){const next=controlMove(old,proxy);if(next&&!fresh.has(next.id))fresh.set(next.id,next);}
      return fresh.size?{...old,lights:old.lights.map(l=>fresh.get(l.id)??l)}:null;
     };
-    let saved:NonNullable<typeof state>|null=null;
-    try{saved=await writeLights(dragCurrent,applyMove);if(!saved&&dragCurrent())saved=await writeLights(dragCurrent,applyMove);}catch(error){console.warn("[TGM light drag commit]",error);if(dragCurrent())notify(error instanceof Error&&error.message==="lightQuota"?"fxQuota":"nativeMoveFailed","ERROR");}
+    let saved:NonNullable<typeof state>|null=null,failed=false;
+    try{saved=await writeLights(dragCurrent,applyMove);if(!saved&&dragCurrent())saved=await writeLights(dragCurrent,applyMove);}catch(error){failed=true;console.warn("[TGM light drag commit]",error);if(dragCurrent())notify(error instanceof Error&&error.message==="lightQuota"?"fxQuota":"nativeMoveFailed","ERROR");}
     if(!dragCurrent())return;
     consumed=gesture;
     if(saved){state=tracked=saved;}
-    else{const fresh=await OBR.scene.getMetadata();if(!current())return;const latest=fresh[LIGHT_SCENE_KEY]==null?emptyLights():parseLightRecord(fresh[LIGHT_SCENE_KEY]);if(!latest)return;state=tracked=latest;}
+    else{if(!failed)notify("nativeMoveFailed","ERROR");const fresh=await OBR.scene.getMetadata();if(!current())return;const latest=fresh[LIGHT_SCENE_KEY]==null?emptyLights():parseLightRecord(fresh[LIGHT_SCENE_KEY]);if(!latest)return;state=tracked=latest;}
    }
   }
   const sources=new Map(state.lights.map(l=>[l.id,l]));
@@ -94,6 +94,7 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
   if(key!==itemSeen){itemSeen=key;queue.schedule();}
  });
  // Parent tool already refreshes on role/module changes; selection events
- // are not a reason to run the scene writer again.OBR.scene.grid.onChange(()=>refresh());
+ // are not a reason to run the scene writer again.
+ OBR.scene.grid.onChange(()=>refresh());
  refresh();return {refresh};
 }

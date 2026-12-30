@@ -303,9 +303,9 @@ export function linkedLightToken(anchor:LightAnchor){return anchor.kind==="token
 // A conservative tile halo avoids regenerating shader source on every
 // tiny motion. Extra walls cannot remove a real blocker; if the full halo
 // would exceed the existing budget, use the exact original selection.
-export function stableVisualWalls(p:LightPoint,radius:number,walls:readonly LightWall[],dpi:number){
+export function stableVisualWalls(p:LightPoint,radius:number,walls:readonly LightWall[],dpi:number|undefined){
  const exact=nearbyLightWalls(p,radius,walls);
- if(!Number.isFinite(dpi)||dpi<=0||exact.length>MAX_NEAR_WALLS)return exact;
+ if(typeof dpi!=="number"||!Number.isFinite(dpi)||dpi<=0||exact.length>MAX_NEAR_WALLS)return exact;
  const tile=Math.max(32,Math.min(256,dpi*1.5));
  const center={x:(Math.floor(p.x/tile)+.5)*tile,y:(Math.floor(p.y/tile)+.5)*tile};
  const broad=nearbyLightWalls(center,radius+Math.SQRT2*tile/2,walls);
