@@ -18,3 +18,6 @@
 
 ## 0.8.36: lifecycle regression check
 Run 52794855609 failed at the build-report/locale test stage because the cache lifecycle test required clearRendererCache to be the very first statement of the scene-ready handler, whereas 0.8.35 resets the movement gate first. The cache clear is still present. Update the assertion to check both lifecycle operations without imposing their order. Also apply the same carrier-motion coalescing to MOUNT and PROP token layers, matching token eligibility, with regression coverage. No existing tests removed or runtime cache cleanup disabled.
+
+## 0.8.37: keep the performance budget
+Run 52803957712 passed all unit tests, SkSL compilation, typecheck, build, locale/cache lifecycle checks and module attribution. The performance gate alone failed: background static JS gzip 486,893 bytes vs 486,838 bytes (55 bytes over). Instead of raising the limit, shorten redundant FR/EN lighting and vision UI help text, preserving localization keys, restrictions, warnings and functionality. No changes to movement timing, quality, shader code, fog permissions, dependencies or performance baseline. Actual compressed size and deployment must be verified by the new CI run.
