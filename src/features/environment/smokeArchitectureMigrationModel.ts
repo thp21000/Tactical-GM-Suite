@@ -1,4 +1,4 @@
-import {parseArchitecture,parseWallPath,MAX_WALL_POINTS,type ArchitectureScene,type WallPath,type WallPoint} from "./architectureModel.ts";
+import {parseArchitecture,parseWallPath,architectureCapacity,MAX_WALL_POINTS,type ArchitectureScene,type WallPath,type WallPoint} from "./architectureModel.ts";
 import {SMOKE_PREFIX,type ProviderItem} from "./visionProviderModel.ts";
 export type SmokeObstacle=ProviderItem&{name?:string;visible?:boolean;position?:WallPoint;scale?:WallPoint;rotation?:number;points?:WallPoint[];style?:{closed?:boolean;tension?:number};attachedTo?:string};
 export const isSmokeObstacle=(i:ProviderItem)=>i.metadata[SMOKE_PREFIX+"isVisionLine"]===true;
@@ -13,22 +13,22 @@ export function smokeObstaclePaths(item:SmokeObstacle,meta:Record<string,unknown
  if(item.style?.tension&&item.style.tension!==0)return null;
  if(![item.position.x,item.position.y,item.scale.x,item.scale.y,item.rotation??0].every(Number.isFinite)||!item.scale.x||!item.scale.y)return null;
  const door=m[key("isDoor")]===true,window=m[key("isWindow")]===true;
- if(door&&window)return null;
  const kind=door?"door":window?"window":"wall",open=door&&m[key("doorOpen")]===true,locked=door&&m[key("isDoorLocked")]===true,disabled=m[key("disabled")]===true;
  if(open&&locked)return null;
  const closed=item.style?.closed===true;
- if(kind!=="wall"&&(item.points.length!==2||closed))return null;
+ if(door&&(item.points.length!==2||closed))return null;
  const a=(item.rotation??0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
  const pts=item.points.map(p=>({x:item.position!.x+c*p.x*item.scale!.x-s*p.y*item.scale!.y,y:item.position!.y+s*p.x*item.scale!.x+c*p.y*item.scale!.y}));
  const groups:WallPoint[][]=[];
- if(pts.length<=MAX_WALL_POINTS)groups.push(pts);
+ if(window&&!door){const line=closed?[...pts,pts[0]]:pts;for(let i=0;i<line.length-1;i++)groups.push(line.slice(i,i+2));}
+ else if(pts.length<=MAX_WALL_POINTS)groups.push(pts);
  else{
   const path=closed?[...pts,pts[0]]:pts;
   for(let i=0;i<path.length-1;i+=MAX_WALL_POINTS-1)groups.push(path.slice(i,i+MAX_WALL_POINTS));
  }
  const result:WallPath[]=[];
  for(let i=0;i<groups.length;i++){
-  const p=parseWallPath({id:"smoke-"+item.id+(i?"-"+i:""),name:(item.name?.trim()||"Smoke").slice(0,72)+(groups.length>1?" "+(i+1):""),kind,points:groups[i],closed:closed&&groups.length===1,enabled:!disabled||open,oneSided:m[key("doubleSided")]!==true,sight:window?"none":m[key("doubleSided")]===true?"both":"forward",collision:m[key("blocking")]===true,open,locked});
+  const p=parseWallPath({id:"smoke-"+item.id+(i?"-"+i:""),name:(item.name?.trim()||"Smoke").slice(0,72)+(groups.length>1?" "+(i+1):""),kind,points:groups[i],closed:kind==="wall"&&closed&&groups.length===1,enabled:!disabled||open,oneSided:m[key("doubleSided")]!==true,sight:window?"none":m[key("doubleSided")]===true?"both":"forward",collision:m[key("blocking")]===true,open,locked});
   if(!p)return null;result.push(p);
  }
  return result;
@@ -43,7 +43,7 @@ export function planSmokeMigration(scene:ArchitectureScene,items:readonly SmokeO
   for(const p of converted)if(!paths.some(x=>x.id===p.id))paths.push(p);
  }
  const next=parseArchitecture({...scene,paths});
- return {ready,skipped,next,added:paths.length-scene.paths.length};
+ return {ready,skipped,next,added:paths.length-scene.paths.length,capacity:architectureCapacity({...scene,paths})};
 }
 export function verifiedSmokeSources(plan:ReturnType<typeof planSmokeMigration>,scene:ArchitectureScene,items:readonly SmokeObstacle[],meta:Record<string,unknown>){
  return plan.ready.filter(entry=>{

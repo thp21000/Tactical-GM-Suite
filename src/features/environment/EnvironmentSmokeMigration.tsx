@@ -48,7 +48,7 @@ export function EnvironmentSmokeMigration({recoveryOnly=false}:{recoveryOnly?:bo
  });
  return <EnvironmentDisclosure label={tr(recoveryOnly?"recoveryTitle":"title")}>
   <><small>{tr("help")}</small><button type="button" disabled={busy} onClick={analyze}>{tr("scan")}</button>
-   {scan&&<div className="env-item"><strong>{tr("ready")} : {scan.plan.ready.length} · {tr("skipped")} : {scan.plan.skipped.length}</strong><small>{tr("added")} : {scan.plan.added}</small>
+   {scan&&<div className="env-item"><strong>{tr("ready")} : {scan.plan.ready.length} · {tr("skipped")} : {scan.plan.skipped.length}</strong><small>{tr("added")} : {scan.plan.added}</small><small>{tr("capacityPaths")} : {scan.plan.capacity.paths}/{scan.plan.capacity.maxPaths} · {tr("capacityBytes")} : {scan.plan.capacity.bytes}/{scan.plan.capacity.maxBytes} B ({tr(scan.plan.capacity.format)})</small>
     {scan.plan.ready.slice(0,12).map(({item,paths})=><small key={item.id}>{item.name||item.id} — {paths.map(p=>t("environment.architecture."+p.kind)).join(", ")}</small>)}
     {scan.plan.skipped.length>0&&<small>{tr("unsupported")} {scan.plan.skipped.slice(0,8).map(i=>i.name||i.id).join(", ")}</small>}
     {!scan.plan.next&&<p role="alert">{tr("capacity")}</p>}

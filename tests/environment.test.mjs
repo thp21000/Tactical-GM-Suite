@@ -6516,3 +6516,29 @@ test("Smoke recovery distinguishes passive token settings, real hidden obstructi
  assert.equal(smokeSharedRecoveryAction(tagged("WALL","FOG",{unknown:true})),"review");
  assert.equal(smokeSharedRecoveryAction(tagged("IMAGE","CHARACTER",{hasVision:true})),"review");
 });
+
+
+import {architectureWireRecord,architectureCapacity,encodeArchitecture,MAX_WALL_PATHS,MAX_ARCHITECTURE_BYTES} from "../src/features/environment/architectureModel.ts";
+test("large architecture uses compact storage losslessly and retains legacy format for small scenes",()=>{
+ const paths=Array.from({length:160},(_,i)=>newWallPath("synthetic-"+i,"Vision Line (Line)","wall",[{x:i*3.125,y:0},{x:i*3.125,y:100.123456789}]));
+ const state=parseArchitecture({v:1,paths,native:true,playerVision:true,sharing:"group"});
+ assert.ok(state);const wire=architectureWireRecord(state);
+ assert.equal(wire.v,2);assert.deepEqual(parseArchitecture(wire),state);
+ assert.ok(architectureCapacity(state).bytes<MAX_ARCHITECTURE_BYTES);
+ assert.ok(readableEnvironmentRecord(ARCHITECTURE_KEY,wire));
+ assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:wire},[]));
+ assert.equal(architectureWireRecord(emptyArchitecture()).v,1);
+ assert.equal(parseArchitecture({...wire,paths:[...wire.paths,wire.paths[0]]}),null);
+ assert.equal(parseArchitecture({...wire,paths:Array(MAX_WALL_PATHS+1).fill(wire.paths[0])}),null);
+ const broken=structuredClone(wire);broken.paths[0][3]=128;assert.equal(parseArchitecture(broken),null);
+ assert.deepEqual(parseArchitecture(encodeArchitecture(state)),state);
+});
+test("Smoke glass doors and multisegment windows preserve transparency and passage",()=>{
+ const base={id:"glass",name:"Glass",type:"CURVE",layer:"POINTER",visible:false,position:{x:0,y:0},scale:{x:1,y:1},points:[{x:0,y:0},{x:100,y:0}],metadata:{[SMOKE_PREFIX+"isVisionLine"]:true,[SMOKE_PREFIX+"isWindow"]:true,[SMOKE_PREFIX+"blocking"]:true,[SMOKE_PREFIX+"isDoor"]:true}};
+ const door=smokeObstaclePaths(base,{})[0];assert.equal(door.kind,"door");assert.equal(obstacleSight(door),"none");assert.equal(door.collision,true);
+ const window={...base,id:"window",points:[...base.points,{x:100,y:100},{x:0,y:100}],metadata:{...base.metadata,[SMOKE_PREFIX+"isDoor"]:false}};
+ const plan=planSmokeMigration(emptyArchitecture(),[base,window],{});
+ assert.equal(plan.ready.length,2);assert.equal(plan.added,4);assert.ok(plan.next);
+ assert.equal(plan.next.paths.filter(p=>p.kind==="window").length,3);
+ assert.deepEqual(verifiedSmokeSources(plan,plan.next,[base,window],{}),["glass","window"]);
+});

@@ -1,4 +1,4 @@
-import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel.ts";
+import {ARCHITECTURE_KEY,parseArchitecture,encodeArchitecture} from "./architectureModel.ts";
 import {ACTIVE_AMBIENCE_KEY,readableActiveAmbience} from "./ambienceActiveModel.ts";
 import {equalCanonical} from "./ambienceModel.ts";
 import {WEATHER_SCENE_KEY,emptyWeather,parseWeather,parseWeatherRecord} from "./weatherSceneModel.ts";
@@ -16,7 +16,7 @@ const records=[
  [LIGHT_SCENE_KEY,parseLights,emptyLights]
 ] as const;
 export function readableEnvironmentRecord(key:string,raw:unknown):boolean{
- if(key===ARCHITECTURE_KEY)return raw==null||!!parseArchitecture(raw)&&equalCanonical(raw,parseArchitecture(raw));
+ if(key===ARCHITECTURE_KEY){if(raw==null)return true;const parsed=parseArchitecture(raw);return !!parsed&&(equalCanonical(raw,parsed)||equalCanonical(raw,encodeArchitecture(parsed)));}
  if(key===ACTIVE_AMBIENCE_KEY)return readableActiveAmbience(raw);
  if(raw==null)return true;
  if(key===WEATHER_SCENE_KEY)return parseWeatherRecord(raw)!==null;

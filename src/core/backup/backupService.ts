@@ -1,7 +1,8 @@
+import {ARCHITECTURE_KEY,parseArchitecture,architectureWireRecord} from "../../features/environment/architectureModel";
 import {isSupportedLightShape} from "../../features/environment/lightSceneService";
 import {eventLibraryKey,parseEventLibrary} from "../../features/environment/eventLibraryModel";
 import {ambienceLibraryKey,parseAmbienceLibrary,validateEnvironmentScene,validateEnvironmentToken} from "../../features/environment/environmentBackup";
-import {jsonBytes,ROOM_LIMIT_BYTES} from "../storage/roomBudget";
+import {jsonBytes} from "../storage/roomBudget";
 import {calendarStorageKey,normalizeCampaignClock} from "../../features/tavern/tavernBookingStorage";
 import {withTavernLock,commitLocalChanges} from "../../features/tavern/tavernLocalRepository";
 import {TAVERN_NPC_KEY,parseNpcMarker,tavernActiveKey} from "../../features/tavern/tavernDialogueModel";
@@ -139,7 +140,7 @@ export async function prepareRestore(raw:unknown,scope:BackupScope){
  if(isCombatActive(await readInitiativeState()))throw Error("activeCombat");
  if(backup.tokens.length&&(!ctx.sceneReady||backup.tokens.some(t=>!ctx.items.some(i=>i.id===t.id&&isSupportedTacticalTokenItem(i)))))throw Error("sceneMismatch");
  validateEnvironmentScene(backup.scene,ctx.items.filter(isSupportedTacticalTokenItem).map(i=>i.id),ctx.items.filter(isSupportedLightShape).map(i=>i.id),ctx.items.filter(i=>i.type==="IMAGE"&&i.layer==="MAP").map(i=>i.id));
- if(ctx.sceneReady&&Object.keys(backup.scene).length){const meta=await OBR.scene.getMetadata();const merged={...meta,...backup.scene};for(const [k,v] of Object.entries(backup.scene))if(v===null)delete merged[k];if(jsonBytes(merged)>=ROOM_LIMIT_BYTES)throw Error("roomQuota");}
+ if(ctx.sceneReady&&Object.keys(backup.scene).length){const meta=await OBR.scene.getMetadata();const merged={...meta,...backup.scene};for(const [k,v] of Object.entries(backup.scene))if(v===null)delete merged[k];if(jsonBytes(merged)>256000)throw Error("roomQuota");}
  const room=backup.room;
  const notesKey=privateNotesKey(ctx.roomId);
  const notes=backup.local[notesKey]==null?undefined:normalizePrivateNotes(backup.local[notesKey]);
@@ -251,7 +252,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
  assertBackupTarget(previous,fresh.roomId,fresh.gameSystem,freshAnchors);
  if(isCombatActive(await readInitiativeState()))throw Error("activeCombat");
  await guard.check();
- if(fresh.sceneReady&&Object.keys(backup.scene).length){const meta=await OBR.scene.getMetadata();await guard.check();validateEnvironmentScene(backup.scene,fresh.items.filter(isSupportedTacticalTokenItem).map(i=>i.id),fresh.items.filter(isSupportedLightShape).map(i=>i.id),fresh.items.filter(i=>i.type==="IMAGE"&&i.layer==="MAP").map(i=>i.id));const merged={...meta,...backup.scene};for(const [k,v] of Object.entries(backup.scene))if(v===null)delete merged[k];if(jsonBytes(merged)>=ROOM_LIMIT_BYTES)throw Error("roomQuota");}
+ if(fresh.sceneReady&&Object.keys(backup.scene).length){const meta=await OBR.scene.getMetadata();await guard.check();validateEnvironmentScene(backup.scene,fresh.items.filter(isSupportedTacticalTokenItem).map(i=>i.id),fresh.items.filter(isSupportedLightShape).map(i=>i.id),fresh.items.filter(i=>i.type==="IMAGE"&&i.layer==="MAP").map(i=>i.id));const merged={...meta,...backup.scene};for(const [k,v] of Object.entries(backup.scene))if(v===null)delete merged[k];if(jsonBytes(merged)>256000)throw Error("roomQuota");}
  if(OBR.isAvailable)planRoomWrite(fresh.room,Object.fromEntries(Object.entries(backup.room).map(([k,v])=>[k,v===null?undefined:v])));
  started=true;
  const tavernKeys=[tavernStorageKey(fresh.roomId),bookingStorageKey(fresh.roomId),lifeStorageKey(fresh.roomId),orderStorageKey(fresh.roomId)];
@@ -275,7 +276,7 @@ async function restoreInternal(raw:unknown,scope:BackupScope){
      const dirty=fresh.items.filter(i=>byId.has(i.id)).filter(i=>{const t=byId.get(i.id)!;return Object.entries(t.metadata).some(([k,v])=>JSON.stringify(i.metadata[k]??null)!==JSON.stringify(v))||(t.visible!==undefined&&t.visible!==i.visible);});
      if(dirty.length){await guard.check();await OBR.scene.items.updateItems(dirty.map(i=>i.id),drafts=>{guard.assertCurrent();for(const item of drafts){const t=byId.get(item.id)!;for(const [k,v] of Object.entries(t.metadata)){if(v===null)delete item.metadata[k];else item.metadata[k]=v;}if(t.visible!==undefined)item.visible=t.visible;}});guard.assertCurrent();}
    }
-   if(Object.keys(backup.scene).length){await guard.check();await OBR.scene.setMetadata(Object.fromEntries(Object.entries(backup.scene).map(([k,v])=>[k,v===null?undefined:v])));guard.assertCurrent();}
+   if(Object.keys(backup.scene).length){await guard.check();await OBR.scene.setMetadata(Object.fromEntries(Object.entries(backup.scene).map(([k,v])=>[k,v===null?undefined:k===ARCHITECTURE_KEY?architectureWireRecord(parseArchitecture(v)!):v])));guard.assertCurrent();}
    if(Object.keys(backup.room).length){
     await guard.check();
     await updateRoomMetadata(()=>{

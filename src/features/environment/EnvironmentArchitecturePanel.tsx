@@ -7,7 +7,7 @@ import {BrickWall,Minus,Route,Square,DoorClosed,AppWindow,EyeOff,Trash2,Pencil,S
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneReady,subscribeSceneMetadata,subscribePlayerChange} from "../../core/obr/sdkEvents";
-import {ARCHITECTURE_KEY,ARCHITECTURE_TOOL,parseArchitecture,patchWallPath,architectureSegments,obstacleSight,SIGHT_DIRECTIONS,MAX_WALL_PATHS,type SightDirection,type ArchitectureScene,type WallPath} from "./architectureModel";
+import {ARCHITECTURE_KEY,ARCHITECTURE_TOOL,parseArchitecture,patchWallPath,architectureSegments,obstacleSight,SIGHT_DIRECTIONS,MAX_WALL_PATHS,architectureCapacity,type SightDirection,type ArchitectureScene,type WallPath} from "./architectureModel";
 import {NATIVE_WALL_STATUS,type NativeArchitectureStatus} from "./nativeArchitectureModel";
 import {reverseObstacle,replaceObstacle} from "./architectureEditModel";
 import {writeArchitecture} from "./architectureService";
@@ -62,6 +62,7 @@ export function EnvironmentArchitecturePanel({obr}:{obr:ObrReadyState}){
    {toolGroups.map(group=><div key={group.key} className="env-item"><strong>{t("vision.ui.tools."+group.key)}</strong><div className="env-preset-grid">{group.tools.map(([mode,Icon])=><button type="button" key={mode} disabled={busy} onClick={()=>activate(mode)}><Icon size={20}/>{tr(mode)}</button>)}</div></div>)}
    <EnvironmentDisclosure label={t("vision.ui.drawingHelp")}><small>{tr("twoClicks")} {tr("pathHelp")} {tr("curveHelp")} {tr("editHelp")} {tr("cutHelp")} {tr("cutWindowHelp")}</small></EnvironmentDisclosure>
    <EnvironmentSmokeMigration/>
+   <small>{t("environment.migration.capacityBytes")} : {architectureCapacity(state).bytes}/{architectureCapacity(state).maxBytes} B · {t("environment.migration."+architectureCapacity(state).format)}</small>
    <p>{visiblePaths.length} {tr("floorObstacles")} · {state.paths.length}/{MAX_WALL_PATHS} · {architectureSegments({...state,paths:visiblePaths}).length} {tr("segments")}</p>
    <label>{tr("choose")}<select value={selected} disabled={busy} onChange={e=>setSelected(e.target.value)}><option value="">{tr("choose")}</option>{visiblePaths.map(p=><option key={p.id} value={p.id}>{p.name} · {tr(p.kind)}</option>)}</select></label>
    {chosen&&<div className="env-item"><strong>{chosen.name}</strong><small>{chosen.points.length} {tr("points")}</small>

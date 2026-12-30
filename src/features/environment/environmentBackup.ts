@@ -1,4 +1,4 @@
-import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel.ts";
+import {ARCHITECTURE_KEY,parseArchitecture,encodeArchitecture} from "./architectureModel.ts";
 import {EVENT_SCHEDULE_KEY,parseEventSchedule} from "./eventScheduleModel.ts";
 import {PAUSE_KEY,parsePause} from "./environmentSafetyModel.ts";
 import {equalCanonical,parseAmbienceLibrary,ambienceLibraryKey} from "./ambienceModel.ts";
@@ -14,6 +14,7 @@ export {ambienceLibraryKey,parseAmbienceLibrary};
 export function validateEnvironmentScene(scene:Record<string,unknown>,tokenIds:readonly string[],shapeIds:readonly string[]=[],mapIds:readonly string[]=[]){
  for(const [key,parse] of [[ARCHITECTURE_KEY,parseArchitecture],[EVENT_SCHEDULE_KEY,parseEventSchedule],[PAUSE_KEY,parsePause],[CONTEXT_CONFIG_KEY,parseContextConfig],[WEATHER_SCENE_KEY,parseWeather],[SOLAR_SCENE_KEY,parseSolar],[ZONE_SCENE_KEY,parseZones],[LIGHT_SCENE_KEY,parseLights],[VISION_AMBIENT_KEY,parseAmbient],[FOG_COMPAT_KEY,parseFogCompatibility]] as const){
   const value=scene[key];if(value==null)continue;
+  if(key===ARCHITECTURE_KEY){const state=parseArchitecture(value);if(!state||!equalCanonical(value,state)&&!equalCanonical(value,encodeArchitecture(state)))throw Error("invalid");continue;}
   if(key===LIGHT_SCENE_KEY&&isCompactLightRecord(value)){if(!parseLightRecord(value))throw Error("invalid");continue;}
   if(!equalCanonical(value,parse(value)))throw Error("invalid");
  }

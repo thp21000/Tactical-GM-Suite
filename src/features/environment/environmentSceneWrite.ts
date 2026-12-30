@@ -1,3 +1,4 @@
+import {ARCHITECTURE_KEY,parseArchitecture,architectureWireRecord} from "./architectureModel";
 import OBR,{type Metadata} from "@owlbear-rodeo/sdk";
 import {readableEnvironmentRecord} from "./environmentSceneIntegrity";
 import {serialExecutor} from "./environmentSafetyModel";
@@ -16,6 +17,9 @@ export async function commitEnvironmentScene(expected:Record<string,unknown>,cha
   const fresh=await OBR.scene.getMetadata();
   if(!valid()||Object.keys(expected).some(k=>!equalCanonical(expected[k],fresh[k]))||check&&!check(fresh))return false;
   if(Object.keys(changes).some(k=>!readableEnvironmentRecord(k,fresh[k])||!readableEnvironmentRecord(k,changes[k])))throw Error("invalidEnvironmentRecord");
+  // Keep the storage choice centralized for every architecture writer, including vision activation.
+  const architecture=changes[ARCHITECTURE_KEY];
+  if(architecture!=null){const state=parseArchitecture(architecture);if(!state)throw Error("invalidEnvironmentRecord");changes={...changes,[ARCHITECTURE_KEY]:architectureWireRecord(state)};}
   if(!Object.keys(changes).every(k=>equalCanonical(changes[k],fresh[k]))){
    if(!valid()||await OBR.player.getRole()!=="GM"||!valid())return false;
    await OBR.scene.setMetadata(changes);
