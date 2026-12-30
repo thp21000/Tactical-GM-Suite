@@ -163,7 +163,10 @@ function renderUpgraded(grade,mode,lights=safeLights,onlyAmbient=false){
   assert.equal(flat.length,effect.getUniformFloatCount());
   const shader=effect.makeShader(flat);assert.ok(shader);
   upgradedPaint.setShader(shader);
+  upgradedCanvas.save();
+  upgradedCanvas.translate(pass.bounded.position.x,pass.bounded.position.y);
   upgradedCanvas.drawRect(ck.LTRBRect(0,0,pass.bounded.width,pass.bounded.height),upgradedPaint);
+  upgradedCanvas.restore();
   upgradedSurface.flush();upgradedPaint.setShader(null);shader.delete();effect.delete();
  }
  const pixel=(x,y)=>[...upgradedCanvas.readPixels(x,y,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB})];
@@ -198,6 +201,19 @@ assert.ok(golden.map[0]>golden.map[1]&&golden.map[1]>golden.map[2],"sunset warms
 assert.ok(blueHour.map[2]>blueHour.map[0],"blue hour cools actual map pixels");
 assert.ok(deepNight.map[2]>deepNight.map[0]&&deepNight.map[0]<golden.map[0],"night is dark blue rather than gray");
 for(const sample of [golden,blueHour,deepNight])assert.ok(sample.center.every((v,i)=>Math.abs(v-restoredDay.center[i])<=2),"lit core stays independent of the ambient palette");
+// Actual campfire preset (including hearth, flicker, multiple FX), with
+// a translated map and different bounds for light and ambient passes.
+const fire=resolve([{...applyGraphicPreset(base,"campfire","PF2E","fr"),anchor:{kind:"fixed",x:32,y:32},unit:"grid",bright:1,outer:2,intensity:85}]);
+assert.equal(fire.length,1);
+const litFire=renderUpgraded(nightGrade,"advanced",fire,true);
+assert.ok(litFire.center.slice(0,3).every(n=>Math.abs(n-80)<=2),"campfire clears the night veil even while flickering");
+assert.ok(litFire.near[0]>litFire.map[0],"campfire restores the nearby map");
+const shifted=fire.map(l=>({...l,position:{x:l.position.x-1600,y:l.position.y+2400}}));
+const shiftedPlan={position:{x:-1600,y:2400},width:512,height:512,map:{min:{x:-1600,y:2400},max:{x:-1200,y:2800}}};
+const shiftedPasses=nativeSolarPasses(shiftedPlan,shifted,nightGrade,"advanced",1);
+const shiftedAmbient=shiftedPasses.find(p=>p.uniforms.some(u=>u.name==="skyAlpha"));
+assert.deepEqual(shiftedAmbient.uniforms.find(u=>u.name==="solarOrigin").value,shiftedAmbient.bounded.position);
+assert.deepEqual(shiftedPasses[1].uniforms.find(u=>u.name==="solarOrigin").value,shiftedPasses[1].bounded.position);
 upgradedPaint.delete();upgradedSurface.dispose();
 console.log("SkSL raster OK: independent native day/night and light passes");
 

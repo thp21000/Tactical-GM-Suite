@@ -6577,3 +6577,23 @@ test("dense architecture retains graphical lights without discarding wall segmen
  assert.equal(frame.skipped,0);assert.equal(frame.sources[0].segments.length,60);
  assert.match(lightShader(frame.sources).functions,/rayWall\(origin, p/);
 });
+
+
+import {nativeMapLightingConfigured} from "../src/features/environment/nativeFogRenderIsolation.ts";
+test("architecture-only and suspended native vision use the bounded map-lighting path",()=>{
+ const meta={[ARCHITECTURE_KEY]:{v:1,native:true,paths:[]}};
+ assert.equal(nativeMapLightingConfigured(meta),true);
+ assert.equal(nativeMapLightingConfigured({...meta,[ARCHITECTURE_KEY]:{...meta[ARCHITECTURE_KEY],playerVision:true,autoVision:false}}),true);
+ assert.equal(nativeMapLightingConfigured({...meta,["fr.quentin.tactical-gm-suite/environment/fogCompatibility"]:"external"}),false);
+ assert.equal(nativeMapLightingConfigured({}),false);
+});
+test("ambient relief remains stable through flicker, independently of graphic emission",()=>{
+ const lights=resolveLights({v:1,lights:[newLight("fire","Fire",{kind:"fixed",x:100,y:100})]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ const mask=nativeAmbientShader(lights),halo=compatibleLightShader(lights),dual=lightShader(lights,false,false,true);
+ assert.match(mask,/float flickerRadius=1\.0/);
+ assert.match(mask,/float motion=max\(0\.85,animated\.x\)/);
+ assert.match(halo,/float flickerRadius=animated\.y/);
+ assert.match(dual.functions,/float reliefLight0/);
+ assert.match(dual.apply,/reliefLight0\(coord\)/);
+ assert.match(protectedLightingShader(emptyZones(),lights),/max\(peak,smoothstep\(0\.0,0\.75,coverage\)\)/);
+});

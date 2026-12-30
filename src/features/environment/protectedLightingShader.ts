@@ -1,12 +1,12 @@
 import {MASK_HELPERS} from "./vendor/tempest/render/mask.ts";
 import {lightMasks} from "./zoneMasks.ts";
-import {lightShader,lightEnergy,LIGHT_RESPONSE_SHADER} from "./lightShader.ts";
+import {lightShader,lightEnergy,lightCoverage,LIGHT_RESPONSE_SHADER} from "./lightShader.ts";
 import type {ZoneScene} from "./zoneModel.ts";
 import type {ResolvedLight} from "./lightModel.ts";
 // Single premultiplied SRC_OVER overlay below fog; never sample or restore scene pixels.
 export function protectedLightingShader(zones:ZoneScene,lights:ResolvedLight[],bounded=false){
  const {zones:active,code,weights}=lightMasks(zones);
- const lighting=lightShader(lights);
+ const lighting=lightShader(lights,false,false,true);
  const overrides=active.map((z,i)=>{
   const brightness=z.light==="dark"?.32:z.light==="dim"?.6:1;
   return "  float w"+i+" = "+weights[i].replace(/\(p\)/g,"(coord)")+";\n  brightness += "+brightness.toFixed(2)+" * w"+i+";\n  total += w"+i+";";
@@ -24,12 +24,13 @@ half4 main(float2 ${bounded?"localCoord":"coord"}) {
 ${overrides}
  brightness+=sun_bright*max(0.0,1.0-total);
  ${lightEnergy(lights)}
+ ${lights.length?lightCoverage(lights,"reliefLight"):""}
  ${LIGHT_RESPONSE_SHADER}
  // Native fog supplies visibility; this overlay supplies only appearance.
  // Use normal alpha compositing rather than destination-dependent HARD_LIGHT
  // on the host's intermediate scene/fog surfaces.
- float illuminated=clamp(brightness+(1.0-brightness)*peak,0.0,1.0);
- float absorption=clamp(fxExtinction,0.0,1.0)*0.42;
+ float illuminated=clamp(brightness+(1.0-brightness)*${lights.length?"max(peak,smoothstep(0.0,0.75,coverage))":"peak"},0.0,1.0);
+ float absorption=clamp(fxExtinction,0.0,1.0)*${lights.length?"mix(0.42,0.12,smoothstep(0.0,0.75,coverage))":"0.42"};
  float transmission=clamp(max(illuminated-absorption,brightness*0.65),0.18,1.0);
  float darkness=1.0-transmission;
  ${bounded?"float onMap=mapPresent*step(mapMin.x,coord.x)*step(mapMin.y,coord.y)*step(coord.x,mapMax.x)*step(coord.y,mapMax.y); darkness*=onMap;":""}

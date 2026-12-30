@@ -5395,6 +5395,8 @@
   "environment.lights.switchOn": "Allumer",
   "environment.lights.switchOff": "Éteindre",
   "environment.lights.visualStatus": "Rendu lumineux sur ce client",
+  "environment.lights.configuredSources": "sources configurées",
+  "environment.lights.restoreNightLighting": "Réactiver éclairage et cycle jour/nuit",
   "environment.lights.visualSources": "sources calculées",
   "environment.lights.visualSkipped": "Sources non rendues (portée, obstacle, zone ou ancrage)",
   "environment.lights.visualState.unknown": "Diagnostic indisponible",

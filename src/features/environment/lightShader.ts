@@ -14,9 +14,13 @@ import type {ResolvedLight,LightWall} from "./lightModel.ts";
 const f=(n:number)=>{const s=(Math.round(n*10)/10).toString();return s.includes(".")?s:s+".0";};
 const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
 const wallTest=(w:LightWall)=>{const args=vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0");return "  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0)shadow=min(shadow,wallPenumbra(origin,p,"+args+",outer,soft));";};
-export function lightShader(sources:ResolvedLight[],nativeFx=false,ambientRelief=false){
+export function lightShader(sources:ResolvedLight[],nativeFx=false,ambientRelief=false,dualRelief=false){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
  const kinds=sources.flatMap(l=>activeLightEffects(l).map(f=>LIGHT_FX_KINDS.indexOf(f.kind)));
+ // Keep the configured illumination field stable. Decorative flicker can
+ // vary the glow, but must not repeatedly reapply the night veil.
+ const reliefRadius=ambientRelief?"1.0":dualRelief?"(relief?1.0:animated.y)":"animated.y";
+ const reliefMotion=ambientRelief?"max(0.85,animated.x)":dualRelief?"(relief?max(0.85,animated.x):animated.x)":"animated.x";
  const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+"; uniform vec2 lo"+i+";"+(l.emitter?" uniform vec2 ls"+i+"; uniform float le"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(l.areaRadius!==undefined?" uniform float lar"+i+";":"")+(l.projection==="windowBeam"?" uniform vec3 lgA"+i+"; uniform vec3 lgB"+i+"; uniform vec3 lgC"+i+";":"")+(movingProjection(l.projection)?" uniform vec3 lbm"+i+";":"")+(l.projection==="searchBeam"?" uniform vec2 lbs"+i+";":"")+activeLightEffects(l).map((_,j)=>fxDeclarations(fxIndex(i,j))).join("")).join("\n");
  const functions=`${LIGHT_SPATIAL_CULL_SHADER}${LIGHT_FALLOFF_SHADER}${FLAME_FIELD_SHADER}${sources.some(l=>l.areaRadius!==undefined||l.projection==="windowBeam")?AREA_LIGHT_SHADER:""}${sources.some(l=>movingProjection(l.projection))?BEAM_MOTION_SHADER:""}\nvec2 lineLightOrigin(vec2 center,vec2 axis,float halfLength,vec2 p){return center+axis*clamp(dot(p-center,axis),-halfLength,halfLength);}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
@@ -29,14 +33,14 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
 }
 ${sources.some(l=>l.segments.length>0)?WALL_PENUMBRA_SHADER:""}
 ${kinds.length?(nativeFx?NATIVE_LIGHT_FX_SHADER:fxWallShader(sources)+FX_COLLISION_SHADER+lightFxShaderForKinds(kinds)):""}
-`+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+`float light${i}(vec2 p){
+`+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+`float ${dualRelief?"lightField":"light"}${i}(vec2 p${dualRelief?",bool relief":""}){
  vec2 origin=${lightOrigin(l,i,"p")}; vec2 delta=p-origin; float centerDistance=length(delta);
  float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};
  if(d>=lr${i}||li${i}<=0.0)return 0.0;
  float clock=mod(time,1000.0)*lm${i}.y;
  float phase=lv${i}.z;
  vec2 animated=animationField(lt${i},clock,phase,lm${i}.x);
- float flickerRadius=animated.y;
+ float flickerRadius=${reliefRadius};
  float outer=lr${i}*flickerRadius; float bright=lp${i}.z*flickerRadius;
  if(d>outer) return 0.0;
  vec2 axis=${movingProjection(l.projection)?`movingBeamAxis(la${i}.xy,lbm${i},time)`:`la${i}.xy`};
@@ -51,16 +55,17 @@ ${l.areaRadius!==undefined||l.projection==="windowBeam"||l.projection==="wall"&&
 ${l.segments.map(wallTest).join("\n")}
  // Ambient relief uses the configured bright range, not the inverse-square
  // colored halo. Keep the same cone, wall mask, animated radii and zone clip.
- float strength=${ambientRelief?"(bright>0.0?1.0:0.40)*pow(max(0.0,1.0-smoothstep(bright,max(outer,bright+0.00001),d)),0.85)*(1.0-smoothstep(max(bright,outer*0.90),max(outer,bright+0.00001),d))":"lightFalloff(d,bright,outer,lv"+i+".y)"}*cone*shadow;
- ${l.projection==="searchBeam"?`// A single field: the ground spot and beam are unioned, not added.\n float shaftEnd=1.0-smoothstep(spotDistance,spotDistance+spotRadius,d);\n strength=max(strength*${ambientRelief?"0.85":"0.42"}*shaftEnd,spot*shadow);`:""}
- float motion=animated.x;
- return clamp(strength*${ambientRelief?`min(1.0,li${i}*motion*1.65)`:`li${i}*motion`}${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
-}`).join("\n");
- const apply=lightEnergy(sources,nativeFx)+`
+ float coreRelief=(bright>0.0?1.0:0.40)*pow(max(0.0,1.0-smoothstep(bright,max(outer,bright+0.00001),d)),0.85)*(1.0-smoothstep(max(bright,outer*0.90),max(outer,bright+0.00001),d));
+ float strength=${ambientRelief?"coreRelief":dualRelief?"(relief?coreRelief:lightFalloff(d,bright,outer,lv"+i+".y))":"lightFalloff(d,bright,outer,lv"+i+".y)"}*cone*shadow;
+ ${l.projection==="searchBeam"?`// A single field: the ground spot and beam are unioned, not added.\n float shaftEnd=1.0-smoothstep(spotDistance,spotDistance+spotRadius,d);\n strength=max(strength*${ambientRelief?"0.85":dualRelief?"(relief?0.85:0.42)":"0.42"}*shaftEnd,spot*shadow);`:""}
+ float motion=${reliefMotion};
+ return clamp(strength*${ambientRelief?`min(1.0,li${i}*motion*1.65)`:dualRelief?`(relief?min(1.0,li${i}*motion*1.65):li${i}*motion)`:`li${i}*motion`}${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
+}${dualRelief?`\nfloat light${i}(vec2 p){return lightField${i}(p,false);}\nfloat reliefLight${i}(vec2 p){return lightField${i}(p,true);}`:""}`).join("\n");
+ const apply=lightEnergy(sources,nativeFx)+(dualRelief?lightCoverage(sources,"reliefLight"):"")+`
  // Restore illumination on the original texture and modulate its channels
  // with the same animated light field.
  vec3 original=clamp(rgb,0.0,1.0);
- graded=sqrt(max(mix(graded*graded,original*original,peak),vec3(0.0)));
+ graded=sqrt(max(mix(graded*graded,original*original,${dualRelief?"max(peak,smoothstep(0.0,0.75,coverage))":"peak"}),vec3(0.0)));
  ${LIGHT_RESPONSE_SHADER}
  // Only diffuse lift responds to the sampled albedo. Optical cores and
  // particles retain their emission, rather than being painted uniformly.
@@ -94,8 +99,8 @@ export function lightEnergy(sources:readonly ResolvedLight[],nativeFx=false){
 
 // Reuse the exact animated light field for ambient relief, without calculating
 // color, optical halos or particles a second time.
-export function lightCoverage(sources:readonly ResolvedLight[]){
- return "float coverage=0.0;\n"+sources.map((l,i)=>`if(lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})){float v${i}=light${i}(coord);if(v${i}>0.0&&v${i}<=1.0)coverage=max(coverage,v${i});}`).join("\n");
+export function lightCoverage(sources:readonly ResolvedLight[],field="light"){
+ return "float coverage=0.0;\n"+sources.map((l,i)=>`if(lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})){float v${i}=${field}${i}(coord);if(v${i}>0.0&&v${i}<=1.0)coverage=max(coverage,v${i});}`).join("\n");
 }
 
 function fxWallShader(sources:readonly ResolvedLight[]){

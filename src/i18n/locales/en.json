@@ -5395,6 +5395,8 @@
   "environment.lights.switchOn": "Turn on",
   "environment.lights.switchOff": "Turn off",
   "environment.lights.visualStatus": "Lighting render on this client",
+  "environment.lights.configuredSources": "configured sources",
+  "environment.lights.restoreNightLighting": "Restore lighting and day/night cycle",
   "environment.lights.visualSources": "resolved sources",
   "environment.lights.visualSkipped": "Sources not rendered (range, obstacles, zone or anchor)",
   "environment.lights.visualState.unknown": "Diagnostics unavailable",

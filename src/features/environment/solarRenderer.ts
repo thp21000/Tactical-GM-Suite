@@ -23,7 +23,7 @@ const OWNER="fr.quentin.tactical-gm-suite/environment/localSolar";
 export function clearSolarRenderCache(){shaderMemo.clear();}
 export function zoneSolarShader(zones:ZoneScene,lights:ResolvedLight[]=[],color=false,heat?:HeatPlan|null){
  const {zones:active,code,weights}=lightMasks(zones);
- const lighting=lightShader(lights),localColor=zoneColorPlan(zones);
+ const lighting=lightShader(lights,false,false,true),localColor=zoneColorPlan(zones);
  const overrides=active.map((z,i)=>{
   const brightness=z.light==="dark"?.32:z.light==="dim"?.6:1;
   const tint=z.light==="dark"?"vec3(0.83,0.88,1.0)":"vec3(1.0)";

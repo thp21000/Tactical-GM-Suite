@@ -1,3 +1,4 @@
+import {FOG_COMPAT_KEY,parseFogCompatibility} from "./fogCompatibilityModel.ts";
 import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel.ts";
 export const LOCAL_FOG_RENDER_ISOLATION="fr.quentin.tactical-gm-suite/environment/fogRenderIsolation";
 export const FOG_RENDER_CHANNELS=["solar","weather","fx"] as const;
@@ -28,4 +29,11 @@ export function fogViewportAllowed(meta:Record<string,unknown>,channel:FogRender
 }
 export function localFogViewportAllowed(meta:Record<string,unknown>,channel:FogRenderChannel){
  return fogViewportAllowed(meta,channel,readFogRenderSelection());
+}
+
+ // An architecture-only TGM scene can still have native walls, triggering
+ // the old monochrome protected viewport. Keep its rendering on MAP too.
+ // Explicit external compatibility retains its existing protected path.
+export function nativeMapLightingConfigured(meta:Record<string,unknown>){
+ return nativeFogConfigured(meta)||parseFogCompatibility(meta[FOG_COMPAT_KEY])==="auto"&&parseArchitecture(meta[ARCHITECTURE_KEY])?.native===true;
 }

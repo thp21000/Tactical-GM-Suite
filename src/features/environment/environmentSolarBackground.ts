@@ -1,6 +1,6 @@
 import {LOCAL_SOLAR_COMPOSITOR,readSolarCompositor,mapOverlayDepth} from "./solarCompositorModel";
 import {planBoundedSolar,validSolarBounds,type SolarBounds,type BoundedSolarPlan} from "./boundedSolarModel";
-import {LOCAL_FOG_RENDER_ISOLATION,localFogViewportAllowed,nativeFogConfigured} from "./nativeFogRenderIsolation";
+import {LOCAL_FOG_RENDER_ISOLATION,localFogViewportAllowed,nativeFogConfigured,nativeMapLightingConfigured} from "./nativeFogRenderIsolation";
 import {LOCAL_LIGHT_ADAPTIVE,readAdaptiveLightBudget,createAdaptiveLightBudget} from "./lightAdaptiveBudget";
 import {createLightSwitchTransitions,applyLightSwitchLevels} from "./lightSwitchTransitionModel";
 import {adaptLightDetail,zoomDetailBand,type ZoomDetailBand} from "./lightZoomDetailModel";
@@ -138,7 +138,9 @@ export function setupEnvironmentSolarBackground(){
      if(switching.transitioning>0)switchTimer=setTimeout(()=>{switchTimer=undefined;queue.schedule();},80);
     }
    }
-   if(enabled&&nativeFogConfigured(sceneMeta)){
+   const nativeFog=nativeFogConfigured(sceneMeta),nativeMap=nativeMapLightingConfigured(sceneMeta);
+   const boundedLighting=nativeFog||nativeMap&&!zones.zones.some(z=>z.enabled&&z.light!=="inherit");
+   if(enabled&&boundedLighting){
     const items=shared??[],key=mapKey(items);
     if(mapMemo?.scope!==scope||mapMemo.key!==key){
      const ids=mapsOf(items).map(i=>i.id);
@@ -155,7 +157,7 @@ export function setupEnvironmentSolarBackground(){
    const heat=enabled?planHeatWeather(weatherFrame,zones,quality,grid?.dpi??150,!animate,protectedMode):null;
    const target=enabled?grade:null;
    const targetColor=enabled?activeColorGrade(colorGrade,protectedMode):null;
-   const compositor=readSolarCompositor(),mapDepth=bounded?mapOverlayDepth(mapsOf(shared??[]).map(i=>i.zIndex)):1;
+   const compositor=boundedLighting&&!nativeFog?"advanced":readSolarCompositor(),mapDepth=bounded?mapOverlayDepth(mapsOf(shared??[]).map(i=>i.zIndex)):1;
    // The safe shader has no particle/extinction kernels. Keep saved recipes intact.
    if(bounded&&(compositor==="map"||compositor==="ambient"))lights=withoutLightFx(lights);
    const next=JSON.stringify([scope,enabled,protectedMode,bounded??null,compositor,mapDepth,lightCount,standby,fxFallback??null,zoomBand,adaptive,lightQuality,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights,heat?.key??null,heat?.uniforms??null]:null]);
@@ -204,7 +206,8 @@ export function setupEnvironmentSolarBackground(){
     const adaptRequested=enabled&&active.vision&&animate&&!fxFallback&&(!bounded||compositor==="advanced"||compositor==="particles")&&adaptive&&operating.some(l=>activeLightEffects(l).length>0);
     // Average only completed SDK reconciliation calls, not transition waits.
     const adjusted=adaptRequested&&updateSamples>0&&adaptiveBudget.observe(updateTime/updateSamples,performance.now());
-    const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision&&bounded!==null,observed.length>0,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:observed.length>0&&(!bounded||compositor==="advanced"||compositor==="particles")?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{}),...(adaptRequested?{requestedQuality:quality,effectiveQuality:lightQuality,updateMs:adaptiveBudget.measurement()}:{})};
+    const lightPresent=observed.some(i=>isEffect(i)&&i.uniforms.some(u=>u.name==="lp0"));
+    const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision&&bounded!==null,lightPresent,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:lightPresent&&(!bounded||compositor==="advanced"||compositor==="particles")?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{}),...(adaptRequested?{requestedQuality:quality,effectiveQuality:lightQuality,updateMs:adaptiveBudget.measurement()}:{})};
     publishVisual({...diagnostic,solar:solarVisualStatus(compositor,grade,enabled&&active.environment&&bounded!==null,!!bounded?.map,observed.filter(isEffect))});
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}
     signature=next;if(!wanted||enabled)recovery.reset();if(adjusted)queue.schedule();
@@ -242,7 +245,7 @@ export function setupEnvironmentSolarBackground(){
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
    const solar=parseSolar(meta[SOLAR_SCENE_KEY]),raw=solarSyncKey(solar);if(raw!==seen){seen=raw;sync();}
-   const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta),nativeFogConfigured(meta)]),hard=mode!==fogMode;fogMode=mode;if(hard)resetSwitches();
+   const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta),nativeFogConfigured(meta),nativeMapLightingConfigured(meta)]),hard=mode!==fogMode;fogMode=mode;if(hard)resetSwitches();
    const rawRender=JSON.stringify([mode,meta[SOLAR_SCENE_KEY]??null,meta[LIGHT_SCENE_KEY]??null,meta[WEATHER_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null,isLightDaytime(meta)]);
    if(rawRender===rawRenderSeen)return;rawRenderSeen=rawRender;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
