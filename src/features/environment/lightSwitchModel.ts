@@ -1,6 +1,6 @@
 import {lightGlyph,type LightGlyph} from "./lightGraphicPresets.ts";
 import {lightOperatingState} from "./lightDayPolicy.ts";
-import type {LightScene,LightPoint} from "./lightModel.ts";
+import {lightAnchorPosition,type LightScene,type LightPoint} from "./lightModel.ts";
 export type SwitchCarrier={id:string;position:LightPoint};
 export type LightSwitch={id:string;position:LightPoint;radius:number;enabled:boolean;operating:"off"|"standby"|"on";color:string;glyph:LightGlyph};
 // Stable map-space targets, including switched-off lights. Multiple lights
@@ -9,7 +9,7 @@ export function planLightSwitches(scene:LightScene,carriers:readonly SwitchCarri
  const radius=Math.min(32,Math.max(10,Number.isFinite(dpi)?dpi*.14:14)),byId=new Map(carriers.map(i=>[i.id,i.position]));
  const groups=new Map<string,{position:LightPoint;lights:LightScene["lights"]}>();
  for(const l of scene.lights){
-  const p=l.anchor.kind==="fixed"?l.anchor:byId.get(l.anchor.itemId);
+  const p=lightAnchorPosition(l.anchor,l.anchor.kind==="fixed"?undefined:byId.get(l.anchor.itemId)?{position:byId.get(l.anchor.itemId)!}:undefined);
   if(!p||![p.x,p.y].every(Number.isFinite))continue;
   const key=JSON.stringify([p.x,p.y]),g=groups.get(key);
   if(g)g.lights.push(l);else groups.set(key,{position:{x:p.x,y:p.y},lights:[l]});

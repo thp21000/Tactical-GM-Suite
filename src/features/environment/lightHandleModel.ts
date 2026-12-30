@@ -1,3 +1,4 @@
+import {moveLightBy} from "./lightNativeControlModel.ts";
 import {beamSpot} from "./lightBeamMotion.ts";
 import {areaProjection,diskLightOrigin} from "./lightAreaModel.ts";
 import {lightFxSettings,widestLightFx,lightEffects,lightFxFields} from "./lightFxModel.ts";
@@ -30,13 +31,13 @@ export function lightHandles(s:LightEditSnapshot){
   const half=l.projection==="line"||areaProjection(l.projection)||aperture?(unitToPixels(l.length??0,l.unit,grid)??0)/2:0;
   handles.push({kind:"fx",point:l.projection==="hearth"?at(half+radius,direction+Math.PI*.75):aperture?{x:p.x+half*Math.cos(direction)+radius*Math.sin(direction),y:p.y+half*Math.sin(direction)-radius*Math.cos(direction)}:l.projection==="line"?at(half+radius,direction+Math.PI):at(radius,direction+(l.shape==="cone"?l.coneAngle*Math.PI/540:Math.PI*.75))});
  }
- if(l.anchor.kind==="fixed")handles.push({kind:"move",point:p});
+ if(l.anchor.kind!=="shape")handles.push({kind:"move",point:p});
  return handles;
 }
 export function editLightHandle(s:LightEditSnapshot,kind:LightHandle,p:LightPoint):LightSource|null{
  if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return null;
  const l=s.source,dx=p.x-s.position.x,dy=p.y-s.position.y,d=Math.hypot(dx,dy);
- if(kind==="move")return l.anchor.kind==="fixed"?parseLight({...l,anchor:{kind:"fixed",...p}}):null;
+ if(kind==="move")return moveLightBy(l,{x:dx,y:dy});
  if(kind==="angle"){
   if(l.shape!=="cone"||l.projection==="wall"||l.projection==="windowBeam"||d<=.01)return null;
   const offset=((Math.atan2(dx,-dy)*180/Math.PI-l.direction-s.rotation+540)%360)-180;

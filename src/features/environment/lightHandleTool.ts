@@ -1,6 +1,6 @@
 import OBR,{buildShape,buildCurve,isLight,type Item} from "@owlbear-rodeo/sdk";
 import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribeSceneLocalItems} from "../../core/obr/sdkEvents";
-import {LIGHT_SCENE_KEY,parseLights} from "./lightModel";
+import {LIGHT_SCENE_KEY,parseLights,lightAnchorPosition} from "./lightModel";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {unitToPixels} from "../range/services/rangeUnits";
 import {lightFxSettings,widestLightFx} from "./lightFxModel";
@@ -31,7 +31,7 @@ export function createLightHandleTool(options:Options){
   if(source.anchor.kind==="fixed")return {source,position:{x:source.anchor.x,y:source.anchor.y},rotation:0,grid};
   if(source.anchor.kind==="shape")return null;
   const itemId=source.anchor.itemId,items=await OBR.scene.items.getItems([itemId]);if(!current())return null;
-  const item=items.find(i=>i.id===itemId&&isSupportedTacticalTokenItem(i));return item?{source,position:item.position,rotation:item.rotation,grid}:null;
+  const item=items.find(i=>i.id===itemId&&isSupportedTacticalTokenItem(i));const position=lightAnchorPosition(source.anchor,item);return item&&position?{source,position,rotation:item.rotation,grid}:null;
  };
  const shape=(point:{x:number;y:number},size:number,color:string,fill:number)=>buildShape().shapeType("CIRCLE").width(size).height(size).position(point).fillColor(color).fillOpacity(fill).strokeColor(color).strokeOpacity(.9).strokeWidth(2/scale).layer("CONTROL").locked(true).disableHit(true).metadata({[owner]:true}).build();
  const outline=(origin:{x:number;y:number},world:{x:number;y:number}[],color:string,opacity=.9)=>{
@@ -76,7 +76,7 @@ export function createLightHandleTool(options:Options){
  const cancel=(discard=true)=>{const d=drag;drag=null;if(d){d.done=true;d.stop?.();if(discard)d.preview.clear();}};
  const stop=()=>{active=false;epoch++;cancel();snapshot=null;formDraft=false;signature="";dirty=false;const current=options.cleanupScope();void enqueue(()=>clear(current));};
  subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[LIGHT_SCENE_KEY]??null);if(next!==seen){seen=next;refresh();}});
- subscribeSceneItems(items=>{if(active&&snapshot?.source.anchor.kind==="token"){const anchor=snapshot.source.anchor;const item=items.find(i=>i.id===anchor.itemId);if(!item||JSON.stringify(item.position)!==JSON.stringify(snapshot.position)||item.rotation!==snapshot.rotation)refresh();}});
+ subscribeSceneItems(items=>{if(active&&snapshot?.source.anchor.kind==="token"){const anchor=snapshot.source.anchor;const item=items.find(i=>i.id===anchor.itemId);if(!item||JSON.stringify(lightAnchorPosition(anchor,item))!==JSON.stringify(snapshot.position)||item.rotation!==snapshot.rotation)refresh();}});
  subscribeSceneLocalItems(items=>{if(active&&!drag){const key=nativeKey(items);if(key!==nativeSeen){nativeSeen=key;refresh();}}});
  subscribeLightPreview(()=>{if(active&&!drag)refresh();});
  subscribeSceneReady(()=>{seen=nativeSeen="";stop();});

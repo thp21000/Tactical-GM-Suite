@@ -5,7 +5,7 @@ import type {LightScene} from "./lightModel.ts";
 import {LIGHT_BYTES,MAX_LIGHTS} from "./lightLimits.ts";
 import {jsonBytes} from "../../core/storage/roomBudget.ts";
 const fields={id:"i",name:"n",enabled:"e",anchor:"a",unit:"u",bright:"b",outer:"o",shape:"s",direction:"d",coneAngle:"c",color:"k",intensity:"t",animation:"m",walls:"w",animationStrength:"as",animationSpeed:"ap",shadowSoftness:"ss",diffusion:"df",halo:"h",textureRetention:"tr",switchStyle:"sw",fx:"f",fxExtra:"fs",projection:"p",length:"l",beamMotion:"bm",glass:"g",graphicPreset:"gp",vision:"vi",zoneId:"z",day:"dy",decorative:"dc"} as const;
-const anchorFields={kind:"k",x:"x",y:"y",itemId:"i"} as const;
+const anchorFields={kind:"k",x:"x",y:"y",itemId:"i",dx:"dx",dy:"dy",linkedTokenId:"lt"} as const;
 const fxFields={kind:"k",enabled:"e",density:"d",speed:"s",size:"z",radius:"r",intensity:"i",followWeather:"w",airDirection:"ad",airStrength:"as",turbulence:"t",color:"c"} as const;
 const beamFields={mode:"m",speed:"s",reverse:"r",arc:"a",spot:"p",reach:"h"} as const;
 const groupFields={id:"i",name:"n",members:"m"} as const;

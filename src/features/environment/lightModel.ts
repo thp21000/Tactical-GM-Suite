@@ -14,7 +14,7 @@ import {MAX_LIGHTS,LIGHT_BYTES} from "./lightLimits.ts";
 export {MAX_LIGHTS,LIGHT_BYTES};
 export const MAX_WALLS=2048,MAX_NEAR_WALLS=96,MAX_WALL_VERTICES=8192;
 export type LightPoint={x:number;y:number};
-export type LightAnchor={kind:"fixed";x:number;y:number}|{kind:"token";itemId:string}|{kind:"shape";itemId:string};
+export type LightAnchor={kind:"fixed";x:number;y:number;linkedTokenId?:string}|{kind:"token";itemId:string;dx?:number;dy?:number}|{kind:"shape";itemId:string};
 export type LightUnit="grid"|"feet"|"meters";
 export type {LightAnimation} from "./lightAnimationPresets.ts";
 import {LIGHT_ANIMATIONS,type LightAnimation} from "./lightAnimationPresets.ts";
@@ -57,7 +57,8 @@ export function parseLight(x:unknown):LightSource|null{
  if(x.day!==undefined&&typeof x.day!=="boolean")return null;
  if(x.animationStrength!==undefined&&!num(x.animationStrength,0,100)||x.animationSpeed!==undefined&&!num(x.animationSpeed,.25,3)||x.zoneId!==undefined&&!text(x.zoneId,64))return null;
  const a=x.anchor;
- const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y)}:(a.kind==="token"||a.kind==="shape")&&text(a.itemId,128)?{kind:a.kind,itemId:a.itemId}:null;
+ if(a.linkedTokenId!==undefined&&(a.kind!=="fixed"||!text(a.linkedTokenId,128))||(a.dx!==undefined||a.dy!==undefined)&&(a.kind!=="token"||!coord(a.dx)||!coord(a.dy)))return null;
+ const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y),...(typeof a.linkedTokenId==="string"?{linkedTokenId:a.linkedTokenId}:{})}:a.kind==="token"&&text(a.itemId,128)?{kind:"token",itemId:a.itemId,...(typeof a.dx==="number"&&typeof a.dy==="number"&&(a.dx!==0||a.dy!==0)?{dx:tenth(a.dx),dy:tenth(a.dy)}:{})}:a.kind==="shape"&&text(a.itemId,128)?{kind:"shape",itemId:a.itemId}:null;
  if(!anchor)return null;
  return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.shadowSoftness==="number"?{shadowSoftness:tenth(x.shadowSoftness)}:{}),...(typeof x.diffusion==="number"?{diffusion:tenth(x.diffusion)}:{}),...(typeof x.halo==="number"?{halo:tenth(x.halo)}:{}),...(typeof x.textureRetention==="number"?{textureRetention:tenth(x.textureRetention)}:{}),...(oneOf(x.switchStyle,LIGHT_SWITCH_STYLES)?{switchStyle:x.switchStyle}:{}),...(effects.fx?{fx:effects.fx}:{}),...(effects.fxExtra?{fxExtra:effects.fxExtra}:{}),...(typeof x.graphicPreset==="string"?{graphicPreset:x.graphicPreset}:{}),...(x.vision==="gm"||x.vision==="all"||x.vision==="owner"?{vision:x.vision}:{}),...(x.projection==="wall"||x.projection==="line"||movingProjection(x.projection)||areaProjection(x.projection)?{projection:x.projection}:{}),...(motion?{beamMotion:motion}:{}),...((x.projection==="line"||x.projection==="wall"||areaProjection(x.projection))&&typeof x.length==="number"?{length:tenth(x.length)}:{}),...(validGlass(x.glass)?{glass:x.glass}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{}),...(x.decorative===true?{decorative:true as const}:{})};
 }
@@ -291,6 +292,14 @@ export function nearbyLightWalls(p:LightPoint,radius:number,walls:readonly Light
  }
  return segments;
 }
+// Follow offsets are world-space translations; carrier rotation still turns
+// the beam. A distant link is an association, not a transform dependency.
+export function lightAnchorPosition(anchor:LightAnchor,carrier?:{position:LightPoint;visible?:boolean}):LightPoint|undefined{
+ if(anchor.kind==="fixed")return {x:anchor.x,y:anchor.y};
+ if(!carrier||carrier.visible===false)return undefined;
+ return {x:carrier.position.x+(anchor.kind==="token"?anchor.dx??0:0),y:carrier.position.y+(anchor.kind==="token"?anchor.dy??0:0)};
+}
+export function linkedLightToken(anchor:LightAnchor){return anchor.kind==="token"?anchor.itemId:anchor.kind==="fixed"?anchor.linkedTokenId:undefined;}
 export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:RangeGridInfo,walls:LightWall[]|null,zones?:ZoneScene):LightFrame{
  const byId=new Map(carriers.map(c=>[c.id,c]));
  const sources:ResolvedLight[]=[];let skipped=0,skippedRules=0;
@@ -303,7 +312,7 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
   const emitter=l.anchor.kind==="shape"?carrier?.emitter:undefined;
   if(l.anchor.kind==="token"&&carrier?.emitter){skip();continue;}
   if(l.anchor.kind==="shape"&&!emitter){skip();continue;}
-  const p=l.anchor.kind==="fixed"?{x:l.anchor.x,y:l.anchor.y}:carrier?.visible?carrier.position:undefined;
+  const p=lightAnchorPosition(l.anchor,carrier);
   const bright=unitToPixels(l.bright,l.unit,grid),outer=unitToPixels(l.outer,l.unit,grid);
   if(!p||!coord(p.x)||!coord(p.y)||bright===undefined||outer===undefined||!num(bright,0,1000000)||!num(outer,.01,1000000)||carrier&&!num(carrier.rotation,-1e6,1e6)||l.walls&&walls===null){skip();continue;}
   const extended=l.projection==="line"||areaProjection(l.projection)||l.projection==="wall"&&l.length!==undefined,extent=extended?unitToPixels(l.length??0,l.unit,grid):undefined;
@@ -370,9 +379,9 @@ export function requiresVisualProjection(l:{projection?:unknown;length?:unknown}
 export function requiresDecorativeLight(_l:{projection?:unknown;length?:unknown}){return false;}
 
 function aVisionInvalid(x:Record<string,unknown>){
- if(!record(x.anchor)||x.walls!==true||x.zoneId!==undefined||x.vision==="owner"&&x.anchor.kind!=="token")return true;
- if(movingProjection(x.projection))return x.anchor.kind!=="fixed"||!parseBeamMotion(x.beamMotion,x.projection);
- if(extendedLightVision(x))return x.anchor.kind!=="fixed"||!num(x.length,.1,500);
+ if(!record(x.anchor)||x.walls!==true||x.zoneId!==undefined||x.vision==="owner"&&x.anchor.kind!=="token"&&!(x.anchor.kind==="fixed"&&text(x.anchor.linkedTokenId,128)))return true;
+ if(movingProjection(x.projection))return x.anchor.kind==="shape"||!parseBeamMotion(x.beamMotion,x.projection);
+ if(extendedLightVision(x))return x.anchor.kind==="shape"||!num(x.length,.1,500);
  return (x.anchor.kind!=="fixed"&&x.anchor.kind!=="token")||x.length!==undefined||x.projection!==undefined&&x.projection!=="wall";
 }
 export function lightVisionEligible(l:LightSource){return !aVisionInvalid(l);}

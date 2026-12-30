@@ -592,7 +592,7 @@ test("light handles edit physical units, preserve attached anchors and cone rela
  assert.equal(editLightHandle(s,"outer",{x:5,y:0}).outer,20);
  assert.deepEqual(editLightHandle(s,"move",{x:12,y:14}).anchor,{kind:"fixed",x:12,y:14});
  const attached={...s,source:{...source,anchor:{kind:"token",itemId:"t"}},rotation:90};
- assert.equal(lightHandles(attached).length,4);assert.equal(editLightHandle(attached,"move",{x:2,y:4}),null);
+ assert.equal(lightHandles(attached).length,5);assert.deepEqual(editLightHandle(attached,"move",{x:2,y:4}).anchor,{kind:"token",itemId:"t",dx:2,dy:4});
  assert.equal(editLightHandle(attached,"direction",{x:0,y:100}).direction,90);
  assert.equal(editLightHandle({...s,grid:{dpi:100,rawScale:"unknown"}},"outer",{x:10,y:0}),null);
 });
@@ -5054,7 +5054,7 @@ test("fixed extended vision is opt-in, bounded by nominal geometry and conservat
  assert.deepEqual(planExtendedLightVision(line,grid,null,12),[]);
  assert.deepEqual(planExtendedLightVision({...line,enabled:false},grid,[],12),[]);
  assert.deepEqual(planExtendedLightVision(line,grid,[{a:{x:0,y:-10},b:{x:0,y:10},oneSided:false}],12),[]);
- assert.equal(parseLight({...line,anchor:{kind:"token",itemId:"t"}}),null);
+ assert.ok(parseLight({...line,anchor:{kind:"token",itemId:"t"}}));
  assert.equal(parseLight({...line,vision:"owner"}),null);
  assert.equal(parseLight({...line,walls:false}),null);
  assert.equal(parseLight({...line,zoneId:"zone"}),null);
@@ -5081,7 +5081,7 @@ test("moving source vision is fixed-anchor opt-in and follows only the current s
  assert.equal(planMovingLightVision(lighthouse,grid,null,2,1,false).length,0);
  assert.equal(planMovingLightVision({...lighthouse,enabled:false},grid,[],2,1,false).length,0);
  assert.equal(planMovingLightVision({...lighthouse,vision:undefined},grid,[],2,1,false).length,0);
- assert.equal(parseLight({...lighthouse,anchor:{kind:"token",itemId:"t"}}),null);
+ assert.ok(parseLight({...lighthouse,anchor:{kind:"token",itemId:"t"}}));
  assert.equal(parseLight({...lighthouse,vision:"owner"}),null);
  const spot=planMovingLightVision(search,grid,[],2,0,false);
  assert.equal(spot.length,2);assert.equal(movingVisionTag(spot[1].signature).part,"spot");
@@ -6732,4 +6732,42 @@ test("automatic solar appearance no longer changes native observer geometry unle
  assert.deepEqual(parseArchitecture(encodeArchitecture(strict[ARCHITECTURE_KEY])),strict[ARCHITECTURE_KEY]);
  assert.equal(parseArchitecture({...architecture,solarFogRules:false}),null);
  assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:strict[ARCHITECTURE_KEY]},[]));
+});
+
+
+import {lightAnchorPosition} from "../src/features/environment/lightModel.ts";
+import {linkLight,moveLightBy,controlMove,anchorSignature,LIGHT_CONTROL,LIGHT_CONTROL_BASE,LIGHT_CONTROL_POS} from "../src/features/environment/lightNativeControlModel.ts";
+test("light links preserve position and direction; follow moves with token and remote stays independent",()=>{
+ const token={id:"t",position:{x:100,y:200},rotation:90,visible:true};
+ const base=newLight("lamp","Lamp",{kind:"fixed",x:125,y:230});
+ const follow=linkLight(base,[token],token,"follow");
+ assert.deepEqual(follow.anchor,{kind:"token",itemId:"t",dx:25,dy:30});
+ assert.equal(follow.direction,270);
+ const moved={...token,position:{x:300,y:500}};
+ assert.deepEqual(lightAnchorPosition(follow.anchor,moved),{x:325,y:530});
+ const remote=linkLight(follow,[moved],moved,"remote");
+ assert.deepEqual(remote.anchor,{kind:"fixed",x:325,y:530,linkedTokenId:"t"});
+ assert.equal(remote.direction,0);
+ assert.deepEqual(lightAnchorPosition(remote.anchor,token),{x:325,y:530});
+ const drag=moveLightBy(follow,{x:10,y:-20});
+ assert.deepEqual(lightAnchorPosition(drag.anchor,moved),{x:335,y:510});
+ const grid={dpi:100,rawScale:"5 ft"};
+ const frame=resolveLights({v:1,lights:[drag]},[moved],grid,[]);
+ assert.deepEqual(frame.sources[0].position,{x:335,y:510});
+ const emitters=planNativeEmitters({v:1,lights:[drag]},[moved],grid);
+ assert.deepEqual(emitters[0].position,frame.sources[0].position);
+ assert.equal(emitters[0].tokenId,undefined);
+ assert.deepEqual(parseLightRecord(encodeCompactLights({v:1,lights:[follow,remote].map((l,i)=>({...l,id:"l"+i}))})).lights.map(l=>l.anchor),[follow.anchor,remote.anchor]);
+ assert.equal(linkLight({...follow,vision:"owner"},[token],{...token,id:"other"},"remote").vision,undefined);
+ assert.equal(linkLight({...follow,vision:"owner"},[token],token,"remote").vision,"owner");
+ assert.deepEqual(linkLight(remote,[token],undefined,"detach").anchor,{kind:"fixed",x:325,y:530});
+});
+test("native light proxy movement is a delta and rejects stale or unhidden handles",()=>{
+ const l=newLight("lamp","Lamp",{kind:"fixed",x:100,y:100}),scene={v:1,lights:[l]};
+ const proxy={id:"proxy",type:"SHAPE",layer:"POINTER",visible:false,position:{x:140,y:160},metadata:{[LIGHT_CONTROL]:l.id,[LIGHT_CONTROL_BASE]:anchorSignature(l),[LIGHT_CONTROL_POS]:{x:120,y:130}}};
+ assert.deepEqual(controlMove(scene,proxy).anchor,{kind:"fixed",x:120,y:130});
+ assert.equal(controlMove({...scene,lights:[moveLightBy(l,{x:10,y:0})]},proxy),null);
+ assert.equal(controlMove(scene,{...proxy,visible:true}),null);
+ assert.equal(controlMove(scene,{...proxy,layer:"PROP"}),null);
+ assert.equal(controlMove(scene,{...proxy,position:{x:120,y:130}}),null);
 });

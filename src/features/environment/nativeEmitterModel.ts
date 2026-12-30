@@ -1,6 +1,6 @@
 import {nativeVisionEdges,NATIVE_VISION_RANGE_MAX} from "./nativeBeamEdges.ts";
 import {reconcileIndexed} from "./nativeReconcileIndex.ts";
-import {type LightScene,type LightPoint,type LightWall} from "./lightModel.ts";
+import {lightAnchorPosition,type LightScene,type LightPoint,type LightWall} from "./lightModel.ts";
 import {beamOffset,beamSpot,movingProjection} from "./lightBeamMotion.ts";
 import {safeSearchSpotRadius} from "./nativeBeamEdges.ts";
 import {emitterDistance,type ShapeEmitter} from "./lightCarrierGeometry.ts";
@@ -29,7 +29,7 @@ export function planNativeEmitters(state:LightScene,carriers:readonly EmitterCar
   const carrier=light.anchor.kind!=="fixed"?byId.get(light.anchor.itemId):undefined;
   if(light.anchor.kind!=="fixed"&&(!carrier||!carrier.visible))continue;
   if(light.anchor.kind==="shape"&&(!carrier?.emitter||emitterDistance(carrier.emitter,{x:0,y:0},0)>.001))continue;
-  const position=light.anchor.kind==="fixed"?{x:light.anchor.x,y:light.anchor.y}:carrier?.position;
+  const position=lightAnchorPosition(light.anchor,carrier);
   const outer=unitToPixels(light.outer,light.unit,grid),bright=unitToPixels(light.bright,light.unit,grid);
   if(!position||![position.x,position.y,carrier?.rotation??0].every(Number.isFinite)||outer===undefined||bright===undefined||!Number.isFinite(outer)||!Number.isFinite(bright)||outer<=0||bright<0)continue;
   const moving=movingProjection(light.projection),motion=options.motion??{seconds:0,frozen:true};
@@ -45,7 +45,7 @@ export function planNativeEmitters(state:LightScene,carriers:readonly EmitterCar
    // source is outside, do not reveal an unverified clipped region.
    if(zone){if(!containsZone(zone,pos))return null;r=Math.min(r,...zoneOperations(zone).map(op=>shapeBoundaryClearance(op.shape,pos)));}
    if(!(r>.1))return null;
-   const tokenId=light.anchor.kind==="token"&&!sample&&!moving&&!zone?carrier?.id:undefined;
+   const tokenId=light.anchor.kind==="token"&&!light.anchor.dx&&!light.anchor.dy&&!sample&&!moving&&!zone?carrier?.id:undefined;
    const id=sample?JSON.stringify([light.id,sample]):light.id;
    const data={id,tokenId,position:pos,rotation:rot,angle:a,radius:r,bright:Math.min(b,r),zIndex,...nativeVisionEdges(a),...(sample?{sourceId:light.id,sampled:true as const}:{}),...(zone?{clipped:true as const}:{})};
    const signature=JSON.stringify([id,tokenId??null,tokenId?null:pos,tokenId?light.direction:rot,a,r,data.bright,zIndex,data.innerAngle,data.falloff]);

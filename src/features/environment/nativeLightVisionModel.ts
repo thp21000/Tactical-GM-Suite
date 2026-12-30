@@ -2,7 +2,7 @@ import {nativeVisionEdges} from "./nativeBeamEdges.ts";
 import {movingProjection} from "./lightBeamMotion.ts";
 import {planMovingLightVision,MAX_MOVING_VISION_LIGHTS} from "./nativeMovingLightVision.ts";
 import {planExtendedLightVision} from "./nativeExtendedLightVision.ts";
-import {extendedLightVision,lightVisionEligible,type LightScene,type LightWall} from "./lightModel.ts";
+import {extendedLightVision,lightVisionEligible,lightAnchorPosition,linkedLightToken,type LightSource,type LightScene,type LightWall} from "./lightModel.ts";
 import type {LightLevel} from "./environmentModel.ts";
 import {planNativeEmitters,type EmitterCarrier,type NativeEmitterPlan} from "./nativeEmitterModel.ts";
 import {sightDistance,type SightLimit} from "./perceptionWeatherModel.ts";
@@ -19,7 +19,7 @@ export function planLightVision(scene:LightScene,grid:RangeGridInfo,gm:boolean,a
  const visible=carriers.filter(c=>c.visible&&!c.hidden),byId=new Map(visible.map(c=>[c.id,c]));
  const selected=scene.lights.filter(l=>{
   if(!lightVisionEligible(l)||!l.vision)return false;
-  const carrier=l.anchor.kind==="token"?byId.get(l.anchor.itemId):undefined;
+  const token=linkedLightToken(l.anchor),carrier=token?byId.get(token):undefined;
   if(l.anchor.kind==="token"&&!carrier)return false;
   return gm||l.vision==="all"||l.vision==="owner"&&!!viewerId&&carrier?.playerId===viewerId;
  });
@@ -33,13 +33,14 @@ export function planLightVision(scene:LightScene,grid:RangeGridInfo,gm:boolean,a
   return [{tokenId:p.tokenId??"light:"+p.id,position:p.position,rotation:p.rotation,radius,angle:p.angle,...edges,zIndex:p.zIndex,lightType:"PRIMARY" as const,render:"color" as const,...(p.tokenId?{}:{fixed:true as const}),signature}];
  });
  const result=[...standard];
+ const world=(l:LightSource):LightSource=>{const carrier=l.anchor.kind==="token"?byId.get(l.anchor.itemId):undefined;const position=lightAnchorPosition(l.anchor,carrier);return position?{...l,anchor:{kind:"fixed",...position},direction:((l.direction+(carrier?.rotation??0))%360+360)%360,vision:l.vision==="owner"?"gm":l.vision}:l;};
  for(const source of selected.filter(extendedLightVision)){
   if(result.length>=budget)break;
-  result.push(...planExtendedLightVision(source,grid,walls,budget-result.length,sightDistance(limit,grid.dpi)??Infinity));
+  result.push(...planExtendedLightVision(world(source),grid,walls,budget-result.length,sightDistance(limit,grid.dpi)??Infinity));
  }
  if(motion)for(const source of selected.filter(l=>movingProjection(l.projection)).slice(0,MAX_MOVING_VISION_LIGHTS)){
   if(result.length>=budget)break;
-  result.push(...planMovingLightVision(source,grid,walls,budget-result.length,motion.seconds,motion.frozen,sightDistance(limit,grid.dpi)??Infinity));
+  result.push(...planMovingLightVision(world(source),grid,walls,budget-result.length,motion.seconds,motion.frozen,sightDistance(limit,grid.dpi)??Infinity));
  }
  return result;
 }
