@@ -5,7 +5,7 @@ import {LOCAL_LIGHT_ADAPTIVE,readAdaptiveLightBudget,createAdaptiveLightBudget} 
 import {createLightSwitchTransitions,applyLightSwitchLevels} from "./lightSwitchTransitionModel";
 import {adaptLightDetail,zoomDetailBand,type ZoomDetailBand} from "./lightZoomDetailModel";
 import {LOCAL_LIGHT_FX_SAFE_MODE,readLightFxSafeMode,withoutLightFx,renderLightWithFallback,type LightFxFallback} from "./lightRenderRecovery";
-import {LIGHT_RENDER_STATUS,lightRenderStatus,solarVisualStatus,type LightRenderStatus} from "./lightRenderStatus";
+import {LIGHT_RENDER_STATUS,lightRenderStatus,solarVisualStatus,hasLightEmissionPass,type LightRenderStatus} from "./lightRenderStatus";
 import {solarRenderFingerprint} from "./solarRenderVerification";
 import {readLightPreview,subscribeLightPreview,clearRoomLightPreview} from "./lightPreview";
 import {isLightDaytime,scheduledLights,lightOperatingState} from "./lightDayPolicy";
@@ -206,7 +206,7 @@ export function setupEnvironmentSolarBackground(){
     const adaptRequested=enabled&&active.vision&&animate&&!fxFallback&&(!bounded||compositor==="advanced"||compositor==="particles")&&adaptive&&operating.some(l=>activeLightEffects(l).length>0);
     // Average only completed SDK reconciliation calls, not transition waits.
     const adjusted=adaptRequested&&updateSamples>0&&adaptiveBudget.observe(updateTime/updateSamples,performance.now());
-    const lightPresent=observed.some(i=>isEffect(i)&&i.uniforms.some(u=>u.name==="lp0"));
+    const lightPresent=hasLightEmissionPass(observed.filter(isEffect));
     const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision&&bounded!==null,lightPresent,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:lightPresent&&(!bounded||compositor==="advanced"||compositor==="particles")?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{}),...(adaptRequested?{requestedQuality:quality,effectiveQuality:lightQuality,updateMs:adaptiveBudget.measurement()}:{})};
     publishVisual({...diagnostic,solar:solarVisualStatus(compositor,grade,enabled&&active.environment&&bounded!==null,!!bounded?.map,observed.filter(isEffect))});
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}

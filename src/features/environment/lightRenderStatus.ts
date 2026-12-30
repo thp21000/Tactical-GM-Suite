@@ -22,3 +22,9 @@ export function solarVisualStatus(mode:SolarCompositor,grade:SolarGrade|null,ena
  const opacity=typeof raw==="number"&&Number.isFinite(raw)&&raw>=0&&raw<=1?raw:null;
  return {mode,phase:grade?.phase??null,brightness:grade?.brightness??null,opacity,reason:!enabled?"disabled":mode!=="ambient"&&mode!=="advanced"?"diagnosticMode":!grade?"noGrade":!hasMap?"noMap":opacity!==null?"applied":nativeAmbientColor(grade).alpha===0?"daylight":"missing"};
 }
+
+// Both ambient relief and emission use lp0. Only emission proves that a
+// separate light pass exists; combined non-native shaders also count.
+export function hasLightEmissionPass(items:readonly {uniforms?:unknown}[]){
+ return items.some(item=>Array.isArray(item.uniforms)&&item.uniforms.some(u=>u?.name==="lp0")&&!item.uniforms.some(u=>u?.name==="skyAlpha"));
+}

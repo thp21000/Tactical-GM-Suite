@@ -4649,7 +4649,8 @@ test("protected glow is colored, premultiplied and never samples scene pixels",(
  const frame=resolveLights({v:1,lights:[newLight("a","Torch",{kind:"fixed",x:0,y:0})]},[],{dpi:100,rawScale:"5 ft"},[]);
  const shader=protectedLightingShader(emptyZones(),frame.sources);
  assert.match(shader,/emission0=clamp\(lc0\.rgb\*e0/);
- assert.match(shader,/brightness\+\(1\.0-brightness\)\*peak/);
+ assert.match(shader,/brightness\+\(1\.0-brightness\)\*max\(peak,smoothstep\(0\.0,0\.75,coverage\)\)/);
+ assert.match(shader,/float v0=reliefLight0\(coord\)/);
  assert.match(shader,/half3\(glow\)/);
  assert.doesNotMatch(shader,/scene\.eval|uniform shader/);
 });
@@ -6596,4 +6597,14 @@ test("ambient relief remains stable through flicker, independently of graphic em
  assert.match(dual.functions,/float reliefLight0/);
  assert.match(dual.apply,/reliefLight0\(coord\)/);
  assert.match(protectedLightingShader(emptyZones(),lights),/max\(peak,smoothstep\(0\.0,0\.75,coverage\)\)/);
+});
+
+import {hasLightEmissionPass} from "../src/features/environment/lightRenderStatus.ts";
+test("light status distinguishes actual emission from the ambient relief mask",()=>{
+ const ambient={uniforms:[{name:"skyAlpha",value:0.6},{name:"lp0",value:{x:10,y:20,z:30}}]};
+ const emission={uniforms:[{name:"lp0",value:{x:10,y:20,z:30}}]};
+ assert.equal(hasLightEmissionPass([ambient]),false);
+ assert.equal(hasLightEmissionPass([ambient,emission]),true);
+ assert.equal(hasLightEmissionPass([{uniforms:[]}]),false);
+ assert.equal(hasLightEmissionPass([{uniforms:null}]),false);
 });
