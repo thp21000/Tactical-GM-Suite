@@ -3,7 +3,7 @@ import type {RenderCounter} from "./renderTelemetryModel";
 import {movingProjection} from "./lightBeamMotion";
 import {movingVisionTag,movingVisionClock,MOVING_VISION_INTERVAL} from "./nativeMovingLightVision";
 import {reducedMotion,watchMotion} from "./environmentLocalSafety";
-import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget} from "./nativeLightVisionModel";
+import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget,nativeMotionLights} from "./nativeLightVisionModel";
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeFogAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
@@ -71,8 +71,9 @@ export function setupNativePlayerVisionBackground(){
     // The same observer geometry at noon, dusk and night in default automatic mode.
     // Solar rendering and artificial light relief are handled independently.
     const ambient=nativeFogAmbient(meta),magicalDarkness=nativeSceneMagic(meta,ambient);
-    const lightState=scheduledLights(parseLights(meta[LIGHT_SCENE_KEY]),isLightDaytime(meta));trackedLights=lightState;
+    const lightState=scheduledLights(parseLights(meta[LIGHT_SCENE_KEY]),isLightDaytime(meta));
     const zones=ruleZones(parseZones(meta[ZONE_SCENE_KEY])),zoned=zones.zones.length>0;
+    trackedLights=nativeMotionLights(lightState,ambient,zoned);
     // Auto-following map geometry can lag the actual map transform. Do not
     // reveal from an unverified moving mask.
     const unsupportedZone=zones.zones.some(z=>z.mapAnchor?.auto);

@@ -10,8 +10,10 @@ import {readPreferences} from "../../core/storage/preferences";
 import {translate} from "../../i18n/translate";
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 export function createNativeLightControls(enabled:()=>boolean,notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void){
- let epoch=0,sceneSeen="",itemSeen="",registered="",menus=Promise.resolve(),tracked=emptyLights(),consumed="";
- const settle=createControlSettle((work,delay)=>{const timer=setTimeout(work,delay);return ()=>clearTimeout(timer);},()=>queue.schedule());
+ let epoch=0,sceneSeen="",itemSeen="",registered="",menus=Promise.resolve(),tracked=emptyLights(),consumed="",carrierSeen="";
+ const schedule=(work:()=>void,delay:number)=>{const timer=setTimeout(work,delay);return ()=>clearTimeout(timer);};
+ const settle=createControlSettle(schedule,()=>queue.schedule());
+ const carrierSettle=createControlSettle(schedule,()=>queue.schedule(),250);
  const scope=()=>{const e=epoch,room=OBR.room.id;return ()=>e===epoch&&room===OBR.room.id;};
  const queue=createRenderQueue(async valid=>{
   const guard=scope(),current=()=>guard()&&valid();
@@ -22,15 +24,16 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
   if(!state)return;
   tracked=state;
   const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies);
-  if(enabled())settle.update(gesture);
-  if(enabled()&&settle.pending(gesture))return; // Preserve the actual handle during the native drag.
+  const carrierKey=controlCarrierKey(state,items);
+  if(enabled()){settle.update(gesture);carrierSettle.update(carrierKey);}
+  if(enabled()&&(settle.pending(gesture)||carrierSettle.pending(carrierKey)))return; // Preserve the actual handle during the native drag.
   if(enabled()&&settle.ready(gesture)&&gesture!==consumed){
    // Only accept drags from unchanged source anchors. Metadata writes are
    // serialized; a newer edit never gets replaced by a stale proxy.
    const moves=new Map<string,ReturnType<typeof controlMove>>();
    for(const proxy of proxies){const next=controlMove(state,proxy);if(next&&!moves.has(next.id))moves.set(next.id,next);}
    if(moves.size){
-    const dragCurrent=()=>current()&&enabled()&&settle.ready(gesture);
+    const dragCurrent=()=>current()&&enabled()&&settle.ready(gesture)&&!carrierSettle.pending(carrierKey);
     const applyMove=(old:NonNullable<typeof state>)=>{
      const fresh=new Map<string,NonNullable<ReturnType<typeof controlMove>>>();
      for(const proxy of proxies){const next=controlMove(old,proxy);if(next&&!fresh.has(next.id))fresh.set(next.id,next);}
@@ -55,7 +58,7 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
    if(Math.hypot(item.position.x-plan.position.x,item.position.y-plan.position.y)>=.25||item.metadata[LIGHT_CONTROL_BASE]!==anchorSignature(l)||!same(item.metadata[LIGHT_CONTROL_POS],plan.position)||item.metadata[LIGHT_CONTROL_ON]!==l.enabled||item.visible||item.locked||item.disableHit||item.name!==l.name||item.attachedTo||!isShape(item)||item.width!==plan.radius*2||item.height!==plan.radius*2||item.scale.x!==1||item.scale.y!==1||item.rotation!==0)updates.set(item.id,plan);
   }
   if(remove.length)await OBR.scene.items.deleteItems(remove);
-  if(!current())return;
+  if(!current()||enabled()&&(settle.pending(gesture)||carrierSettle.pending(carrierKey)))return;
   if(updates.size)await OBR.scene.items.updateItems([...updates.keys()],drafts=>{
    for(const i of drafts){const p=updates.get(i.id);if(!p||!isShape(i)||!lightControlOwned(i)||!current())continue;const snapshot=proxies.find(x=>x.id===i.id);if(!snapshot||!same(i.position,snapshot.position)||i.metadata[LIGHT_CONTROL_BASE]!==snapshot.metadata[LIGHT_CONTROL_BASE])continue;const l=sources.get(p.id)!;i.position=p.position;i.name=l.name;i.visible=false;i.locked=false;i.disableHit=false;i.width=p.radius*2;i.height=p.radius*2;i.scale={x:1,y:1};i.rotation=0;if(i.attachedTo)delete i.attachedTo;i.metadata[LIGHT_CONTROL_BASE]=anchorSignature(l);i.metadata[LIGHT_CONTROL_POS]=p.position;i.metadata[LIGHT_CONTROL_ON]=l.enabled;}
   });
@@ -83,15 +86,17 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
    registered=wanted;
   }).catch(console.warn);
  };
- const refresh=(hard=false)=>{if(!enabled()){settle.clear();consumed="";}queue.schedule(hard);refreshMenus();};
- subscribeSceneReady(()=>{epoch++;sceneSeen=itemSeen=consumed="";tracked=emptyLights();settle.clear();queue.invalidate();refresh(true);});
+ const refresh=(hard=false)=>{if(!enabled()){settle.clear();carrierSettle.clear();consumed="";}queue.schedule(hard);refreshMenus();};
+ subscribeSceneReady(()=>{epoch++;sceneSeen=itemSeen=consumed=carrierSeen="";tracked=emptyLights();settle.clear();carrierSettle.clear();queue.invalidate();refresh(true);});
  subscribeSceneMetadata(meta=>{const key=JSON.stringify(meta[LIGHT_SCENE_KEY]);if(key!==sceneSeen){sceneSeen=key;tracked=meta[LIGHT_SCENE_KEY]==null?emptyLights():parseLightRecord(meta[LIGHT_SCENE_KEY])??tracked;queue.schedule();}});
  subscribeSceneItems(items=>{
   if(!enabled())return;
   const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies);settle.update(gesture);
   if(gesture==="[]")consumed="";
-  const key=JSON.stringify([controlCarrierKey(tracked,items),proxies.map(i=>[i.id,i.position,i.visible,i.locked,i.disableHit,i.metadata])]);
-  if(key!==itemSeen){itemSeen=key;queue.schedule();}
+  const carrier=controlCarrierKey(tracked,items);
+  if(carrier!==carrierSeen){carrierSeen=carrier;carrierSettle.update(carrier);if(carrier==="[]")queue.schedule();}
+  const key=JSON.stringify(proxies.map(i=>[i.id,i.position,i.visible,i.locked,i.disableHit,i.metadata]));
+  if(key!==itemSeen){itemSeen=key;if(!settle.pending(gesture)&&!carrierSettle.pending(carrier))queue.schedule();}
  });
  // Parent tool already refreshes on role/module changes; selection events
  // are not a reason to run the scene writer again.

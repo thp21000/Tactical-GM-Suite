@@ -1,3 +1,4 @@
+import {LOCAL_NATIVE_LIGHT_CONTROLS,readNativeLightControls} from "./lightNativeControlModel";
 import {createNativeLightControls} from "./lightNativeControl";
 import {createLightSwitchMap} from "./lightSwitchMap";
 import {createLightHandleTool} from "./lightHandleTool";
@@ -22,7 +23,7 @@ export function setupEnvironmentLightTool(){
   const tr=(key:string)=>translate(readPreferences().language,"environment.lights."+key);
   const notify=(key:string,variant:"INFO"|"ERROR"|"SUCCESS"="INFO")=>void OBR.notification.show(tr(key),variant).catch(()=>undefined);
   const enqueue=(work:()=>Promise<void>)=>{queue=queue.catch(()=>undefined).then(work).catch(error=>console.warn("[TGM lights tool]",error));};
-  const switches=createLightSwitchMap(enabled,notify),nativeControls=createNativeLightControls(enabled,notify);
+  const switches=createLightSwitchMap(enabled,notify),nativeControls=createNativeLightControls(()=>enabled()&&readNativeLightControls(),notify);
   const handles=createLightHandleTool({tool:TOOL,valid:enabled,scope:()=>{const scene=epoch,room=OBR.room.id;return ()=>enabled()&&scene===epoch&&room===OBR.room.id;},cleanupScope:()=>{const scene=epoch,room=OBR.room.id;return ()=>scene===epoch&&room===OBR.room.id;},notify});
   const remove=async()=>{clearPlacementPreset(OBR.room.id);await handles.remove();await OBR.tool.removeMode(MODE).catch(()=>undefined);await OBR.tool.removeMode(SWITCH).catch(()=>undefined);await OBR.tool.remove(TOOL).catch(()=>undefined);};
   const refresh=()=>{
@@ -57,7 +58,7 @@ export function setupEnvironmentLightTool(){
   subscribeSceneReady(()=>{epoch++;clearPlacementPreset(OBR.room.id);handles.stop();});
   subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;handles.stop();switches.refresh(true);nativeControls.refresh(true);refresh();}});
   void OBR.player.getRole().then(next=>{if(role===undefined){role=next;switches.refresh(true);nativeControls.refresh(true);refresh();}}).catch(console.warn);
-  window.addEventListener("storage",event=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES){switches.refresh(true);nativeControls.refresh(true);refresh();}});
+  window.addEventListener("storage",event=>{if(event.key===LOCAL_NATIVE_LIGHT_CONTROLS){nativeControls.refresh(true);return;}if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES){switches.refresh(true);nativeControls.refresh(true);refresh();}});
   refresh();
  });
 }

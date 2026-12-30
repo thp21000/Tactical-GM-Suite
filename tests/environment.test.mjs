@@ -6822,3 +6822,36 @@ test("bounded solar movement can reuse the existing effect without relaxing read
  assert.equal(reusableSolarBounds({...effect,metadata:{}},pass,true),false);
  assert.equal(reusableSolarBounds({...effect,rotation:90},pass,true),false);
 });
+
+
+import {planWallUniforms,wallSlots,wallUniformValues,WALL_UNIFORM_BUDGET} from "../src/features/environment/lightWallUniforms.ts";
+import {nativeMotionLights} from "../src/features/environment/nativeLightVisionModel.ts";
+import {nativeLightControlsEnabled} from "../src/features/environment/lightNativeControlModel.ts";
+test("bounded wall uniforms reuse shader geometry without dropping or inventing blockers",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},l=newLight("lamp","Lamp",{kind:"fixed",x:0,y:0});
+ const source=resolveLights({v:1,lights:[l]},[],grid,[]).sources[0];
+ const wall=(x,oneSided=false)=>({a:{x,y:-100},b:{x,y:100},oneSided});
+ const [a]=planWallUniforms([{...source,walls:true,segments:[wall(25),wall(50,true)]}]);
+ const [b]=planWallUniforms([{...source,walls:true,segments:[wall(70)]}]);
+ assert.equal(wallSlots(a),8);assert.equal(wallSlots(b),8);
+ assert.equal(lightGeometryKey([a]),lightGeometryKey([b]));
+ assert.equal(compatibleLightShader([a],true),compatibleLightShader([b],true));
+ assert.equal(nativeAmbientShader([a]),nativeAmbientShader([b]));
+ assert.notDeepEqual(wallUniformValues(a,0),wallUniformValues(b,0));
+ assert.deepEqual(wallUniformValues(a,0).slice(0,4).map(u=>u.value),[{x:25,y:-100,z:1},{x:25,y:100,z:0},{x:50,y:-100,z:1},{x:50,y:100,z:1}]);
+ assert.deepEqual(wallUniformValues(b,0)[2].value,{x:0,y:0,z:0});
+ const dense={...source,walls:true,segments:Array.from({length:96},(_,i)=>wall(i))};
+ const [fallback]=planWallUniforms([dense]);
+ assert.equal(wallSlots(fallback),0);assert.equal(fallback.segments.length,96);
+ const many=planWallUniforms(Array.from({length:16},(_,i)=>({...a,id:String(i),wallUniformSlots:undefined})));
+ assert.ok(many.reduce((n,l)=>n+wallSlots(l),0)<=WALL_UNIFORM_BUDGET);
+ assert.ok(many.every(l=>l.segments.length===2));
+});
+test("stable ambient fog does not replan ordinary moving lights; strict and direct sources still do",()=>{
+ const ordinary=newLight("a","Lamp",{kind:"token",itemId:"t"}),direct={...ordinary,id:"b",vision:"all"},scene={v:1,lights:[ordinary,direct]};
+ assert.deepEqual(nativeMotionLights(scene,"bright",false).lights,[direct]);
+ assert.deepEqual(nativeMotionLights(scene,"dim",false),scene);
+ assert.deepEqual(nativeMotionLights(scene,"dark",false),scene);
+ assert.deepEqual(nativeMotionLights(scene,"bright",true),scene);
+ assert.equal(nativeLightControlsEnabled(null),true);assert.equal(nativeLightControlsEnabled("0"),false);
+});

@@ -253,3 +253,28 @@ const outsideOffset=(255*256+255)*4;
 assert.deepEqual([...withParticles.slice(outsideOffset,outsideOffset+4)],[80,80,80,255]);
 samplePaint.delete();sampleSurface.dispose();
 console.log("SkSL raster OK: actual active native particles");
+
+
+// Actual bounded rendering with dynamic wall coordinates must agree with the
+// existing literal wall shader, including inactive padded slots.
+import {planWallUniforms} from "../src/features/environment/lightWallUniforms.ts";
+const movingUniformWallLights=withoutLightFx(resolve([{...base,anchor:{kind:"fixed",x:32,y:32},walls:true,animation:"steady",bright:1,outer:2}], [{a:{x:70,y:-200},b:{x:70,y:300},oneSided:false}]));
+const uniformWallLights=planWallUniforms(movingUniformWallLights);
+assert.ok(uniformWallLights[0].wallUniformSlots);
+for(const source of [compatibleLightShader(uniformWallLights,true),nativeAmbientShader(uniformWallLights)]){
+ const effect=ck.RuntimeEffect.Make(source);assert.ok(effect,"uniform wall shader");effect.delete();
+}
+// Independent raster harness: compare literal and dynamic wall versions on
+// identical pixels, including both sides of the actual wall.
+function wallPixel(lights,x,y){
+ const effect=ck.RuntimeEffect.Make(compatibleLightShader(lights));assert.ok(effect);
+ const entries=new Map(lightUniformValues(lights).map(u=>[u.name,u.value]));entries.set("solarOrigin",{x:0,y:0});entries.set("time",0);
+ const flat=[];for(let i=0;i<effect.getUniformCount();i++){const name=effect.getUniformName(i),v=entries.get(name);assert.notEqual(v,undefined,name);flat.push(...(typeof v==="number"?[v]:v.z!==undefined?[v.x,v.y,v.z]:[v.x,v.y]));}
+ assert.equal(flat.length,effect.getUniformFloatCount());
+ const shader=effect.makeShader(flat),surface=ck.MakeSurface(256,256),paint=new ck.Paint(),canvas=surface.getCanvas();assert.ok(shader&&surface);
+ paint.setShader(shader);canvas.clear(ck.Color(80,80,80,1));canvas.drawRect(ck.LTRBRect(0,0,256,256),paint);surface.flush();
+ const px=[...canvas.readPixels(x,y,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB})];
+ paint.setShader(null);paint.delete();shader.delete();surface.dispose();effect.delete();return px;
+}
+for(const [x,y] of [[32,32],[50,32],[90,32],[140,32]])assert.deepEqual(wallPixel(uniformWallLights,x,y),wallPixel(movingUniformWallLights,x,y));
+console.log("SkSL raster OK: uniform wall coordinates preserve shadows");

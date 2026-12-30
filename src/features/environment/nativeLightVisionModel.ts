@@ -82,3 +82,10 @@ export function daylightSecondaryEmitters(emitters:readonly NativeEmitterPlan[],
 export function daylightTokenBudget(budget:number,directCount:number,ambient:LightLevel|null,zoned:boolean){
  return ambient!==null&&!zoned?Math.max(1,budget-Math.min(8,Math.max(0,directCount),Math.max(0,budget-1))):budget;
 }
+
+// In uniform bright fog planning (including stable automatic day/night),
+// ordinary lamps are purely graphical as far as the native fog is concerned.
+// Only explicit direct sources need a native motion-dependent replan.
+export function nativeMotionLights(scene:LightScene,ambient:LightLevel|null,zoned:boolean):LightScene{
+ return ambient==="bright"&&!zoned?{...scene,lights:scene.lights.filter(l=>!!l.vision)}:scene;
+}

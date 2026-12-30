@@ -52,3 +52,8 @@ export function createControlSettle(schedule:(work:()=>void,delay:number)=>()=>v
   if(next!=="[]")cancel=schedule(()=>{cancel=undefined;settled=key;onSettled();},delay);
  },ready(next:string){return next!=="[]"&&next===settled;},pending(next:string){return next!=="[]"&&next===key&&next!==settled;},clear(){cancel?.();cancel=undefined;key=settled="[]";}};
 }
+
+export const LOCAL_NATIVE_LIGHT_CONTROLS="fr.quentin.tactical-gm-suite/environment/nativeLightControls";
+export const nativeLightControlsEnabled=(raw:string|null)=>raw!=="0";
+export function readNativeLightControls(){try{return nativeLightControlsEnabled(localStorage.getItem(LOCAL_NATIVE_LIGHT_CONTROLS));}catch{return true;}}
+export function writeNativeLightControls(enabled:boolean){try{localStorage.setItem(LOCAL_NATIVE_LIGHT_CONTROLS,enabled?"1":"0");return readNativeLightControls()===enabled;}catch{return false;}}

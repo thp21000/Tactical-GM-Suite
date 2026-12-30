@@ -10,10 +10,9 @@ import {lightAnimationCode} from "./lightAnimationPresets.ts";
 import {LIGHT_FALLOFF_SHADER,FLAME_FIELD_SHADER,WALL_PENUMBRA_SHADER,lightPhase} from "./lightVisualModel.ts";
 import {maskFunction,polygonFunction} from "./vendor/tempest/render/mask.ts";
 import {zoneStrokes} from "./zoneModel.ts";
-import type {ResolvedLight,LightWall} from "./lightModel.ts";
-const f=(n:number)=>{const s=(Math.round(n*10)/10).toString();return s.includes(".")?s:s+".0";};
-const vec=(p:{x:number;y:number})=>"vec2("+f(p.x)+","+f(p.y)+")";
-const wallTest=(w:LightWall)=>{const args=vec(w.a)+", "+vec(w.b)+", "+(w.oneSided?"1.0":"0.0");return "  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0)shadow=min(shadow,wallPenumbra(origin,p,"+args+",outer,soft));";};
+import type {ResolvedLight} from "./lightModel.ts";
+import {wallSlots,wallUniformDeclarations,wallUniformValues,guardedWallCode} from "./lightWallUniforms.ts";
+const wallTest=(args:string)=>"  if (rayWall(origin, p, "+args+")) return 0.0;\n  if(soft>0.0)shadow=min(shadow,wallPenumbra(origin,p,"+args+",outer,soft));";
 export function lightShader(sources:ResolvedLight[],nativeFx=false,ambientRelief=false,dualRelief=false){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
  const kinds=sources.flatMap(l=>activeLightEffects(l).map(f=>LIGHT_FX_KINDS.indexOf(f.kind)));
@@ -21,7 +20,7 @@ export function lightShader(sources:ResolvedLight[],nativeFx=false,ambientRelief
  // vary the glow, but must not repeatedly reapply the night veil.
  const reliefRadius=ambientRelief?"1.0":dualRelief?"(relief?1.0:animated.y)":"animated.y";
  const reliefMotion=ambientRelief?"max(0.85,animated.x)":dualRelief?"(relief?max(0.85,animated.x):animated.x)":"animated.x";
- const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+"; uniform vec2 lo"+i+";"+(l.emitter?" uniform vec2 ls"+i+"; uniform float le"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(l.areaRadius!==undefined?" uniform float lar"+i+";":"")+(l.projection==="windowBeam"?" uniform vec3 lgA"+i+"; uniform vec3 lgB"+i+"; uniform vec3 lgC"+i+";":"")+(movingProjection(l.projection)?" uniform vec3 lbm"+i+";":"")+(l.projection==="searchBeam"?" uniform vec2 lbs"+i+";":"")+activeLightEffects(l).map((_,j)=>fxDeclarations(fxIndex(i,j))).join("")).join("\n");
+ const declarations="uniform float time;\n"+sources.map((l,i)=>"uniform vec3 lp"+i+"; uniform float lr"+i+"; uniform vec3 lc"+i+"; uniform float li"+i+"; uniform vec3 la"+i+"; uniform float lt"+i+"; uniform vec2 lm"+i+"; uniform vec3 lv"+i+"; uniform vec2 lo"+i+";"+(l.emitter?" uniform vec2 ls"+i+"; uniform float le"+i+";":"")+(l.lineHalfLength!==undefined?" uniform float ll"+i+";":"")+(l.areaRadius!==undefined?" uniform float lar"+i+";":"")+(l.projection==="windowBeam"?" uniform vec3 lgA"+i+"; uniform vec3 lgB"+i+"; uniform vec3 lgC"+i+";":"")+(movingProjection(l.projection)?" uniform vec3 lbm"+i+";":"")+(l.projection==="searchBeam"?" uniform vec2 lbs"+i+";":"")+wallUniformDeclarations(l,i)+activeLightEffects(l).map((_,j)=>fxDeclarations(fxIndex(i,j))).join("")).join("\n");
  const functions=`${LIGHT_SPATIAL_CULL_SHADER}${LIGHT_FALLOFF_SHADER}${FLAME_FIELD_SHADER}${sources.some(l=>l.areaRadius!==undefined||l.projection==="windowBeam")?AREA_LIGHT_SHADER:""}${sources.some(l=>movingProjection(l.projection))?BEAM_MOTION_SHADER:""}\nvec2 lineLightOrigin(vec2 center,vec2 axis,float halfLength,vec2 p){return center+axis*clamp(dot(p-center,axis),-halfLength,halfLength);}\nfloat cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
 bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  vec2 r=target-source; vec2 s=b-a; vec2 q=a-source;
@@ -31,7 +30,7 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  float t=cross2(q,s)/det; float u=cross2(q,r)/det;
  return t>0.00001 && t<=1.0 && u>=0.0 && u<=1.0;
 }
-${sources.some(l=>l.segments.length>0)?WALL_PENUMBRA_SHADER:""}
+${sources.some(l=>l.segments.length>0||wallSlots(l)>0)?WALL_PENUMBRA_SHADER:""}
 ${kinds.length?(nativeFx?NATIVE_LIGHT_FX_SHADER:fxWallShader(sources)+FX_COLLISION_SHADER+lightFxShaderForKinds(kinds)):""}
 `+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+`float ${dualRelief?"lightField":"light"}${i}(vec2 p${dualRelief?",bool relief":""}){
  vec2 origin=${lightOrigin(l,i,"p")}; vec2 delta=p-origin; float centerDistance=length(delta);
@@ -51,8 +50,8 @@ ${kinds.length?(nativeFx?NATIVE_LIGHT_FX_SHADER:fxWallShader(sources)+FX_COLLISI
  if(cone<=0.0&&spot<=0.0)return 0.0;`:"if(cone<=0.0)return 0.0;"}
  float soft=clamp(lv${i}.x,0.0,1.0);
  float shadow=1.0;
-${l.areaRadius!==undefined||l.projection==="windowBeam"||l.projection==="wall"&&l.lineHalfLength!==undefined?l.segments.map(w=>`if(rayWall(lp${i}.xy,p,${vec(w.a)},${vec(w.b)},${w.oneSided?"1.0":"0.0"}))return 0.0;`).join("\n"):""}
-${l.segments.map(wallTest).join("\n")}
+${l.areaRadius!==undefined||l.projection==="windowBeam"||l.projection==="wall"&&l.lineHalfLength!==undefined?guardedWallCode(l,i,args=>`if(rayWall(lp${i}.xy,p,${args}))return 0.0;`):""}
+${guardedWallCode(l,i,wallTest)}
  // Ambient relief uses the configured bright range, not the inverse-square
  // colored halo. Keep the same cone, wall mask, animated radii and zone clip.
  float coreRelief=(bright>0.0?1.0:0.40)*pow(max(0.0,1.0-smoothstep(bright,max(outer,bright+0.00001),d)),0.85)*(1.0-smoothstep(max(bright,outer*0.90),max(outer,bright+0.00001),d));
@@ -83,7 +82,7 @@ export function lightUniformValues(sources:ResolvedLight[]){
    {name:"lc"+i,value:{x:((rgb>>16)&255)/255,y:((rgb>>8)&255)/255,z:(rgb&255)/255}},{name:"li"+i,value:l.intensity/100},
    {name:"la"+i,value:{x:Math.sin(r),y:-Math.cos(r),z:l.shape==="cone"?Math.cos(l.coneAngle*Math.PI/360):-2}},{name:"lt"+i,value:lightAnimationCode(l.animation)},
    {name:"lm"+i,value:{x:(l.animationStrength??100)/100,y:l.animationSpeed??1}},{name:"lv"+i,value:{x:(l.shadowSoftness??45)/100,y:(l.diffusion??50)/100,z:lightPhase(l.id)}},{name:"lo"+i,value:{x:optics.halo/100,y:optics.textureRetention/100}},
-   ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}},{name:"le"+i,value:polygonCullExtent(l.emitter)}]:[]),...(l.lineHalfLength!==undefined?[{name:"ll"+i,value:l.lineHalfLength}]:[]),...(l.areaRadius!==undefined?[{name:"lar"+i,value:l.areaRadius}]:[]),...glassUniforms(l,i),...beamUniforms(l,i),...fxUniforms(l,i)];
+   ...(l.emitter?[{name:"ls"+i,value:{x:Math.cos((l.emitterRotation??0)*Math.PI/180),y:Math.sin((l.emitterRotation??0)*Math.PI/180)}},{name:"le"+i,value:polygonCullExtent(l.emitter)}]:[]),...(l.lineHalfLength!==undefined?[{name:"ll"+i,value:l.lineHalfLength}]:[]),...(l.areaRadius!==undefined?[{name:"lar"+i,value:l.areaRadius}]:[]),...glassUniforms(l,i),...beamUniforms(l,i),...wallUniformValues(l,i),...fxUniforms(l,i)];
  });
 }
 
@@ -105,7 +104,7 @@ export function lightCoverage(sources:readonly ResolvedLight[],field="light"){
 
 function fxWallShader(sources:readonly ResolvedLight[]){
  const slots=fxCollisionSlots(sources);
- return "bool fxWallBlocked(float slot,vec2 from,vec2 to){\n"+sources.map((l,i)=>slots[i]<0?"":`if(slot==${i}.0){${l.segments.map(w=>`if(rayWall(from,to,${vec(w.a)},${vec(w.b)},${w.oneSided?"1.0":"0.0"}))return true;`).join("\n")}return false;}`).join("\n")+"\nreturn false;\n}\n";
+ return "bool fxWallBlocked(float slot,vec2 from,vec2 to){\n"+sources.map((l,i)=>slots[i]<0?"":`if(slot==${i}.0){${guardedWallCode(l,i,args=>`if(rayWall(from,to,${args}))return true;`)}return false;}`).join("\n")+"\nreturn false;\n}\n";
 }
 
 // Use only existing dynamic geometry uniforms, plus polygon extent.
