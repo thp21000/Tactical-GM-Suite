@@ -1,7 +1,7 @@
 import {decodeCompactLights,encodeCompactLights,isCompactLightRecord,sameLightWire} from "./lightSceneCodec.ts";
 import {parseLightGroups,type LightGroup} from "./lightGroupModel.ts";
-import {areaProjection,validGlass,type GlassPalette} from "./lightAreaModel.ts";
-import {movingProjection,defaultBeamMotion,parseBeamMotion,type BeamMotion,type MovingProjection} from "./lightBeamMotion.ts";
+import {areaProjection,diskLightOrigin,validGlass,type GlassPalette} from "./lightAreaModel.ts";
+import {movingProjection,defaultBeamMotion,parseBeamMotion,beamOffset,beamSpot,lightMotionSeconds,type BeamMotion,type MovingProjection} from "./lightBeamMotion.ts";
 import {parseLightFxStack,type LightFx} from "./lightFxModel.ts";
 import {validVisionElevation} from "./architectureElevationModel.ts";
 import {emitterDistance,type ShapeEmitter} from "./lightCarrierGeometry.ts";
@@ -43,13 +43,13 @@ export function parseLight(x:unknown):LightSource|null{
  if(x.halo!==undefined&&!num(x.halo,0,100)||x.textureRetention!==undefined&&!num(x.textureRetention,0,100))return null;
  if(x.projection!==undefined&&!oneOf(x.projection,["wall","line","rotatingBeam","searchBeam","hearth","windowBeam"] as const))return null;
  if(x.projection==="wall"&&(x.shape!=="cone"||x.coneAngle!==180))return null;
- if(x.projection==="line"&&(x.shape!=="circle"||x.anchor.kind==="shape"||!num(x.length,.1,500)||x.decorative!==true))return null;
- if(areaProjection(x.projection)&&(x.anchor.kind==="shape"||x.projection!=="hearth"&&x.decorative!==true||!num(x.length,.1,500)||x.shape!==(x.projection==="hearth"?"circle":"cone")||x.projection==="windowBeam"&&x.coneAngle!==180))return null;
- if(x.projection==="wall"&&x.length!==undefined&&(x.anchor.kind==="shape"||!num(x.length,.1,500)||x.decorative!==true))return null;
+ if(x.projection==="line"&&(x.shape!=="circle"||x.anchor.kind==="shape"||!num(x.length,.1,500)))return null;
+ if(areaProjection(x.projection)&&(x.anchor.kind==="shape"||!num(x.length,.1,500)||x.shape!==(x.projection==="hearth"?"circle":"cone")||x.projection==="windowBeam"&&x.coneAngle!==180))return null;
+ if(x.projection==="wall"&&x.length!==undefined&&(x.anchor.kind==="shape"||!num(x.length,.1,500)))return null;
  if(x.projection!=="line"&&x.projection!=="wall"&&!areaProjection(x.projection)&&x.length!==undefined)return null;
  if(x.projection==="windowBeam"?!validGlass(x.glass):x.glass!==undefined)return null;
  const motion=movingProjection(x.projection)?parseBeamMotion(x.beamMotion,x.projection):undefined;
- if(movingProjection(x.projection)&&(x.shape!=="cone"||x.anchor.kind==="shape"||x.decorative!==true||!motion)||!movingProjection(x.projection)&&x.beamMotion!==undefined)return null;
+ if(movingProjection(x.projection)&&(x.shape!=="cone"||x.anchor.kind==="shape"||!motion)||!movingProjection(x.projection)&&x.beamMotion!==undefined)return null;
  if(x.graphicPreset!==undefined&&!text(x.graphicPreset,32))return null;
  if(x.vision!==undefined&&(!oneOf(x.vision,["gm","all","owner"] as const)||aVisionInvalid(x)))return null;
  const effects=parseLightFxStack(x.fx,x.fxExtra);if(!effects)return null;
@@ -71,13 +71,17 @@ export function normalizeLightScene(x:unknown):LightScene|null{
  const state={v:1 as const,lights:lights as LightSource[],...(groups.length?{groups}:{})};
  return state;
 }
+/** Compatibility with standard and compact records written before 0.8.28. */
+export function realLightScene(scene:LightScene):LightScene{
+ return {...scene,lights:scene.lights.map(l=>{if(!l.decorative)return l;const {decorative:_,...real}=l;return real;})};
+}
 export function parseLightRecord(raw:unknown):LightScene|null{
  if(isCompactLightRecord(raw)){
   const state=normalizeLightScene(decodeCompactLights(raw));
-  return state&&sameLightWire(raw,encodeCompactLights(state))?state:null;
+  return state&&sameLightWire(raw,encodeCompactLights(state))?realLightScene(state):null;
  }
  const state=normalizeLightScene(raw);
- return state&&new TextEncoder().encode(JSON.stringify(state)).length<=LIGHT_BYTES?state:null;
+ return state&&new TextEncoder().encode(JSON.stringify(state)).length<=LIGHT_BYTES?realLightScene(state):null;
 }
 export function parseLights(raw:unknown):LightScene{return parseLightRecord(raw)??emptyLights();}
 export const LIGHT_PRESETS={
@@ -230,7 +234,7 @@ export const LIGHT_VISUAL_PRESETS:Record<LightPreset,Pick<LightSource,"intensity
     "diffusion": 70
   }
 };
-export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{const next={...source,...LIGHT_PRESETS[preset],...LIGHT_VISUAL_PRESETS[preset],unit:"grid" as const};delete next.projection;delete next.length;delete next.beamMotion;delete next.glass;delete next.graphicPreset;delete next.vision;return next;}
+export function applyLightPreset(source:LightSource,preset:LightPreset):LightSource{const next={...source,...LIGHT_PRESETS[preset],...LIGHT_VISUAL_PRESETS[preset],unit:"grid" as const};delete next.projection;delete next.length;delete next.beamMotion;delete next.glass;delete next.graphicPreset;delete next.vision;delete next.decorative;return next;}
 export function newLight(id:string,name:string,anchor:LightAnchor):LightSource{
  return {id,name,anchor,enabled:true,unit:"grid",...LIGHT_PRESETS.torch,direction:0,...LIGHT_VISUAL_PRESETS.torch,walls:true};
 }
@@ -292,7 +296,7 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
  const sources:ResolvedLight[]=[];let skipped=0,skippedRules=0;
  for(const l of state.lights){
   if(!l.enabled||l.intensity===0)continue;
-  const skip=()=>{skipped++;if(!l.decorative)skippedRules++;};
+  const skip=()=>{skipped++;skippedRules++;};
   const clipZone=l.zoneId?zones?.zones.find(z=>z.id===l.zoneId&&z.enabled):undefined;
   if(l.zoneId&&!clipZone){skip();continue;}
   const carrier=l.anchor.kind!=="fixed"?byId.get(l.anchor.itemId):undefined;
@@ -311,18 +315,26 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
  }
  return {sources,skipped,...(skippedRules!==skipped?{skippedRules}:{})};
 }
-export function artificialLightAt(sources:ResolvedLight[],point:LightPoint):LightLevel{
+// Rule illumination is independent of permission to reveal fog from a light.
+// Use the actual emitter footprint and current beam direction; wall crossings
+// from the central source remain a conservative constraint for area emitters.
+export function artificialLightAt(sources:ResolvedLight[],point:LightPoint,motion={seconds:lightMotionSeconds(Date.now()),frozen:false}):LightLevel{
  let light:LightLevel="dark";
  for(const l of sources){
-  if(l.decorative||l.projection==="line"||movingProjection(l.projection)||l.projection==="windowBeam")continue;
-  if(l.clipZone&&!containsZone(l.clipZone,point))continue;
-  const d=sub(point,l.position),centerDistance=Math.hypot(d.x,d.y),distance=l.emitter?emitterDistance(l.emitter,d,l.emitterRotation??0):centerDistance;
-  if(distance>l.outer)continue;
-  if(l.shape==="cone"&&centerDistance>.00001){
-   const rad=l.direction*Math.PI/180;
-   if(dot(d,{x:Math.sin(rad),y:-Math.cos(rad)})/centerDistance<Math.cos(l.coneAngle*Math.PI/360))continue;
+  if(!l.enabled||l.intensity<=0||l.clipZone&&!containsZone(l.clipZone,point))continue;
+  const direction=l.direction+(l.beamMotion?beamOffset(l.beamMotion,motion.seconds,motion.frozen||!!l.motionFrozen):0);
+  const aperture=l.projection==="windowBeam"||l.projection==="wall";
+  const origin=l.areaRadius!==undefined?diskLightOrigin(l.position,l.areaRadius,point):l.lineHalfLength!==undefined?lineLightOrigin(l.position,direction+(aperture?90:0),l.lineHalfLength,point):l.position;
+  const d=sub(point,origin),centerDistance=Math.hypot(d.x,d.y),distance=l.emitter?emitterDistance(l.emitter,sub(point,l.position),l.emitterRotation??0):centerDistance;
+  const rad=direction*Math.PI/180,axis={x:Math.sin(rad),y:-Math.cos(rad)};
+  if(l.segments.some(w=>rayBlocked(l.position,point,w)||rayBlocked(origin,point,w)))continue;
+  let inCone=l.shape==="circle"||centerDistance<=.00001||dot(d,axis)/centerDistance>=Math.cos(l.coneAngle*Math.PI/360);
+  if(l.projection==="searchBeam"&&l.beamMotion){
+   const spot=beamSpot(l.outer,l.beamMotion),center={x:l.position.x+axis.x*spot.distance,y:l.position.y+axis.y*spot.distance};
+   if(Math.hypot(point.x-center.x,point.y-center.y)<=spot.radius){if(l.bright>0)return "bright";light="dim";continue;}
+   if(distance>spot.distance+spot.radius)inCone=false;
   }
-  if(l.segments.some(w=>rayBlocked(l.position,point,w)))continue;
+  if(!inCone||distance>l.outer)continue;
   if(l.bright>0&&distance<=l.bright)return "bright";
   light="dim";
  }
@@ -336,11 +348,11 @@ export function combineLight(ambient:LightLevel,artificial:LightLevel):LightLeve
 // Existing circular/conical emitters retain their settings. A linear light
 // cannot be represented faithfully by a native point fog light.
 export function setLightProjection(l:LightSource,kind:"circle"|"cone"|LightProjection):LightSource{
- const next={...l};delete next.projection;delete next.length;delete next.beamMotion;delete next.glass;delete next.graphicPreset;delete next.vision;
- if(areaProjection(kind)&&l.anchor.kind!=="shape")return {...next,projection:kind,shape:kind==="hearth"?"circle":"cone",coneAngle:kind==="windowBeam"?180:l.coneAngle,length:l.projection===kind&&l.length?l.length:Math.max(.1,Math.min(500,Math.round(l.outer*(kind==="hearth"?.25:.5)*10)/10)),decorative:true,animation:l.projection===kind?l.animation:kind==="hearth"?"campfireFlicker":"steady",...(kind==="windowBeam"?{glass:l.glass??"clear",day:true,color:l.projection===kind?l.color:"#ffffff"}:{})};
- if(kind==="line"&&l.anchor.kind!=="shape")return {...next,shape:"circle",projection:"line",length:l.length??Math.max(.1,Math.min(500,l.outer)),decorative:true};
- if(movingProjection(kind)&&l.anchor.kind!=="shape")return {...next,shape:"cone",projection:kind,coneAngle:l.projection===kind?l.coneAngle:kind==="rotatingBeam"?25:18,beamMotion:l.projection===kind&&l.beamMotion?l.beamMotion:defaultBeamMotion(kind),animation:l.projection===kind?l.animation:"steady",decorative:true};
- if(kind==="wall")return {...next,shape:"cone",coneAngle:180,projection:"wall",...(l.projection==="wall"&&l.length!==undefined?{length:l.length,decorative:true as const}:{})};
+ const next={...l};delete next.projection;delete next.length;delete next.beamMotion;delete next.glass;delete next.graphicPreset;delete next.vision;delete next.decorative;
+ if(areaProjection(kind)&&l.anchor.kind!=="shape")return {...next,projection:kind,shape:kind==="hearth"?"circle":"cone",coneAngle:kind==="windowBeam"?180:l.coneAngle,length:l.projection===kind&&l.length?l.length:Math.max(.1,Math.min(500,Math.round(l.outer*(kind==="hearth"?.25:.5)*10)/10)),animation:l.projection===kind?l.animation:kind==="hearth"?"campfireFlicker":"steady",...(kind==="windowBeam"?{glass:l.glass??"clear",day:true,color:l.projection===kind?l.color:"#ffffff"}:{})};
+ if(kind==="line"&&l.anchor.kind!=="shape")return {...next,shape:"circle",projection:"line",length:l.length??Math.max(.1,Math.min(500,l.outer))};
+ if(movingProjection(kind)&&l.anchor.kind!=="shape")return {...next,shape:"cone",projection:kind,coneAngle:l.projection===kind?l.coneAngle:kind==="rotatingBeam"?25:18,beamMotion:l.projection===kind&&l.beamMotion?l.beamMotion:defaultBeamMotion(kind),animation:l.projection===kind?l.animation:"steady"};
+ if(kind==="wall")return {...next,shape:"cone",coneAngle:180,projection:"wall",...(l.projection==="wall"&&l.length!==undefined?{length:l.length}:{})};
  return {...next,shape:kind==="cone"?"cone":"circle"};
 }
 export function lineLightOrigin(center:LightPoint,direction:number,halfLength:number,p:LightPoint):LightPoint{
@@ -355,12 +367,12 @@ export function extendedLightVision(l:{projection?:unknown;length?:unknown}){
 export function requiresVisualProjection(l:{projection?:unknown;length?:unknown}){return extendedLightVision(l)||movingProjection(l.projection);}
 // Hearth emission has a conservative central point-light rules approximation.
 // Keep the full extended graphical field and explicit direct-vision scope.
-export function requiresDecorativeLight(l:{projection?:unknown;length?:unknown}){return l.projection!=="hearth"&&requiresVisualProjection(l);}
+export function requiresDecorativeLight(_l:{projection?:unknown;length?:unknown}){return false;}
 
 function aVisionInvalid(x:Record<string,unknown>){
  if(!record(x.anchor)||x.walls!==true||x.zoneId!==undefined||x.vision==="owner"&&x.anchor.kind!=="token")return true;
- if(movingProjection(x.projection))return x.anchor.kind!=="fixed"||x.decorative!==true||!parseBeamMotion(x.beamMotion,x.projection);
- if(extendedLightVision(x))return x.anchor.kind!=="fixed"||x.projection!=="hearth"&&x.decorative!==true||!num(x.length,.1,500);
+ if(movingProjection(x.projection))return x.anchor.kind!=="fixed"||!parseBeamMotion(x.beamMotion,x.projection);
+ if(extendedLightVision(x))return x.anchor.kind!=="fixed"||!num(x.length,.1,500);
  return (x.anchor.kind!=="fixed"&&x.anchor.kind!=="token")||x.length!==undefined||x.projection!==undefined&&x.projection!=="wall";
 }
 export function lightVisionEligible(l:LightSource){return !aVisionInvalid(l);}

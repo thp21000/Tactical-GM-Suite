@@ -5,7 +5,7 @@ import {commitEnvironmentScene} from "./environmentSceneWrite";
 import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {nativeWallSegments} from "./fogCompatibilityService";
-import {LIGHT_SCENE_KEY,LIGHT_BYTES,MAX_LIGHTS,parseLights,parseLightRecord,normalizeLightScene,resolveLights,type LightScene} from "./lightModel";
+import {LIGHT_SCENE_KEY,LIGHT_BYTES,MAX_LIGHTS,parseLights,parseLightRecord,normalizeLightScene,realLightScene,resolveLights,type LightScene} from "./lightModel";
 import {isCompactLightRecord,lightWireRecord,sameLightWire} from "./lightSceneCodec";
 export async function writeLights(current:()=>boolean,change:(old:LightScene)=>LightScene|null,format?:"compact"|"standard"):Promise<LightScene|null>{
  if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return null;
@@ -15,7 +15,7 @@ export async function writeLights(current:()=>boolean,change:(old:LightScene)=>L
  const previous=new Map(old.lights.map(l=>[l.id,l.zoneId]));
  const next=change(old);if(!next)return null;
  if(next.lights.length>MAX_LIGHTS)throw Error("lightCountLimit");
- const value=normalizeLightScene(next);
+ const normalized=normalizeLightScene(next),value=normalized?realLightScene(normalized):null;
  if(!value||value.lights.length!==next.lights.length||(value.groups?.length??0)!==(next.groups?.length??0))throw Error("lightQuota");
  const wire=lightWireRecord(value,format?format==="compact":isCompactLightRecord(raw));
  if(jsonBytes(wire)>LIGHT_BYTES||!sameLightWire(parseLightRecord(wire),value))throw Error("lightQuota");

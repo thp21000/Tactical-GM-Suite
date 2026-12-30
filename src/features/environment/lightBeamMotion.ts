@@ -36,3 +36,6 @@ vec2 movingBeamAxis(vec2 axis,vec3 motion,float seconds){
  return vec2(axis.x*c-axis.y*s,axis.x*s+axis.y*c);
 }
 `;
+
+// Shared discrete world clock for moving rule illumination and native vision.
+export const lightMotionSeconds=(now:number)=>Math.floor((now-1767225600000)/200)*.2;

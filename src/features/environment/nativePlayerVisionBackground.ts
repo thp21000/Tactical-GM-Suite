@@ -3,7 +3,7 @@ import type {RenderCounter} from "./renderTelemetryModel";
 import {movingProjection} from "./lightBeamMotion";
 import {movingVisionTag,movingVisionClock,MOVING_VISION_INTERVAL} from "./nativeMovingLightVision";
 import {reducedMotion,watchMotion} from "./environmentLocalSafety";
-import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,nativeMechanicalLightConflict,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget} from "./nativeLightVisionModel";
+import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget} from "./nativeLightVisionModel";
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeSceneAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
@@ -26,7 +26,9 @@ import {VISION_AMBIENT_KEY,parseVision,visionProfileKey,hasActiveVision} from ".
 import {effectiveEnvironment,CONTEXT_ACTIVE_KEY,CONTEXT_CONFIG_KEY} from "./contextAmbienceModel";
 import {ZONE_SCENE_KEY,parseZones} from "./zoneModel";
 import {isLightDaytime,scheduledLights} from "./lightDayPolicy";
-import {LIGHT_SCENE_KEY,parseLights,extendedLightVision} from "./lightModel";
+import {shapeEmitter} from "./lightCarrierGeometry";
+import {lightingItemSignature} from "./lightResolutionFingerprint";
+import {LIGHT_SCENE_KEY,parseLights,emptyLights,extendedLightVision} from "./lightModel";
 import {nativePlayerGate,planPlayerSources,gmVisionObservers,gmVisionPlans,nativeVisionMotionNeedsReplan,nativeObserverBudget,reconcilePlayerLights,reconcileMovingPlayerLights,reusableFixedPatch,type NativePlayerState} from "./nativePlayerVisionModel";
 import {nativePlayerOwned,nativeGreyOwned,nativePlayerVisualOwned,nativePlayerLightOwned,NATIVE_EMITTER_OWNER,NATIVE_GREY_OWNER,NATIVE_PLAYER_OWNER,NATIVE_PLAYER_STATUS,withNativeGeometry} from "./nativePlayerOwnership";
 import {providerFingerprint,providerItemFingerprint} from "./visionProviderModel";
@@ -39,6 +41,7 @@ export function setupNativePlayerVisionBackground(){
  OBR.onReady(()=>{
   let beamTimer:ReturnType<typeof setTimeout>|undefined;
   const stopBeamTimer=()=>{if(beamTimer!==undefined)clearTimeout(beamTimer);beamTimer=undefined;};
+  let trackedLights=emptyLights();
   let epoch=0,identity="",metaSeen="",sharedSeen="",motionSeen="",localSeen="",statusSeen="",trackPositions=false,sceneAvailable=true,resetVisuals=true;
   const enabled=()=>readPreferences().moduleStates[MODULE_IDS.VISION]===true;
   const publish=(state:NativePlayerState,count=0,brightPatches=0,dimPatches=0,block?:string,observerBudget?:number,atBudget=false,zonePatches?:number,litPatches?:number,directSources?:Record<string,number>,sourceSummary?:{observers:number;eligibleInDim:number;emitters:number})=>{if(state==="error")renderTelemetry.increment("vision","errors");const value=JSON.stringify({room:OBR.room.id,state,count,brightPatches,dimPatches,...(block?{block}:{}),...(observerBudget===undefined?{}:{observerBudget,atBudget}),...(zonePatches===undefined?{}:{zonePatches,litPatches,zoneBudget:MAX_ZONE_VISION_PATCHES,litBudget:MAX_LIT_PATCHES}),...(directSources?{directSources}:{}),...(sourceSummary?{sourceSummary}:{})});if(value===statusSeen)return;statusSeen=value;try{localStorage.setItem(NATIVE_PLAYER_STATUS,value);}catch{/* diagnostic only */}};
@@ -66,7 +69,7 @@ export function setupNativePlayerVisionBackground(){
     deadline.update(env.context?.expiresAt??null);
     const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
     const ambient=nativeSceneAmbient(meta),magicalDarkness=nativeSceneMagic(meta,ambient);
-    const lightState=scheduledLights(parseLights(meta[LIGHT_SCENE_KEY]),isLightDaytime(meta));
+    const lightState=scheduledLights(parseLights(meta[LIGHT_SCENE_KEY]),isLightDaytime(meta));trackedLights=lightState;
     const zones=ruleZones(parseZones(meta[ZONE_SCENE_KEY])),zoned=zones.zones.length>0;
     // Auto-following map geometry can lag the actual map transform. Do not
     // reveal from an unverified moving mask.
@@ -85,7 +88,7 @@ export function setupNativePlayerVisionBackground(){
      if(result.status==="error")recovery.fail();else recovery.reset();
      return;
     }
-    const status=nativePlayerGate({enabled:enabled(),role,allowGM:true,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone||nativeMechanicalLightConflict(lightState,ambient,!!state?.nativeLighting,zoned)});
+    const status=nativePlayerGate({enabled:enabled(),role,allowGM:true,state,paused:isPaused(meta),filled,external:parseFogCompatibility(meta[FOG_COMPAT_KEY])==="external",meta,shared,local,ambient,mixed:!!env.context||unsupportedZone});
     if(status!=="active"){await clean(current);if(current())publish(status);recovery.reset();return;}
     renderTelemetry.increment("vision","reconciles");
     const rawObservers=shared.filter(isSupportedTacticalTokenItem).flatMap(i=>{
@@ -100,13 +103,15 @@ export function setupNativePlayerVisionBackground(){
      const profile=parseVision(i.metadata[visionProfileKey(system)],system),stat=readEmbeddedStatToken(i);
      return {id:i.id,position:i.position,rotation:i.rotation,visible:i.visible,hidden:stat?.isHiddenFromPlayers===true,playerId:readTokenPlayerAssignment(i)?.playerId,elevation:profile?.elevation};
     });
-    const emitters=state?.nativeLighting?planNativeEmitters(lightState,mechanicalEmitterCarriers(lightCarriers),grid):[];
+    const shapeCarriers=shared.flatMap(i=>{if(i.type!=="SHAPE"||i.layer!=="DRAWING"&&i.layer!=="PROP"||!i.visible)return [];const emitter=shapeEmitter(i);return emitter?[{id:i.id,position:i.position,rotation:i.rotation,visible:true,emitter}]:[];});
+    const frozen=reducedMotion(),motion={seconds:movingVisionClock(Date.now()),frozen};
+    const wallSegments=lightState.lights.some(l=>l.enabled&&(extendedLightVision(l)||movingProjection(l.projection)||l.anchor.kind==="shape"))?nativeWallSegments(shared,local):null;
+    const emitters=planNativeEmitters(lightState,[...mechanicalEmitterCarriers(lightCarriers),...shapeCarriers],grid,{motion,walls:wallSegments,zones:parseZones(meta[ZONE_SCENE_KEY])});
     const sharing=state?.sharing??"individual";
     const sightLimit=state?.sightLimit;
-    const usePatches=(zoned||ambient==="dark")&&!!state?.nativeLighting&&emitters.length>0&&!magicalDarkness;
+    const usePatches=(zoned||ambient==="dark")&&emitters.length>0&&!magicalDarkness;
     const budget=nativeObserverBudget(zoned,usePatches);
-    const frozen=reducedMotion();
-    const directCandidates=planLightVision(lightState,grid,gm,directLightVisionAllowed(ambient,zoned,magicalDarkness),budget,sightLimit,lightCarriers,self,lightState.lights.some(l=>l.vision&&l.enabled&&(extendedLightVision(l)||movingProjection(l.projection)))?nativeWallSegments(shared,local):null,{seconds:movingVisionClock(Date.now()),frozen});
+    const directCandidates=planLightVision(lightState,grid,gm,directLightVisionAllowed(ambient,zoned,magicalDarkness),budget,sightLimit,lightCarriers,self,wallSegments,motion);
     const tokenBudget=daylightTokenBudget(budget,directCandidates.length,ambient,zoned);
     let atBudget=false;
     const recordBudget=(plans:ReturnType<typeof planPlayerSources>)=>{if(plans.length>=tokenBudget)atBudget=true;return plans;};
@@ -115,7 +120,7 @@ export function setupNativePlayerVisionBackground(){
     const zonePlans=zoned&&state?planZoneVision({bright:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit,budget)),dim:dimPlans(),dark:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit,budget)),magic:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit,budget))},zones,ambient??"dark",state,magicalDarkness):[];
     const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,tokenBudget));
     trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
-    const patchCandidates=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,state.magicalDarkness?{...state,magicalDarkness:undefined}:state,zoned?createZoneEmitterLimit(zones):undefined):[];
+    const patchCandidates=usePatches&&state?planFixedLitPatches(dimPlans(),emitters,{...state,nativeLighting:true,magicalDarkness:undefined},zoned?createZoneEmitterLimit(zones):undefined):[];
     const reserved=zoned?0:Math.min(directCandidates.length,Math.max(0,budget-tokenBudget));
     const patches=zoned?patchCandidates:patchCandidates.slice(0,Math.max(0,budget-basePlans.length-reserved));
     if(patches.length<patchCandidates.length)atBudget=true;
@@ -171,22 +176,22 @@ export function setupNativePlayerVisionBackground(){
      const check=verifyNativeRender(actual,plans,expectedEmitters,appearance,state!);
      if(!check.ok){await clean(current);if(current()){publish("error");recovery.fail();}return;}
      publish(plans.length?"active":"noSources",check.sources,plans.filter(p=>p.band==="bright").length,plans.filter(p=>p.band==="dim").length,undefined,budget,atBudget,zonePlans.length,patches.length,directVisionCounts(directLights),{observers:observers.length,eligibleInDim:plans.length?dimCache?.length??0:dimPlans().length,emitters:emitters.length});recovery.reset();
-     if(!frozen&&directLights.some(p=>movingVisionTag(p.signature)))beamTimer=setTimeout(()=>{beamTimer=undefined;queue.schedule();},MOVING_VISION_INTERVAL);
+     if(!frozen&&(directLights.some(p=>movingVisionTag(p.signature))||lightState.lights.some(l=>l.enabled&&l.intensity>0&&movingProjection(l.projection))&&ambient!=="bright"))beamTimer=setTimeout(()=>{beamTimer=undefined;queue.schedule();},MOVING_VISION_INTERVAL);
     }
    }catch(error){if(same()){try{await clean(same);}catch{/* bounded recovery */}if(current()){publish("error");recovery.fail();}}throw error;}
   }),error=>console.warn("[TGM player vision]",error),12);
   const recovery=createRenderRecovery(()=>{renderTelemetry.increment("vision","retries");queue.schedule(true);});
   const deadline=createRenderDeadline(()=>queue.schedule(true));
-  const reset=()=>{stopBeamTimer();epoch++;resetVisuals=true;trackPositions=false;metaSeen=sharedSeen=motionSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.invalidate();if(sceneAvailable)queue.schedule(true);};
+  const reset=()=>{trackedLights=emptyLights();stopBeamTimer();epoch++;resetVisuals=true;trackPositions=false;metaSeen=sharedSeen=motionSeen=localSeen=statusSeen="";deadline.clear();recovery.reset();publish("off");queue.invalidate();if(sceneAvailable)queue.schedule(true);};
   subscribeSceneReady(ready=>{sceneAvailable=ready;reset();});
   subscribePlayerChange(player=>{const next=player.id+"/"+player.role;if(next!==identity){identity=next;reset();}});
   subscribeSceneMetadata(meta=>{const next=JSON.stringify([meta[ARCHITECTURE_KEY],meta[PAUSE_KEY],meta[FOG_COMPAT_KEY],meta[VISION_AMBIENT_KEY],nativeSceneAmbient(meta),isLightDaytime(meta),meta[ZONE_SCENE_KEY],meta[LIGHT_SCENE_KEY],meta[CONTEXT_ACTIVE_KEY],meta[CONTEXT_CONFIG_KEY],providerFingerprint(meta)]);if(next!==metaSeen){metaSeen=next;queue.schedule(true);}});
   subscribeSceneItems(items=>{
    const tokens=items.filter(isSupportedTacticalTokenItem);
    const next=JSON.stringify([providerItemFingerprint(items),tokens.map(i=>{const stat=readEmbeddedStatToken(i);return [i.id,i.visible,readTokenPlayerAssignment(i)?.playerId,i.metadata[visionProfileKey("PF2E")],i.metadata[visionProfileKey("DND5E")],i.metadata[visionProfileKey("GENERIC")],stat?.isHiddenFromPlayers,(stat?.conditions??[]).map(c=>[c.id,c.conditionId])];})]);
-   const motion=trackPositions?JSON.stringify(tokens.map(i=>[i.id,i.position,i.rotation])):"";
+   const motion=trackPositions?JSON.stringify([tokens.map(i=>[i.id,i.position,i.rotation]),lightingItemSignature(items,trackedLights)]):lightingItemSignature(items,trackedLights);
    if(next!==sharedSeen){sharedSeen=next;motionSeen=motion;queue.schedule(true);}
-   else if(motion!==motionSeen){motionSeen=motion;if(trackPositions)queue.schedule();}
+   else if(motion!==motionSeen){motionSeen=motion;queue.schedule();}
 
   });
   subscribeSceneLocalItems(items=>{const next=JSON.stringify([providerItemFingerprint(items),nativeVisualFingerprint(items)]);if(next!==localSeen){localSeen=next;queue.schedule();}});

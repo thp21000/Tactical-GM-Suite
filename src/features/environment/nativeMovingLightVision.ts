@@ -1,4 +1,4 @@
-import {movingProjection,beamOffset,beamSpot} from "./lightBeamMotion.ts";
+import {movingProjection,beamOffset,beamSpot,lightMotionSeconds} from "./lightBeamMotion.ts";
 import {resolveLights,type LightSource,type LightWall,type ResolvedLight} from "./lightModel.ts";
 import {validDpi} from "../range/services/rangeUnits.ts";
 import {nativeVisionEdges,safeSearchSpotRadius,NATIVE_VISION_RANGE_MAX} from "./nativeBeamEdges.ts";
@@ -7,7 +7,7 @@ import type {NativePlayerItem,NativePlayerPlan} from "./nativePlayerVisionModel.
 import type {RangeGridInfo} from "../range/rangeTypes.ts";
 export const MOVING_VISION_INTERVAL=200,MAX_MOVING_VISION_LIGHTS=2;
 const wrap=(n:number)=>((n%360)+360)%360;
-export function movingVisionClock(now:number){return Math.floor((now-1767225600000)/MOVING_VISION_INTERVAL)*MOVING_VISION_INTERVAL/1000;}
+export function movingVisionClock(now:number){return lightMotionSeconds(now);}
 export function movingVisionKey(l:LightSource){
  return JSON.stringify([l.id,l.anchor,l.projection,l.direction,l.coneAngle,l.beamMotion,l.vision,l.unit,l.outer,l.animation,l.animationStrength,l.intensity,l.walls,l.zoneId??null,"soft-v3"]);
 }
@@ -17,7 +17,7 @@ export function movingVisionTag(raw:unknown):BeamTag|null{
  try{const a=JSON.parse(raw);if(!Array.isArray(a)||a.length!==8||a[0]!=="moving-light-vision"||typeof a[1]!=="string"||typeof a[2]!=="string"||(a[3]!=="shaft"&&a[3]!=="spot")||typeof a[4]!=="number"||!Number.isFinite(a[4]))return null;return {id:a[1],key:a[2],part:a[3],direction:a[4]};}catch{return null;}
 }
 export function planMovingLightVision(l:LightSource,grid:RangeGridInfo,walls:readonly LightWall[]|null,budget:number,seconds:number,frozen:boolean,weatherCap=Infinity):NativePlayerPlan[]{
- if(!movingProjection(l.projection)||!l.beamMotion||l.anchor.kind!=="fixed"||!l.vision||l.vision==="owner"||!l.enabled||l.intensity<=0||!l.decorative||!l.walls||l.zoneId||!validDpi(grid.dpi)||!Number.isInteger(budget)||budget<=0||!walls||!Number.isFinite(seconds)||!(weatherCap>0))return [];
+ if(!movingProjection(l.projection)||!l.beamMotion||l.anchor.kind!=="fixed"||!l.vision||l.vision==="owner"||!l.enabled||l.intensity<=0||!l.walls||l.zoneId||!validDpi(grid.dpi)||!Number.isInteger(budget)||budget<=0||!walls||!Number.isFinite(seconds)||!(weatherCap>0))return [];
  if(walls.some(w=>![w.a.x,w.a.y,w.b.x,w.b.y].every(Number.isFinite)))return [];
  const source=resolveLights({v:1,lights:[l]},[],grid,[...walls]).sources[0];if(!source)return [];
  const direction=wrap(Math.round(wrap(l.direction+beamOffset(l.beamMotion,seconds,frozen))*10)/10);

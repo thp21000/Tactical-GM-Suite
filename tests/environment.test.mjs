@@ -722,16 +722,16 @@ test("crossed darkness blocks sight independently of target illumination; manual
  assert.equal(diagnoseVision({...base,ignoreZoneDarkness:true,walls:[{a:{x:50,y:-10},b:{x:50,y:10},oneSided:false}]}).result.visibility,"blocked");
  assert.equal(diagnoseVision({...base,ignoreZoneDarkness:true,magicalDarkness:true}).darkness,"manual");
 });
-test("decorative lights render but do not illuminate rules or make skipped rules unknown",()=>{
+test("legacy decorative lights illuminate rules and unresolved emitters are diagnosed",()=>{
  const grid={dpi:100,rawScale:"5 ft"},point={x:0,y:0};
  const l={...newLight("d","Decor",{kind:"fixed",...point}),decorative:true};
  assert.equal(parseLight(l).decorative,true);assert.equal(parseLight({...l,decorative:"yes"}),null);
  const state=appendLight(emptyLights(),l),frame=resolveLights(state,[],grid,[]);
- assert.equal(frame.sources.length,1);assert.equal(artificialLightAt(frame.sources,point),"dark");
+ assert.equal(frame.sources.length,1);assert.equal(artificialLightAt(frame.sources,point),"bright");
  const missing=resolveLights({...state,lights:[{...l,anchor:{kind:"token",itemId:"missing"}}]},[],grid,[]);
- assert.equal(missing.skipped,1);assert.equal(missing.skippedRules,0);
+ assert.equal(missing.skipped,1);assert.equal(missing.skippedRules??missing.skipped,1);
  const d=diagnoseVision({system:"PF2E",profile:defaultVision(),observer:{x:-10,y:0},target:point,grid,solar:emptySolar(),zones:emptyZones(),ambient:"dark",lights:missing,walls:[],magicalDarkness:false});
- assert.equal(d.effective,"dark");assert.equal(d.skipped,0);
+ assert.equal(d.effective,null);assert.equal(d.skipped,1);
  assert.equal(applyRuleLightPreset(l,"PF2E","ruleTorch").decorative,undefined);
 });
 
@@ -3530,7 +3530,7 @@ test("visual light presets are valid and preserve mechanical rule ranges and car
  assert.equal(Object.keys(LIGHT_PRESETS).length,16);assert.equal(Object.keys(LIGHT_VISUAL_PRESETS).length,16);
  for(const id of Object.keys(LIGHT_PRESETS)){
   const next=applyLightPreset(source,id);assert.deepEqual(parseLight(next),next,id);
-  assert.deepEqual(next.anchor,source.anchor);assert.equal(next.zoneId,"zone");assert.equal(next.decorative,true);
+  assert.deepEqual(next.anchor,source.anchor);assert.equal(next.zoneId,"zone");assert.equal(next.decorative,undefined);
  }
  assert.equal(applyRuleLightPreset(source,"PF2E","ruleTorch").bright,20);
  assert.equal(applyRuleLightPreset(source,"PF2E","ruleTorch").outer,40);
@@ -3835,7 +3835,7 @@ test("native emitters use bounded compatible light geometry and carried light gr
  const base={id:"torch",name:"Torch",enabled:true,anchor:{kind:"token",itemId:"a"},unit:"grid",bright:2,outer:4,shape:"circle",direction:0,coneAngle:90,color:"#ffaa66",intensity:80,animation:"steady",walls:true};
  const carrier={id:"a",position:{x:10,y:20},rotation:0,visible:true,elevation:2};
  const state={v:1,lights:[base,{...base,id:"fixed",anchor:{kind:"fixed",x:20,y:30}},{...base,id:"decor",decorative:true},{...base,id:"noWalls",walls:false},{...base,id:"zone",zoneId:"z"},{...base,id:"shape",anchor:{kind:"shape",itemId:"a"}}]};
- const emitters=planNativeEmitters(state,[carrier],grid);assert.equal(emitters.length,2);
+ const emitters=planNativeEmitters(state,[carrier],grid);assert.equal(emitters.length,4);
  assert.equal(emitters[0].radius,400);assert.equal(emitters[0].bright,200);assert.equal(emitters[0].zIndex,2);assert.equal(emitters[1].zIndex,0);
  assert.equal(carriedLightRadius(emitters,"a",2),400);assert.equal(carriedLightRadius(emitters,"a",0),0);
  assert.equal(planNativeEmitters(state,[{...carrier,visible:false}],grid).length,1);
@@ -3846,7 +3846,7 @@ test("native emitters use bounded compatible light geometry and carried light gr
  assert.deepEqual(planPlayerSources([{...observer,id:"b"}],"p1","PF2E",grid,"individual","dark",false,emitters),[]);
  assert.deepEqual(planPlayerSources([{...observer,hidden:true}],"p1","PF2E",grid,"individual","dark",false,emitters),[]);
  const p=emitters[0],local={id:"local",type:"LIGHT",layer:"FOG",metadata:{[NATIVE_EMITTER_OWNER]:p.signature},attachedTo:"a",visible:true,lightType:"SECONDARY",attenuationRadius:400,sourceRadius:0,falloff:p.falloff,innerAngle:p.innerAngle,outerAngle:360,zIndex:2,disableAutoZIndex:true,disableAttachmentBehavior:["SCALE","COPY"]};
- assert.deepEqual(reconcileNativeEmitters([local],emitters),{add:[emitters[1]],remove:[]});
+ assert.deepEqual(reconcileNativeEmitters([local],emitters),{add:emitters.slice(1),remove:[]});
  assert.deepEqual(reconcileNativeEmitters([local,{...local,id:"foreign",metadata:{}}],[]),{add:[],remove:["local"]});
  assert.equal(nativeArchitectureGate({enabled:true,external:false,meta:{},shared:[],local:[local]}),"active");
  assert.deepEqual(parseArchitecture({v:1,paths:[],nativeLighting:true}),{v:1,paths:[],nativeLighting:true});
@@ -4830,11 +4830,11 @@ test("wall lights illuminate only the forward half-plane and use native 180 degr
  const guide=lightGuidePoints({source:wall,position:{x:0,y:0},rotation:0,grid},100);
  assert.ok(guide.every(p=>p.y<=1e-8));
 });
-test("linear source has bounded capsule geometry, adjustable handles and no native fog contribution",()=>{
+test("linear source has bounded capsule geometry, adjustable handles and real illumination",()=>{
  const grid={dpi:100,rawScale:"5 ft"},base=newLight("tube","Tube",{kind:"fixed",x:0,y:0});
  const line=parseLight({...setLightProjection(base,"line"),length:4,bright:1,outer:2,direction:90});
- assert.equal(line.decorative,true);
- assert.equal(parseLight({...line,decorative:undefined}),null);
+ assert.equal(line.decorative,undefined);
+ assert.ok(parseLight({...line,decorative:undefined}));
  assert.equal(parseLight({...line,length:0}),null);
  assert.equal(parseLight({...line,anchor:{kind:"shape",itemId:"x"}}),null);
  const wall={a:{x:350,y:-100},b:{x:350,y:100},oneSided:false};
@@ -4842,8 +4842,8 @@ test("linear source has bounded capsule geometry, adjustable handles and no nati
  assert.equal(result[0].lineHalfLength,200);assert.equal(result[0].segments.length,1);
  assert.ok(Math.abs(lineLightOrigin({x:0,y:0},90,200,{x:400,y:50}).x-200)<1e-8);
  assert.ok(Math.abs(lineLightOrigin({x:0,y:0},90,200,{x:100,y:50}).x-100)<1e-8);
- assert.equal(artificialLightAt(result,{x:0,y:0}),"dark");
- assert.deepEqual(planNativeEmitters({v:1,lights:[line]},[],grid),[]);
+ assert.equal(artificialLightAt(result,{x:0,y:0}),"bright");
+ assert.equal(planNativeEmitters({v:1,lights:[line]},[],grid).length,1);
  assert.match(lightShader(result).functions,/lineLightOrigin\(lp0.xy,la0.xy,ll0,p\)/);
  assert.equal(lightUniformValues(result).find(u=>u.name==="ll0").value,200);
  const snapshot={source:line,position:{x:0,y:0},rotation:0,grid};
@@ -4861,13 +4861,13 @@ test("linear source has bounded capsule geometry, adjustable handles and no nati
 });
 
 import {beamOffset,beamSpot,defaultBeamMotion,parseBeamMotion} from "../src/features/environment/lightBeamMotion.ts";
-test("rotating and search beams have bounded motion, one visual field and no fog contribution",()=>{
+test("rotating and search beams have bounded motion and real illumination",()=>{
  const grid={dpi:100,rawScale:"5 ft"},base=newLight("beam","Beam",{kind:"fixed",x:0,y:0});
  const lighthouse=parseLight(setLightProjection(base,"rotatingBeam"));
  const search=parseLight(setLightProjection(base,"searchBeam"));
- assert.equal(lighthouse.decorative,true);assert.equal(search.decorative,true);
+ assert.equal(lighthouse.decorative,undefined);assert.equal(search.decorative,undefined);
  assert.equal(lighthouse.shape,"cone");assert.equal(search.beamMotion.mode,"sweep");
- assert.equal(parseLight({...search,decorative:undefined}),null);
+ assert.ok(parseLight({...search,decorative:undefined}));
  assert.equal(parseLight({...search,anchor:{kind:"shape",itemId:"x"}}),null);
  assert.equal(parseLight({...search,beamMotion:{...search.beamMotion,speed:91}}),null);
  assert.equal(parseBeamMotion({...defaultBeamMotion("rotatingBeam"),mode:"sweep"},"rotatingBeam"),null);
@@ -4882,8 +4882,8 @@ test("rotating and search beams have bounded motion, one visual field and no fog
  assert.equal(spot.radius,35);assert.equal(spot.distance,65);
  const frame=resolveLights({v:1,lights:[lighthouse,search]},[],grid,[]);
  assert.equal(frame.sources.length,2);
- assert.equal(artificialLightAt(frame.sources,{x:0,y:-100}),"dark");
- assert.deepEqual(planNativeEmitters({v:1,lights:[lighthouse,search]},[],grid),[]);
+ assert.equal(artificialLightAt(frame.sources,{x:0,y:-100},{seconds:0,frozen:true}),"bright");
+ assert.equal(planNativeEmitters({v:1,lights:[lighthouse,search]},[],grid).length,2);
  const shader=lightShader(frame.sources);
  assert.match(shader.functions,/movingBeamAxis\(la0.xy,lbm0,time\)/);
  assert.match(shader.functions,/strength=max\(strength\*0.42\*shaftEnd,spot\*shadow\)/);
@@ -4898,16 +4898,16 @@ test("rotating and search beams have bounded motion, one visual field and no fog
 });
 
 import {diskLightOrigin,GLASS_PALETTES,GLASS_COLORS} from "../src/features/environment/lightAreaModel.ts";
-test("extended hearth and stained glass sources use one bounded field and stay decorative",()=>{
+test("extended hearth and stained glass sources illuminate their bounded fields",()=>{
  const grid={dpi:100,rawScale:"5 ft"},base=newLight("area","Area",{kind:"fixed",x:0,y:0});
  const hearth=parseLight({...setLightProjection(base,"hearth"),length:4,bright:2,outer:3});
  const window=parseLight({...setLightProjection({...base,id:"window"},"windowBeam"),length:6,bright:2,outer:3,glass:"cathedral"});
- assert.equal(hearth.decorative,true);assert.equal(window.decorative,true);
+ assert.equal(hearth.decorative,undefined);assert.equal(window.decorative,undefined);
  assert.equal(window.coneAngle,180);assert.equal(window.color,"#ffffff");
  assert.equal(parseLight({...window,coneAngle:90}),null);
  assert.equal(parseLight({...window,glass:"invalid"}),null);
  assert.equal(parseLight({...hearth,decorative:undefined}).decorative,undefined);
- assert.equal(parseLight({...window,decorative:undefined}),null);
+ assert.ok(parseLight({...window,decorative:undefined}));
  assert.equal(parseLight({...hearth,length:0}),null);
  assert.equal(parseLight({...base,glass:"ice"}),null);
  assert.deepEqual(diskLightOrigin({x:0,y:0},200,{x:300,y:0}),{x:200,y:0});
@@ -4918,8 +4918,8 @@ test("extended hearth and stained glass sources use one bounded field and stay d
  assert.equal(frame.sources[0].areaRadius,200);
  assert.equal(frame.sources[1].lineHalfLength,300);
  assert.ok(frame.sources.every(l=>l.segments.length===1));
- assert.equal(artificialLightAt(frame.sources,{x:0,y:0}),"dark");
- assert.deepEqual(planNativeEmitters(scene,[],grid),[]);
+ assert.equal(artificialLightAt(frame.sources,{x:0,y:0}),"bright");
+ assert.equal(planNativeEmitters(scene,[],grid).length,2);
  const shader=lightShader(frame.sources);
  assert.match(shader.functions,/diskLightOrigin\(lp0.xy,lar0,p\)/);
  assert.match(shader.functions,/lineLightOrigin\(lp1.xy,vec2\(-la1.y,la1.x\),ll1,p\)/);
@@ -4957,7 +4957,7 @@ test("graphic presets include shapes, matching glyphs, and decimal extended hand
  assert.equal(lightHandles(snapshot).filter(h=>h.kind==="length"||h.kind==="lengthStart").length,2);
  assert.equal(editLightHandle(snapshot,"lengthStart",{x:-175,y:0}).length,3.5);
  assert.equal(parseLight({...wall,bright:2.3,outer:5.7,length:1.9}).outer,5.7);
- assert.deepEqual(planNativeEmitters({v:1,lights:[wall]},[],grid),[]);
+ assert.equal(planNativeEmitters({v:1,lights:[wall]},[],grid).length,1);
  assert.equal(resolveLights({v:1,lights:[wall]},[],grid,[]).sources.length,1);
 });
 test("light groups survive serialization and switch atomically without deleting members",()=>{
@@ -5065,7 +5065,7 @@ test("fixed extended vision is opt-in, bounded by nominal geometry and conservat
  assert.equal(planLightVision(scene,grid,true,true,2,undefined,[],"gm",[]).length,2);
  assert.equal(planLightVision(scene,grid,true,true,12).length,0);
  assert.equal(planLightVision(scene,grid,true,false,12,undefined,[],"gm",[]).length,0);
- assert.deepEqual(planNativeEmitters(scene,[],grid),[]);
+ assert.equal(planNativeEmitters(scene,[],grid).length,2);
 });
 
 import {planMovingLightVision,movingVisionClock,movingVisionTag,movingBeamVisualKey,syncMovingBeamVisual,MOVING_VISION_INTERVAL} from "../src/features/environment/nativeMovingLightVision.ts";
@@ -5097,7 +5097,7 @@ test("moving source vision is fixed-anchor opt-in and follows only the current s
  assert.equal(planLightVision(scene,grid,true,true,1,undefined,[],"gm",[],motion).length,1);
  assert.equal(planLightVision(scene,grid,true,false,12,undefined,[],"gm",[],motion).length,0);
  assert.equal(planLightVision(scene,grid,true,true,12,undefined,[],"gm",[]).length,0);
- assert.equal(planNativeEmitters(scene,[],grid).length,0);
+ assert.equal(planNativeEmitters(scene,[],grid).length,4);
  assert.equal(MOVING_VISION_INTERVAL,200);
  assert.equal(movingVisionClock(1767225600201),movingVisionClock(1767225600399));
 });
@@ -5127,8 +5127,8 @@ test("mechanical lighting and explicit source vision are independent",()=>{
  const grid={dpi:100,rawScale:"5 ft"},base=newLight("plain","Plain",{kind:"fixed",x:0,y:0});
  const decorative=parseLight({...base,decorative:true,vision:"gm"});
  assert.ok(decorative);assert.equal(lightVisionEligible(decorative),true);
- assert.equal(planNativeEmitters({v:1,lights:[decorative]},[],grid).length,0);
- assert.equal(artificialLightAt(resolveLights({v:1,lights:[decorative]},[],grid,[]).sources,{x:0,y:0}),"dark");
+ assert.equal(planNativeEmitters({v:1,lights:[decorative]},[],grid).length,1);
+ assert.equal(artificialLightAt(resolveLights({v:1,lights:[decorative]},[],grid,[]).sources,{x:0,y:0}),"bright");
  assert.equal(planLightVision({v:1,lights:[decorative]},grid,true,true,8).length,1);
  assert.equal(planLightVision({v:1,lights:[decorative]},grid,false,true,8).length,0);
  const line=parseLight({...setLightProjection({...base,id:"line"},"line"),vision:"all"});
@@ -6619,10 +6619,10 @@ test("campfire illuminates actual observers in ordinary night without revealing 
  const scene={v:1,lights:[fire]},emitters=planNativeEmitters(scene,[],grid);
  assert.equal(emitters.length,1);assert.equal(emitters[0].bright,200);assert.equal(emitters[0].radius,400);
  assert.equal(artificialLightAt(resolveLights(scene,[],grid,[]).sources,{x:150,y:100}),"bright");
- assert.equal(artificialLightAt(resolveLights(scene,[],grid,[]).sources,{x:550,y:100}),"dark");
- assert.equal(planNativeEmitters({v:1,lights:[{...fire,decorative:true}]},[],grid).length,0);
- assert.equal(planNativeEmitters({v:1,lights:[{...fire,walls:false}]},[],grid).length,0);
- assert.equal(applyGraphicPreset(base,"portal","PF2E","fr").decorative,true);
+ assert.equal(artificialLightAt(resolveLights(scene,[],grid,[]).sources,{x:650,y:100}),"dark");
+ assert.equal(planNativeEmitters({v:1,lights:[{...fire,decorative:true}]},[],grid).length,1);
+ assert.equal(planNativeEmitters({v:1,lights:[{...fire,walls:false}]},[],grid).length,1);
+ assert.equal(applyGraphicPreset(base,"portal","PF2E","fr").decorative,undefined);
  assert.equal(planLightVision(scene,grid,false,true,16,undefined,[],"p1",[]).length,0);
  const observer={id:"p",visible:true,configured:true,assignment:{playerId:"p1"},position:{x:150,y:100},rotation:0,profile:newRegisteredVision(),conditions:[]};
  const dim=planPlayerSources([observer],"p1","PF2E",grid,"individual","dim"),state={v:1,native:true,playerVision:true,nativeLighting:true,paths:[]};
@@ -6636,4 +6636,28 @@ test("campfire illuminates actual observers in ordinary night without revealing 
  const explicit=parseLight({...fire,vision:"gm"});
  assert.ok(planExtendedLightVision(explicit,grid,[],16).length);
  assert.equal(planLightVision({v:1,lights:[explicit]},grid,false,true,16,undefined,[],"p1",[]).length,0);
+});
+
+
+test("all graphical presets and legacy saved decorative records provide real rules illumination",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},base=newLight("legacy","Lamp",{kind:"fixed",x:0,y:0});
+ for(const key of GRAPHIC_PRESETS){
+  const light=parseLight(applyGraphicPreset(base,key,"PF2E","fr"));
+  assert.ok(light,key);assert.equal(light.decorative,undefined,key);
+  const old={v:1,lights:[{...light,decorative:true}]},wire=encodeCompactLights(old);
+  assert.deepEqual(parseLightRecord(wire),{v:1,lights:[light]},key);
+  assert.deepEqual(parseLightRecord(old),{v:1,lights:[light]},key);
+  assert.ok(planNativeEmitters(old,[],grid).length,key);
+  assert.equal(planLightVision(old,grid,false,true,16,undefined,[],"p",[],{seconds:0,frozen:true}).length,0,key);
+ }
+ const line={...setLightProjection(base,"line"),unit:"grid",length:4,bright:1,outer:2,direction:90};
+ const plans=planNativeEmitters({v:1,lights:[line]},[],grid,{walls:[]});
+ assert.equal(plans.length,3);assert.equal(plans[1].sourceId,line.id);
+ const blocked=planNativeEmitters({v:1,lights:[line]},[],grid,{walls:[{a:{x:50,y:-500},b:{x:50,y:500},oneSided:false}]});
+ assert.ok(blocked.every(p=>p.position.x<50));
+ const beam={...setLightProjection(base,"rotatingBeam"),unit:"grid",bright:2,outer:4};
+ const moving=planNativeEmitters({v:1,lights:[beam]},[],grid,{motion:{seconds:1,frozen:false}})[0];
+ assert.equal(moving.rotation,24);
+ const shape={...base,anchor:{kind:"shape",itemId:"shape"}};
+ assert.ok(planNativeEmitters({v:1,lights:[shape]},[{id:"shape",position:{x:0,y:0},rotation:0,visible:true,emitter:{points:[-10,-10,10,-10,10,10,-10,10],radius:15}}],grid).length);
 });

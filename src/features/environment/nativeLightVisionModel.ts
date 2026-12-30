@@ -12,7 +12,7 @@ export type LightVisionCarrier=EmitterCarrier&{playerId?:string;hidden?:boolean}
 // Mechanical illumination does not require the carrier to have a vision profile or player assignment.
 // Hidden or invisible carriers must not contribute new mechanical sources.
 export function mechanicalEmitterCarriers(carriers:readonly LightVisionCarrier[]):EmitterCarrier[]{
- return carriers.filter(c=>c.visible&&!c.hidden).map(c=>({id:c.id,position:c.position,rotation:c.rotation,visible:true,elevation:c.elevation}));
+ return carriers.filter(c=>c.visible&&!c.hidden).map(c=>({id:c.id,position:c.position,rotation:c.rotation,visible:true,elevation:c.elevation,emitter:c.emitter}));
 }
 export function planLightVision(scene:LightScene,grid:RangeGridInfo,gm:boolean,allowed:boolean,budget:number,limit?:SightLimit,carriers:readonly LightVisionCarrier[]=[],viewerId?:string,walls:readonly LightWall[]|null=null,motion?:{seconds:number;frozen:boolean}):NativePlayerPlan[]{
  if(!allowed||!Number.isInteger(budget)||budget<=0)return [];
@@ -63,7 +63,7 @@ export function directVisionCounts(plans:readonly NativePlayerPlan[]){
 // not that every authorized observer or direct source must disappear at night.
 // Retain the conservative mixed-zone gate when local illumination is disabled.
 export function nativeMechanicalLightConflict(scene:LightScene,ambient:LightLevel|null,nativeLighting:boolean,zoned:boolean){
- return !nativeLighting&&(ambient===null||zoned)&&scene.lights.some(l=>l.enabled&&l.intensity>0&&!l.decorative);
+ return !nativeLighting&&(ambient===null||zoned)&&scene.lights.some(l=>l.enabled&&l.intensity>0);
 }
 export function directLightVisionAllowed(ambient:LightLevel|null,zoned:boolean,magicalDarkness:boolean){
  return ambient!==null&&!zoned&&!magicalDarkness;
@@ -74,7 +74,7 @@ export function directLightVisionAllowed(ambient:LightLevel|null,zoned:boolean,m
 export function daylightSecondaryEmitters(emitters:readonly NativeEmitterPlan[],direct:readonly NativePlayerPlan[],ambient:LightLevel|null,zoned:boolean,limited:boolean,hasPlans:boolean):NativeEmitterPlan[]{
  if(!hasPlans||ambient!=="dim"||zoned||limited)return [];
  const ids=new Set(direct.map(p=>directVisionSourceId(p.signature)).filter(Boolean));
- return emitters.filter(p=>!ids.has(p.id));
+ return emitters.filter(p=>!p.clipped&&!p.sampled&&!ids.has(p.sourceId??p.id));
 }
 // Reserve slots for explicitly authorized direct light vision in every
 // uniform phase, leaving at least one token slot. Zoned visibility is separate.
