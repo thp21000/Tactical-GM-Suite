@@ -6891,3 +6891,30 @@ test("carrier-only motion keys retain all visibility, wall and non-token geometr
  const shape={...t,type:"SHAPE",layer:"DRAWING",shapeType:"RECTANGLE",width:50,height:80,scale:{x:1,y:1}},shaped={v:1,lights:[{...l,anchor:{kind:"shape",itemId:"t"}}]};
  assert.notEqual(lightingItemSignature([shape],shaped,true),lightingItemSignature([{...shape,position:{x:20,y:30}}],shaped,true));
 });
+
+
+test("native follow proxies track parent translation without persisting the token motion as a light drag",()=>{
+ const l=newLight("lamp","Lamp",{kind:"token",itemId:"t",dx:25,dy:30}),scene={v:1,lights:[l]};
+ const t={id:"t",position:{x:100,y:200}},metadata={[LIGHT_CONTROL]:l.id,[LIGHT_CONTROL_BASE]:anchorSignature(l),[LIGHT_CONTROL_POS]:{x:25,y:-5}};
+ const proxy={id:"proxy",type:"SHAPE",layer:"POINTER",visible:false,attachedTo:"t",position:{x:125,y:195},metadata};
+ const moved={...t,position:{x:300,y:500}},follow={...proxy,position:{x:325,y:495}};
+ assert.equal(controlMove(scene,proxy,[t]),null);
+ assert.equal(controlMove(scene,follow,[moved]),null);
+ assert.equal(controlGestureKey([follow],[moved]),"[]");
+ assert.equal(controlMove(scene,follow,[]),null);
+ assert.equal(controlMove(scene,{...follow,attachedTo:"other"},[{...moved,id:"other"}]),null);
+ const drag={...follow,position:{x:335,y:485}};
+ assert.deepEqual(controlMove(scene,drag,[moved]).anchor,{kind:"token",itemId:"t",dx:35,dy:20});
+ assert.notEqual(controlGestureKey([drag],[moved]),"[]");
+ assert.equal(controlGestureKey([drag],[moved]),controlGestureKey([{...drag,position:{x:135,y:185}}],[t]));
+});
+test("native map lighting draws emission only around sources, not across the whole map",()=>{
+ const l=newLight("lamp","Lamp",{kind:"fixed",x:1000,y:1000}),sources=resolveLights({v:1,lights:[l]},[],{dpi:100,rawScale:"5 ft"},[]).sources;
+ const map={min:{x:0,y:0},max:{x:10000,y:10000}},plan=planBoundedSolar(map,sources),grade={brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0};
+ const passes=nativeSolarPasses(plan,sources,grade,"advanced",1);
+ assert.equal(passes.length,2);
+ assert.equal(passes[0].bounded.width,10000);
+ assert.deepEqual(passes[1].bounded,planBoundedSolar(null,sources));
+ assert.ok(passes[1].bounded.width<10000);
+ assert.deepEqual(passes[1].uniforms.find(u=>u.name==="solarOrigin").value,passes[1].bounded.position);
+});

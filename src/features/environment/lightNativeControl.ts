@@ -4,13 +4,14 @@ import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {LIGHT_SCENE_KEY,parseLightRecord,emptyLights} from "./lightModel";
 import {writeLights,isSupportedLightShape} from "./lightSceneService";
 import {planLightSwitches,toggleLightSwitch} from "./lightSwitchModel";
-import {LIGHT_CONTROL,LIGHT_CONTROL_BASE,LIGHT_CONTROL_POS,LIGHT_CONTROL_ON,lightControlOwned,controlMove,anchorSignature,controlCarrierKey,controlGestureKey,createControlSettle} from "./lightNativeControlModel";
+import {LIGHT_CONTROL,LIGHT_CONTROL_BASE,LIGHT_CONTROL_POS,LIGHT_CONTROL_ON,lightControlOwned,controlMove,anchorSignature,controlCarrierKey,controlGestureKey,createControlSettle,controlRelativePosition} from "./lightNativeControlModel";
 import {createRenderQueue} from "./environmentRenderQueue";
 import {readPreferences} from "../../core/storage/preferences";
 import {translate} from "../../i18n/translate";
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+const behavior:NonNullable<Item["disableAttachmentBehavior"]>=["VISIBLE","SCALE","ROTATION","DELETE","LOCKED","COPY"];
 export function createNativeLightControls(enabled:()=>boolean,notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void){
- let epoch=0,sceneSeen="",itemSeen="",registered="",menus=Promise.resolve(),tracked=emptyLights(),consumed="",carrierSeen="";
+ let epoch=0,sceneSeen="",itemSeen="",registered="",menus=Promise.resolve(),tracked=emptyLights(),consumed="",carrierSeen="",carrierMoved=false;
  const schedule=(work:()=>void,delay:number)=>{const timer=setTimeout(work,delay);return ()=>clearTimeout(timer);};
  const settle=createControlSettle(schedule,()=>queue.schedule());
  const carrierSettle=createControlSettle(schedule,()=>queue.schedule(),250);
@@ -23,7 +24,7 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
   const raw=meta[LIGHT_SCENE_KEY];let state=raw==null?emptyLights():parseLightRecord(raw);
   if(!state)return;
   tracked=state;
-  const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies);
+  const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies,items);
   const carrierKey=controlCarrierKey(state,items);
   if(enabled()){settle.update(gesture);carrierSettle.update(carrierKey);}
   if(enabled()&&(settle.pending(gesture)||carrierSettle.pending(carrierKey)))return; // Preserve the actual handle during the native drag.
@@ -31,12 +32,12 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
    // Only accept drags from unchanged source anchors. Metadata writes are
    // serialized; a newer edit never gets replaced by a stale proxy.
    const moves=new Map<string,ReturnType<typeof controlMove>>();
-   for(const proxy of proxies){const next=controlMove(state,proxy);if(next&&!moves.has(next.id))moves.set(next.id,next);}
+   for(const proxy of proxies){if(carrierMoved&&proxy.attachedTo)continue;const next=controlMove(state,proxy,items);if(next&&!moves.has(next.id))moves.set(next.id,next);}
    if(moves.size){
     const dragCurrent=()=>current()&&enabled()&&settle.ready(gesture)&&carrierSettle.matches(carrierKey)&&!carrierSettle.pending(carrierKey);
     const applyMove=(old:NonNullable<typeof state>)=>{
      const fresh=new Map<string,NonNullable<ReturnType<typeof controlMove>>>();
-     for(const proxy of proxies){const next=controlMove(old,proxy);if(next&&!fresh.has(next.id))fresh.set(next.id,next);}
+     for(const proxy of proxies){if(!moves.has(String(proxy.metadata[LIGHT_CONTROL])))continue;const next=controlMove(old,proxy,items);if(next&&!fresh.has(next.id))fresh.set(next.id,next);}
      return fresh.size?{...old,lights:old.lights.map(l=>fresh.get(l.id)??l)}:null;
     };
     let saved:NonNullable<typeof state>|null=null,failed=false;
@@ -46,25 +47,28 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
     if(saved){state=tracked=saved;}
     else{if(!failed)notify("nativeMoveFailed","ERROR");const fresh=await OBR.scene.getMetadata();if(!current())return;const latest=fresh[LIGHT_SCENE_KEY]==null?emptyLights():parseLightRecord(fresh[LIGHT_SCENE_KEY]);if(!latest)return;state=tracked=latest;}
    }
+   consumed=gesture;
   }
   const sources=new Map(state.lights.map(l=>[l.id,l]));
   const plans=enabled()?planLightSwitches(state,items.filter(i=>isSupportedTacticalTokenItem(i)||isSupportedLightShape(i)),dpi).filter(p=>sources.get(p.id)?.anchor.kind!=="shape"):[];
+  const parentFor=(id:string)=>{const a=sources.get(id)?.anchor;return a?.kind==="token"?items.find(i=>i.id===a.itemId):undefined;};
   const wanted=new Map(plans.map(p=>[p.id,p])),kept=new Set<string>(),remove:string[]=[],updates=new Map<string,typeof plans[number]>();
   for(const item of proxies){
    const id=String(item.metadata[LIGHT_CONTROL]),plan=wanted.get(id);
    if(!plan||kept.has(id)){if(!items.some(child=>child.attachedTo===item.id))remove.push(item.id);continue;}
    kept.add(id);
-   const l=sources.get(id)!;
-   if(Math.hypot(item.position.x-plan.position.x,item.position.y-plan.position.y)>=.25||item.metadata[LIGHT_CONTROL_BASE]!==anchorSignature(l)||!same(item.metadata[LIGHT_CONTROL_POS],plan.position)||item.metadata[LIGHT_CONTROL_ON]!==l.enabled||item.visible||item.locked||item.disableHit||item.name!==l.name||item.attachedTo||!isShape(item)||item.width!==plan.radius*2||item.height!==plan.radius*2||item.scale.x!==1||item.scale.y!==1||item.rotation!==0)updates.set(item.id,plan);
+   const l=sources.get(id)!,parent=parentFor(id),baseline=controlRelativePosition(plan.position,parent);
+   if(Math.hypot(item.position.x-plan.position.x,item.position.y-plan.position.y)>=.25||item.metadata[LIGHT_CONTROL_BASE]!==anchorSignature(l)||!same(item.metadata[LIGHT_CONTROL_POS],baseline)||item.metadata[LIGHT_CONTROL_ON]!==l.enabled||item.visible||item.locked||item.disableHit||item.name!==l.name||item.attachedTo!==parent?.id||parent&&!same(item.disableAttachmentBehavior?.slice().sort(),behavior.slice().sort())||!isShape(item)||item.width!==plan.radius*2||item.height!==plan.radius*2||item.scale.x!==1||item.scale.y!==1||item.rotation!==0)updates.set(item.id,plan);
   }
   if(remove.length)await OBR.scene.items.deleteItems(remove);
   if(!current()||enabled()&&(!settle.matches(gesture)||!carrierSettle.matches(carrierKey)||settle.pending(gesture)||carrierSettle.pending(carrierKey)))return;
   if(updates.size)await OBR.scene.items.updateItems([...updates.keys()],drafts=>{
-   for(const i of drafts){const p=updates.get(i.id);if(!p||!isShape(i)||!lightControlOwned(i)||!current()||enabled()&&(!settle.matches(gesture)||!carrierSettle.matches(carrierKey)))continue;const snapshot=proxies.find(x=>x.id===i.id);if(!snapshot||!same(i.position,snapshot.position)||i.metadata[LIGHT_CONTROL_BASE]!==snapshot.metadata[LIGHT_CONTROL_BASE])continue;const l=sources.get(p.id)!;i.position=p.position;i.name=l.name;i.visible=false;i.locked=false;i.disableHit=false;i.width=p.radius*2;i.height=p.radius*2;i.scale={x:1,y:1};i.rotation=0;if(i.attachedTo)delete i.attachedTo;i.metadata[LIGHT_CONTROL_BASE]=anchorSignature(l);i.metadata[LIGHT_CONTROL_POS]=p.position;i.metadata[LIGHT_CONTROL_ON]=l.enabled;}
+   for(const i of drafts){const p=updates.get(i.id);if(!p||!isShape(i)||!lightControlOwned(i)||!current()||enabled()&&(!settle.matches(gesture)||!carrierSettle.matches(carrierKey)))continue;const snapshot=proxies.find(x=>x.id===i.id);if(!snapshot||!same(i.position,snapshot.position)||i.metadata[LIGHT_CONTROL_BASE]!==snapshot.metadata[LIGHT_CONTROL_BASE])continue;const l=sources.get(p.id)!;i.position=p.position;i.name=l.name;i.visible=false;i.locked=false;i.disableHit=false;i.width=p.radius*2;i.height=p.radius*2;i.scale={x:1,y:1};i.rotation=0;const parent=parentFor(p.id);if(parent){i.attachedTo=parent.id;i.disableAttachmentBehavior=behavior.slice();}else{delete i.attachedTo;delete i.disableAttachmentBehavior;}i.metadata[LIGHT_CONTROL_BASE]=anchorSignature(l);i.metadata[LIGHT_CONTROL_POS]=controlRelativePosition(p.position,parent);i.metadata[LIGHT_CONTROL_ON]=l.enabled;}
   });
   if(!current()||!enabled()||!settle.matches(gesture)||!carrierSettle.matches(carrierKey))return;
-  const add=plans.filter(p=>!kept.has(p.id)).map(p=>buildShape().shapeType("CIRCLE").width(p.radius*2).height(p.radius*2).position(p.position).name(sources.get(p.id)!.name).fillColor("#777777").fillOpacity(.15).strokeOpacity(0).layer("POINTER").visible(false).locked(false).disableHit(false).metadata({[LIGHT_CONTROL]:p.id,[LIGHT_CONTROL_BASE]:anchorSignature(sources.get(p.id)!),[LIGHT_CONTROL_POS]:p.position,[LIGHT_CONTROL_ON]:p.enabled}).build());
+  const add=plans.filter(p=>!kept.has(p.id)).map(p=>{const parent=parentFor(p.id),builder=buildShape().shapeType("CIRCLE").width(p.radius*2).height(p.radius*2).position(p.position).name(sources.get(p.id)!.name).fillColor("#777777").fillOpacity(.15).strokeOpacity(0).layer("POINTER").visible(false).locked(false).disableHit(false).metadata({[LIGHT_CONTROL]:p.id,[LIGHT_CONTROL_BASE]:anchorSignature(sources.get(p.id)!),[LIGHT_CONTROL_POS]:controlRelativePosition(p.position,parent),[LIGHT_CONTROL_ON]:p.enabled});return (parent?builder.attachedTo(parent.id).disableAttachmentBehavior(behavior):builder).build();});
   if(add.length&&await OBR.player.getRole()==="GM"&&current()&&enabled())await OBR.scene.items.addItems(add);
+  if(current()&&carrierSettle.matches(carrierKey))carrierMoved=false;
  },error=>{console.warn("[TGM native light control sync]",error);},150);
  const refreshMenus=()=>{
   menus=menus.catch(()=>undefined).then(async()=>{
@@ -87,15 +91,15 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
   }).catch(console.warn);
  };
  const refresh=(hard=false)=>{if(!enabled()){settle.clear();carrierSettle.clear();consumed="";}queue.schedule(hard);refreshMenus();};
- subscribeSceneReady(()=>{epoch++;sceneSeen=itemSeen=consumed=carrierSeen="";tracked=emptyLights();settle.clear();carrierSettle.clear();queue.invalidate();refresh(true);});
+ subscribeSceneReady(()=>{epoch++;sceneSeen=itemSeen=consumed=carrierSeen="";tracked=emptyLights();carrierMoved=false;settle.clear();carrierSettle.clear();queue.invalidate();refresh(true);});
  subscribeSceneMetadata(meta=>{const key=JSON.stringify(meta[LIGHT_SCENE_KEY]);if(key!==sceneSeen){sceneSeen=key;tracked=meta[LIGHT_SCENE_KEY]==null?emptyLights():parseLightRecord(meta[LIGHT_SCENE_KEY])??tracked;queue.schedule();}});
  subscribeSceneItems(items=>{
   if(!enabled())return;
-  const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies);settle.update(gesture);
+  const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies,items);settle.update(gesture);
   if(gesture==="[]")consumed="";
   const carrier=controlCarrierKey(tracked,items);
-  if(carrier!==carrierSeen){carrierSeen=carrier;carrierSettle.update(carrier);if(carrier==="[]")queue.schedule();}
-  const key=JSON.stringify(proxies.map(i=>[i.id,i.position,i.visible,i.locked,i.disableHit,i.metadata]));
+  if(carrier!==carrierSeen){carrierMoved=true;carrierSeen=carrier;carrierSettle.update(carrier);if(carrier==="[]")queue.schedule();}
+  const key=JSON.stringify(proxies.map(i=>[i.id,controlRelativePosition(i.position,items.find(p=>p.id===i.attachedTo)),i.attachedTo,i.visible,i.locked,i.disableHit,i.metadata]));
   if(key!==itemSeen){itemSeen=key;if(!settle.pending(gesture)&&!carrierSettle.pending(carrier))queue.schedule();}
  });
  // Parent tool already refreshes on role/module changes; selection events

@@ -39,11 +39,12 @@ export function nativeSolarPasses(plan:BoundedSolarPlan,lights:ResolvedLight[],g
  const ambient=mode==="ambient"||mode==="advanced",particles=mode==="particles"||mode==="advanced";
  const ambientSources=withoutLightFx(lights),sources=particles?lights:ambientSources;
  const color=nativeAmbientColor(grade),mapPlan=ambient&&plan.map&&color.alpha>0?planBoundedSolar(plan.map,[]):null;
+ const emissionPlan=planBoundedSolar(null,sources);
  const common={blend:"SRC_OVER" as const,layer:"MAP" as const};
  // Keep the verified light pass unchanged. The separate ambient pass uses
  // the same source geometry but omits FX to cut soft openings in its tint.
  return [
   ...(mapPlan?[{...common,shader:ambientShaderFor(ambientSources),uniforms:[{name:"skyRgb",value:color.rgb},{name:"skyAlpha",value:color.alpha},...(ambientSources.length?[{name:"solarOrigin",value:mapPlan.position},...lightUniformValues(ambientSources)]:[])],z,bounded:mapPlan}]:[]),
-  ...(sources.length?[{...common,shader:shaderFor(sources,particles),uniforms:[{name:"solarOrigin",value:plan.position},...lightUniformValues(sources)],z:z+(mapPlan?1:0),bounded:plan}]:[])
+  ...(emissionPlan?[{...common,shader:shaderFor(sources,particles),uniforms:[{name:"solarOrigin",value:emissionPlan.position},...lightUniformValues(sources)],z:z+(mapPlan?1:0),bounded:emissionPlan}]:[])
  ];
 }

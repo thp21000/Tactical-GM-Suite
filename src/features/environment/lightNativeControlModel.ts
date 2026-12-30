@@ -19,29 +19,38 @@ export function moveLightBy(source:LightSource,delta:LightPoint):LightSource|nul
  const a=source.anchor;
  return parseLight({...source,anchor:a.kind==="fixed"?{...a,x:a.x+delta.x,y:a.y+delta.y}:{...a,dx:(a.dx??0)+delta.x,dy:(a.dy??0)+delta.y}});
 }
-export type ControlItem={id:string;type:string;layer:string;visible:boolean;position:LightPoint;metadata:Record<string,unknown>};
+export type ControlItem={id:string;type:string;layer:string;visible:boolean;position:LightPoint;attachedTo?:string;metadata:Record<string,unknown>};
 export function lightControlOwned(i:ControlItem){return i.type==="SHAPE"&&i.layer==="POINTER"&&typeof i.metadata[LIGHT_CONTROL]==="string";}
-export function controlMove(scene:LightScene,item:ControlItem):LightSource|null{
+type PositionItem={id:string;position:LightPoint};
+export function controlRelativePosition(position:LightPoint,parent:PositionItem|undefined){
+ return parent?{x:position.x-parent.position.x,y:position.y-parent.position.y}:position;
+}
+export function controlMove(scene:LightScene,item:ControlItem,items:readonly PositionItem[]=[]):LightSource|null{
  if(!lightControlOwned(item)||item.visible!==false)return null;
  const l=scene.lights.find(l=>l.id===item.metadata[LIGHT_CONTROL]);
  const p=item.metadata[LIGHT_CONTROL_POS] as LightPoint|undefined;
  if(!l||l.anchor.kind==="shape"||item.metadata[LIGHT_CONTROL_BASE]!==anchorSignature(l)||!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return null;
- const delta={x:item.position.x-p.x,y:item.position.y-p.y};
+ const parent=items.find(i=>i.id===item.attachedTo);
+ if(item.attachedTo&&(!parent||l.anchor.kind!=="token"||l.anchor.itemId!==parent.id))return null;
+ const relative=controlRelativePosition(item.position,parent);
+ const delta={x:relative.x-p.x,y:relative.y-p.y};
  if(Math.hypot(delta.x,delta.y)<.25)return null;
  return moveLightBy(l,delta);
 }
 
-export function controlGestureKey(items:readonly ControlItem[]){
- return JSON.stringify(items.filter(i=>{
-  if(!lightControlOwned(i)||i.visible)return false;
-  const p=i.metadata[LIGHT_CONTROL_POS] as LightPoint|undefined;
-  return !!p&&[p.x,p.y,i.position.x,i.position.y].every(Number.isFinite)&&Math.hypot(i.position.x-p.x,i.position.y-p.y)>=.25;
- }).map(i=>[i.id,i.metadata[LIGHT_CONTROL_BASE],i.metadata[LIGHT_CONTROL_POS],i.position]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+export function controlGestureKey(items:readonly ControlItem[],parents:readonly PositionItem[]=[]){
+ return JSON.stringify(items.flatMap(i=>{
+  if(!lightControlOwned(i)||i.visible)return [];
+  const parent=parents.find(p=>p.id===i.attachedTo);
+  if(i.attachedTo&&!parent)return [];
+  const p=i.metadata[LIGHT_CONTROL_POS] as LightPoint|undefined,relative=controlRelativePosition(i.position,parent);
+  return p&&[p.x,p.y,relative.x,relative.y].every(Number.isFinite)&&Math.hypot(relative.x-p.x,relative.y-p.y)>=.25?[[i.id,i.metadata[LIGHT_CONTROL_BASE],p,relative]]:[];
+ }).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
 }
-export function controlCarrierKey(scene:LightScene,items:readonly {id:string;position:LightPoint;visible?:boolean;type?:string;layer?:string}[],omitTokenMotion=false){
+export function controlCarrierKey(scene:LightScene,items:readonly {id:string;position:LightPoint;visible?:boolean;type?:string;layer?:string;rotation?:number}[],omitTokenMotion=false){
  const ids=new Set(scene.lights.flatMap(l=>l.anchor.kind==="fixed"?[]:[l.anchor.itemId]));
  const tokens=omitTokenMotion?new Set(scene.lights.flatMap(l=>l.anchor.kind==="token"?[l.anchor.itemId]:[])):null;
- return JSON.stringify(items.filter(i=>ids.has(i.id)).map(i=>[i.id,tokens?.has(i.id)?null:i.position,i.visible,i.type,i.layer]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+ return JSON.stringify(items.filter(i=>ids.has(i.id)).map(i=>[i.id,tokens?.has(i.id)?null:i.position,i.visible,i.type,i.layer,tokens?.has(i.id)?null:i.rotation]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
 }
 // Trailing-edge gate: do not write scene metadata while Move is emitting
 // repeated intermediate positions. Only a new displacement arms the timer.
