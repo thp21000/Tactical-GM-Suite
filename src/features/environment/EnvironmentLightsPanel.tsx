@@ -1,3 +1,4 @@
+import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {linkLight,type LinkMode} from "./lightNativeControlModel";
 import {linkedLightToken} from "./lightModel";
 import {SOLAR_COMPOSITORS,readSolarCompositor,writeSolarCompositor,type SolarCompositor} from "./solarCompositorModel";
@@ -38,10 +39,10 @@ import {EnvironmentDisclosure} from "./EnvironmentDisclosure";
 import {isLightDaytime,scheduledLights,lightOperatingState} from "./lightDayPolicy";
 import {createLightPreviewWriter} from "./lightPreview";
 import {useEffect,useRef,useState} from "react";
-import OBR from "@owlbear-rodeo/sdk";
+import OBR,{type Item} from "@owlbear-rodeo/sdk";
 import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
-import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
+import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
 import {LIGHT_SCENE_KEY,MAX_LIGHTS,emptyLights,parseLights,parseLightRecord,parseLight,newLight,appendLight,orphanLightIds,artificialLightAt,setLightProjection,lightVisionEligible,extendedLightVision,type LightScene,type LightSource,type LightProjection} from "./lightModel";
 import {readFogItems} from "./fogCompatibilityService";
 import {writeLights,selectedVisibleToken,selectedLightCarrier,resolveSceneLights} from "./lightSceneService";
@@ -51,6 +52,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
  const {t}=useI18n(),tr=(key:string)=>t("environment.lights."+key);
  const language=readPreferences().language;
  const [state,setState]=useState<LightScene>(emptyLights),[draft,setDraft]=useState<LightSource|null>(null);
+ const [carrierNames,setCarrierNames]=useState<Record<string,string>>({});
  const [groupDraft,setGroupDraft]=useState<LightGroup|null>(null),[groupBase,setGroupBase]=useState<LightGroup|null>(null);
  const [workspace,setWorkspace]=useState<typeof LIGHT_WORKSPACE_TABS[number]>("lightList");
  const [filter,setFilter]=useState<LightListFilter>(defaultLightListFilter);
@@ -86,12 +88,15 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
     if(sig!==saved.current){saved.current=sig;setState(next);setProbe(null);}
    }catch{if(active)setStatus("error");}
   };
-  const offReady=subscribeSceneReady(()=>{previewWriter.current?.clear();generation.current++;saved.current="";setReady(false);setArchitecture(null);setNativeStatus(null);setWorkspace("lightList");setFilter(defaultLightListFilter());setDaytime(false);setState(emptyLights());setStoredBytes(0);setCompact(false);setUnreadable(false);setZones(emptyZones());setDraft(null);setGroupDraft(null);setGroupBase(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
+  const names=(items:Item[])=>{if(!active)return;const next=Object.fromEntries(items.filter(isSupportedTacticalTokenItem).map(i=>[i.id,i.name]));setCarrierNames(old=>sameLightWire(old,next)?old:next);};
+  let namesRevision=0;const readNames=async()=>{const ticket=++namesRevision,scene=generation.current;try{if(!await OBR.scene.isReady())return;const items=await OBR.scene.items.getItems();if(active&&ticket===namesRevision&&scene===generation.current)names(items);}catch{/* names are optional */}};
+  const offItems=subscribeSceneItems(items=>{namesRevision++;names(items);});
+  const offReady=subscribeSceneReady(()=>{setCarrierNames({});previewWriter.current?.clear();generation.current++;void readNames();saved.current="";setReady(false);setArchitecture(null);setNativeStatus(null);setWorkspace("lightList");setFilter(defaultLightListFilter());setDaytime(false);setState(emptyLights());setStoredBytes(0);setCompact(false);setUnreadable(false);setZones(emptyZones());setDraft(null);setGroupDraft(null);setGroupBase(null);editBase.current=null;setProbe(null);setStatus("");void refresh();});
   const offMeta=subscribeSceneMetadata(()=>void refresh());
   const readStatus=()=>{if(!active)return;setSafeFx(readLightFxSafeMode());setAdaptive(readAdaptiveLightBudget());setRenderStatus(readLightRenderStatus(OBR.room.id));try{const value=JSON.parse(localStorage.getItem(NATIVE_PLAYER_STATUS)??"null");setNativeStatus(value?.room===OBR.room.id?value:null);}catch{setNativeStatus(null);}};
   const onStorage=(e:StorageEvent)=>{if(e.key===null||e.key===LIGHT_RENDER_STATUS||e.key===NATIVE_PLAYER_STATUS||e.key===LOCAL_LIGHT_FX_SAFE_MODE||e.key===LOCAL_LIGHT_ADAPTIVE)readStatus();};
   window.addEventListener("storage",onStorage);readStatus();
-  void refresh();return()=>{active=false;generation.current++;offReady();offMeta();window.removeEventListener("storage",onStorage);};
+  void refresh();void readNames();return()=>{active=false;generation.current++;offReady();offMeta();offItems();window.removeEventListener("storage",onStorage);};
  },[obr.isAvailable,obr.isReady]);
  const save=async(change:(old:LightScene)=>LightScene|null,format?:"compact"|"standard")=>{
   if(!ready||busy)return;
@@ -198,7 +203,7 @@ export function EnvironmentLightsPanel({obr,system}:{obr:ObrReadyState;system:st
    </>}
    {draft&&!state.lights.some(l=>l.id===draft.id)&&<div className="env-item"><p role="status">{tr("error")}</p><button type="button" onClick={cancelEdit}>{t("environment.editor.back")}</button></div>}
    {!groupDraft&&(draft?state.lights.filter(l=>l.id===draft.id):workspace==="lightList"?visibleLights:[]).map(l=><div key={l.id} className="env-item" data-editing={draft?.id===l.id}><small className="env-light-operating" data-state={lightOperatingState(draft??l,daytime)}>{tr("operating."+lightOperatingState(draft??l,daytime))}</small>
-    <div className="env-item-heading"><strong><svg width="20" height="20" viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".95" fill={l.color}/><polygon points={LIGHT_GLYPH_POINTS[lightGlyph(l)].map(p=>p.join(",")).join(" ")} fill="none" stroke="#20242c" strokeWidth=".14"/></svg>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?l.anchor.linkedTokenId?"linkRemote":"fixed":l.anchor.kind==="shape"?"shapeAttached":"linkFollow")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.projection??l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.vision?" · "+tr("sourceVision")+" : "+tr("sourceVision."+l.vision):" · "+tr("realIllumination")}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small></div>
+    <div className="env-item-heading"><strong><svg width="20" height="20" viewBox="-1 -1 2 2" aria-hidden="true"><circle r=".95" fill={l.color}/><polygon points={LIGHT_GLYPH_POINTS[lightGlyph(l)].map(p=>p.join(",")).join(" ")} fill="none" stroke="#20242c" strokeWidth=".14"/></svg>{l.name}</strong><small>{tr(l.anchor.kind==="fixed"?l.anchor.linkedTokenId?"linkRemote":"fixed":l.anchor.kind==="shape"?"shapeAttached":"linkFollow")} · {l.bright}/{l.outer} {tr(l.unit)} · {tr(l.projection??l.shape)}{l.enabled?"":" · "+t("environment.solar.off")}{l.vision?" · "+tr("sourceVision")+" : "+tr("sourceVision."+l.vision):" · "+tr("realIllumination")}{l.zoneId?" · "+(zones.zones.find(z=>z.id===l.zoneId)?.name??tr("missingZone")):""}</small>{linkedLightToken(l.anchor)&&<small><Link size={12}/>{tr("linkedCharacter")} : <strong>{carrierNames[linkedLightToken(l.anchor)!]||tr("linkedCharacterMissing")}</strong></small>}</div>
     {!draft&&<div className="env-light-card-meta">{(state.groups??[]).filter(g=>g.members.includes(l.id)).map(g=><small key={g.id}>{g.name}</small>)}{l.vision&&<small className="env-light-vision-state" data-active={lightOperatingState(l,daytime)==="on"&&nativeStatus?.state==="active"&&(nativeStatus.directSources?.[l.id]??0)>0}>{lightOperatingState(l,daytime)!=="on"?tr("visionStandbyShort"):nativeStatus?.state==="active"&&(nativeStatus.directSources?.[l.id]??0)>0?tr("visionReadyShort"):tr("visionPendingShort")}</small>}</div>}
     {draft?.id===l.id?<>
      <EditorTabs items={LIGHT_EDITOR_TABS} value={editorTab} onChange={setEditorTab}/>

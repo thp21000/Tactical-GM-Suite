@@ -58,7 +58,7 @@ export function parseLight(x:unknown):LightSource|null{
  if(x.animationStrength!==undefined&&!num(x.animationStrength,0,100)||x.animationSpeed!==undefined&&!num(x.animationSpeed,.25,3)||x.zoneId!==undefined&&!text(x.zoneId,64))return null;
  const a=x.anchor;
  if(a.linkedTokenId!==undefined&&(a.kind!=="fixed"||!text(a.linkedTokenId,128))||(a.dx!==undefined||a.dy!==undefined)&&(a.kind!=="token"||!coord(a.dx)||!coord(a.dy)))return null;
- const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y),...(typeof a.linkedTokenId==="string"?{linkedTokenId:a.linkedTokenId}:{})}:a.kind==="token"&&text(a.itemId,128)?{kind:"token",itemId:a.itemId,...(typeof a.dx==="number"&&typeof a.dy==="number"&&(a.dx!==0||a.dy!==0)?{dx:tenth(a.dx),dy:tenth(a.dy)}:{})}:a.kind==="shape"&&text(a.itemId,128)?{kind:"shape",itemId:a.itemId}:null;
+ const anchor:LightAnchor|null=a.kind==="fixed"&&coord(a.x)&&coord(a.y)?{kind:"fixed",x:tenth(a.x),y:tenth(a.y),...(typeof a.linkedTokenId==="string"?{linkedTokenId:a.linkedTokenId}:{})}:a.kind==="token"&&text(a.itemId,128)?{kind:"token",itemId:a.itemId,...(typeof a.dx==="number"&&typeof a.dy==="number"&&(tenth(a.dx)!==0||tenth(a.dy)!==0)?{dx:tenth(a.dx),dy:tenth(a.dy)}:{})}:a.kind==="shape"&&text(a.itemId,128)?{kind:"shape",itemId:a.itemId}:null;
  if(!anchor)return null;
  return {id:x.id,name:x.name,enabled:x.enabled,anchor,unit:x.unit,bright:tenth(x.bright),outer:tenth(x.outer),shape:x.shape,direction:tenth(angle(x.direction)),coneAngle:tenth(x.coneAngle),color:x.color.toLowerCase(),intensity:tenth(x.intensity),animation:x.animation,walls:x.walls,...(typeof x.animationStrength==="number"?{animationStrength:tenth(x.animationStrength)}:{}),...(typeof x.animationSpeed==="number"?{animationSpeed:Math.round(x.animationSpeed*100)/100}:{}),...(typeof x.shadowSoftness==="number"?{shadowSoftness:tenth(x.shadowSoftness)}:{}),...(typeof x.diffusion==="number"?{diffusion:tenth(x.diffusion)}:{}),...(typeof x.halo==="number"?{halo:tenth(x.halo)}:{}),...(typeof x.textureRetention==="number"?{textureRetention:tenth(x.textureRetention)}:{}),...(oneOf(x.switchStyle,LIGHT_SWITCH_STYLES)?{switchStyle:x.switchStyle}:{}),...(effects.fx?{fx:effects.fx}:{}),...(effects.fxExtra?{fxExtra:effects.fxExtra}:{}),...(typeof x.graphicPreset==="string"?{graphicPreset:x.graphicPreset}:{}),...(x.vision==="gm"||x.vision==="all"||x.vision==="owner"?{vision:x.vision}:{}),...(x.projection==="wall"||x.projection==="line"||movingProjection(x.projection)||areaProjection(x.projection)?{projection:x.projection}:{}),...(motion?{beamMotion:motion}:{}),...((x.projection==="line"||x.projection==="wall"||areaProjection(x.projection))&&typeof x.length==="number"?{length:tenth(x.length)}:{}),...(validGlass(x.glass)?{glass:x.glass}:{}),...(typeof x.zoneId==="string"?{zoneId:x.zoneId}:{}),...(typeof x.day==="boolean"?{day:x.day}:{}),...(x.decorative===true?{decorative:true as const}:{})};
 }
@@ -300,7 +300,18 @@ export function lightAnchorPosition(anchor:LightAnchor,carrier?:{position:LightP
  return {x:carrier.position.x+(anchor.kind==="token"?anchor.dx??0:0),y:carrier.position.y+(anchor.kind==="token"?anchor.dy??0:0)};
 }
 export function linkedLightToken(anchor:LightAnchor){return anchor.kind==="token"?anchor.itemId:anchor.kind==="fixed"?anchor.linkedTokenId:undefined;}
-export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:RangeGridInfo,walls:LightWall[]|null,zones?:ZoneScene):LightFrame{
+// A conservative tile halo avoids regenerating shader source on every
+// tiny motion. Extra walls cannot remove a real blocker; if the full halo
+// would exceed the existing budget, use the exact original selection.
+export function stableVisualWalls(p:LightPoint,radius:number,walls:readonly LightWall[],dpi:number){
+ const exact=nearbyLightWalls(p,radius,walls);
+ if(!Number.isFinite(dpi)||dpi<=0||exact.length>MAX_NEAR_WALLS)return exact;
+ const tile=Math.max(32,Math.min(256,dpi*1.5));
+ const center={x:(Math.floor(p.x/tile)+.5)*tile,y:(Math.floor(p.y/tile)+.5)*tile};
+ const broad=nearbyLightWalls(center,radius+Math.SQRT2*tile/2,walls);
+ return broad.length<=MAX_NEAR_WALLS&&broad.length<=exact.length+12?broad:exact;
+}
+export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:RangeGridInfo,walls:LightWall[]|null,zones?:ZoneScene,stableVisual=false):LightFrame{
  const byId=new Map(carriers.map(c=>[c.id,c]));
  const sources:ResolvedLight[]=[];let skipped=0,skippedRules=0;
  for(const l of state.lights){
@@ -318,7 +329,8 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
   const extended=l.projection==="line"||areaProjection(l.projection)||l.projection==="wall"&&l.length!==undefined,extent=extended?unitToPixels(l.length??0,l.unit,grid):undefined;
   if(extended&&(extent===undefined||!num(extent,.01,1000000))){skip();continue;}
   const half=extent===undefined?undefined:extent/2;
-  const segments=l.walls?nearbyLightWalls(p,outer+(emitter?.radius??0)+(half??0),walls??[]):[];
+  const reach=outer+(emitter?.radius??0)+(half??0);
+  const segments=l.walls?(stableVisual?stableVisualWalls(p,reach,walls??[],grid.dpi):nearbyLightWalls(p,reach,walls??[])):[];
   if(segments.length>MAX_NEAR_WALLS){skip();continue;}
   sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments,...(half===undefined?{}:l.projection==="hearth"?{areaRadius:half}:{lineHalfLength:half}),...(clipZone?{clipZone}:{}),...(emitter?{emitter,emitterRotation:carrier!.rotation}:{})});
  }

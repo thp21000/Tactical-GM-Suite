@@ -30,7 +30,7 @@ export function selectedLightCarrier(items:Item[],selection:string[]|undefined){
 export function selectedVisibleToken(items:Item[],selection:string[]|undefined){
  return selection?.length===1?items.find(i=>i.id===selection[0]&&i.visible===true&&isSupportedTacticalTokenItem(i)):undefined;
 }
-export function resolveSceneLights(state:LightScene,items:Item[],dpi:number,rawScale:string,local:Item[]|null=null,zones?:ZoneScene){
+export function resolveSceneLights(state:LightScene,items:Item[],dpi:number,rawScale:string,local:Item[]|null=null,zones?:ZoneScene,stableVisual=false){
  const ids=new Set(state.lights.flatMap(l=>l.enabled&&l.intensity>0&&l.anchor.kind!=="fixed"?[l.anchor.itemId]:[]));
  const carriers=items.flatMap(i=>{
   if(!ids.has(i.id))return [];
@@ -40,6 +40,6 @@ export function resolveSceneLights(state:LightScene,items:Item[],dpi:number,rawS
   const emitter=shapeEmitter(i);return emitter?[{...base,emitter}]:[];
  });
  const walls=state.lights.some(l=>l.enabled&&l.intensity>0&&l.walls)?nativeWallSegments(items,local):[];
- return resolveLights(state,carriers,{dpi,rawScale},walls,zones);
+ return resolveLights(state,carriers,{dpi,rawScale},walls,zones,stableVisual);
 }
 export {lightingItemSignature} from "./lightResolutionFingerprint";

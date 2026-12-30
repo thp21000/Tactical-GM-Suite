@@ -34,3 +34,10 @@ export function solarRenderVerified(items:readonly SolarObserved[],passes:readon
 export function solarRenderFingerprint(items:readonly SolarObserved[]){
  return JSON.stringify(items.filter(i=>ownsRenderItem(i,"localSolar")).map(i=>[i.id,i.layer,i.visible,i.effectType,i.blendMode,i.sksl,i.uniforms,i.zIndex,i.disableAutoZIndex,i.position,i.width,i.height,i.rotation,i.scale,i.attachedTo]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
 }
+
+// Reuse an existing bounded effect when only its rectangle moved/resized.
+// Keep ownership, shader, layer, blending, transform and z-order checks.
+export function reusableSolarBounds(item:SolarObserved,pass:SolarExpected,protectedMode:boolean){
+ const b=pass.bounded;
+ return !!b&&solarRenderMatches({...item,position:b.position,width:b.width,height:b.height},pass,protectedMode,false);
+}

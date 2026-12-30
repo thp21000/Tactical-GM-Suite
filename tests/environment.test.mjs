@@ -6771,3 +6771,53 @@ test("native light proxy movement is a delta and rejects stale or unhidden handl
  assert.equal(controlMove(scene,{...proxy,layer:"PROP"}),null);
  assert.equal(controlMove(scene,{...proxy,position:{x:120,y:130}}),null);
 });
+
+
+import {controlGestureKey,controlCarrierKey,createControlSettle} from "../src/features/environment/lightNativeControlModel.ts";
+import {stableVisualWalls} from "../src/features/environment/lightModel.ts";
+import {reusableSolarBounds} from "../src/features/environment/solarRenderVerification.ts";
+test("native Move waits for the final light gesture and ignores unrelated token positions",()=>{
+ let work=null,cancels=0,commits=0;
+ const gate=createControlSettle((fn,delay)=>{assert.equal(delay,280);work=fn;return ()=>{work=null;cancels++;};},()=>commits++);
+ gate.update("first");assert.equal(gate.pending("first"),true);assert.equal(gate.ready("first"),false);
+ gate.update("first");assert.equal(cancels,0);
+ gate.update("last");assert.equal(cancels,1);assert.equal(commits,0);
+ work();assert.equal(commits,1);assert.equal(gate.ready("last"),true);
+ gate.update("[]");assert.equal(gate.ready("last"),false);gate.clear();
+ const l=newLight("lamp","Lamp",{kind:"fixed",x:100,y:100}),fixed={v:1,lights:[l]};
+ const t={id:"t",position:{x:50,y:60},visible:true};
+ assert.equal(controlCarrierKey(fixed,[t]),controlCarrierKey(fixed,[{...t,position:{x:70,y:80}}]));
+ const follow={v:1,lights:[{...l,anchor:{kind:"token",itemId:"t"}}]};
+ assert.notEqual(controlCarrierKey(follow,[t]),controlCarrierKey(follow,[{...t,position:{x:70,y:80}}]));
+ const proxy={id:"p",type:"SHAPE",layer:"POINTER",visible:false,position:{x:100,y:100},metadata:{[LIGHT_CONTROL]:l.id,[LIGHT_CONTROL_BASE]:anchorSignature(l),[LIGHT_CONTROL_POS]:{x:100,y:100}}};
+ assert.equal(controlGestureKey([proxy]),"[]");
+ assert.equal(controlGestureKey([{...proxy,position:{x:100.1,y:100}}]),"[]");
+ assert.notEqual(controlGestureKey([{...proxy,position:{x:110,y:100}}]),"[]");
+ assert.equal(controlGestureKey([{...proxy,position:{x:110,y:100},visible:true}]),"[]");
+});
+test("subpixel follow offsets canonicalize in a single pass",()=>{
+ const l=newLight("lamp","Lamp",{kind:"token",itemId:"t",dx:.02,dy:-.03});
+ const next=parseLight(l);
+ assert.deepEqual(next.anchor,{kind:"token",itemId:"t"});
+ assert.deepEqual(parseLight(next),next);
+});
+test("visual wall halo is stable within its tile and never omits exact occluders",()=>{
+ const walls=[-180,-50,20,110,210,400].map(x=>({a:{x,y:-300},b:{x,y:300},oneSided:false}));
+ const a={x:40,y:40},b={x:50,y:50};
+ assert.deepEqual(stableVisualWalls(a,170,walls,100),stableVisualWalls(b,170,walls,100));
+ for(const p of [a,b,{x:-100,y:400}]){
+  const exact=nearbyLightWalls(p,170,walls),stable=stableVisualWalls(p,170,walls,100);
+  assert.ok(exact.every(w=>stable.includes(w)));
+ }
+ const dense=Array.from({length:110},(_,i)=>({a:{x:i-55,y:-10},b:{x:i-55,y:10},oneSided:false}));
+ assert.deepEqual(stableVisualWalls({x:0,y:0},170,dense,100),nearbyLightWalls({x:0,y:0},170,dense));
+});
+test("bounded solar movement can reuse the existing effect without relaxing readback verification",()=>{
+ const pass={shader:"shader",blend:"SRC_OVER",uniforms:[],z:1,layer:"MAP",bounded:{position:{x:10,y:20},width:200,height:300,map:null}};
+ const effect={id:"s",type:"EFFECT",metadata:{"fr.quentin.tactical-gm-suite/environment/localSolar":true},effectType:"STANDALONE",position:{x:0,y:0},width:100,height:100,rotation:0,scale:{x:1,y:1},zIndex:1,disableAutoZIndex:true,layer:"MAP",visible:true,blendMode:"SRC_OVER",sksl:"shader",uniforms:[]};
+ assert.equal(solarRenderMatches(effect,pass,true),false);
+ assert.equal(reusableSolarBounds(effect,pass,true),true);
+ assert.equal(reusableSolarBounds({...effect,sksl:"other"},pass,true),false);
+ assert.equal(reusableSolarBounds({...effect,metadata:{}},pass,true),false);
+ assert.equal(reusableSolarBounds({...effect,rotation:90},pass,true),false);
+});

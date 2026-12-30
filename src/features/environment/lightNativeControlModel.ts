@@ -27,6 +27,28 @@ export function controlMove(scene:LightScene,item:ControlItem):LightSource|null{
  const p=item.metadata[LIGHT_CONTROL_POS] as LightPoint|undefined;
  if(!l||l.anchor.kind==="shape"||item.metadata[LIGHT_CONTROL_BASE]!==anchorSignature(l)||!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))return null;
  const delta={x:item.position.x-p.x,y:item.position.y-p.y};
- if(Math.hypot(delta.x,delta.y)<.15)return null;
+ if(Math.hypot(delta.x,delta.y)<.25)return null;
  return moveLightBy(l,delta);
+}
+
+export function controlGestureKey(items:readonly ControlItem[]){
+ return JSON.stringify(items.filter(i=>{
+  if(!lightControlOwned(i)||i.visible)return false;
+  const p=i.metadata[LIGHT_CONTROL_POS] as LightPoint|undefined;
+  return !!p&&[p.x,p.y,i.position.x,i.position.y].every(Number.isFinite)&&Math.hypot(i.position.x-p.x,i.position.y-p.y)>=.25;
+ }).map(i=>[i.id,i.metadata[LIGHT_CONTROL_BASE],i.metadata[LIGHT_CONTROL_POS],i.position]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+}
+export function controlCarrierKey(scene:LightScene,items:readonly {id:string;position:LightPoint;visible?:boolean}[]){
+ const ids=new Set(scene.lights.flatMap(l=>l.anchor.kind==="fixed"?[]:[l.anchor.itemId]));
+ return JSON.stringify(items.filter(i=>ids.has(i.id)).map(i=>[i.id,i.position,i.visible]));
+}
+// Trailing-edge gate: do not write scene metadata while Move is emitting
+// repeated intermediate positions. Only a new displacement arms the timer.
+export function createControlSettle(schedule:(work:()=>void,delay:number)=>()=>void,onSettled:()=>void,delay=280){
+ let key="[]",settled="[]",cancel:(()=>void)|undefined;
+ return {update(next:string){
+  if(next===key)return;
+  key=next;settled="[]";cancel?.();cancel=undefined;
+  if(next!=="[]")cancel=schedule(()=>{cancel=undefined;settled=key;onSettled();},delay);
+ },ready(next:string){return next!=="[]"&&next===settled;},pending(next:string){return next!=="[]"&&next===key&&next!==settled;},clear(){cancel?.();cancel=undefined;key=settled="[]";}};
 }

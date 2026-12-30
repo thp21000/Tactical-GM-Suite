@@ -1,39 +1,47 @@
 import OBR,{buildShape,isShape,type Item} from "@owlbear-rodeo/sdk";
-import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
+import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {LIGHT_SCENE_KEY,parseLightRecord,emptyLights} from "./lightModel";
 import {writeLights,isSupportedLightShape} from "./lightSceneService";
 import {planLightSwitches,toggleLightSwitch} from "./lightSwitchModel";
-import {LIGHT_CONTROL,LIGHT_CONTROL_BASE,LIGHT_CONTROL_POS,LIGHT_CONTROL_ON,lightControlOwned,controlMove,anchorSignature} from "./lightNativeControlModel";
+import {LIGHT_CONTROL,LIGHT_CONTROL_BASE,LIGHT_CONTROL_POS,LIGHT_CONTROL_ON,lightControlOwned,controlMove,anchorSignature,controlCarrierKey,controlGestureKey,createControlSettle} from "./lightNativeControlModel";
 import {createRenderQueue} from "./environmentRenderQueue";
 import {readPreferences} from "../../core/storage/preferences";
 import {translate} from "../../i18n/translate";
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 export function createNativeLightControls(enabled:()=>boolean,notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void){
- let epoch=0,sceneSeen="",itemSeen="",registered="",menus=Promise.resolve();
+ let epoch=0,sceneSeen="",itemSeen="",registered="",menus=Promise.resolve(),tracked=emptyLights(),consumed="";
+ const settle=createControlSettle((work,delay)=>{const timer=setTimeout(work,delay);return ()=>clearTimeout(timer);},()=>queue.schedule());
  const scope=()=>{const e=epoch,room=OBR.room.id;return ()=>e===epoch&&room===OBR.room.id;};
  const queue=createRenderQueue(async valid=>{
   const guard=scope(),current=()=>guard()&&valid();
   if(!current()||!await OBR.scene.isReady()||await OBR.player.getRole()!=="GM"||!current())return;
   const [meta,items,dpi]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.items.getItems(),OBR.scene.grid.getDpi()]);
   if(!current())return;
-  const raw=meta[LIGHT_SCENE_KEY],state=raw==null?emptyLights():parseLightRecord(raw);
+  const raw=meta[LIGHT_SCENE_KEY];let state=raw==null?emptyLights():parseLightRecord(raw);
   if(!state)return;
-  const proxies=items.filter(lightControlOwned);
-  if(enabled()){
+  tracked=state;
+  const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies);
+  if(enabled())settle.update(gesture);
+  if(enabled()&&settle.pending(gesture))return; // Preserve the actual handle during the native drag.
+  if(enabled()&&settle.ready(gesture)&&gesture!==consumed){
    // Only accept drags from unchanged source anchors. Metadata writes are
    // serialized; a newer edit never gets replaced by a stale proxy.
    const moves=new Map<string,ReturnType<typeof controlMove>>();
    for(const proxy of proxies){const next=controlMove(state,proxy);if(next&&!moves.has(next.id))moves.set(next.id,next);}
    if(moves.size){
-    const saved=await writeLights(()=>current()&&enabled(),old=>{
+    const dragCurrent=()=>current()&&enabled()&&settle.ready(gesture);
+    const applyMove=(old:NonNullable<typeof state>)=>{
      const fresh=new Map<string,NonNullable<ReturnType<typeof controlMove>>>();
      for(const proxy of proxies){const next=controlMove(old,proxy);if(next&&!fresh.has(next.id))fresh.set(next.id,next);}
      return fresh.size?{...old,lights:old.lights.map(l=>fresh.get(l.id)??l)}:null;
-    });
-    if(!current())return;
-    if(saved){queue.schedule();return;}
-    notify("handleConflict","ERROR");
+    };
+    let saved:NonNullable<typeof state>|null=null;
+    try{saved=await writeLights(dragCurrent,applyMove);if(!saved&&dragCurrent())saved=await writeLights(dragCurrent,applyMove);}catch(error){console.warn("[TGM light drag commit]",error);if(dragCurrent())notify(error instanceof Error&&error.message==="lightQuota"?"fxQuota":"nativeMoveFailed","ERROR");}
+    if(!dragCurrent())return;
+    consumed=gesture;
+    if(saved){state=tracked=saved;}
+    else{const fresh=await OBR.scene.getMetadata();if(!current())return;const latest=fresh[LIGHT_SCENE_KEY]==null?emptyLights():parseLightRecord(fresh[LIGHT_SCENE_KEY]);if(!latest)return;state=tracked=latest;}
    }
   }
   const sources=new Map(state.lights.map(l=>[l.id,l]));
@@ -44,17 +52,17 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
    if(!plan||kept.has(id)){if(!items.some(child=>child.attachedTo===item.id))remove.push(item.id);continue;}
    kept.add(id);
    const l=sources.get(id)!;
-   if(!same(item.position,plan.position)||item.metadata[LIGHT_CONTROL_BASE]!==anchorSignature(l)||!same(item.metadata[LIGHT_CONTROL_POS],plan.position)||item.metadata[LIGHT_CONTROL_ON]!==l.enabled||item.visible||item.locked||item.disableHit||item.name!==l.name||item.attachedTo||!isShape(item)||item.width!==plan.radius*2||item.height!==plan.radius*2||item.scale.x!==1||item.scale.y!==1||item.rotation!==0)updates.set(item.id,plan);
+   if(Math.hypot(item.position.x-plan.position.x,item.position.y-plan.position.y)>=.25||item.metadata[LIGHT_CONTROL_BASE]!==anchorSignature(l)||!same(item.metadata[LIGHT_CONTROL_POS],plan.position)||item.metadata[LIGHT_CONTROL_ON]!==l.enabled||item.visible||item.locked||item.disableHit||item.name!==l.name||item.attachedTo||!isShape(item)||item.width!==plan.radius*2||item.height!==plan.radius*2||item.scale.x!==1||item.scale.y!==1||item.rotation!==0)updates.set(item.id,plan);
   }
   if(remove.length)await OBR.scene.items.deleteItems(remove);
   if(!current())return;
-  if(updates.size)await OBR.scene.items.updateItems(i=>updates.has(i.id),drafts=>{
-   for(const i of drafts){const p=updates.get(i.id);if(!p||!isShape(i)||!lightControlOwned(i)||!current())continue;const l=sources.get(p.id)!;i.position=p.position;i.name=l.name;i.visible=false;i.locked=false;i.disableHit=false;i.width=p.radius*2;i.height=p.radius*2;i.scale={x:1,y:1};i.rotation=0;delete i.attachedTo;i.metadata[LIGHT_CONTROL_BASE]=anchorSignature(l);i.metadata[LIGHT_CONTROL_POS]=p.position;i.metadata[LIGHT_CONTROL_ON]=l.enabled;}
+  if(updates.size)await OBR.scene.items.updateItems([...updates.keys()],drafts=>{
+   for(const i of drafts){const p=updates.get(i.id);if(!p||!isShape(i)||!lightControlOwned(i)||!current())continue;const snapshot=proxies.find(x=>x.id===i.id);if(!snapshot||!same(i.position,snapshot.position)||i.metadata[LIGHT_CONTROL_BASE]!==snapshot.metadata[LIGHT_CONTROL_BASE])continue;const l=sources.get(p.id)!;i.position=p.position;i.name=l.name;i.visible=false;i.locked=false;i.disableHit=false;i.width=p.radius*2;i.height=p.radius*2;i.scale={x:1,y:1};i.rotation=0;if(i.attachedTo)delete i.attachedTo;i.metadata[LIGHT_CONTROL_BASE]=anchorSignature(l);i.metadata[LIGHT_CONTROL_POS]=p.position;i.metadata[LIGHT_CONTROL_ON]=l.enabled;}
   });
   if(!current()||!enabled())return;
   const add=plans.filter(p=>!kept.has(p.id)).map(p=>buildShape().shapeType("CIRCLE").width(p.radius*2).height(p.radius*2).position(p.position).name(sources.get(p.id)!.name).fillColor("#777777").fillOpacity(.15).strokeOpacity(0).layer("POINTER").visible(false).locked(false).disableHit(false).metadata({[LIGHT_CONTROL]:p.id,[LIGHT_CONTROL_BASE]:anchorSignature(sources.get(p.id)!),[LIGHT_CONTROL_POS]:p.position,[LIGHT_CONTROL_ON]:p.enabled}).build());
   if(add.length&&await OBR.player.getRole()==="GM"&&current()&&enabled())await OBR.scene.items.addItems(add);
- },error=>{console.warn("[TGM native light controls]",error);notify("error","ERROR");},120);
+ },error=>{console.warn("[TGM native light control sync]",error);},150);
  const refreshMenus=()=>{
   menus=menus.catch(()=>undefined).then(async()=>{
    const wanted=enabled()?readPreferences().language:"off";if(wanted===registered)return;
@@ -75,10 +83,17 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
    registered=wanted;
   }).catch(console.warn);
  };
- const refresh=(hard=false)=>{queue.schedule(hard);refreshMenus();};
- subscribeSceneReady(()=>{epoch++;sceneSeen=itemSeen="";queue.invalidate();refresh(true);});
- subscribeSceneMetadata(meta=>{const key=JSON.stringify(meta[LIGHT_SCENE_KEY]);if(key!==sceneSeen){sceneSeen=key;queue.schedule();}});
- subscribeSceneItems(items=>{const key=JSON.stringify(items.filter(i=>lightControlOwned(i)||isSupportedTacticalTokenItem(i)||isSupportedLightShape(i)).map(i=>[i.id,i.position,i.rotation,i.visible,lightControlOwned(i)?i.metadata:null]));if(key!==itemSeen){itemSeen=key;queue.schedule();}});
- subscribePlayerChange(()=>refresh());OBR.scene.grid.onChange(()=>refresh());
+ const refresh=(hard=false)=>{if(!enabled()){settle.clear();consumed="";}queue.schedule(hard);refreshMenus();};
+ subscribeSceneReady(()=>{epoch++;sceneSeen=itemSeen=consumed="";tracked=emptyLights();settle.clear();queue.invalidate();refresh(true);});
+ subscribeSceneMetadata(meta=>{const key=JSON.stringify(meta[LIGHT_SCENE_KEY]);if(key!==sceneSeen){sceneSeen=key;tracked=meta[LIGHT_SCENE_KEY]==null?emptyLights():parseLightRecord(meta[LIGHT_SCENE_KEY])??tracked;queue.schedule();}});
+ subscribeSceneItems(items=>{
+  if(!enabled())return;
+  const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies);settle.update(gesture);
+  if(gesture==="[]")consumed="";
+  const key=JSON.stringify([controlCarrierKey(tracked,items),proxies.map(i=>[i.id,i.position,i.visible,i.locked,i.disableHit,i.metadata])]);
+  if(key!==itemSeen){itemSeen=key;queue.schedule();}
+ });
+ // Parent tool already refreshes on role/module changes; selection events
+ // are not a reason to run the scene writer again.OBR.scene.grid.onChange(()=>refresh());
  refresh();return {refresh};
 }

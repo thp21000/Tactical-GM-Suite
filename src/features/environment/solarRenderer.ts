@@ -4,7 +4,7 @@ import {boundedSolarCompositor,TRANSPARENT_SOLAR_PROBE,COLOR_SOLAR_PROBE,type So
 import {boundedSolarUniforms,type BoundedSolarPlan} from "./boundedSolarModel";
 import type {HeatPlan} from "./heatWeatherModel";
 import {renderTelemetry} from "./renderTelemetry";
-import {solarRenderMatches,solarRenderVerified,solarUniformsEqual} from "./solarRenderVerification";
+import {solarRenderMatches,solarRenderVerified,solarUniformsEqual,reusableSolarBounds} from "./solarRenderVerification";
 import {ownsRenderItem} from "./environmentRenderOwnership";
 import OBR,{buildEffect,isEffect,type Uniform} from "@owlbear-rodeo/sdk";
 import {MASK_HELPERS} from "./vendor/tempest/render/mask";
@@ -86,11 +86,11 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  const passes:{shader:string;blend:"SRC_OVER";uniforms:Uniform[];z:number;layer:"MAP"|"DRAWING"|"POST_PROCESS";bounded?:BoundedSolarPlan}[]=active?(compatible&&bounded?nativeSolarPasses(bounded,lights,grade,compositor,mapDepth,(sources,withParticles)=>shaderMemo("native:"+JSON.stringify([withParticles,lightGeometryKey(sources)]),()=>compatibleLightShader(sources,withParticles)),sources=>shaderMemo("nativeAmbient:"+lightGeometryKey(sources),()=>nativeAmbientShader(sources))):[{shader:composition?.probe?(compositor==="colorProbe"?COLOR_SOLAR_PROBE:TRANSPARENT_SOLAR_PROBE):shaderMemo("base:"+shaderKey,()=>protectedMode?protectedLightingShader(zones,lights,!!bounded):zoneSolarShader(zones,lights,!!color,activeHeat)),blend:"SRC_OVER" as const,uniforms:composition?.probe?[]:uniforms,z:composition?.z??0,layer,bounded:bounded??undefined}]):[];
  renderTelemetry.increment("solar","reads");
  const items=await OBR.scene.local.getItems(item=>ownsRenderItem(item,"localSolar"));if(!current())return;
- const kept=new Set<string>(),updates=new Map<string,Uniform[]>(),add=[];
+ const kept=new Set<string>(),updates=new Map<string,typeof passes[number]>(),add=[];
  for(const pass of passes){
-  const existing=items.find(item=>!kept.has(item.id)&&solarRenderMatches(item,pass,protectedMode,false));
+  const existing=items.find(item=>!kept.has(item.id)&&solarRenderMatches(item,pass,protectedMode,false))??items.find(item=>!kept.has(item.id)&&reusableSolarBounds(item,pass,protectedMode));
   if(existing&&isEffect(existing)){
-   kept.add(existing.id);if(!solarUniformsEqual(existing.uniforms,pass.uniforms))updates.set(existing.id,pass.uniforms);
+   kept.add(existing.id);if(!solarRenderMatches(existing,pass,protectedMode)||!solarUniformsEqual(existing.uniforms,pass.uniforms))updates.set(existing.id,pass);
   }else{
    const builder=buildEffect().effectType(pass.bounded?"STANDALONE":"VIEWPORT").sksl(pass.shader).position(pass.bounded?.position??{x:0,y:0}).uniforms(pass.uniforms).layer(pass.layer).blendMode(pass.blend).locked(true).disableHit(true).metadata({[OWNER]:true});
    if(pass.bounded)builder.width(pass.bounded.width).height(pass.bounded.height).disableAutoZIndex(true).zIndex(pass.z);
@@ -101,7 +101,7 @@ export async function reconcileSolar(grade:SolarGrade|null,zones:ZoneScene,light
  const remove=items.filter(item=>!kept.has(item.id)).map(item=>item.id);
  if(remove.length)await (renderTelemetry.increment("solar","deletes"),OBR.scene.local.deleteItems(remove));
  if(!current())return;
- if(updates.size)await (renderTelemetry.increment("solar","updates"),OBR.scene.local.updateItems(i=>updates.has(i.id),items=>{for(const item of items)if(current()&&isEffect(item))item.uniforms=updates.get(item.id)!;}));
+ if(updates.size)await (renderTelemetry.increment("solar","updates"),OBR.scene.local.updateItems([...updates.keys()],items=>{for(const item of items){const pass=updates.get(item.id);if(!current()||!pass||!isEffect(item)||!ownsRenderItem(item,"localSolar"))continue;if(pass.bounded){item.position=pass.bounded.position;item.width=pass.bounded.width;item.height=pass.bounded.height;}item.uniforms=pass.uniforms;}}));
  if(!current())return;
  if(add.length)await (renderTelemetry.increment("solar","adds"),OBR.scene.local.addItems(add));
  if(!current())return;
