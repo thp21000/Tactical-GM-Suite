@@ -6879,6 +6879,7 @@ test("carrier-only motion keys retain all visibility, wall and non-token geometr
  const moved={...t,position:{x:100,y:200},rotation:45};
  assert.notEqual(lightingItemSignature([t,w],scene),lightingItemSignature([moved,w],scene));
  assert.equal(lightingItemSignature([t,w],scene,true),lightingItemSignature([moved,w],scene,true));
+ for(const layer of ["MOUNT","PROP"]){assert.equal(lightingItemSignature([{...t,layer},w],scene,true),lightingItemSignature([{...moved,layer},w],scene,true));assert.notEqual(lightingItemSignature([{...t,layer},w],scene,true),lightingItemSignature([t,w],scene,true));}
  assert.notEqual(lightingItemSignature([t,w],scene,true),lightingItemSignature([{...t,visible:false},w],scene,true));
  assert.notEqual(lightingItemSignature([t,w],scene,true),lightingItemSignature([w],scene,true));
  assert.notEqual(lightingItemSignature([t,w],scene,true),lightingItemSignature([t,{...w,rotation:90}],scene,true));

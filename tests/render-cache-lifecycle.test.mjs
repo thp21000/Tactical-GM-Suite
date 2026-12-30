@@ -11,7 +11,12 @@ test("renderers clear their caches on deactivation and backgrounds clear only lo
   const bg=source(background),code=source(renderer);
   assert.ok(code.includes("export function "+clear+"()"));
   assert.ok(bg.includes("clearRendererCache="+clear));
-  assert.match(bg,/subscribeSceneReady\(\(\)=>\{clearRendererCache\?\.\(\);/);
+  // Other lifecycle cleanup may precede cache invalidation; verify the
+  // cache clear remains inside the scene-ready handler.
+  const sceneReady=bg.split("\n").find(line=>line.includes("subscribeSceneReady(()=>{"));
+  assert.ok(sceneReady,background+" scene-ready handler");
+  assert.match(sceneReady,/subscribeSceneReady\(\(\)=>\{[^}]*clearRendererCache\?\.\(\);/);
+  if(background==="environmentSolarBackground")assert.match(sceneReady,/carrierRender\.reset\(\);/);
   assert.match(bg,/watchRenderRefresh\(\(\)=>\{clearRendererCache\?\.\(\);/);
   assert.ok(!bg.split("\n").some(line=>line.startsWith("import ")&&line.includes("./"+renderer)));
  }
