@@ -1,7 +1,8 @@
+import {DisclosureChevron} from "../../../shared/components/DisclosureFrame";
 import {getSystemStatConditionDefinitions} from "../../stats/services/statConditionCatalog";
 import {useAppPreferences} from "../../../core/preferences/AppPreferencesProvider";
 import {useState,type ReactNode} from "react";
-import {ChevronDown,EyeOff,Skull,Pause,Play,Pencil,Link2,User,Users,Swords,TriangleAlert,Box,Eye,Cat,Footprints,Package} from "lucide-react";
+import {EyeOff,Skull,Pause,Play,Pencil,Link2,User,Users,Swords,TriangleAlert,Box,Eye,Cat,Footprints,Package} from "lucide-react";
 import type {InitiativeParticipant,InitiativeParticipantInput} from "../initiativeTypes";
 import type {StatTokenCondition} from "../../stats/statTypes";
 import type {ParticipantVitals} from "../services/initiativeHealth";
@@ -36,7 +37,7 @@ export function InitiativeParticipantCard({reachResults,grouped=false,participan
      {grouped?null:isGm?<input className="init-score init-score-input" type="number" step="any" inputMode="decimal" aria-label={tr("score")+" "+p.name} title={tr("score")} disabled={busy} value={scoreDraft??String(p.initiative)} onFocus={e=>e.target.select()} onChange={e=>setScoreDraft(e.target.value)} onBlur={()=>void commitScore()} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur();}else if(e.key==="Escape"){e.preventDefault();setScoreDraft(null);}}}/>:<span className="init-score" title={tr("score")}>{p.initiative}</span>}
      <span className="init-type" data-type={p.type}><Icon size={18}/></span>
      <button type="button" className="init-identity" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
-       <span className="init-name" title={p.name}><strong>{p.name}</strong><small>{tr("type_"+p.type)}{p.sourceItemId?<Link2 size={11} aria-label={tr("linked")}/>:null}{isCurrentTurn?<span className="init-current-label">{tr("active")}</span>:null}</small></span>{summary}<ChevronDown size={16} className={open?"init-chevron open":"init-chevron"}/>
+       <span className="init-name" title={p.name}><strong>{p.name}</strong><small>{tr("type_"+p.type)}{p.sourceItemId?<Link2 size={11} aria-label={tr("linked")}/>:null}{isCurrentTurn?<span className="init-current-label">{tr("active")}</span>:null}</small></span>{summary}<DisclosureChevron className="init-chevron"/>
      </button>
      {isGm?<button type="button" className="init-icon" disabled={busy} title={tr("edit")} aria-label={tr("edit")+" "+p.name} onClick={()=>{setOpen(true);setEditing(v=>!v);}}><Pencil size={15}/></button>:null}
    </div>

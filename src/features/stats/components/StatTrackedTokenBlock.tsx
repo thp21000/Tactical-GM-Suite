@@ -1,3 +1,4 @@
+import {DisclosureChevron} from "../../../shared/components/DisclosureFrame";
 import {ModalDialog} from "../../../shared/components/ModalDialog";
 import OBR from "@owlbear-rodeo/sdk";
 import {StatPrivateNote} from "./StatPrivateNote";
@@ -8,7 +9,7 @@ import { useState } from "react";
 import {changeSceneTracker,type QuickStatChange} from "../services/statPlayerActions";
 import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import {uiEntityKey} from "../../../core/storage/uiMemory";
-import { ChevronDown, Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Trash2, Type } from "lucide-react";
+import { Plus, MoreHorizontal, Eye, EyeOff, Pencil, Layers, RefreshCw, Trash2, Type } from "lucide-react";
 import { statAssignmentLabel } from "../services/statPanelSearch";
 import { StatConfirmAction } from "./StatConfirmAction";
 import { createOrUpdateTokenOverlay, deleteTokenOverlay } from "../services/statTokenOverlayObrSync";
@@ -110,11 +111,10 @@ function TokenCard({
       <header className="stat-ws-token__header">
         <button type="button" className="stat-ws-token__identity" aria-expanded={open}
           onClick={() => setOpen(value => !value)}>
-          <ChevronDown size={16} className={open ? "stat-ws-chevron is-open" : "stat-ws-chevron"} aria-hidden="true"/>
           <span className="stat-ws-token__identity-copy">
             <strong>{token.name}</strong>
             <small title={description}>{description}</small>
-          </span>
+          </span><DisclosureChevron/>
         </button>
         {isGm ? (
           <div className="stat-ws-token__tools">

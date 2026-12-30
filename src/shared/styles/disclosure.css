@@ -1,0 +1,78 @@
+/* One visual language for expandable sections. Native details remain native,
+   stateful sections retain their original persistence and mount behavior. */
+:root {
+ --tgm-disclosure-border: color-mix(in srgb,var(--tgm-obr-text) 20%,var(--tgm-obr-surface));
+ --tgm-disclosure-header: color-mix(in srgb,var(--tgm-obr-bg) 76%,var(--tgm-obr-surface));
+ --tgm-disclosure-body: color-mix(in srgb,var(--tgm-obr-bg) 90%,var(--tgm-obr-text) 10%);
+}
+#root :is(.tgm-disclosure,details) {
+ box-sizing:border-box;min-width:0;max-width:100%;
+ padding:0;border:1px solid var(--tgm-disclosure-border);
+ border-radius:var(--tgm-ui-radius-md,8px);
+ background:var(--tgm-disclosure-header);color:var(--tgm-obr-text);
+ box-shadow:none;backdrop-filter:none;
+}
+#root .tgm-disclosure:not(details){margin-bottom:7px;}
+#root :is(.tgm-disclosure[data-open=true],details[open]){
+ background:var(--tgm-disclosure-body);
+ border-color:color-mix(in srgb,var(--tgm-obr-accent) 32%,var(--tgm-disclosure-border));
+}
+#root .tgm-disclosure[data-tone=warning]{border-color:color-mix(in srgb,var(--tgm-warning) 55%,var(--tgm-disclosure-border))}
+#root .tgm-disclosure[data-tone=success]{border-color:color-mix(in srgb,var(--tgm-success) 55%,var(--tgm-disclosure-border))}
+#root .tgm-disclosure[data-tone=gm]{border-color:color-mix(in srgb,var(--tgm-obr-accent) 50%,var(--tgm-disclosure-border))}
+#root .tgm-disclosure[data-empty=true]>.tgm-disclosure__header{color:var(--tgm-obr-text-muted)}
+#root :is(.tgm-disclosure>.tgm-disclosure__header,details>summary){
+ box-sizing:border-box;width:100%;min-width:0;min-height:36px;
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ margin:0;padding:8px 10px;border:0;border-radius:7px;
+ background:var(--tgm-disclosure-header);box-shadow:none;
+ color:var(--tgm-obr-text);font-size:12px;font-weight:650;line-height:1.35;
+ text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer;list-style:none;
+}
+#root details>summary::-webkit-details-marker{display:none}
+#root details>summary::marker{content:""}
+#root :is(.tgm-disclosure>.tgm-disclosure__header,details>summary):hover{
+ background:color-mix(in srgb,var(--tgm-obr-surface-hover) 84%,var(--tgm-obr-accent));
+}
+#root :is(.tgm-disclosure>.tgm-disclosure__header,details>summary):focus-visible{
+ outline:2px solid var(--tgm-obr-accent);outline-offset:-3px;
+}
+#root :is(.tgm-disclosure[data-open=true]>.tgm-disclosure__header,details[open]>summary){
+ background:color-mix(in srgb,var(--tgm-disclosure-header) 92%,var(--tgm-obr-accent));
+ border-bottom:1px solid var(--tgm-disclosure-border);
+ border-radius:7px 7px 0 0;
+ box-shadow:inset 2px 0 var(--tgm-obr-accent);
+}
+#root .tgm-disclosure__copy{display:grid;gap:3px;flex:1;min-width:0}
+#root .tgm-disclosure__copy strong{font-size:inherit;font-weight:inherit;overflow-wrap:anywhere}
+#root :is(.tgm-disclosure__copy small,.tgm-disclosure__meta){
+ color:var(--tgm-obr-text-muted);font-size:10px;font-weight:500;line-height:1.35;
+ overflow-wrap:anywhere;
+}
+#root .tgm-disclosure__meta{max-width:42%;text-align:right}
+#root .tgm-disclosure-chevron{
+ display:block;flex:none;width:16px;height:16px;color:var(--tgm-obr-text-muted);
+ margin-left:auto;transform:rotate(0);transition:transform 120ms ease;
+}
+#root [aria-expanded=true]>.tgm-disclosure-chevron{transform:rotate(90deg);color:var(--tgm-obr-text)}
+#root details>summary::after{
+ content:"";display:block;width:7px;height:7px;flex:none;
+ border-right:2px solid currentColor;border-top:2px solid currentColor;
+ margin:0 4px 0 auto;transform:rotate(45deg);transition:transform 120ms ease;
+ color:var(--tgm-obr-text-muted);
+}
+#root details[open]>summary::after{transform:rotate(135deg);color:var(--tgm-obr-text)}
+#root .tgm-disclosure__body{box-sizing:border-box;min-width:0;padding:9px;overflow-wrap:anywhere}
+#root .tgm-disclosure__body[hidden]{display:none}
+#root details[open]>:not(summary):not(.tgm-disclosure__body){margin-inline:9px}
+#root details[open]>summary+:not(.tgm-disclosure__body){margin-top:8px}
+#root details[open]>:last-child:not(summary):not(.tgm-disclosure__body){margin-bottom:9px}
+#root .tgm-disclosure__body>.tgm-disclosure:last-child{margin-bottom:0}
+/* Dense list/card toggles share the same directional cue, without adding
+   bulky frames around combat scores or token controls. */
+#root :is(.stat-ws-token__identity,.init-identity,.range-token-head,.tavern-library-summary):hover:not(:disabled){
+ background:var(--tgm-obr-overlay-hover);border-radius:var(--tgm-ui-radius-sm,6px);
+}
+@media(prefers-reduced-motion:reduce){
+ #root .tgm-disclosure-chevron,#root details>summary::after{transition:none}
+}

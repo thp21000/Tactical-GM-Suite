@@ -70,6 +70,9 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/tgm-sksl" --no-save --ignore-scripts canvaskit-wasm@0.40.0
           TGM_SKSL_NODE_MODULES="$RUNNER_TEMP/tgm-sksl" node --experimental-strip-types tests/light-sksl.test.mjs
 
+      - name: Shared disclosure UI tests
+        run: node --test tests/disclosure-ui.test.mjs
+
       - name: Typecheck
         run: npm run typecheck
 

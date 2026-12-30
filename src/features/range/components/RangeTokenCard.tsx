@@ -1,6 +1,7 @@
+import {DisclosureChevron} from "../../../shared/components/DisclosureFrame";
 import {useAppPreferences} from "../../../core/preferences/AppPreferencesProvider";
 import {useState} from "react";
-import {ChevronDown,Ruler,Footprints,Crosshair,EyeOff,MapPin,User,Users,Swords,Box} from "lucide-react";
+import {Ruler,Footprints,Crosshair,EyeOff,MapPin,User,Users,Swords,Box} from "lucide-react";
 import {useI18n} from "../../../i18n";
 import {useRememberedFlag} from "../../../shared/hooks/useRememberedUi";
 import {uiEntityKey} from "../../../core/storage/uiMemory";
@@ -30,7 +31,7 @@ export function RangeTokenCard({combatFocus,current,id,name,type,hidden,profile:
  const ribbonDistance=view==="distance"&&p.ribbon&&canSeeDetails&&geometry&&ribbonTarget?formatDistance(createMeasurement(geometry,ribbonTarget,grid,{measurementMode:dnd&&p.mode==="square-grid"?"square-grid":"center-to-center",defaultUnit:p.distanceUnit,presets:[]}),p.distanceUnit,language):"—";
  const radii=view==="movement"&&open?movementRadii(p,grid,system):[];
  return <article className="range-token core-ws-surface" data-hidden={hidden} data-current={current}>
-  <button className="range-token-head" type="button" aria-expanded={open} disabled={!canSeeDetails} onClick={toggleOpen}><Icon size={18}/><span><strong>{name}</strong><small>{t("initiative.type_"+type)}{hidden?" · "+tr("hiddenToken"):""}{current?" · "+t("initiative.active"):""}{view==="reach"?"":isOrigin?" · "+tr("origin"):isTarget?" · "+tr("targetTag"):""}</small></span>{hidden?<EyeOff size={15}/>:null}<ChevronDown size={16} style={{transform:open?"none":"rotate(-90deg)"}}/></button>
+  <button className="range-token-head" type="button" aria-expanded={open} disabled={!canSeeDetails} onClick={toggleOpen}><Icon size={18}/><span><strong>{name}</strong><small>{t("initiative.type_"+type)}{hidden?" · "+tr("hiddenToken"):""}{current?" · "+t("initiative.active"):""}{view==="reach"?"":isOrigin?" · "+tr("origin"):isTarget?" · "+tr("targetTag"):""}</small></span>{hidden?<EyeOff size={15}/>:null}<DisclosureChevron/></button>
   {!canSeeDetails?null:view==="distance"?<>
    <div className="range-toggle-row">
     <button className="range-toggle" type="button" disabled={!canControl} aria-pressed={p.ribbon} onClick={()=>p.ribbon?onPatch({ribbon:false}):p.ribbonPoint?onPatch({ribbon:true}):onPoint()}><Ruler size={14}/>{tr("ribbon")}</button>

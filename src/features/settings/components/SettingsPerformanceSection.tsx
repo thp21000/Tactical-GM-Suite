@@ -1,3 +1,4 @@
+import {DisclosureFrame} from "../../../shared/components/DisclosureFrame";
 import {automaticBackupEnabled,setAutomaticBackupEnabled,backupLockName} from "../../../core/backup/automaticBackup";
 import {protectedRecovery} from "../../../core/backup/checkpointPolicy";
 import {useEffect,useState} from "react";
@@ -76,9 +77,7 @@ export function SettingsPerformanceSection(){
    await refresh();setStatus(tr("externalRestored"));
   });
  }
- return <section className="core-ws-surface core-ws-section">
- <button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Database size={16}/> {tr("title")} {open?"▾":"▸"}</button>
- {open?<><p>{tr("help")}</p>
+ return <DisclosureFrame title={<span style={{display:"flex",alignItems:"center",gap:6}}><Database size={16} aria-hidden="true"/> {tr("title")}</span>} open={open} onToggle={()=>setOpen(v=>!v)}><div className="core-ws-section"><p>{tr("help")}</p>
  <button type="button" disabled={busy} onClick={()=>void act(refresh)}><RefreshCw size={14}/> {tr("refresh")}</button>
  {usage?<div className="core-ws-section">
   <strong>{tr("room")} : {amount(usage.total)} / {amount(usage.limit)}</strong>
@@ -109,6 +108,5 @@ export function SettingsPerformanceSection(){
   </div>)}
  </div>:null}
  {status?<p role="status">{status}</p>:null}{error?<p role="alert">{error}</p>:null}
- </>:null}
- </section>;
+ </div></DisclosureFrame>;
 }

@@ -23,6 +23,7 @@ import "./features/stats/statTrackerUi.css";
 import "./features/stats/context/statConditionCustomSelect.css";
 import "./features/stats/context/statConditionListMeta.css";
 import "./shared/styles/obrIntegratedUi.css";
+import "./shared/styles/disclosure.css";
 import "./features/stats/statMaxValueBar.css";
 import "./features/stats/statMaxValueBarLiquid.css";
 import "./features/stats/statCounterBar.css";
