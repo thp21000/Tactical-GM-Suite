@@ -6855,3 +6855,38 @@ test("stable ambient fog does not replan ordinary moving lights; strict and dire
  assert.deepEqual(nativeMotionLights(scene,"bright",true),scene);
  assert.equal(nativeLightControlsEnabled(null),true);assert.equal(nativeLightControlsEnabled("0"),false);
 });
+
+
+import {createCarrierRenderGate} from "../src/features/environment/environmentRenderQueue.ts";
+test("linked-token motion is coalesced; structural changes and scene invalidation bypass stale drag work",()=>{
+ let work=null,requests=[],cancels=0;
+ const gate=createCarrierRenderGate(hard=>requests.push(hard),150,(fn,ms)=>{assert.equal(ms,150);work=fn;return ()=>{work=null;cancels++;};});
+ gate.observe("initial","visible");assert.deepEqual(requests,[false]);
+ for(let i=0;i<100;i++)gate.observe("move"+i,"visible");
+ assert.equal(requests.length,1);
+ const pending=work;gate.observe("move99","visible");assert.equal(work,pending);
+ work();assert.deepEqual(requests,[false,false]);
+ gate.observe("next","visible");const stale=work;
+ gate.observe("hidden","hidden");assert.deepEqual(requests,[false,false,false]);stale();assert.equal(requests.length,3);
+ gate.observe("moved","hidden");const oldScene=work;gate.reset();oldScene();assert.equal(requests.length,3);
+ gate.observe("new scene","visible",true);assert.deepEqual(requests,[false,false,false,true]);
+ assert.ok(cancels>=99);
+});
+test("carrier-only motion keys retain all visibility, wall and non-token geometry changes",()=>{
+ const l=newLight("lamp","Lamp",{kind:"token",itemId:"t"}),scene={v:1,lights:[l]};
+ const t={id:"t",type:"IMAGE",layer:"CHARACTER",visible:true,position:{x:10,y:20},rotation:0,metadata:{}};
+ const w={id:"w",type:"WALL",layer:"FOG",visible:true,position:{x:0,y:0},scale:{x:1,y:1},rotation:0,doubleSided:true,points:[{x:0,y:0},{x:100,y:0}],zIndex:0};
+ const moved={...t,position:{x:100,y:200},rotation:45};
+ assert.notEqual(lightingItemSignature([t,w],scene),lightingItemSignature([moved,w],scene));
+ assert.equal(lightingItemSignature([t,w],scene,true),lightingItemSignature([moved,w],scene,true));
+ assert.notEqual(lightingItemSignature([t,w],scene,true),lightingItemSignature([{...t,visible:false},w],scene,true));
+ assert.notEqual(lightingItemSignature([t,w],scene,true),lightingItemSignature([w],scene,true));
+ assert.notEqual(lightingItemSignature([t,w],scene,true),lightingItemSignature([t,{...w,rotation:90}],scene,true));
+ assert.equal(controlCarrierKey(scene,[t],true),controlCarrierKey(scene,[moved],true));
+ assert.notEqual(controlCarrierKey(scene,[t],true),controlCarrierKey(scene,[{...t,visible:false}],true));
+ const remote={v:1,lights:[{...l,anchor:{kind:"fixed",x:0,y:0,linkedTokenId:"t"}}]};
+ assert.equal(lightingItemSignature([t,w],remote),lightingItemSignature([moved,w],remote));
+ assert.equal(controlCarrierKey(remote,[t]),controlCarrierKey(remote,[moved]));
+ const shape={...t,type:"SHAPE",layer:"DRAWING",shapeType:"RECTANGLE",width:50,height:80,scale:{x:1,y:1}},shaped={v:1,lights:[{...l,anchor:{kind:"shape",itemId:"t"}}]};
+ assert.notEqual(lightingItemSignature([shape],shaped,true),lightingItemSignature([{...shape,position:{x:20,y:30}}],shaped,true));
+});

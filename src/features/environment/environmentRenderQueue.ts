@@ -96,3 +96,22 @@ export function createSnapshotMemo<T>(){
   clear(){entry=undefined;}
  };
 }
+
+// Native token drags deliver many intermediate snapshots. For graphical
+// carrier-only transforms, reconcile once after a short quiet interval.
+// Visibility, wall/map changes, removals and configuration changes bypass
+// the gate. There is no delayed native fog/authorization update here.
+export function createCarrierRenderGate(request:(hard:boolean)=>void,delay:number,schedule:RecoveryScheduler=scheduleRecovery){
+ let previous:{full:string;structure:string}|undefined,cancel:(()=>void)|undefined,generation=0;
+ const stop=()=>{generation++;cancel?.();cancel=undefined;};
+ return {
+  observe(full:string,structure:string,hard=false){
+   const old=previous;previous={full,structure};
+   if(hard||!old||old.structure!==structure){stop();request(hard);return;}
+   if(old.full===full)return;
+   stop();const ticket=generation;
+   cancel=schedule(()=>{if(ticket!==generation)return;cancel=undefined;request(false);},delay);
+  },
+  reset(){stop();previous=undefined;}
+ };
+}

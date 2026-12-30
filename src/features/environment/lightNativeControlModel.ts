@@ -38,9 +38,10 @@ export function controlGestureKey(items:readonly ControlItem[]){
   return !!p&&[p.x,p.y,i.position.x,i.position.y].every(Number.isFinite)&&Math.hypot(i.position.x-p.x,i.position.y-p.y)>=.25;
  }).map(i=>[i.id,i.metadata[LIGHT_CONTROL_BASE],i.metadata[LIGHT_CONTROL_POS],i.position]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
 }
-export function controlCarrierKey(scene:LightScene,items:readonly {id:string;position:LightPoint;visible?:boolean}[]){
+export function controlCarrierKey(scene:LightScene,items:readonly {id:string;position:LightPoint;visible?:boolean;type?:string;layer?:string}[],omitTokenMotion=false){
  const ids=new Set(scene.lights.flatMap(l=>l.anchor.kind==="fixed"?[]:[l.anchor.itemId]));
- return JSON.stringify(items.filter(i=>ids.has(i.id)).map(i=>[i.id,i.position,i.visible]));
+ const tokens=omitTokenMotion?new Set(scene.lights.flatMap(l=>l.anchor.kind==="token"?[l.anchor.itemId]:[])):null;
+ return JSON.stringify(items.filter(i=>ids.has(i.id)).map(i=>[i.id,tokens?.has(i.id)?null:i.position,i.visible,i.type,i.layer]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
 }
 // Trailing-edge gate: do not write scene metadata while Move is emitting
 // repeated intermediate positions. Only a new displacement arms the timer.
@@ -50,7 +51,7 @@ export function createControlSettle(schedule:(work:()=>void,delay:number)=>()=>v
   if(next===key)return;
   key=next;settled="[]";cancel?.();cancel=undefined;
   if(next!=="[]")cancel=schedule(()=>{cancel=undefined;settled=key;onSettled();},delay);
- },ready(next:string){return next!=="[]"&&next===settled;},pending(next:string){return next!=="[]"&&next===key&&next!==settled;},clear(){cancel?.();cancel=undefined;key=settled="[]";}};
+ },matches(next:string){return next===key;},ready(next:string){return next!=="[]"&&next===settled;},pending(next:string){return next!=="[]"&&next===key&&next!==settled;},clear(){cancel?.();cancel=undefined;key=settled="[]";}};
 }
 
 export const LOCAL_NATIVE_LIGHT_CONTROLS="fr.quentin.tactical-gm-suite/environment/nativeLightControls";

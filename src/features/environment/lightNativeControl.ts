@@ -33,7 +33,7 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
    const moves=new Map<string,ReturnType<typeof controlMove>>();
    for(const proxy of proxies){const next=controlMove(state,proxy);if(next&&!moves.has(next.id))moves.set(next.id,next);}
    if(moves.size){
-    const dragCurrent=()=>current()&&enabled()&&settle.ready(gesture)&&!carrierSettle.pending(carrierKey);
+    const dragCurrent=()=>current()&&enabled()&&settle.ready(gesture)&&carrierSettle.matches(carrierKey)&&!carrierSettle.pending(carrierKey);
     const applyMove=(old:NonNullable<typeof state>)=>{
      const fresh=new Map<string,NonNullable<ReturnType<typeof controlMove>>>();
      for(const proxy of proxies){const next=controlMove(old,proxy);if(next&&!fresh.has(next.id))fresh.set(next.id,next);}
@@ -58,11 +58,11 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
    if(Math.hypot(item.position.x-plan.position.x,item.position.y-plan.position.y)>=.25||item.metadata[LIGHT_CONTROL_BASE]!==anchorSignature(l)||!same(item.metadata[LIGHT_CONTROL_POS],plan.position)||item.metadata[LIGHT_CONTROL_ON]!==l.enabled||item.visible||item.locked||item.disableHit||item.name!==l.name||item.attachedTo||!isShape(item)||item.width!==plan.radius*2||item.height!==plan.radius*2||item.scale.x!==1||item.scale.y!==1||item.rotation!==0)updates.set(item.id,plan);
   }
   if(remove.length)await OBR.scene.items.deleteItems(remove);
-  if(!current()||enabled()&&(settle.pending(gesture)||carrierSettle.pending(carrierKey)))return;
+  if(!current()||enabled()&&(!settle.matches(gesture)||!carrierSettle.matches(carrierKey)||settle.pending(gesture)||carrierSettle.pending(carrierKey)))return;
   if(updates.size)await OBR.scene.items.updateItems([...updates.keys()],drafts=>{
-   for(const i of drafts){const p=updates.get(i.id);if(!p||!isShape(i)||!lightControlOwned(i)||!current())continue;const snapshot=proxies.find(x=>x.id===i.id);if(!snapshot||!same(i.position,snapshot.position)||i.metadata[LIGHT_CONTROL_BASE]!==snapshot.metadata[LIGHT_CONTROL_BASE])continue;const l=sources.get(p.id)!;i.position=p.position;i.name=l.name;i.visible=false;i.locked=false;i.disableHit=false;i.width=p.radius*2;i.height=p.radius*2;i.scale={x:1,y:1};i.rotation=0;if(i.attachedTo)delete i.attachedTo;i.metadata[LIGHT_CONTROL_BASE]=anchorSignature(l);i.metadata[LIGHT_CONTROL_POS]=p.position;i.metadata[LIGHT_CONTROL_ON]=l.enabled;}
+   for(const i of drafts){const p=updates.get(i.id);if(!p||!isShape(i)||!lightControlOwned(i)||!current()||enabled()&&(!settle.matches(gesture)||!carrierSettle.matches(carrierKey)))continue;const snapshot=proxies.find(x=>x.id===i.id);if(!snapshot||!same(i.position,snapshot.position)||i.metadata[LIGHT_CONTROL_BASE]!==snapshot.metadata[LIGHT_CONTROL_BASE])continue;const l=sources.get(p.id)!;i.position=p.position;i.name=l.name;i.visible=false;i.locked=false;i.disableHit=false;i.width=p.radius*2;i.height=p.radius*2;i.scale={x:1,y:1};i.rotation=0;if(i.attachedTo)delete i.attachedTo;i.metadata[LIGHT_CONTROL_BASE]=anchorSignature(l);i.metadata[LIGHT_CONTROL_POS]=p.position;i.metadata[LIGHT_CONTROL_ON]=l.enabled;}
   });
-  if(!current()||!enabled())return;
+  if(!current()||!enabled()||!settle.matches(gesture)||!carrierSettle.matches(carrierKey))return;
   const add=plans.filter(p=>!kept.has(p.id)).map(p=>buildShape().shapeType("CIRCLE").width(p.radius*2).height(p.radius*2).position(p.position).name(sources.get(p.id)!.name).fillColor("#777777").fillOpacity(.15).strokeOpacity(0).layer("POINTER").visible(false).locked(false).disableHit(false).metadata({[LIGHT_CONTROL]:p.id,[LIGHT_CONTROL_BASE]:anchorSignature(sources.get(p.id)!),[LIGHT_CONTROL_POS]:p.position,[LIGHT_CONTROL_ON]:p.enabled}).build());
   if(add.length&&await OBR.player.getRole()==="GM"&&current()&&enabled())await OBR.scene.items.addItems(add);
  },error=>{console.warn("[TGM native light control sync]",error);},150);

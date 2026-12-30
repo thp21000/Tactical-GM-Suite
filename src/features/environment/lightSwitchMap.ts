@@ -7,7 +7,7 @@ import {LIGHT_SCENE_KEY,parseLights,emptyLights} from "./lightModel";
 import {isSupportedLightShape,writeLights} from "./lightSceneService";
 import {planLightSwitches,hitLightSwitch,toggleLightSwitch,type LightSwitch} from "./lightSwitchModel";
 import {controlCarrierKey} from "./lightNativeControlModel";
-import {createRenderQueue} from "./environmentRenderQueue";
+import {createRenderQueue,createCarrierRenderGate} from "./environmentRenderQueue";
 const OWNER="fr.quentin.tactical-gm-suite/environment/localLightSwitch",KEY=OWNER+"/id";
 const equalMarker=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const owned=(i:Item)=>i.metadata[OWNER]===true&&(i.type==="SHAPE"||i.type==="CURVE");
@@ -58,9 +58,12 @@ export function createLightSwitchMap(enabled:()=>boolean,notify:(key:string,vari
   if(current())signature=sig;
  },error=>{signature="";console.warn("[TGM light switches]",error);},20);
  const refresh=(hard=false)=>{if(ready)queue.schedule(hard);};
- subscribeSceneReady(value=>{ready=value;epoch++;switches=[];tracked=emptyLights();signature=sceneSeen=carrierSeen="";queue.invalidate();refresh(true);});
+ // The marker is decorative, not a fog source. Do not send two local
+ // shape/curve mutations and four scene reads for each drag sample.
+ const carrierRender=createCarrierRenderGate(refresh,220);
+ subscribeSceneReady(value=>{carrierRender.reset();ready=value;epoch++;switches=[];tracked=emptyLights();signature=sceneSeen=carrierSeen="";queue.invalidate();refresh(true);});
  subscribeSceneMetadata(meta=>{const key=JSON.stringify([meta[LIGHT_SCENE_KEY],isLightDaytime(meta)]);if(key!==sceneSeen){sceneSeen=key;tracked=parseLights(meta[LIGHT_SCENE_KEY]);refresh();}});
- subscribeSceneItems(items=>{const key=controlCarrierKey(tracked,items);if(key!==carrierSeen){carrierSeen=key;refresh();}});
+ subscribeSceneItems(items=>{const key=controlCarrierKey(tracked,items);if(key!==carrierSeen){carrierSeen=key;carrierRender.observe(key,controlCarrierKey(tracked,items,true));}});
  OBR.scene.grid.onChange(()=>refresh(true));
  const toggle=async(point:{x:number;y:number})=>{
   const same=scope(),current=()=>same()&&enabled(),displayed=hitLightSwitch(switches,point);

@@ -34,7 +34,7 @@ import {resolveSceneLights,lightingItemSignature} from "./lightSceneService";
 import {FOG_COMPAT_KEY,parseFogCompatibility,protectFog} from "./fogCompatibilityModel";
 import {readFogItems,readFogFilled,fogIndicators,localFogSignature} from "./fogCompatibilityService";
 import {createContextExpiry} from "./contextAmbienceService";
-import {createRenderQueue,createRenderRecovery,createSnapshotMemo} from "./environmentRenderQueue";
+import {createRenderQueue,createRenderRecovery,createSnapshotMemo,createCarrierRenderGate} from "./environmentRenderQueue";
 import {zoneColorKey,colorZones} from "./zoneColorGrade";
 import {activeColorGrade,blendColorGrade,colorTransitionMs,type ColorGrade} from "./colorGradeModel";
 import {renderEnvironment,gradeKey,solarZoneKey} from "./environmentRenderInputs";
@@ -216,6 +216,10 @@ export function setupEnvironmentSolarBackground(){
    }
    }catch(error){if(current()){clearRendererCache?.();clearSolarWatch();stopZoom();resetSwitches();const count=lightState.lights.filter(l=>l.enabled&&l.intensity>0).length;publishVisual(lightRenderStatus(room,count,0,false,false,true));signature="";frame=null;colorFrame=null;frameScope="";await cleanupRender("localSolar",current);if(current())recovery.fail();}throw error;}
   },error=>{renderTelemetry.increment("solar","errors");signature="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;console.warn("[TGM solar render]",error);},12);
+  // Coalesce only host-driven token movement. Direct lamp edits and changes
+  // to actual occluders still render immediately. Keep the last complete
+  // graphical frame during a continuous drag, then resolve the latest one.
+  const carrierRender=createCarrierRenderGate(hard=>{if(requested()){if(hard)resetSwitches();queue.schedule(hard);}},150);
   const recovery=createRenderRecovery(()=>{lightMemo.clear();renderTelemetry.increment("solar","retries");sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";queue.schedule();});
   watchRenderRefresh(()=>{clearRendererCache?.();mapMemo=undefined;resetAdaptive();clearSolarWatch();stopZoom();resetSwitches();automaticFxFallback=false;lightMemo.clear();renderTelemetry.increment("solar","refreshes");recovery.reset();sceneMeta=null;shared=null;local=null;filled=null;grid=null;signature="";frame=null;colorFrame=null;frameScope="";queue.schedule(true);});
   const render=()=>queue.schedule();
@@ -242,7 +246,7 @@ export function setupEnvironmentSolarBackground(){
 
   const expiry=createContextExpiry(render),previewDeadline=createRenderDeadline(render);
   subscribeLightPreview(()=>queue.schedule());
-  subscribeSceneReady(()=>{clearRendererCache?.();mapMemo=undefined;mapSeen="";resetAdaptive();clearSolarWatch();stopZoom();resetSwitches();automaticFxFallback=false;previewDeadline.clear();clearRoomLightPreview(OBR.room.id);visualSeen="";publishVisual({room:OBR.room.id,state:"off",requested:0,resolved:0,skipped:0});recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;beamSeen="";beamItems=[];seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
+  subscribeSceneReady(()=>{carrierRender.reset();clearRendererCache?.();mapMemo=undefined;mapSeen="";resetAdaptive();clearSolarWatch();stopZoom();resetSwitches();automaticFxFallback=false;previewDeadline.clear();clearRoomLightPreview(OBR.room.id);visualSeen="";publishVisual({room:OBR.room.id,state:"off",requested:0,resolved:0,skipped:0});recovery.reset();queue.invalidate();expiry.clear();lightMemo.clear();epoch++;beamSeen="";beamItems=[];seen="";renderSeen="";rawRenderSeen="";itemSeen="";localSeen="";sharedFogSeen="";lightState=emptyLights();signature="";frame=null;colorFrame=null;frameScope="";sceneMeta=null;shared=null;local=null;filled=null;grid=null;render();sync();});
   let fogMode:string|undefined;
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
@@ -259,7 +263,7 @@ export function setupEnvironmentSolarBackground(){
    shared=items;const f=localFogSignature(items),next=lightingItemSignature(items,lightState),maps=mapKey(items);
    const mapChanged=maps!==mapSeen;mapSeen=maps;if(mapChanged)mapMemo=undefined;
    const hard=f!==sharedFogSeen||mapChanged,changed=hard||next!==itemSeen;sharedFogSeen=f;itemSeen=next;
-   if(changed&&requested()){if(hard)resetSwitches();queue.schedule(hard);}
+   if(changed)carrierRender.observe(next,lightingItemSignature(items,lightState,true),hard);
   });
   subscribeSceneLocalItems(items=>{
    if(!solarWriting&&solarFingerprint!==undefined&&solarRenderFingerprint(items)!==solarFingerprint){signature="";queue.schedule();}
@@ -269,7 +273,7 @@ export function setupEnvironmentSolarBackground(){
   subscribeSceneFog(()=>{filled=null;if(requested())queue.schedule(true);});
   subscribeSceneGrid(()=>{resetSwitches();grid=null;if(requested())queue.schedule(true);});
   let role:string|undefined;
-  subscribePlayerChange(player=>{if(player.role!==role){mapMemo=undefined;mapSeen="";clearRendererCache?.();resetAdaptive();clearSolarWatch();stopZoom();resetSwitches();lightMemo.clear();role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;beamSeen="";beamItems=[];filled=null;grid=null;queue.schedule(true);sync();}});
+  subscribePlayerChange(player=>{if(player.role!==role){carrierRender.reset();mapMemo=undefined;mapSeen="";clearRendererCache?.();resetAdaptive();clearSolarWatch();stopZoom();resetSwitches();lightMemo.clear();role=player.role;frameScope="";colorFrame=null;signature="";shared=null;local=null;beamSeen="";beamItems=[];filled=null;grid=null;queue.schedule(true);sync();}});
   subscribeCalendarProjectUpdates(message=>{if(message.storageKey==="tgm-calendar.project."+OBR.room.id)sync();});
   window.addEventListener("storage",event=>{if(event.key===LOCAL_SOLAR_COMPOSITOR||event.key===LOCAL_FOG_RENDER_ISOLATION||event.key===null){resetAdaptive();stopZoom();resetSwitches();signature="";frameScope="";recovery.reset();queue.schedule(true);}if(event.key===LOCAL_LIGHT_ADAPTIVE||event.key===null){resetAdaptive();signature="";queue.schedule();}if(event.key===LOCAL_LIGHT_FX_SAFE_MODE||event.key===null){resetSwitches();automaticFxFallback=false;signature="";recovery.reset();queue.schedule(true);}if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES||event.key===LOCAL_WEATHER_KEY){const next=JSON.stringify(policy()),q=qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY));if(next!==wasRequested||q!==qualitySeen){resetAdaptive();stopZoom();resetSwitches();wasRequested=next;qualitySeen=q;recovery.reset();queue.schedule(true);}sync();}});
   watchMotion(()=>{resetAdaptive();stopZoom();resetSwitches();queue.schedule(true);});render();sync();
