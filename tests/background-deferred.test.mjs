@@ -25,3 +25,19 @@ test("background marker cleanup no longer imports the interactive detection tran
  assert.match(source("features/environment/detectionMapCleanup.ts"),/OBR\.scene\.local\.deleteItems\(remove\)/);
  assert.ok(!source("features/environment/detectionMapCleanup.ts").includes("OBR.scene.items.deleteItems"));
 });
+
+
+test("vision registration is inside the existing TGM token menu, including multi-selection",()=>{
+ const legacy=source("features/environment/visionRosterContextMenu.ts");
+ const menu=source("features/token-tools/setupTokenToolsBackground.ts");
+ const ui=source("features/token-tools/TokenToolsPopoverApp.tsx");
+ assert.match(legacy,/contextMenu\.remove\("fr\.quentin\.tactical-gm-suite\/vision\/register"\)/);
+ assert.doesNotMatch(legacy,/contextMenu\.create/);
+ assert.match(menu,/max: vision \? 100 : 1/);
+ assert.match(ui,/\{visionRow\}/);
+ assert.match(ui,/if\(multiple\.length\)return/);
+ assert.match(ui,/await import\("\.\.\/environment\/visionProfileService"\)/);
+ assert.match(ui,/registerVisionTokens\(ids,system,current\)/);
+ assert.match(ui,/metadata\[visionProfileKey\(system\)\]===undefined/);
+ assert.match(ui,/scope\.current\.revision===revision/);
+});

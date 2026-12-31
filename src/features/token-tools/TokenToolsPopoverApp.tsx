@@ -1,13 +1,17 @@
 import {enrollBoss,removeBossMode} from "../boss/bossActions";
 import {readBossProfile} from "../boss/bossModel";
 import {isCombatActive} from "../initiative/services/initiativeEncounter";
-import {Crown,Type} from "lucide-react";
+import {Crown,Type,Eye} from "lucide-react";
+import {visionProfileKey,parseVision,visionEnabled} from "../environment/visionProfileModel";
+import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
+import {readPreferences} from "../../core/storage/preferences";
+import {subscribeSceneReady} from "../../core/obr/sdkEvents";
 import {setTacticalTokenName} from "./tokenNameActions";
 import {STAT_TOKEN_TYPE_OPTIONS} from "../stats/services/statLabels";
 import type {StatTokenType} from "../stats/statTypes";
 import {MODULE_IDS} from "../../core/constants/ids";
 import {useAppPreferences} from "../../core/preferences/AppPreferencesProvider";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import OBR, { type Item, type Player } from "@owlbear-rodeo/sdk";
 import { ArrowLeft, Check, ChevronRight, Minus, Plus, UserRound } from "lucide-react";
 import { readTokenPlayerAssignment } from "../../core/tokens/tokenPlayerAssignment";
@@ -51,8 +55,11 @@ export function TokenToolsPopoverApp() {
   const { language, t,ui } = useI18n();
   const {gameSystem:system,moduleStates}=useAppPreferences();
   const statsEnabled=moduleStates[MODULE_IDS.STATS],initiativeEnabled=moduleStates[MODULE_IDS.INITIATIVE],rangeEnabled=moduleStates[MODULE_IDS.RANGE];
+  const visionEnabledLocally=moduleStates[MODULE_IDS.VISION]===true;
   const queryItemId = new URLSearchParams(window.location.search).get("itemId");
   const [item, setItem] = useState<Item | null>(null);
+  const [multiple,setMultiple]=useState<Item[]>([]);
+  const scope=useRef({revision:0,key:"",read:0});
   const [players, setPlayers] = useState<Player[]>([]);
   const groupDialog=new URLSearchParams(window.location.search).get("groupDialog")==="1";
   const [mode, setMode] = useState<ViewMode>(groupDialog?"groups":"actions");
@@ -66,10 +73,20 @@ export function TokenToolsPopoverApp() {
   const [error, setError] = useState<string | null>(null);
 
   const refreshItem = useCallback(async () => {
+    const ticket=++scope.current.read;
     try {
       const selection = queryItemId ? undefined : await OBR.player.getSelection();
-      const targetItemId =
-        queryItemId ?? (selection?.length === 1 ? selection[0] : undefined);
+      if(ticket!==scope.current.read)return;
+      const ids=queryItemId?[queryItemId]:selection??[],key=JSON.stringify([...ids].sort());
+      if(scope.current.key!==key){scope.current.key=key;scope.current.revision++;}
+      if(ids.length>1&&ids.length<=100){
+        const selected=await OBR.scene.items.getItems(ids);
+        if(ticket!==scope.current.read)return;
+        const valid=selected.length===ids.length&&selected.every(isSupportedTacticalTokenItem);
+        setItem(null);setMultiple(valid?selected:[]);setError(valid?null:t("tokenTools.error.token"));return;
+      }
+      setMultiple([]);
+      const targetItemId=ids.length===1?ids[0]:undefined;
 
       if (!targetItemId) {
         setItem(null);
@@ -78,7 +95,8 @@ export function TokenToolsPopoverApp() {
       }
 
       let [nextItem] = await OBR.scene.items.getItems([targetItemId]);
-      if (!nextItem) {
+      if(ticket!==scope.current.read)return;
+      if (!nextItem||!isSupportedTacticalTokenItem(nextItem)) {
         setItem(null);
         setError(t("tokenTools.error.token"));
         return;
@@ -90,7 +108,8 @@ export function TokenToolsPopoverApp() {
         [nextItem] = await OBR.scene.items.getItems([targetItemId]);
       }
 
-      if (!nextItem) {
+      if(ticket!==scope.current.read)return;
+      if (!nextItem||!isSupportedTacticalTokenItem(nextItem)) {
         setItem(null);
         setError(t("tokenTools.error.token"));
         return;
@@ -98,7 +117,8 @@ export function TokenToolsPopoverApp() {
       setItem(nextItem);
       setError(null);
     } catch {
-      setError(t("tokenTools.error.token"));
+      if(ticket!==scope.current.read)return;
+      setItem(null);setMultiple([]);setError(t("tokenTools.error.token"));
     }
   }, [queryItemId, t]);
 
@@ -106,7 +126,7 @@ export function TokenToolsPopoverApp() {
     let mounted = true;
     let unsubscribeParty: (() => void) | undefined;
     let unsubscribePlayer: (() => void) | undefined;
-    let unsubscribeInitiative: (()=>void)|undefined;
+    let unsubscribeInitiative: (()=>void)|undefined,offScene:(()=>void)|undefined;
 
     document.body.classList.add("token-tools-host");
 
@@ -116,6 +136,7 @@ export function TokenToolsPopoverApp() {
       let initiativeChanged=false;
       unsubscribeInitiative=subscribeToInitiativeState(state=>{initiativeChanged=true;if(mounted)setInitiative(state);});
       void readInitiativeState().then(state=>{if(mounted&&!initiativeChanged)setInitiative(state);}).catch(()=>undefined);
+      offScene=subscribeSceneReady(ready=>{scope.current.revision++;scope.current.read++;scope.current.key="";setItem(null);setMultiple([]);if(ready)void refreshItem();});
       void refreshItem();
       void OBR.party
         .getPlayers()
@@ -131,8 +152,9 @@ export function TokenToolsPopoverApp() {
       // explicitement l'item après leur écriture. Éviter ce listener global
       // empêche les overlays Stats/Conditions et les autres changements OBR de
       // provoquer des rerenders permanents du sous-menu.
-      unsubscribePlayer = OBR.player.onChange(() => {
-        if (!queryItemId) void refreshItem();
+      unsubscribePlayer = OBR.player.onChange(player => {
+        if(player.role!=="GM"){scope.current.revision++;scope.current.read++;scope.current.key="";setItem(null);setMultiple([]);return;}
+        if (!queryItemId){const key=JSON.stringify([...(player.selection??[])].sort());if(key!==scope.current.key){scope.current.revision++;scope.current.key=key;setItem(null);setMultiple([]);void refreshItem();}}
       });
       unsubscribeParty = OBR.party.onChange((roomPlayers) => {
         if (mounted) setPlayers(normalizeRoomPlayers(roomPlayers, language));
@@ -140,7 +162,7 @@ export function TokenToolsPopoverApp() {
     });
 
     return () => {
-      mounted = false;
+      mounted = false;scope.current.revision++;scope.current.read++;scope.current.key="";offScene?.();
       document.body.classList.remove("token-tools-host");
       unsubscribeParty?.();
       unsubscribePlayer?.();
@@ -178,6 +200,22 @@ export function TokenToolsPopoverApp() {
     },
     [refreshItem, t],
   );
+
+  const visionTargets=multiple.length?multiple:item?[item]:[];
+  const availableVision=visionTargets.filter(i=>i.metadata[visionProfileKey(system)]===undefined);
+  const profile=item?parseVision(item.metadata[visionProfileKey(system)],system):null;
+  const addVision=()=>void run(async()=>{
+    const revision=scope.current.revision,room=OBR.room.id,ids=visionTargets.map(i=>i.id),key=JSON.stringify([...ids].sort());
+    const current=()=>scope.current.revision===revision&&scope.current.key===key&&OBR.room.id===room&&readPreferences().moduleStates[MODULE_IDS.VISION]===true;
+    const {registerVisionTokens}=await import("../environment/visionProfileService");
+    if(!current())return;
+    const selected=queryItemId?[queryItemId]:await OBR.player.getSelection();
+    if(JSON.stringify([...(selected??[])].sort())!==key||!current())return;
+    const count=await registerVisionTokens(ids,system,current);
+    if(current())await OBR.notification.show(t(count?"environment.profiles.rosterAdded":"environment.profiles.rosterNothing"),count?"SUCCESS":"INFO");
+  });
+  const visionRow=visionEnabledLocally&&visionTargets.length>0?<button className="token-tools__row" type="button" disabled={busy||!availableVision.length} onClick={addVision}><Eye size={16} aria-hidden="true"/><span>{t(availableVision.length?"tokenTools.vision.add":profile?(visionEnabled(profile)?"environment.profiles.rosterOn":"environment.profiles.rosterOff"):"tokenTools.vision.registered")}{multiple.length>0?` (${availableVision.length}/${multiple.length})`:""}</span>{availableVision.length?<Plus size={15}/>:<Check size={15}/>}</button>:null;
+  if(multiple.length)return <main className="token-tools"><div className="token-tools__list">{visionRow??<p>{t("modules.localDisabled")}</p>}</div>{error?<p role="alert" className="token-tools__error">{error}</p>:null}</main>;
 
   if (!item) {
     return (
@@ -357,6 +395,7 @@ export function TokenToolsPopoverApp() {
           <span />
         </button>:null}
 
+        {visionRow}
         {initiativeEnabled&&!inGroup?<button className="token-tools__row" disabled={busy||!initiative||(!tracked&&!inInitiative)} type="button" onClick={()=>void run(async()=>{
           const [fresh]=await OBR.scene.items.getItems([item.id]);
           const next=await mutateInitiativeState(s=>{

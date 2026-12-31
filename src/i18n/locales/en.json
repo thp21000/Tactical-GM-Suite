@@ -405,6 +405,8 @@
   "tokenTools.assignment.offline": "{name} (offline)",
   "tokenTools.back": "Back",
   "tokenTools.loading": "Loading…",
+  "tokenTools.vision.add": "Add to vision",
+  "tokenTools.vision.registered": "Vision profile already saved",
   "tokenTools.error.token": "Unable to read the selected token.",
   "tokenTools.error.update": "Unable to update the token.",
   "tokenTools.initiative.add": "Add to Initiative",

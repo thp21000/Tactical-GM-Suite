@@ -1,4 +1,6 @@
 import {subscribeSceneReady} from "../../core/obr/sdkEvents";
+import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
+import {readPreferences} from "../../core/storage/preferences";
 import OBR, { type Item } from "@owlbear-rodeo/sdk";
 import {
   getTacticalTokenContextKeyFilters,
@@ -37,11 +39,18 @@ async function syncCurrentSceneAssignments(): Promise<void> {
 
 export function setupTokenToolsBackground(): () => void {
   let unsubscribeSceneReady: (() => void) | undefined;
+  let offStorage: (()=>void)|undefined,closed=false;
+  let registered:boolean|undefined,menuQueue=Promise.resolve();
 
   OBR.onReady(() => {
     const iconUrl = `${import.meta.env.BASE_URL}icon.svg`;
 
-    void OBR.contextMenu.create({
+    const refreshMenu=()=>{menuQueue=menuQueue.catch(()=>undefined).then(async()=>{
+      const vision=readPreferences().moduleStates[MODULE_IDS.VISION]===true;
+      if(closed||registered===vision)return;
+      await OBR.contextMenu.remove(TOKEN_TOOLS_CONTEXT_MENU_ID).catch(()=>undefined);
+      if(closed)return;
+      await OBR.contextMenu.create({
       id: TOKEN_TOOLS_CONTEXT_MENU_ID,
       icons: [
         {
@@ -49,7 +58,7 @@ export function setupTokenToolsBackground(): () => void {
           label: "Tactical GM Suite",
           filter: {
             min: 1,
-            max: 1,
+            max: vision ? 100 : 1,
             roles: ["GM"],
             every: getTacticalTokenContextKeyFilters(),
           },
@@ -61,6 +70,11 @@ export function setupTokenToolsBackground(): () => void {
       },
       onClick: () => undefined,
     });
+    registered=vision;
+    }).catch(error=>console.warn("[TGM token menu]",error));};
+    refreshMenu();
+    const storage=(event:StorageEvent)=>{if(event.key===null||event.key===STORAGE_KEYS.PREFERENCES)refreshMenu();};
+    window.addEventListener("storage",storage);offStorage=()=>window.removeEventListener("storage",storage);
 
     // L'ancienne assignation Stats -> Core est une migration de scène, pas une
     // synchronisation continue. Écouter chaque changement d'item ici provoquait
@@ -75,7 +89,7 @@ export function setupTokenToolsBackground(): () => void {
   });
 
   return () => {
-    unsubscribeSceneReady?.();
-    void OBR.contextMenu.remove(TOKEN_TOOLS_CONTEXT_MENU_ID);
+    closed=true;offStorage?.();unsubscribeSceneReady?.();
+    void menuQueue.finally(()=>OBR.contextMenu.remove(TOKEN_TOOLS_CONTEXT_MENU_ID).catch(()=>undefined));
   };
 }

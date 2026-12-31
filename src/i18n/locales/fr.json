@@ -405,6 +405,8 @@
   "tokenTools.assignment.offline": "{name} (hors ligne)",
   "tokenTools.back": "Retour",
   "tokenTools.loading": "Chargement…",
+  "tokenTools.vision.add": "Ajouter à la vision",
+  "tokenTools.vision.registered": "Profil de vision déjà enregistré",
   "tokenTools.error.token": "Impossible de lire le token sélectionné.",
   "tokenTools.error.update": "Impossible de mettre à jour le token.",
   "tokenTools.initiative.add": "Ajouter à l’Initiative",
