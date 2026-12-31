@@ -35,3 +35,13 @@ test("one-way architecture direction guides stay in editing and are cleaned when
  assert.match(code,/onDeactivate\(\)\{inputRevision\+\+;cancel\(\);mode=undefined;guides\.schedule\(true\);\}/);
  assert.match(code,/OBR\.tool\.onToolChange\(id=>\{if\(id!==TOOL\)\{inputRevision\+\+;cancel\(\);mode=undefined;guides\.schedule\(true\);\}\}\)/);
 });
+
+
+test("native opening selection uses local buttons and direct teleport menus are retired",()=>{
+ const tool=source("environmentArchitectureTool"),collision=source("architectureCollisionBackground");
+ assert.match(tool,/openingButtons\.get\(ids\[0\]\)/);
+ assert.match(tool,/OBR\.player\.deselect\(\[button\.id\]\)/);
+ assert.match(tool,/mapChange\(old=>toggleObstacleDoor\(old,path\)\)/);
+ assert.match(collision,/\[menuId,stageId,destinationId\]\.map\(id=>OBR\.contextMenu\.remove/);
+ assert.doesNotMatch(collision,/contextMenu\.create\(\{id:(stageId|destinationId)/);
+});

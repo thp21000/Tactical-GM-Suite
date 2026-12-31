@@ -7,7 +7,8 @@ import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel";
 import {writeArchitecture} from "./architectureService";
 import {createRenderQueue} from "./environmentRenderQueue";
 import {ARCHITECTURE_SELECT,ARCHITECTURE_SELECT_KIND,ARCHITECTURE_SELECT_STATE,ARCHITECTURE_SELECT_SIGHT,ARCHITECTURE_SELECT_COLLISION,ARCHITECTURE_SELECT_CONVERTIBLE,architectureSelectionOwned,architectureSelectionPlans,architectureLineStyle,applyArchitectureCommand,selectedArchitecturePath,selectionPlanKey,selectionItemKey,selectionElevation,type ArchitectureSelectionPlan,type ArchitectureCommand} from "./architectureSelectionModel";
-const commands:ArchitectureCommand[]=["toggleSight","toggleSide","reverseSide","toggleCollision","toggleWindow","toggleDoor","toggleOpen","toggleLock","delete"];
+// Frequent actions first, then vision, passage, conversion and deletion.
+const commands:ArchitectureCommand[]=["toggleOpen","toggleLock","toggleSight","toggleSide","reverseSide","toggleCollision","toggleDoor","toggleWindow","delete"];
 const retired:ArchitectureCommand[]=["both","forward","reverse","none","toggleEnabled","door","window","wall"];
 const menuId=(command:ArchitectureCommand)=>ARCHITECTURE_SELECT+"/menu/"+command;
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
@@ -56,17 +57,17 @@ export function setupArchitectureSelection(){
     const base:MenuKeyFilter[]=[{key:["metadata",ARCHITECTURE_SELECT],value:true},{key:"visible",value:false}];
     const eq=(key:string,value:string|boolean):MenuKeyFilter=>({key:["metadata",key],value});
     const kind=(value:string)=>eq(ARCHITECTURE_SELECT_KIND,value),sight=(value:string)=>eq(ARCHITECTURE_SELECT_SIGHT,value),state=(value:string)=>eq(ARCHITECTURE_SELECT_STATE,value);
-    const opening:MenuKeyFilter[]=[...base,{key:["metadata",ARCHITECTURE_SELECT_KIND],operator:"!=",value:"wall"}];
-    const icon=(label:string,filters:MenuKeyFilter[],file="environment-wall.svg")=>({icon:new URL(file,window.location.href).href,label:tr(label),filter:{min:1,max:1,roles:["GM" as const],every:filters}});
+    const opening=(k:string)=>[...base,kind(k)];
+    const icon=(label:string,filters:MenuKeyFilter[],file="environment-wall-sight.svg")=>({icon:new URL(file,window.location.href).href,label:tr(label),filter:{min:1,max:1,roles:["GM" as const],every:filters}});
     const oneSide=["forward","reverse"].map(s=>[...base,sight(s)]);
     const icons=command==="toggleSight"?[icon("context.enableSight",[...base,sight("none")]),...["both","forward","reverse"].map(s=>icon("context.disableSight",[...base,sight(s)]))]
      :command==="toggleSide"?[icon("context.oneSided",[...base,sight("both")]),...oneSide.map(f=>icon("context.twoSided",f))]
      :command==="reverseSide"?oneSide.map(f=>icon("context.reverseSide",f))
-     :command==="toggleCollision"?[icon("context.passable",[...base,eq(ARCHITECTURE_SELECT_COLLISION,true)]),icon("context.blockPassage",[...base,eq(ARCHITECTURE_SELECT_COLLISION,false)])]
+     :command==="toggleCollision"?[icon("context.passable",[...base,eq(ARCHITECTURE_SELECT_COLLISION,true)],"environment-wall-passage.svg"),icon("context.blockPassage",[...base,eq(ARCHITECTURE_SELECT_COLLISION,false)],"environment-wall-passage.svg")]
      :command==="toggleWindow"||command==="toggleDoor"?(()=>{const k=command==="toggleWindow"?"window":"door",file="environment-wall-"+k+".svg";return [icon("context.enable."+k,[...base,kind("wall"),eq(ARCHITECTURE_SELECT_CONVERTIBLE,true)],file),icon("context.disable."+k,[...base,kind(k)],file)];})()
-     :command==="toggleOpen"?[icon("closeOpening",[...opening,state("open")],"environment-wall-door.svg"),icon("openOpening",[...opening,state("closed")],"environment-wall-door.svg")]
-     :command==="toggleLock"?[icon("unlockOpening",[...opening,state("locked")],"environment-wall-door.svg"),icon("lockOpening",[...opening,state("closed")],"environment-wall-door.svg")]
-     :[icon("context.delete",base)];
+     :command==="toggleOpen"?["door","window"].flatMap(k=>[icon("context.close."+k,[...opening(k),state("open")],"environment-wall-"+k+".svg"),icon("context.open."+k,[...opening(k),state("closed")],"environment-wall-"+k+".svg")])
+     :command==="toggleLock"?["door","window"].flatMap(k=>[icon("context.unlock."+k,[...opening(k),state("locked")],"environment-wall-unlock.svg"),icon("context.lock."+k,[...opening(k),state("closed")],"environment-wall-lock.svg")])
+     :[icon("context.delete",base,"environment-wall-delete.svg")];
     await OBR.contextMenu.create({id:menuId(command),icons,onClick:async context=>{
      const scene=epoch,room=OBR.room.id,current=()=>enabled()&&scene===epoch&&room===OBR.room.id;
      try{

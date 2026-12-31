@@ -6967,3 +6967,16 @@ test("opening markers distinguish kind by line pattern and state by color withou
  for(const glyph of glyphs)assert.ok(glyph.every(stroke=>stroke.length>=2&&stroke.every(point=>point.length===2&&point.every(n=>Math.abs(n)<=8))));
  assert.deepEqual(openingGlyph({...win,locked:true}),openingGlyph({...door,locked:true}));
 });
+
+
+import {openingButtonPath,ARCHITECTURE_OPEN_BUTTON,ARCHITECTURE_SELECT_PATH,ARCHITECTURE_SELECT_SIGNATURE} from "../src/features/environment/architectureSelectionModel.ts";
+test("native selection recognizes only current local opening snapshots and the active elevation",()=>{
+ const d=newWallPath("d","Door","door",[{x:0,y:0},{x:100,y:0}]),scene={v:1,paths:[d]};
+ const marker={type:"SHAPE",metadata:{[ARCHITECTURE_OPEN_BUTTON]:true,[ARCHITECTURE_SELECT_PATH]:d.id,[ARCHITECTURE_SELECT_SIGNATURE]:JSON.stringify(d)}};
+ assert.deepEqual(openingButtonPath(scene,marker,0),d);
+ assert.equal(openingButtonPath(scene,marker,1),null);
+ assert.equal(openingButtonPath(scene,{...marker,type:"CURVE"},0),null);
+ assert.equal(openingButtonPath(scene,{...marker,metadata:{}},0),null);
+ assert.equal(openingButtonPath(patchWallPath(scene,"d",{open:true}),marker,0),null);
+ assert.equal(openingButtonPath(patchWallPath(scene,"d",{locked:true}),marker,0),null);
+});

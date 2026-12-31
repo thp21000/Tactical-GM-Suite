@@ -10,7 +10,7 @@ import type {ArchitectureScene} from "./architectureModel";
 import {writeArchitecture} from "./architectureService";
 import {createRenderQueue} from "./environmentRenderQueue";
 import {setupArchitectureSelection} from "./architectureSelectionBackground";
-import {architectureLineStyle,openingGlyph} from "./architectureSelectionModel";
+import {architectureLineStyle,openingGlyph,openingButtonPath,ARCHITECTURE_OPEN_BUTTON,ARCHITECTURE_SELECT_PATH,ARCHITECTURE_SELECT_SIGNATURE} from "./architectureSelectionModel";
 const modes=["line","path","polygon","curve","door","window","edit","cut","cutWindow","operate","play"] as const;
 type Mode=typeof modes[number];
 let initialized=false;
@@ -28,6 +28,7 @@ export function setupEnvironmentArchitectureTool(){
   type Draft={points:WallPoint[];hover:WallPoint;mode:Mode;scene:number;room:string;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
   let draft:Draft|null=null,saving=false;
   let snapshot:ArchitectureScene|null=null,scale=1,lastZoom=0;
+  let openingButtons=new Map<string,Item>(),selectionSeen="",openingBusy=false;
   let cut:ReturnType<typeof closestSegment>=null;
   type Drag={path:WallPath;index:number;scene:number;room:string;stop?:()=>void;update?:(fn:(item:Item)=>void)=>void};
   let drag:Drag|null=null;
@@ -45,7 +46,7 @@ export function setupEnvironmentArchitectureTool(){
    const scene=epoch,room=OBR.room.id,scope=()=>current()&&same(scene,room);
    if(!await OBR.scene.isReady()||!scope())return;
    if(drag)return;
-   snapshot=null;
+   snapshot=null;openingButtons.clear();
    const items=await OBR.scene.local.getItems(architectureGuideOwned);if(!scope())return;
    if(items.length)await OBR.scene.local.deleteItems(items.map(i=>i.id));if(!scope())return;
    if(!enabled()||await OBR.player.getRole()!=="GM"||!scope())return;
@@ -61,7 +62,10 @@ export function setupEnvironmentArchitectureTool(){
    for(const p of visible){
     for(const c of openingControls(p,OPENING_RADIUS)){
      const fill=color(p);
-     next.push(buildShape().shapeType("CIRCLE").width(c.radius*2).height(c.radius*2).position(c.position).fillColor("#111318").fillOpacity(.95).strokeColor(fill).strokeOpacity(1).strokeWidth(2.5).layer("CONTROL").locked(true).disableHit(true).metadata({[ARCHITECTURE_GUIDE]:true}).build());
+     // A local, native-selectable button in normal play; custom drawing
+     // modes keep their own hit testing. The glyph remains non-interactive.
+     const button=buildShape().shapeType("CIRCLE").width(c.radius*2).height(c.radius*2).position(c.position).fillColor("#111318").fillOpacity(.95).strokeColor(fill).strokeOpacity(1).strokeWidth(2.5).layer(mode===undefined?"POINTER":"CONTROL").zIndex(elevationOf(p)+10).disableAutoZIndex(true).locked(mode!==undefined).disableHit(mode!==undefined).metadata({[ARCHITECTURE_GUIDE]:true,[ARCHITECTURE_OPEN_BUTTON]:true,[ARCHITECTURE_SELECT_PATH]:p.id,[ARCHITECTURE_SELECT_SIGNATURE]:JSON.stringify(p)}).build();
+     next.push(button);if(mode===undefined)openingButtons.set(button.id,button);
      const commands=openingGlyph(p).flatMap(stroke=>stroke.map(([x,y],i)=>[i===0?Command.MOVE:Command.LINE,x*c.radius/10,y*c.radius/10])) as Parameters<ReturnType<typeof buildPath>["commands"]>[0];
      next.push(buildPath().commands(commands).position(c.position).fillOpacity(0).strokeColor("#ffffff").strokeOpacity(1).strokeWidth(2.2).layer("CONTROL").locked(true).disableHit(true).metadata({[ARCHITECTURE_GUIDE]:true}).build());
     }
@@ -190,9 +194,23 @@ export function setupEnvironmentArchitectureTool(){
    }catch(error){await remove();throw error;}
   });
   OBR.tool.onToolChange(id=>{if(id!==TOOL){inputRevision++;cancel();mode=undefined;guides.schedule(true);}});
-  subscribeSceneReady(()=>{epoch++;inputRevision++;cancel();snapshot=null;mode=undefined;seen="";guides.schedule(true);});
+  subscribeSceneReady(()=>{epoch++;inputRevision++;cancel();snapshot=null;openingButtons.clear();selectionSeen="";mode=undefined;seen="";guides.schedule(true);});
   subscribeSceneMetadata(meta=>{const next=JSON.stringify(meta[ARCHITECTURE_KEY]??null);if(next!==seen){seen=next;snapshot=null;guides.schedule();}});
-  subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;cancel();mode=undefined;guides.schedule(true);refresh();}});
+  subscribePlayerChange(player=>{
+   if(role!==player.role){role=player.role;epoch++;cancel();mode=undefined;openingButtons.clear();guides.schedule(true);refresh();}
+   const ids=player.selection??[],key=JSON.stringify(ids);if(key===selectionSeen)return;selectionSeen=key;
+   if(!enabled()||mode!==undefined||openingBusy||saving||ids.length!==1||!snapshot)return;
+   const button=openingButtons.get(ids[0]);if(!button)return;
+   const path=openingButtonPath(snapshot,button,editElevation());if(!path)return;
+   const scene=epoch,room=OBR.room.id;openingBusy=true;
+   // Native Move reports selection rather than a pointer callback. Deselect
+   // just our local button so the next click can toggle it again.
+   void (async()=>{try{
+    await OBR.player.deselect([button.id]);
+    if(!enabled()||!same(scene,room)||mode!==undefined||saving)return;
+    if(path.locked)notify("doorLocked");else mapChange(old=>toggleObstacleDoor(old,path));
+   }catch{if(same(scene,room))notify("error","ERROR");}finally{openingBusy=false;}})();
+  });
   void OBR.player.getRole().then(next=>{if(role===undefined){role=next;refresh();guides.schedule(true);}}).catch(console.warn);
   window.addEventListener("storage",e=>{if(e.key===architectureElevationKey(OBR.room.id)||e.key===null){inputRevision++;cancel();snapshot=null;guides.schedule(true);}if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES){if(!enabled()){cancel();mode=undefined;}refresh();guides.schedule(true);}});
   refresh();guides.schedule(true);

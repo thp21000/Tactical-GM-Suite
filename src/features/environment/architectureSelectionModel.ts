@@ -59,3 +59,12 @@ export function selectedArchitecturePath(scene:ArchitectureScene,item:{type:stri
 export function selectionPlanKey(p:ArchitectureSelectionPlan){return p.path.id+"/"+p.part;}
 export function selectionItemKey(i:{metadata:Record<string,unknown>}){return String(i.metadata[ARCHITECTURE_SELECT_PATH])+"/"+String(i.metadata[ARCHITECTURE_SELECT_PART]);}
 export function selectionElevation(p:ArchitectureSelectionPlan){return elevationOf(p.path);}
+
+// Only a local opening button explicitly created by TGM can consume a
+// native selection. The canonical obstacle snapshot must still match.
+export const ARCHITECTURE_OPEN_BUTTON=ARCHITECTURE_SELECT+"/openButton";
+export function openingButtonPath(scene:ArchitectureScene,item:{type:string;metadata:Record<string,unknown>},elevation:number){
+ if(item.type!=="SHAPE"||item.metadata[ARCHITECTURE_OPEN_BUTTON]!==true)return null;
+ const path=scene.paths.find(p=>p.id===item.metadata[ARCHITECTURE_SELECT_PATH]);
+ return path&&path.enabled&&path.kind!=="wall"&&elevationOf(path)===elevation&&JSON.stringify(path)===item.metadata[ARCHITECTURE_SELECT_SIGNATURE]?path:null;
+}
