@@ -65,9 +65,10 @@ export function setupEnvironmentArchitectureTool(){
      next.push(guide(glyph.map(([x,y])=>({x:c.position.x+x*c.radius,y:c.position.y+y*c.radius})),false,"#ffffff",true,1,1.8));
     }
     const sight=obstacleSight(p);
-    if(p.enabled&&!p.open&&(sight==="forward"||sight==="reverse")){
+    // Direction guides belong to architecture editing, not normal play.
+    if(editing&&p.enabled&&!p.open&&(sight==="forward"||sight==="reverse")){
      const [a,b]=p.points,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),sign=sight==="forward"?1:-1;
-     if(len>0){const m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},n={x:-dy/len*sign,y:dx/len*sign},d=12/scale;next.push(guide([m,{x:m.x+n.x*d,y:m.y+n.y*d},{x:m.x+n.x*d*.55+dx/len*d*.4,y:m.y+n.y*d*.55+dy/len*d*.4}],false,"#ffffff",true));}
+     if(len>0){const m={x:(a.x+b.x)/2,y:(a.y+b.y)/2},n={x:-dy/len*sign,y:dx/len*sign},d=12/scale;next.push(guide([{x:m.x-dx/len*d*.5,y:m.y-dy/len*d*.5},{x:m.x+n.x*d*.7,y:m.y+n.y*d*.7},{x:m.x+dx/len*d*.5,y:m.y+dy/len*d*.5}],false,"#78d8ef",true));}
     }
    }
    if(mode==="edit")for(const p of visible)for(const v of p.points)next.push(vertex(v,color(p)));

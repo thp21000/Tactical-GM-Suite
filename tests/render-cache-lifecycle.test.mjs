@@ -24,3 +24,14 @@ test("renderers clear their caches on deactivation and backgrounds clear only lo
  assert.ok(source("solarRenderer").includes("if(!active)clearSolarRenderCache()"));
  assert.ok(source("environmentFxShader").includes('if(quality==="off"){memo.clear();return null;}'));
 });
+
+
+test("one-way architecture direction guides stay in editing and are cleaned when leaving it",()=>{
+ const code=source("environmentArchitectureTool");
+ assert.match(code,/const editing=!!mode&&mode!=="play"&&mode!=="operate"/);
+ assert.match(code,/if\(editing&&p\.enabled&&!p\.open&&\(sight==="forward"\|\|sight==="reverse"\)\)/);
+ assert.match(code,/getItems\(architectureGuideOwned\)/);
+ assert.match(code,/if\(items\.length\)await OBR\.scene\.local\.deleteItems\(items\.map\(i=>i\.id\)\)/);
+ assert.match(code,/onDeactivate\(\)\{inputRevision\+\+;cancel\(\);mode=undefined;guides\.schedule\(true\);\}/);
+ assert.match(code,/OBR\.tool\.onToolChange\(id=>\{if\(id!==TOOL\)\{inputRevision\+\+;cancel\(\);mode=undefined;guides\.schedule\(true\);\}\}\)/);
+});
