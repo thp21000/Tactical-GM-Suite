@@ -3649,6 +3649,8 @@ test("architecture paths are validated and converted to independent obstacle seg
  assert.equal(patchWallPath(next,"d",{open:true,locked:true}),null);
  assert.equal(parseArchitecture({v:1,paths:[{...wall,points:[a,a]}]}),null);
  assert.equal(architectureGuideOwned({type:"CURVE",metadata:{[ARCHITECTURE_GUIDE]:true}}),true);
+ assert.equal(architectureGuideOwned({type:"PATH",metadata:{[ARCHITECTURE_GUIDE]:true}}),true);
+ assert.equal(architectureGuideOwned({type:"PATH",metadata:{}}),false);
  assert.equal(architectureGuideOwned({type:"WALL",metadata:{[ARCHITECTURE_GUIDE]:true}}),false);
  assert.doesNotThrow(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:state},[]));
  assert.throws(()=>validateEnvironmentScene({[ARCHITECTURE_KEY]:{v:1,paths:[{}]}},[]),/invalid/);
@@ -6406,7 +6408,7 @@ test("windows and doors have independent passage, sight and lock controls",()=>{
 });
 
 
-import {architectureSelectionPlans,selectedArchitecturePath,applyArchitectureCommand,architectureLineStyle,ARCHITECTURE_SELECT_STATE} from "../src/features/environment/architectureSelectionModel.ts";
+import {architectureSelectionPlans,selectedArchitecturePath,applyArchitectureCommand,architectureLineStyle,openingGlyph,ARCHITECTURE_SELECT_STATE} from "../src/features/environment/architectureSelectionModel.ts";
 test("selectable architecture has only line proxies and independent context actions",()=>{
  const a={x:10,y:20},b={x:90,y:60},wall=newWallPath("w","Wall","wall",[a,b]),door=newWallPath("d","Door","door",[a,b]),scene={v:1,native:true,paths:[wall,door]};
  const plans=architectureSelectionPlans(scene);
@@ -6940,4 +6942,28 @@ test("verified door and window changes touch only their native obstacle and reta
  assert.equal(doorDependentVisual(light("light-vision")),false);
  for(const tag of ["extended-light-vision","moving-light-vision","fixed-lit","zone-lit"])assert.equal(doorDependentVisual(light(tag)),true);
  assert.equal(doorDependentVisual({id:"other",type:"LIGHT",metadata:{}}),false);
+});
+
+
+test("opening markers distinguish kind by line pattern and state by color without changing geometry",()=>{
+ const pts=[{x:0,y:0},{x:100,y:0}];
+ const door=newWallPath("d","Door","door",pts),win=newWallPath("f","Window","window",pts);
+ const cases=[
+  [door,"#60a5fa",[]],
+  [{...door,open:true},"#4ade80",[]],
+  [{...door,locked:true},"#f87171",[]],
+  [win,"#60a5fa",[6,5]],
+  [{...win,open:true},"#4ade80",[6,5]],
+  [{...win,locked:true},"#60a5fa",[6,5]],
+  [{...door,enabled:false},"#85858a",[]]
+ ];
+ for(const [p,color,dash] of cases)for(const editing of [false,true]){
+  const style=architectureLineStyle(p,editing);
+  assert.equal(style.color,color);assert.deepEqual(style.dash,dash);
+  assert.deepEqual(p.points,pts);
+ }
+ const glyphs=cases.slice(0,5).map(([p])=>openingGlyph(p));
+ assert.equal(new Set(glyphs.map(g=>JSON.stringify(g))).size,5);
+ for(const glyph of glyphs)assert.ok(glyph.every(stroke=>stroke.length>=2&&stroke.every(point=>point.length===2&&point.every(n=>Math.abs(n)<=8))));
+ assert.deepEqual(openingGlyph({...win,locked:true}),openingGlyph({...door,locked:true}));
 });

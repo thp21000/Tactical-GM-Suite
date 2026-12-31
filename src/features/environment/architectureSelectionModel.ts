@@ -12,8 +12,15 @@ export const ARCHITECTURE_SELECT_CONVERTIBLE=ARCHITECTURE_SELECT+"/convertible";
 export const ARCHITECTURE_SELECT_SIGNATURE=ARCHITECTURE_SELECT+"/signature";
 export const architectureSelectionOwned=(i:{type:string;metadata:Record<string,unknown>})=>(i.type==="CURVE"||i.type==="SHAPE")&&i.metadata[ARCHITECTURE_SELECT]===true;
 export function openingState(p:WallPath){return !p.enabled?"disabled":p.open?"open":p.locked?"locked":"closed";}
-export function architectureLineStyle(p:WallPath,editing:boolean){
- return {color:!p.enabled?"#85858a":p.open?"#65d6a5":p.kind==="door"?"#f3b35f":p.kind==="window"?"#78d8ef":"#000000",opacity:editing?.95:.52,dash:p.kind==="window"||p.open?[8,5]:[]};
+export function architectureLineStyle(p:Pick<WallPath,"kind"|"enabled"|"open"|"locked">,editing:boolean){
+ return {color:!p.enabled?"#85858a":p.kind==="wall"?"#000000":p.open?"#4ade80":p.kind==="door"&&p.locked?"#f87171":"#60a5fa",opacity:editing?.95:p.kind==="wall"?.52:.8,dash:p.kind==="window"?[6,5]:[]};
+}
+// Independent pen strokes in a normalized 20-unit icon. No connecting
+// diagonals between the door handle, panes or lock shackle.
+export function openingGlyph(p:Pick<WallPath,"kind"|"open"|"locked">):number[][][]{
+ if(p.locked)return [[[-5,0],[5,0],[5,7],[-5,7],[-5,0]],[[-3,0],[-3,-5],[-1,-7],[1,-7],[3,-5],[3,0]],[[0,3],[0,4]]];
+ if(p.kind==="window")return p.open?[[[-7,-6],[7,-6],[7,6],[-7,6],[-7,-6]],[[-7,-6],[-2,-3],[-2,3],[-7,6]],[[7,-6],[2,-3],[2,3],[7,6]]]:[[[-7,-6],[7,-6],[7,6],[-7,6],[-7,-6]],[[0,-6],[0,6]],[[-7,0],[7,0]]];
+ return p.open?[[[-6,7],[-6,-7],[6,-7],[6,7]],[[-6,-7],[1,-4],[1,8],[-6,7],[-6,-7]],[[-1,1],[-1,2]]]:[[[-5,-7],[5,-7],[5,7],[-5,7],[-5,-7]],[[2,0],[3,0]]];
 }
 export function architectureSelectionPlans(scene:ArchitectureScene){
  return scene.paths.flatMap(path=>{

@@ -1,5 +1,5 @@
 import {architectureElevationKey,parseEditElevation,elevationOf} from "./architectureElevationModel";
-import OBR,{buildCurve,buildShape,isCurve,type Item} from "@owlbear-rodeo/sdk";
+import OBR,{buildCurve,buildShape,buildPath,Command,isCurve,type Item} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
 import {subscribePlayerChange,subscribeSceneReady,subscribeSceneMetadata} from "../../core/obr/sdkEvents";
@@ -10,11 +10,12 @@ import type {ArchitectureScene} from "./architectureModel";
 import {writeArchitecture} from "./architectureService";
 import {createRenderQueue} from "./environmentRenderQueue";
 import {setupArchitectureSelection} from "./architectureSelectionBackground";
-import {architectureLineStyle} from "./architectureSelectionModel";
+import {architectureLineStyle,openingGlyph} from "./architectureSelectionModel";
 const modes=["line","path","polygon","curve","door","window","edit","cut","cutWindow","operate","play"] as const;
 type Mode=typeof modes[number];
 let initialized=false;
-const color=(p:Pick<WallPath,"kind"|"enabled"|"open">)=>!p.enabled?"#85858a":p.open?"#65d6a5":p.kind==="door"?"#f3b35f":p.kind==="window"?"#78d8ef":"#000000";
+const OPENING_RADIUS=16;
+const color=(p:Parameters<typeof architectureLineStyle>[0])=>architectureLineStyle(p,false).color;
 function guide(points:WallPoint[],closed:boolean,stroke:string,owned=false,opacity=.95,width=4,dash:number[]=[]){
  const a=points[0];
  return buildCurve().position(a).points(points.map(p=>({x:p.x-a.x,y:p.y-a.y}))).closed(closed).tension(0).fillOpacity(0).strokeColor(stroke).strokeOpacity(opacity).strokeWidth(width).strokeDash(dash).layer("CONTROL").locked(true).disableHit(true).metadata(owned?{[ARCHITECTURE_GUIDE]:true}:{}).build();
@@ -58,11 +59,11 @@ export function setupEnvironmentArchitectureTool(){
    const next:Item[]=visible.map(p=>{const style=architectureLineStyle(p,editing);return guide(p.points,p.closed,style.color,true,style.opacity,editing?4:3,style.dash);});
    // Local non-selectable icons. Only the obstruction line has a shared selection handle.
    for(const p of visible){
-    for(const c of openingControls(p,12)){
-     const fill=p.locked?"#e9a45b":p.open?"#65d6a5":p.kind==="window"?"#78d8ef":"#f3b35f";
-     next.push(buildShape().shapeType("CIRCLE").width(c.radius*2).height(c.radius*2).position(c.position).fillColor("#111318").fillOpacity(.95).strokeColor(fill).strokeOpacity(1).strokeWidth(1.5).layer("CONTROL").locked(true).disableHit(true).metadata({[ARCHITECTURE_GUIDE]:true}).build());
-     const glyph=p.locked?[[-.5,.1],[-.5,.65],[.5,.65],[.5,.1],[-.5,.1],[-.3,.1],[-.3,-.55],[.3,-.55],[.3,.1]]:p.kind==="window"?(p.open?[[-.6,.6],[-.6,-.6],[.6,-.35],[.6,.35],[-.6,.6],[-.6,0],[.6,0]]:[[-.6,.6],[-.6,-.6],[.6,-.6],[.6,.6],[-.6,.6],[-.6,0],[.6,0],[0,0],[0,-.6],[0,.6]]):p.open?[[-.5,.6],[-.5,-.6],[.5,-.35],[.5,.35],[-.5,.6]]:[[-.5,.6],[-.5,-.6],[.5,-.6],[.5,.6],[-.5,.6],[.18,.05],[.3,.05]];
-     next.push(guide(glyph.map(([x,y])=>({x:c.position.x+x*c.radius,y:c.position.y+y*c.radius})),false,"#ffffff",true,1,1.8));
+    for(const c of openingControls(p,OPENING_RADIUS)){
+     const fill=color(p);
+     next.push(buildShape().shapeType("CIRCLE").width(c.radius*2).height(c.radius*2).position(c.position).fillColor("#111318").fillOpacity(.95).strokeColor(fill).strokeOpacity(1).strokeWidth(2.5).layer("CONTROL").locked(true).disableHit(true).metadata({[ARCHITECTURE_GUIDE]:true}).build());
+     const commands=openingGlyph(p).flatMap(stroke=>stroke.map(([x,y],i)=>[i===0?Command.MOVE:Command.LINE,x*c.radius/10,y*c.radius/10])) as Parameters<ReturnType<typeof buildPath>["commands"]>[0];
+     next.push(buildPath().commands(commands).position(c.position).fillOpacity(0).strokeColor("#ffffff").strokeOpacity(1).strokeWidth(2.2).layer("CONTROL").locked(true).disableHit(true).metadata({[ARCHITECTURE_GUIDE]:true}).build());
     }
     const sight=obstacleSight(p);
     // Direction guides belong to architecture editing, not normal play.
@@ -110,7 +111,7 @@ export function setupEnvironmentArchitectureTool(){
    if(m==="operate"){
     if(!snapshot)return false;
     if(alt){const hit=closestSegment(snapshot,p,18/scale);if(hit)mapChange(old=>cycleObstacleSight(old,hit.path));return false;}
-    const control=hitOpeningControl(snapshot,p,12);
+    const control=hitOpeningControl(snapshot,p,OPENING_RADIUS);
     if(control)return false;
     return true;
    }
@@ -131,14 +132,14 @@ export function setupEnvironmentArchitectureTool(){
    }
    const points=appendWallPoint([],p);if(!points)return false;
    const d:Draft={points,hover:points[0],mode:m,scene:epoch,room:OBR.room.id};draft=d;
-   void OBR.interaction.startItemInteraction(guide([points[0],{x:points[0].x+.1,y:points[0].y}],false,color({kind:m==="door"||m==="window"?m:"wall",enabled:true,open:false}))).then(([update,stop])=>{
+   void OBR.interaction.startItemInteraction(guide([points[0],{x:points[0].x+.1,y:points[0].y}],false,color({kind:m==="door"||m==="window"?m:"wall",enabled:true,open:false,locked:false}))).then(([update,stop])=>{
     if(draft!==d||!valid(d)){stop();return;}d.update=update as Draft["update"];d.stop=stop;show(d);
    }).catch(error=>console.warn("[TGM architecture preview]",error));
    return false;
   };
   const doubleClick=(m:Mode,p:WallPoint)=>{
    if(!enabled()||mode!==m||!(m==="operate"||m==="play"))return true;
-   const hit=snapshot&&hitOpeningControl(snapshot,p,12);if(!hit)return true;
+   const hit=snapshot&&hitOpeningControl(snapshot,p,OPENING_RADIUS);if(!hit)return true;
    if(hit.path.locked)notify("doorLocked");else mapChange(old=>toggleObstacleDoor(old,hit.path));return false;
   };
   const snapPoint=async(p:WallPoint,free:boolean,points:readonly WallPoint[]=[],moving?:{id:string;index:number})=>{
@@ -176,7 +177,7 @@ export function setupEnvironmentArchitectureTool(){
     for(const m of modes)await OBR.tool.createMode({id:TOOL+"/"+m,icons:[{icon:new URL("environment-wall-"+m+".svg",window.location.href).href,label:tr(m),filter:{activeTools:[TOOL],roles:["GM"]}}],cursors:[{cursor:m==="play"?"default":"crosshair"}],
      onActivate(){inputRevision++;cancel();snapshot=null;mode=m;guides.schedule(true);if(enabled()&&m!=="play")notify(m==="line"||m==="door"||m==="window"?"twoClicks":m==="curve"?"curveHelp":m==="edit"?"editHelp":m==="cut"?"cutHelp":m==="cutWindow"?"cutWindowHelp":m==="operate"?"operateHelp":"pathHelp");},
      onDeactivate(){inputRevision++;cancel();mode=undefined;guides.schedule(true);},
-     onToolClick(_,event){if(m==="play"){return !snapshot||!hitOpeningControl(snapshot,event.pointerPosition,12);}if(m==="operate"||m==="cut"||m==="cutWindow"||m==="edit")return click(m,event.pointerPosition,event.altKey);return snappedClick(m,{...event.pointerPosition},event.ctrlKey||event.metaKey);},
+     onToolClick(_,event){if(m==="play"){return !snapshot||!hitOpeningControl(snapshot,event.pointerPosition,OPENING_RADIUS);}if(m==="operate"||m==="cut"||m==="cutWindow"||m==="edit")return click(m,event.pointerPosition,event.altKey);return snappedClick(m,{...event.pointerPosition},event.ctrlKey||event.metaKey);},
      onToolDoubleClick(_,event){return doubleClick(m,event.pointerPosition);},
      onToolMove(_,event){if(draft&&valid(draft)){scheduleHover(event.pointerPosition,event.ctrlKey||event.metaKey);}else if(!drag&&Date.now()-lastZoom>500){lastZoom=Date.now();void OBR.viewport.getScale().then(v=>{if(mode===m&&Math.abs(v-scale)/scale>.15)guides.schedule();}).catch(()=>undefined);}},
      onToolDragStart(_,event){if(m==="edit")startDrag(event.pointerPosition);},

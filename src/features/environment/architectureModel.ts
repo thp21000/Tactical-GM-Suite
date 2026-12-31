@@ -92,7 +92,7 @@ export function architectureSegments(scene:ArchitectureScene){
   return points.slice(1).map((b,i)=>segment(points[i],b)).concat(p.closed?[segment(points[points.length-1],points[0])]:[]);
  });
 }
-export function architectureGuideOwned(i:{type:string;metadata:Record<string,unknown>}){return (i.type==="CURVE"||i.type==="SHAPE")&&i.metadata[ARCHITECTURE_GUIDE]===true;}
+export function architectureGuideOwned(i:{type:string;metadata:Record<string,unknown>}){return (i.type==="CURVE"||i.type==="SHAPE"||i.type==="PATH")&&i.metadata[ARCHITECTURE_GUIDE]===true;}
 
 // Default automatic mode. A deliberate scene stop is persistent.
 export function shouldAutoActivateVision(state:ArchitectureScene|null,activeCount:number,filled:boolean|null,paused:boolean){
