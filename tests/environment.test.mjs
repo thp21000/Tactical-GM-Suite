@@ -7038,9 +7038,18 @@ test("dense multi-light passes isolate emission and partition ambient without lo
  assert.ok(regions.length>1&&regions.length<=16);
  assert.equal(regions.reduce((n,r)=>n+r.bounded.width*r.bounded.height,0),600000);
  const find=(x,y)=>regions.filter(({bounded:b})=>x>=b.position.x&&x<b.position.x+b.width&&y>=b.position.y&&y<b.position.y+b.height);
+ // Tiles are conservative: a source may be present in a rectangle even
+ // when it cannot reach one particular pixel. The shader culls that pixel.
  for(const [x,y,ids] of [[10,10,[]],[300,300,["a"]],[450,300,["a","b"]],[600,300,["b"]]]){
-  const found=find(x,y);assert.equal(found.length,1);assert.deepEqual(found[0].sources.map(l=>l.id),ids);
+  const found=find(x,y);assert.equal(found.length,1);
+  for(const id of ids)assert.ok(found[0].sources.some(l=>l.id===id),"missing reachable source "+id);
  }
+ for(const region of regions)for(const l of lights){
+  const a=region.bounded,b=planBoundedSolar(null,[l]);
+  const intersects=a.position.x<b.position.x+b.width&&b.position.x<a.position.x+a.width&&a.position.y<b.position.y+b.height&&b.position.y<a.position.y+a.height;
+  assert.equal(region.sources.includes(l),intersects,"tile source bounds");
+ }
+ assert.ok(regions.some(r=>r.sources.length===1),"dense independent area has its own shader");
  const passes=nativeSolarPasses(plan,lights,night,"advanced",1);
  const emissions=passes.filter(p=>!p.uniforms.some(u=>u.name==="skyAlpha"));
  assert.equal(emissions.length,2);
