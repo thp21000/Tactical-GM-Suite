@@ -7012,3 +7012,37 @@ test("dense cave lighting supports 256 local blockers while retaining the last w
  const frame=resolveLights(state,[],grid,expanded);assert.equal(frame.skipped,0);assert.equal(frame.sources[0].segments.length,1);
  assert.equal(artificialLightAt(frame.sources,{x:100,y:0}),"dark");
 });
+
+
+import {uncoveredPatchEmitters} from "../src/features/environment/nativeLightVisionModel.ts";
+import {denseAmbientRegions} from "../src/features/environment/nativeSolarPasses.ts";
+test("authorized direct light avoids redundant overlap patches but keeps unauthorized or partial emitters",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},source={...newLight("fire","Fire",{kind:"fixed",x:100,y:100}),vision:"all",bright:1,outer:2,unit:"grid"};
+ const scene={v:1,lights:[source]};
+ const lamps=planNativeEmitters(scene,[],grid),direct=planLightVision(scene,grid,false,true,8,undefined,[],"player",[]);
+ assert.equal(lamps.length,1);assert.equal(direct.length,1);
+ assert.deepEqual(uncoveredPatchEmitters(lamps,direct),[]);
+ assert.deepEqual(uncoveredPatchEmitters(lamps,[]),lamps);
+ for(const p of [{...direct[0],radius:direct[0].radius-1},{...direct[0],angle:90},{...direct[0],zIndex:1},{...direct[0],position:{x:101,y:100}},{...direct[0],signature:"unrelated"}])assert.deepEqual(uncoveredPatchEmitters(lamps,[p]),lamps);
+ const gmOnly={v:1,lights:[{...source,vision:"gm"}]};
+ assert.deepEqual(uncoveredPatchEmitters(lamps,planLightVision(gmOnly,grid,false,true,8,undefined,[],"player",[])),lamps);
+});
+test("dense multi-light passes isolate emission and partition ambient without losing overlapping sources",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},a={...newLight("a","A",{kind:"fixed",x:300,y:300}),bright:1,outer:2,unit:"grid"};
+ const b={...a,id:"b",anchor:{kind:"fixed",x:600,y:300}};
+ const source=resolveLights({v:1,lights:[a,b]},[],grid,[]).sources;
+ const wall={a:{x:350,y:260},b:{x:350,y:340},oneSided:false};
+ const lights=source.map(l=>({...l,segments:Array.from({length:100},()=>wall)}));
+ const map={min:{x:0,y:0},max:{x:1000,y:600}},plan=planBoundedSolar(map,lights),night={brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0};
+ const regions=denseAmbientRegions(planBoundedSolar(map,[]),lights);
+ assert.ok(regions.length>1&&regions.length<=16);
+ assert.equal(regions.reduce((n,r)=>n+r.bounded.width*r.bounded.height,0),600000);
+ const find=(x,y)=>regions.filter(({bounded:b})=>x>=b.position.x&&x<b.position.x+b.width&&y>=b.position.y&&y<b.position.y+b.height);
+ for(const [x,y,ids] of [[10,10,[]],[300,300,["a"]],[450,300,["a","b"]],[600,300,["b"]]]){
+  const found=find(x,y);assert.equal(found.length,1);assert.deepEqual(found[0].sources.map(l=>l.id),ids);
+ }
+ const passes=nativeSolarPasses(plan,lights,night,"advanced",1);
+ const emissions=passes.filter(p=>!p.uniforms.some(u=>u.name==="skyAlpha"));
+ assert.equal(emissions.length,2);
+ for(let i=0;i<2;i++){assert.deepEqual(emissions[i].bounded,planBoundedSolar(null,[lights[i]]));assert.match(emissions[i].shader,/float light0\(/);assert.doesNotMatch(emissions[i].shader,/float light1\(/);assert.equal((emissions[i].shader.match(/if \(rayWall\(origin, p,/g)||[]).length,100);}
+});

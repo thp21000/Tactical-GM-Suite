@@ -292,3 +292,13 @@ const caveLit=wallPixel(caveSources,50,32),caveBlocked=wallPixel(caveSources,90,
 assert.ok(caveLit[0]>80,"dense cave light remains visible");
 assert.deepEqual(caveBlocked,[80,80,80,255],"last wall still blocks light");
 console.log("SkSL raster OK: 256 nearby cave walls");
+
+
+// Two dense sources, including overlap, must not share an emission shader.
+// Ambient cells preserve the union and compile independently.
+const densePair=[caveSources[0],{...caveSources[0],id:"second",position:{x:330,y:32},segments:caveSources[0].segments.map(w=>({a:{x:w.a.x+298,y:w.a.y},b:{x:w.b.x+298,y:w.b.y},oneSided:w.oneSided}))}];
+const densePlan={position:{x:-300,y:-300},width:1000,height:700,map:{min:{x:-300,y:-300},max:{x:700,y:400}}};
+const densePasses=nativeSolarPasses(densePlan,densePair,{brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0},"advanced",1);
+assert.equal(densePasses.filter(p=>!p.uniforms.some(u=>u.name==="skyAlpha")).length,2);
+for(const pass of densePasses){let error="";const effect=ck.RuntimeEffect.Make(pass.shader,m=>error+=m);assert.ok(effect,"dense multi-light pass: "+error);effect.delete();}
+console.log("SkSL OK: isolated dense light emission and ambient regions");

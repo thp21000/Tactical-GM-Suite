@@ -55,3 +55,13 @@ test("automatic vision never refills a previously configured scene after Remove 
  assert.match(bg,/if\(status!=="active"\)\{await clean\(current\)/);
  assert.match(bg,/subscribeSceneFog\(\(\)=>queue\.schedule\(true\)\)/);
 });
+
+
+test("native observer overlap cannot hard-invalidate graphical lighting geometry",()=>{
+ const bg=source("environmentSolarBackground");
+ assert.match(bg,/localFogSignature\(sceneMeta&&nativeFogConfigured\(sceneMeta\)\?items\.filter\(i=>!nativePlayerLightOwned\(i\)\):items\)/);
+ assert.match(bg,/if\(hard\)\{resetSwitches\(\);local=null;localSeen="";\}/);
+ const vision=source("nativePlayerVisionBackground");
+ assert.match(vision,/uncoveredPatchEmitters\(emitters,directCandidates\.slice\(0,reserved\)\)/);
+ assert.match(vision,/planContinuousLitPatches\(dimPlans\(\),patchEmitters,state,remaining\)/);
+});

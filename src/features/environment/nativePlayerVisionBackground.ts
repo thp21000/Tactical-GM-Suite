@@ -4,7 +4,7 @@ import type {RenderCounter} from "./renderTelemetryModel";
 import {movingProjection} from "./lightBeamMotion";
 import {movingVisionTag,movingVisionClock,MOVING_VISION_INTERVAL} from "./nativeMovingLightVision";
 import {reducedMotion,watchMotion} from "./environmentLocalSafety";
-import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget,nativeMotionLights} from "./nativeLightVisionModel";
+import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,directLightVisionAllowed,daylightSecondaryEmitters,daylightTokenBudget,nativeMotionLights,uncoveredPatchEmitters} from "./nativeLightVisionModel";
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeFogAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
@@ -115,7 +115,6 @@ export function setupNativePlayerVisionBackground(){
     const emitters=planNativeEmitters(lightState,[...mechanicalEmitterCarriers(lightCarriers),...shapeCarriers],grid,{motion,walls:wallSegments,zones:parseZones(meta[ZONE_SCENE_KEY])});
     const sharing=state?.sharing??"individual";
     const sightLimit=state?.sightLimit;
-    const usePatches=(zoned||ambient==="dark")&&emitters.length>0&&!magicalDarkness;
     // Uniform night can use the full local light budget; the zoned fallback remains bounded.
     const budget=nativeObserverBudget(zoned,false);
     const directCandidates=planLightVision(lightState,grid,gm,directLightVisionAllowed(ambient,zoned,magicalDarkness),budget,sightLimit,lightCarriers,self,wallSegments,motion);
@@ -126,10 +125,12 @@ export function setupNativePlayerVisionBackground(){
     const dimPlans=()=>dimCache??=recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit,budget));
     const zonePlans=zoned&&state?planZoneVision({bright:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit,budget)),dim:dimPlans(),dark:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit,budget)),magic:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit,budget))},zones,ambient??"dark",state,magicalDarkness):[];
     const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,tokenBudget));
-    trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
     const reserved=zoned?0:Math.min(directCandidates.length,Math.max(0,budget-tokenBudget));
+    const patchEmitters=zoned?emitters:uncoveredPatchEmitters(emitters,directCandidates.slice(0,reserved));
+    const usePatches=(zoned||ambient==="dark")&&patchEmitters.length>0&&!magicalDarkness;
+    trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches);
     const remaining=Math.max(0,budget-basePlans.length-reserved);
-    const patchCandidates=usePatches&&state?(zoned?planFixedLitPatches(dimPlans(),emitters,{...state,nativeLighting:true,magicalDarkness:undefined},createZoneEmitterLimit(zones)):planContinuousLitPatches(dimPlans(),emitters,state,remaining)):[];
+    const patchCandidates=usePatches&&state?(zoned?planFixedLitPatches(dimPlans(),emitters,{...state,nativeLighting:true,magicalDarkness:undefined},createZoneEmitterLimit(zones)):planContinuousLitPatches(dimPlans(),patchEmitters,state,remaining)):[];
     const patches=patchCandidates;
     if(usePatches&&!zoned&&(remaining===0||patches.length>=remaining))atBudget=true;
     const directLights=directCandidates.slice(0,Math.max(0,budget-basePlans.length-patches.length));

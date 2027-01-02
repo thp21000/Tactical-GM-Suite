@@ -89,3 +89,12 @@ export function daylightTokenBudget(budget:number,directCount:number,ambient:Lig
 export function nativeMotionLights(scene:LightScene,ambient:LightLevel|null,zoned:boolean):LightScene{
  return ambient==="bright"&&!zoned?{...scene,lights:scene.lights.filter(l=>!!l.vision)}:scene;
 }
+
+// A direct, already authorized circular primary at the same emitting point
+// reveals the same geometric field. Do not generate additional auxiliary
+// intersection disks for it. Never use a merely requested/unallocated light,
+// a different elevation, a partial cone or a smaller direct range.
+export function uncoveredPatchEmitters(emitters:readonly NativeEmitterPlan[],allocated:readonly NativePlayerPlan[]):NativeEmitterPlan[]{
+ const direct=allocated.map(p=>({p,id:directVisionSourceId(p.signature)}));
+ return emitters.filter(l=>l.clipped||l.angle!==360||!direct.some(({p,id})=>id===(l.sourceId??l.id)&&p.lightType==="PRIMARY"&&p.angle===360&&p.radius>=l.radius&&p.zIndex===l.zIndex&&p.position.x===l.position.x&&p.position.y===l.position.y&&(l.tokenId?!p.fixed&&p.tokenId===l.tokenId:p.fixed===true)));
+}

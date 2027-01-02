@@ -1,4 +1,5 @@
 import {planWallUniforms} from "./lightWallUniforms";
+import {nativePlayerLightOwned} from "./nativePlayerOwnership";
 import {LOCAL_SOLAR_COMPOSITOR,readSolarCompositor,mapOverlayDepth} from "./solarCompositorModel";
 import {planBoundedSolar,validSolarBounds,type SolarBounds,type BoundedSolarPlan} from "./boundedSolarModel";
 import {LOCAL_FOG_RENDER_ISOLATION,localFogViewportAllowed,nativeFogConfigured,nativeMapLightingConfigured} from "./nativeFogRenderIsolation";
@@ -252,7 +253,7 @@ export function setupEnvironmentSolarBackground(){
   subscribeSceneMetadata(meta=>{
    sceneMeta=meta;expiry.update(meta);
    const solar=parseSolar(meta[SOLAR_SCENE_KEY]),raw=solarSyncKey(solar);if(raw!==seen){seen=raw;sync();}
-   const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta),nativeFogConfigured(meta),nativeMapLightingConfigured(meta)]),hard=mode!==fogMode;fogMode=mode;if(hard)resetSwitches();
+   const f=parseFogCompatibility(meta[FOG_COMPAT_KEY]),mode=JSON.stringify([f,isPaused(meta),nativeFogConfigured(meta),nativeMapLightingConfigured(meta)]),hard=mode!==fogMode;fogMode=mode;if(hard){resetSwitches();local=null;localSeen="";}
    const rawRender=JSON.stringify([mode,meta[SOLAR_SCENE_KEY]??null,meta[LIGHT_SCENE_KEY]??null,meta[WEATHER_SCENE_KEY]??null,meta[ZONE_SCENE_KEY]??null,meta[CONTEXT_CONFIG_KEY]??null,meta[CONTEXT_ACTIVE_KEY]??null,isLightDaytime(meta)]);
    if(rawRender===rawRenderSeen)return;rawRenderSeen=rawRender;
    lightState=parseLights(meta[LIGHT_SCENE_KEY]);
@@ -268,7 +269,9 @@ export function setupEnvironmentSolarBackground(){
   });
   subscribeSceneLocalItems(items=>{
    if(!solarWriting&&solarFingerprint!==undefined&&solarRenderFingerprint(items)!==solarFingerprint){signature="";queue.schedule();}
-   const next=localFogSignature(items),beam=movingBeamVisualKey(items);
+   // Native observer/auxiliary light churn does not change graphical wall
+   // geometry. In native mode the configured fog policy already protects it.
+   const next=localFogSignature(sceneMeta&&nativeFogConfigured(sceneMeta)?items.filter(i=>!nativePlayerLightOwned(i)):items),beam=movingBeamVisualKey(items);
    if(next!==localSeen||beam!==beamSeen){const geometryChanged=next!==localSeen;localSeen=next;beamSeen=beam;beamItems=items.filter(i=>i.type==="LIGHT");if(geometryChanged||local===null)local=items.filter(i=>i.type==="WALL"||i.type==="LIGHT"||i.layer==="FOG");if(requested())queue.schedule(geometryChanged);}
   });
   subscribeSceneFog(()=>{filled=null;if(requested())queue.schedule(true);});

@@ -7,6 +7,7 @@ import type {SolarGrade} from "./solarModel.ts";
 import type {ResolvedLight} from "./lightModel.ts";
 import type {SolarCompositor} from "./solarCompositorModel.ts";
 import {withoutLightFx} from "./lightRenderRecovery.ts";
+import {DENSE_LIGHT_WALLS} from "./lightModel.ts";
 
 // Independent map tint. No light calculations, built-in matrix, scene sampler,
 // vec4 uniform or opaque black output. The rectangle itself bounds the effect.
@@ -35,16 +36,54 @@ half4 main(float2 localCoord){
  return half4(half3(clamp(skyRgb,0.015,1.0)*a),half(a));
 }`;
 }
+// Spatially partition a dense ambient pass into disjoint rectangles. Each
+// rectangle receives every source that can reach it. Never drop a wall or
+// paint ambient twice. Bound the number of local effects to 16 tiles.
+export function denseAmbientRegions(plan:BoundedSolarPlan,lights:ResolvedLight[]){
+ type Region={bounded:BoundedSolarPlan;sources:ResolvedLight[]};
+ const rect=(b:BoundedSolarPlan)=>({x:b.position.x,y:b.position.y,r:b.position.x+b.width,d:b.position.y+b.height});
+ const boxes=lights.map(l=>({l,b:planBoundedSolar(null,[l])}));
+ const overlap=(a:BoundedSolarPlan,b:BoundedSolarPlan)=>{const u=rect(a),v=rect(b);return u.x<v.r&&v.x<u.r&&u.y<v.d&&v.y<u.d;};
+ const pick=(b:BoundedSolarPlan,ls:ResolvedLight[])=>ls.filter(l=>{const box=boxes.find(x=>x.l===l)?.b;return !box||overlap(b,box);});
+ const cost=(ls:ResolvedLight[])=>ls.reduce((n,l)=>n+Math.max(1,l.segments.length),0);
+ const regions:Region[]=[{bounded:plan,sources:pick(plan,lights)}];
+ while(regions.length<16){
+  let best:{index:number;parts:Region[];gain:number}|undefined;
+  for(const [index,region] of regions.entries()){
+   const b=region.bounded,ls=region.sources,work=cost(ls);
+   if(ls.length<2||work<=DENSE_LIGHT_WALLS)continue;
+   const a=rect(b);
+   for(const axis of ["x","y"] as const){
+    const cuts=new Set<number>();
+    for(const l of ls){const box=boxes.find(x=>x.l===l)?.b;if(box){const q=rect(box);cuts.add(q[axis]);cuts.add(axis==="x"?q.r:q.d);}}
+    for(const cut of cuts){
+     const extent=axis==="x"?b.width:b.height,offset=cut-b.position[axis];
+     if(offset<=0||offset>=extent)continue;
+     const first={...b,...(axis==="x"?{width:offset}:{height:offset})};
+     const second={...b,position:{...b.position,[axis]:cut},...(axis==="x"?{width:extent-offset}:{height:extent-offset})};
+     const one=pick(first,ls),two=pick(second,ls);
+     const gain=work*b.width*b.height-cost(one)*first.width*first.height-cost(two)*second.width*second.height;
+     if(gain>0&&(!best||gain>best.gain))best={index,gain,parts:[{bounded:first,sources:one},{bounded:second,sources:two}]};
+    }
+   }
+  }
+  if(!best)break;
+  regions.splice(best.index,1,...best.parts);
+ }
+ return regions;
+}
 export function nativeSolarPasses(plan:BoundedSolarPlan,lights:ResolvedLight[],grade:SolarGrade|null,mode:SolarCompositor,z:number,shaderFor=compatibleLightShader,ambientShaderFor=nativeAmbientShader){
  const ambient=mode==="ambient"||mode==="advanced",particles=mode==="particles"||mode==="advanced";
  const ambientSources=withoutLightFx(lights),sources=particles?lights:ambientSources;
  const color=nativeAmbientColor(grade),mapPlan=ambient&&plan.map&&color.alpha>0?planBoundedSolar(plan.map,[]):null;
- const emissionPlan=planBoundedSolar(null,sources);
+ const dense=sources.length>1&&sources.reduce((n,l)=>n+l.segments.length,0)>DENSE_LIGHT_WALLS;
+ const emissionGroups=dense?sources.map(l=>[l]):[sources];
+ const regions=mapPlan?(dense?denseAmbientRegions(mapPlan,ambientSources):[{bounded:mapPlan,sources:ambientSources}]):[];
  const common={blend:"SRC_OVER" as const,layer:"MAP" as const};
  // Keep the verified light pass unchanged. The separate ambient pass uses
  // the same source geometry but omits FX to cut soft openings in its tint.
  return [
-  ...(mapPlan?[{...common,shader:ambientShaderFor(ambientSources),uniforms:[{name:"skyRgb",value:color.rgb},{name:"skyAlpha",value:color.alpha},...(ambientSources.length?[{name:"solarOrigin",value:mapPlan.position},...lightUniformValues(ambientSources)]:[])],z,bounded:mapPlan}]:[]),
-  ...(emissionPlan?[{...common,shader:shaderFor(sources,particles),uniforms:[{name:"solarOrigin",value:emissionPlan.position},...lightUniformValues(sources)],z:z+(mapPlan?1:0),bounded:emissionPlan}]:[])
+  ...regions.map(({bounded,sources:local})=>({...common,shader:ambientShaderFor(local),uniforms:[{name:"skyRgb",value:color.rgb},{name:"skyAlpha",value:color.alpha},...(local.length?[{name:"solarOrigin",value:bounded.position},...lightUniformValues(local)]:[])],z,bounded})),
+  ...emissionGroups.flatMap((group,i)=>{const bounded=planBoundedSolar(null,group);return bounded?[{...common,shader:shaderFor(group,particles),uniforms:[{name:"solarOrigin",value:bounded.position},...lightUniformValues(group)],z:z+(mapPlan?1:0)+i,bounded}]:[];})
  ];
 }
