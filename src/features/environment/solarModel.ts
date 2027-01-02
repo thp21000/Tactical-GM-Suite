@@ -7,7 +7,8 @@ import {readClockRate,type ClockRate} from "../calendar/vendor/calendar/autoCloc
 export const SOLAR_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/solar";
 export type SolarHours={sunrise:number;sunset:number};
 export type SolarGrade={brightness:number;tint:[number,number,number];saturation:number;phase:DayPhase;moon:number;rulesLight?:LightLevel};
-export type SolarScene={v:1;mode:"off"|"manual"|"auto";owner?:string;clockRate?:ClockRate;minute:number;moons:boolean;weather:boolean;indoor:boolean;profiles:Array<{id:string;sunrise:number;sunset:number}>;grade?:SolarGrade;colorGrade?:ColorGrade;cycles?:SolarCycleProfile[];moonProfiles?:MoonProfile[]};
+export type SolarSceneType="auto"|"outside"|"inside"|"underground";
+export type SolarScene={v:1;mode:"off"|"manual"|"auto";owner?:string;clockRate?:ClockRate;minute:number;moons:boolean;weather:boolean;indoor:boolean;sceneType?:SolarSceneType;profiles:Array<{id:string;sunrise:number;sunset:number}>;grade?:SolarGrade;colorGrade?:ColorGrade;cycles?:SolarCycleProfile[];moonProfiles?:MoonProfile[]};
 export const defaultSolarHours=(id?:string):SolarHours=>id==="summer"?{sunrise:5,sunset:21}:id==="winter"?{sunrise:8,sunset:16}:id==="autumn"?{sunrise:7,sunset:18}:{sunrise:6,sunset:18};
 export const emptySolar=():SolarScene=>({v:1,mode:"off",minute:720,moons:true,weather:true,indoor:false,profiles:[]});
 const finite=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -27,6 +28,7 @@ export function parseSolar(value:unknown):SolarScene{
  const mode=value.mode as SolarScene["mode"],owner=value.owner;
  if(mode==="auto"&&(typeof owner!=="string"||!owner.trim()||owner.length>128))return emptySolar();
  const result:SolarScene={v:1,mode,minute:value.minute,moons:value.moons,weather:value.weather,indoor:value.indoor,profiles};
+ if(value.sceneType!==undefined){if(typeof value.sceneType!=="string"||!["auto","outside","inside","underground"].includes(value.sceneType))return emptySolar();result.sceneType=value.sceneType as SolarSceneType;}
  if(mode==="auto"){result.owner=owner as string;if(value.clockRate!==undefined){const rate=readClockRate(value.clockRate);if(rate===null)return emptySolar();if(rate!==0)result.clockRate=rate;}}
  if(value.colorGrade!==undefined){const colorGrade=parseColorGrade(value.colorGrade);if(!colorGrade)return emptySolar();result.colorGrade=colorGrade;}
  if(value.cycles!==undefined){const cycles=parseSolarCycles(value.cycles);if(!cycles)return emptySolar();result.cycles=cycles;}
@@ -38,6 +40,17 @@ export function parseSolar(value:unknown):SolarScene{
   result.grade={brightness:g.brightness,tint:[g.tint[0],g.tint[1],g.tint[2]],saturation:g.saturation,phase:g.phase as DayPhase,moon:g.moon,...(g.rulesLight!==undefined?{rulesLight:g.rulesLight as LightLevel}:{})};
  }
  return result;
+}
+// Legacy scenes retain their previous behavior without changing stored data.
+export const solarSceneType=(s:SolarScene):SolarSceneType=>s.sceneType??(s.indoor?"underground":"auto");
+const caveBiome=(id?:string)=>id==="cave"||id==="underground";
+export const solarCycleBiome=(s:SolarScene,id?:string)=>solarSceneType(s)==="outside"&&caveBiome(id)?undefined:id;
+export function setSolarSceneType(s:SolarScene,sceneType:SolarSceneType,climate?:CalendarClimate):SolarScene{
+ const next={...s,sceneType,indoor:sceneType==="inside"||sceneType==="underground"};
+ // Publish the new grade atomically when Calendar data is available. If it
+ // is missing, never retain a stale underground/day grade from the old type.
+ if(next.mode==="auto")return {...next,grade:climate||next.indoor?deriveSolar(next,climate):undefined};
+ return {...next,grade:undefined};
 }
 export function solarHours(state:SolarScene,id?:string):SolarHours{
  return state.profiles.find(p=>p.id===id)??state.profiles.find(p=>p.id==="*")??defaultSolarHours(id);
@@ -72,16 +85,16 @@ export const neutralSolarGrade=()=>({...neutral,tint:[...neutral.tint] as SolarG
  const hour=auto?climate.hour+climate.minute/60:state.minute/60;
  const h=Number.isFinite(hour)?clamp(hour,0,24):12;
  const {sunrise,sunset}=solarHours(state,auto?climate.seasonId:undefined);
- const indoor=state.indoor||(auto&&(climate.biomeId==="cave"||climate.biomeId==="underground"));
+ const type=solarSceneType(state),indoor=type==="inside"||type==="underground"||type==="auto"&&auto&&caveBiome(climate.biomeId);
  const legacyMoon=auto&&state.moons&&finite(climate.moonIllumination,0,100)?climate.moonIllumination:0;
  const cloud=auto&&state.weather?(sky[climate.weatherState??""]??1):1;
  const moonLight=auto&&state.moons&&!indoor&&state.moonProfiles!==undefined?combineMoonLight(climate.moonSignals,state.moonProfiles,h*60,cloud):undefined;
  const moon=moonLight?.illumination??legacyMoon;
- const cycle=selectSolarCycle(state.cycles??[],auto?climate.seasonId:undefined,auto?climate.biomeId:undefined);
+ const cycle=selectSolarCycle(state.cycles??[],auto?climate.seasonId:undefined,auto?solarCycleBiome(state,climate.biomeId):undefined);
  const effectiveMoon=moonLight?.illumination??legacyMoon*cloud;
  const withRules=(grade:SolarGrade):SolarGrade=>auto?{...grade,rulesLight:naturalRulesLight(grade.phase,effectiveMoon,cloud)}:grade;
  if(cycle)return withRules(advancedSolarGrade(cycle,h,indoor,moon,cloud,moonLight));
- if(indoor)return withRules({brightness:.36,tint:[.83,.88,1],saturation:.65,phase:"indoor",moon:0});
+ if(indoor)return withRules(type==="inside"?{brightness:.5,tint:[.96,.95,.92],saturation:.85,phase:"indoor",moon:0}:{brightness:.36,tint:[.83,.88,1],saturation:.65,phase:"indoor",moon:0});
  const sunlight=h<sunrise?ease((h-(sunrise-1))/1):h<sunrise+1?mix(.55,1,ease(h-sunrise)):h<=sunset-1?1:h<sunset?mix(1,.55,ease(h-(sunset-1))):.55*(1-ease(h-sunset));
  // Match the mechanical preview periods; smooth artistic brightness is independent.
  const phase:DayPhase=h>=sunrise-1&&h<sunrise?"dawn":h>=sunrise&&h<sunset?"day":h>=sunset&&h<sunset+1?"dusk":"night";

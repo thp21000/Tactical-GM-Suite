@@ -1,10 +1,10 @@
 import type {CalendarClimate} from "./environmentModel.ts";
-import {solarHours,type SolarScene} from "./solarModel.ts";
+import {solarHours,solarCycleBiome,type SolarScene} from "./solarModel.ts";
 import {selectSolarCycle} from "./solarCycleModel.ts";
 export const CALENDAR_PHASES=["dawn","day","dusk","night"] as const;
 export type CalendarPhase=typeof CALENDAR_PHASES[number];
 export function calendarPhaseMinute(state:SolarScene,climate:CalendarClimate,phase:CalendarPhase):number|null{
- const cycle=selectSolarCycle(state.cycles??[],climate.seasonId,climate.biomeId);
+ const cycle=selectSolarCycle(state.cycles??[],climate.seasonId,solarCycleBiome(state,climate.biomeId));
  const hours=cycle??solarHours(state,climate.seasonId);
  const rise=Math.round(hours.sunrise*60),set=Math.round(hours.sunset*60);
  const dawn=cycle?.dawnMinutes??60,dusk=cycle?.duskMinutes??60;

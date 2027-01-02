@@ -9,7 +9,7 @@ import {useI18n} from "../../i18n";
 import type {ObrReadyState} from "../../core/obr/obrReady";
 import {subscribeSceneMetadata,subscribeSceneReady} from "../../core/obr/sdkEvents";
 import type {ClimatePreview} from "./calendarBridge";
-import {SOLAR_SCENE_KEY,emptySolar,parseSolar,deriveSolar,solarHours,updateSolarHours,type SolarScene} from "./solarModel";
+import {SOLAR_SCENE_KEY,emptySolar,parseSolar,deriveSolar,solarHours,updateSolarHours,solarSceneType,setSolarSceneType,type SolarSceneType,type SolarScene} from "./solarModel";
 import {EnvironmentColorGradeEditor} from "./EnvironmentColorGradeEditor";
 import {defaultColorGrade,parseColorGrade,type ColorGrade} from "./colorGradeModel";
 import {EnvironmentSolarChart} from "./EnvironmentSolarChart";
@@ -89,7 +89,8 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
  },[gm,ready,busy,calendarEnabled,preview,state.mode]);
  const profile=()=>{if(!updateSolarHours(state,id,{sunrise:rise,sunset:fall})){setStatus("invalid");return;}void save(old=>updateSolarHours(old,id,{sunrise:rise,sunset:fall}));};
  useEnvironmentDraft(gm&&ready&&(rise!==hours.sunrise||fall!==hours.sunset||JSON.stringify(colorOn?parseColorGrade(colorDraft)??colorDraft:null)!==colorKey),busy);
- const grade=preview?deriveSolar({...state,mode:"auto"},preview.climate):null;
+ const sceneType=solarSceneType(state);
+ const grade=preview?deriveSolar({...state,mode:"auto"},preview.climate):state.mode==="manual"?deriveSolar(state):state.grade??null;
  const calendarMinute=preview?preview.climate.hour*60+preview.climate.minute:null;
  const shownMinute=calendarMinute;
  const atmosphereTrack=useMemo(()=>{
@@ -102,8 +103,16 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
   <h2><Sun size={16} aria-hidden="true"/>{t("environment.solar.title")}</h2>
   {!ready?<p role="status">{t("environment.render.noScene")}</p>:<>
    <p>{t("environment.solar.calendarOnly")}</p>
-   {grade&&<p>{t("environment.phase."+grade.phase)} · {t("environment.solar.brightness")} : {Math.round(grade.brightness*100)}% · {t("environment.solar.moonlight")} : {Math.round(grade.moon)}%{grade.rulesLight&&<> · {t("vision.ui.resolvedAmbient")} : {t("environment.light."+grade.rulesLight)}</>}</p>}
+   {grade&&<p>{t(grade.phase==="indoor"&&sceneType==="inside"?"environment.solar.sceneType.inside":"environment.phase."+grade.phase)} · {t("environment.solar.brightness")} : {Math.round(grade.brightness*100)}% · {t("environment.solar.moonlight")} : {Math.round(grade.moon)}%{grade.rulesLight&&<> · {t("vision.ui.resolvedAmbient")} : {t("environment.light."+grade.rulesLight)}</>}</p>}
    {gm&&<>
+    <div className="env-item">
+     <label>{t("environment.solar.sceneType.title")}<select value={sceneType} disabled={busy} onChange={event=>{const type=event.target.value as SolarSceneType;void save(old=>setSolarSceneType(old,type,preview?.climate));}}>
+      {(["auto","outside","inside","underground"] as const).map(type=><option key={type} value={type}>{t("environment.solar.sceneType."+type)}</option>)}
+     </select></label>
+     <small>{t("environment.solar.sceneType.help")}</small>
+     {sceneType==="auto"&&preview&&<small>{t("environment.solar.sceneType.biome")} : {preview.biome}</small>}
+     <small>{t("environment.solar.sceneType.help."+sceneType)}</small>
+    </div>
     <div className="env-day-control">
      <div className="env-day-clock"><strong>{shownMinute===null?"—":clock(shownMinute)}</strong><small>{t("environment.ui.calendarTimeLive")}</small></div>
      <div className="env-day-track" style={atmosphereTrack?{background:atmosphereTrack}:undefined} title={t("environment.solar.atmospherePreview")}>{shownMinute!==null&&<i className="env-calendar-marker" style={{left:(shownMinute/1439*100)+"%"}}/>}</div>
@@ -120,7 +129,7 @@ export function EnvironmentSolarPanel({obr,gm,calendarEnabled,preview}:{obr:ObrR
     <EnvironmentDisclosure label={t("environment.render.options")}>
     <small>{t("environment.solar.clockHelp")}</small>
     <EnvironmentDisclosure label={t("environment.ui.solarAdvanced")}>
-    {(["moons","weather","indoor"] as const).map(key=><label key={key}><input type="checkbox" checked={state[key]} disabled={busy} onChange={event=>{const checked=event.target.checked;void save(old=>({...old,[key]:checked}));}}/> {t("environment.solar."+key)}</label>)}
+    {(["moons","weather"] as const).map(key=><label key={key}><input type="checkbox" checked={state[key]} disabled={busy} onChange={event=>{const checked=event.target.checked;void save(old=>({...old,[key]:checked}));}}/> {t("environment.solar."+key)}</label>)}
     <label>{t("environment.solar.season")} <select value={defaultProfile?"default":"season"} onChange={event=>setDefaultProfile(event.target.value==="default")}><option value="season">{preview?.season??t("environment.solar.default")}</option><option value="default">{t("environment.solar.default")}</option></select></label>
     <label>{t("environment.solar.sunrise")} <input type="number" min={1} max={11} step={.5} value={Number.isFinite(rise)?rise:""} onChange={event=>setRise(event.target.valueAsNumber)}/></label>
     <label>{t("environment.solar.sunset")} <input type="number" min={13} max={23} step={.5} value={Number.isFinite(fall)?fall:""} onChange={event=>setFall(event.target.valueAsNumber)}/></label>

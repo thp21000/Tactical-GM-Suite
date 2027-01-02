@@ -7229,3 +7229,45 @@ test("native delete requires a known locally selected handle and ignores cleanup
  t.remember([["f","wall"],["g","door"]]);t.select(["f","g"]);
  assert.deepEqual(t.missing(new Set()),["wall","door"]);
 });
+
+import {solarSceneType,setSolarSceneType,solarCycleBiome} from "../src/features/environment/solarModel.ts";
+test("scene solar type overrides the calendar without changing its time or biome",()=>{
+ const base={...emptySolar(),mode:"auto",owner:"gm"},climate={absoluteDay:1,hour:12,minute:0,biomeId:"cave",weatherState:"clear",moonIllumination:100};
+ const original=JSON.stringify(climate),legacy={...base,indoor:true};
+ assert.equal(solarSceneType(base),"auto");
+ assert.equal(solarSceneType(legacy),"underground");
+ assert.deepEqual(parseSolar(legacy),legacy);
+ assert.equal(deriveSolar(base,climate).phase,"indoor");
+ const outside=setSolarSceneType(legacy,"outside",climate);
+ assert.equal(outside.indoor,false);
+ assert.equal(outside.grade.phase,"day");
+ assert.equal(solarRulesLight(outside),"bright");
+ assert.deepEqual(parseSolar(outside),outside);
+ assert.equal(deriveSolar(outside,{...climate,hour:0}).phase,"night");
+ assert.equal(solarCycleBiome(outside,"cave"),undefined);
+ assert.equal(solarCycleBiome(outside,"forest"),"forest");
+ assert.equal(solarCycleBiome(base,"cave"),"cave");
+ const inside=setSolarSceneType(base,"inside",{...climate,biomeId:"forest"});
+ const below=setSolarSceneType(base,"underground",{...climate,biomeId:"forest"});
+ for(const state of [inside,below]){
+  assert.equal(state.grade.phase,"indoor");assert.equal(state.grade.moon,0);
+  assert.equal(solarRulesLight(state),"dark");
+  assert.deepEqual(parseSolar(state),state);
+  assert.deepEqual(deriveSolar(state,{...climate,hour:0}),deriveSolar(state,climate));
+ }
+ assert.ok(inside.grade.brightness>below.grade.brightness);
+ assert.equal(setSolarSceneType(outside,"auto",climate).grade.phase,"indoor");
+ assert.equal(setSolarSceneType(below,"outside").grade,undefined);
+ assert.equal(setSolarSceneType(base,"underground").grade.phase,"indoor");
+ assert.equal(JSON.stringify(climate),original);
+ assert.equal(solarSceneType(base),"auto");
+ assert.deepEqual(parseSolar({...base,sceneType:"invalid"}),emptySolar());
+});
+test("forced outdoor solar cycle and phase buttons ignore underground-only profiles",()=>{
+ const base={...emptySolar(),mode:"auto",owner:"gm",cycles:[{biomeId:"cave",cycle:defaultSolarCycle({sunrise:10,sunset:20})}]};
+ const climate={absoluteDay:0,hour:8,minute:0,biomeId:"cave"};
+ const outside=setSolarSceneType(base,"outside",climate);
+ assert.equal(outside.grade.phase,"day");
+ assert.equal(calendarPhaseMinute(outside,climate,"day"),720);
+ assert.equal(calendarPhaseMinute(base,climate,"day"),900);
+});

@@ -9,7 +9,6 @@ import {closestVertex,closestSegment,moveObstacleVertex,replaceObstacle,toggleOb
 import type {ArchitectureScene} from "./architectureModel";
 import {writeArchitecture} from "./architectureService";
 import {createRenderQueue} from "./environmentRenderQueue";
-import {setupArchitectureSelection} from "./architectureSelectionBackground";
 import {architectureLineStyle,openingGlyph,openingButtonPath,ARCHITECTURE_OPEN_BUTTON,ARCHITECTURE_SELECT_PATH,ARCHITECTURE_SELECT_SIGNATURE} from "./architectureSelectionModel";
 const modes=["line","path","polygon","curve","door","window","edit","cut","cutWindow","operate","play"] as const;
 type Mode=typeof modes[number];
@@ -23,7 +22,7 @@ function guide(points:WallPoint[],closed:boolean,stroke:string,owned=false,opaci
 export function setupEnvironmentArchitectureTool(){
  if(initialized||!OBR.isAvailable)return;initialized=true;
  OBR.onReady(()=>{
-  setupArchitectureSelection();
+  void import("./architectureSelectionBackground").then(m=>m.setupArchitectureSelection()).catch(error=>console.warn("[TGM architecture selection]",error));
   let epoch=0,role:string|undefined,mode:Mode|undefined,registered="",serial=Promise.resolve(),seen="";
   type Draft={points:WallPoint[];hover:WallPoint;mode:Mode;scene:number;room:string;update?:(fn:(item:Item)=>void)=>void;stop?:()=>void};
   let draft:Draft|null=null,saving=false;
