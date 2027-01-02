@@ -375,7 +375,8 @@ function densePartitionPixels(lights,partition){
  surface.flush();const pixels=canvas.readPixels(0,0,{width:192,height:192,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB});assert.ok(pixels);
  const result=new Uint8Array(pixels);paint.delete();surface.dispose();return result;
 }
-for(const lights of [firePair,[...firePair,fireThird],softFirePair]){
+const hardUniformPair=softFirePair.map(l=>({...l,shadowSoftness:0,wallUniformSlots:64}));
+for(const lights of [firePair,[...firePair,fireThird],softFirePair,hardUniformPair]){
  const actual=densePartitionPixels(lights,true),reference=densePartitionPixels(lights,false);
  for(let i=0;i<actual.length;i++)assert.ok(Math.abs(actual[i]-reference[i])<=2,"partition differs at byte "+i);
 }

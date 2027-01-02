@@ -4,11 +4,13 @@ import {compatibleLightShader} from "./compatibleLightShader.ts";
 import {lightShader,lightCoverage,lightEnergy,lightPairedFields,lightUniformValues} from "./lightShader.ts";
 import {planBoundedSolar,boundedSolarUniforms,type BoundedSolarPlan} from "./boundedSolarModel.ts";
 import type {SolarGrade} from "./solarModel.ts";
-import type {ResolvedLight} from "./lightModel.ts";
+import type {ResolvedLight,LightPoint,LightWall} from "./lightModel.ts";
 import type {SolarCompositor} from "./solarCompositorModel.ts";
 import {withoutLightFx} from "./lightRenderRecovery.ts";
 import {DENSE_LIGHT_WALLS} from "./lightModel.ts";
 import {lightCullRadius} from "./lightSpatialCulling.ts";
+import {wallSlots} from "./lightWallUniforms.ts";
+import {activeLightEffects} from "./lightFxModel.ts";
 
 // Independent map tint. No light calculations, built-in matrix, scene sampler,
 // vec4 uniform or opaque black output. The rectangle itself bounds the effect.
@@ -77,6 +79,27 @@ half4 main(float2 localCoord){
 // origins retain their complete geometry.
 export type DenseSolarRegion={bounded:BoundedSolarPlan;sources:ResolvedLight[]};
 const regionRect=(b:BoundedSolarPlan)=>({x:b.position.x,y:b.position.y,r:b.position.x+b.width,d:b.position.y+b.height});
+
+// The ray corridor is the convex hull of the point source and the region.
+// If both ends of a wall lie strictly outside any hull edge, it cannot
+// intersect a ray ending in this region. Keep uncertain/rounded boundaries.
+const cross=(a:LightPoint,b:LightPoint,c:LightPoint)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+function rayCorridor(p:LightPoint,q:ReturnType<typeof regionRect>){
+ const points=[p,{x:q.x-1,y:q.y-1},{x:q.r+1,y:q.y-1},{x:q.r+1,y:q.d+1},{x:q.x-1,y:q.d+1}].sort((a,b)=>a.x-b.x||a.y-b.y);
+ const half=(ps:LightPoint[])=>{const h:LightPoint[]=[];for(const v of ps){while(h.length>1&&cross(h[h.length-2],h[h.length-1],v)<=0)h.pop();h.push(v);}return h;};
+ const a=half(points),b=half([...points].reverse());return [...a.slice(0,-1),...b.slice(0,-1)];
+}
+function wallMayCrossCorridor(w:LightWall,h:LightPoint[]){
+ if(h.length<3||![w.a.x,w.a.y,w.b.x,w.b.y].every(Number.isFinite))return true;
+ return h.every((a,i)=>{const b=h[(i+1)%h.length],margin=Math.hypot(b.x-a.x,b.y-a.y);return cross(a,b,w.a)>=-margin||cross(a,b,w.b)>=-margin;});
+}
+// Wall coordinate uniforms are useful for a moving single source, but
+// padded slots inflate the combined GPU program. In dense regions use
+// literals, and omit the penumbra kernel only when softness is already zero.
+export function denseRegionLight(l:ResolvedLight):ResolvedLight{
+ return {...l,wallUniformSlots:undefined,hardWallOnly:l.hardWallOnly||l.segments.length>DENSE_LIGHT_WALLS||l.shadowSoftness===0};
+}
+
 function regionSources(b:BoundedSolarPlan,lights:readonly ResolvedLight[]):ResolvedLight[]{
  const q=regionRect(b);
  return lights.flatMap(l=>{
@@ -84,15 +107,17 @@ function regionSources(b:BoundedSolarPlan,lights:readonly ResolvedLight[]):Resol
   if(![radius,p.x,p.y].every(Number.isFinite)||radius<=0)return [l];
   const dx=Math.max(q.x-p.x,0,p.x-q.r),dy=Math.max(q.y-p.y,0,p.y-q.d);
   if(dx*dx+dy*dy>radius*radius)return [];
-  if(l.lineHalfLength!==undefined||l.areaRadius!==undefined||l.segments.length<=DENSE_LIGHT_WALLS&&!l.hardWallOnly)return [l];
+  const local=denseRegionLight(l);
+  if(l.lineHalfLength!==undefined||l.areaRadius!==undefined||!local.hardWallOnly)return [local];
+  const corridor=rayCorridor(p,q);
   // Literal shader walls are rounded to tenths; expand the CPU bounds
   // to cover rounding and the pixel boundary on either side.
   const x=Math.min(q.x,p.x)-1,y=Math.min(q.y,p.y)-1,r=Math.max(q.r,p.x)+1,d=Math.max(q.d,p.y)+1;
-  const segments=l.segments.filter(w=>Math.max(w.a.x,w.b.x)>=x&&Math.min(w.a.x,w.b.x)<=r&&Math.max(w.a.y,w.b.y)>=y&&Math.min(w.a.y,w.b.y)<=d);
-  return [{...l,segments,wallUniformSlots:undefined,hardWallOnly:true}];
+  const segments=l.segments.filter(w=>Math.max(w.a.x,w.b.x)>=x&&Math.min(w.a.x,w.b.x)<=r&&Math.max(w.a.y,w.b.y)>=y&&Math.min(w.a.y,w.b.y)<=d&&wallMayCrossCorridor(w,corridor));
+  return [{...local,segments}];
  });
 }
-const regionWork=(ls:readonly ResolvedLight[])=>ls.reduce((n,l)=>n+12+l.segments.length,0);
+const regionWork=(ls:readonly ResolvedLight[])=>ls.reduce((n,l)=>n+12+l.segments.length*(l.hardWallOnly?1:4)+activeLightEffects(l).length*12,0);
 export function denseSolarRegions(plan:BoundedSolarPlan,lights:ResolvedLight[]):DenseSolarRegion[]{
  const regions:DenseSolarRegion[]=[{bounded:plan,sources:regionSources(plan,lights)}];
  while(regions.length<16){
@@ -127,7 +152,7 @@ export function nativeSolarPasses(plan:BoundedSolarPlan,lights:ResolvedLight[],g
  const ambient=mode==="ambient"||mode==="advanced",particles=mode==="particles"||mode==="advanced";
  const ambientSources=withoutLightFx(lights),sources=particles?lights:ambientSources;
  const color=nativeAmbientColor(grade),mapPlan=ambient&&plan.map&&color.alpha>0?planBoundedSolar(plan.map,[]):null;
- const dense=sources.length>1&&sources.reduce((n,l)=>n+l.segments.length,0)>DENSE_LIGHT_WALLS;
+ const dense=sources.length>1&&(sources.reduce((n,l)=>n+l.segments.length,0)>DENSE_LIGHT_WALLS||partitionDense&&sources.reduce((n,l)=>n+wallSlots(l),0)>=32);
  const common={blend:"SRC_OVER" as const,layer:"MAP" as const};
  if(dense&&partitionDense){
   const extent=mapPlan?plan:planBoundedSolar(null,sources);

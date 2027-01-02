@@ -7015,7 +7015,7 @@ test("dense cave lighting supports 256 local blockers while retaining the last w
 
 
 import {uncoveredPatchEmitters} from "../src/features/environment/nativeLightVisionModel.ts";
-import {nativeDenseCompositeShader,denseSolarRegions} from "../src/features/environment/nativeSolarPasses.ts";
+import {nativeDenseCompositeShader,denseSolarRegions,denseRegionLight} from "../src/features/environment/nativeSolarPasses.ts";
 test("authorized direct light avoids redundant overlap patches but keeps unauthorized or partial emitters",()=>{
  const grid={dpi:100,rawScale:"5 ft"},source={...newLight("fire","Fire",{kind:"fixed",x:100,y:100}),vision:"all",bright:1,outer:2,unit:"grid"};
  const scene={v:1,lights:[source]};
@@ -7084,4 +7084,27 @@ test("dense composite regions are disjoint and conservatively retain point-light
    }
   }
  }
+});
+
+
+test("dense runtime uses literal walls and omits only already disabled soft shadows",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},a={...newLight("a","A",{kind:"fixed",x:200,y:300}),walls:true,bright:1,outer:2,unit:"grid"};
+ const b={...a,id:"b",anchor:{kind:"fixed",x:450,y:300}};
+ const source=resolveLights({v:1,lights:[a,b]},[],grid,[]).sources;
+ const wall={a:{x:220,y:260},b:{x:220,y:340},oneSided:false};
+ const lights=source.map(l=>({...l,segments:Array.from({length:40},()=>wall),shadowSoftness:0,wallUniformSlots:64}));
+ const plan=planBoundedSolar({min:{x:0,y:0},max:{x:1000,y:600}},lights),night={brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0};
+ assert.equal(denseRegionLight(lights[0]).hardWallOnly,true);
+ assert.equal(denseRegionLight({...lights[0],shadowSoftness:45}).hardWallOnly,false);
+ const passes=nativeSolarPasses(plan,lights,night,"advanced",1);
+ assert.ok(passes.length);
+ for(const pass of passes){assert.doesNotMatch(pass.shader,/wallPenumbra|uniform vec3 lw[AB]/);assert.ok(!pass.uniforms.some(u=>/^lw[AB]/.test(u.name)));}
+ const soft=lights.map(l=>({...l,shadowSoftness:45}));
+ assert.ok(nativeSolarPasses(plan,soft,night,"advanced",1).some(p=>p.shader.includes("wallPenumbra")));
+});
+
+import {lightRenderMetrics} from "../src/features/environment/lightRenderStatus.ts";
+test("light render diagnostics report actual surface and shader sizes",()=>{
+ assert.deepEqual(lightRenderMetrics([{sksl:"abc",uniforms:[{name:"lp0"},{name:"lp1"},{name:"skyAlpha"}]},{sksl:"abcde",uniforms:[{name:"lp0"}]}]),{surfaces:2,maxShaderChars:5,maxUniforms:3,maxSources:2});
+ assert.deepEqual(lightRenderMetrics([]),{surfaces:0,maxShaderChars:0,maxUniforms:0,maxSources:0});
 });
