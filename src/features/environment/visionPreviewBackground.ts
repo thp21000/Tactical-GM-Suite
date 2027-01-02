@@ -7,7 +7,6 @@ import {visionPreviewOwned} from "./visionSafetyModel";
 import {clearRoomVisionRequest,watchVisionStop} from "./visionSafetyService";
 import {createRenderQueue,createRenderRecovery} from "./environmentRenderQueue";
 import {effectiveVisionProfile} from "./visionConditionModel";
-import {readVisionSnapshot} from "./visionProfileService";
 import {localFogSignature} from "./fogCompatibilityService";
 import {createContextExpiry} from "./contextAmbienceService";
 import {buildVisionPreview,buildVisionSurface,buildOcclusionOutline,reconcileVisionPreview,localVisionInput,previewRadius,parseVisionPreview,VISION_PREVIEW_KEY,VISION_PREVIEW_OWNER,VISION_PREVIEW_STATUS,gmPreviewEligible,type GmPreviewStatus,type PreviewColor,type PreviewLine,type VisionSurface,type SurfaceColor,type PreviewPlanEntry} from "./visionPreviewModel";
@@ -68,6 +67,9 @@ export function setupVisionPreviewBackground(){
     }
     if(!current())return;
     const system=await readGameSystem();if(!current())return;
+    // The full snapshot service is only needed during an authorized GM preview.
+    const {readVisionSnapshot}=await import("./visionProfileService");
+    if(!current())return;
     const snapshot=await readVisionSnapshot(system,current);if(!current())return;
     const observer=snapshot?.gm?snapshot.tokens.find(t=>t.id===wanted.token&&gmPreviewEligible(t)):undefined;
     const data=snapshot?.gm?snapshot.scene:null;

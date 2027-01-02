@@ -41,3 +41,15 @@ test("vision registration is inside the existing TGM token menu, including multi
  assert.match(ui,/metadata\[visionProfileKey\(system\)\]===undefined/);
  assert.match(ui,/scope\.current\.revision===revision/);
 });
+
+
+test("GM vision preview loads the snapshot service only after an active authorized request",()=>{
+ const path="features/environment/visionPreviewBackground.ts";
+ const code=source(path);
+ assert.ok(!staticImports(path).includes("./visionProfileService"));
+ const guard=code.indexOf('if(!wanted||wanted.room!==room||!enabled()||await OBR.player.getRole()!=="GM")');
+ const load=code.indexOf('await import("./visionProfileService")');
+ assert.ok(guard>=0&&load>guard);
+ assert.match(code,/await import\("\.\/visionProfileService"\);\s*if\(!current\(\)\)return;\s*const snapshot=await readVisionSnapshot\(system,current\)/);
+ assert.match(code,/await clear\(scope\);if\(scope\(\)\)recovery\.reset\(\);return/);
+});
