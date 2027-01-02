@@ -1,5 +1,5 @@
 import {reconcileIndexed} from "./nativeReconcileIndex.ts";
-import {nativePlayerLightOwned,nativePlayerOwned,NATIVE_PLAYER_OWNER} from "./nativePlayerOwnership.ts";
+import {nativePlayerLightOwned,nativePlayerOwned,nativeEmitterOwned,NATIVE_PLAYER_OWNER} from "./nativePlayerOwnership.ts";
 import {elevationOf} from "./architectureElevationModel.ts";
 import {obstacleSight,sightPoints,type ArchitectureScene,type WallPoint} from "./architectureModel.ts";
 import {hasRenderedVisionProvider,SMOKE_PREFIX,type ProviderItem} from "./visionProviderModel.ts";
@@ -52,12 +52,17 @@ export function doorStateChange(previous:ArchitectureScene,next:ArchitectureScen
  }
  return changed;
 }
-// Ordinary attached observers and direct central emitters are clipped by
-// native walls themselves. Fixed synthetic disks/beams may depend on the
-// old wall geometry, so withdraw them before changing the obstacle.
+// Direct lamp authorization now depends on room connectivity. Withdraw all
+// lamp-dependent fog sources before the obstacle transition, including
+// attached direct lamps and secondary emitters. Ordinary token observers
+// retain their native attachments and get clipped by the native walls.
 export function doorDependentVisual(i:NativeWallObserved&{attachedTo?:string}){
- if(!nativePlayerOwned(i)||i.attachedTo)return false;
- try{return JSON.parse(i.metadata[NATIVE_PLAYER_OWNER] as string)[0]!=="light-vision";}catch{return true;}
+ if(nativeEmitterOwned(i))return true;
+ if(!nativePlayerOwned(i))return false;
+ try{let tag=JSON.parse(i.metadata[NATIVE_PLAYER_OWNER] as string);if(tag[0]==="gm-attached"&&typeof tag[1]==="string")tag=JSON.parse(tag[1]);
+  if(["light-vision","extended-light-vision","moving-light-vision","fixed-lit","zone-lit"].includes(tag[0]))return true;
+  return !i.attachedTo;
+ }catch{return !i.attachedTo;}
 }
 export function verifiedDoorDelta(previous:ArchitectureScene|undefined,next:ArchitectureScene,local:readonly NativeWallObserved[]){
  if(!previous||!doorStateChange(previous,next))return null;

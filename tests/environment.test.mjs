@@ -6946,7 +6946,9 @@ test("verified door and window changes touch only their native obstacle and reta
  assert.equal(doorStateChange(state,patchWallPath(open,"w",{collision:false})),false);
  const light=(tag,attachedTo)=>({id:"light",type:"LIGHT",attachedTo,metadata:{[NATIVE_PLAYER_OWNER]:JSON.stringify([tag])}});
  assert.equal(doorDependentVisual(light("gm-attached","token")),false);
- assert.equal(doorDependentVisual(light("light-vision")),false);
+ assert.equal(doorDependentVisual(light("light-vision")),true);
+ assert.equal(doorDependentVisual(light("light-vision","token")),true);
+ assert.equal(doorDependentVisual({...light("secondary"),metadata:{[NATIVE_EMITTER_OWNER]:"secondary"}}),true);
  for(const tag of ["extended-light-vision","moving-light-vision","fixed-lit","zone-lit"])assert.equal(doorDependentVisual(light(tag)),true);
  assert.equal(doorDependentVisual({id:"other",type:"LIGHT",metadata:{}}),false);
 });
@@ -7133,4 +7135,42 @@ test("hard disk compaction retains the nearest real blockers and preserves ray r
  assert.ok(optimized.length<original.length);
  assert.doesNotMatch(optimized,/rayWall\(origin, p,/);
  assert.match(optimized,/rayWall\(lp0\.xy,p,/);
+});
+
+import {roomConnectedLights,createLightRoomGate} from "../src/features/environment/nativeLightRoomGate.ts";
+test("light room gate requires an observer and follows closed/open doors and windows",()=>{
+ const a={x:0,y:0},b={x:100,y:0},c={x:100,y:100},d={x:0,y:100};
+ const door=newWallPath("door","Door","door",[{x:100,y:40},{x:100,y:60}]);
+ const state={v:1,native:true,playerVision:true,paths:[newWallPath("a","A","wall",[a,b,{x:100,y:40}]),door,newWallPath("b","B","wall",[{x:100,y:60},c,d,a])]};
+ const observer={position:{x:50,y:50},zIndex:0};
+ const inside={...newLight("inside","Inside",{kind:"fixed",x:60,y:70}),vision:"all"};
+ const outside={...inside,id:"outside",anchor:{kind:"fixed",x:150,y:50}};
+ const scene={v:1,lights:[inside,outside]};
+ const ids=result=>result.scene.lights.map(l=>l.id);
+ assert.deepEqual(ids(roomConnectedLights(scene,state,[],[])),[]);
+ assert.deepEqual(ids(roomConnectedLights(scene,state,[observer],[])),["inside"]);
+ assert.deepEqual(roomConnectedLights(scene,state,[observer],[]).blocked,["outside"]);
+ assert.deepEqual(ids(roomConnectedLights(scene,patchWallPath(state,"door",{open:true}),[observer],[])),["inside","outside"]);
+ const window={...door,kind:"window",sight:"none"};
+ const glazed={...state,paths:[state.paths[0],window,state.paths[2]]};
+ assert.deepEqual(ids(roomConnectedLights(scene,glazed,[observer],[])),["inside"]);
+ assert.deepEqual(ids(roomConnectedLights(scene,patchWallPath(glazed,"door",{open:true}),[observer],[])),["inside","outside"]);
+ assert.deepEqual(ids(roomConnectedLights(scene,state,[{...observer,position:{x:150,y:50}}],[])),["outside"]);
+ assert.deepEqual(ids(roomConnectedLights(scene,state,[{...observer,zIndex:1}],[])),[]);
+ const remote={...outside,anchor:{...outside.anchor,linkedTokenId:"t"}};
+ assert.deepEqual(ids(roomConnectedLights({v:1,lights:[remote]},state,[observer],[{id:"t",position:observer.position,rotation:0,visible:true}])),[]);
+ const carried={...outside,anchor:{kind:"token",itemId:"t"}};
+ assert.deepEqual(ids(roomConnectedLights({v:1,lights:[carried]},state,[observer],[{id:"t",position:observer.position,rotation:0,visible:true}])),["outside"]);
+ assert.equal(scene.lights.length,2);
+});
+test("open portals can connect a bent passage without crossing closed barriers",()=>{
+ // Vertical wall divides a rectangular enclosure. A low opening and a
+ // horizontal wall make the direct ray impossible; use open door waypoints.
+ const w=(id,points)=>newWallPath(id,id,"wall",points);
+ const p=(x,y)=>({x,y});
+ const door={...newWallPath("door","Door","door",[p(100,70),p(100,90)]),open:true};
+ const state={v:1,paths:[w("shell",[p(0,0),p(200,0),p(200,150),p(0,150),p(0,0)]),w("upper",[p(100,0),p(100,70)]),door,w("lower",[p(100,90),p(100,150)])]};
+ const o={position:p(50,30),zIndex:0},target=p(150,30);
+ assert.equal(createLightRoomGate(state,[o])(target,0),true);
+ assert.equal(createLightRoomGate({...state,paths:state.paths.map(x=>x.id==="door"?{...x,open:false}:x)},[o])(target,0),false);
 });

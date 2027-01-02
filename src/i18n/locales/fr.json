@@ -5561,6 +5561,8 @@
   "environment.lights.sourceVisionShort": "Vision",
   "environment.lights.sourceVisionAudience": "Qui peut voir depuis cette lumière ?",
   "environment.lights.sourceVisionIndependent": "Ce réglage commande la révélation réelle du brouillard, indépendamment de l’éclairage réglementaire. Choisissez MJ ou joueurs, puis enregistrez.",
+  "environment.lights.visionRoomBlockedShort": "Vision en attente — pièce isolée",
+  "environment.lights.sourceVisionRoomHelp": "La vision depuis cette source exige un personnage autorisé avec une vision active dans un espace relié sans obstacle, éventuellement via des portes ou fenêtres ouvertes. Une ouverture fermée bloque cette activation, même si elle est transparente. L’éclairage graphique reste indépendant.",
   "environment.lights.mechanicalLighting": "Éclairage des règles PF2e / D&D",
   "environment.lights.mechanicalEnabled": "Participer au calcul de la lumière vive et de la pénombre",
   "environment.lights.mechanicalHearthHelp": "Le foyer conserve son rendu étendu. Pour les règles, un émetteur central utilise les distances vive et totale configurées, avec les murs. Ne donne pas de vision directe sans autorisation.",

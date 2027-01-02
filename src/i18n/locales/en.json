@@ -5561,6 +5561,8 @@
   "environment.lights.sourceVisionShort": "Vision",
   "environment.lights.sourceVisionAudience": "Who can see from this light?",
   "environment.lights.sourceVisionIndependent": "This controls actual fog reveal, independently of mechanical lighting. Choose GM or players, then save.",
+  "environment.lights.visionRoomBlockedShort": "Vision waiting — isolated room",
+  "environment.lights.sourceVisionRoomHelp": "Vision from this source requires an authorized character with active vision in an unobstructed connected area, possibly through open doors or windows. A closed opening blocks activation even if transparent. Graphic lighting remains independent.",
   "environment.lights.mechanicalLighting": "PF2e / D&D rules lighting",
   "environment.lights.mechanicalEnabled": "Contribute to bright and dim light calculations",
   "environment.lights.mechanicalHearthHelp": "The hearth keeps its extended visual rendering. Rules use a central emitter with the configured bright and total ranges and walls. Does not grant direct vision without authorization.",
