@@ -329,7 +329,8 @@ console.log("SkSL raster OK: single dense composite retains map contrast");
 // Reproduce 1 -> 2 -> 3 dense campfires with active effects. Compare the
 // paired field with the previous independent fields, over real map pixels.
 import {planBoundedSolar} from "../src/features/environment/boundedSolarModel.ts";
-const firePair=densePair.map((l,i)=>({...l,animation:"fire",fx:fxFixture[0].fx,fxStack:fxFixture[0].fxStack,id:"camp"+i}));
+const firePair=densePair.map((l,i)=>({...l,animation:"campfireFlicker",animationStrength:90,animationSpeed:1.1,fx:fxFixture[0].fx,fxExtra:[{...fxFixture[0].fx,kind:"smoke",density:45},{...fxFixture[0].fx,kind:"heat",density:55}],id:"camp"+i}));
+assert.ok(firePair.every(l=>l.fx?.enabled&&l.fxExtra.every(f=>f.enabled)));
 const fireThird={...firePair[1],id:"camp2",position:{x:170,y:170},segments:firePair[1].segments.map(w=>({a:{x:w.a.x,y:w.a.y+138},b:{x:w.b.x,y:w.b.y+138},oneSided:w.oneSided}))};
 function pairedPixels(lights,sharedFields,clock){
  const plan=planBoundedSolar(densePlan.map,lights);
@@ -344,7 +345,8 @@ function pairedPixels(lights,sharedFields,clock){
  const pixels=points.map(([x,y])=>[...canvas.readPixels(x,y,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB})]);
  paint.setShader(null);paint.delete();shader.delete();surface.dispose();effect.delete();return pixels;
 }
-for(const lights of [firePair,[...firePair,fireThird]]){
+const softFirePair=firePair.map(l=>({...l,segments:[...l.segments.slice(0,59),l.segments.at(-1)],shadowSoftness:45}));
+for(const lights of [firePair,[...firePair,fireThird],softFirePair]){
  const paired=nativeDenseCompositeShader(lights,true);
  assert.equal((paired.match(/if \(rayWall\(origin, p,/g)||[]).length,lights.reduce((n,l)=>n+l.segments.length,0));
  assert.doesNotMatch(paired,/float lightField\d+\(/);

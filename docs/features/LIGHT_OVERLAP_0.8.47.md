@@ -10,3 +10,6 @@
 
 ## 0.8.50 — share dense light visibility calculations
 Live 0.8.49 report: one campfire retains map texture; enabling a second makes the map nearly black while tokens remain visible and both native sources report verified. The 0.8.49 CI passed; software raster success alone does not establish GPU/host correctness. The dense composite evaluated the same wall geometry separately for animated emission and stable ambient relief. Compute both fields together, sharing the ray-wall scan, animation and coordinate transforms while retaining separate radii, penumbra, emission and relief. Keep all blockers, source permissions, native fog and the single MAP surface. Add raster comparisons against the previous two-field implementation for two and three dense sources with FX. This addresses a concrete duplicated GPU workload; the host-specific cause is not yet proven, and live testing remains required.
+
+## 0.8.51 — exercise the actual campfire animation and FX stack
+Correct the new raster fixture to use the registered `campfireFlicker` animation and the real `fxExtra` property (embers, smoke and heat). Also compare the paired field for a dense aggregate of individually soft-shadow sources. No runtime changes from 0.8.50.
