@@ -72,7 +72,7 @@ export function setupEnvironmentSolarBackground(){
   let visualSeen="";const publishVisual=(value:LightRenderStatus)=>{const s=JSON.stringify(value);if(s===visualSeen)return;visualSeen=s;try{localStorage.setItem(LIGHT_RENDER_STATUS,s);}catch{/* diagnostic only */}};
   let colorFrame:ColorGrade|null=null;
   let lightState:LightScene=emptyLights();
-  const lightMemo=createSnapshotMemo<ReturnType<typeof resolveSceneLights>["sources"]>();
+  const lightMemo=createSnapshotMemo<ReturnType<typeof resolveSceneLights>>();
   let sceneMeta:Metadata|null=null,shared:Item[]|null=null,local:Item[]|null=null,filled:boolean|null=null,grid:{dpi:number;raw:string}|null=null;
   let syncRequest=0,syncTimer:ReturnType<typeof setTimeout>|undefined,syncQueue=Promise.resolve();
   const policy=(paused=false)=>{const s=readPreferences().moduleStates;return visionLightingPolicy(s[MODULE_IDS.ENVIRONMENT]===true,s[MODULE_IDS.VISION]===true,qualityOf(localStorage.getItem(LOCAL_WEATHER_KEY)),paused);};
@@ -108,7 +108,7 @@ export function setupEnvironmentSolarBackground(){
    let fxFallback:LightFxFallback|undefined=readLightFxSafeMode()?"manual":automaticFxFallback?"automatic":undefined;
    const heatWanted=animate&&quality!=="off"&&hasHeatWeather(weatherFrame,zones);
    const wanted=active.requested&&(heatWanted||colorZones(zones).length>0||activeColorGrade(colorGrade,false)!==null||colorFrame!==null||grade!==null||lightState.lights.some(l=>l.enabled&&l.intensity>0)||zones.zones.some(z=>z.enabled&&z.light!=="inherit"));
-   let protectedMode=false,enabled=false,bounded:BoundedSolarPlan|null|undefined,lights:ReturnType<typeof resolveSceneLights>["sources"]=[];
+   let protectedMode=false,enabled=false,bounded:BoundedSolarPlan|null|undefined,lights:ReturnType<typeof resolveSceneLights>["sources"]=[],wallLimited=0;
    if(wanted){
     const [items,walls,fog]=await Promise.all([shared??OBR.scene.items.getItems().catch(()=>null),local??readFogItems(),filled??readFogFilled()]);
     if(!current())return;
@@ -128,7 +128,8 @@ export function setupEnvironmentSolarBackground(){
      // token changes and native LIGHT updates cannot invalidate wall resolution.
      // Include scope, unknown snapshots, all wall transforms and carrier shapes.
      const clipKey=JSON.stringify(inputs.zones.zones.filter(z=>lightState.lights.some(l=>l.zoneId===z.id)).map(z=>[z.id,z.enabled,z.shape,z.operations??[],z.feather]));
-     lights=lightMemo.get([scope,JSON.stringify(lightState.lights),currentShared===null?null:lightingItemSignature(currentShared,lightState),currentLocal===null?null:lightingItemSignature(currentLocal,lightState),currentGrid.dpi,currentGrid.raw,clipKey,animate,lightQuality],()=>budgetLightFrame(resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones,true).sources.map(l=>animate?l:{...l,animation:"steady" as const,motionFrozen:true}),lightQuality,animate));
+     const resolved=lightMemo.get([scope,JSON.stringify(lightState.lights),currentShared===null?null:lightingItemSignature(currentShared,lightState),currentLocal===null?null:lightingItemSignature(currentLocal,lightState),currentGrid.dpi,currentGrid.raw,clipKey,animate,lightQuality],()=>{const result=resolveSceneLights(lightState,currentShared??[],currentGrid.dpi,currentGrid.raw,currentLocal,inputs.zones,true);return {...result,sources:budgetLightFrame(result.sources.map(l=>animate?l:{...l,animation:"steady" as const,motionFrozen:true}),lightQuality,animate)};});
+     lights=resolved.sources;wallLimited=resolved.wallLimited??0;
      // A rotating shaft changes only its direction uniform, not the walls or FX budget.
      if(beamItems.length&&lights.some(l=>l.vision&&(l.projection==="rotatingBeam"||l.projection==="searchBeam"))){const savedById=new Map(lightState.lights.map(l=>[l.id,l]));lights=lights.map(l=>syncMovingBeamVisual(l,savedById.get(l.id),beamItems));}
      lights=lights.map(l=>lightWeatherAir(l,active.environment?inputs.weather:null,inputs.zones));
@@ -162,7 +163,7 @@ export function setupEnvironmentSolarBackground(){
    // The safe shader has no particle/extinction kernels. Keep saved recipes intact.
    if(bounded&&(compositor==="map"||compositor==="ambient"))lights=withoutLightFx(lights);
    if(bounded&&["map","ambient","particles","advanced"].includes(compositor))lights=planWallUniforms(lights);
-   const next=JSON.stringify([scope,enabled,protectedMode,bounded??null,compositor,mapDepth,lightCount,standby,fxFallback??null,zoomBand,adaptive,lightQuality,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights,heat?.key??null,heat?.uniforms??null]:null]);
+   const next=JSON.stringify([scope,enabled,protectedMode,bounded??null,compositor,mapDepth,lightCount,standby,wallLimited,fxFallback??null,zoomBand,adaptive,lightQuality,enabled?[gradeKey(target),targetColor,solarZoneKey(zones),zoneColorKey(zones,protectedMode),lights,heat?.key??null,heat?.uniforms??null]:null]);
    if(wanted&&!enabled)recovery.fail();
    if(next===signature){renderTelemetry.increment("solar","skipped");if(!wanted||enabled)recovery.reset();return;}
    const {reconcileSolar,clearSolarRenderCache}=await import("./solarRenderer");if(!current())return;
@@ -209,7 +210,7 @@ export function setupEnvironmentSolarBackground(){
     // Average only completed SDK reconciliation calls, not transition waits.
     const adjusted=adaptRequested&&updateSamples>0&&adaptiveBudget.observe(updateTime/updateSamples,performance.now());
     const lightPresent=hasLightEmissionPass(observed.filter(isEffect));
-    const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision&&bounded!==null,lightPresent,false,standby),fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:lightPresent&&(!bounded||compositor==="advanced"||compositor==="particles")?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{}),...(adaptRequested?{requestedQuality:quality,effectiveQuality:lightQuality,updateMs:adaptiveBudget.measurement()}:{})};
+    const diagnostic={...lightRenderStatus(room,lightCount,resolvedOn.length,enabled&&active.vision&&bounded!==null,lightPresent,false,standby),wallLimited,fxRequested:operating.reduce((n,l)=>n+activeLightEffects(l).length,0),fxResolved:lightPresent&&(!bounded||compositor==="advanced"||compositor==="particles")?resolvedOn.reduce((n,l)=>n+activeLightEffects(l).length,0):0,...(fxFallback?{fxFallback}:{}),...(zoomWanted?{zoomBand}:{}),...(adaptRequested?{requestedQuality:quality,effectiveQuality:lightQuality,updateMs:adaptiveBudget.measurement()}:{})};
     publishVisual({...diagnostic,solar:solarVisualStatus(compositor,grade,enabled&&active.environment&&bounded!==null,!!bounded?.map,observed.filter(isEffect))});
     if(diagnostic.state==="error"){signature="";recovery.fail();return;}
     signature=next;if(!wanted||enabled)recovery.reset();if(adjusted)queue.schedule();

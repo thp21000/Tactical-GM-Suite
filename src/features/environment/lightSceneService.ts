@@ -39,7 +39,7 @@ export function resolveSceneLights(state:LightScene,items:Item[],dpi:number,rawS
   if(i.type!=="SHAPE"||i.layer!=="DRAWING"&&i.layer!=="PROP")return [];
   const emitter=shapeEmitter(i);return emitter?[{...base,emitter}]:[];
  });
- const walls=state.lights.some(l=>l.enabled&&l.intensity>0&&l.walls)?nativeWallSegments(items,local):[];
+ const walls=state.lights.some(l=>l.enabled&&l.intensity>0&&l.walls)?nativeWallSegments(items,local,true):[];
  return resolveLights(state,carriers,{dpi,rawScale},walls,zones,stableVisual);
 }
 export {lightingItemSignature} from "./lightResolutionFingerprint";

@@ -278,3 +278,17 @@ function wallPixel(lights,x,y){
 }
 for(const [x,y] of [[32,32],[50,32],[90,32],[140,32]])assert.deepEqual(wallPixel(uniformWallLights,x,y),wallPixel(movingUniformWallLights,x,y));
 console.log("SkSL raster OK: uniform wall coordinates preserve shadows");
+
+
+// Dense irregular caves used to lose their light entirely above 96 walls.
+const caveWalls=Array.from({length:255},(_,i)=>({a:{x:12-i*.1,y:70},b:{x:12-i*.1,y:80},oneSided:false}));
+caveWalls.push({a:{x:70,y:-200},b:{x:70,y:300},oneSided:false});
+const caveSources=withoutLightFx(resolve([{...base,anchor:{kind:"fixed",x:32,y:32},walls:true,animation:"steady",unit:"grid",bright:1,outer:2}],caveWalls));
+assert.equal(caveSources.length,1);assert.equal(caveSources[0].segments.length,256);
+for(const source of [compatibleLightShader(caveSources,true),nativeAmbientShader(caveSources),protectedLightingShader(emptyZones(),caveSources)]){
+ const effect=ck.RuntimeEffect.Make(source);assert.ok(effect,"dense cave shader");effect.delete();
+}
+const caveLit=wallPixel(caveSources,50,32),caveBlocked=wallPixel(caveSources,90,32);
+assert.ok(caveLit[0]>80,"dense cave light remains visible");
+assert.deepEqual(caveBlocked,[80,80,80,255],"last wall still blocks light");
+console.log("SkSL raster OK: 256 nearby cave walls");

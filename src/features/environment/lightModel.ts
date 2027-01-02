@@ -12,7 +12,10 @@ import type {RangeGridInfo} from "../range/rangeTypes";
 export const LIGHT_SCENE_KEY="fr.quentin.tactical-gm-suite/environment/lights";
 import {MAX_LIGHTS,LIGHT_BYTES} from "./lightLimits.ts";
 export {MAX_LIGHTS,LIGHT_BYTES};
-export const MAX_WALLS=2048,MAX_NEAR_WALLS=96,MAX_WALL_VERTICES=8192;
+export const MAX_WALLS=2048,MAX_NEAR_WALLS=256,MAX_WALL_VERTICES=8192;
+export const DENSE_LIGHT_WALLS=96;
+// Lighting only: local culling keeps distant architecture out of each shader.
+export const LIGHT_SCENE_WALLS=16384,LIGHT_SCENE_VERTICES=32768;
 export type LightPoint={x:number;y:number};
 export type LightAnchor={kind:"fixed";x:number;y:number;linkedTokenId?:string}|{kind:"token";itemId:string;dx?:number;dy?:number}|{kind:"shape";itemId:string};
 export type LightUnit="grid"|"feet"|"meters";
@@ -27,7 +30,7 @@ export type LightCarrier={id:string;position:LightPoint;rotation:number;visible:
 export type LightWall={a:LightPoint;b:LightPoint;oneSided:boolean;elevation?:number};
 export type NativeWall={points:LightPoint[];position:LightPoint;scale:LightPoint;rotation:number;visible:boolean;doubleSided:boolean;zIndex?:number};
 export type ResolvedLight=Omit<LightSource,"bright"|"outer"|"direction">&{position:LightPoint;bright:number;outer:number;direction:number;segments:LightWall[];wallUniformSlots?:number;clipZone?:EnvironmentZone;emitter?:ShapeEmitter;emitterRotation?:number;lineHalfLength?:number;areaRadius?:number;weatherAir?:LightPoint;motionFrozen?:boolean};
-export type LightFrame={sources:ResolvedLight[];skipped:number;skippedRules?:number};
+export type LightFrame={sources:ResolvedLight[];skipped:number;skippedRules?:number;wallLimited?:number};
 export const emptyLights=():LightScene=>({v:1,lights:[]});
 const record=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const num=(x:unknown,min:number,max:number):x is number=>typeof x==="number"&&Number.isFinite(x)&&x>=min&&x<=max;
@@ -246,11 +249,11 @@ export function appendLight(state:LightScene,source:LightSource):LightScene|null
 const cross=(a:LightPoint,b:LightPoint)=>a.x*b.y-a.y*b.x;
 const sub=(a:LightPoint,b:LightPoint)=>({x:a.x-b.x,y:a.y-b.y});
 const dot=(a:LightPoint,b:LightPoint)=>a.x*b.x+a.y*b.y;
-export function sharedWallSegments(walls:NativeWall[]):LightWall[]|null{
+export function sharedWallSegments(walls:NativeWall[],expandedLighting=false):LightWall[]|null{
  const result:LightWall[]=[];let vertices=0;
  for(const w of walls){
   if(!w.visible)continue;
-  if(!Array.isArray(w.points)||w.points.length>MAX_WALL_VERTICES-vertices)return null;
+  if(!Array.isArray(w.points)||w.points.length>(expandedLighting?LIGHT_SCENE_VERTICES:MAX_WALL_VERTICES)-vertices)return null;
   vertices+=w.points.length;
   if(!Array.isArray(w.points)||!w.points.every(p=>p&&coord(p.x)&&coord(p.y))||!coord(w.position.x)||!coord(w.position.y)||!num(w.rotation,-1e6,1e6)||!num(w.scale.x,-1000,1000)||!num(w.scale.y,-1000,1000))return null;
   const r=w.rotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
@@ -259,7 +262,7 @@ export function sharedWallSegments(walls:NativeWall[]):LightWall[]|null{
   for(let i=1;i<pts.length;i++){
    const a=pts[i-1],b=pts[i];if(a.x===b.x&&a.y===b.y)continue;
    result.push({a,b,oneSided:!w.doubleSided,...(validVisionElevation(w.zIndex)?{elevation:w.zIndex}:{})});
-   if(result.length>MAX_WALLS)return null;
+   if(result.length>(expandedLighting?LIGHT_SCENE_WALLS:MAX_WALLS))return null;
   }
  }
  return result;
@@ -305,15 +308,15 @@ export function linkedLightToken(anchor:LightAnchor){return anchor.kind==="token
 // would exceed the existing budget, use the exact original selection.
 export function stableVisualWalls(p:LightPoint,radius:number,walls:readonly LightWall[],dpi:number|undefined){
  const exact=nearbyLightWalls(p,radius,walls);
- if(typeof dpi!=="number"||!Number.isFinite(dpi)||dpi<=0||exact.length>MAX_NEAR_WALLS)return exact;
+ if(typeof dpi!=="number"||!Number.isFinite(dpi)||dpi<=0||exact.length>DENSE_LIGHT_WALLS)return exact;
  const tile=Math.max(32,Math.min(256,dpi*1.5));
  const center={x:(Math.floor(p.x/tile)+.5)*tile,y:(Math.floor(p.y/tile)+.5)*tile};
- const broad=nearbyLightWalls(center,radius+Math.SQRT2*tile/2,walls);
- return broad.length<=MAX_NEAR_WALLS&&broad.length<=exact.length+12?broad:exact;
+ const broad=nearbyLightWalls(center,radius+Math.SQRT2*tile/2,walls,DENSE_LIGHT_WALLS);
+ return broad.length<=DENSE_LIGHT_WALLS&&broad.length<=exact.length+12?broad:exact;
 }
 export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:RangeGridInfo,walls:LightWall[]|null,zones?:ZoneScene,stableVisual=false):LightFrame{
  const byId=new Map(carriers.map(c=>[c.id,c]));
- const sources:ResolvedLight[]=[];let skipped=0,skippedRules=0;
+ const sources:ResolvedLight[]=[];let skipped=0,skippedRules=0,wallLimited=0;
  for(const l of state.lights){
   if(!l.enabled||l.intensity===0)continue;
   const skip=()=>{skipped++;skippedRules++;};
@@ -325,16 +328,17 @@ export function resolveLights(state:LightScene,carriers:LightCarrier[],grid:Rang
   if(l.anchor.kind==="shape"&&!emitter){skip();continue;}
   const p=lightAnchorPosition(l.anchor,carrier);
   const bright=unitToPixels(l.bright,l.unit,grid),outer=unitToPixels(l.outer,l.unit,grid);
-  if(!p||!coord(p.x)||!coord(p.y)||bright===undefined||outer===undefined||!num(bright,0,1000000)||!num(outer,.01,1000000)||carrier&&!num(carrier.rotation,-1e6,1e6)||l.walls&&walls===null){skip();continue;}
+  if(!p||!coord(p.x)||!coord(p.y)||bright===undefined||outer===undefined||!num(bright,0,1000000)||!num(outer,.01,1000000)||carrier&&!num(carrier.rotation,-1e6,1e6) ){skip();continue;}
+  if(l.walls&&walls===null){wallLimited++;skip();continue;}
   const extended=l.projection==="line"||areaProjection(l.projection)||l.projection==="wall"&&l.length!==undefined,extent=extended?unitToPixels(l.length??0,l.unit,grid):undefined;
   if(extended&&(extent===undefined||!num(extent,.01,1000000))){skip();continue;}
   const half=extent===undefined?undefined:extent/2;
   const reach=outer+(emitter?.radius??0)+(half??0);
   const segments=l.walls?(stableVisual?stableVisualWalls(p,reach,walls??[],grid.dpi):nearbyLightWalls(p,reach,walls??[])):[];
-  if(segments.length>MAX_NEAR_WALLS){skip();continue;}
+  if(segments.length>MAX_NEAR_WALLS){wallLimited++;skip();continue;}
   sources.push({...l,position:p,bright,outer,direction:angle(l.direction+(carrier?.rotation??0)),segments,...(half===undefined?{}:l.projection==="hearth"?{areaRadius:half}:{lineHalfLength:half}),...(clipZone?{clipZone}:{}),...(emitter?{emitter,emitterRotation:carrier!.rotation}:{})});
  }
- return {sources,skipped,...(skippedRules!==skipped?{skippedRules}:{})};
+ return {sources,skipped,...(skippedRules!==skipped?{skippedRules}:{}),...(wallLimited?{wallLimited}:{})};
 }
 // Rule illumination is independent of permission to reveal fog from a light.
 // Use the actual emitter footprint and current beam direction; wall crossings

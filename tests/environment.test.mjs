@@ -6980,3 +6980,28 @@ test("native selection recognizes only current local opening snapshots and the a
  assert.equal(openingButtonPath(patchWallPath(scene,"d",{open:true}),marker,0),null);
  assert.equal(openingButtonPath(patchWallPath(scene,"d",{locked:true}),marker,0),null);
 });
+
+
+test("dense cave lighting supports 256 local blockers while retaining the last wall",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},state={v:1,lights:[{...newLight("cave","Cave",{kind:"fixed",x:0,y:0}),bright:3,outer:5,unit:"grid"}]};
+ const walls=Array.from({length:255},(_,i)=>({a:{x:-10-i*.1,y:20},b:{x:-10-i*.1,y:30},oneSided:false}));
+ walls.push({a:{x:50,y:-40},b:{x:50,y:40},oneSided:false});
+ for(const stable of [true,false]){
+  const frame=resolveLights(state,[],grid,walls,undefined,stable);
+  assert.equal(frame.skipped,0);assert.equal(frame.sources[0].segments.length,256);
+  assert.equal(artificialLightAt(frame.sources,{x:100,y:0}),"dark");
+  assert.equal(artificialLightAt(frame.sources,{x:0,y:100}),"bright");
+  const code=lightShader(frame.sources).functions;
+  assert.equal((code.match(/if \(rayWall\(origin, p,/g)||[]).length,256);
+  assert.doesNotMatch(code,/wallPenumbra\(/);
+ }
+ const rejected=resolveLights(state,[],grid,[...walls,{a:{x:60,y:-40},b:{x:60,y:40},oneSided:false}]);
+ assert.equal(rejected.sources.length,0);assert.equal(rejected.wallLimited,1);
+ assert.equal(resolveLights(state,[],grid,null).wallLimited,1);
+ const distant=Array.from({length:2100},(_,i)=>({points:[{x:0,y:0},{x:0,y:10}],position:{x:10000+i,y:10000},scale:{x:1,y:1},rotation:0,visible:true,doubleSided:true}));
+ distant.push({points:[{x:50,y:-40},{x:50,y:40}],position:{x:0,y:0},scale:{x:1,y:1},rotation:0,visible:true,doubleSided:true});
+ assert.equal(sharedWallSegments(distant),null,"other vision planners retain the old safety budget");
+ const expanded=sharedWallSegments(distant,true);assert.equal(expanded.length,2101);
+ const frame=resolveLights(state,[],grid,expanded);assert.equal(frame.skipped,0);assert.equal(frame.sources[0].segments.length,1);
+ assert.equal(artificialLightAt(frame.sources,{x:100,y:0}),"dark");
+});

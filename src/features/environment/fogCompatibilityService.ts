@@ -5,8 +5,8 @@ import {sharedWallSegments} from "./lightModel";
 export function nativeWalls(shared:Item[],local:Item[]){
  return mergeById(shared.filter(isWall),local.filter(isWall));
 }
-export function nativeWallSegments(shared:Item[],local:Item[]|null){
- return local===null?null:sharedWallSegments(nativeWalls(shared,local));
+export function nativeWallSegments(shared:Item[],local:Item[]|null,expandedLighting=false){
+ return local===null?null:sharedWallSegments(nativeWalls(shared,local),expandedLighting);
 }
 export function fogIndicators(shared:Item[],local:Item[]|null,filled:boolean|null):FogIndicators{
  if(local===null||filled===null)return unknownFog();
