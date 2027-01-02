@@ -7015,7 +7015,7 @@ test("dense cave lighting supports 256 local blockers while retaining the last w
 
 
 import {uncoveredPatchEmitters} from "../src/features/environment/nativeLightVisionModel.ts";
-import {nativeDenseCompositeShader} from "../src/features/environment/nativeSolarPasses.ts";
+import {nativeDenseCompositeShader,denseSolarRegions} from "../src/features/environment/nativeSolarPasses.ts";
 test("authorized direct light avoids redundant overlap patches but keeps unauthorized or partial emitters",()=>{
  const grid={dpi:100,rawScale:"5 ft"},source={...newLight("fire","Fire",{kind:"fixed",x:100,y:100}),vision:"all",bright:1,outer:2,unit:"grid"};
  const scene={v:1,lights:[source]};
@@ -7035,8 +7035,8 @@ test("dense multi-light rendering uses one map surface and keeps all source wall
  const lights=source.map(l=>({...l,segments:Array.from({length:100},()=>wall)}));
  const map={min:{x:0,y:0},max:{x:1000,y:600}},plan=planBoundedSolar(map,lights),night={brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0};
  for(const mode of ["map","ambient","particles","advanced"]){
-  const passes=nativeSolarPasses(plan,lights,night,mode,1);
-  assert.equal(passes.length,1,"no overlapping MAP surfaces");
+  const passes=nativeSolarPasses(plan,lights,night,mode,1,undefined,undefined,undefined,false);
+  assert.equal(passes.length,1,"reference single MAP surface");
   const [pass]=passes;
   assert.equal(pass.layer,"MAP");assert.equal(pass.blend,"SRC_OVER");
   assert.ok(hasLightEmissionPass(passes));
@@ -7048,5 +7048,40 @@ test("dense multi-light rendering uses one map surface and keeps all source wall
    assert.deepEqual(pass.uniforms.find(u=>u.name==="mapMin").value,map.min);
    assert.equal(solarVisualStatus(mode,night,true,true,passes).reason,"applied");
   }else assert.deepEqual(pass.bounded,planBoundedSolar(null,lights));
+ }
+});
+
+
+test("dense composite regions are disjoint and conservatively retain point-light blockers",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},a={...newLight("a","A",{kind:"fixed",x:200,y:300}),bright:1,outer:2,unit:"grid"};
+ const b={...a,id:"b",anchor:{kind:"fixed",x:800,y:300}};
+ const source=resolveLights({v:1,lights:[a,b]},[],grid,[]).sources;
+ const wall={a:{x:220,y:260},b:{x:220,y:340},oneSided:false};
+ const lights=source.map((l,i)=>({...l,segments:Array.from({length:120},(_,j)=>({a:{x:wall.a.x+i*600+j,y:wall.a.y},b:{x:wall.b.x+i*600+j,y:wall.b.y},oneSided:false}))}));
+ const map={min:{x:0,y:0},max:{x:1000,y:600}},plan=planBoundedSolar(map,lights),night={brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0};
+ const regions=denseSolarRegions(plan,lights);
+ assert.ok(regions.length>1&&regions.length<=16);
+ assert.equal(regions.reduce((n,r)=>n+r.bounded.width*r.bounded.height,0),plan.width*plan.height);
+ for(const [i,{bounded:q}] of regions.entries())for(const {bounded:r} of regions.slice(i+1)){
+  assert.ok(q.position.x+q.width<=r.position.x||r.position.x+r.width<=q.position.x||q.position.y+q.height<=r.position.y||r.position.y+r.height<=q.position.y);
+ }
+ const passes=nativeSolarPasses(plan,lights,night,"advanced",1);
+ assert.equal(passes.length,regions.length);
+ assert.ok(hasLightEmissionPass(passes));
+ assert.ok(regions.some(r=>r.sources.length===1));
+ assert.ok(regions.some(r=>r.sources.some(l=>l.hardWallOnly&&l.segments.length<120)));
+ for(let x=10;x<1000;x+=23)for(let y=10;y<600;y+=29){
+  const found=regions.filter(({bounded:r})=>x>=r.position.x&&x<r.position.x+r.width&&y>=r.position.y&&y<r.position.y+r.height);
+  assert.equal(found.length,1);
+  for(const l of lights){
+   if(Math.hypot(x-l.position.x,y-l.position.y)>=l.outer)continue;
+   const local=found[0].sources.find(q=>q.id===l.id);assert.ok(local);
+   for(const w of l.segments){
+    const p=l.position,dx=x-p.x,dy=y-p.y,sx=w.b.x-w.a.x,sy=w.b.y-w.a.y,det=dx*sy-dy*sx;
+    if(Math.abs(det)<.00001)continue;
+    const ax=w.a.x-p.x,ay=w.a.y-p.y,t=(ax*sy-ay*sx)/det,u=(ax*dy-ay*dx)/det;
+    if(t>.00001&&t<=1&&u>=0&&u<=1)assert.ok(local.segments.includes(w),"intersecting wall retained");
+   }
+  }
  }
 });

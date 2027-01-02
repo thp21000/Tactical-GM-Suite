@@ -300,7 +300,7 @@ console.log("SkSL raster OK: 256 nearby cave walls");
 const densePair=[caveSources[0],{...caveSources[0],id:"second",position:{x:170,y:32},segments:caveSources[0].segments.map(w=>({a:{x:w.a.x+138,y:w.a.y},b:{x:w.b.x+138,y:w.b.y},oneSided:w.oneSided}))}];
 const densePlan={position:{x:-300,y:-300},width:1000,height:700,map:{min:{x:-300,y:-300},max:{x:700,y:400}}};
 const denseGrade={brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0};
-const densePasses=nativeSolarPasses(densePlan,densePair,denseGrade,"advanced",1);
+const densePasses=nativeSolarPasses(densePlan,densePair,denseGrade,"advanced",1,undefined,undefined,undefined,false);
 assert.equal(densePasses.length,1);
 const [densePass]=densePasses;
 const denseEffect=ck.RuntimeEffect.Make(densePass.shader);assert.ok(denseEffect,"dense combined native shader");
@@ -334,7 +334,7 @@ assert.ok(firePair.every(l=>l.fx?.enabled&&l.fxExtra.every(f=>f.enabled)));
 const fireThird={...firePair[1],id:"camp2",position:{x:170,y:170},segments:firePair[1].segments.map(w=>({a:{x:w.a.x,y:w.a.y+138},b:{x:w.b.x,y:w.b.y+138},oneSided:w.oneSided}))};
 function pairedPixels(lights,sharedFields,clock){
  const plan=planBoundedSolar(densePlan.map,lights);
- const [pass]=nativeSolarPasses(plan,lights,denseGrade,"advanced",1,compatibleLightShader,nativeAmbientShader,(ls,fx)=>nativeDenseCompositeShader(ls,fx,sharedFields));
+ const [pass]=nativeSolarPasses(plan,lights,denseGrade,"advanced",1,compatibleLightShader,nativeAmbientShader,(ls,fx)=>nativeDenseCompositeShader(ls,fx,sharedFields),false);
  const effect=ck.RuntimeEffect.Make(pass.shader);assert.ok(effect,"campfire composition");
  const entries=new Map(pass.uniforms.map(u=>[u.name,u.value]));entries.set("time",clock);
  const flat=[];for(let i=0;i<effect.getUniformCount();i++){const name=effect.getUniformName(i),v=entries.get(name);assert.notEqual(v,undefined,name);flat.push(...(typeof v==="number"?[v]:v.z!==undefined?[v.x,v.y,v.z]:[v.x,v.y]));}
@@ -356,3 +356,27 @@ for(const lights of [firePair,[...firePair,fireThird],softFirePair]){
  }
 }
 console.log("SkSL raster OK: shared dense light rays preserve independent emission and relief");
+
+
+// Actual raster comparison: draw disjoint CPU-planned composite surfaces
+// and compare every pixel with the previous single dense surface.
+function densePartitionPixels(lights,partition){
+ const plan=planBoundedSolar(densePlan.map,lights);
+ const passes=nativeSolarPasses(plan,lights,denseGrade,"advanced",1,undefined,undefined,undefined,partition);
+ const surface=ck.MakeSurface(192,192),canvas=surface.getCanvas(),paint=new ck.Paint();assert.ok(surface);
+ canvas.clear(ck.Color(70,80,90,1));paint.setBlendMode(ck.BlendMode.SrcOver);
+ for(const pass of passes){
+  const effect=ck.RuntimeEffect.Make(pass.shader);assert.ok(effect,"partition shader");
+  const values=new Map(pass.uniforms.map(u=>[u.name,u.value]));values.set("time",2.4);
+  const flat=[];for(let i=0;i<effect.getUniformCount();i++){const name=effect.getUniformName(i),v=values.get(name);assert.notEqual(v,undefined,name);flat.push(...(typeof v==="number"?[v]:v.z!==undefined?[v.x,v.y,v.z]:[v.x,v.y]));}
+  assert.equal(flat.length,effect.getUniformFloatCount());
+  const shader=effect.makeShader(flat);assert.ok(shader);paint.setShader(shader);canvas.save();canvas.translate(pass.bounded.position.x,pass.bounded.position.y);canvas.drawRect(ck.LTRBRect(0,0,pass.bounded.width,pass.bounded.height),paint);canvas.restore();paint.setShader(null);shader.delete();effect.delete();
+ }
+ surface.flush();const pixels=canvas.readPixels(0,0,{width:192,height:192,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB});assert.ok(pixels);
+ const result=new Uint8Array(pixels);paint.delete();surface.dispose();return result;
+}
+for(const lights of [firePair,[...firePair,fireThird],softFirePair]){
+ const actual=densePartitionPixels(lights,true),reference=densePartitionPixels(lights,false);
+ for(let i=0;i<actual.length;i++)assert.ok(Math.abs(actual[i]-reference[i])<=2,"partition differs at byte "+i);
+}
+console.log("SkSL raster OK: disjoint dense composite regions match single surface");

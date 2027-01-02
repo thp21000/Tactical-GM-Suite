@@ -31,7 +31,7 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
  float t=cross2(q,s)/det; float u=cross2(q,r)/det;
  return t>0.00001 && t<=1.0 && u>=0.0 && u<=1.0;
 }
-${sources.some(l=>l.segments.length<=DENSE_LIGHT_WALLS&&(l.segments.length>0||wallSlots(l)>0))?WALL_PENUMBRA_SHADER:""}
+${sources.some(l=>!l.hardWallOnly&&l.segments.length<=DENSE_LIGHT_WALLS&&(l.segments.length>0||wallSlots(l)>0))?WALL_PENUMBRA_SHADER:""}
 ${kinds.length?(nativeFx?NATIVE_LIGHT_FX_SHADER:fxWallShader(sources)+FX_COLLISION_SHADER+lightFxShaderForKinds(kinds)):""}
 `+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+(pairedRelief?pairedLightField(l,i):`float ${dualRelief?"lightField":"light"}${i}(vec2 p${dualRelief?",bool relief":""}){
  vec2 origin=${lightOrigin(l,i,"p")}; vec2 delta=p-origin; float centerDistance=length(delta);
@@ -52,7 +52,7 @@ ${kinds.length?(nativeFx?NATIVE_LIGHT_FX_SHADER:fxWallShader(sources)+FX_COLLISI
  float soft=clamp(lv${i}.x,0.0,1.0);
  float shadow=1.0;
 ${l.areaRadius!==undefined||l.projection==="windowBeam"||l.projection==="wall"&&l.lineHalfLength!==undefined?guardedWallCode(l,i,args=>`if(rayWall(lp${i}.xy,p,${args}))return 0.0;`):""}
-${guardedWallCode(l,i,l.segments.length>DENSE_LIGHT_WALLS?hardWallTest:wallTest)}
+${guardedWallCode(l,i,l.hardWallOnly||l.segments.length>DENSE_LIGHT_WALLS?hardWallTest:wallTest)}
  // Ambient relief uses the configured bright range, not the inverse-square
  // colored halo. Keep the same cone, wall mask, animated radii and zone clip.
  float coreRelief=(bright>0.0?1.0:0.40)*pow(max(0.0,1.0-smoothstep(bright,max(outer,bright+0.00001),d)),0.85)*(1.0-smoothstep(max(bright,outer*0.90),max(outer,bright+0.00001),d));
@@ -81,7 +81,7 @@ ${guardedWallCode(l,i,l.segments.length>DENSE_LIGHT_WALLS?hardWallTest:wallTest)
 // ambient opening at each pixel. Compute them together: one wall-ray scan,
 // one animation evaluation and one coordinate transform per source.
 function pairedLightField(l:ResolvedLight,i:number){
- const dense=l.segments.length>DENSE_LIGHT_WALLS;
+ const dense=!!l.hardWallOnly||l.segments.length>DENSE_LIGHT_WALLS;
  const hard=(args:string)=>"  if (rayWall(origin, p, "+args+")) return vec2(0.0);";
  const walls=guardedWallCode(l,i,args=>hard(args)+(dense?"":"\n  if(soft>0.0)shadow=min(shadow,vec2(wallPenumbra(origin,p,"+args+",outer.x,soft),wallPenumbra(origin,p,"+args+",outer.y,soft)));"));
  return `vec2 lightPair${i}(vec2 p){

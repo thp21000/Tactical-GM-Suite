@@ -8,6 +8,7 @@ import type {ResolvedLight} from "./lightModel.ts";
 import type {SolarCompositor} from "./solarCompositorModel.ts";
 import {withoutLightFx} from "./lightRenderRecovery.ts";
 import {DENSE_LIGHT_WALLS} from "./lightModel.ts";
+import {lightCullRadius} from "./lightSpatialCulling.ts";
 
 // Independent map tint. No light calculations, built-in matrix, scene sampler,
 // vec4 uniform or opaque black output. The rectangle itself bounds the effect.
@@ -67,12 +68,72 @@ half4 main(float2 localCoord){
  return half4(half3(rgb+clamp(skyRgb,0.015,1.0)*shade*(1.0-glow)),half(alpha));
 }`;
 }
-export function nativeSolarPasses(plan:BoundedSolarPlan,lights:ResolvedLight[],grade:SolarGrade|null,mode:SolarCompositor,z:number,shaderFor=compatibleLightShader,ambientShaderFor=nativeAmbientShader,compositeShaderFor=nativeDenseCompositeShader){
+
+// CPU spatial planning for dense scenes. Each pixel belongs to exactly one
+// composite rectangle, never to separate overlapping ambient/glow surfaces.
+// Keep a source whenever its conservative envelope can reach the rectangle.
+// Hard point-source rays cannot intersect a wall outside the bounding box
+// of their origin and destination rectangle. Soft shadows and extended
+// origins retain their complete geometry.
+export type DenseSolarRegion={bounded:BoundedSolarPlan;sources:ResolvedLight[]};
+const regionRect=(b:BoundedSolarPlan)=>({x:b.position.x,y:b.position.y,r:b.position.x+b.width,d:b.position.y+b.height});
+function regionSources(b:BoundedSolarPlan,lights:readonly ResolvedLight[]):ResolvedLight[]{
+ const q=regionRect(b);
+ return lights.flatMap(l=>{
+  const radius=lightCullRadius(l),p=l.position;
+  if(![radius,p.x,p.y].every(Number.isFinite)||radius<=0)return [l];
+  const dx=Math.max(q.x-p.x,0,p.x-q.r),dy=Math.max(q.y-p.y,0,p.y-q.d);
+  if(dx*dx+dy*dy>radius*radius)return [];
+  if(l.lineHalfLength!==undefined||l.areaRadius!==undefined||l.segments.length<=DENSE_LIGHT_WALLS&&!l.hardWallOnly)return [l];
+  // Literal shader walls are rounded to tenths; expand the CPU bounds
+  // to cover rounding and the pixel boundary on either side.
+  const x=Math.min(q.x,p.x)-1,y=Math.min(q.y,p.y)-1,r=Math.max(q.r,p.x)+1,d=Math.max(q.d,p.y)+1;
+  const segments=l.segments.filter(w=>Math.max(w.a.x,w.b.x)>=x&&Math.min(w.a.x,w.b.x)<=r&&Math.max(w.a.y,w.b.y)>=y&&Math.min(w.a.y,w.b.y)<=d);
+  return [{...l,segments,wallUniformSlots:undefined,hardWallOnly:true}];
+ });
+}
+const regionWork=(ls:readonly ResolvedLight[])=>ls.reduce((n,l)=>n+12+l.segments.length,0);
+export function denseSolarRegions(plan:BoundedSolarPlan,lights:ResolvedLight[]):DenseSolarRegion[]{
+ const regions:DenseSolarRegion[]=[{bounded:plan,sources:regionSources(plan,lights)}];
+ while(regions.length<16){
+  let best:{index:number;parts:DenseSolarRegion[];gain:number}|undefined;
+  for(const [index,region] of regions.entries()){
+   const b=region.bounded,ls=region.sources,work=regionWork(ls);
+   if(work<=DENSE_LIGHT_WALLS||!ls.length)continue;
+   const q=regionRect(b);
+   for(const axis of ["x","y"] as const){
+    const start=q[axis],extent=axis==="x"?b.width:b.height;
+    const cuts=new Set<number>([Math.round(start+extent/2)]);
+    for(const l of ls){const p=l.position[axis],r=lightCullRadius(l);cuts.add(Math.floor(p-r));cuts.add(Math.ceil(p+r));}
+    for(const cut of cuts){
+     const offset=cut-start;if(offset<32||extent-offset<32)continue;
+     const a={...b,...(axis==="x"?{width:offset}:{height:offset})};
+     const z={...b,position:{...b.position,[axis]:cut},...(axis==="x"?{width:extent-offset}:{height:extent-offset})};
+     // Use the original list, so a wall or source is never lost through
+     // accumulated rounding or changes to the parent region.
+     const one=regionSources(a,lights),two=regionSources(z,lights);
+     const gain=work*b.width*b.height-regionWork(one)*a.width*a.height-regionWork(two)*z.width*z.height;
+     if(gain>0&&(!best||gain>best.gain))best={index,parts:[{bounded:a,sources:one},{bounded:z,sources:two}],gain};
+    }
+   }
+  }
+  if(!best)break;
+  regions.splice(best.index,1,...best.parts);
+ }
+ return regions;
+}
+
+export function nativeSolarPasses(plan:BoundedSolarPlan,lights:ResolvedLight[],grade:SolarGrade|null,mode:SolarCompositor,z:number,shaderFor=compatibleLightShader,ambientShaderFor=nativeAmbientShader,compositeShaderFor=nativeDenseCompositeShader,partitionDense=true){
  const ambient=mode==="ambient"||mode==="advanced",particles=mode==="particles"||mode==="advanced";
  const ambientSources=withoutLightFx(lights),sources=particles?lights:ambientSources;
  const color=nativeAmbientColor(grade),mapPlan=ambient&&plan.map&&color.alpha>0?planBoundedSolar(plan.map,[]):null;
  const dense=sources.length>1&&sources.reduce((n,l)=>n+l.segments.length,0)>DENSE_LIGHT_WALLS;
  const common={blend:"SRC_OVER" as const,layer:"MAP" as const};
+ if(dense&&partitionDense){
+  const extent=mapPlan?plan:planBoundedSolar(null,sources);
+  if(!extent)return [];
+  return denseSolarRegions(extent,sources).flatMap(({bounded,sources:local})=>mapPlan?[{...common,shader:compositeShaderFor(local,particles),uniforms:[{name:"skyRgb",value:color.rgb},{name:"skyAlpha",value:color.alpha},...boundedSolarUniforms(bounded),{name:"solarOrigin",value:bounded.position},...lightUniformValues(local)],z,bounded}]:local.length?[{...common,shader:shaderFor(local,particles),uniforms:[{name:"solarOrigin",value:bounded.position},...lightUniformValues(local)],z,bounded}]:[]);
+ }
  if(dense&&mapPlan){
   return [{...common,shader:compositeShaderFor(sources,particles),uniforms:[{name:"skyRgb",value:color.rgb},{name:"skyAlpha",value:color.alpha},...boundedSolarUniforms(plan),{name:"solarOrigin",value:plan.position},...lightUniformValues(sources)],z,bounded:plan}];
  }
