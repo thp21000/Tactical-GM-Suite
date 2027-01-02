@@ -9,7 +9,7 @@ export const LIGHT_RENDER_STATUS="fr.quentin.tactical-gm-suite/environment/light
 export type LightRenderMetrics={surfaces:number;maxShaderChars:number;maxUniforms:number;maxSources:number};
 export function lightRenderMetrics(items:readonly {sksl?:unknown;uniforms?:unknown}[]):LightRenderMetrics{
  const effects=items.filter(i=>typeof i.sksl==="string");
- return {surfaces:effects.length,maxShaderChars:Math.max(0,...effects.map(i=>(i.sksl as string).length)),maxUniforms:Math.max(0,...effects.map(i=>Array.isArray(i.uniforms)?i.uniforms.length:0)),maxSources:Math.max(0,...effects.map(i=>Array.isArray(i.uniforms)?i.uniforms.filter(u=>typeof u?.name==="string"&&/^lp\\d+$/.test(u.name)).length:0))};
+ return {surfaces:effects.length,maxShaderChars:Math.max(0,...effects.map(i=>(i.sksl as string).length)),maxUniforms:Math.max(0,...effects.map(i=>Array.isArray(i.uniforms)?i.uniforms.length:0)),maxSources:Math.max(0,...effects.map(i=>Array.isArray(i.uniforms)?i.uniforms.filter(u=>typeof u?.name==="string"&&/^lp[0-9]+$/.test(u.name)).length:0))};
 }
 export type LightRenderStatus={room:string;metrics?:LightRenderMetrics;state:"off"|"blocked"|"empty"|"created"|"error"|"standby";requested:number;resolved:number;skipped:number;wallLimited?:number;fxRequested?:number;fxResolved?:number;fxFallback?:LightFxFallback;zoomBand?:0|1|2|3|4;requestedQuality?:WeatherQuality;effectiveQuality?:WeatherQuality;updateMs?:number;solar?:SolarVisualStatus};
 export function lightRenderStatus(room:string,requested:number,resolved:number,enabled:boolean,present:boolean,error=false,standby=0):LightRenderStatus{
