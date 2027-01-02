@@ -7175,3 +7175,38 @@ test("open portals can connect a bent passage without crossing closed barriers",
  assert.equal(createLightRoomGate(state,[o])(target,0),true);
  assert.equal(createLightRoomGate({...state,paths:state.paths.map(x=>x.id==="door"?{...x,open:false}:x)},[o])(target,0),false);
 });
+
+test("room vision follows concave caves and internal pillars without opening a sealed room",()=>{
+ const p=(x,y)=>({x,y}),w=(id,points,closed=false)=>newWallPath(id,id,"wall",points,closed);
+ // L-shaped cave: no open door and no straight ray from token to campfire.
+ const shell=w("cave",[p(0,0),p(200,0),p(200,60),p(60,60),p(60,200),p(0,200)],true);
+ const observer={position:p(30,170),zIndex:0},target=p(170,30);
+ const state={v:1,native:true,playerVision:true,paths:[shell]};
+ const lamp={...newLight("fire","Campfire",{kind:"fixed",...target}),vision:"all",walls:true,projection:"hearth",length:1};
+ const scene={v:1,lights:[lamp]};
+ assert.equal(createLightRoomGate(state,[observer])(target,0),true);
+ assert.deepEqual(roomConnectedLights(scene,state,[observer],[]).scene.lights,[lamp]);
+ const partition=w("partition",[p(0,90),p(60,90)]);
+ assert.equal(createLightRoomGate({...state,paths:[shell,partition]},[observer])(target,0),false);
+ // A closed window remains a room barrier even if its native sight is transparent.
+ const window={...newWallPath("window","Window","window",[p(20,90),p(40,90)]),sight:"none"};
+ const a=w("left",[p(0,90),p(20,90)]),b=w("right",[p(40,90),p(60,90)]);
+ const closed={...state,paths:[shell,a,window,b]};
+ assert.equal(createLightRoomGate(closed,[observer])(target,0),false);
+ assert.equal(createLightRoomGate(patchWallPath(closed,"window",{open:true}),[observer])(target,0),true);
+ const room=w("room",[p(0,0),p(300,0),p(300,200),p(0,200)],true);
+ const pillar=w("pillar",[p(130,70),p(170,70),p(170,130),p(130,130)],true);
+ const chamber={v:1,paths:[room,pillar]};
+ assert.equal(createLightRoomGate(chamber,[{position:p(60,100),zIndex:0}])(p(240,100),0),true);
+ assert.equal(createLightRoomGate(chamber,[{position:p(60,100),zIndex:0}])(p(150,100),0),false);
+});
+test("an isolated source cannot exhaust the route budget for another light in the same cave",()=>{
+ const p=(x,y)=>({x,y}),w=(id,points)=>newWallPath(id,id,"wall",points,true);
+ const shell=w("cave",[p(0,0),p(200,0),p(200,60),p(60,60),p(60,200),p(0,200)]);
+ const room=w("closed",[p(220,0),p(300,0),p(300,80),p(220,80)]);
+ const observer={position:p(30,170),zIndex:0},state={v:1,paths:[shell,room]};
+ const gate=createLightRoomGate(state,[observer]);
+ assert.equal(gate(p(250,40),0),false);
+ assert.equal(gate(p(170,30),0),true);
+ assert.equal(gate(p(170,30),1),false);
+});
