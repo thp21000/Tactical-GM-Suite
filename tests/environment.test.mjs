@@ -3854,7 +3854,7 @@ test("native emitters use bounded compatible light geometry and carried light gr
  assert.deepEqual(parseArchitecture({v:1,paths:[],nativeLighting:true}),{v:1,paths:[],nativeLighting:true});
 });
 
-import {planFixedLitPatches} from "../src/features/environment/nativeMixedLightModel.ts";
+import {planFixedLitPatches} from "../src/features/environment/nativeLitPatchPlanner.ts";
 test("fixed light patches stay within both radii, respect walls, field and elevation",()=>{
  const scene={v:1,native:true,playerVision:true,nativeLighting:true,paths:[]};
  const observer={tokenId:"a",position:{x:0,y:0},rotation:90,radius:500,angle:90,zIndex:0,lightType:"PRIMARY",render:"color",signature:"a"};
@@ -6672,7 +6672,8 @@ test("all graphical presets and legacy saved decorative records provide real rul
 });
 
 
-import {planContinuousLitPatches,shadowDiskClearance,MAX_CONTINUOUS_LIT_PATCHES} from "../src/features/environment/nativeMixedLightModel.ts";
+import {planContinuousLitPatches,shadowDiskClearance} from "../src/features/environment/nativeLitPatchPlanner.ts";
+import {MAX_CONTINUOUS_LIT_PATCHES} from "../src/features/environment/nativeMixedLightModel.ts";
 test("uniform night reveals a continuous full lamp field instead of two separated bright and dim disks",()=>{
  const scene={v:1,native:true,playerVision:true,paths:[]};
  const o={tokenId:"a",position:{x:-100,y:0},rotation:0,radius:600,angle:360,zIndex:0,lightType:"PRIMARY",render:"color",signature:"a"};

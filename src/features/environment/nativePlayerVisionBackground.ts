@@ -8,7 +8,7 @@ import {planLightVision,mechanicalEmitterCarriers,directVisionCounts,directLight
 import {ruleZones,planZoneVision,createZoneEmitterLimit,MAX_ZONE_VISION_PATCHES} from "./nativeZoneVisionModel";
 import {nativeFogAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
-import {planFixedLitPatches,planContinuousLitPatches,MAX_CONTINUOUS_LIT_PATCHES,MAX_LIT_PATCHES} from "./nativeMixedLightModel";
+import {MAX_CONTINUOUS_LIT_PATCHES,MAX_LIT_PATCHES} from "./nativeMixedLightModel";
 import {planNativeEmitters,reconcileNativeEmitters} from "./nativeEmitterModel";
 import OBR,{buildLight,buildEffect,isEffect,isLight} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
@@ -140,7 +140,11 @@ export function setupNativePlayerVisionBackground(){
     const usePatches=(zoned||ambient==="dark")&&patchEmitters.length>0&&!magicalDarkness;
     trackPositions=nativeVisionMotionNeedsReplan(zoned,usePatches)||trackedLights.lights.some(l=>l.enabled&&l.intensity>0);
     const remaining=Math.max(0,budget-basePlans.length-reserved);
-    const patchCandidates=usePatches&&state?(zoned?planFixedLitPatches(dimPlans(),emitters,{...state,nativeLighting:true,magicalDarkness:undefined},createZoneEmitterLimit(zones)):planContinuousLitPatches(dimPlans(),patchEmitters,state,remaining)):[];
+    // Expensive mixed-light coverage is needed only for a dark/zoned scene
+    // with an eligible emitter that is not already covered by direct vision.
+    const patchPlanner=usePatches&&state?await import("./nativeLitPatchPlanner"):null;
+    if(!current())return;
+    const patchCandidates=patchPlanner&&state?(zoned?patchPlanner.planFixedLitPatches(dimPlans(),emitters,{...state,nativeLighting:true,magicalDarkness:undefined},createZoneEmitterLimit(zones)):patchPlanner.planContinuousLitPatches(dimPlans(),patchEmitters,state,remaining)):[];
     const patches=patchCandidates;
     if(usePatches&&!zoned&&(remaining===0||patches.length>=remaining))atBudget=true;
     const directLights=directCandidates.slice(0,Math.max(0,budget-basePlans.length-patches.length));
