@@ -1,7 +1,7 @@
 import {nativeAmbientColor} from "./solarAtmosphereModel.ts";
 export {nativeAmbientColor} from "./solarAtmosphereModel.ts";
 import {compatibleLightShader} from "./compatibleLightShader.ts";
-import {lightShader,lightCoverage,lightEnergy,lightUniformValues} from "./lightShader.ts";
+import {lightShader,lightCoverage,lightEnergy,lightPairedFields,lightUniformValues} from "./lightShader.ts";
 import {planBoundedSolar,boundedSolarUniforms,type BoundedSolarPlan} from "./boundedSolarModel.ts";
 import type {SolarGrade} from "./solarModel.ts";
 import type {ResolvedLight} from "./lightModel.ts";
@@ -40,8 +40,8 @@ half4 main(float2 localCoord){
 // some host fog/GPU combinations replace the map texture with flat glow.
 // Compose tint and emission mathematically in one premultiplied effect.
 // No scene sampling, model matrix, opaque black, or change to native fog.
-export function nativeDenseCompositeShader(sources:ResolvedLight[],particles:boolean){
- const lighting=lightShader(sources,particles,false,true);
+export function nativeDenseCompositeShader(sources:ResolvedLight[],particles:boolean,sharedFields=true){
+ const lighting=lightShader(sources,particles,false,true,sharedFields);
  return `uniform vec3 skyRgb;
 uniform float skyAlpha;
 uniform float mapPresent;
@@ -52,8 +52,9 @@ ${lighting.declarations}
 ${lighting.functions}
 half4 main(float2 localCoord){
  vec2 coord=localCoord+solarOrigin;
- ${lightEnergy(sources,particles)}
- ${lightCoverage(sources,"reliefLight")}
+ ${sharedFields?lightPairedFields(sources):""}
+ ${lightEnergy(sources,particles,sharedFields)}
+ ${lightCoverage(sources,"reliefLight",sharedFields)}
  float onMap=mapPresent*step(mapMin.x,coord.x)*step(mapMin.y,coord.y)*step(coord.x,mapMax.x)*step(coord.y,mapMax.y);
  float relief=smoothstep(0.0,0.75,coverage);
  float shade=clamp(skyAlpha,0.0,0.72)*(1.0-relief)*onMap;

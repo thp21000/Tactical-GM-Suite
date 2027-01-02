@@ -3,7 +3,7 @@ import {createRequire} from "node:module";
 import {join,dirname} from "node:path";
 import {lightShader,lightUniformValues} from "../src/features/environment/lightShader.ts";
 import {compatibleLightShader} from "../src/features/environment/compatibleLightShader.ts";
-import {nativeSolarPasses,nativeAmbientShader} from "../src/features/environment/nativeSolarPasses.ts";
+import {nativeSolarPasses,nativeDenseCompositeShader,nativeAmbientShader} from "../src/features/environment/nativeSolarPasses.ts";
 import {deriveSolar,emptySolar} from "../src/features/environment/solarModel.ts";
 import {protectedLightingShader} from "../src/features/environment/protectedLightingShader.ts";
 import {MAX_LIGHTS,newLight,resolveLights} from "../src/features/environment/lightModel.ts";
@@ -325,3 +325,32 @@ for(const [x,y] of [[32,32],[50,32],[90,32],[170,32],[250,250]]){
 assert.ok(denseSample(80,32,32)[0]>denseSample(80,250,250)[0]);
 densePaint.setShader(null);densePaint.delete();denseShader.delete();denseEffect.delete();denseSurface.dispose();
 console.log("SkSL raster OK: single dense composite retains map contrast");
+
+// Reproduce 1 -> 2 -> 3 dense campfires with active effects. Compare the
+// paired field with the previous independent fields, over real map pixels.
+import {planBoundedSolar} from "../src/features/environment/boundedSolarModel.ts";
+const firePair=densePair.map((l,i)=>({...l,animation:"fire",fx:fxFixture[0].fx,fxStack:fxFixture[0].fxStack,id:"camp"+i}));
+const fireThird={...firePair[1],id:"camp2",position:{x:170,y:170},segments:firePair[1].segments.map(w=>({a:{x:w.a.x,y:w.a.y+138},b:{x:w.b.x,y:w.b.y+138},oneSided:w.oneSided}))};
+function pairedPixels(lights,sharedFields,clock){
+ const plan=planBoundedSolar(densePlan.map,lights);
+ const [pass]=nativeSolarPasses(plan,lights,denseGrade,"advanced",1,compatibleLightShader,nativeAmbientShader,(ls,fx)=>nativeDenseCompositeShader(ls,fx,sharedFields));
+ const effect=ck.RuntimeEffect.Make(pass.shader);assert.ok(effect,"campfire composition");
+ const entries=new Map(pass.uniforms.map(u=>[u.name,u.value]));entries.set("time",clock);
+ const flat=[];for(let i=0;i<effect.getUniformCount();i++){const name=effect.getUniformName(i),v=entries.get(name);assert.notEqual(v,undefined,name);flat.push(...(typeof v==="number"?[v]:v.z!==undefined?[v.x,v.y,v.z]:[v.x,v.y]));}
+ assert.equal(flat.length,effect.getUniformFloatCount());
+ const shader=effect.makeShader(flat),surface=ck.MakeSurface(192,192),paint=new ck.Paint(),canvas=surface.getCanvas();assert.ok(shader&&surface);
+ canvas.clear(ck.Color(70,80,90,1));paint.setBlendMode(ck.BlendMode.SrcOver);paint.setShader(shader);canvas.save();canvas.translate(pass.bounded.position.x,pass.bounded.position.y);canvas.drawRect(ck.LTRBRect(0,0,pass.bounded.width,pass.bounded.height),paint);canvas.restore();surface.flush();
+ const points=[[32,32],[50,32],[90,32],[170,32],[170,170],[180,180]];
+ const pixels=points.map(([x,y])=>[...canvas.readPixels(x,y,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB})]);
+ paint.setShader(null);paint.delete();shader.delete();surface.dispose();effect.delete();return pixels;
+}
+for(const lights of [firePair,[...firePair,fireThird]]){
+ const paired=nativeDenseCompositeShader(lights,true);
+ assert.equal((paired.match(/if \(rayWall\(origin, p,/g)||[]).length,lights.reduce((n,l)=>n+l.segments.length,0));
+ assert.doesNotMatch(paired,/float lightField\d+\(/);
+ for(const clock of [0,2.4]){
+  const actual=pairedPixels(lights,true,clock),reference=pairedPixels(lights,false,clock);
+  actual.forEach((px,i)=>px.forEach((channel,j)=>assert.ok(Math.abs(channel-reference[i][j])<=2,"paired field differs at "+i+","+j)));
+ }
+}
+console.log("SkSL raster OK: shared dense light rays preserve independent emission and relief");

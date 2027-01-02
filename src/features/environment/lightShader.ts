@@ -14,7 +14,7 @@ import {DENSE_LIGHT_WALLS,type ResolvedLight} from "./lightModel.ts";
 import {wallSlots,wallUniformDeclarations,wallUniformValues,guardedWallCode} from "./lightWallUniforms.ts";
 const hardWallTest=(args:string)=>"  if (rayWall(origin, p, "+args+")) return 0.0;";
 const wallTest=(args:string)=>hardWallTest(args)+"\n  if(soft>0.0)shadow=min(shadow,wallPenumbra(origin,p,"+args+",outer,soft));";
-export function lightShader(sources:ResolvedLight[],nativeFx=false,ambientRelief=false,dualRelief=false){
+export function lightShader(sources:ResolvedLight[],nativeFx=false,ambientRelief=false,dualRelief=false,pairedRelief=false){
  if(!sources.length)return {declarations:"",functions:"",apply:""};
  const kinds=sources.flatMap(l=>activeLightEffects(l).map(f=>LIGHT_FX_KINDS.indexOf(f.kind)));
  // Keep the configured illumination field stable. Decorative flicker can
@@ -33,7 +33,7 @@ bool rayWall(vec2 source,vec2 target,vec2 a,vec2 b,float one){
 }
 ${sources.some(l=>l.segments.length<=DENSE_LIGHT_WALLS&&(l.segments.length>0||wallSlots(l)>0))?WALL_PENUMBRA_SHADER:""}
 ${kinds.length?(nativeFx?NATIVE_LIGHT_FX_SHADER:fxWallShader(sources)+FX_COLLISION_SHADER+lightFxShaderForKinds(kinds)):""}
-`+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+`float ${dualRelief?"lightField":"light"}${i}(vec2 p${dualRelief?",bool relief":""}){
+`+sources.map((l,i)=>(l.clipZone?maskFunction("lightClip"+i,zoneStrokes(l.clipZone),l.clipZone.feather)+"\n":"")+(l.emitter?polygonFunction(l.emitter.points,0,"emitter"+i)+"\n":"")+(pairedRelief?pairedLightField(l,i):`float ${dualRelief?"lightField":"light"}${i}(vec2 p${dualRelief?",bool relief":""}){
  vec2 origin=${lightOrigin(l,i,"p")}; vec2 delta=p-origin; float centerDistance=length(delta);
  float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};
  if(d>=lr${i}||li${i}<=0.0)return 0.0;
@@ -60,8 +60,8 @@ ${guardedWallCode(l,i,l.segments.length>DENSE_LIGHT_WALLS?hardWallTest:wallTest)
  ${l.projection==="searchBeam"?`// A single field: the ground spot and beam are unioned, not added.\n float shaftEnd=1.0-smoothstep(spotDistance,spotDistance+spotRadius,d);\n strength=max(strength*${ambientRelief?"0.85":dualRelief?"(relief?0.85:0.42)":"0.42"}*shaftEnd,spot*shadow);`:""}
  float motion=${reliefMotion};
  return clamp(strength*${ambientRelief?`min(1.0,li${i}*motion*1.65)`:dualRelief?`(relief?min(1.0,li${i}*motion*1.65):li${i}*motion)`:`li${i}*motion`}${l.clipZone?"*lightClip"+i+"(p)":""},0.0,1.0);
-}${dualRelief?`\nfloat light${i}(vec2 p){return lightField${i}(p,false);}\nfloat reliefLight${i}(vec2 p){return lightField${i}(p,true);}`:""}`).join("\n");
- const apply=lightEnergy(sources,nativeFx)+(dualRelief?lightCoverage(sources,"reliefLight"):"")+`
+}${dualRelief?`\nfloat light${i}(vec2 p){return lightField${i}(p,false);}\nfloat reliefLight${i}(vec2 p){return lightField${i}(p,true);}`:""}`)).join("\n");
+ const apply=(pairedRelief?lightPairedFields(sources):"")+lightEnergy(sources,nativeFx,pairedRelief)+(dualRelief?lightCoverage(sources,"reliefLight",pairedRelief):"")+`
  // Restore illumination on the original texture and modulate its channels
  // with the same animated light field.
  vec3 original=clamp(rgb,0.0,1.0);
@@ -76,6 +76,40 @@ ${guardedWallCode(l,i,l.segments.length>DENSE_LIGHT_WALLS?hardWallTest:wallTest)
  `;
  return {declarations,functions,apply};
 }
+
+// Dense native composition needs both the animated emission and the stable
+// ambient opening at each pixel. Compute them together: one wall-ray scan,
+// one animation evaluation and one coordinate transform per source.
+function pairedLightField(l:ResolvedLight,i:number){
+ const dense=l.segments.length>DENSE_LIGHT_WALLS;
+ const hard=(args:string)=>"  if (rayWall(origin, p, "+args+")) return vec2(0.0);";
+ const walls=guardedWallCode(l,i,args=>hard(args)+(dense?"":"\n  if(soft>0.0)shadow=min(shadow,vec2(wallPenumbra(origin,p,"+args+",outer.x,soft),wallPenumbra(origin,p,"+args+",outer.y,soft)));"));
+ return `vec2 lightPair${i}(vec2 p){
+ vec2 origin=${lightOrigin(l,i,"p")}; vec2 delta=p-origin; float centerDistance=length(delta);
+ float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};
+ if(d>=lr${i}||li${i}<=0.0)return vec2(0.0);
+ vec2 animated=animationField(lt${i},mod(time,1000.0)*lm${i}.y,lv${i}.z,lm${i}.x);
+ vec2 outer=lr${i}*vec2(animated.y,1.0); vec2 bright=lp${i}.z*vec2(animated.y,1.0);
+ vec2 axis=${movingProjection(l.projection)?`movingBeamAxis(la${i}.xy,lbm${i},time)`:`la${i}.xy`};
+ float cone=centerDistance>0.00001?coneFalloff(dot(delta/centerDistance,axis),la${i}.z):1.0;
+ ${l.projection==="searchBeam"?`vec2 spotRadius=max(vec2(0.00001),outer*lbs${i}.x);
+ vec2 spotDistance=min(outer*lbs${i}.y,outer-spotRadius);
+ vec2 spot=vec2(1.0-smoothstep(spotRadius.x*0.30,spotRadius.x,length(delta-axis*spotDistance.x)),1.0-smoothstep(spotRadius.y*0.30,spotRadius.y,length(delta-axis*spotDistance.y)));
+ if(cone<=0.0&&spot.x<=0.0&&spot.y<=0.0)return vec2(0.0);`:"if(cone<=0.0)return vec2(0.0);"}
+ float soft=clamp(lv${i}.x,0.0,1.0); vec2 shadow=vec2(1.0);
+ ${l.areaRadius!==undefined||l.projection==="windowBeam"||l.projection==="wall"&&l.lineHalfLength!==undefined?guardedWallCode(l,i,args=>`if(rayWall(lp${i}.xy,p,${args}))return vec2(0.0);`):""}
+ ${walls}
+ float coreRelief=(bright.y>0.0?1.0:0.40)*pow(max(0.0,1.0-smoothstep(bright.y,max(outer.y,bright.y+0.00001),d)),0.85)*(1.0-smoothstep(max(bright.y,outer.y*0.90),max(outer.y,bright.y+0.00001),d));
+ vec2 strength=vec2(lightFalloff(d,bright.x,outer.x,lv${i}.y),coreRelief)*cone*shadow;
+ ${l.projection==="searchBeam"?`vec2 shaftEnd=vec2(1.0)-smoothstep(spotDistance,spotDistance+spotRadius,vec2(d)); strength=max(strength*vec2(0.42,0.85)*shaftEnd,spot*shadow);`:""}
+ if(d>outer.x)strength.x=0.0;
+ return clamp(strength*vec2(li${i}*animated.x,min(1.0,li${i}*max(0.85,animated.x)*1.65))${l.clipZone?"*lightClip"+i+"(p)":""},vec2(0.0),vec2(1.0));
+}`;
+}
+export function lightPairedFields(sources:readonly ResolvedLight[]){
+ return sources.map((l,i)=>`vec2 pair${i}=vec2(0.0); if(lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)}))pair${i}=lightPair${i}(coord);`).join("\n");
+}
+
 export function lightUniformValues(sources:ResolvedLight[]){
  return sources.flatMap((l,i)=>{
   const rgb=Number.parseInt(l.color.slice(1),16),r=l.direction*Math.PI/180,optics=lightOptics(l);
@@ -91,16 +125,16 @@ export function lightUniformValues(sources:ResolvedLight[]){
 // Screen accumulation preserves texture contrast and combines overlapping
 // sources without replacing their colors with an averaged translucent paint.
 export const LIGHT_RESPONSE_SHADER="vec3 diffuseColor=mix(energy,vec3(peak),0.20*textureResponse); vec3 delta=0.30*diffuseColor-0.18*max(vec3(peak)-diffuseColor,vec3(0.0))+0.62*fxRadiance-vec3(0.42*fxExtinction)+0.18*haloEnergy;";
-export function lightEnergy(sources:readonly ResolvedLight[],nativeFx=false){
+export function lightEnergy(sources:readonly ResolvedLight[],nativeFx=false,paired=false){
  const slots=nativeFx?[]:fxCollisionSlots(sources);
  const kinds=sources.flatMap(l=>activeLightEffects(l).map(f=>LIGHT_FX_KINDS.indexOf(f.kind)));
- return " float peak=0.0; vec3 energy=vec3(0.0); vec3 fxRadiance=vec3(0.0); float fxExtinction=0.0; vec3 haloEnergy=vec3(0.0); float textureResponse=0.0;\n"+sources.map((l,i)=>` if(lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})){float e${i}=light${i}(coord); if(e${i}>0.0){peak=max(peak,e${i}); vec3 emission${i}=clamp(${l.projection==="windowBeam"?`lc${i}.rgb*glassColor(dot(coord-lp${i}.xy,vec2(-la${i}.y,la${i}.x))/max(ll${i},0.00001),lgA${i},lgB${i},lgC${i})`:`lc${i}.rgb`}*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i}); vec3 opticalCore${i}=mix(emission${i},vec3(e${i}),0.60)*e${i}*e${i}*lo${i}.x; haloEnergy=vec3(1.0)-(vec3(1.0)-haloEnergy)*(vec3(1.0)-opticalCore${i}); textureResponse=max(textureResponse,e${i}*lo${i}.y);${activeLightEffects(l).map((fx,j)=>nativeFx?nativeFxApply(l,i,fxIndex(i,j),j):fxApply(l,i,fxIndex(i,j),j,lightFxKernelName(kinds,LIGHT_FX_KINDS.indexOf(fx.kind)),slots[i])).join("")}}}`).join("\n");
+ return " float peak=0.0; vec3 energy=vec3(0.0); vec3 fxRadiance=vec3(0.0); float fxExtinction=0.0; vec3 haloEnergy=vec3(0.0); float textureResponse=0.0;\n"+sources.map((l,i)=>` if(${paired?"pair"+i+".x>0.0":`lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})`}){float e${i}=${paired?"pair"+i+".x":`light${i}(coord)`}; if(e${i}>0.0){peak=max(peak,e${i}); vec3 emission${i}=clamp(${l.projection==="windowBeam"?`lc${i}.rgb*glassColor(dot(coord-lp${i}.xy,vec2(-la${i}.y,la${i}.x))/max(ll${i},0.00001),lgA${i},lgB${i},lgC${i})`:`lc${i}.rgb`}*e${i} ,0.0,1.0); energy=vec3(1.0)-(vec3(1.0)-energy)*(vec3(1.0)-emission${i}); vec3 opticalCore${i}=mix(emission${i},vec3(e${i}),0.60)*e${i}*e${i}*lo${i}.x; haloEnergy=vec3(1.0)-(vec3(1.0)-haloEnergy)*(vec3(1.0)-opticalCore${i}); textureResponse=max(textureResponse,e${i}*lo${i}.y);${activeLightEffects(l).map((fx,j)=>nativeFx?nativeFxApply(l,i,fxIndex(i,j),j):fxApply(l,i,fxIndex(i,j),j,lightFxKernelName(kinds,LIGHT_FX_KINDS.indexOf(fx.kind)),slots[i])).join("")}}}`).join("\n");
 }
 
 // Reuse the exact animated light field for ambient relief, without calculating
 // color, optical halos or particles a second time.
-export function lightCoverage(sources:readonly ResolvedLight[],field="light"){
- return "float coverage=0.0;\n"+sources.map((l,i)=>`if(lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})){float v${i}=${field}${i}(coord);if(v${i}>0.0&&v${i}<=1.0)coverage=max(coverage,v${i});}`).join("\n");
+export function lightCoverage(sources:readonly ResolvedLight[],field="light",paired=false){
+ return "float coverage=0.0;\n"+sources.map((l,i)=>`if(${paired?"pair"+i+".y>0.0":`lightMayReachPixel(coord,lp${i}.xy,${cullRadiusExpression(l,i)})`}){float v${i}=${paired?"pair"+i+".y":`${field}${i}(coord)`};if(v${i}>0.0&&v${i}<=1.0)coverage=max(coverage,v${i});}`).join("\n");
 }
 
 function fxWallShader(sources:readonly ResolvedLight[]){
