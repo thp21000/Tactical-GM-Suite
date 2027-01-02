@@ -1,17 +1,20 @@
 import OBR,{buildShape,isShape,type Item} from "@owlbear-rodeo/sdk";
-import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems} from "../../core/obr/sdkEvents";
+import {subscribeSceneMetadata,subscribeSceneReady,subscribeSceneItems,subscribePlayerChange} from "../../core/obr/sdkEvents";
 import {isSupportedTacticalTokenItem} from "../../core/tokens/tokenEligibility";
 import {LIGHT_SCENE_KEY,parseLightRecord,emptyLights} from "./lightModel";
 import {writeLights,isSupportedLightShape} from "./lightSceneService";
 import {planLightSwitches,toggleLightSwitch} from "./lightSwitchModel";
 import {LIGHT_CONTROL,LIGHT_CONTROL_BASE,LIGHT_CONTROL_POS,LIGHT_CONTROL_ON,lightControlOwned,controlMove,anchorSignature,controlCarrierKey,controlGestureKey,createControlSettle,controlRelativePosition} from "./lightNativeControlModel";
 import {createRenderQueue} from "./environmentRenderQueue";
+import {createNativeDeleteTracker} from "./nativeDeleteTracker";
+import type {LightSource} from "./lightModel";
 import {readPreferences} from "../../core/storage/preferences";
 import {translate} from "../../i18n/translate";
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const behavior:NonNullable<Item["disableAttachmentBehavior"]>=["VISIBLE","SCALE","ROTATION","DELETE","LOCKED","COPY"];
 export function createNativeLightControls(enabled:()=>boolean,notify:(key:string,variant?:"INFO"|"ERROR"|"SUCCESS")=>void){
  let epoch=0,sceneSeen="",itemSeen="",registered="",menus=Promise.resolve(),tracked=emptyLights(),consumed="",carrierSeen="",carrierMoved=false;
+ const deletion=createNativeDeleteTracker<{item:Item;source:LightSource}>();
  const schedule=(work:()=>void,delay:number)=>{const timer=setTimeout(work,delay);return ()=>clearTimeout(timer);};
  const settle=createControlSettle(schedule,()=>queue.schedule());
  const carrierSettle=createControlSettle(schedule,()=>queue.schedule(),250);
@@ -25,6 +28,22 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
   if(!state)return;
   tracked=state;
   const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies,items);
+  if(!enabled())deletion.clear();
+  else{
+   const missing=deletion.missing(new Set(items.map(i=>i.id))).filter(({item,source})=>
+    !proxies.some(p=>p.metadata[LIGHT_CONTROL]===source.id)&&
+    (source.anchor.kind!=="token"||items.some(p=>p.id===item.attachedTo)));
+   if(missing.length){
+    const guard=()=>current()&&enabled();
+    const saved=await writeLights(guard,old=>{
+     const ids=new Set(missing.filter(({source})=>old.lights.some(l=>l.id===source.id&&same(l,source))).map(({source})=>source.id));
+     return ids.size?{...old,lights:old.lights.filter(l=>!ids.has(l.id)),...(old.groups?{groups:old.groups.map(g=>({...g,members:g.members.filter(id=>!ids.has(id))}))}:{})}:null;
+    });
+    if(!guard())return;
+    if(!saved){queue.schedule();return;}
+    state=tracked=saved;notify("saved","SUCCESS");
+   }
+  }
   const carrierKey=controlCarrierKey(state,items);
   if(enabled()){settle.update(gesture);carrierSettle.update(carrierKey);}
   if(enabled()&&(settle.pending(gesture)||carrierSettle.pending(carrierKey)))return; // Preserve the actual handle during the native drag.
@@ -60,7 +79,12 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
    const l=sources.get(id)!,parent=parentFor(id),baseline=controlRelativePosition(plan.position,parent);
    if(Math.hypot(item.position.x-plan.position.x,item.position.y-plan.position.y)>=.25||item.metadata[LIGHT_CONTROL_BASE]!==anchorSignature(l)||!same(item.metadata[LIGHT_CONTROL_POS],baseline)||item.metadata[LIGHT_CONTROL_ON]!==l.enabled||item.visible||item.locked||item.disableHit||item.name!==l.name||item.attachedTo!==parent?.id||parent&&!same(item.disableAttachmentBehavior?.slice().sort(),behavior.slice().sort())||!isShape(item)||item.width!==plan.radius*2||item.height!==plan.radius*2||item.scale.x!==1||item.scale.y!==1||item.rotation!==0)updates.set(item.id,plan);
   }
-  if(remove.length)await OBR.scene.items.deleteItems(remove);
+  // Arm only handles confirmed against the current canonical source.
+  deletion.remember(proxies.flatMap(item=>{
+   const id=String(item.metadata[LIGHT_CONTROL]),source=sources.get(id);
+   return enabled()&&source&&wanted.has(id)&&!remove.includes(item.id)&&!updates.has(item.id)&&item.visible===false&&item.metadata[LIGHT_CONTROL_BASE]===anchorSignature(source)&&item.metadata[LIGHT_CONTROL_ON]===source.enabled?[[item.id,{item,source}] as const]:[];
+  }));
+  if(remove.length){deletion.forget(remove);await OBR.scene.items.deleteItems(remove);}
   if(!current()||enabled()&&(!settle.matches(gesture)||!carrierSettle.matches(carrierKey)||settle.pending(gesture)||carrierSettle.pending(carrierKey)))return;
   if(updates.size)await OBR.scene.items.updateItems([...updates.keys()],drafts=>{
    for(const i of drafts){const p=updates.get(i.id);if(!p||!isShape(i)||!lightControlOwned(i)||!current()||enabled()&&(!settle.matches(gesture)||!carrierSettle.matches(carrierKey)))continue;const snapshot=proxies.find(x=>x.id===i.id);if(!snapshot||!same(i.position,snapshot.position)||i.metadata[LIGHT_CONTROL_BASE]!==snapshot.metadata[LIGHT_CONTROL_BASE])continue;const l=sources.get(p.id)!;i.position=p.position;i.name=l.name;i.visible=false;i.locked=false;i.disableHit=false;i.width=p.radius*2;i.height=p.radius*2;i.scale={x:1,y:1};i.rotation=0;const parent=parentFor(p.id);if(parent){i.attachedTo=parent.id;i.disableAttachmentBehavior=behavior.slice();}else{delete i.attachedTo;delete i.disableAttachmentBehavior;}i.metadata[LIGHT_CONTROL_BASE]=anchorSignature(l);i.metadata[LIGHT_CONTROL_POS]=controlRelativePosition(p.position,parent);i.metadata[LIGHT_CONTROL_ON]=l.enabled;}
@@ -90,9 +114,10 @@ export function createNativeLightControls(enabled:()=>boolean,notify:(key:string
    registered=wanted;
   }).catch(console.warn);
  };
- const refresh=(hard=false)=>{if(!enabled()){settle.clear();carrierSettle.clear();consumed="";}queue.schedule(hard);refreshMenus();};
- subscribeSceneReady(()=>{epoch++;sceneSeen=itemSeen=consumed=carrierSeen="";tracked=emptyLights();carrierMoved=false;settle.clear();carrierSettle.clear();queue.invalidate();refresh(true);});
+ const refresh=(hard=false)=>{if(!enabled()){deletion.clear();settle.clear();carrierSettle.clear();consumed="";}queue.schedule(hard);refreshMenus();};
+ subscribeSceneReady(()=>{deletion.clear();epoch++;sceneSeen=itemSeen=consumed=carrierSeen="";tracked=emptyLights();carrierMoved=false;settle.clear();carrierSettle.clear();queue.invalidate();refresh(true);});
  subscribeSceneMetadata(meta=>{const key=JSON.stringify(meta[LIGHT_SCENE_KEY]);if(key!==sceneSeen){sceneSeen=key;tracked=meta[LIGHT_SCENE_KEY]==null?emptyLights():parseLightRecord(meta[LIGHT_SCENE_KEY])??tracked;queue.schedule();}});
+ subscribePlayerChange(player=>{if(player.role==="GM"&&enabled())deletion.select(player.selection??[]);else deletion.clear();});
  subscribeSceneItems(items=>{
   if(!enabled())return;
   const proxies=items.filter(lightControlOwned),gesture=controlGestureKey(proxies,items);settle.update(gesture);

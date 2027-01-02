@@ -7210,3 +7210,22 @@ test("an isolated source cannot exhaust the route budget for another light in th
  assert.equal(gate(p(170,30),0),true);
  assert.equal(gate(p(170,30),1),false);
 });
+
+import {createNativeDeleteTracker} from "../src/features/environment/nativeDeleteTracker.ts";
+test("native delete requires a known locally selected handle and ignores cleanup",()=>{
+ let time=100;
+ const t=createNativeDeleteTracker(()=>time);
+ t.select(["a"]);assert.deepEqual(t.missing(new Set()),[]);
+ t.remember([["a","wall"],["b","lamp"]]);
+ t.select(["a"]);t.select([]);time+=100;
+ assert.deepEqual(t.missing(new Set()),["wall"]);
+ assert.deepEqual(t.missing(new Set()),[]);
+ t.remember([["c","door"]]);t.select(["c"]);t.forget(["c"]);
+ assert.deepEqual(t.missing(new Set()),[]);
+ t.remember([["d","window"]]);t.select(["d"]);t.clear();
+ assert.deepEqual(t.missing(new Set()),[]);
+ t.remember([["e","light"]]);t.select(["e"]);t.select([]);time+=1600;
+ assert.deepEqual(t.missing(new Set()),[]);
+ t.remember([["f","wall"],["g","door"]]);t.select(["f","g"]);
+ assert.deepEqual(t.missing(new Set()),["wall","door"]);
+});

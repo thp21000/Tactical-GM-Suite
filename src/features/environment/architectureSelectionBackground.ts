@@ -6,6 +6,7 @@ import {translate} from "../../i18n/translate";
 import {ARCHITECTURE_KEY,parseArchitecture} from "./architectureModel";
 import {writeArchitecture} from "./architectureService";
 import {createRenderQueue} from "./environmentRenderQueue";
+import {createNativeDeleteTracker} from "./nativeDeleteTracker";
 import {ARCHITECTURE_SELECT,ARCHITECTURE_SELECT_KIND,ARCHITECTURE_SELECT_STATE,ARCHITECTURE_SELECT_SIGHT,ARCHITECTURE_SELECT_COLLISION,ARCHITECTURE_SELECT_CONVERTIBLE,architectureSelectionOwned,architectureSelectionPlans,architectureLineStyle,applyArchitectureCommand,selectedArchitecturePath,selectionPlanKey,selectionItemKey,selectionElevation,type ArchitectureSelectionPlan,type ArchitectureCommand} from "./architectureSelectionModel";
 // Frequent actions first, then vision, passage, conversion and deletion.
 const commands:ArchitectureCommand[]=["toggleOpen","toggleLock","toggleSight","toggleSide","reverseSide","toggleCollision","toggleDoor","toggleWindow","delete"];
@@ -26,6 +27,7 @@ function matches(i:Item,p:ArchitectureSelectionPlan){
 }
 export function setupArchitectureSelection(){
  let role="",epoch=0,registered="",menus=Promise.resolve(),seen="",itemSeen="";
+ const deletion=createNativeDeleteTracker<Item>();
  const enabled=()=>role==="GM"&&readPreferences().moduleStates[MODULE_IDS.VISION]===true;
  const tr=(key:string)=>translate(readPreferences().language,"environment.architecture."+key);
  const queue=createRenderQueue(async valid=>{
@@ -33,16 +35,31 @@ export function setupArchitectureSelection(){
   if(!current()||!await OBR.scene.isReady()||!current()||await OBR.player.getRole()!=="GM"||!current())return;
   const [meta,items]=await Promise.all([OBR.scene.getMetadata(),OBR.scene.items.getItems(architectureSelectionOwned)]);
   if(!current())return;
-  const state=parseArchitecture(meta[ARCHITECTURE_KEY]);
+  let state=parseArchitecture(meta[ARCHITECTURE_KEY]);
   if(!state)return; // Never replace valid scene geometry from malformed data.
-  const plans=enabled()?architectureSelectionPlans(state):[],available=new Map(plans.map(p=>[selectionPlanKey(p),p])),kept=new Set<string>(),remove:string[]=[];
+  if(!enabled())deletion.clear();
+  else{
+   const missing=deletion.missing(new Set(items.map(i=>i.id))).filter(i=>!items.some(j=>selectionItemKey(j)===selectionItemKey(i)));
+   if(missing.length){
+    const guard=()=>current()&&enabled();
+    const saved=await writeArchitecture(guard,old=>{
+     const paths=new Set(missing.flatMap(i=>{const p=selectedArchitecturePath(old,i);return p?[p.id]:[];}));
+     return paths.size?{...old,paths:old.paths.filter(p=>!paths.has(p.id))}:null;
+    });
+    if(!guard())return;
+    if(saved){state=saved;await OBR.notification.show(tr("saved"),"SUCCESS").catch(()=>undefined);}
+    else{queue.schedule();return;}
+   }
+  }
+  const plans=enabled()?architectureSelectionPlans(state):[],available=new Map(plans.map(p=>[selectionPlanKey(p),p])),kept=new Set<string>(),remove:string[]=[],verified: [string,Item][]=[];
   for(const item of items){
    const key=selectionItemKey(item),plan=available.get(key);
-   if(plan&&!kept.has(key)&&matches(item,plan)){kept.add(key);continue;}
+   if(plan&&!kept.has(key)&&matches(item,plan)){kept.add(key);verified.push([item.id,item]);continue;}
    // Re-hide accidentally unhidden copies before deleting them.
    remove.push(item.id);
   }
-  if(remove.length){await OBR.scene.items.deleteItems(remove);if(!current())return;}
+  deletion.remember(verified);
+  if(remove.length){deletion.forget(remove);await OBR.scene.items.deleteItems(remove);if(!current())return;}
   const add=plans.filter(p=>!kept.has(selectionPlanKey(p))).map(buildProxy);
   if(add.length&&enabled()&&await OBR.player.getRole()==="GM"&&current())await OBR.scene.items.addItems(add);
  },error=>console.warn("[TGM architecture selection]",error),120);
@@ -85,13 +102,13 @@ export function setupArchitectureSelection(){
    registered=wanted;
   }).catch(error=>console.warn("[TGM architecture menus]",error));
  };
- subscribeSceneReady(()=>{epoch++;seen=itemSeen="";queue.invalidate();queue.schedule(true);});
+ subscribeSceneReady(()=>{deletion.clear();epoch++;seen=itemSeen="";queue.invalidate();queue.schedule(true);});
  subscribeSceneMetadata(meta=>{const key=JSON.stringify(meta[ARCHITECTURE_KEY]);if(key!==seen){seen=key;queue.schedule();}});
  subscribeSceneItems(items=>{
   const key=JSON.stringify(items.filter(architectureSelectionOwned));
   if(key!==itemSeen){itemSeen=key;queue.schedule();}
  });
- subscribePlayerChange(player=>{if(role!==player.role){role=player.role;epoch++;queue.invalidate();queue.schedule(true);refreshMenus();}});
+ subscribePlayerChange(player=>{if(role!==player.role){deletion.clear();role=player.role;epoch++;queue.invalidate();queue.schedule(true);refreshMenus();}if(enabled())deletion.select(player.selection??[]);else deletion.clear();});
  void OBR.player.getRole().then(r=>{if(!role){role=r;queue.schedule(true);refreshMenus();}}).catch(console.warn);
- window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES){queue.schedule(true);refreshMenus();}});
+ window.addEventListener("storage",e=>{if(e.key===null||e.key===STORAGE_KEYS.PREFERENCES){if(!enabled())deletion.clear();queue.schedule(true);refreshMenus();}});
 }
