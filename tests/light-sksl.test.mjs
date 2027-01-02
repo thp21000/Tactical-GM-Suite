@@ -294,11 +294,34 @@ assert.deepEqual(caveBlocked,[80,80,80,255],"last wall still blocks light");
 console.log("SkSL raster OK: 256 nearby cave walls");
 
 
-// Two dense sources, including overlap, must not share an emission shader.
-// Ambient cells preserve the union and compile independently.
-const densePair=[caveSources[0],{...caveSources[0],id:"second",position:{x:330,y:32},segments:caveSources[0].segments.map(w=>({a:{x:w.a.x+298,y:w.a.y},b:{x:w.b.x+298,y:w.b.y},oneSided:w.oneSided}))}];
+// Dense overlapping lights use a single source-over effect for ambient
+// relief and emission. Rasterize over a two-tone map to verify that the
+// texture remains visible, including the shadow and overlapping light.
+const densePair=[caveSources[0],{...caveSources[0],id:"second",position:{x:170,y:32},segments:caveSources[0].segments.map(w=>({a:{x:w.a.x+138,y:w.a.y},b:{x:w.b.x+138,y:w.b.y},oneSided:w.oneSided}))}];
 const densePlan={position:{x:-300,y:-300},width:1000,height:700,map:{min:{x:-300,y:-300},max:{x:700,y:400}}};
-const densePasses=nativeSolarPasses(densePlan,densePair,{brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0},"advanced",1);
-assert.equal(densePasses.filter(p=>!p.uniforms.some(u=>u.name==="skyAlpha")).length,2);
-for(const pass of densePasses){let error="";const effect=ck.RuntimeEffect.Make(pass.shader,m=>error+=m);assert.ok(effect,"dense multi-light pass: "+error);effect.delete();}
-console.log("SkSL OK: isolated dense light emission and ambient regions");
+const denseGrade={brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0};
+const densePasses=nativeSolarPasses(densePlan,densePair,denseGrade,"advanced",1);
+assert.equal(densePasses.length,1);
+const [densePass]=densePasses;
+const denseEffect=ck.RuntimeEffect.Make(densePass.shader);assert.ok(denseEffect,"dense combined native shader");
+const denseEntries=new Map(densePass.uniforms.map(u=>[u.name,u.value]));denseEntries.set("time",0);
+const denseFlat=[];
+for(let i=0;i<denseEffect.getUniformCount();i++){const name=denseEffect.getUniformName(i),v=denseEntries.get(name);assert.notEqual(v,undefined,name);denseFlat.push(...(typeof v==="number"?[v]:v.z!==undefined?[v.x,v.y,v.z]:[v.x,v.y]));}
+assert.equal(denseFlat.length,denseEffect.getUniformFloatCount());
+const denseShader=denseEffect.makeShader(denseFlat),denseSurface=ck.MakeSurface(256,256),densePaint=new ck.Paint(),denseCanvas=denseSurface.getCanvas();
+assert.ok(denseShader&&denseSurface);
+densePaint.setBlendMode(ck.BlendMode.SrcOver);
+function denseSample(background,x,y){
+ denseCanvas.clear(ck.Color(background,background,background,1));
+ densePaint.setShader(denseShader);denseCanvas.save();denseCanvas.translate(densePass.bounded.position.x,densePass.bounded.position.y);
+ denseCanvas.drawRect(ck.LTRBRect(0,0,densePass.bounded.width,densePass.bounded.height),densePaint);denseCanvas.restore();denseSurface.flush();
+ const px=denseCanvas.readPixels(x,y,{width:1,height:1,colorType:ck.ColorType.RGBA_8888,alphaType:ck.AlphaType.Unpremul,colorSpace:ck.ColorSpace.SRGB});assert.ok(px);return [...px];
+}
+for(const [x,y] of [[32,32],[50,32],[90,32],[170,32],[250,250]]){
+ const low=denseSample(40,x,y),high=denseSample(180,x,y);
+ assert.equal(low[3],255);assert.equal(high[3],255);
+ assert.ok(high[0]-low[0]>=20,"underlying map contrast preserved at "+x+","+y);
+}
+assert.ok(denseSample(80,32,32)[0]>denseSample(80,250,250)[0]);
+densePaint.setShader(null);densePaint.delete();denseShader.delete();denseEffect.delete();denseSurface.dispose();
+console.log("SkSL raster OK: single dense composite retains map contrast");

@@ -23,8 +23,8 @@ export function solarVisualStatus(mode:SolarCompositor,grade:SolarGrade|null,ena
  return {mode,phase:grade?.phase??null,brightness:grade?.brightness??null,opacity,reason:!enabled?"disabled":mode!=="ambient"&&mode!=="advanced"?"diagnosticMode":!grade?"noGrade":!hasMap?"noMap":opacity!==null?"applied":nativeAmbientColor(grade).alpha===0?"daylight":"missing"};
 }
 
-// Both ambient relief and emission use lp0. Only emission proves that a
-// separate light pass exists; combined non-native shaders also count.
+// Ambient-only and emission both use lp0. The dense native composite
+// also carries mapPresent to clip ambient darkness to the actual map.
 export function hasLightEmissionPass(items:readonly {uniforms?:unknown}[]){
- return items.some(item=>Array.isArray(item.uniforms)&&item.uniforms.some(u=>u?.name==="lp0")&&!item.uniforms.some(u=>u?.name==="skyAlpha"));
+ return items.some(item=>Array.isArray(item.uniforms)&&item.uniforms.some(u=>u?.name==="lp0")&&(!item.uniforms.some(u=>u?.name==="skyAlpha")||item.uniforms.some(u=>u?.name==="mapPresent")));
 }

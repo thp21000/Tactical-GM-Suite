@@ -7015,7 +7015,7 @@ test("dense cave lighting supports 256 local blockers while retaining the last w
 
 
 import {uncoveredPatchEmitters} from "../src/features/environment/nativeLightVisionModel.ts";
-import {denseAmbientRegions} from "../src/features/environment/nativeSolarPasses.ts";
+import {nativeDenseCompositeShader} from "../src/features/environment/nativeSolarPasses.ts";
 test("authorized direct light avoids redundant overlap patches but keeps unauthorized or partial emitters",()=>{
  const grid={dpi:100,rawScale:"5 ft"},source={...newLight("fire","Fire",{kind:"fixed",x:100,y:100}),vision:"all",bright:1,outer:2,unit:"grid"};
  const scene={v:1,lights:[source]};
@@ -7027,31 +7027,26 @@ test("authorized direct light avoids redundant overlap patches but keeps unautho
  const gmOnly={v:1,lights:[{...source,vision:"gm"}]};
  assert.deepEqual(uncoveredPatchEmitters(lamps,planLightVision(gmOnly,grid,false,true,8,undefined,[],"player",[])),lamps);
 });
-test("dense multi-light passes isolate emission and partition ambient without losing overlapping sources",()=>{
+test("dense multi-light rendering uses one map surface and keeps all source wall geometry",()=>{
  const grid={dpi:100,rawScale:"5 ft"},a={...newLight("a","A",{kind:"fixed",x:300,y:300}),bright:1,outer:2,unit:"grid"};
  const b={...a,id:"b",anchor:{kind:"fixed",x:600,y:300}};
  const source=resolveLights({v:1,lights:[a,b]},[],grid,[]).sources;
  const wall={a:{x:350,y:260},b:{x:350,y:340},oneSided:false};
  const lights=source.map(l=>({...l,segments:Array.from({length:100},()=>wall)}));
  const map={min:{x:0,y:0},max:{x:1000,y:600}},plan=planBoundedSolar(map,lights),night={brightness:.1,tint:[.7,.8,1],saturation:1,phase:"night",moon:0};
- const regions=denseAmbientRegions(planBoundedSolar(map,[]),lights);
- assert.ok(regions.length>1&&regions.length<=16);
- assert.equal(regions.reduce((n,r)=>n+r.bounded.width*r.bounded.height,0),600000);
- const find=(x,y)=>regions.filter(({bounded:b})=>x>=b.position.x&&x<b.position.x+b.width&&y>=b.position.y&&y<b.position.y+b.height);
- // Tiles are conservative: a source may be present in a rectangle even
- // when it cannot reach one particular pixel. The shader culls that pixel.
- for(const [x,y,ids] of [[10,10,[]],[300,300,["a"]],[450,300,["a","b"]],[600,300,["b"]]]){
-  const found=find(x,y);assert.equal(found.length,1);
-  for(const id of ids)assert.ok(found[0].sources.some(l=>l.id===id),"missing reachable source "+id);
+ for(const mode of ["map","ambient","particles","advanced"]){
+  const passes=nativeSolarPasses(plan,lights,night,mode,1);
+  assert.equal(passes.length,1,"no overlapping MAP surfaces");
+  const [pass]=passes;
+  assert.equal(pass.layer,"MAP");assert.equal(pass.blend,"SRC_OVER");
+  assert.ok(hasLightEmissionPass(passes));
+  assert.equal((pass.shader.match(/if \(rayWall\(origin, p,/g)||[]).length,200);
+  assert.doesNotMatch(pass.shader,/uniform shader|scene\.eval|uniform mat3/);
+  if(mode==="ambient"||mode==="advanced"){
+   assert.equal(pass.shader,nativeDenseCompositeShader(mode==="advanced"?lights:withoutLightFx(lights),mode==="advanced"));
+   assert.deepEqual(pass.bounded,plan);
+   assert.deepEqual(pass.uniforms.find(u=>u.name==="mapMin").value,map.min);
+   assert.equal(solarVisualStatus(mode,night,true,true,passes).reason,"applied");
+  }else assert.deepEqual(pass.bounded,planBoundedSolar(null,lights));
  }
- for(const region of regions)for(const l of lights){
-  const a=region.bounded,b=planBoundedSolar(null,[l]);
-  const intersects=a.position.x<b.position.x+b.width&&b.position.x<a.position.x+a.width&&a.position.y<b.position.y+b.height&&b.position.y<a.position.y+a.height;
-  assert.equal(region.sources.includes(l),intersects,"tile source bounds");
- }
- assert.ok(regions.some(r=>r.sources.length===1),"dense independent area has its own shader");
- const passes=nativeSolarPasses(plan,lights,night,"advanced",1);
- const emissions=passes.filter(p=>!p.uniforms.some(u=>u.name==="skyAlpha"));
- assert.equal(emissions.length,2);
- for(let i=0;i<2;i++){assert.deepEqual(emissions[i].bounded,planBoundedSolar(null,[lights[i]]));assert.match(emissions[i].shader,/float light0\(/);assert.doesNotMatch(emissions[i].shader,/float light1\(/);assert.equal((emissions[i].shader.match(/if \(rayWall\(origin, p,/g)||[]).length,100);}
 });
