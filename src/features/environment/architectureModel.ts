@@ -94,7 +94,9 @@ export function architectureSegments(scene:ArchitectureScene){
 }
 export function architectureGuideOwned(i:{type:string;metadata:Record<string,unknown>}){return (i.type==="CURVE"||i.type==="SHAPE"||i.type==="PATH")&&i.metadata[ARCHITECTURE_GUIDE]===true;}
 
-// Default automatic mode. A deliberate scene stop is persistent.
-export function shouldAutoActivateVision(state:ArchitectureScene|null,activeCount:number,filled:boolean|null,paused:boolean){
- return !!state&&state.autoVision!==false&&activeCount>0&&!paused&&(!state.native||!state.playerVision||filled!==true);
+// Automatically initialize a new scene, never refill a configured scene.
+// Owlbear's Remove Fill is authoritative even across reloads. A missing
+// fill after initialization requires a deliberate native Fill or TGM repair.
+export function shouldAutoActivateVision(state:ArchitectureScene|null,activeCount:number,_filled:boolean|null,paused:boolean){
+ return !!state&&state.autoVision!==false&&activeCount>0&&!paused&&(!state.native||!state.playerVision);
 }

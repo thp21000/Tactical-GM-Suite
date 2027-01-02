@@ -4367,7 +4367,11 @@ test("automatic native vision starts for enrolled sources and respects a deliber
  assert.equal(shouldAutoActivateVision(base,1,false,false),true);
  assert.equal(shouldAutoActivateVision(base,0,false,false),false);
  assert.equal(shouldAutoActivateVision(ready,2,true,false),false);
- assert.equal(shouldAutoActivateVision(ready,2,false,false),true);
+ assert.equal(shouldAutoActivateVision(ready,2,false,false),false);
+ assert.equal(shouldAutoActivateVision(ready,2,null,false),false);
+ assert.equal(shouldAutoActivateVision({...base,native:true},2,false,false),true);
+ assert.equal(shouldAutoActivateVision({...ready,autoVision:false},2,false,false),false);
+ assert.equal(shouldAutoActivateVision(parseArchitecture(ready),2,false,false),false);
  assert.equal(shouldAutoActivateVision({...base,autoVision:false},1,false,false),false);
  assert.equal(shouldAutoActivateVision(base,1,false,true),false);
  assert.equal(shouldAutoActivateVision(null,1,false,false),false);
@@ -4382,6 +4386,9 @@ test("legacy provider metadata does not block actual vision but provider geometr
  const gate={enabled:true,role:"GM",allowGM:true,state:{v:1,native:true,playerVision:true,paths:[]},paused:false,filled:true,external:false,meta:{[SMOKE_PREFIX+"config"]:true},shared:[smokeToken],local:[],ambient:"bright",mixed:false};
  assert.equal(hasRenderedVisionProvider(SMOKE_PREFIX,[smokeToken],[]),false);
  assert.equal(nativePlayerGate(gate),"active");
+ assert.equal(nativePlayerGate({...gate,filled:false}),"fog");
+ assert.equal(nativePlayerGate({...gate,filled:null}),"fog");
+ assert.equal(nativePlayerGate({...gate,filled:true}),"active");
  assert.equal(nativeArchitectureGate({...gate,shared:[smokeWall]}),"smoke");
  assert.equal(nativePlayerGate({...gate,local:[smokeEffect]}),"provider");
  assert.equal(hasRenderedVisionProvider(SPECTRE_PREFIX,[],[spectreImage]),true);

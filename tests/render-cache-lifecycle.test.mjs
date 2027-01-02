@@ -45,3 +45,13 @@ test("native opening selection uses local buttons and direct teleport menus are 
  assert.match(collision,/\[menuId,stageId,destinationId\]\.map\(id=>OBR\.contextMenu\.remove/);
  assert.doesNotMatch(collision,/contextMenu\.create\(\{id:(stageId|destinationId)/);
 });
+
+
+test("automatic vision never refills a previously configured scene after Remove Fill",()=>{
+ const service=source("architectureService"),bg=source("nativePlayerVisionBackground");
+ assert.match(service,/automatic&&\(state\.autoVision===false\|\|state\.native&&state\.playerVision\)/);
+ assert.ok(service.indexOf("automatic&&(state.autoVision")<service.indexOf("OBR.scene.fog.setFilled(true)"));
+ assert.match(bg,/shouldAutoActivateVision\(state,activeCount,filled,isPaused\(meta\)\)/);
+ assert.match(bg,/if\(status!=="active"\)\{await clean\(current\)/);
+ assert.match(bg,/subscribeSceneFog\(\(\)=>queue\.schedule\(true\)\)/);
+});

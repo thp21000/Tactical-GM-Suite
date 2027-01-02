@@ -35,7 +35,7 @@ export async function activateNativeVisionScene(current:()=>boolean,automatic=fa
  if(!current()||!await OBR.scene.isReady()||await OBR.player.getRole()!=="GM"||!current())return {status:"error" as const};
  const meta=await OBR.scene.getMetadata(),state=parseArchitecture(meta[ARCHITECTURE_KEY]);
  if(!state||!current())return {status:"error" as const};
- if(isPaused(meta)||automatic&&state.autoVision===false)return {status:"off" as const};
+ if(isPaused(meta)||automatic&&(state.autoVision===false||state.native&&state.playerVision))return {status:"off" as const};
  if(nativeSceneAmbient(meta)===null)return {status:"ambient" as const};
  const [shared,local]=await Promise.all([OBR.scene.items.getItems(),OBR.scene.local.getItems().catch(()=>null)]);
  if(!current())return {status:"error" as const};
@@ -46,8 +46,8 @@ export async function activateNativeVisionScene(current:()=>boolean,automatic=fa
  const value:ArchitectureScene={...rest,native:true,playerVision:true};
  const saved=await commitEnvironmentScene({[ARCHITECTURE_KEY]:meta[ARCHITECTURE_KEY],[FOG_COMPAT_KEY]:meta[FOG_COMPAT_KEY],[VISION_AMBIENT_KEY]:meta[VISION_AMBIENT_KEY],[PAUSE_KEY]:meta[PAUSE_KEY]},{[ARCHITECTURE_KEY]:value},current,fresh=>!isPaused(fresh)&&nativeSceneAmbient(fresh)!==null);
  if(!saved||!current())return {status:"error" as const};
- // Automatic mode is driven by active enrolled tokens. If filling fails,
- // the fog gate still prevents native rendering.
+ // Fill only on first initialization or explicit GM activation. A failed
+ // fill leaves a configured scene requiring explicit repair, not a refill loop.
  if(await OBR.player.getRole()!=="GM"||!current())return {status:"error" as const};
  const latest=await OBR.scene.getMetadata(),latestState=parseArchitecture(latest[ARCHITECTURE_KEY]);
  if(!current()||!latestState?.playerVision||latestState.autoVision===false||isPaused(latest)||parseFogCompatibility(latest[FOG_COMPAT_KEY])==="external")return {status:"off" as const};
