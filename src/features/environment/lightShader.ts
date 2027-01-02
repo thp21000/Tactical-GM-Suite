@@ -12,6 +12,10 @@ import {maskFunction,polygonFunction} from "./vendor/tempest/render/mask.ts";
 import {zoneStrokes} from "./zoneModel.ts";
 import {DENSE_LIGHT_WALLS,type ResolvedLight} from "./lightModel.ts";
 import {wallSlots,wallUniformDeclarations,wallUniformValues,guardedWallCode} from "./lightWallUniforms.ts";
+// For hard disk lights the nearest emitter point is on the center-to-target ray.
+// The center ray already covers its entire remaining path. Keep the legacy
+// two-origin path for soft shadows and other extended emitters.
+const centerOnlyHardDisk=(l:ResolvedLight)=>!!l.compactHardWalls&&!!l.hardWallOnly&&l.areaRadius!==undefined;
 const hardWallTest=(args:string)=>"  if (rayWall(origin, p, "+args+")) return 0.0;";
 const wallTest=(args:string)=>hardWallTest(args)+"\n  if(soft>0.0)shadow=min(shadow,wallPenumbra(origin,p,"+args+",outer,soft));";
 export function lightShader(sources:ResolvedLight[],nativeFx=false,ambientRelief=false,dualRelief=false,pairedRelief=false){
@@ -52,7 +56,7 @@ ${kinds.length?(nativeFx?NATIVE_LIGHT_FX_SHADER:fxWallShader(sources)+FX_COLLISI
  float soft=clamp(lv${i}.x,0.0,1.0);
  float shadow=1.0;
 ${l.areaRadius!==undefined||l.projection==="windowBeam"||l.projection==="wall"&&l.lineHalfLength!==undefined?guardedWallCode(l,i,args=>`if(rayWall(lp${i}.xy,p,${args}))return 0.0;`):""}
-${guardedWallCode(l,i,l.hardWallOnly||l.segments.length>DENSE_LIGHT_WALLS?hardWallTest:wallTest)}
+${centerOnlyHardDisk(l)?"":guardedWallCode(l,i,l.hardWallOnly||l.segments.length>DENSE_LIGHT_WALLS?hardWallTest:wallTest)}
  // Ambient relief uses the configured bright range, not the inverse-square
  // colored halo. Keep the same cone, wall mask, animated radii and zone clip.
  float coreRelief=(bright>0.0?1.0:0.40)*pow(max(0.0,1.0-smoothstep(bright,max(outer,bright+0.00001),d)),0.85)*(1.0-smoothstep(max(bright,outer*0.90),max(outer,bright+0.00001),d));
@@ -83,7 +87,7 @@ ${guardedWallCode(l,i,l.hardWallOnly||l.segments.length>DENSE_LIGHT_WALLS?hardWa
 function pairedLightField(l:ResolvedLight,i:number){
  const dense=!!l.hardWallOnly||l.segments.length>DENSE_LIGHT_WALLS;
  const hard=(args:string)=>"  if (rayWall(origin, p, "+args+")) return vec2(0.0);";
- const walls=guardedWallCode(l,i,args=>hard(args)+(dense?"":"\n  if(soft>0.0)shadow=min(shadow,vec2(wallPenumbra(origin,p,"+args+",outer.x,soft),wallPenumbra(origin,p,"+args+",outer.y,soft)));"));
+ const walls=centerOnlyHardDisk(l)?"":guardedWallCode(l,i,args=>hard(args)+(dense?"":"\n  if(soft>0.0)shadow=min(shadow,vec2(wallPenumbra(origin,p,"+args+",outer.x,soft),wallPenumbra(origin,p,"+args+",outer.y,soft)));"));
  return `vec2 lightPair${i}(vec2 p){
  vec2 origin=${lightOrigin(l,i,"p")}; vec2 delta=p-origin; float centerDistance=length(delta);
  float d=${l.emitter?`max(0.0, emitter${i}_poly0(vec2(delta.x*ls${i}.x+delta.y*ls${i}.y,-delta.x*ls${i}.y+delta.y*ls${i}.x)))`:"centerDistance"};

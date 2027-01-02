@@ -11,6 +11,7 @@ import {DENSE_LIGHT_WALLS} from "./lightModel.ts";
 import {lightCullRadius} from "./lightSpatialCulling.ts";
 import {wallSlots} from "./lightWallUniforms.ts";
 import {activeLightEffects} from "./lightFxModel.ts";
+import {compactNativeHardWalls} from "./lightHardOcclusion.ts";
 
 // Independent map tint. No light calculations, built-in matrix, scene sampler,
 // vec4 uniform or opaque black output. The rectangle itself bounds the effect.
@@ -108,7 +109,7 @@ function regionSources(b:BoundedSolarPlan,lights:readonly ResolvedLight[]):Resol
   const dx=Math.max(q.x-p.x,0,p.x-q.r),dy=Math.max(q.y-p.y,0,p.y-q.d);
   if(dx*dx+dy*dy>radius*radius)return [];
   const local=denseRegionLight(l);
-  if(l.lineHalfLength!==undefined||l.areaRadius!==undefined||!local.hardWallOnly)return [local];
+  if(l.lineHalfLength!==undefined||!local.hardWallOnly)return [local];
   const corridor=rayCorridor(p,q);
   // Literal shader walls are rounded to tenths; expand the CPU bounds
   // to cover rounding and the pixel boundary on either side.
@@ -157,7 +158,7 @@ export function nativeSolarPasses(plan:BoundedSolarPlan,lights:ResolvedLight[],g
  if(dense&&partitionDense){
   const extent=mapPlan?plan:planBoundedSolar(null,sources);
   if(!extent)return [];
-  return denseSolarRegions(extent,sources).flatMap(({bounded,sources:local})=>mapPlan?[{...common,shader:compositeShaderFor(local,particles),uniforms:[{name:"skyRgb",value:color.rgb},{name:"skyAlpha",value:color.alpha},...boundedSolarUniforms(bounded),{name:"solarOrigin",value:bounded.position},...lightUniformValues(local)],z,bounded}]:local.length?[{...common,shader:shaderFor(local,particles),uniforms:[{name:"solarOrigin",value:bounded.position},...lightUniformValues(local)],z,bounded}]:[]);
+  return denseSolarRegions(extent,sources).flatMap(({bounded,sources:region})=>{const local=region.map(compactNativeHardWalls);return mapPlan?[{...common,shader:compositeShaderFor(local,particles),uniforms:[{name:"skyRgb",value:color.rgb},{name:"skyAlpha",value:color.alpha},...boundedSolarUniforms(bounded),{name:"solarOrigin",value:bounded.position},...lightUniformValues(local)],z,bounded}]:local.length?[{...common,shader:shaderFor(local,particles),uniforms:[{name:"solarOrigin",value:bounded.position},...lightUniformValues(local)],z,bounded}]:[];});
  }
  if(dense&&mapPlan){
   return [{...common,shader:compositeShaderFor(sources,particles),uniforms:[{name:"skyRgb",value:color.rgb},{name:"skyAlpha",value:color.alpha},...boundedSolarUniforms(plan),{name:"solarOrigin",value:plan.position},...lightUniformValues(sources)],z,bounded:plan}];

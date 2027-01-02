@@ -381,3 +381,15 @@ for(const lights of [firePair,[...firePair,fireThird],softFirePair,hardUniformPa
  for(let i=0;i<actual.length;i++)assert.ok(Math.abs(actual[i]-reference[i])<=2,"partition differs at byte "+i);
 }
 console.log("SkSL raster OK: disjoint dense composite regions match single surface");
+
+
+// Reproduce the actual campfire preset: a hard-shadow disk/foyer, not
+// a point source. Compare old double ray scans with the compact path.
+const diskFirePair=firePair.map(l=>({...l,projection:"hearth",areaRadius:18,shadowSoftness:0,hardWallOnly:true}));
+const diskActual=densePartitionPixels(diskFirePair,true),diskReference=densePartitionPixels(diskFirePair,false);
+for(let i=0;i<diskActual.length;i++)assert.ok(Math.abs(diskActual[i]-diskReference[i])<=2,"hard hearth differs at byte "+i);
+const diskPlan=planBoundedSolar(densePlan.map,diskFirePair);
+const diskPasses=nativeSolarPasses(diskPlan,diskFirePair,denseGrade,"advanced",1);
+const oldDiskPasses=nativeSolarPasses(diskPlan,diskFirePair,denseGrade,"advanced",1,undefined,undefined,undefined,false);
+assert.ok(Math.max(...diskPasses.map(p=>p.shader.length))<Math.max(...oldDiskPasses.map(p=>p.shader.length))*.75,"dense hearth shader must be substantially smaller");
+console.log("SkSL raster OK: real hard-shadow hearth uses compact center occlusion");

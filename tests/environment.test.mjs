@@ -7016,6 +7016,7 @@ test("dense cave lighting supports 256 local blockers while retaining the last w
 
 import {uncoveredPatchEmitters} from "../src/features/environment/nativeLightVisionModel.ts";
 import {nativeDenseCompositeShader,denseSolarRegions,denseRegionLight} from "../src/features/environment/nativeSolarPasses.ts";
+import {compactNativeHardWalls} from "../src/features/environment/lightHardOcclusion.ts";
 test("authorized direct light avoids redundant overlap patches but keeps unauthorized or partial emitters",()=>{
  const grid={dpi:100,rawScale:"5 ft"},source={...newLight("fire","Fire",{kind:"fixed",x:100,y:100}),vision:"all",bright:1,outer:2,unit:"grid"};
  const scene={v:1,lights:[source]};
@@ -7107,4 +7108,29 @@ import {lightRenderMetrics} from "../src/features/environment/lightRenderStatus.
 test("light render diagnostics report actual surface and shader sizes",()=>{
  assert.deepEqual(lightRenderMetrics([{sksl:"abc",uniforms:[{name:"lp0"},{name:"lp1"},{name:"skyAlpha"}]},{sksl:"abcde",uniforms:[{name:"lp0"}]}]),{surfaces:2,maxShaderChars:5,maxUniforms:3,maxSources:2});
  assert.deepEqual(lightRenderMetrics([]),{surfaces:0,maxShaderChars:0,maxUniforms:0,maxSources:0});
+});
+
+test("hard disk compaction retains the nearest real blockers and preserves ray results",()=>{
+ const grid={dpi:100,rawScale:"5 ft"},a={...newLight("hearth","Hearth",{kind:"fixed",x:0,y:0}),projection:"hearth",length:.5,shape:"circle",bright:1,outer:3,unit:"grid",walls:true,shadowSoftness:0};
+ const near={a:{x:50,y:-40},b:{x:50,y:40},oneSided:false};
+ const far={a:{x:100,y:-20},b:{x:100,y:20},oneSided:false};
+ const partial={a:{x:100,y:70},b:{x:100,y:120},oneSided:false};
+ const reversed={a:near.b,b:near.a,oneSided:true};
+ const fixture=resolveLights({v:1,lights:[a]},[],grid,[near,far,partial]).sources[0];
+ assert.ok(fixture.areaRadius>0);
+ const hard={...fixture,hardWallOnly:true};
+ const compact=compactNativeHardWalls(hard);
+ assert.equal(compact.compactHardWalls,true);
+ assert.deepEqual(compact.segments,[near,partial]);
+ assert.ok(compactNativeHardWalls({...hard,segments:[reversed,far]}).segments.includes(far),"back-facing one-sided wall cannot hide another wall");
+ assert.deepEqual(compactNativeHardWalls({...hard,hardWallOnly:false}).segments,hard.segments);
+ assert.deepEqual(compactNativeHardWalls({...hard,areaRadius:undefined,lineHalfLength:25}).segments,hard.segments);
+ for(let x=-250;x<=250;x+=5)for(let y=-250;y<=250;y+=5){
+  const p={x,y};
+  assert.equal(hard.segments.some(w=>rayBlocked(hard.position,p,w)),compact.segments.some(w=>rayBlocked(hard.position,p,w)));
+ }
+ const original=nativeDenseCompositeShader([hard],false),optimized=nativeDenseCompositeShader([compact],false);
+ assert.ok(optimized.length<original.length);
+ assert.doesNotMatch(optimized,/rayWall\(origin, p,/);
+ assert.match(optimized,/rayWall\(lp0\.xy,p,/);
 });
