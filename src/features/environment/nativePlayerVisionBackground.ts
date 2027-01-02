@@ -10,7 +10,6 @@ import {nativeFogAmbient,nativeSceneMagic} from "./nativeAmbientModel";
 import {planNativeAppearance,reconcileNativeAppearance} from "./nativeVisionAppearanceModel";
 import {planFixedLitPatches,planContinuousLitPatches,MAX_CONTINUOUS_LIT_PATCHES,MAX_LIT_PATCHES} from "./nativeMixedLightModel";
 import {planNativeEmitters,reconcileNativeEmitters} from "./nativeEmitterModel";
-import {roomConnectedLights} from "./nativeLightRoomGate";
 import OBR,{buildLight,buildEffect,isEffect,isLight} from "@owlbear-rodeo/sdk";
 import {MODULE_IDS,STORAGE_KEYS} from "../../core/constants/ids";
 import {readPreferences} from "../../core/storage/preferences";
@@ -119,7 +118,12 @@ export function setupNativePlayerVisionBackground(){
     // even for normal-sight tokens that currently stand in complete darkness.
     const roomObservers=planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit,nativeObserverBudget(false,false));
     const mechanicalCarriers=[...mechanicalEmitterCarriers(lightCarriers),...shapeCarriers];
-    const roomLights=state?roomConnectedLights(lightState,state,roomObservers,mechanicalCarriers):{scene:emptyLights(),blocked:[]};
+    // Load the room planner only for scenes with active lights. Keep its
+    // geometry out of the initial background bundle, with no ungated fallback.
+    const roomLights=state&&roomObservers.length&&lightState.lights.some(l=>l.enabled&&l.intensity>0)
+     ?(await import("./nativeLightRoomGate")).roomConnectedLights(lightState,state,roomObservers,mechanicalCarriers)
+     :{scene:emptyLights(),blocked:lightState.lights.filter(l=>l.enabled&&l.intensity>0&&l.vision).map(l=>l.id)};
+    if(!current())return;
     const emitters=planNativeEmitters(roomLights.scene,mechanicalCarriers,grid,{motion,walls:wallSegments,zones:parseZones(meta[ZONE_SCENE_KEY])});
     // Uniform night can use the full local light budget; the zoned fallback remains bounded.
     const budget=nativeObserverBudget(zoned,false);
@@ -128,7 +132,7 @@ export function setupNativePlayerVisionBackground(){
     let atBudget=false;
     const recordBudget=(plans:ReturnType<typeof planPlayerSources>)=>{if(plans.length>=tokenBudget)atBudget=true;return plans;};
     let dimCache:ReturnType<typeof planPlayerSources>|undefined;
-    const dimPlans=()=>dimCache??=recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dim",false,[],sightLimit,budget));
+    const dimPlans=()=>dimCache??=recordBudget(roomObservers.slice(0,budget));
     const zonePlans=zoned&&state?planZoneVision({bright:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"bright",false,[],sightLimit,budget)),dim:dimPlans(),dark:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",false,[],sightLimit,budget)),magic:recordBudget(planPlayerSources(observers,self,system,grid,sharing,"dark",true,[],sightLimit,budget))},zones,ambient??"dark",state,magicalDarkness):[];
     const basePlans=zoned?zonePlans:recordBudget(planPlayerSources(observers,self,system,grid,sharing,ambient??"bright",magicalDarkness,emitters,sightLimit,tokenBudget));
     const reserved=zoned?0:Math.min(directCandidates.length,Math.max(0,budget-tokenBudget));
